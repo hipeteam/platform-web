@@ -6,6 +6,7 @@ export type VersionItem = {
   is_latest: boolean
   release_date?: string | null
   changelog?: string[] | null
+  download_url?: string | null
 }
 
 export type VersionCompareResult = {

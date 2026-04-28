@@ -4,7 +4,7 @@ import { compareVersion, fetchLatest } from '../services/api'
 import { colors, gradients, shadows, borderRadius, spacing, transitions, commonStyles, animations } from '../styles/theme'
 
 export function DownloadPage() {
-  const [currentVersion, setCurrentVersion] = useState('1.0.0')
+  const [currentVersion, setCurrentVersion] = useState('')
 
   const latestQuery = useQuery({
     queryKey: ['latest-version'],
@@ -193,21 +193,21 @@ export function DownloadPage() {
               {latest.description || 'No description available'}
             </p>
           </div>
-          <a
-            href="#"
-            style={styles.button}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'
-              e.currentTarget.style.boxShadow = '0 12px 32px rgba(99, 102, 241, 0.5)'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0) scale(1)'
-              e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.4)'
-            }}
-          >
-            <span style={{ fontSize: 18 }}>⬇️</span>
-            <span>Download Now</span>
-          </a>
+           <a
+             href={latest.download_url || "#"}
+             style={styles.button}
+             onMouseEnter={(e) => {
+               e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'
+               e.currentTarget.style.boxShadow = '0 12px 32px rgba(99, 102, 241, 0.5)'
+             }}
+             onMouseLeave={(e) => {
+               e.currentTarget.style.transform = 'translateY(0) scale(1)'
+               e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.4)'
+             }}
+           >
+             <span style={{ fontSize: 18 }}>⬇️</span>
+             <span>Download Now</span>
+           </a>
         </div>
 
         {latest.changelog && latest.changelog.length > 0 && (

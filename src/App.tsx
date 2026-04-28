@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { DownloadPage } from './pages/DownloadPage'
-import { VersionsPage } from './pages/VersionsPage'
+import { Backlog2RedminePage } from './pages/Backlog2RedminePage'
 import { Layout } from './components/Layout'
 
 const queryClient = new QueryClient({
@@ -20,8 +19,7 @@ export default function App() {
       <BrowserRouter>
         <Layout>
           <Routes>
-            <Route path="/" element={<DownloadPage />} />
-            <Route path="/versions" element={<VersionsPage />} />
+            <Route path="/" element={<Backlog2RedminePage />} />
           </Routes>
         </Layout>
       </BrowserRouter>

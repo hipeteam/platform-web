@@ -1,10 +1,42 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { compareVersion, fetchLatest } from '../services/api'
 import { colors, gradients, shadows, borderRadius, spacing, transitions, commonStyles, animations } from '../styles/theme'
 
 export function DownloadPage() {
   const [currentVersion, setCurrentVersion] = useState('')
+
+  useEffect(() => {
+    const checkStoredVersion = () => {
+      const stored = localStorage.getItem('extensionVersion')
+      if (stored) {
+        setCurrentVersion(stored)
+        return true
+      }
+      return false
+    }
+
+    if (!checkStoredVersion()) {
+      const handleMessage = (event: MessageEvent) => {
+        if (event.data?.type === 'EXTENSION_VERSION' && event.data?.version) {
+          setCurrentVersion(event.data.version)
+          localStorage.setItem('extensionVersion', event.data.version)
+          window.removeEventListener('message', handleMessage)
+        }
+      }
+
+      window.addEventListener('message', handleMessage)
+
+      const timeout = setTimeout(() => {
+        window.removeEventListener('message', handleMessage)
+      }, 3000)
+
+      return () => {
+        window.removeEventListener('message', handleMessage)
+        clearTimeout(timeout)
+      }
+    }
+  }, [])
 
   const latestQuery = useQuery({
     queryKey: ['latest-version'],
@@ -292,30 +324,46 @@ export function DownloadPage() {
           />
         </div>
 
-        {compareQuery.isLoading && (
-          <div style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: spacing.md, 
-            color: colors.slate[500],
-            padding: spacing.lg,
-            background: colors.slate[50],
-            borderRadius: borderRadius.lg,
-            animation: 'fadeIn 0.3s ease-out',
-          }}>
-            <div 
-              style={{ 
-                width: 24, 
-                height: 24, 
-                border: '3px solid #e2e8f0', 
-                borderTopColor: '#6366f1', 
-                borderRadius: '50%', 
-                animation: 'spin 1s linear infinite' 
-              }} 
-            />
-            <span style={{ fontWeight: 500 }}>Checking version...</span>
-          </div>
-        )}
+         {compareQuery.isLoading && (
+           <div style={{ 
+             display: 'flex', 
+             alignItems: 'center', 
+             gap: spacing.md, 
+             color: colors.slate[500],
+             padding: spacing.lg,
+             background: colors.slate[50],
+             borderRadius: borderRadius.lg,
+             animation: 'fadeIn 0.3s ease-out',
+           }}>
+             <div 
+               style={{ 
+                 width: 24, 
+                 height: 24, 
+                 border: '3px solid #e2e8f0', 
+                 borderTopColor: '#6366f1', 
+                 borderRadius: '50%', 
+                 animation: 'spin 1s linear infinite' 
+               }} 
+             />
+             <span style={{ fontWeight: 500 }}>Checking version...</span>
+           </div>
+         )}
+
+         {currentVersion && !compareQuery.isLoading && !compareQuery.isError && !compare && (
+           <div style={{ 
+             display: 'flex', 
+             alignItems: 'center', 
+             gap: spacing.md, 
+             color: colors.slate[500],
+             padding: spacing.lg,
+             background: colors.slate[50],
+             borderRadius: borderRadius.lg,
+             animation: 'fadeIn 0.3s ease-out',
+           }}>
+             <span style={{ fontSize: 18 }}>🔍</span>
+             <span>Extension version: <strong style={{ color: colors.slate[800] }}>{currentVersion}</strong></span>
+           </div>
+         )}
 
         {compareQuery.isError && (
           <div style={{ 

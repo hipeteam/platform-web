@@ -24,7 +24,7 @@ export function Layout({ children }: LayoutProps) {
       fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
     } as React.CSSProperties,
     sidebar: {
-      width: sidebarOpen ? 280 : 80,
+      width: sidebarOpen ? 260 : 64,
       background: 'rgba(15, 23, 42, 0.95)',
       backdropFilter: 'blur(20px)',
       transition: 'width 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -36,38 +36,39 @@ export function Layout({ children }: LayoutProps) {
       overflow: 'hidden',
     } as React.CSSProperties,
     logoSection: {
-      padding: '28px 24px',
+      padding: '20px 16px',
       borderBottom: '1px solid rgba(148, 163, 184, 0.1)',
       display: 'flex',
       alignItems: 'center',
-      gap: 16,
-      minHeight: 88,
+      gap: 12,
+      minHeight: 64,
     } as React.CSSProperties,
     logoIcon: {
-      width: 48,
-      height: 48,
+      width: 40,
+      height: 40,
       background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%)',
-      borderRadius: 14,
+      borderRadius: 12,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontSize: 24,
+      fontSize: 20,
       boxShadow: '0 8px 24px rgba(99, 102, 241, 0.4), inset 0 2px 4px rgba(255,255,255,0.2)',
       transition: 'transform 0.3s ease',
+      flexShrink: 0,
     } as React.CSSProperties,
     nav: {
       flex: 1,
-      padding: '24px 16px',
+      padding: '16px 12px',
       display: 'flex',
       flexDirection: 'column',
-      gap: 10,
+      gap: 8,
     } as React.CSSProperties,
     navLink: (active: boolean) => ({
       display: 'flex',
       alignItems: 'center',
-      gap: 16,
-      padding: '16px 18px',
-      borderRadius: 14,
+      gap: 12,
+      padding: '12px 14px',
+      borderRadius: 10,
       textDecoration: 'none',
       background: active 
         ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)' 
@@ -81,18 +82,21 @@ export function Layout({ children }: LayoutProps) {
       overflow: 'hidden',
     } as React.CSSProperties),
     toggleBtn: {
-      width: 'calc(100% - 32px)',
-      margin: '0 16px 16px',
-      padding: '14px 20px',
+      width: 'calc(100% - 24px)',
+      margin: '0 12px 12px',
+      padding: '12px 16px',
       background: 'linear-gradient(135deg, rgba(51, 65, 85, 0.8) 0%, rgba(71, 85, 105, 0.6) 100%)',
       border: '1px solid rgba(148, 163, 184, 0.2)',
-      borderRadius: 12,
+      borderRadius: 10,
       color: '#cbd5e1',
       cursor: 'pointer',
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: 500,
       transition: 'all 0.25s ease',
       backdropFilter: 'blur(10px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
     } as React.CSSProperties,
     mainContent: {
       flex: 1,
@@ -102,46 +106,35 @@ export function Layout({ children }: LayoutProps) {
       background: 'linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%)',
     } as React.CSSProperties,
     header: {
-      background: 'rgba(255, 255, 255, 0.85)',
+      background: 'rgba(255, 255, 255, 0.9)',
       backdropFilter: 'blur(20px)',
-      padding: '24px 40px',
-      boxShadow: '0 4px 24px rgba(0,0,0,0.06)',
+      padding: '14px 32px',
+      boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
       position: 'sticky' as const,
       top: 0,
       zIndex: 100,
-      borderBottom: '1px solid rgba(226, 232, 240, 0.6)',
-    } as React.CSSProperties,
-    userSection: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 14,
-      padding: '12px 18px',
-      background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-      borderRadius: 14,
-      border: '1px solid rgba(226, 232, 240, 0.8)',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-      transition: 'all 0.2s ease',
+      borderBottom: '1px solid rgba(226, 232, 240, 0.5)',
     } as React.CSSProperties,
     main: {
       flex: 1,
-      padding: '40px',
+      padding: '32px',
       overflow: 'auto',
     } as React.CSSProperties,
     contentWrapper: {
-      maxWidth: 1400,
+      maxWidth: 1200,
       margin: '0 auto',
     } as React.CSSProperties,
     footer: {
-      background: 'rgba(255, 255, 255, 0.8)',
+      background: 'rgba(255, 255, 255, 0.85)',
       backdropFilter: 'blur(10px)',
-      padding: '20px 40px',
+      padding: '16px 32px',
       textAlign: 'center' as const,
-      fontSize: 13,
+      fontSize: 12,
       color: '#64748b',
-      borderTop: '1px solid rgba(226, 232, 240, 0.6)',
+      borderTop: '1px solid rgba(226, 232, 240, 0.5)',
     } as React.CSSProperties,
   }
 
@@ -159,9 +152,9 @@ export function Layout({ children }: LayoutProps) {
             🚀
           </div>
           {sidebarOpen && (
-            <div style={{ animation: 'fadeIn 0.3s ease' }}>
-              <h1 style={{ margin: 0, fontSize: 20, color: '#fff', fontWeight: 700, letterSpacing: '-0.5px' }}>DevTool</h1>
-              <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Platform</p>
+            <div style={{ animation: 'fadeIn 0.3s ease', overflow: 'hidden' }}>
+              <h1 style={{ margin: 0, fontSize: 16, color: '#fff', fontWeight: 700, letterSpacing: '-0.5px', whiteSpace: 'nowrap' }}>DevTool</h1>
+              <p style={{ margin: '1px 0 0', fontSize: 11, color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Platform</p>
             </div>
           )}
         </div>
@@ -193,21 +186,26 @@ export function Layout({ children }: LayoutProps) {
               }}
             >
               <span style={{ 
-                fontSize: 22, 
+                fontSize: 20, 
                 filter: isActive(item.path) ? 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))' : 'none',
                 transition: 'transform 0.2s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: 24,
               }}>{item.icon}</span>
               {sidebarOpen && (
                 <span style={{ 
-                  fontSize: 15,
+                  fontSize: 14,
                   letterSpacing: '-0.2px',
+                  whiteSpace: 'nowrap',
                 }}>{item.label}</span>
               )}
               {isActive(item.path) && sidebarOpen && (
                 <span style={{
                   marginLeft: 'auto',
-                  width: 8,
-                  height: 8,
+                  width: 6,
+                  height: 6,
                   borderRadius: '50%',
                   background: 'linear-gradient(135deg, #6366f1, #a855f7)',
                   boxShadow: '0 0 12px rgba(99, 102, 241, 0.6)',
@@ -238,7 +236,7 @@ export function Layout({ children }: LayoutProps) {
             }}
           >
             {sidebarOpen ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>◀</span>
                 <span>Collapse</span>
               </span>
@@ -256,58 +254,13 @@ export function Layout({ children }: LayoutProps) {
           <div>
             <h2 style={{ 
               margin: 0, 
-              fontSize: 26, 
+              fontSize: 20, 
               color: '#1e293b', 
-              fontWeight: 800,
+              fontWeight: 700,
               letterSpacing: '-0.5px',
             }}>
               {menuItems.find((item) => item.path === location.pathname)?.label || 'Dashboard'}
             </h2>
-            <p style={{ 
-              margin: '6px 0 0', 
-              fontSize: 14, 
-              color: '#64748b',
-              fontWeight: 400,
-            }}>
-              Manage your development tools efficiently
-            </p>
-          </div>
-          <div
-            style={styles.userSection}
-            onMouseEnter={(e) => {
-              Object.assign(e.currentTarget.style, {
-                transform: 'translateY(-2px)',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-              })
-            }}
-            onMouseLeave={(e) => {
-              Object.assign(e.currentTarget.style, {
-                transform: 'translateY(0)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-              })
-            }}
-          >
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%)',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 15,
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3), inset 0 2px 4px rgba(255,255,255,0.2)',
-              }}
-            >
-              👤
-            </div>
-            <div>
-              <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#1e293b', letterSpacing: '-0.2px' }}>Admin</p>
-              <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b', fontWeight: 500 }}>admin@devtool.com</p>
-            </div>
           </div>
         </header>
 
@@ -320,7 +273,7 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Footer */}
         <footer style={styles.footer}>
-          © 2026 DevTool Platform. Built with React & FastAPI
+          © 2026 DevTool Platform
         </footer>
       </div>
 

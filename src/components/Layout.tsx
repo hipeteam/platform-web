@@ -10,8 +10,8 @@ export function Layout({ children }: LayoutProps) {
   const location = useLocation()
 
   const menuItems = [
-    { path: '/', label: 'Download', icon: '📥' },
-    { path: '/versions', label: 'Versions', icon: '📋' },
+    { path: '/', label: 'Backlog2Redmine', icon: '🔄' },
+    { path: '/demo-effects', label: 'Demo Effects', icon: '🎨' },
   ]
 
   const isActive = (path: string) => location.pathname === path

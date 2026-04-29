@@ -3,6 +3,21 @@ import { useState, useEffect } from 'react'
 import { getVersions, compareVersion } from '../services/api'
 import { colors, gradients, shadows, borderRadius, spacing, transitions, animations } from '../styles/theme'
 
+function getUserVersionBadgeStyle(isUpToDate: boolean): React.CSSProperties {
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: `${spacing.sm} ${spacing.md}`,
+    borderRadius: borderRadius.full,
+    fontSize: '13px',
+    fontWeight: 700,
+    background: isUpToDate ? colors.success.light : colors.warning.light,
+    color: isUpToDate ? colors.success.dark : colors.warning.dark,
+    boxShadow: isUpToDate ? 'inset 0 2px 4px rgba(34, 197, 94, 0.1)' : 'inset 0 2px 4px rgba(245, 158, 11, 0.1)',
+  }
+}
+
 interface Version {
   id: number
   name: string
@@ -152,19 +167,8 @@ export function Backlog2RedminePage() {
       color: isLatest ? colors.success.dark : colors.slate[600],
       boxShadow: isLatest ? 'inset 0 2px 4px rgba(34, 197, 94, 0.15)' : 'none',
       transition: `transform ${transitions.fast}`,
-    } as React.CSSProperties,
-    userVersionBadge: (isUpToDate: boolean) => ({
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '6px',
-      padding: `${spacing.sm} ${spacing.md}`,
-      borderRadius: borderRadius.full,
-      fontSize: '13px',
-      fontWeight: 700,
-      background: isUpToDate ? colors.success.light : colors.warning.light,
-      color: isUpToDate ? colors.success.dark : colors.warning.dark,
-      boxShadow: isUpToDate ? 'inset 0 2px 4px rgba(34, 197, 94, 0.1)' : 'inset 0 2px 4px rgba(245, 158, 11, 0.1)',
-    } as React.CSSProperties),
+    }) as React.CSSProperties,
+    userVersionBadge: getUserVersionBadgeStyle,
     table: {
       width: '100%',
       borderCollapse: 'collapse',

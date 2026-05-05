@@ -32,7 +32,10 @@ export function Layout({ children }: LayoutProps) {
       flexDirection: 'column',
       boxShadow: '4px 0 32px rgba(0,0,0,0.4), -2px 0 8px rgba(0,0,0,0.2)',
       borderRight: '1px solid rgba(148, 163, 184, 0.1)',
-      position: 'relative' as const,
+      position: 'sticky' as const,
+      top: 0,
+      alignSelf: 'flex-start',
+      height: '100vh',
       overflow: 'hidden',
     } as React.CSSProperties,
     logoSection: {

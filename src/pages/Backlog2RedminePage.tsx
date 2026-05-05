@@ -1,7 +1,36 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect } from 'react'
 import { getVersions, compareVersion } from '../services/api'
+import type { VersionItem, VersionCompareResult } from '../types/version'
 import { colors, gradients, shadows, borderRadius, spacing, transitions, animations } from '../styles/theme'
+
+function getVersionTimestamp(version: VersionItem): number {
+  const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0
+  return Number.isNaN(releaseTime) ? 0 : releaseTime
+}
+
+function parseChangelogItem(item: string) {
+  const trimmedLine = item.trim()
+  const indentLevel = (item.match(/^(\s*)/) || ['', ''])[1].length / 2
+  const markerMatch = trimmedLine.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|[A-Z][A-Z0-9 ]+):\s*/u)
+  const marker = markerMatch?.[1] ?? ''
+  const isSectionHeader = Boolean(markerMatch)
+  const isSubItem = indentLevel > 0 || /^[-*▸]/.test(trimmedLine)
+  const displayText = trimmedLine
+    .replace(/^[-*▸]\s*/, '')
+    .replace(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|[A-Z][A-Z0-9 ]+):\s*/u, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim()
+
+  return {
+    displayText,
+    indentLevel,
+    isSectionHeader,
+    isSubItem,
+    marker,
+  }
+}
 
 function getUserVersionBadgeStyle(isUpToDate: boolean): React.CSSProperties {
   return {
@@ -18,30 +47,11 @@ function getUserVersionBadgeStyle(isUpToDate: boolean): React.CSSProperties {
   }
 }
 
-interface Version {
-  id: number
-  name: string
-  version_number: string
-  description: string
-  release_date: string
-  is_latest: boolean
-  changelog?: string[]
-  download_url?: string
-}
-
-interface VersionCompareResult {
-  current_version: string
-  latest_version: string
-  is_up_to_date: boolean
-  changes: string[]
-  changes_count: number
-}
-
 export function Backlog2RedminePage() {
   const [currentVersion, setCurrentVersion] = useState('')
   const [expandedVersions, setExpandedVersions] = useState<number[]>([])
 
-  const { data: versions, isLoading, isError } = useQuery<Version[]>({
+  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>({
     queryKey: ['versions'],
     queryFn: getVersions,
   })
@@ -86,8 +96,10 @@ export function Backlog2RedminePage() {
     enabled: currentVersion.trim().length > 0,
   })
 
-  const latestVersion = versions?.find(v => v.is_latest)
-  const olderVersions = versions?.filter(v => !v.is_latest) || []
+  const sortedVersions = [...versions].sort((a, b) => getVersionTimestamp(b) - getVersionTimestamp(a))
+  const latestVersion = sortedVersions.find(v => v.is_latest) || sortedVersions[0]
+  const historyVersions = sortedVersions.filter(v => v.id !== latestVersion?.id)
+  const totalVersionsCount = sortedVersions.length
 
   const toggleVersionExpand = (versionId: number) => {
     setExpandedVersions(prev => 
@@ -293,8 +305,8 @@ export function Backlog2RedminePage() {
             e.currentTarget.style.boxShadow = shadows.lg
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: spacing.xl, flexWrap: 'wrap', gap: spacing.md }}>
-            <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl, flexWrap: 'wrap', gap: spacing.md }}>
+            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md }}>
                 <span style={{ 
                   width: 48, 
@@ -340,104 +352,96 @@ export function Backlog2RedminePage() {
                 {latestVersion.description || 'No description available'}
               </p>
             </div>
-            <a
-              href={latestVersion.download_url || "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={styles.downloadButton}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'
-                e.currentTarget.style.boxShadow = '0 12px 32px rgba(99, 102, 241, 0.5)'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0) scale(1)'
-                e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.4)'
-              }}
-            >
-              <span style={{ fontSize: 18 }}>⬇️</span>
-              <span>Download Now</span>
-            </a>
+            {latestVersion.download_url && (
+              <a
+                href={latestVersion.download_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ ...styles.downloadButton, alignSelf: 'center', flexShrink: 0 }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'
+                  e.currentTarget.style.boxShadow = '0 12px 32px rgba(99, 102, 241, 0.5)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'translateY(0) scale(1)'
+                  e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.4)'
+                }}
+              >
+                <span style={{ fontSize: 18, lineHeight: 1 }}>⬇</span>
+                <span>Download Now</span>
+              </a>
+            )}
           </div>
 
-          {latestVersion.changelog && latestVersion.changelog.length > 0 && (
-            <div style={{ 
-              marginTop: spacing.xl, 
-              paddingTop: spacing.xl, 
-              borderTop: `1px solid ${colors.slate[200]}` 
-            }}>
-              <h3 style={{ 
-                margin: `0 0 ${spacing.md}`, 
-                fontSize: 16, 
-                color: colors.slate[700], 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: spacing.sm,
-                fontWeight: 700,
-              }}>
-                <span>📝</span>
-                What's New
-              </h3>
-              <div style={{ margin: 0 }}>
-                {latestVersion.changelog.map((item, index) => {
-                  const trimmedLine = item.trim()
-                  const indentLevel = (item.match(/^(\s*)/) || ['', ''])[1].length / 2
-                  const isSectionHeader = trimmedLine.includes('✨') || trimmedLine.includes('🔧') || trimmedLine.includes('🔄') || trimmedLine.includes('📝') || trimmedLine.includes('🚀')
-                  const isSubItem = indentLevel > 0 || trimmedLine.startsWith('▸') || trimmedLine.startsWith('-') && indentLevel > 0
-                  
-                  // Clean up the text
-                  let displayText = trimmedLine
-                    .replace(/^[-*]\s*/, '') // Remove bullet points
-                    .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold markdown
-                    .replace(/`([^`]+)`/g, '$1') // Remove inline code
-                    .trim()
-                  
-                  return (
-                    <div 
-                      key={index} 
-                      style={{ 
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: spacing.sm,
-                        marginBottom: isSectionHeader ? spacing.lg : spacing.sm,
-                        paddingLeft: indentLevel > 0 ? spacing.lg : '0',
-                        animation: 'fadeInLeft 0.3s ease-out',
-                        animationDelay: `${index * 0.03}s`,
-                        animationFillMode: 'both',
-                      }}
-                    >
-                      {!isSubItem && !isSectionHeader && (
-                        <span style={{ 
-                          color: '#6366f1', 
-                          fontWeight: 600,
-                          minWidth: '16px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          fontSize: '12px'
-                        }}>•</span>
-                      )}
-                      {isSectionHeader && (
-                        <span style={{ 
-                          fontSize: '16px',
-                          minWidth: '20px'
-                        }}>
-                          {displayText.charAt(0)}
-                        </span>
-                      )}
-                      <span style={{ 
-                        fontWeight: isSectionHeader ? 700 : 500,
-                        color: isSectionHeader ? colors.slate[800] : colors.slate[600],
-                        lineHeight: 1.6,
-                        fontSize: isSectionHeader ? '14px' : '13px',
-                        flex: 1
-                      }}>
-                        {displayText}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+           {latestVersion.changelog && latestVersion.changelog.length > 0 && (
+             <div style={{ 
+               marginTop: spacing.xl, 
+               paddingTop: spacing.xl, 
+               borderTop: `1px solid ${colors.slate[200]}` 
+             }}>
+               <h3 style={{ 
+                 margin: `0 0 ${spacing.md}`, 
+                 fontSize: 16, 
+                 color: colors.slate[700], 
+                 display: 'flex', 
+                 alignItems: 'center', 
+                 gap: spacing.sm,
+                 fontWeight: 700,
+               }}>
+                 <span>📝</span>
+                 What's New
+               </h3>
+               <div style={{ margin: 0 }}>
+                 {latestVersion.changelog.map((item, index) => {
+                   const { displayText, indentLevel, isSectionHeader, isSubItem, marker } = parseChangelogItem(item);
+                   return (
+                     <div 
+                       key={index} 
+                       style={{ 
+                         display: 'flex',
+                         alignItems: 'flex-start',
+                         gap: spacing.sm,
+                         marginBottom: isSectionHeader ? spacing.lg : spacing.sm,
+                         paddingLeft: indentLevel > 0 ? spacing.lg : '0',
+                         animation: 'fadeInLeft 0.3s ease-out',
+                         animationDelay: `${index * 0.03}s`,
+                         animationFillMode: 'both',
+                       }}
+                     >
+                       {!isSubItem && !isSectionHeader && (
+                         <span style={{ 
+                           color: '#6366f1', 
+                           fontWeight: 600,
+                           minWidth: '16px',
+                           display: 'inline-flex',
+                           alignItems: 'center',
+                           fontSize: '12px'
+                         }}>•</span>
+                       )}
+                       {isSectionHeader && (
+                         <span style={{ 
+                           fontSize: '16px',
+                           minWidth: '20px',
+                           color: colors.slate[800],
+                         }}>
+                           {marker}
+                         </span>
+                       )}
+                       <span style={{ 
+                         fontWeight: isSectionHeader ? 700 : 500,
+                         color: isSectionHeader ? colors.slate[800] : colors.slate[600],
+                         lineHeight: 1.6,
+                         fontSize: isSectionHeader ? '14px' : '13px',
+                         flex: 1
+                       }}>
+                         {displayText}
+                       </span>
+                     </div>
+                   )
+                 })}
+               </div>
+             </div>
+           )}
         </section>
       )}
 
@@ -524,14 +528,15 @@ export function Backlog2RedminePage() {
             </p>
           </div>
           <div style={styles.countBadge}>
-            <span style={{ width: 24, height: 24, borderRadius: '50%', background: gradients.primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-              {versions?.length || 0}
-            </span>
+              <span style={{ width: 24, height: 24, borderRadius: '50%', background: gradients.primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+                {totalVersionsCount}
+              </span>
+
             <span>total versions</span>
           </div>
         </div>
 
-        {versions && versions.length > 0 ? (
+        {historyVersions.length > 0 ? (
           <div style={{ overflowX: 'auto', borderRadius: borderRadius.lg, border: `1px solid ${colors.slate[200]}` }}>
             <table style={styles.table}>
               <thead>
@@ -544,7 +549,7 @@ export function Backlog2RedminePage() {
                 </tr>
               </thead>
               <tbody>
-                {versions.map((item, index) => {
+                {historyVersions.map((item, index) => {
                   const isExpanded = expandedVersions.includes(item.id)
                   const hasChangelog = item.changelog && item.changelog.length > 0
                   
@@ -600,9 +605,10 @@ export function Backlog2RedminePage() {
                                 fontSize: '13px',
                                 fontWeight: 600,
                               }}
-                            >
-                              ⬇️ Download
-                            </a>
+                              >
+                                ⬇ Download
+                              </a>
+
                           )}
                           {hasChangelog && (
                             <button

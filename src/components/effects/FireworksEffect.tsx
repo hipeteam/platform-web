@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 export default function FireworksEffect() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -12,6 +12,7 @@ export default function FireworksEffect() {
 
     canvas.width = canvas.offsetWidth
     canvas.height = canvas.offsetHeight
+    const canvasHeight = canvas.height
 
     let animationFrameId: number
     const particles: Particle[] = []
@@ -64,10 +65,11 @@ export default function FireworksEffect() {
       color: string
       exploded: boolean
 
-      constructor(x: number, targetY: number, color: string) {
-        this.x = x
-        this.y = canvas.height
-        this.targetY = targetY
+        constructor(x: number, targetY: number, color: string) {
+          this.x = x
+          this.y = canvasHeight
+          this.targetY = targetY
+
         this.color = color
         this.vy = -Math.random() * 3 - 8
         this.exploded = false

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { getVersions, compareVersion } from '../services/api'
 import type { VersionItem, VersionCompareResult } from '../types/version'
 import { colors, gradients, shadows, borderRadius, spacing, transitions, animations } from '../styles/theme'
@@ -51,10 +51,10 @@ export function Backlog2RedminePage() {
   const [currentVersion, setCurrentVersion] = useState('')
   const [expandedVersions, setExpandedVersions] = useState<number[]>([])
 
-  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>({
+  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>(({
     queryKey: ['versions'],
     queryFn: getVersions,
-  })
+  }))
 
   // Auto-detect current version from localStorage (sent by extension)
   useEffect(() => {
@@ -96,10 +96,18 @@ export function Backlog2RedminePage() {
     enabled: currentVersion.trim().length > 0,
   })
 
-  const sortedVersions = [...versions].sort((a, b) => getVersionTimestamp(b) - getVersionTimestamp(a))
+  const sortedVersions = [...versions].sort((a, b) => {
+    const timeA = getVersionTimestamp(a)
+    const timeB = getVersionTimestamp(b)
+    if (timeA !== timeB) {
+      return timeB - timeA
+    }
+    return b.id - a.id // Fallback sort for stability
+  })
+
   const latestVersion = sortedVersions.find(v => v.is_latest) || sortedVersions[0]
   const historyVersions = sortedVersions.filter(v => v.id !== latestVersion?.id)
-  const totalVersionsCount = sortedVersions.length
+  const totalHistoryVersionsCount = historyVersions.length
 
   const toggleVersionExpand = (versionId: number) => {
     setExpandedVersions(prev => 
@@ -391,55 +399,63 @@ export function Backlog2RedminePage() {
                  <span>📝</span>
                  What's New
                </h3>
-               <div style={{ margin: 0 }}>
+               <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
                  {latestVersion.changelog.map((item, index) => {
                    const { displayText, indentLevel, isSectionHeader, isSubItem, marker } = parseChangelogItem(item);
-                   return (
-                     <div 
-                       key={index} 
-                       style={{ 
-                         display: 'flex',
-                         alignItems: 'flex-start',
-                         gap: spacing.sm,
-                         marginBottom: isSectionHeader ? spacing.lg : spacing.sm,
-                         paddingLeft: indentLevel > 0 ? spacing.lg : '0',
+
+                   if (isSectionHeader) {
+                     return (
+                       <li key={index} style={{
+                         paddingTop: index > 0 ? spacing.lg : 0,
+                         marginBottom: spacing.sm,
                          animation: 'fadeInLeft 0.3s ease-out',
                          animationDelay: `${index * 0.03}s`,
                          animationFillMode: 'both',
+                         paddingLeft: `${indentLevel * 24}px`,
+                       }}>
+                         <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
+                           <span style={{ fontSize: '16px', color: colors.slate[800] }}>{marker}</span>
+                           <h4 style={{
+                             margin: 0,
+                             fontWeight: 700,
+                             color: colors.slate[800],
+                             fontSize: '14px',
+                           }}>{displayText}</h4>
+                         </div>
+                       </li>
+                     );
+                   }
+
+                   return (
+                     <li
+                       key={index}
+                       style={{
+                         display: 'flex',
+                         alignItems: 'flex-start',
+                         gap: spacing.md,
+                         paddingLeft: `${indentLevel * 24}px`,
+                         animation: 'fadeInLeft 0.3s ease-out',
+                         animationDelay: `${index * 0.03}s`,
+                         animationFillMode: 'both',
+                         marginBottom: spacing.sm,
+                         lineHeight: 1.6,
                        }}
                      >
-                       {!isSubItem && !isSectionHeader && (
-                         <span style={{ 
-                           color: '#6366f1', 
-                           fontWeight: 600,
-                           minWidth: '16px',
-                           display: 'inline-flex',
-                           alignItems: 'center',
-                           fontSize: '12px'
-                         }}>•</span>
-                       )}
-                       {isSectionHeader && (
-                         <span style={{ 
-                           fontSize: '16px',
-                           minWidth: '20px',
-                           color: colors.slate[800],
-                         }}>
-                           {marker}
-                         </span>
-                       )}
-                       <span style={{ 
-                         fontWeight: isSectionHeader ? 700 : 500,
-                         color: isSectionHeader ? colors.slate[800] : colors.slate[600],
-                         lineHeight: 1.6,
-                         fontSize: isSectionHeader ? '14px' : '13px',
+                       <span style={{ color: '#6366f1', fontWeight: 'bold', paddingTop: '1px' }}>
+                         {isSubItem ? '▸' : '•'}
+                       </span>
+                       <span style={{
+                         fontWeight: 500,
+                         color: colors.slate[600],
+                         fontSize: '13px',
                          flex: 1
                        }}>
                          {displayText}
                        </span>
-                     </div>
-                   )
+                     </li>
+                   );
                  })}
-               </div>
+               </ul>
              </div>
            )}
         </section>
@@ -529,7 +545,7 @@ export function Backlog2RedminePage() {
           </div>
           <div style={styles.countBadge}>
               <span style={{ width: 24, height: 24, borderRadius: '50%', background: gradients.primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-                {totalVersionsCount}
+                {totalHistoryVersionsCount}
               </span>
 
             <span>total versions</span>
@@ -554,75 +570,128 @@ export function Backlog2RedminePage() {
                   const hasChangelog = item.changelog && item.changelog.length > 0
                   
                   return (
-                    <tr
-                      key={item.id}
-                      style={{
-                        background: index % 2 === 0 ? '#fff' : colors.slate[50],
-                        transition: `all ${transitions.normal}`,
-                        animation: 'fadeInUp 0.4s ease-out',
-                        animationDelay: `${index * 0.05}s`,
-                        animationFillMode: 'both',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = colors.slate[50]
-                        e.currentTarget.style.transform = 'scale(1.01)'
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = index % 2 === 0 ? '#fff' : colors.slate[50]
-                        e.currentTarget.style.transform = 'scale(1)'
-                      }}
-                    >
-                      <td style={{ ...styles.td, fontWeight: 700, color: colors.slate[800], fontSize: '15px' }}>
-                        <span style={styles.versionBadge}>{item.version_number}</span>
-                      </td>
-                      <td style={{ ...styles.td, maxWidth: 400, color: colors.slate[600], lineHeight: 1.5 }}>
-                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {item.description || <span style={{ color: colors.slate[400], fontStyle: 'italic' }}>No description</span>}
-                        </span>
-                      </td>
-                      <td style={{ ...styles.td, fontSize: '13px', fontWeight: 500 }}>
-                        {item.release_date ? new Date(item.release_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
-                      </td>
-                      <td style={styles.td}>
-                        <span style={styles.statusBadge(item.is_latest)}>
-                          <span style={{ fontSize: 14 }}>{item.is_latest ? '⭐' : '○'}</span>
-                          <span>{item.is_latest ? 'Latest' : 'Stable'}</span>
-                        </span>
-                      </td>
-                      <td style={styles.td}>
-                        <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
-                          {item.download_url && (
-                            <a
-                              href={item.download_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ 
-                                padding: `${spacing.xs} ${spacing.sm}`, 
-                                background: gradients.primary, 
-                                color: '#fff', 
-                                borderRadius: borderRadius.md, 
-                                textDecoration: 'none',
-                                fontSize: '13px',
-                                fontWeight: 600,
-                              }}
-                              >
-                                ⬇ Download
-                              </a>
+                    <Fragment key={item.id}>
+                      <tr
+                        style={{
+                          background: index % 2 === 0 ? '#fff' : colors.slate[50],
+                          transition: `all ${transitions.normal}`,
+                          animation: 'fadeInUp 0.4s ease-out',
+                          animationDelay: `${index * 0.05}s`,
+                          animationFillMode: 'both',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = colors.slate[100]
+                          e.currentTarget.style.transform = 'scale(1.01)'
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = index % 2 === 0 ? '#fff' : colors.slate[50]
+                          e.currentTarget.style.transform = 'scale(1)'
+                        }}
+                      >
+                        <td style={{ ...styles.td, fontWeight: 700, color: colors.slate[800], fontSize: '15px' }}>
+                          <span style={styles.versionBadge}>{item.version_number}</span>
+                        </td>
+                        <td style={{ ...styles.td, maxWidth: 400, color: colors.slate[600], lineHeight: 1.5 }}>
+                          <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {item.description || <span style={{ color: colors.slate[400], fontStyle: 'italic' }}>No description</span>}
+                          </span>
+                        </td>
+                        <td style={{ ...styles.td, fontSize: '13px', fontWeight: 500 }}>
+                          {item.release_date ? new Date(item.release_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                        </td>
+                        <td style={styles.td}>
+                          <span style={styles.statusBadge(item.is_latest)}>
+                            <span style={{ fontSize: 14 }}>{item.is_latest ? '⭐' : '○'}</span>
+                            <span>{item.is_latest ? 'Latest' : 'Stable'}</span>
+                          </span>
+                        </td>
+                        <td style={styles.td}>
+                          <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
+                            {item.download_url && (
+                              <a
+                                href={item.download_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ 
+                                  padding: `${spacing.xs} ${spacing.sm}`, 
+                                  background: gradients.primary, 
+                                  color: '#fff', 
+                                  borderRadius: borderRadius.md, 
+                                  textDecoration: 'none',
+                                  fontSize: '13px',
+                                  fontWeight: 600,
+                                }}
+                                >
+                                  ⬇ Download
+                                </a>
 
-                          )}
-                          {hasChangelog && (
-                            <button
-                              onClick={() => toggleVersionExpand(item.id)}
-                              style={styles.expandButton}
-                              onMouseEnter={(e) => e.currentTarget.style.color = '#6366f1'}
-                              onMouseLeave={(e) => e.currentTarget.style.color = colors.slate[500]}
-                            >
-                              {isExpanded ? '▲ Hide' : '▼ Changelog'} ({item.changelog?.length})
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                            )}
+                            {hasChangelog && (
+                              <button
+                                onClick={() => toggleVersionExpand(item.id)}
+                                style={styles.expandButton}
+                                onMouseEnter={(e) => e.currentTarget.style.color = '#6366f1'}
+                                onMouseLeave={(e) => e.currentTarget.style.color = colors.slate[500]}
+                              >
+                                {isExpanded ? '▲ Hide' : '▼ Changelog'} ({item.changelog?.length})
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {isExpanded && hasChangelog && (
+                        <tr key={`${item.id}-changelog`}>
+                          <td colSpan={5} style={{ padding: `${spacing.lg} ${spacing['2xl']}`, background: colors.slate[50] }}>
+                            <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
+                              {item.changelog!.map((change, idx) => {
+                                  const { displayText, indentLevel, isSectionHeader, isSubItem, marker } = parseChangelogItem(change);
+                                  if (isSectionHeader) {
+                                      return (
+                                          <li key={idx} style={{
+                                            paddingTop: idx > 0 ? spacing.md : 0,
+                                            marginBottom: spacing.sm,
+                                            paddingLeft: `${indentLevel * 24}px`,
+                                          }}>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
+                                                  <span style={{ fontSize: '16px', color: colors.slate[800] }}>{marker}</span>
+                                                  <h4 style={{
+                                                      margin: 0,
+                                                      fontWeight: 700,
+                                                      color: colors.slate[800],
+                                                      fontSize: '14px',
+                                                  }}>{displayText}</h4>
+                                              </div>
+                                          </li>
+                                      );
+                                  }
+                                  return (
+                                      <li key={idx} style={{
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: spacing.md,
+                                        paddingLeft: `${indentLevel * 24}px`,
+                                        marginBottom: spacing.sm,
+                                        lineHeight: 1.6,
+                                      }}>
+                                          <span style={{ color: '#6366f1', fontWeight: 'bold', paddingTop: '1px' }}>
+                                            {isSubItem ? '▸' : '•'}
+                                          </span>
+                                          <span style={{
+                                              fontWeight: 500,
+                                              color: colors.slate[600],
+                                              fontSize: '13px',
+                                              flex: 1
+                                          }}>
+                                            {displayText}
+                                          </span>
+                                      </li>
+                                  );
+                              })}
+                            </ul>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>

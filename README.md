@@ -1,6 +1,6 @@
-# Dev Tool Platform - Frontend
+# Platform - Frontend
 
-React + TypeScript + Vite frontend cho Dev Tool Platform.
+React + TypeScript + Vite frontend cho Platform.
 
 ## 🎯 Tính năng
 

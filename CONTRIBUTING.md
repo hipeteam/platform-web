@@ -1,4 +1,4 @@
-# Contributing to Dev Tool Platform Frontend
+# Contributing to Platform Frontend
 
 ## Development Setup
 

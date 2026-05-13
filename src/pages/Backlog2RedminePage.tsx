@@ -1,27 +1,63 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect, Fragment } from 'react'
-import { getVersions, compareVersion } from '../services/api'
-import type { VersionItem, VersionCompareResult } from '../types/version'
-import { colors, gradients, shadows, borderRadius, spacing, transitions, animations } from '../styles/theme'
+import { useQuery } from '@tanstack/react-query';
+import { useState, useEffect } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  Button,
+  Chip,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  IconButton,
+  CircularProgress,
+  Alert,
+  Fade,
+  LinearProgress,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+} from '@mui/material';
+import {
+  Download as DownloadIcon,
+  Update as UpdateIcon,
+  CheckCircle as CheckCircleIcon,
+  Warning as WarningIcon,
+  History as HistoryIcon,
+  RocketLaunch as RocketLaunchIcon,
+  Description as DescriptionIcon,
+} from '@mui/icons-material';
+import { getVersions, compareVersion } from '../services/api';
+import type { VersionItem, VersionCompareResult } from '../types/version';
 
 function getVersionTimestamp(version: VersionItem): number {
-  const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0
-  return Number.isNaN(releaseTime) ? 0 : releaseTime
+  const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0;
+  return Number.isNaN(releaseTime) ? 0 : releaseTime;
 }
 
-function parseChangelogItem(item: string) {
-  const trimmedLine = item.trim()
-  const indentLevel = (item.match(/^(\s*)/) || ['', ''])[1].length / 2
-  const markerMatch = trimmedLine.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|[A-Z][A-Z0-9 ]+):\s*/u)
-  const marker = markerMatch?.[1] ?? ''
-  const isSectionHeader = Boolean(markerMatch)
-  const isSubItem = indentLevel > 0 || /^[-*▸]/.test(trimmedLine)
+function parseChangelogItem(item: unknown) {
+  if (typeof item !== 'string') {
+    return { displayText: '', indentLevel: 0, isSectionHeader: false, isSubItem: false, marker: '' };
+  }
+  const trimmedLine = item.trim();
+  const indentLevel = (item.match(/^(\s*)/) || ['', ''])[1].length / 2;
+  const markerMatch = trimmedLine.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|[A-Z][A-Z0-9 ]+):\s*/u);
+  const marker = markerMatch?.[1] ?? '';
+  const isSectionHeader = Boolean(markerMatch);
+  const isSubItem = indentLevel > 0 || /^[-*▸]/.test(trimmedLine);
   const displayText = trimmedLine
     .replace(/^[-*▸]\s*/, '')
     .replace(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|[A-Z][A-Z0-9 ]+):\s*/u, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .trim()
+    .trim();
 
   return {
     displayText,
@@ -29,701 +65,493 @@ function parseChangelogItem(item: string) {
     isSectionHeader,
     isSubItem,
     marker,
-  }
-}
-
-function getUserVersionBadgeStyle(isUpToDate: boolean): React.CSSProperties {
-  return {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: `${spacing.sm} ${spacing.md}`,
-    borderRadius: borderRadius.full,
-    fontSize: '13px',
-    fontWeight: 700,
-    background: isUpToDate ? colors.success.light : colors.warning.light,
-    color: isUpToDate ? colors.success.dark : colors.warning.dark,
-    boxShadow: isUpToDate ? 'inset 0 2px 4px rgba(34, 197, 94, 0.1)' : 'inset 0 2px 4px rgba(245, 158, 11, 0.1)',
-  }
+  };
 }
 
 export function Backlog2RedminePage() {
-  const [currentVersion, setCurrentVersion] = useState('')
-  const [expandedVersions, setExpandedVersions] = useState<number[]>([])
+  const [currentVersion, setCurrentVersion] = useState('');
+  const [expandedVersions, setExpandedVersions] = useState<number[]>([]);
 
-  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>(({
+  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>({
     queryKey: ['versions'],
     queryFn: getVersions,
-  }))
+  });
 
-  // Auto-detect current version from localStorage (sent by extension)
   useEffect(() => {
     const checkStoredVersion = () => {
-      const stored = localStorage.getItem('extensionVersion')
+      const stored = localStorage.getItem('extensionVersion');
       if (stored) {
-        setCurrentVersion(stored)
-        return true
+        setCurrentVersion(stored);
+        return true;
       }
-      return false
-    }
+      return false;
+    };
 
     if (!checkStoredVersion()) {
       const handleMessage = (event: MessageEvent) => {
         if (event.data?.type === 'EXTENSION_VERSION' && event.data?.version) {
-          setCurrentVersion(event.data.version)
-          localStorage.setItem('extensionVersion', event.data.version)
-          window.removeEventListener('message', handleMessage)
+          setCurrentVersion(event.data.version);
+          localStorage.setItem('extensionVersion', event.data.version);
+          window.removeEventListener('message', handleMessage);
         }
-      }
+      };
 
-      window.addEventListener('message', handleMessage)
-
+      window.addEventListener('message', handleMessage);
       const timeout = setTimeout(() => {
-        window.removeEventListener('message', handleMessage)
-      }, 3000)
+        window.removeEventListener('message', handleMessage);
+      }, 3000);
 
       return () => {
-        window.removeEventListener('message', handleMessage)
-        clearTimeout(timeout)
-      }
+        window.removeEventListener('message', handleMessage);
+        clearTimeout(timeout);
+      };
     }
-  }, [])
+  }, []);
 
-  // Compare current version with latest
   const compareQuery = useQuery<VersionCompareResult>({
     queryKey: ['compare-version', currentVersion],
     queryFn: () => compareVersion(currentVersion),
-    enabled: currentVersion.trim().length > 0,
-  })
+    enabled: String(currentVersion).trim().length > 0,
+  });
 
-  const sortedVersions = [...versions].sort((a, b) => {
-    const timeA = getVersionTimestamp(a)
-    const timeB = getVersionTimestamp(b)
-    if (timeA !== timeB) {
-      return timeB - timeA
-    }
-    return b.id - a.id // Fallback sort for stability
-  })
-
-  const latestVersion = sortedVersions.find(v => v.is_latest) || sortedVersions[0]
-  const historyVersions = sortedVersions.filter(v => v.id !== latestVersion?.id)
-  const totalHistoryVersionsCount = historyVersions.length
+  const sortedVersions = [...versions].sort((a, b) => getVersionTimestamp(b) - getVersionTimestamp(a));
+  const latestVersion = sortedVersions.find((v) => v.is_latest) || sortedVersions[0];
+  const historyVersions = sortedVersions.filter((v) => v.id !== latestVersion?.id);
+  const historyCount = historyVersions.length;
 
   const toggleVersionExpand = (versionId: number) => {
-    setExpandedVersions(prev => 
-      prev.includes(versionId) 
-        ? prev.filter(id => id !== versionId)
-        : [...prev, versionId]
-    )
-  }
-
-  const styles = {
-    container: {
-      display: 'grid',
-      gap: spacing.xl,
-      animation: 'slideUp 0.5s ease-out',
-    } as React.CSSProperties,
-    card: {
-      background: '#fff',
-      borderRadius: borderRadius.xl,
-      padding: spacing['2xl'],
-      boxShadow: shadows.lg,
-      border: `1px solid ${colors.slate[100]}`,
-      transition: `transform ${transitions.normal}, box-shadow ${transitions.normal}`,
-    } as React.CSSProperties,
-    badge: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '6px',
-      padding: `${spacing.xs} ${spacing.md}`,
-      borderRadius: borderRadius.full,
-      fontSize: '12px',
-      fontWeight: 700,
-      background: gradients.primary,
-      color: '#fff',
-      marginBottom: spacing.md,
-      boxShadow: shadows.glow,
-      textTransform: 'uppercase' as const,
-      letterSpacing: '0.5px',
-    } as React.CSSProperties,
-    downloadButton: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: `${spacing.lg} ${spacing.xl}`,
-      background: gradients.primary,
-      color: '#fff',
-      borderRadius: borderRadius.lg,
-      textDecoration: 'none',
-      fontWeight: 700,
-      fontSize: '15px',
-      boxShadow: '0 8px 24px rgba(99, 102, 241, 0.4)',
-      transition: `all ${transitions.normal}`,
-      border: 'none',
-      cursor: 'pointer',
-      letterSpacing: '-0.2px',
-    } as React.CSSProperties,
-    versionBadge: {
-      display: 'inline-block',
-      padding: `${spacing.xs} ${spacing.sm}`,
-      borderRadius: borderRadius.md,
-      background: `linear-gradient(135deg, ${colors.slate[100]} 0%, ${colors.slate[200]} 100%)`,
-      color: colors.slate[700],
-      fontWeight: 700,
-      fontSize: '13px',
-      fontFamily: 'monospace',
-      border: `1px solid ${colors.slate[200]}`,
-      boxShadow: shadows.sm,
-    } as React.CSSProperties,
-    statusBadge: (isLatest: boolean) => ({
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '6px',
-      padding: `${spacing.xs} ${spacing.md}`,
-      borderRadius: borderRadius.full,
-      fontSize: '12px',
-      fontWeight: 700,
-      background: isLatest ? colors.success.light : colors.slate[100],
-      color: isLatest ? colors.success.dark : colors.slate[600],
-      boxShadow: isLatest ? 'inset 0 2px 4px rgba(34, 197, 94, 0.15)' : 'none',
-      transition: `transform ${transitions.fast}`,
-    }) as React.CSSProperties,
-    userVersionBadge: getUserVersionBadgeStyle,
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-      fontSize: '14px',
-    } as React.CSSProperties,
-    th: {
-      textAlign: 'left' as const,
-      padding: `${spacing.lg} ${spacing.xl}`,
-      background: gradients.primary,
-      color: '#fff',
-      fontWeight: 700,
-      fontSize: '12px',
-      textTransform: 'uppercase' as const,
-      letterSpacing: '0.8px',
-      borderBottom: 'none',
-    } as React.CSSProperties,
-    td: {
-      padding: `${spacing.lg} ${spacing.xl}`,
-      borderTop: `1px solid ${colors.slate[200]}`,
-      color: colors.slate[600],
-      verticalAlign: 'middle' as const,
-      transition: `background ${transitions.fast}`,
-    } as React.CSSProperties,
-    header: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: spacing.xl,
-      flexWrap: 'wrap' as const,
-      gap: spacing.md,
-    } as React.CSSProperties,
-    countBadge: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: `${spacing.sm} ${spacing.md}`,
-      background: `linear-gradient(135deg, ${colors.slate[100]} 0%, ${colors.slate[200]} 100%)`,
-      borderRadius: borderRadius.full,
-      fontSize: '13px',
-      fontWeight: 600,
-      color: colors.slate[600],
-      border: `1px solid ${colors.slate[200]}`,
-    } as React.CSSProperties,
-    changelogItem: {
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: spacing.sm,
-      padding: `${spacing.sm} 0`,
-      color: colors.slate[600],
-      lineHeight: 1.6,
-      animation: 'fadeInLeft 0.4s ease-out',
-      animationFillMode: 'both',
-    } as React.CSSProperties,
-    expandButton: {
-      background: 'none',
-      border: 'none',
-      cursor: 'pointer',
-      padding: spacing.xs,
-      color: colors.slate[500],
-      transition: `all ${transitions.fast}`,
-      fontSize: '12px',
-    } as React.CSSProperties,
-    versionInfo: {
-      background: `linear-gradient(135deg, ${colors.slate[50]} 0%, ${colors.slate[100]} 100%)`,
-      borderRadius: borderRadius.lg,
-      padding: spacing.xl,
-      border: `1px solid ${colors.slate[200]}`,
-    } as React.CSSProperties,
-  }
+    setExpandedVersions((prev) =>
+      prev.includes(versionId) ? prev.filter((id) => id !== versionId) : [...prev, versionId]
+    );
+  };
 
   if (isLoading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
-        <div style={{ textAlign: 'center', animation: 'scaleIn 0.5s ease-out' }}>
-          <div 
-            style={{ 
-              width: 56, 
-              height: 56, 
-              border: '4px solid #e2e8f0', 
-              borderTopColor: '#6366f1', 
-              borderRadius: '50%', 
-              animation: 'spin 1s linear infinite',
-              margin: '0 auto 24px',
-              boxShadow: '0 0 20px rgba(99, 102, 241, 0.3)',
-            }} 
-          />
-          <p style={{ color: colors.slate[500], fontSize: 16, fontWeight: 500 }}>Loading versions...</p>
-        </div>
-      </div>
-    )
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+        <Box sx={{ textAlign: 'center' }}>
+          <CircularProgress size={56} thickness={4} sx={{ mb: 3 }} />
+          <Typography color="text.secondary" variant="body1" fontWeight={500}>
+            Loading versions...
+          </Typography>
+        </Box>
+      </Box>
+    );
   }
 
   if (isError) {
     return (
-      <div style={{ 
-        background: colors.error.light, 
-        border: `1px solid ${colors.error.light}`, 
-        borderRadius: borderRadius.xl, 
-        padding: spacing.xl, 
-        textAlign: 'center',
-        animation: 'fadeIn 0.3s ease-out',
-      }}>
-        <div style={{ fontSize: 48, marginBottom: spacing.md }}>⚠️</div>
-        <p style={{ color: colors.error.dark, fontSize: 16, margin: 0, fontWeight: 600 }}>Failed to load versions</p>
-        <p style={{ color: colors.slate[500], fontSize: 14, marginTop: spacing.sm }}>Please try again later</p>
-      </div>
-    )
+      <Alert severity="error" sx={{ mt: 2 }}>
+        <Typography variant="h6">Failed to load versions</Typography>
+        <Typography variant="body2">Please try again later</Typography>
+      </Alert>
+    );
   }
 
   return (
-    <div style={styles.container}>
-      {/* Latest Version Card with Download */}
+    <Box sx={{ display: 'grid', gap: 4 }}>
       {latestVersion && (
-        <section 
-          style={styles.card}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-4px)'
-            e.currentTarget.style.boxShadow = '0 12px 32px rgba(0,0,0,0.12)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)'
-            e.currentTarget.style.boxShadow = shadows.lg
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl, flexWrap: 'wrap', gap: spacing.md }}>
-            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md }}>
-                <span style={{ 
-                  width: 48, 
-                  height: 48, 
-                  borderRadius: borderRadius.xl,
-                  background: gradients.primary,
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 24,
-                  fontWeight: 700,
-                  boxShadow: shadows.glow,
-                }}>B2R</span>
-                <div>
-                  <h1 style={{ 
-                    margin: 0, 
-                    fontSize: 32, 
-                    color: colors.slate[800],
-                    fontWeight: 800,
-                    letterSpacing: '-0.5px',
-                  }}>Backlog2Redmine</h1>
-                  <p style={{ 
-                    margin: 0, 
-                    color: colors.slate[500], 
-                    fontSize: 14,
-                  }}>Ecosystem Management</p>
-                </div>
-              </div>
-              <span style={styles.badge}>🚀 Latest Version</span>
-              <h2 style={{ 
-                margin: `${spacing.sm} 0 ${spacing.sm}`, 
-                fontSize: 36, 
-                color: colors.slate[800],
-                fontWeight: 800,
-                letterSpacing: '-1px',
-                background: gradients.primary,
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}>{latestVersion.version_number}</h2>
-              <p style={{ margin: 0, color: colors.slate[500], fontSize: 16, lineHeight: 1.6 }}>
-                {latestVersion.description || 'No description available'}
-              </p>
-            </div>
-            {latestVersion.download_url && (
-              <a
-                href={latestVersion.download_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ ...styles.downloadButton, alignSelf: 'center', flexShrink: 0 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'
-                  e.currentTarget.style.boxShadow = '0 12px 32px rgba(99, 102, 241, 0.5)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0) scale(1)'
-                  e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.4)'
-                }}
-              >
-                <span style={{ fontSize: 18, lineHeight: 1 }}>⬇</span>
-                <span>Download Now</span>
-              </a>
-            )}
-          </div>
+        <Fade in={true} timeout={500}>
+          <Card>
+            <CardContent>
+              <Box sx={{ width: '100%' }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                    <Box
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 2,
+                        background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%)',
+                        color: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 20,
+                        fontWeight: 700,
+                        boxShadow: '0 8px 24px rgba(99, 102, 241, 0.4)',
+                      }}
+                    >
+                      B2R
+                    </Box>
+                    <Box>
+                      <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.5px' }}>
+                        Backlog2Redmine
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Ecosystem Management
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <Chip
+                    icon={<RocketLaunchIcon sx={{ fontSize: '16px !important' }} />}
+                    label="Latest Version"
+                    color="primary"
+                    sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', mb: 2 }}
+                  />
+                  <Typography
+                    variant="h2"
+                    sx={{
+                      fontWeight: 800,
+                      letterSpacing: '-1px',
+                      background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%)',
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      backgroundClip: 'text',
+                      mb: 1,
+                    }}
+                  >
+                    {latestVersion.version_number}
+                  </Typography>
+                  <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.6, mb: 3 }}>
+                    {latestVersion.description || 'No description available'}
+                  </Typography>
+                  {latestVersion.download_url && (
+                    <Button
+                      variant="contained"
+                      size="large"
+                      startIcon={<DownloadIcon />}
+                      href={latestVersion.download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{
+                        px: 4,
+                        py: 1.5,
+                        fontSize: '1rem',
+                        background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%)',
+                        '&:hover': {
+                          background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%)',
+                        },
+                      }}
+                    >
+                      Download Now
+                    </Button>
+                  )}
+                </Box>
 
-           {latestVersion.changelog && latestVersion.changelog.length > 0 && (
-             <div style={{ 
-               marginTop: spacing.xl, 
-               paddingTop: spacing.xl, 
-               borderTop: `1px solid ${colors.slate[200]}` 
-             }}>
-               <h3 style={{ 
-                 margin: `0 0 ${spacing.md}`, 
-                 fontSize: 16, 
-                 color: colors.slate[700], 
-                 display: 'flex', 
-                 alignItems: 'center', 
-                 gap: spacing.sm,
-                 fontWeight: 700,
-               }}>
-                 <span>📝</span>
-                 What's New
-               </h3>
-               <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
-                 {latestVersion.changelog.map((item, index) => {
-                   const { displayText, indentLevel, isSectionHeader, isSubItem, marker } = parseChangelogItem(item);
-
-                   if (isSectionHeader) {
-                     return (
-                       <li key={index} style={{
-                         paddingTop: index > 0 ? spacing.lg : 0,
-                         marginBottom: spacing.sm,
-                         animation: 'fadeInLeft 0.3s ease-out',
-                         animationDelay: `${index * 0.03}s`,
-                         animationFillMode: 'both',
-                         paddingLeft: `${indentLevel * 24}px`,
-                       }}>
-                         <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
-                           <span style={{ fontSize: '16px', color: colors.slate[800] }}>{marker}</span>
-                           <h4 style={{
-                             margin: 0,
-                             fontWeight: 700,
-                             color: colors.slate[800],
-                             fontSize: '14px',
-                           }}>{displayText}</h4>
-                         </div>
-                       </li>
-                     );
-                   }
-
-                   return (
-                     <li
-                       key={index}
-                       style={{
-                         display: 'flex',
-                         alignItems: 'flex-start',
-                         gap: spacing.md,
-                         paddingLeft: `${indentLevel * 24}px`,
-                         animation: 'fadeInLeft 0.3s ease-out',
-                         animationDelay: `${index * 0.03}s`,
-                         animationFillMode: 'both',
-                         marginBottom: spacing.sm,
-                         lineHeight: 1.6,
-                       }}
-                     >
-                       <span style={{ color: '#6366f1', fontWeight: 'bold', paddingTop: '1px' }}>
-                         {isSubItem ? '▸' : '•'}
-                       </span>
-                       <span style={{
-                         fontWeight: 500,
-                         color: colors.slate[600],
-                         fontSize: '13px',
-                         flex: 1
-                       }}>
-                         {displayText}
-                       </span>
-                     </li>
-                   );
-                 })}
-               </ul>
-             </div>
-           )}
-        </section>
-      )}
-
-      {/* Version Checker Card */}
-      {currentVersion && (
-        <section style={styles.card}>
-          <h2 style={{ 
-            margin: `0 0 ${spacing.xl}`, 
-            fontSize: 22, 
-            color: colors.slate[800], 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: spacing.sm,
-            fontWeight: 700,
-          }}>
-            <span>🔍</span>
-            Your Version Status
-          </h2>
-          
-          {compareQuery.isLoading && (
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: spacing.md, 
-              color: colors.slate[500],
-              padding: spacing.lg,
-              background: colors.slate[50],
-              borderRadius: borderRadius.lg,
-              animation: 'fadeIn 0.3s ease-out',
-            }}>
-              <div style={{ width: 24, height: 24, border: '3px solid #e2e8f0', borderTopColor: '#6366f1', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-              <span style={{ fontWeight: 500 }}>Checking version...</span>
-            </div>
-          )}
-
-          {compareQuery.data && (
-            <div style={styles.versionInfo}>
-              <div style={{ display: 'grid', gap: spacing.md }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: spacing.md, background: '#fff', borderRadius: borderRadius.md, boxShadow: shadows.sm }}>
-                  <span style={{ color: colors.slate[500], fontSize: 14, fontWeight: 500 }}>Your Version</span>
-                  <span style={{ fontWeight: 700, color: colors.slate[800], fontSize: 18, fontFamily: 'monospace' }}>{compareQuery.data.current_version}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: spacing.md, background: '#fff', borderRadius: borderRadius.md, boxShadow: shadows.sm }}>
-                  <span style={{ color: colors.slate[500], fontSize: 14, fontWeight: 500 }}>Latest Version</span>
-                  <span style={{ fontWeight: 700, color: colors.slate[800], fontSize: 18, fontFamily: 'monospace' }}>{compareQuery.data.latest_version}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: spacing.lg, borderTop: `1px solid ${colors.slate[200]}` }}>
-                  <span style={{ color: colors.slate[500], fontSize: 14, fontWeight: 500 }}>Status</span>
-                  <span style={styles.userVersionBadge(compareQuery.data.is_up_to_date)}>
-                    <span style={{ fontSize: 16 }}>{compareQuery.data.is_up_to_date ? '✅' : '⚠️'}</span>
-                    <span>{compareQuery.data.is_up_to_date ? 'Up to date' : 'Update available'}</span>
-                  </span>
-                </div>
-              </div>
-
-              {!compareQuery.data.is_up_to_date && compareQuery.data.changes_count > 0 && (
-                <div style={{ marginTop: spacing.lg, paddingTop: spacing.lg, borderTop: `1px solid ${colors.slate[200]}` }}>
-                  <h4 style={{ margin: `0 0 ${spacing.md}`, fontSize: 14, color: colors.slate[700], fontWeight: 700 }}>
-                    🎯 Available Updates ({compareQuery.data.changes_count})
-                  </h4>
-                  <ul style={{ margin: 0, paddingLeft: spacing.xl }}>
-                    {compareQuery.data.changes.map((change, index) => (
-                      <li key={index} style={{ color: colors.slate[600], marginBottom: spacing.sm, fontSize: 14 }}>
-                        {change}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                {latestVersion.changelog_grouped && Object.keys(latestVersion.changelog_grouped).length > 0 && (
+                <Box sx={{ mt: 4, pt: 4, borderTop: 1, borderColor: 'divider' }}>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}
+                  >
+                    <DescriptionIcon fontSize="small" color="primary" />
+                    What's New
+                  </Typography>
+                  <Box>
+                    {(() => {
+                      const entries = Object.entries(latestVersion.changelog_grouped);
+                      const singleGroup = entries.length === 1;
+                      return entries.map(([type, group]) => (
+                        <Box key={type} sx={{ mb: 2 }}>
+                          {!singleGroup && type !== 'General' && (
+                             <Typography component="div" variant="body2" color="primary" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'primary.main' }} />
+                              {type}
+                            </Typography>
+                          )}
+                          {(group as any).items.map((item: any, index: number) => {
+                            const text = typeof item === 'object' && item !== null ? item.text : item;
+                            const level = typeof item === 'object' && item !== null ? (item.level || 0) : 0;
+                            return (
+                              <Box
+                                key={index}
+                                sx={{
+                                  display: 'flex',
+                                  alignItems: 'flex-start',
+                                  gap: 1.5,
+                                  mb: 0.7,
+                                  pl: (!singleGroup && type !== 'General' ? 2.5 : 0) + (level * 2),
+                                }}
+                              >
+                                <Typography variant="body2" sx={{ color: 'text.secondary', opacity: 0.6, minWidth: 16 }}>
+                                  {level > 0 ? '◦' : '•'}
+                                </Typography>
+                                <Typography
+                                  component="span"
+                                  variant="body2"
+                                  sx={{
+                                    fontWeight: level > 0 ? 500 : 600,
+                                    color: 'grey.800',
+                                    lineHeight: 1.6,
+                                  }}
+                                >
+                                  {text}
+                                </Typography>
+                              </Box>
+                            );
+                          })}
+                        </Box>
+                      ));
+                    })()}
+                  </Box>
+                </Box>
               )}
-            </div>
-          )}
-        </section>
+            </Box>
+            </CardContent>
+          </Card>
+        </Fade>
       )}
 
-      {/* Version History Table */}
-      <section style={styles.card}>
-        <div style={styles.header}>
-          <div>
-            <h2 style={{ margin: `0 0 ${spacing.sm}`, fontSize: 28, color: colors.slate[800], fontWeight: 800 }}>
-              📋 Version History
-            </h2>
-            <p style={{ margin: 0, color: colors.slate[500], fontSize: 14 }}>
-              Track and manage all released versions
-            </p>
-          </div>
-          <div style={styles.countBadge}>
-              <span style={{ width: 24, height: 24, borderRadius: '50%', background: gradients.primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-                {totalHistoryVersionsCount}
-              </span>
+      {currentVersion && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 3 }}>
+              <UpdateIcon color="primary" />
+              Your Version Status
+            </Typography>
 
-            <span>total versions</span>
-          </div>
-        </div>
+            {compareQuery.isLoading && <LinearProgress sx={{ mb: 2, borderRadius: 1 }} />}
 
-        {historyVersions.length > 0 ? (
-          <div style={{ overflowX: 'auto', borderRadius: borderRadius.lg, border: `1px solid ${colors.slate[200]}` }}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Version</th>
-                  <th style={styles.th}>Description</th>
-                  <th style={styles.th}>Release Date</th>
-                  <th style={styles.th}>Status</th>
-                  <th style={styles.th}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {historyVersions.map((item, index) => {
-                  const isExpanded = expandedVersions.includes(item.id)
-                  const hasChangelog = item.changelog && item.changelog.length > 0
-                  
-                  return (
-                    <Fragment key={item.id}>
-                      <tr
-                        style={{
-                          background: index % 2 === 0 ? '#fff' : colors.slate[50],
-                          transition: `all ${transitions.normal}`,
-                          animation: 'fadeInUp 0.4s ease-out',
-                          animationDelay: `${index * 0.05}s`,
-                          animationFillMode: 'both',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = colors.slate[100]
-                          e.currentTarget.style.transform = 'scale(1.01)'
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = index % 2 === 0 ? '#fff' : colors.slate[50]
-                          e.currentTarget.style.transform = 'scale(1)'
+            {compareQuery.data && (
+              <Box sx={{ p: 3, bgcolor: 'grey.50', borderRadius: 2, border: 1, borderColor: 'divider' }}>
+                <Grid container spacing={3}>
+                  <Grid item xs={12} sm={4}>
+                    <Box sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 1, boxShadow: 1, textAlign: 'center' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase' }}>
+                        Your Version
+                      </Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, fontFamily: 'monospace', mt: 0.5 }}>
+                        {compareQuery.data.current_version}
+                      </Typography>
+                    </Box>
+                  </Grid>
+                  <Grid item xs={12} sm={4}>
+                    <Box sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 1, boxShadow: 1, textAlign: 'center' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase' }}>
+                        Latest Version
+                      </Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, fontFamily: 'monospace', mt: 0.5 }}>
+                        {compareQuery.data.latest_version}
+                      </Typography>
+                    </Box>
+                  </Grid>
+                  <Grid item xs={12} sm={4}>
+                    <Box sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 1, boxShadow: 1, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase', mb: 1 }}>
+                        Status
+                      </Typography>
+                      <Chip
+                        icon={compareQuery.data.is_up_to_date ? <CheckCircleIcon /> : <WarningIcon />}
+                        label={compareQuery.data.is_up_to_date ? 'Up to date' : 'Update available'}
+                        color={compareQuery.data.is_up_to_date ? 'success' : 'warning'}
+                        variant="outlined"
+                        sx={{ fontWeight: 700 }}
+                      />
+                    </Box>
+                  </Grid>
+                </Grid>
+
+                {!compareQuery.data.is_up_to_date && compareQuery.data.changes_count > 0 && (
+                  <Box sx={{ mt: 3, pt: 3, borderTop: 1, borderColor: 'divider' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                      🎯 Available Updates ({compareQuery.data.changes_count})
+                    </Typography>
+                    <List dense>
+                      {compareQuery.data.changes.map((change, index) => (
+                        <ListItem key={index} sx={{ px: 0 }}>
+                          <ListItemIcon sx={{ minWidth: 28, color: 'primary.main' }}>•</ListItemIcon>
+                          <ListItemText 
+                            primary={change} 
+                            slotProps={{ typography: { variant: 'body2', color: 'text.secondary' } }} 
+                          />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </Box>
+                )}
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardContent>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <HistoryIcon color="primary" />
+                Version History
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Track and manage all released versions
+              </Typography>
+            </Box>
+            <Chip
+              label={`${historyCount} historical versions`}
+              sx={{ fontWeight: 600, bgcolor: 'grey.100', color: 'text.secondary' }}
+            />
+          </Box>
+
+          {historyVersions.length > 0 ? (
+            <TableContainer component={Paper} elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
+              <Table>
+                <TableHead>
+                  <TableRow sx={{ 
+                    bgcolor: 'primary.main',
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    transition: 'background-color 0.15s ease'
+                  }}>
+                    <TableCell sx={{ color: 'white', fontWeight: 700, borderBottom: 'none' }}>Version</TableCell>
+                    <TableCell sx={{ color: 'white', fontWeight: 700, borderBottom: 'none' }}>Changes</TableCell>
+                    <TableCell sx={{ color: 'white', fontWeight: 700, borderBottom: 'none' }}>Date</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {historyVersions.map((item) => {
+                    const isExpanded = expandedVersions.includes(item.id);
+                    const hasChangelog = item.changelog_grouped && Object.keys(item.changelog_grouped).length > 0;
+                    return (
+                      <TableRow 
+                        key={item.id} 
+                        hover 
+                        onClick={() => hasChangelog && toggleVersionExpand(item.id)}
+                        sx={{ 
+                          cursor: hasChangelog ? 'pointer' : 'default',
+                          '&:last-child td': { border: 0 }
                         }}
                       >
-                        <td style={{ ...styles.td, fontWeight: 700, color: colors.slate[800], fontSize: '15px' }}>
-                          <span style={styles.versionBadge}>{item.version_number}</span>
-                        </td>
-                        <td style={{ ...styles.td, maxWidth: 400, color: colors.slate[600], lineHeight: 1.5 }}>
-                          <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {item.description || <span style={{ color: colors.slate[400], fontStyle: 'italic' }}>No description</span>}
-                          </span>
-                        </td>
-                        <td style={{ ...styles.td, fontSize: '13px', fontWeight: 500 }}>
-                          {item.release_date ? new Date(item.release_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
-                        </td>
-                        <td style={styles.td}>
-                          <span style={styles.statusBadge(item.is_latest)}>
-                            <span style={{ fontSize: 14 }}>{item.is_latest ? '⭐' : '○'}</span>
-                            <span>{item.is_latest ? 'Latest' : 'Stable'}</span>
-                          </span>
-                        </td>
-                        <td style={styles.td}>
-                          <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
-                            {item.download_url && (
-                              <a
-                                href={item.download_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ 
-                                  padding: `${spacing.xs} ${spacing.sm}`, 
-                                  background: gradients.primary, 
-                                  color: '#fff', 
-                                  borderRadius: borderRadius.md, 
-                                  textDecoration: 'none',
-                                  fontSize: '13px',
-                                  fontWeight: 600,
-                                }}
-                                >
-                                  ⬇ Download
-                                </a>
-
+                        <TableCell sx={{ verticalAlign: 'top', pt: 2, width: 180 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                            <Chip
+                              label={item.version_number}
+                              size="small"
+                              component={item.download_url ? 'a' : 'div'}
+                              href={item.download_url || undefined}
+                              target={item.download_url ? '_blank' : undefined}
+                              rel={item.download_url ? 'noopener noreferrer' : undefined}
+                              onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                              icon={item.download_url ? <DownloadIcon sx={{ fontSize: '14px !important' }} /> : undefined}
+                              clickable={!!item.download_url}
+                              sx={{
+                                fontFamily: 'monospace',
+                                fontWeight: 700,
+                                bgcolor: item.download_url ? 'primary.main' : 'background.paper',
+                                color: item.download_url ? 'white' : 'text.primary',
+                                border: item.download_url ? 'none' : '1px solid',
+                                borderColor: 'divider',
+                                '&:hover': item.download_url ? { bgcolor: 'primary.dark' } : {},
+                              }}
+                            />
+                            {item.is_latest && (
+                              <Chip
+                                label="Latest"
+                                size="small"
+                                color="success"
+                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20 }}
+                              />
                             )}
+                          </Box>
+                        </TableCell>
+                        <TableCell sx={{ verticalAlign: 'top', pt: 2.5 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                            <Typography variant="body2" color="text.primary" sx={{ fontWeight: 600 }}>
+                              {item.description || 'No description'}
+                            </Typography>
                             {hasChangelog && (
-                              <button
-                                onClick={() => toggleVersionExpand(item.id)}
-                                style={styles.expandButton}
-                                onMouseEnter={(e) => e.currentTarget.style.color = '#6366f1'}
-                                onMouseLeave={(e) => e.currentTarget.style.color = colors.slate[500]}
-                              >
-                                {isExpanded ? '▲ Hide' : '▼ Changelog'} ({item.changelog?.length})
-                              </button>
+                              <Chip 
+                                label={isExpanded ? 'Hide' : 'Show Changes'} 
+                                size="small" 
+                                variant="soft"
+                                color="primary"
+                                sx={{ height: 18, fontSize: '0.65rem', cursor: 'pointer' }}
+                              />
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                      {isExpanded && hasChangelog && (
-                        <tr key={`${item.id}-changelog`}>
-                          <td colSpan={5} style={{ padding: `${spacing.lg} ${spacing['2xl']}`, background: colors.slate[50] }}>
-                            <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
-                              {item.changelog!.map((change, idx) => {
-                                  const { displayText, indentLevel, isSectionHeader, isSubItem, marker } = parseChangelogItem(change);
-                                  if (isSectionHeader) {
-                                      return (
-                                          <li key={idx} style={{
-                                            paddingTop: idx > 0 ? spacing.md : 0,
-                                            marginBottom: spacing.sm,
-                                            paddingLeft: `${indentLevel * 24}px`,
-                                          }}>
-                                              <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
-                                                  <span style={{ fontSize: '16px', color: colors.slate[800] }}>{marker}</span>
-                                                  <h4 style={{
-                                                      margin: 0,
-                                                      fontWeight: 700,
-                                                      color: colors.slate[800],
-                                                      fontSize: '14px',
-                                                  }}>{displayText}</h4>
-                                              </div>
-                                          </li>
-                                      );
-                                  }
-                                  return (
-                                      <li key={idx} style={{
-                                        display: 'flex',
-                                        alignItems: 'flex-start',
-                                        gap: spacing.md,
-                                        paddingLeft: `${indentLevel * 24}px`,
-                                        marginBottom: spacing.sm,
-                                        lineHeight: 1.6,
-                                      }}>
-                                          <span style={{ color: '#6366f1', fontWeight: 'bold', paddingTop: '1px' }}>
-                                            {isSubItem ? '▸' : '•'}
-                                          </span>
-                                          <span style={{
-                                              fontWeight: 500,
-                                              color: colors.slate[600],
-                                              fontSize: '13px',
-                                              flex: 1
-                                          }}>
-                                            {displayText}
-                                          </span>
-                                      </li>
-                                  );
-                              })}
-                            </ul>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div style={{ textAlign: 'center', padding: `${spacing['3xl']} ${spacing.xl}`, animation: 'fadeIn 0.5s ease-out' }}>
-            <div style={{ fontSize: 64, marginBottom: spacing.xl }}>📦</div>
-            <h3 style={{ margin: `0 0 ${spacing.md}`, color: colors.slate[800], fontSize: 20, fontWeight: 700 }}>
-              No versions yet
-            </h3>
-            <p style={{ margin: 0, color: colors.slate[500], fontSize: 14 }}>
-              Start by creating your first version
-            </p>
-          </div>
-        )}
-      </section>
+                          </Box>
+{isExpanded && item.changelog_grouped && (
+                              <Box 
+                                sx={{ 
+                                  mt: 1.5, 
+                                  p: 2, 
+                                  bgcolor: 'grey.50', 
+                                  borderRadius: 2, 
+                                  border: '1px dashed', 
+                                  borderColor: 'divider',
+                                  animation: 'fadeIn 0.2s ease-out'
+                                }}
+                              >
+                                {(() => {
+                                    const entries = Object.entries(item.changelog_grouped);
+                                    const singleGroup = entries.length === 1;
+                                    return entries.map(([type, group]) => (
+                                      <Box key={type} sx={{ mb: 2 }}>
+                                        {!singleGroup && type !== 'General' && (
+                                          <Typography component="div" variant="caption" sx={{ fontWeight: 700, color: 'primary.main', mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                                            {type}
+                                          </Typography>
+                                        )}
+                                        {(group as any).items.map((change: any, i: number) => {
+                                          const text = typeof change === 'object' && change !== null ? change.text : change;
+                                          const level = typeof change === 'object' && change !== null ? (change.level || 0) : 0;
+                                          return (
+                                            <Box
+                                              key={i}
+                                              sx={{
+                                                mb: 0.6,
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: 1,
+                                                pl: (!singleGroup && type !== 'General' ? 2 : 0) + (level * 2),
+                                              }}
+                                            >
+                                              <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.7, minWidth: 16 }}>
+                                                {level > 0 ? '◦' : '•'}
+                                              </Typography>
+                                              <Typography
+                                                variant="caption"
+                                                sx={{
+                                                  color: 'grey.800',
+                                                  fontWeight: level > 0 ? 500 : 600,
+                                                  lineHeight: 1.55,
+                                                  whiteSpace: 'pre-wrap',
+                                                }}
+                                              >
+                                                {text}
+                                              </Typography>
+                                            </Box>
+                                          );
+                                        })}
+                                      </Box>
+                                    ));
+                                  })()}
+                              </Box>
+                            )}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: '0.8125rem', verticalAlign: 'top', pt: 2.5, color: 'text.secondary', fontWeight: 500 }}>
+                          {item.release_date
+                            ? new Date(item.release_date).toLocaleDateString('en-US', {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric',
+                              })
+                            : '—'}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
+            <Box sx={{ textAlign: 'center', py: 8 }}>
+              <Typography variant="h1" sx={{ fontSize: 64, mb: 2 }}>
+                📦
+              </Typography>
+              <Typography variant="h6" fontWeight={700}>
+                No versions yet
+              </Typography>
+              <Typography color="text.secondary">Start by creating your first version</Typography>
+            </Box>
+          )}
+        </CardContent>
+      </Card>
 
       <style>{`
-        ${animations.slideUp}
-        ${animations.fadeIn}
-        ${animations.fadeInUp}
-        ${animations.spin}
-        ${animations.scaleIn}
-        ${animations.fadeInLeft}
-        
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-10px); }
-          75% { transform: translateX(10px); }
+        @keyframes fadeInLeft {
+          from { opacity: 0; transform: translateX(-20px); }
+          to { opacity: 1; transform: translateX(0); }
         }
       `}</style>
-    </div>
-  )
+    </Box>
+  );
 }

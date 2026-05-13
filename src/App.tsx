@@ -1,30 +1,40 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { Backlog2RedminePage } from './pages/Backlog2RedminePage'
-import { DemoEffectsPage } from './pages/DemoEffectsPage'
-import { Layout } from './components/Layout'
+import { CssBaseline, ThemeProvider } from '@mui/material';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createBrowserRouter, Outlet } from 'react-router-dom';
+import { Layout } from '@/components/Layout';
+import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
+import { DemoEffectsPage } from '@/pages/DemoEffectsPage';
+import { AdminPage } from '@/pages/AdminPage';
+import { queryClient } from '@/lib/query-client';
+import theme from '@/theme';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 5 * 60 * 1000,
-      refetchOnWindowFocus: false,
-    },
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: (
+      <Layout>
+        <Outlet />
+      </Layout>
+    ),
+    children: [
+      { index: true, element: <Backlog2RedminePage /> },
+      { path: 'demo-effects', element: <DemoEffectsPage /> },
+      { path: 'admin', element: <AdminPage /> },
+    ],
   },
-})
+], {
+  future: {
+    v7_startTransition: true,
+  },
+});
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Backlog2RedminePage />} />
-            <Route path="/demo-effects" element={<DemoEffectsPage />} />
-          </Routes>
-        </Layout>
-      </BrowserRouter>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <RouterProvider router={router} />
+      </ThemeProvider>
     </QueryClientProvider>
-  )
+  );
 }

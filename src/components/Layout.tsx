@@ -16,6 +16,7 @@ import {
   Search as SearchIcon,
   NotificationsNone as NotificationsIcon,
 } from '@mui/icons-material';
+import B2RIcon from '../assets/icon.png';
 
 const SIDEBAR_WIDTH = 80;
 
@@ -24,8 +25,8 @@ interface LayoutProps {
 }
 
 const menuItems = [
-  { path: '/', label: 'Backlog2Redmine', icon: <HomeIcon /> },
-  { path: '/demo-effects', label: 'Demo Effects', icon: <AutoAwesomeIcon /> },
+  { path: '/', label: 'Backlog2Redmine', icon: <img src={B2RIcon} alt="B2R" width={21} /> },
+  { path: '/demo-effects', label: 'Demo Effects', icon: <img src={B2RIcon} alt="B2R" width={21} /> },
 ];
 
 export function Layout({ children }: LayoutProps) {

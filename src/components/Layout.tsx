@@ -1,22 +1,14 @@
-import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Box, ListItemIcon, Tooltip, useTheme, Typography, IconButton } from '@mui/material';
 import {
-  Box,
-  ListItemIcon,
-  Typography,
-  Tooltip,
-  Avatar,
-  IconButton,
-  useTheme,
-} from '@mui/material';
-import {
-  Home as HomeIcon,
+  RocketLaunch as RocketIcon,
   AutoAwesome as AutoAwesomeIcon,
-  Settings as SettingsIcon,
-  Search as SearchIcon,
-  NotificationsNone as NotificationsIcon,
+  SettingsOutlined as SettingsIcon,
+  DarkModeOutlined as DarkModeIcon,
+  LightModeOutlined as LightModeIcon,
 } from '@mui/icons-material';
 import B2RIcon from '../assets/icon.png';
+import { useThemeMode } from '@/lib/theme-context';
 
 const SIDEBAR_WIDTH = 80;
 
@@ -25,13 +17,15 @@ interface LayoutProps {
 }
 
 const menuItems = [
-  { path: '/', label: 'Backlog2Redmine', icon: <img src={B2RIcon} alt="B2R" width={21} /> },
-  { path: '/demo-effects', label: 'Demo Effects', icon: <img src={B2RIcon} alt="B2R" width={21} /> },
+  { path: '/', label: 'Backlog2Redmine', icon: <RocketIcon /> },
+  { path: '/demo-effects', label: 'Demo Effects', icon: <AutoAwesomeIcon /> },
+  { path: '/admin', label: 'Admin Panel', icon: <SettingsIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const theme = useTheme();
+  const { mode, toggleTheme } = useThemeMode();
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -40,7 +34,7 @@ export function Layout({ children }: LayoutProps) {
       sx={{
         display: 'flex',
         minHeight: '100vh',
-        bgcolor: '#f5f7fb',
+        bgcolor: theme.palette.background.default,
       }}
     >
       {/* ── Floating Sidebar ── */}
@@ -51,49 +45,116 @@ export function Layout({ children }: LayoutProps) {
           top: 16,
           bottom: 16,
           width: SIDEBAR_WIDTH,
-          bgcolor: 'rgba(255,255,255,0.82)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '20px',
-          boxShadow: '0 4px 24px rgba(99,102,241,0.06), 0 1px 3px rgba(0,0,0,0.04)',
+          bgcolor: theme.palette.background.paper,
+          borderRadius: '12px',
+          boxShadow: mode === 'light' ? '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03)' : 'none',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          py: 2.5,
+          py: 3,
           zIndex: 100,
-          border: '1px solid rgba(255,255,255,0.7)',
+          border: `1px solid ${theme.palette.divider}`,
           overflow: 'hidden',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            inset: 0,
-            borderRadius: '20px',
-            background: 'linear-gradient(160deg, rgba(99,102,241,0.04) 0%, transparent 60%)',
-            pointerEvents: 'none',
-          },
         }}
       >
         {/* Logo */}
         <Box
+          component={Link}
+          to="/"
           sx={{
             position: 'relative',
             width: 44,
             height: 44,
-            borderRadius: '14px',
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+            borderRadius: '8px',
+            background: 'white',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            mb: 3.5,
-            boxShadow: '0 4px 14px rgba(99,102,241,0.35)',
-            fontSize: 15,
-            fontWeight: 800,
-            color: 'white',
-            letterSpacing: '-0.5px',
+            mb: 4,
+            transition: 'all 0.2s ease',
+            border: `1px solid ${theme.palette.divider}`,
+            overflow: 'hidden',
+            '&:hover': {
+              transform: 'translateY(-1px)',
+              boxShadow: mode === 'light' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
+            },
           }}
         >
-          B2R
+          <img src={B2RIcon} alt="B2R" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </Box>
+
+        {/* Nav Items */}
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            flex: 1,
+            width: '100%',
+            px: 1.5,
+          }}
+        >
+          {menuItems.map((item) => {
+            const active = isActive(item.path);
+            return (
+              <Tooltip key={item.path} title={item.label} placement="right" arrow>
+                <Box
+                  component={Link}
+                  to={item.path}
+                  sx={{
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '1',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '8px',
+                    textDecoration: 'none',
+                    color: active ? theme.palette.primary.main : theme.palette.text.secondary,
+                    transition: 'all 0.2s ease',
+                    bgcolor: active ? (mode === 'light' ? '#eff6ff' : 'rgba(79, 70, 229, 0.15)') : 'transparent',
+                    '&:hover': {
+                      bgcolor: active ? (mode === 'light' ? '#eff6ff' : 'rgba(79, 70, 229, 0.15)') : (mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.05)'),
+                      color: active ? theme.palette.primary.main : theme.palette.text.primary,
+                    },
+                  }}
+                >
+                  <ListItemIcon
+                    sx={{
+                      color: 'inherit',
+                      minWidth: 'auto',
+                      '& .MuiSvgIcon-root': { fontSize: 22 },
+                    }}
+                  >
+                    {item.icon}
+                  </ListItemIcon>
+                </Box>
+              </Tooltip>
+            );
+          })}
+        </Box>
+
+        {/* Theme Toggle */}
+        <Box sx={{ px: 1.5, mt: 'auto' }}>
+          <Tooltip title={mode === 'light' ? 'Dark Mode' : 'Light Mode'} placement="right" arrow>
+            <IconButton
+              onClick={toggleTheme}
+              sx={{
+                width: 44,
+                height: 44,
+                borderRadius: '8px',
+                color: theme.palette.text.secondary,
+                '&:hover': {
+                  bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.05)',
+                  color: theme.palette.primary.main,
+                },
+              }}
+            >
+              {mode === 'light' ? <DarkModeIcon fontSize="small" /> : <LightModeIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
 
         {/* Nav Items */}
         <Box
@@ -120,14 +181,17 @@ export function Layout({ children }: LayoutProps) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: '14px',
+                    borderRadius: '16px',
                     textDecoration: 'none',
-                    color: active ? theme.palette.primary.main : '#94a3b8',
-                    transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)',
+                    color: active ? '#6366f1' : '#94a3b8',
+                    transition: 'all 240ms cubic-bezier(0.4, 0, 0.2, 1)',
+                    mb: 0.5,
                     '&:hover': {
-                      bgcolor: active ? 'rgba(99,102,241,0.08)' : 'rgba(0,0,0,0.04)',
-                      color: active ? theme.palette.primary.main : '#64748b',
-                      transform: 'translateX(2px)',
+                      bgcolor: active ? 'rgba(99,102,241,0.06)' : 'rgba(0,0,0,0.03)',
+                      color: active ? '#4f46e5' : '#64748b',
+                      '& .icon-container': {
+                        transform: 'scale(1.1)',
+                      },
                     },
                   }}
                 >
@@ -135,52 +199,39 @@ export function Layout({ children }: LayoutProps) {
                     <Box
                       sx={{
                         position: 'absolute',
-                        left: 0,
+                        left: -8,
                         top: '50%',
                         transform: 'translateY(-50%)',
-                        width: 3,
-                        height: '60%',
-                        bgcolor: theme.palette.primary.main,
+                        width: 4,
+                        height: 24,
+                        bgcolor: '#6366f1',
                         borderRadius: '0 4px 4px 0',
-                        boxShadow: '0 2px 8px rgba(99,102,241,0.4)',
-                        animation: 'slideIn 220ms cubic-bezier(0.22,1,0.36,1)',
-                        '@keyframes slideIn': {
-                          from: { height: '30%', opacity: 0 },
-                          to: { height: '60%', opacity: 1 },
-                        },
-                      }}
-                    />
-                  )}
-                  {active && (
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        bgcolor: 'rgba(99,102,241,0.07)',
-                        borderRadius: '14px',
+                        boxShadow: '0 0 10px rgba(99,102,241,0.5)',
                       }}
                     />
                   )}
                   <Box
+                    className="icon-container"
                     sx={{
                       position: 'relative',
                       zIndex: 1,
-                      width: 40,
-                      height: 40,
-                      borderRadius: '50%',
+                      width: 42,
+                      height: 42,
+                      borderRadius: '12px',
                       bgcolor: active ? 'white' : 'transparent',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: active ? '0 2px 8px rgba(99,102,241,0.18)' : 'none',
-                      transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)',
+                      boxShadow: active ? '0 4px 12px rgba(99,102,241,0.14)' : 'none',
+                      transition: 'all 240ms cubic-bezier(0.4, 0, 0.2, 1)',
+                      border: active ? '1px solid rgba(99,102,241,0.08)' : '1px solid transparent',
                     }}
                   >
                     <ListItemIcon
                       sx={{
                         color: 'inherit',
                         minWidth: 'auto',
-                        '& .MuiSvgIcon-root': { fontSize: 21 },
+                        '& .MuiSvgIcon-root': { fontSize: 22 },
                       }}
                     >
                       {item.icon}
@@ -206,132 +257,6 @@ export function Layout({ children }: LayoutProps) {
           minHeight: '100vh',
         }}
       >
-        {/* ── Sticky Header ── */}
-        <Box
-          sx={{
-            position: 'sticky',
-            top: 12,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            py: 1.5,
-            px: 2,
-            bgcolor: 'rgba(245,247,251,0.8)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            borderRadius: '16px',
-            border: '1px solid rgba(255,255,255,0.7)',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
-            mt: 2,
-            mx: 0.5,
-            gap: 2,
-          }}
-        >
-          {/* Search */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              flex: 1,
-              maxWidth: 480,
-              pl: 0.5,
-            }}
-          >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                flex: 1,
-                bgcolor: 'rgba(255,255,255,0.7)',
-                borderRadius: '12px',
-                border: '1px solid rgba(0,0,0,0.06)',
-                px: 1.5,
-                py: 0.75,
-                transition: 'all 200ms ease',
-                '&:focus-within': {
-                  borderColor: 'rgba(99,102,241,0.4)',
-                  bgcolor: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 3px rgba(99,102,241,0.08)',
-                },
-              }}
-            >
-              <SearchIcon sx={{ color: '#94a3b8', fontSize: 20 }} />
-              <Box
-                component="input"
-                placeholder="Search versions, releases..."
-                sx={{
-                  flex: 1,
-                  border: 'none',
-                  outline: 'none',
-                  bgcolor: 'transparent',
-                  fontSize: '0.875rem',
-                  color: '#1e293b',
-                  fontFamily: 'inherit',
-                  '&::placeholder': { color: '#94a3b8' },
-                }}
-              />
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  px: 0.75,
-                  py: 0.25,
-                  bgcolor: '#f1f5f9',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(0,0,0,0.06)',
-                }}
-              >
-                <Typography sx={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 600, lineHeight: 1 }}>
-                  ⌘
-                </Typography>
-                <Typography sx={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 600, lineHeight: 1 }}>
-                  K
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-
-          {/* Right cluster */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-            <IconButton
-              sx={{
-                width: 38,
-                height: 38,
-                borderRadius: '12px',
-                bgcolor: 'rgba(255,255,255,0.7)',
-                border: '1px solid rgba(0,0,0,0.06)',
-                transition: 'all 200ms ease',
-                '&:hover': {
-                  bgcolor: 'white',
-                  transform: 'translateY(-1px)',
-                },
-              }}
-            >
-              <NotificationsIcon sx={{ color: '#64748b', fontSize: 20 }} />
-            </IconButton>
-
-            <Avatar
-              sx={{
-                width: 38,
-                height: 38,
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                fontSize: 13,
-                fontWeight: 700,
-                color: 'white',
-                boxShadow: '0 2px 8px rgba(99,102,241,0.25)',
-                border: '2px solid rgba(255,255,255,0.9)',
-              }}
-            >
-              U
-            </Avatar>
-          </Box>
-        </Box>
-
         {/* ── Page Content ── */}
         <Box
           sx={{

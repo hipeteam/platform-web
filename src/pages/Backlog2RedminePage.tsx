@@ -8,17 +8,17 @@ import {
   Grid,
   Button,
   Chip,
-  CircularProgress,
   Alert,
   Fade,
   LinearProgress,
   Collapse,
   Skeleton,
-  IconButton,
   Divider,
   TextField,
   InputAdornment,
+  useTheme,
 } from '@mui/material';
+import { useThemeMode } from '@/lib/theme-context';
 import {
   Download as DownloadIcon,
   Update as UpdateIcon,
@@ -57,6 +57,8 @@ function getCategoryMeta(type: string) {
 }
 
 export function Backlog2RedminePage() {
+  const theme = useTheme();
+  const { mode } = useThemeMode();
   const [currentVersion, setCurrentVersion] = useState('');
   const [expandedVersions, setExpandedVersions] = useState<number[]>([]);
   const [search, setSearch] = useState('');
@@ -113,9 +115,9 @@ export function Backlog2RedminePage() {
   if (isLoading) {
     return (
       <Box sx={{ display: 'grid', gap: 3 }}>
-        <Card sx={{ borderRadius: 4 }}><CardContent><Skeleton variant="rounded" height={220} /></CardContent></Card>
-        <Card sx={{ borderRadius: 4 }}><CardContent><Skeleton variant="rounded" height={180} /></CardContent></Card>
-        <Card sx={{ borderRadius: 4 }}><CardContent><Skeleton variant="rounded" height={320} /></CardContent></Card>
+        <Card sx={{ borderRadius: 2 }}><CardContent><Skeleton variant="rounded" height={220} /></CardContent></Card>
+        <Card sx={{ borderRadius: 2 }}><CardContent><Skeleton variant="rounded" height={180} /></CardContent></Card>
+        <Card sx={{ borderRadius: 2 }}><CardContent><Skeleton variant="rounded" height={320} /></CardContent></Card>
       </Box>
     );
   }
@@ -135,26 +137,38 @@ export function Backlog2RedminePage() {
         <Fade in timeout={450}>
           <Card
             sx={{
-              borderRadius: 5,
-              border: '1px solid rgba(255,255,255,0.8)',
-              background: 'linear-gradient(160deg, rgba(99,102,241,0.08) 0%, rgba(139,92,246,0.05) 35%, rgba(255,255,255,0.85) 100%)',
-              backdropFilter: 'blur(16px)',
-              boxShadow: '0 8px 28px rgba(99,102,241,0.08)',
+              borderRadius: 1,
+              border: `1px solid ${theme.palette.divider}`,
+              bgcolor: theme.palette.background.paper,
+              boxShadow: mode === 'light' ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',
+              position: 'relative',
+              overflow: 'hidden',
             }}
           >
-            <CardContent sx={{ p: 3.5 }}>
-              <Grid container spacing={3}>
+            <CardContent sx={{ p: 4 }}>
+              <Grid container spacing={4}>
                 <Grid size={{ xs: 12, md: 8 }}>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.8 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
-                      <Chip icon={<RocketLaunchIcon sx={{ fontSize: '16px !important' }} />} label="Latest Release" sx={{ fontWeight: 700, bgcolor: 'rgba(99,102,241,0.12)', color: '#4f46e5' }} />
-                      <Chip label={`v${latestVersion.version_number}`} sx={{ fontWeight: 700, fontFamily: 'monospace', bgcolor: 'white' }} />
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                      <Chip 
+                        icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />} 
+                        label="Latest Release" 
+                        color="primary"
+                        size="small"
+                      />
+                      <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
+                        v{latestVersion.version_number}
+                      </Typography>
                     </Box>
-                    <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.6px', color: '#0f172a' }}>Backlog2Redmine (B2R)</Typography>
-                    <Typography variant="body1" sx={{ color: '#475569', lineHeight: 1.7, maxWidth: 720 }}>{latestVersion.description || 'No description available'}</Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', pt: 1 }}>
-                      <Chip size="small" label={`Released ${formatReleaseDate(latestVersion.release_date)}`} sx={{ bgcolor: 'rgba(255,255,255,0.8)' }} />
-                      <Chip size="small" label="Status: Stable" color="success" variant="outlined" />
+                    <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, letterSpacing: '-0.025em' }}>
+                      Backlog2Redmine
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.6, maxWidth: 600 }}>
+                      {latestVersion.description || 'Seamless workflow integration for developers.'}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', pt: 0.5 }}>
+                      <Chip size="small" label={`Released ${formatReleaseDate(latestVersion.release_date)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
+                      <Chip size="small" label="Status: Stable" color="success" />
                     </Box>
                   </Box>
                 </Grid>
@@ -202,7 +216,7 @@ export function Backlog2RedminePage() {
                       const meta = getCategoryMeta(type);
                       return (
                         <Grid key={type} size={{ xs: 12, md: 6 }}>
-                          <Box sx={{ p: 1.75, borderRadius: 3, border: '1px solid rgba(148,163,184,0.2)', bgcolor: 'rgba(255,255,255,0.72)' }}>
+                          <Box sx={{ p: 1.75, borderRadius: 1.5, border: `1px solid ${theme.palette.divider}`, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)' }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.1 }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                 <Box sx={{ width: 24, height: 24, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: meta.color, bgcolor: meta.bg }}>{meta.icon}</Box>
@@ -229,15 +243,15 @@ export function Backlog2RedminePage() {
       )}
 
       {currentVersion && (
-        <Card sx={{ borderRadius: 4, border: '1px solid rgba(148,163,184,0.16)' }}>
+        <Card sx={{ borderRadius: 1, border: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper }}>
           <CardContent sx={{ p: 3 }}>
-            <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2.5 }}>
+            <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2.5, color: theme.palette.text.primary }}>
               <UpdateIcon color="primary" />
               Your Version Status
             </Typography>
             {compareQuery.isLoading && <LinearProgress sx={{ mb: 2, borderRadius: 2 }} />}
             {compareQuery.data && (
-              <Box sx={{ p: 2.5, borderRadius: 3, bgcolor: 'rgba(248,250,252,0.85)', border: '1px solid rgba(148,163,184,0.2)' }}>
+              <Box sx={{ p: 2.5, borderRadius: 1.5, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)', border: `1px solid ${theme.palette.divider}` }}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 4 }}><Chip label={`Current: ${compareQuery.data.current_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} /></Grid>
                   <Grid size={{ xs: 12, md: 4 }}><Chip label={`Latest: ${compareQuery.data.latest_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} /></Grid>
@@ -256,27 +270,33 @@ export function Backlog2RedminePage() {
         </Card>
       )}
 
-      <Card sx={{ borderRadius: 4, border: '1px solid rgba(148,163,184,0.16)' }}>
+      <Card sx={{ borderRadius: 1, border: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper, boxShadow: mode === 'light' ? '0 1px 3px 0 rgba(0, 0, 0, 0.05)' : 'none' }}>
         <CardContent sx={{ p: 0 }}>
-          <Box sx={{ position: 'sticky', top: 86, zIndex: 3, px: 3, py: 2.2, borderBottom: '1px solid rgba(148,163,184,0.16)', bgcolor: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(10px)' }}>
+          <Box sx={{ position: 'sticky', top: 86, zIndex: 3, px: 3, py: 2.2, borderBottom: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper, backdropFilter: 'blur(10px)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
               <Box>
-                <Typography variant="h6" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, color: theme.palette.text.primary }}>
                   <HistoryIcon color="primary" /> Version History
                 </Typography>
-                <Typography variant="body2" sx={{ color: '#64748b' }}>{filteredHistory.length} historical releases</Typography>
+                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>{filteredHistory.length} historical releases</Typography>
               </Box>
               <TextField
                 size="small"
                 placeholder="Filter versions..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                sx={{ minWidth: 220 }}
+                sx={{ 
+                  minWidth: 220,
+                  '& .MuiOutlinedInput-root': {
+                    bgcolor: mode === 'light' ? 'transparent' : 'rgba(255,255,255,0.02)',
+                    '& fieldset': { borderColor: theme.palette.divider }
+                  }
+                }}
                 slotProps={{
                   input: {
                     startAdornment: (
                       <InputAdornment position="start">
-                        <SearchIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
+                        <SearchIcon sx={{ fontSize: 18, color: theme.palette.text.secondary }} />
                       </InputAdornment>
                     ),
                   },
@@ -288,8 +308,8 @@ export function Backlog2RedminePage() {
           <Box sx={{ p: 2.25, display: 'grid', gap: 1.5 }}>
             {filteredHistory.length === 0 && (
               <Box sx={{ textAlign: 'center', py: 6 }}>
-                <Typography variant="h6" sx={{ fontWeight: 700 }}>No matching versions</Typography>
-                <Typography variant="body2" sx={{ color: '#64748b' }}>Try another search keyword</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>No matching versions</Typography>
+                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>Try another search keyword</Typography>
               </Box>
             )}
 
@@ -297,36 +317,54 @@ export function Backlog2RedminePage() {
               const isExpanded = expandedVersions.includes(item.id);
               const hasChangelog = item.changelog_grouped && Object.keys(item.changelog_grouped).length > 0;
               return (
-                <Box key={item.id} sx={{ border: '1px solid rgba(148,163,184,0.2)', borderRadius: 3, overflow: 'hidden', bgcolor: 'rgba(255,255,255,0.82)', transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)', '&:hover': { boxShadow: '0 8px 22px rgba(15,23,42,0.06)', transform: 'translateY(-1px)' } }}>
-                  <Box sx={{ px: 2, py: 1.6, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#6366f1', boxShadow: '0 0 0 4px rgba(99,102,241,0.12)' }} />
-                    <Chip label={`v${item.version_number}`} sx={{ fontFamily: 'monospace', fontWeight: 700, bgcolor: '#eef2ff', color: '#4338ca' }} />
-                    <Typography sx={{ flex: 1, fontWeight: 600, color: '#334155' }}>{item.description || 'No description'}</Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b', minWidth: 100 }}>{formatReleaseDate(item.release_date)}</Typography>
+                <Box key={item.id} sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5, overflow: 'hidden', bgcolor: mode === 'light' ? 'white' : 'rgba(255,255,255,0.01)', transition: 'all 0.2s ease', '&:hover': { bgcolor: mode === 'light' ? '#f9fafb' : 'rgba(255,255,255,0.03)' } }}>
+                  <Box 
+                    component="button"
+                    onClick={() => hasChangelog && toggleVersionExpand(item.id)}
+                    disabled={!hasChangelog}
+                    sx={{ 
+                      width: '100%', 
+                      px: 2, 
+                      py: 1.6, 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: 1.5, 
+                      border: 'none', 
+                      bgcolor: 'transparent', 
+                      cursor: hasChangelog ? 'pointer' : 'default',
+                      textAlign: 'left',
+                      font: 'inherit',
+                      color: 'inherit',
+                    }}
+                  >
+                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: theme.palette.primary.main, opacity: 0.8 }} />
+                    <Chip label={`v${item.version_number}`} size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
+                    <Typography sx={{ flex: 1, fontWeight: 600, color: theme.palette.text.primary }}>{item.description || 'No description'}</Typography>
+                    <Typography variant="body2" sx={{ color: theme.palette.text.secondary, minWidth: 100 }}>{formatReleaseDate(item.release_date)}</Typography>
                     {item.download_url && (
-                      <Button size="small" variant="outlined" href={item.download_url} target="_blank" rel="noopener noreferrer" startIcon={<DownloadIcon />} onClick={(e) => e.stopPropagation()} sx={{ borderRadius: 2 }}>
+                      <Button size="small" variant="outlined" href={item.download_url} target="_blank" rel="noopener noreferrer" startIcon={<DownloadIcon />} onClick={(e) => e.stopPropagation()} sx={{ borderRadius: 1.5, borderColor: theme.palette.divider, color: theme.palette.text.secondary }}>
                         Download
                       </Button>
                     )}
-                    <IconButton size="small" onClick={() => hasChangelog && toggleVersionExpand(item.id)} disabled={!hasChangelog} sx={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 200ms ease' }}>
+                    <Box sx={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: theme.palette.text.secondary, opacity: hasChangelog ? 1 : 0 }}>
                       <ExpandMoreIcon fontSize="small" />
-                    </IconButton>
+                    </Box>
                   </Box>
                   <Collapse in={isExpanded} timeout={180} unmountOnExit>
-                    <Divider />
-                    <Box sx={{ p: 2, bgcolor: 'rgba(248,250,252,0.8)' }}>
+                    <Divider sx={{ borderColor: theme.palette.divider }} />
+                    <Box sx={{ p: 2, bgcolor: mode === 'light' ? 'rgba(248,250,252,0.6)' : 'rgba(0,0,0,0.1)' }}>
                       {item.changelog_grouped && Object.entries(item.changelog_grouped).map(([type, group]) => {
                         const meta = getCategoryMeta(type);
                         return (
                           <Box key={type} sx={{ mb: 1.5 }}>
-                            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, mb: 0.75, px: 1, py: 0.5, borderRadius: 2, bgcolor: meta.bg, color: meta.color }}>
+                            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, mb: 0.75, px: 1, py: 0.5, borderRadius: 1.5, bgcolor: meta.bg, color: meta.color }}>
                               {meta.icon}
                               <Typography variant="caption" sx={{ fontWeight: 700 }}>{meta.label}</Typography>
                             </Box>
                             <Box sx={{ display: 'grid', gap: 0.45, pl: 0.5 }}>
                               {(group as any).items.map((change: any, i: number) => {
                                 const text = typeof change === 'object' && change !== null ? change.text : change;
-                                return <Typography key={i} variant="caption" sx={{ color: '#475569', lineHeight: 1.55 }}>• {text}</Typography>;
+                                return <Typography key={i} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.55 }}>• {text}</Typography>;
                               })}
                             </Box>
                           </Box>

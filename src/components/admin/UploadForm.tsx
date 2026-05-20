@@ -8,6 +8,7 @@ import {
   Button,
   Box,
   Stack,
+  Alert,
 } from '@mui/material';
 import { CloudUpload as CloudUploadIcon } from '@mui/icons-material';
 
@@ -15,10 +16,11 @@ export const UploadForm = () => {
   const [version, setVersion] = useState('');
   const [changelog, setChangelog] = useState('');
   const [releaseNotes, setReleaseNotes] = useState('');
+  const [notice, setNotice] = useState('');
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log({ version, changelog, releaseNotes });
+    setNotice('Upload API is not connected yet. Use the backend version endpoints for release data.');
   };
 
   return (
@@ -29,6 +31,7 @@ export const UploadForm = () => {
       <CardContent>
         <Box component="form" onSubmit={onSubmit}>
           <Stack spacing={3}>
+            {notice && <Alert severity="info">{notice}</Alert>}
             <TextField
               label="Version Number"
               placeholder="e.g., 1.8.4"

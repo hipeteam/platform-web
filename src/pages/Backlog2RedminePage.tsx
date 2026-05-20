@@ -35,7 +35,7 @@ import {
   Search as SearchIcon,
 } from '@mui/icons-material';
 import { getVersions, compareVersion } from '../services/api';
-import type { VersionItem, VersionCompareResult } from '../types/version';
+import type { ChangelogItem, VersionItem, VersionCompareResult } from '../types/version';
 
 function getVersionTimestamp(version: VersionItem): number {
   const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0;
@@ -54,6 +54,10 @@ function getCategoryMeta(type: string) {
   if (key.includes('refactor')) return { icon: <RefactorIcon fontSize="small" />, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', label: 'Refactored' };
   if (key.includes('fix')) return { icon: <FixedIcon fontSize="small" />, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', label: 'Fixed' };
   return { icon: <DescriptionIcon fontSize="small" />, color: '#64748b', bg: 'rgba(100,116,139,0.08)', label: type };
+}
+
+function getChangelogText(item: ChangelogItem | string): string {
+  return typeof item === 'string' ? item : item.text;
 }
 
 export function Backlog2RedminePage() {
@@ -222,11 +226,11 @@ export function Backlog2RedminePage() {
                                 <Box sx={{ width: 24, height: 24, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: meta.color, bgcolor: meta.bg }}>{meta.icon}</Box>
                                 <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>{meta.label}</Typography>
                               </Box>
-                              <Chip label={(group as any).items.length} size="small" sx={{ height: 22 }} />
+                              <Chip label={group.items.length} size="small" sx={{ height: 22 }} />
                             </Box>
                             <Box sx={{ display: 'grid', gap: 0.6 }}>
-                              {(group as any).items.slice(0, 4).map((item: any, idx: number) => {
-                                const text = typeof item === 'object' && item !== null ? item.text : item;
+                              {group.items.slice(0, 4).map((item, idx) => {
+                                const text = getChangelogText(item);
                                 return <Typography key={idx} variant="caption" sx={{ color: '#475569', lineHeight: 1.55 }}>• {text}</Typography>;
                               })}
                             </Box>
@@ -362,8 +366,8 @@ export function Backlog2RedminePage() {
                               <Typography variant="caption" sx={{ fontWeight: 700 }}>{meta.label}</Typography>
                             </Box>
                             <Box sx={{ display: 'grid', gap: 0.45, pl: 0.5 }}>
-                              {(group as any).items.map((change: any, i: number) => {
-                                const text = typeof change === 'object' && change !== null ? change.text : change;
+                              {group.items.map((change, i) => {
+                                const text = getChangelogText(change);
                                 return <Typography key={i} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.55 }}>• {text}</Typography>;
                               })}
                             </Box>

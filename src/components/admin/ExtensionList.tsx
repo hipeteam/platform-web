@@ -1,4 +1,5 @@
 import {
+  Alert,
   Card,
   CardHeader,
   Typography,
@@ -21,6 +22,9 @@ export const ExtensionList = () => {
         title={<Typography variant="h6">Chrome Extensions</Typography>}
       />
       <CardContent sx={{ p: 0 }}>
+        <Alert severity="info" sx={{ m: 2 }}>
+          Extension management API is not connected yet. The row below is a placeholder.
+        </Alert>
         <Table>
           <TableHead>
             <TableRow sx={{ bgcolor: 'grey.100' }}>
@@ -33,7 +37,7 @@ export const ExtensionList = () => {
           </TableHead>
           <TableBody>
             <TableRow hover>
-              <TableCell>Extension A</TableCell>
+              <TableCell>Backlog2Redmine (placeholder)</TableCell>
               <TableCell>
                 <Chip label="1.8.3" size="small" sx={{ fontFamily: 'monospace' }} />
               </TableCell>

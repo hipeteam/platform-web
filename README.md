@@ -175,3 +175,11 @@ Xem [CONTRIBUTING.md](../CONTRIBUTING.md)
 ## 📄 License
 
 MIT License
+
+## Automation Playground
+
+The dev-only `/automation-playground` route provides stable Sheet2Playwright AI Kit demo screens, selectors, and sample CSV files.
+
+- Guide: [`../docs/AUTOMATION_PLAYGROUND.md`](../docs/AUTOMATION_PLAYGROUND.md)
+- CSV files: `public/automation-playground-testcases/`
+- Smoke tests: `npm run test:e2e`

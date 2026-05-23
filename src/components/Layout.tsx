@@ -4,6 +4,7 @@ import {
   RocketLaunch as RocketIcon,
   AutoAwesome as AutoAwesomeIcon,
   SettingsOutlined as SettingsIcon,
+  ScienceOutlined as ScienceIcon,
   DarkModeOutlined as DarkModeIcon,
   LightModeOutlined as LightModeIcon,
 } from '@mui/icons-material';
@@ -20,6 +21,7 @@ const menuItems = [
   { path: '/', label: 'Backlog2Redmine', icon: <RocketIcon /> },
   { path: '/demo-effects', label: 'Demo Effects', icon: <AutoAwesomeIcon /> },
   { path: '/admin', label: 'Admin Panel', icon: <SettingsIcon /> },
+  ...(import.meta.env.DEV ? [{ path: '/automation-playground', label: 'Automation Playground', icon: <ScienceIcon /> }] : []),
 ];
 
 export function Layout({ children }: LayoutProps) {
@@ -27,7 +29,7 @@ export function Layout({ children }: LayoutProps) {
   const theme = useTheme();
   const { mode, toggleTheme } = useThemeMode();
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) => (path === '/' ? location.pathname === path : location.pathname.startsWith(path));
 
   return (
     <Box

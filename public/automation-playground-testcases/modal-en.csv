@@ -1,0 +1,5 @@
+Test Case ID,Type,Feature,Scenario,Preconditions,Test Data,Steps,Expected Result,Expected URL / Navigation,Priority,Notes,Automation Hints
+MODAL-001,Positive,Modal,Open modal,Open /automation-playground/modal,,Click Open Invitation Modal,Invite User dialog is visible,/automation-playground/modal,High,Accessible dialog,data-testid=open-invitation-modal-button; role=dialog
+MODAL-002,Positive,Modal,Close modal,Invitation modal is open,,Click Cancel,Dialog is hidden,/automation-playground/modal,Medium,Close also available,data-testid=cancel-invitation-button
+MODAL-003,Negative,Modal,Send without email,Invitation modal is open,email empty,Click Send Invitation,Email is required is visible,/automation-playground/modal,High,Validation in dialog,data-testid=send-invitation-button; data-testid=invitation-validation
+MODAL-004,Positive,Modal,Send with email,Invitation modal is open,email=qa@example.com,Enter Email; Click Send Invitation,Invitation sent successfully is visible,/automation-playground/modal,High,Stable success message,data-testid=invitation-email-input; data-testid=invitation-message

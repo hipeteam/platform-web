@@ -1,0 +1,5 @@
+Test Case ID,Type,Feature,Scenario,Preconditions,Test Data,Steps,Expected Result,Expected URL / Navigation,Priority,Notes,Automation Hints
+USERS-001,Positive,Users,Users table visible,Open /automation-playground/users,,Wait for table,Rows for Alice Tanaka Bob Sato Charlie Suzuki are visible,/automation-playground/users,High,Stable mock table,data-testid=users-table
+USERS-002,Positive,Users,Search user,Open /automation-playground/users,search=Alice,Enter Search users value,Alice Tanaka row is visible,/automation-playground/users,Medium,Search is client-side,data-testid=user-search-input
+USERS-003,Review,Users,Click row-context edit button,Open /automation-playground/users,row=Alice Tanaka,Click edit icon for Alice,Correct row action is selected,/automation-playground/users,Medium,Requires row context,data-testid=edit-user-u001
+USERS-004,Review,Users,Ambiguous row icon,Open /automation-playground/users,row=Alice Tanaka,Click icon-only more button,Selector requires human review,/automation-playground/users,Low,Intentionally no aria-label or data-testid,low-confidence selector expected

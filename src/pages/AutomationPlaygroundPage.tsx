@@ -343,13 +343,22 @@ const appSidebarGroups = [
 ] as const;
 
 function PageCard({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
+  const headingAliases: Record<string, string> = {
+    'organization-detail-card': 'organization-detail-heading',
+    'project-detail-card': 'project-detail-heading',
+    'approval-detail-card': 'approval-detail-heading',
+  };
+  const heading = (
+    <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid={`${testId}-heading`}>
+      {title}
+    </Typography>
+  );
+
   return (
     <Card data-testid={testId}>
       <CardContent>
         <Stack spacing={2}>
-          <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid={`${testId}-heading`}>
-            {title}
-          </Typography>
+          {headingAliases[testId] ? <Box data-testid={headingAliases[testId]}>{heading}</Box> : heading}
           {children}
         </Stack>
       </CardContent>
@@ -538,7 +547,7 @@ export function AutomationLoginPage() {
           <Stack spacing={2}>
             <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} inputProps={{ 'data-testid': 'login-email-input' }} autoComplete="email" />
             <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} inputProps={{ 'data-testid': 'login-password-input' }} autoComplete="current-password" />
-            <FormControlLabel control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} inputProps={{ 'data-testid': 'remember-me-checkbox' }} />} label="Remember me" />
+            <FormControlLabel control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} data-testid="remember-me-checkbox" />} label="Remember me" />
             <Button type="submit" variant="contained" size="large" data-testid="login-button">
               Login
             </Button>
@@ -1247,7 +1256,7 @@ export function AutomationFormsPage() {
             <FormControlLabel value="E2E" control={<Radio />} label="E2E" />
           </RadioGroup>
         </FormControl>
-        <FormControlLabel control={<Checkbox inputProps={{ 'data-testid': 'forms-enable-notifications-checkbox' }} />} label="Enable notifications" />
+        <FormControlLabel control={<Checkbox data-testid="forms-enable-notifications-checkbox" />} label="Enable notifications" />
         <Button type="submit" variant="contained" data-testid="form-submit-button">Submit</Button>
         <Box data-testid={isError ? 'form-project-name-error' : 'form-success-message'} aria-live="polite">{message && <Alert severity={isError ? 'error' : 'success'}>{message}</Alert>}</Box>
       </Stack>
@@ -1310,9 +1319,9 @@ export function AutomationSettingsPage() {
   const [message, setMessage] = useState('');
   return (
     <PageCard title="Settings" testId="settings-page">
-      <FormControlLabel control={<Switch defaultChecked inputProps={{ 'data-testid': 'settings-auto-save-switch' }} />} label="Enable auto save" />
-      <FormControlLabel control={<Switch inputProps={{ 'data-testid': 'settings-selector-review-switch' }} />} label="Require selector review" />
-      <FormControlLabel control={<Switch defaultChecked inputProps={{ 'data-testid': 'settings-draft-generation-switch' }} />} label="Enable local draft generation" />
+      <FormControlLabel control={<Switch defaultChecked data-testid="settings-auto-save-switch" />} label="Enable auto save" />
+      <FormControlLabel control={<Switch data-testid="settings-selector-review-switch" />} label="Require selector review" />
+      <FormControlLabel control={<Switch defaultChecked data-testid="settings-draft-generation-switch" />} label="Enable local draft generation" />
       <Stack direction="row" spacing={1}>
         <Button variant="contained" startIcon={<SaveIcon />} onClick={() => setMessage('Settings saved successfully')} data-testid="settings-save-button">Save Settings</Button>
         <Button variant="outlined" startIcon={<SettingsIcon />} onClick={() => setMessage('Settings reset successfully')} data-testid="settings-reset-button">Reset</Button>

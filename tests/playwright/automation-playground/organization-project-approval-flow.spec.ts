@@ -138,6 +138,23 @@ test('viewer can read files but cannot publish or open system settings', async (
   await expect(page.getByTestId('back-to-dashboard-button')).toBeVisible();
 });
 
+test('reviewer can approve an assigned approval but cannot create business objects', async ({ page }) => {
+  await login(page, 'reviewer@example.com');
+
+  await page.goto('/app/approvals');
+  await expect(page.getByTestId('approvals-table')).toBeVisible();
+  await page.getByTestId('approval-detail-link-apv-001').click();
+  await expect(page.getByTestId('approval-detail-heading')).toContainText('Request access to QA Dashboard');
+  await page.getByTestId('approve-request-button').click();
+  await page.getByTestId('confirm-approve-button').click();
+  await expect(page.getByTestId('approval-success-message')).toContainText('Approval approved successfully');
+  await expect(page.getByTestId('approval-status')).toContainText('Approved');
+
+  await page.goto('/app/projects/new');
+  await expect(page.getByTestId('access-denied-page')).toBeVisible();
+  await expect(page.getByTestId('access-denied-role')).toContainText('reviewer');
+});
+
 test('modal opens and closes', async ({ page }) => {
   await page.goto('/modal');
 
@@ -164,14 +181,16 @@ test('organization project approval flow', async ({ page }) => {
   await page.getByTestId('create-organization-button').click();
   await expect(page.getByTestId('organization-success-toast')).toContainText('Organization created successfully');
   await expect(page.getByTestId('organization-detail-card-heading')).toHaveText(data.organizationName);
+  await expect(page.getByTestId('organization-detail-heading')).toHaveText(data.organizationName);
 
   await page.getByTestId('create-project-from-org-button').click();
   await page.getByTestId('project-name-input').fill(data.projectName);
   await chooseMuiOption(page, 'Organization', data.organizationName);
   await chooseMuiOption(page, 'Owner', 'Alice Tanaka');
   await page.getByTestId('create-project-button').click();
-  await expect(page.getByTestId('project-success-toast')).toContainText('Project created successfully');
+  await expect(page).toHaveURL(/\/app\/projects\/prj-regression-suite-setup$/);
   await expect(page.getByTestId('project-detail-card-heading')).toHaveText(data.projectName);
+  await expect(page.getByTestId('project-detail-heading')).toHaveText(data.projectName);
 
   await page.getByTestId('manage-members-button').click();
   await page.getByTestId('invite-user-button').click();
@@ -184,6 +203,7 @@ test('organization project approval flow', async ({ page }) => {
   await page.goBack();
   await page.getByTestId('submit-approval-request-button').click();
   await expect(page.getByTestId('approval-detail-card-heading')).toHaveText(data.approvalTitle);
+  await expect(page.getByTestId('approval-detail-heading')).toHaveText(data.approvalTitle);
   await page.getByTestId('approve-request-button').click();
   await page.getByTestId('confirm-approve-button').click();
   await expect(page.getByTestId('approval-success-message')).toContainText('Approval approved successfully');

@@ -86,36 +86,28 @@ function AppContent() {
     { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
     { path: 'demo-effects', element: <DemoEffectsPage /> },
     { path: 'admin', element: <AdminPage /> },
-    ...(import.meta.env.DEV
-      ? [
-          { path: 'public-files', element: <AutomationPublicFilesPage /> },
-          { path: 'help', element: <AutomationHelpPage /> },
-          { path: 'test-report-guide', element: <AutomationTestReportGuidePage /> },
-          { path: 'forms', element: <AutomationFormsPage /> },
-          { path: 'modal', element: <AutomationModalPage /> },
-          { path: 'icon-buttons', element: <AutomationIconButtonsPage /> },
-        ]
-      : []),
+    { path: 'public-files', element: <AutomationPublicFilesPage /> },
+    { path: 'help', element: <AutomationHelpPage /> },
+    { path: 'test-report-guide', element: <AutomationTestReportGuidePage /> },
+    { path: 'forms', element: <AutomationFormsPage /> },
+    { path: 'modal', element: <AutomationModalPage /> },
+    { path: 'icon-buttons', element: <AutomationIconButtonsPage /> },
   ];
 
   const router = useMemo(() => createBrowserRouter([
-    ...(import.meta.env.DEV
-      ? [
-          {
-            element: <AutomationPlaygroundLayout />,
-            children: [
-              { path: '/login', element: <AutomationLoginPage /> },
-              {
-                path: '/app',
-                element: <AutomationBusinessRoute />,
-                children: businessChildren,
-              },
-              { path: '/qa-lab/*', element: <LegacyDemoRouteRedirect /> },
-              { path: '/automation-playground/*', element: <LegacyDemoRouteRedirect /> },
-            ],
-          },
-        ]
-      : []),
+    {
+      element: <AutomationPlaygroundLayout />,
+      children: [
+        { path: '/login', element: <AutomationLoginPage /> },
+        {
+          path: '/app',
+          element: <AutomationBusinessRoute />,
+          children: businessChildren,
+        },
+        { path: '/qa-lab/*', element: <LegacyDemoRouteRedirect /> },
+        { path: '/automation-playground/*', element: <LegacyDemoRouteRedirect /> },
+      ],
+    },
     {
       path: '/',
       element: (

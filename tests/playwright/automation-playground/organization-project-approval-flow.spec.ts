@@ -62,22 +62,25 @@ test('app root redirects by auth state', async ({ page }) => {
 
 test('public utility pages do not require login', async ({ page }) => {
   const publicPaths = [
-    '/help',
-    '/test-report-guide',
-    '/forms',
-    '/modal',
-    '/icon-buttons',
+    { path: '/help', testId: 'help-page' },
+    { path: '/test-report-guide', testId: 'test-report-guide-page' },
+    { path: '/forms', testId: 'forms-page' },
+    { path: '/modal', testId: 'open-invitation-modal-button' },
+    { path: '/icon-buttons', testId: 'icon-buttons-table' },
   ];
-  for (const path of publicPaths) {
+  for (const { path, testId } of publicPaths) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(path.replace(/\//g, '\\/') + '(/|$)'));
+    await expect(page.getByTestId(testId)).toBeVisible();
     await expect(page).not.toHaveURL(/\/login/);
   }
 });
 
-test('business page redirects to login with returnUrl', async ({ page }) => {
-  await page.goto('/app/projects');
+test('business pages redirect to login with returnUrl', async ({ page }) => {
+  await page.goto('/app/dashboard');
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fapp%2Fdashboard$/);
 
+  await page.goto('/app/projects');
   await expect(page).toHaveURL(/\/login\?returnUrl=%2Fapp%2Fprojects$/);
 });
 

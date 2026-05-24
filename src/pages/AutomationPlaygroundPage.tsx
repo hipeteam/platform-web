@@ -1,8 +1,9 @@
 import { FormEvent, ReactNode, createContext, useContext, useMemo, useState } from 'react';
-import { Link as RouterLink, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Box,
+  Breadcrumbs,
   Button,
   Card,
   CardContent,
@@ -20,6 +21,7 @@ import {
   Grid,
   IconButton,
   InputLabel,
+  Link,
   MenuItem,
   Paper,
   Radio,
@@ -45,6 +47,7 @@ import {
   EditOutlined as EditIcon,
   InfoOutlined as InfoIcon,
   MoreVert as MoreVertIcon,
+  PersonOutline as PersonIcon,
   Publish as PublishIcon,
   Refresh as RefreshIcon,
   SaveOutlined as SaveIcon,
@@ -65,14 +68,28 @@ type Approval = { id: string; title: string; projectId: string; requester: strin
 type DemoFileStatus = 'Draft' | 'Published' | 'Stopped';
 type DemoFile = { id: string; name: string; projectId: string; status: DemoFileStatus; owner: string };
 type AuditLog = { id: string; time: string; action: string; target: string };
+type DemoRole = 'system_admin' | 'org_admin' | 'reviewer' | 'viewer';
+type DemoAccount = { email: string; password: string; name: string; role: DemoRole; organizationId?: string };
 
 const adminEmail = 'admin@example.com';
 const adminPassword = 'Password123';
+const authStorageKey = 'qaLab.demoAuth';
+const legacyAuthStorageKey = 'automationPlayground.demoAuth';
+const appPrefix = '/app';
+
+const demoAccounts: DemoAccount[] = [
+  { email: adminEmail, password: adminPassword, name: 'Alice Tanaka', role: 'system_admin' },
+  { email: 'org.admin@example.com', password: adminPassword, name: 'Olivia Org Admin', role: 'org_admin', organizationId: 'org-001' },
+  { email: 'reviewer@example.com', password: adminPassword, name: 'Rina Reviewer', role: 'reviewer', organizationId: 'org-001' },
+  { email: 'viewer@example.com', password: adminPassword, name: 'Victor Viewer', role: 'viewer', organizationId: 'org-001' },
+];
 
 const seedUsers: PlaygroundUser[] = [
-  { id: 'u001', name: 'Alice Tanaka', email: adminEmail, status: 'Active', role: 'Admin' },
-  { id: 'u002', name: 'Bob Sato', email: 'bob@example.com', status: 'Invited', role: 'Editor' },
-  { id: 'u003', name: 'Charlie Suzuki', email: 'charlie@example.com', status: 'Suspended', role: 'Viewer' },
+  { id: 'u001', name: 'Alice Tanaka', email: adminEmail, status: 'Active', role: 'system_admin' },
+  { id: 'u002', name: 'Olivia Org Admin', email: 'org.admin@example.com', status: 'Active', role: 'org_admin' },
+  { id: 'u003', name: 'Rina Reviewer', email: 'reviewer@example.com', status: 'Active', role: 'reviewer' },
+  { id: 'u004', name: 'Victor Viewer', email: 'viewer@example.com', status: 'Active', role: 'viewer' },
+  { id: 'u005', name: 'Bob Sato', email: 'bob@example.com', status: 'Invited', role: 'Editor' },
 ];
 
 const seedOrganizations: Organization[] = [
@@ -107,6 +124,9 @@ const seedAuditLogs: AuditLog[] = [
 ];
 
 type PlaygroundState = {
+  isAuthenticated: boolean;
+  currentUser: DemoAccount | null;
+  role: DemoRole | null;
   users: PlaygroundUser[];
   organizations: Organization[];
   projects: Project[];
@@ -126,6 +146,11 @@ type PlaygroundState = {
   orgName: (id: string) => string;
   projectName: (id: string) => string;
   userName: (id: string) => string;
+  login: (email: string, password: string, remember: boolean) => boolean;
+  logout: () => void;
+  canAccessPath: (path: string) => boolean;
+  canWrite: boolean;
+  canReview: boolean;
 };
 
 const PlaygroundContext = createContext<PlaygroundState | null>(null);
@@ -134,13 +159,41 @@ function slug(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'item';
 }
 
+function findStoredAccount() {
+  if (typeof window === 'undefined') return null;
+  const stored = window.sessionStorage.getItem(authStorageKey) || window.localStorage.getItem(authStorageKey) || window.sessionStorage.getItem(legacyAuthStorageKey) || window.localStorage.getItem(legacyAuthStorageKey);
+  if (!stored) return null;
+  if (stored === 'true') return demoAccounts[0];
+  return demoAccounts.find((account) => account.email === stored) ?? null;
+}
+
+function canAccessBusinessPath(role: DemoRole | null, path: string) {
+  if (!role) return false;
+  if (role === 'system_admin') return true;
+
+  const relativePath = path.replace(appPrefix, '').replace(/^\/+/, '') || 'dashboard';
+  const section = relativePath.split('/')[0];
+  if (relativePath.startsWith('system')) return false;
+  if (relativePath === 'projects/new' || relativePath.includes('/members') || relativePath === 'files/upload') {
+    return role === 'org_admin';
+  }
+  if (role === 'org_admin') {
+    return ['dashboard', 'organizations', 'projects', 'approvals', 'files', 'audit-logs', 'reports'].includes(section);
+  }
+  if (role === 'reviewer') {
+    return ['dashboard', 'approvals', 'files', 'audit-logs', 'reports'].includes(section);
+  }
+  return ['dashboard', 'files', 'audit-logs', 'reports'].includes(section);
+}
+
 function usePlayground() {
   const state = useContext(PlaygroundContext);
-  if (!state) throw new Error('Automation playground state is missing');
+  if (!state) throw new Error('QA Lab state is missing');
   return state;
 }
 
 function AutomationPlaygroundProvider({ children }: { children: ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<DemoAccount | null>(() => findStoredAccount());
   const [users, setUsers] = useState(seedUsers);
   const [organizations, setOrganizations] = useState(seedOrganizations);
   const [projects, setProjects] = useState(seedProjects);
@@ -148,6 +201,10 @@ function AutomationPlaygroundProvider({ children }: { children: ReactNode }) {
   const [approvals, setApprovals] = useState(seedApprovals);
   const [files, setFiles] = useState(seedFiles);
   const [auditLogs, setAuditLogs] = useState(seedAuditLogs);
+  const isAuthenticated = Boolean(currentUser);
+  const role = currentUser?.role ?? null;
+  const canWrite = role === 'system_admin' || role === 'org_admin';
+  const canReview = role === 'system_admin' || role === 'org_admin' || role === 'reviewer';
 
   const addAudit = (action: string, target: string) => {
     setAuditLogs((current) => [
@@ -157,6 +214,9 @@ function AutomationPlaygroundProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<PlaygroundState>(() => ({
+    isAuthenticated,
+    currentUser,
+    role,
     users,
     organizations,
     projects,
@@ -212,25 +272,75 @@ function AutomationPlaygroundProvider({ children }: { children: ReactNode }) {
     orgName: (id) => organizations.find((item) => item.id === id)?.name ?? 'Unknown organization',
     projectName: (id) => projects.find((item) => item.id === id)?.name ?? 'Unknown project',
     userName: (id) => users.find((item) => item.id === id)?.name ?? 'Unknown owner',
-  }), [users, organizations, projects, members, approvals, files, auditLogs]);
+    login: (email, password, remember) => {
+      const account = demoAccounts.find((item) => item.email === email && item.password === password);
+      if (!account) return false;
+      window.sessionStorage.removeItem(authStorageKey);
+      window.localStorage.removeItem(authStorageKey);
+      window.sessionStorage.removeItem(legacyAuthStorageKey);
+      window.localStorage.removeItem(legacyAuthStorageKey);
+      const storage = remember ? window.localStorage : window.sessionStorage;
+      storage.setItem(authStorageKey, account.email);
+      setCurrentUser(account);
+      return true;
+    },
+    logout: () => {
+      window.sessionStorage.removeItem(authStorageKey);
+      window.localStorage.removeItem(authStorageKey);
+      window.sessionStorage.removeItem(legacyAuthStorageKey);
+      window.localStorage.removeItem(legacyAuthStorageKey);
+      setCurrentUser(null);
+    },
+    canAccessPath: (path) => canAccessBusinessPath(role, path),
+    canWrite,
+    canReview,
+  }), [currentUser, isAuthenticated, role, users, organizations, projects, members, approvals, files, auditLogs, canWrite, canReview]);
 
   return <PlaygroundContext.Provider value={value}>{children}</PlaygroundContext.Provider>;
 }
 
-const navItems = [
-  ['Dashboard', '/automation-playground/dashboard', 'playground-nav-dashboard'],
-  ['Users', '/automation-playground/users', 'playground-nav-users'],
-  ['Organizations', '/automation-playground/organizations', 'playground-nav-organizations'],
-  ['Projects', '/automation-playground/projects', 'playground-nav-projects'],
-  ['Approvals', '/automation-playground/approvals', 'playground-nav-approvals'],
-  ['Files', '/automation-playground/files', 'playground-nav-files'],
-  ['Forms', '/automation-playground/forms', 'playground-nav-forms'],
-  ['Modal', '/automation-playground/modal', 'playground-nav-modal'],
-  ['Icon Buttons', '/automation-playground/icon-buttons', 'playground-nav-icon-buttons'],
-  ['Settings', '/automation-playground/settings', 'playground-nav-settings'],
-  ['Audit Logs', '/automation-playground/audit-logs', 'playground-nav-audit-logs'],
-  ['Test Report Guide', '/automation-playground/test-report-guide', 'playground-nav-test-report-guide'],
-];
+const appSidebarGroups = [
+  {
+    label: 'Dashboard',
+    items: [
+      ['Dashboard', `${appPrefix}/dashboard`, 'dashboard-link'],
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      ['Users', `${appPrefix}/system/users`, 'users-link'],
+      ['Settings', `${appPrefix}/system/settings`, 'system-settings-link'],
+    ],
+  },
+  {
+    label: 'Organization',
+    items: [
+      ['Organizations', `${appPrefix}/organizations`, 'organizations-link'],
+      ['Organization Users', `${appPrefix}/organizations/org-001/users`, 'organization-users-link'],
+      ['Organization Projects', `${appPrefix}/organizations/org-001/projects`, 'organization-projects-link'],
+      ['Organization Files', `${appPrefix}/organizations/org-001/files`, 'organization-files-link'],
+    ],
+  },
+  {
+    label: 'Projects',
+    items: [
+      ['Projects', `${appPrefix}/projects`, 'projects-link'],
+      ['New Project', `${appPrefix}/projects/new`, 'new-project-link'],
+      ['Project Members', `${appPrefix}/projects/prj-001/members`, 'project-members-link'],
+      ['Project Approvals', `${appPrefix}/projects/prj-001/approvals`, 'project-approvals-link'],
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      ['Approvals', `${appPrefix}/approvals`, 'approvals-link'],
+      ['Files', `${appPrefix}/files`, 'files-link'],
+      ['Audit Logs', `${appPrefix}/audit-logs`, 'nav-audit-logs-link'],
+      ['Reports', `${appPrefix}/reports`, 'reports-link'],
+    ],
+  },
+] as const;
 
 function PageCard({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
   return (
@@ -250,78 +360,250 @@ function PageCard({ title, testId, children }: { title: string; testId: string; 
 export function AutomationPlaygroundLayout() {
   return (
     <AutomationPlaygroundProvider>
-      <Box sx={{ display: 'grid', gap: 3 }} data-testid="automation-playground-shell">
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800 }}>
-            Automation Playground
-          </Typography>
-          <Typography color="text.secondary">
-            Deterministic business screens for bulk scans, guided dynamic states, Playwright drafts, and local reports.
-          </Typography>
-        </Box>
-        <Paper component="nav" aria-label="Automation playground navigation" sx={{ p: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          {navItems.map(([label, path, testId]) => (
-            <Button key={path} component={RouterLink} to={path} variant="outlined" size="small" data-testid={testId}>
-              {label}
-            </Button>
-          ))}
-        </Paper>
-        <Outlet />
-      </Box>
+      <Outlet />
     </AutomationPlaygroundProvider>
   );
 }
 
 export function AutomationPlaygroundIndex() {
-  return <Navigate to="/automation-playground/dashboard" replace />;
+  const { isAuthenticated } = usePlayground();
+  return <Navigate to={isAuthenticated ? '/app/dashboard' : '/login'} replace />;
 }
+
+
+export function AutomationAppShell() {
+  const { currentUser, logout, canAccessPath } = usePlayground();
+  const navigate = useNavigate();
+  const location = useLocation();
+  
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+  
+  const pathSegments = location.pathname
+    .replace(appPrefix, '')
+    .split('/')
+    .filter(Boolean);
+  
+  return (
+    <Box data-testid="app-shell" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '280px 1fr' }, minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Box data-testid="qa-lab-app-shell" sx={{ display: 'contents' }}>
+        <Box data-testid="app-sidebar" component="aside" sx={{ borderRight: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', p: 2.5, overflowY: 'auto' }}>
+          <Box data-testid="qa-lab-sidebar" sx={{ display: 'contents' }}>
+            <Typography variant="h6" sx={{ fontWeight: 900, mb: 0.5 }}>QA Lab</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Role-based demo workflows
+            </Typography>
+            <Stack spacing={2.25}>
+              {appSidebarGroups.map((group) => {
+                const visibleItems = group.items.filter(([, path]) => canAccessPath(path));
+                if (visibleItems.length === 0) return null;
+                return (
+                  <Box key={group.label}>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 800, mb: 0.75, textTransform: 'uppercase' }}>
+                      {group.label}
+                    </Typography>
+                    <Stack spacing={0.75}>
+                      {visibleItems.map(([label, path, testId]) => (
+                        <Button
+                          key={path}
+                          component={RouterLink}
+                          to={path}
+                          variant={location.pathname.startsWith(path) ? 'contained' : 'text'}
+                          size="small"
+                          sx={{ justifyContent: 'flex-start' }}
+                          data-testid={testId}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Box>
+                );
+              })}
+            </Stack>
+          </Box>
+        </Box>
+        <Box sx={{ minWidth: 0, overflow: 'auto' }}>
+          <Paper data-testid="app-header" component="header" elevation={0} sx={{ p: 2.5, borderBottom: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
+            <Box data-testid="qa-lab-header" sx={{ display: 'contents' }}>
+              <Stack direction={{ xs: 'column', lg: 'row' }} justifyContent="space-between" alignItems={{ lg: 'flex-start' }} spacing={2}>
+                <Box>
+                  <Typography variant="h5" sx={{ fontWeight: 900 }}>QA Lab</Typography>
+                  <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                    Production-like QA demo app for Sheet2Playwright scans, role-based flows, Playwright drafts, and local reports.
+                  </Typography>
+                  <Breadcrumbs aria-label="breadcrumb" data-testid="app-breadcrumbs" sx={{ mt: 1.5 }}>
+                    <Box data-testid="qa-lab-breadcrumbs" sx={{ display: 'contents' }}>
+                      <Link color="inherit" component={RouterLink} to="/app/dashboard">
+                        Dashboard
+                      </Link>
+                      {pathSegments.map((segment, index) => (
+                        <Typography key={`${segment}-${index}`} color="text.primary">
+                          {segment.replace(/-/g, ' ')}
+                        </Typography>
+                      ))}
+                    </Box>
+                  </Breadcrumbs>
+                </Box>
+                {currentUser && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <Chip icon={<PersonIcon />} label={currentUser.email} data-testid="app-current-user" />
+                    <Box data-testid="qa-lab-current-user" sx={{ display: 'contents' }} />
+                    <Chip label={currentUser.role} color="primary" variant="outlined" data-testid="app-current-role" />
+                    <Box data-testid="qa-lab-current-role" sx={{ display: 'contents' }} />
+                    <Button onClick={handleLogout} variant="outlined" color="secondary" data-testid="app-logout-button">
+                      Logout
+                    </Button>
+                    <Box data-testid="qa-lab-logout-button" sx={{ display: 'contents' }} />
+                  </Box>
+                )}
+              </Stack>
+            </Box>
+          </Paper>
+          <Box component="main" data-testid="app-content" sx={{ p: 3 }}>
+            <Outlet />
+          </Box>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+export function AutomationBusinessRoute() {
+  const { isAuthenticated, canAccessPath } = usePlayground();
+  const location = useLocation();
+  
+  if (!isAuthenticated) {
+    if (location.pathname === appPrefix) {
+      return <Navigate to="/login" replace />;
+    }
+    const returnUrl = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={`/login?returnUrl=${encodeURIComponent(returnUrl)}`} replace />;
+  }
+
+  if (location.pathname === appPrefix) {
+    return <Navigate to={`${appPrefix}/dashboard`} replace />;
+  }
+  
+  if (!canAccessPath(location.pathname)) {
+    return <AutomationAccessDeniedPage />;
+  }
+  
+  return <AutomationAppShell />;
+}
+
 
 export function AutomationLoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { isAuthenticated, login } = usePlayground();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
 
-  const submitLogin = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (email === adminEmail && password === adminPassword) {
+  if (isAuthenticated) {
+    return <Navigate to={`${appPrefix}/dashboard`} replace />;
+  }
+
+  const handleLogin = () => {
+    if (login(email, password, remember)) {
       setError('');
-      navigate('/automation-playground/dashboard');
-      return;
+      navigate(searchParams.get('returnUrl') || `${appPrefix}/dashboard`, { replace: true });
+    } else {
+      setError('Invalid email or password');
     }
-    setError('Invalid email or password');
+  };
+
+  const fillDemoAccount = (account: DemoAccount) => {
+    setEmail(account.email);
+    setPassword(account.password);
+    setError('');
   };
 
   return (
-    <PageCard title="Playground Login" testId="login-page">
-      <Stack component="form" onSubmit={submitLogin} spacing={2} sx={{ maxWidth: 440 }}>
-        <TextField label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} inputProps={{ 'data-testid': 'login-email-input' }} />
-        <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} inputProps={{ 'data-testid': 'login-password-input' }} />
-        <FormControlLabel control={<Checkbox inputProps={{ 'data-testid': 'remember-me-checkbox' }} />} label="Remember me" />
-        <Button type="submit" variant="contained" data-testid="login-button">
-          Login
-        </Button>
-        <Box data-testid="login-error" aria-live="polite">
-          {error && <Alert severity="error">{error}</Alert>}
+    <Box sx={{ minHeight: 'calc(100vh - 48px)', display: 'grid', placeItems: 'center', px: 2 }}>
+      <Stack spacing={3} sx={{ width: '100%', maxWidth: 460 }}>
+        <Box>
+          <Typography variant="h4" component="h1" sx={{ fontWeight: 900 }} data-testid="login-page-heading">
+            Sign in
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            Production-like QA demo app for Sheet2Playwright scans, role-based flows, Playwright drafts, and local reports.
+          </Typography>
         </Box>
+        <Paper component="form" onSubmit={(e) => { e.preventDefault(); handleLogin(); }} elevation={0} sx={{ p: 3, border: '1px solid', borderColor: 'divider' }} data-testid="login-page">
+          <Stack spacing={2}>
+            <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} inputProps={{ 'data-testid': 'login-email-input' }} autoComplete="email" />
+            <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} inputProps={{ 'data-testid': 'login-password-input' }} autoComplete="current-password" />
+            <FormControlLabel control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} inputProps={{ 'data-testid': 'remember-me-checkbox' }} />} label="Remember me" />
+            <Button type="submit" variant="contained" size="large" data-testid="login-button">
+              Login
+            </Button>
+            <Box data-testid="login-error" aria-live="polite">
+              {error && <Alert severity="error">{error}</Alert>}
+            </Box>
+          </Stack>
+        </Paper>
+        <Stack spacing={1}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Demo role quick-fill</Typography>
+          <Grid container spacing={1}>
+            {demoAccounts.map((account) => (
+              <Grid item xs={12} sm={6} key={account.email}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  onClick={() => fillDemoAccount(account)}
+                  data-testid={`login-as-${account.role.replace('_', '-')}-button`}
+                >
+                  {account.role.replace('_', ' ')}
+                </Button>
+              </Grid>
+            ))}
+          </Grid>
+        </Stack>
       </Stack>
+    </Box>
+  );
+}
+
+export function AutomationAccessDeniedPage() {
+  const { role } = usePlayground();
+  return (
+    <PageCard title="Access Denied" testId="access-denied-page">
+      <Alert severity="warning">Your demo role cannot open this protected business page.</Alert>
+      <Typography data-testid="access-denied-role">Role: {role ?? 'anonymous'}</Typography>
+      <Button component={RouterLink} to={`${appPrefix}/dashboard`} variant="contained" data-testid="back-to-dashboard-button">
+        Back to Dashboard
+      </Button>
     </PageCard>
   );
 }
 
 export function AutomationDashboardPage() {
-  const { users, projects, approvals, files } = usePlayground();
+  const { users, projects, approvals, files, canAccessPath } = usePlayground();
   const metrics = [
     ['Total Users', users.length, 'dashboard-total-users'],
     ['Pending Approvals', approvals.filter((item) => item.status === 'Pending').length, 'dashboard-pending-approvals'],
     ['Active Projects', projects.filter((item) => item.status === 'Active').length, 'dashboard-active-projects'],
     ['Published Files', files.filter((item) => item.status === 'Published').length, 'dashboard-published-files'],
   ];
-  const links = ['Users', 'Organizations', 'Projects', 'Approvals', 'Files', 'Settings'];
+  const links = [
+    ['Organizations', `${appPrefix}/organizations`],
+    ['Projects', `${appPrefix}/projects`],
+    ['Approvals', `${appPrefix}/approvals`],
+    ['Files', `${appPrefix}/files`],
+    ['Audit Logs', `${appPrefix}/audit-logs`],
+    ['Reports', `${appPrefix}/reports`],
+    ['System Settings', `${appPrefix}/system/settings`],
+  ];
+  const visibleLinks = links.filter(([, path]) => canAccessPath(path));
   return (
     <Box sx={{ display: 'grid', gap: 3 }}>
       <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid="dashboard-heading">
-        Automation Playground Dashboard
+        QA Lab Dashboard
       </Typography>
       <Grid container spacing={2}>
         {metrics.map(([label, value, testId]) => (
@@ -335,13 +617,20 @@ export function AutomationDashboardPage() {
           </Grid>
         ))}
       </Grid>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} flexWrap="wrap">
-        {links.map((label) => (
-          <Button key={label} component={RouterLink} to={`/automation-playground/${label.toLowerCase()}`} variant={label === 'Users' ? 'contained' : 'outlined'} data-testid={`dashboard-${slug(label)}-link`}>
-            {label}
-          </Button>
+      <Grid container spacing={2}>
+        {visibleLinks.map(([label, path]) => (
+          <Grid item xs={12} sm={6} md={4} key={label}>
+            <Paper sx={{ p: 2, height: '100%' }}>
+              <Stack spacing={1} alignItems="flex-start">
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{label}</Typography>
+                <Button component={RouterLink} to={path} variant="outlined" data-testid={`dashboard-${slug(label)}-link`}>
+                  Open
+                </Button>
+              </Stack>
+            </Paper>
+          </Grid>
         ))}
-      </Stack>
+      </Grid>
     </Box>
   );
 }
@@ -357,7 +646,7 @@ export function AutomationUsersPage() {
         <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid="users-heading">
           Users
         </Typography>
-        <Button component={RouterLink} to="/automation-playground/users/new" variant="contained" startIcon={<AddIcon />} data-testid="users-add-button">
+        <Button component={RouterLink} to="/app/system/users/new" variant="contained" startIcon={<AddIcon />} data-testid="users-add-button">
           Add User
         </Button>
       </Stack>
@@ -382,7 +671,7 @@ function UsersTable({ users }: { users: PlaygroundUser[] }) {
               <TableCell>{user.name}</TableCell><TableCell>{user.email}</TableCell><TableCell>{user.status}</TableCell><TableCell>{user.role}</TableCell>
               <TableCell>
                 <Stack direction="row" spacing={1}>
-                  <Button component={RouterLink} to={`/automation-playground/users/${user.id}`} size="small" data-testid={`user-detail-link-${user.id}`}>
+                  <Button component={RouterLink} to={`/app/system/users/${user.id}`} size="small" data-testid={`user-detail-link-${user.id}`}>
                     Detail
                   </Button>
                   <IconButton aria-label={`Edit user ${user.name}`} data-testid={`edit-user-${user.id}`} size="small"><EditIcon fontSize="small" /></IconButton>
@@ -408,7 +697,7 @@ export function AutomationUserDetailPage() {
       <Typography data-testid="user-detail-email">Email: {user.email}</Typography>
       <Typography data-testid="user-detail-status">Status: {user.status}</Typography>
       <Typography data-testid="user-detail-role">Role: {user.role}</Typography>
-      <Button component={RouterLink} to="/automation-playground/users" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-users-link">
+      <Button component={RouterLink} to="/app/system/users" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-users-link">
         Back to Users
       </Button>
     </PageCard>
@@ -431,17 +720,48 @@ export function AutomationUserNewPage() {
 }
 
 export function AutomationOrganizationsPage() {
-  const { organizations } = usePlayground();
+  const navigate = useNavigate();
+  const { organizations, addOrganization, canWrite } = usePlayground();
   const [search, setSearch] = useState('');
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [name, setName] = useState('');
+  const [plan, setPlan] = useState('Business');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const filtered = organizations.filter((org) => org.name.toLowerCase().includes(search.toLowerCase()));
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError('Organization Name is required');
+      return;
+    }
+    const organization = addOrganization(name.trim(), plan);
+    setError('');
+    setSuccess('Organization created successfully');
+    setTimeout(() => navigate(`${appPrefix}/organizations/${organization.id}`), 50);
+  };
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} spacing={2}>
         <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid="organizations-heading">Organizations</Typography>
-        <Button component={RouterLink} to="/automation-playground/organizations/new" variant="contained" startIcon={<AddIcon />} data-testid="new-organization-button">
-          New Organization
-        </Button>
+        {canWrite && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowNewForm(true)} data-testid="new-organization-button">New Organization</Button>}
       </Stack>
+      {showNewForm && (
+        <PageCard title="New Organization" testId="organization-new-page">
+          <Stack component="form" spacing={2} onSubmit={submit} sx={{ maxWidth: 520 }}>
+            <TextField label="Organization Name" value={name} onChange={(event) => setName(event.target.value)} inputProps={{ 'data-testid': 'organization-name-input' }} />
+            <FormControl>
+              <InputLabel id="organization-plan-label">Plan</InputLabel>
+              <Select labelId="organization-plan-label" label="Plan" value={plan} onChange={(event) => setPlan(event.target.value)} inputProps={{ 'data-testid': 'organization-plan-select' }}>
+                <MenuItem value="Team">Team</MenuItem><MenuItem value="Business">Business</MenuItem><MenuItem value="Enterprise">Enterprise</MenuItem>
+              </Select>
+            </FormControl>
+            <Box data-testid="organization-form-error">{error && <Alert severity="error">{error}</Alert>}</Box>
+            <Button type="submit" variant="contained" data-testid="create-organization-button">Create Organization</Button>
+            <Box data-testid="organization-success-toast" aria-live="polite">{success && <Alert severity="success">{success}</Alert>}</Box>
+          </Stack>
+        </PageCard>
+      )}
       <TextField label="Search organizations" value={search} onChange={(event) => setSearch(event.target.value)} inputProps={{ 'data-testid': 'organization-search-input' }} sx={{ maxWidth: 360 }} />
       <TableContainer component={Paper}>
         <Table aria-label="Organizations table" data-testid="organizations-table">
@@ -450,7 +770,7 @@ export function AutomationOrganizationsPage() {
             {filtered.map((org) => (
               <TableRow key={org.id} data-testid={`organization-row-${org.id}`}>
                 <TableCell>{org.name}</TableCell><TableCell>{org.plan}</TableCell><TableCell>{org.owner}</TableCell>
-                <TableCell><Button component={RouterLink} to={`/automation-playground/organizations/${org.id}`} data-testid={`organization-detail-link-${org.id}`}>Detail</Button></TableCell>
+                <TableCell><Button component={RouterLink} to={`/app/organizations/${org.id}`} data-testid={`organization-detail-link-${org.id}`}>Detail</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -476,7 +796,7 @@ export function AutomationOrganizationNewPage() {
     const organization = addOrganization(name.trim(), plan);
     setError('');
     setSuccess('Organization created successfully');
-    setTimeout(() => navigate(`/automation-playground/organizations/${organization.id}`), 50);
+    setTimeout(() => navigate(`/app/organizations/${organization.id}`), 50);
   };
   return (
     <PageCard title="New Organization" testId="organization-new-page">
@@ -497,39 +817,39 @@ export function AutomationOrganizationNewPage() {
 }
 
 export function AutomationOrganizationDetailPage() {
-  const { id } = useParams();
-  const { organizations, projects, orgName } = usePlayground();
-  const org = organizations.find((item) => item.id === id) ?? organizations[0];
+  const { orgId } = useParams();
+  const { organizations, projects, orgName, canWrite } = usePlayground();
+  const org = organizations.find((item) => item.id === orgId) ?? organizations[0];
   const orgProjects = projects.filter((project) => project.organizationId === org.id);
   return (
     <PageCard title={org.name} testId="organization-detail-card">
       <Typography data-testid="organization-detail-plan">Plan: {org.plan}</Typography>
       <Typography data-testid="organization-detail-owner">Owner: {org.owner}</Typography>
-      <Button component={RouterLink} to={`/automation-playground/projects/new?organizationId=${org.id}`} variant="contained" startIcon={<AddIcon />} data-testid="create-project-from-org-button">Create Project</Button>
+      {canWrite && <Button component={RouterLink} to={`${appPrefix}/projects/new?organizationId=${org.id}`} variant="contained" startIcon={<AddIcon />} data-testid="create-project-from-org-button">Create Project</Button>}
       <TableContainer component={Paper}>
         <Table aria-label={`Projects for ${orgName(org.id)}`} data-testid="organization-projects-table">
           <TableHead><TableRow><TableCell>Project</TableCell><TableCell>Status</TableCell><TableCell>Actions</TableCell></TableRow></TableHead>
           <TableBody>
             {orgProjects.map((project) => (
-              <TableRow key={project.id}><TableCell>{project.name}</TableCell><TableCell>{project.status}</TableCell><TableCell><Button component={RouterLink} to={`/automation-playground/projects/${project.id}`}>Detail</Button></TableCell></TableRow>
+              <TableRow key={project.id}><TableCell>{project.name}</TableCell><TableCell>{project.status}</TableCell><TableCell><Button component={RouterLink} to={`/app/projects/${project.id}`}>Detail</Button></TableCell></TableRow>
             ))}
           </TableBody>
         </Table>
       </TableContainer>
-      <Button component={RouterLink} to="/automation-playground/organizations" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-organizations-link">Back to Organizations</Button>
+      <Button component={RouterLink} to="/app/organizations" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-organizations-link">Back to Organizations</Button>
     </PageCard>
   );
 }
 
 export function AutomationProjectsPage() {
-  const { projects, orgName } = usePlayground();
+  const { projects, orgName, canWrite } = usePlayground();
   const [search, setSearch] = useState('');
   const filtered = projects.filter((project) => project.name.toLowerCase().includes(search.toLowerCase()));
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} spacing={2}>
         <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid="projects-heading">Projects</Typography>
-        <Button component={RouterLink} to="/automation-playground/projects/new" variant="contained" startIcon={<AddIcon />} data-testid="new-project-button">New Project</Button>
+        {canWrite && <Button component={RouterLink} to={`${appPrefix}/projects/new`} variant="contained" startIcon={<AddIcon />} data-testid="new-project-button">New Project</Button>}
       </Stack>
       <TextField label="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} inputProps={{ 'data-testid': 'project-search-input' }} sx={{ maxWidth: 360 }} />
       <TableContainer component={Paper}>
@@ -541,7 +861,7 @@ export function AutomationProjectsPage() {
                 <TableCell>{project.name}</TableCell><TableCell>{orgName(project.organizationId)}</TableCell><TableCell>{project.status}</TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={1}>
-                    <Button component={RouterLink} to={`/automation-playground/projects/${project.id}`} data-testid={`project-detail-link-${project.id}`}>Detail</Button>
+                    <Button component={RouterLink} to={`/app/projects/${project.id}`} data-testid={`project-detail-link-${project.id}`}>Detail</Button>
                     {/* This intentionally ambiguous element is used to test low-confidence selector detection. */}
                     <Button>Open</Button>
                   </Stack>
@@ -557,9 +877,10 @@ export function AutomationProjectsPage() {
 
 export function AutomationProjectNewPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { organizations, users, addProject } = usePlayground();
   const [name, setName] = useState('');
-  const [organizationId, setOrganizationId] = useState(organizations[0]?.id ?? '');
+  const [organizationId, setOrganizationId] = useState(searchParams.get('organizationId') || organizations[0]?.id || '');
   const [ownerId, setOwnerId] = useState(users[0]?.id ?? '');
   const [success, setSuccess] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -567,7 +888,7 @@ export function AutomationProjectNewPage() {
     if (!name.trim()) return;
     const project = addProject(name.trim(), organizationId, ownerId);
     setSuccess('Project created successfully');
-    setTimeout(() => navigate(`/automation-playground/projects/${project.id}`), 50);
+    setTimeout(() => navigate(`/app/projects/${project.id}`), 50);
   };
   return (
     <PageCard title="New Project" testId="project-new-page">
@@ -594,39 +915,39 @@ export function AutomationProjectNewPage() {
 
 export function AutomationProjectDetailPage() {
   const navigate = useNavigate();
-  const { id } = useParams();
-  const { projects, orgName, submitApproval } = usePlayground();
-  const project = projects.find((item) => item.id === id) ?? projects[0];
+  const { projectId } = useParams();
+  const { projects, orgName, submitApproval, canWrite } = usePlayground();
+  const project = projects.find((item) => item.id === projectId) ?? projects[0];
   const requestApproval = () => {
     const approval = submitApproval(project.id, `Approve ${project.name}`);
-    navigate(`/automation-playground/approvals/${approval.id}`);
+    navigate(`${appPrefix}/approvals/${approval.id}`);
   };
   return (
     <PageCard title={project.name} testId="project-detail-card">
       <Typography data-testid="project-detail-organization">Organization: {orgName(project.organizationId)}</Typography>
       <Chip label={project.status} color="success" data-testid="project-status-badge" sx={{ width: 'fit-content' }} />
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
-        <Button component={RouterLink} to={`/automation-playground/projects/${project.id}/members`} variant="contained" data-testid="manage-members-button">Manage Members</Button>
-        <Button variant="outlined" onClick={requestApproval} data-testid="submit-approval-request-button">Submit Approval Request</Button>
-        <Button component={RouterLink} to={`/automation-playground/files/upload?projectId=${project.id}`} variant="outlined" data-testid="upload-file-button">Upload File</Button>
-        <Button component={RouterLink} to="/automation-playground/audit-logs" variant="text" data-testid="project-audit-log-link">Audit Log</Button>
+        {canWrite && <Button component={RouterLink} to={`${appPrefix}/projects/${project.id}/members`} variant="contained" data-testid="manage-members-button">Manage Members</Button>}
+        {canWrite && <Button variant="outlined" onClick={requestApproval} data-testid="submit-approval-request-button">Submit Approval Request</Button>}
+        {canWrite && <Button component={RouterLink} to={`${appPrefix}/files/upload?projectId=${project.id}`} variant="outlined" data-testid="upload-file-button">Upload File</Button>}
+        <Button component={RouterLink} to={`${appPrefix}/audit-logs`} variant="text" data-testid="project-audit-log-link">Audit Log</Button>
       </Stack>
-      <Button component={RouterLink} to="/automation-playground/projects" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-projects-link">Back to Projects</Button>
+      <Button component={RouterLink} to="/app/projects" startIcon={<ArrowBackIcon />} variant="outlined" data-testid="back-to-projects-link">Back to Projects</Button>
     </PageCard>
   );
 }
 
 export function AutomationProjectMembersPage() {
-  const { id } = useParams();
+  const { projectId } = useParams();
   const { members, inviteMember } = usePlayground();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('Reviewer');
   const [message, setMessage] = useState('');
-  const projectMembers = members.filter((member) => member.projectId === id);
+  const projectMembers = members.filter((member) => member.projectId === projectId);
   const sendInvitation = () => {
-    if (!id || !email.trim()) return;
-    inviteMember(id, email.trim(), role);
+    if (!projectId || !email.trim()) return;
+    inviteMember(projectId, email.trim(), role);
     setMessage('Invitation sent successfully');
     setOpen(false);
   };
@@ -660,7 +981,7 @@ export function AutomationProjectMembersPage() {
           </FormControl>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => setOpen(false)} data-testid="invite-cancel-button">Cancel</Button>
           <Button variant="contained" onClick={sendInvitation} data-testid="send-invitation-button">Send Invitation</Button>
         </DialogActions>
       </Dialog>
@@ -690,7 +1011,7 @@ export function AutomationApprovalsPage() {
             {filtered.map((approval) => (
               <TableRow key={approval.id} data-testid={`approval-row-${approval.id}`}>
                 <TableCell>{approval.title}</TableCell><TableCell>{projectName(approval.projectId)}</TableCell><TableCell>{approval.status}</TableCell>
-                <TableCell><Button component={RouterLink} to={`/automation-playground/approvals/${approval.id}`} data-testid={`approval-detail-link-${approval.id}`}>Review</Button></TableCell>
+                <TableCell><Button component={RouterLink} to={`/app/approvals/${approval.id}`} data-testid={`approval-detail-link-${approval.id}`}>Review</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -701,18 +1022,20 @@ export function AutomationApprovalsPage() {
 }
 
 export function AutomationApprovalDetailPage() {
-  const { id } = useParams();
-  const { approvals, approveRequest, rejectRequest } = usePlayground();
-  const approval = approvals.find((item) => item.id === id) ?? approvals[0];
+  const { approvalId } = useParams();
+  const { approvals, approveRequest, rejectRequest, canReview } = usePlayground();
+  const approval = approvals.find((item) => item.id === approvalId) ?? approvals[0];
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   return (
     <PageCard title={approval.title} testId="approval-detail-card">
       <Typography data-testid="approval-status">Status: {approval.status}</Typography>
-      <Stack direction="row" spacing={1}>
-        <Button variant="contained" startIcon={<ApproveIcon />} onClick={() => setOpen(true)} data-testid="approve-request-button">Approve</Button>
-        <Button variant="outlined" color="error" onClick={() => rejectRequest(approval.id)} data-testid="reject-request-button">Reject</Button>
-      </Stack>
+      {canReview && (
+        <Stack direction="row" spacing={1}>
+          <Button variant="contained" startIcon={<ApproveIcon />} onClick={() => setOpen(true)} data-testid="approve-request-button">Approve</Button>
+          <Button variant="outlined" color="error" onClick={() => rejectRequest(approval.id)} data-testid="reject-request-button">Reject</Button>
+        </Stack>
+      )}
       <Box data-testid="approval-success-message" aria-live="polite">{message && <Alert severity="success">{message}</Alert>}</Box>
       <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby="approval-confirm-title">
         <DialogTitle id="approval-confirm-title">Confirm Approve</DialogTitle>
@@ -727,12 +1050,14 @@ export function AutomationApprovalDetailPage() {
 }
 
 export function AutomationFilesPage() {
-  const { files, publishFile, stopFile, projectName } = usePlayground();
+  const { files, publishFile, stopFile, projectName, canWrite } = usePlayground();
+  const hasRegressionPlan = files.some((file) => file.name === 'regression-plan.pdf');
+  const primaryActionFileId = hasRegressionPlan ? 'file-regression-plan-pdf' : 'file-001';
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} spacing={2}>
         <Typography variant="h5" sx={{ fontWeight: 800 }} data-testid="files-heading">Files</Typography>
-        <Button component={RouterLink} to="/automation-playground/files/upload" variant="contained" startIcon={<UploadFileIcon />} data-testid="upload-file-button">Upload File</Button>
+        {canWrite && <Button component={RouterLink} to={`${appPrefix}/files/upload`} variant="contained" startIcon={<UploadFileIcon />} data-testid="upload-file-button">Upload File</Button>}
       </Stack>
       <TableContainer component={Paper}>
         <Table aria-label="Files table" data-testid="files-table">
@@ -743,8 +1068,8 @@ export function AutomationFilesPage() {
                 <TableCell>{file.name}</TableCell><TableCell>{projectName(file.projectId)}</TableCell><TableCell data-testid={`file-status-${file.id}`}>{file.status}</TableCell><TableCell>{file.owner}</TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={1}>
-                    <Button startIcon={<PublishIcon />} onClick={() => publishFile(file.id)} data-testid={`file-publish-button-${file.id}`}>Publish</Button>
-                    <Button startIcon={<StopIcon />} color="error" onClick={() => stopFile(file.id)} data-testid={`file-emergency-stop-button-${file.id}`}>Emergency Stop</Button>
+                    {canWrite && <Button startIcon={<PublishIcon />} onClick={() => publishFile(file.id)} data-testid={file.id === primaryActionFileId ? 'publish-file-button' : `file-publish-button-${file.id}`}>Publish</Button>}
+                    {canWrite && <Button startIcon={<StopIcon />} color="error" onClick={() => stopFile(file.id)} data-testid={file.id === primaryActionFileId ? 'emergency-stop-file-button' : `file-emergency-stop-button-${file.id}`}>Emergency Stop</Button>}
                     {/* This intentionally ambiguous element is used to test low-confidence selector detection. */}
                     <IconButton><MoreVertIcon /></IconButton>
                   </Stack>
@@ -760,16 +1085,17 @@ export function AutomationFilesPage() {
 
 export function AutomationFileUploadPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { projects, uploadFile } = usePlayground();
   const [fileName, setFileName] = useState('');
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? '');
+  const [projectId, setProjectId] = useState(searchParams.get('projectId') || projects[0]?.id || '');
   const [success, setSuccess] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!fileName.trim()) return;
     uploadFile(fileName.trim(), projectId);
     setSuccess('File uploaded successfully');
-    setTimeout(() => navigate('/automation-playground/files'), 50);
+    setTimeout(() => navigate('/app/files'), 50);
   };
   return (
     <PageCard title="Upload File" testId="file-upload-page">
@@ -794,6 +1120,58 @@ export function AutomationNotificationsPage() {
       {['Invitation sent to qa.reviewer@example.com', 'Approval waiting for review', 'Regression Suite Setup published'].map((message, index) => (
         <Alert key={message} severity={index === 1 ? 'warning' : 'info'} data-testid={`notification-${index + 1}`}>{message}</Alert>
       ))}
+    </PageCard>
+  );
+}
+
+export function AutomationSystemPage() {
+  return (
+    <PageCard title="System" testId="system-page">
+      <Button component={RouterLink} to={`${appPrefix}/system/users`} variant="outlined" data-testid="system-users-link">Users</Button>
+      <Button component={RouterLink} to={`${appPrefix}/system/settings`} variant="outlined" data-testid="system-settings-link">Settings</Button>
+    </PageCard>
+  );
+}
+
+export function AutomationReportsPage() {
+  return (
+    <PageCard title="Reports" testId="reports-page">
+      <Typography>Business report summaries for the protected demo workflow.</Typography>
+      <TableContainer component={Paper}>
+        <Table aria-label="Reports table" data-testid="reports-table">
+          <TableHead><TableRow><TableCell>Report</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+          <TableBody>
+            <TableRow><TableCell>Approval Cycle Time</TableCell><TableCell>Ready</TableCell></TableRow>
+            <TableRow><TableCell>File Publishing Summary</TableCell><TableCell>Ready</TableCell></TableRow>
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </PageCard>
+  );
+}
+
+export function AutomationPublicFilesPage() {
+  return (
+    <PageCard title="Public Files" testId="public-files-page">
+      <Typography>Public sample files for selector scans and reports. These files remain available without demo login.</Typography>
+      <TableContainer component={Paper}>
+        <Table aria-label="Public files table" data-testid="public-files-table">
+          <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Type</TableCell></TableRow></TableHead>
+          <TableBody>
+            <TableRow><TableCell>public-guide.pdf</TableCell><TableCell>Guide</TableCell></TableRow>
+            <TableRow><TableCell>sample-report.html</TableCell><TableCell>Report</TableCell></TableRow>
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </PageCard>
+  );
+}
+
+export function AutomationHelpPage() {
+  return (
+    <PageCard title="Help" testId="help-page">
+      <Typography>Use the public pages for selector experiments. Use demo login only for protected business workflow pages under /app.</Typography>
+      <Alert severity="info">Public pages include Backlog2Redmine, Demo Effects, forms, modal, icon buttons, public files, and this help page.</Alert>
     </PageCard>
   );
 }
@@ -853,11 +1231,11 @@ export function AutomationFormsPage() {
   return (
     <PageCard title="Forms" testId="forms-page">
       <Stack component="form" onSubmit={submitForm} spacing={2} sx={{ maxWidth: 640 }}>
-        <TextField label="Project Name" value={projectName} onChange={(event) => setProjectName(event.target.value)} inputProps={{ 'data-testid': 'forms-project-name-input' }} />
-        <TextField label="Description" multiline minRows={3} inputProps={{ 'data-testid': 'forms-description-textarea' }} />
+        <TextField label="Project Name" value={projectName} onChange={(event) => setProjectName(event.target.value)} inputProps={{ 'data-testid': 'form-project-name-input' }} />
+        <TextField label="Description" multiline minRows={3} inputProps={{ 'data-testid': 'form-description-textarea' }} />
         <FormControl>
           <InputLabel id="forms-priority-label">Priority</InputLabel>
-          <Select labelId="forms-priority-label" label="Priority" defaultValue="Medium" inputProps={{ 'data-testid': 'forms-priority-select' }}>
+          <Select labelId="forms-priority-label" label="Priority" defaultValue="Medium" inputProps={{ 'data-testid': 'form-priority-select' }}>
             <MenuItem value="High">High</MenuItem><MenuItem value="Medium">Medium</MenuItem><MenuItem value="Low">Low</MenuItem>
           </Select>
         </FormControl>
@@ -870,8 +1248,8 @@ export function AutomationFormsPage() {
           </RadioGroup>
         </FormControl>
         <FormControlLabel control={<Checkbox inputProps={{ 'data-testid': 'forms-enable-notifications-checkbox' }} />} label="Enable notifications" />
-        <Button type="submit" variant="contained" data-testid="forms-submit-button">Submit</Button>
-        <Box data-testid="forms-message" aria-live="polite">{message && <Alert severity={isError ? 'error' : 'success'}>{message}</Alert>}</Box>
+        <Button type="submit" variant="contained" data-testid="form-submit-button">Submit</Button>
+        <Box data-testid={isError ? 'form-project-name-error' : 'form-success-message'} aria-live="polite">{message && <Alert severity={isError ? 'error' : 'success'}>{message}</Alert>}</Box>
       </Stack>
     </PageCard>
   );
@@ -886,7 +1264,7 @@ export function AutomationModalPage() {
       <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby="invitation-modal-title">
         <DialogTitle id="invitation-modal-title">
           Invite User
-          <IconButton aria-label="Close invitation modal" onClick={() => setOpen(false)} sx={{ position: 'absolute', right: 8, top: 8 }}><CloseIcon /></IconButton>
+          <IconButton aria-label="Close invitation modal" onClick={() => setOpen(false)} sx={{ position: 'absolute', right: 8, top: 8 }} data-testid="modal-close-button"><CloseIcon /></IconButton>
         </DialogTitle>
         <DialogContent sx={{ display: 'grid', gap: 2, pt: 2, minWidth: 360 }}>
           <TextField label="Email" defaultValue="qa.reviewer@example.com" inputProps={{ 'data-testid': 'modal-email-input' }} />
@@ -898,8 +1276,8 @@ export function AutomationModalPage() {
           </FormControl>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)} data-testid="cancel-invitation-button">Cancel</Button>
-          <Button variant="contained" data-testid="modal-send-invitation-button">Send Invitation</Button>
+          <Button onClick={() => setOpen(false)} data-testid="modal-cancel-button">Cancel</Button>
+          <Button variant="contained" data-testid="modal-send-button">Send Invitation</Button>
         </DialogActions>
       </Dialog>
     </Box>
@@ -914,10 +1292,11 @@ export function AutomationIconButtonsPage() {
         <Table aria-label="Icon button selector confidence examples" data-testid="icon-buttons-table">
           <TableHead><TableRow><TableCell>Confidence</TableCell><TableCell>Example</TableCell><TableCell>Button</TableCell></TableRow></TableHead>
           <TableBody>
-            <TableRow><TableCell>Good</TableCell><TableCell>Uses data-testid</TableCell><TableCell><IconButton aria-label="Save favorite report" data-testid="good-icon-save-button"><StarIcon /></IconButton></TableCell></TableRow>
-            <TableRow><TableCell>Good</TableCell><TableCell>Uses aria-label</TableCell><TableCell><IconButton aria-label="Refresh report"><RefreshIcon /></IconButton></TableCell></TableRow>
-            <TableRow><TableCell>Medium</TableCell><TableCell>Uses title</TableCell><TableCell><IconButton title="More information"><InfoIcon /></IconButton></TableCell></TableRow>
-            <TableRow><TableCell>Bad</TableCell><TableCell>No text, aria-label, or data-testid</TableCell><TableCell>{/* This intentionally ambiguous element is used to test low-confidence selector detection. */}<IconButton><MoreVertIcon /></IconButton></TableCell></TableRow>
+            <TableRow><TableCell>Good</TableCell><TableCell>Uses data-testid</TableCell><TableCell><IconButton aria-label="Save favorite report" data-testid="good-icon-testid-button"><StarIcon /></IconButton></TableCell></TableRow>
+            <TableRow><TableCell>Good</TableCell><TableCell>Uses aria-label</TableCell><TableCell><IconButton aria-label="Refresh report" data-testid="good-icon-aria-button"><RefreshIcon /></IconButton></TableCell></TableRow>
+            <TableRow><TableCell>Medium</TableCell><TableCell>Uses title</TableCell><TableCell><IconButton title="More information" data-testid="medium-icon-title-button"><InfoIcon /></IconButton></TableCell></TableRow>
+            <TableRow><TableCell>Bad</TableCell><TableCell>No text, aria-label, or data-testid</TableCell><TableCell>{/* This intentionally ambiguous element is used to test low-confidence selector detection. */}<IconButton data-testid="intentionally-bad-icon-button"><MoreVertIcon /></IconButton></TableCell></TableRow>
+            <TableRow><TableCell>Bad</TableCell><TableCell>Truly unlabeled icon-only button</TableCell><TableCell>{/* This intentionally ambiguous element is used to test low-confidence selector detection. */}<IconButton><MoreVertIcon /></IconButton></TableCell></TableRow>
           </TableBody>
         </Table>
       </TableContainer>
@@ -958,3 +1337,4 @@ export function AutomationTestReportGuidePage() {
     </PageCard>
   );
 }
+

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 const data = {
   adminEmail: 'admin@example.com',
   adminPassword: 'Password123',
+  viewerEmail: 'viewer@example.com',
   organizationName: 'Automation Client JP',
   projectName: 'Regression Suite Setup',
   invitedEmail: 'qa.reviewer@example.com',
@@ -11,12 +12,12 @@ const data = {
   fileName: 'regression-plan.pdf',
 };
 
-async function login(page: import('@playwright/test').Page) {
-  await page.goto('/automation-playground/login');
-  await page.getByTestId('login-email-input').fill(data.adminEmail);
+async function login(page: import('@playwright/test').Page, email = data.adminEmail) {
+  await page.goto('/login');
+  await page.getByTestId('login-email-input').fill(email);
   await page.getByTestId('login-password-input').fill(data.adminPassword);
   await page.getByTestId('login-button').click();
-  await expect(page).toHaveURL(/\/automation-playground\/dashboard$/);
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
 }
 
 async function chooseMuiOption(page: import('@playwright/test').Page, label: string, option: string) {
@@ -24,49 +25,139 @@ async function chooseMuiOption(page: import('@playwright/test').Page, label: str
   await page.getByRole('option', { name: option }).click();
 }
 
-test('playground login page loads', async ({ page }) => {
-  await page.goto('/automation-playground/login');
-
-  await expect(page.getByLabel('Email')).toBeVisible();
-  await expect(page.getByLabel('Password')).toBeVisible();
-  await expect(page.getByTestId('remember-me-checkbox')).toBeVisible();
-  await expect(page.getByTestId('login-button')).toHaveText('Login');
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.sessionStorage.clear();
+    window.localStorage.removeItem('qaLab.demoAuth');
+    window.localStorage.removeItem('automationPlayground.demoAuth');
+  });
 });
 
-test('login success navigates to dashboard', async ({ page }) => {
+test('existing public pages remain public', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).not.toHaveURL(/\/login/);
+
+  await page.goto('/backlog2redmine');
+  await expect(page).not.toHaveURL(/\/login/);
+
+  await page.goto('/demo-effects');
+  await expect(page.getByText('Demo Effects')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/login/);
+
+  await page.goto('/public-files');
+  await expect(page.getByTestId('public-files-table')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/login/);
+});
+
+test('app root redirects by auth state', async ({ page }) => {
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login$/);
+
+  await login(page);
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+});
+
+test('public utility pages do not require login', async ({ page }) => {
+  const publicPaths = [
+    '/help',
+    '/test-report-guide',
+    '/forms',
+    '/modal',
+    '/icon-buttons',
+  ];
+  for (const path of publicPaths) {
+    await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(path.replace(/\//g, '\\/') + '(/|$)'));
+    await expect(page).not.toHaveURL(/\/login/);
+  }
+});
+
+test('business page redirects to login with returnUrl', async ({ page }) => {
+  await page.goto('/app/projects');
+
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fapp%2Fprojects$/);
+});
+
+test('login page loads cleanly without app navigation', async ({ page }) => {
+  await page.goto('/login');
+
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText('Production-like QA demo app')).toBeVisible();
+  await expect(page.getByTestId('login-email-input')).toBeVisible();
+  await expect(page.getByTestId('login-password-input')).toBeVisible();
+  await expect(page.getByTestId('remember-me-checkbox')).toBeVisible();
+  await expect(page.getByTestId('login-button')).toHaveText('Login');
+  await expect(page.getByTestId('login-error')).toHaveCount(1);
+  await expect(page.getByTestId('login-as-system-admin-button')).toBeVisible();
+  await expect(page.getByTestId('login-as-org-admin-button')).toBeVisible();
+  await expect(page.getByTestId('login-as-reviewer-button')).toBeVisible();
+  await expect(page.getByTestId('login-as-viewer-button')).toBeVisible();
+  await expect(page.getByTestId('app-shell')).toHaveCount(0);
+  await expect(page.getByTestId('app-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('global-platform-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('app-logout-button')).toHaveCount(0);
+  await expect(page.getByTestId('organizations-link')).toHaveCount(0);
+});
+
+test('login success navigates to dashboard with exactly one app sidebar', async ({ page }) => {
   await login(page);
 
-  await expect(page.getByTestId('dashboard-heading')).toHaveText('Automation Playground Dashboard');
+  await expect(page.getByTestId('dashboard-heading')).toHaveText('QA Lab Dashboard');
+  await expect(page.getByTestId('app-shell')).toBeVisible();
+  await expect(page.getByTestId('app-sidebar')).toHaveCount(1);
+  await expect(page.getByTestId('app-header')).toBeVisible();
+  await expect(page.getByTestId('app-breadcrumbs')).toBeVisible();
+  await expect(page.getByTestId('app-current-user')).toContainText(data.adminEmail);
+  await expect(page.getByTestId('app-current-role')).toContainText('system_admin');
+  await expect(page.getByTestId('global-platform-sidebar')).toHaveCount(0);
 });
 
 test('users page table is visible', async ({ page }) => {
-  await page.goto('/automation-playground/users');
+  await login(page);
+  await page.goto('/app/system/users');
 
   await expect(page.getByTestId('users-table')).toBeVisible();
   await expect(page.getByTestId('user-row-u001')).toContainText(data.adminEmail);
   await expect(page.getByTestId('users-add-button')).toBeVisible();
 });
 
+test('viewer can read files but cannot publish or open system settings', async ({ page }) => {
+  await login(page, data.viewerEmail);
+
+  await page.goto('/app/files');
+  await expect(page.getByTestId('files-heading')).toBeVisible();
+  await expect(page.getByTestId('publish-file-button')).toHaveCount(0);
+  await expect(page.getByTestId('emergency-stop-file-button')).toHaveCount(0);
+
+  await page.goto('/app/system/settings');
+  await expect(page.getByTestId('access-denied-page')).toBeVisible();
+  await expect(page.getByTestId('access-denied-role')).toContainText('viewer');
+  await expect(page.getByTestId('back-to-dashboard-button')).toBeVisible();
+});
+
 test('modal opens and closes', async ({ page }) => {
-  await page.goto('/automation-playground/modal');
+  await page.goto('/modal');
 
   await page.getByTestId('open-invitation-modal-button').click();
   await expect(page.getByRole('dialog', { name: 'Invite User' })).toBeVisible();
-  await page.getByTestId('cancel-invitation-button').click();
+  await page.getByTestId('modal-cancel-button').click();
   await expect(page.getByRole('dialog', { name: 'Invite User' })).toBeHidden();
 });
 
 test('form validation shows required project name message', async ({ page }) => {
-  await page.goto('/automation-playground/forms');
+  await page.goto('/forms');
 
-  await page.getByTestId('forms-submit-button').click();
-  await expect(page.getByTestId('forms-message')).toContainText('Project Name is required');
+  await page.getByTestId('form-submit-button').click();
+  await expect(page.getByTestId('form-project-name-error')).toContainText('Project Name is required');
 });
 
 test('organization project approval flow', async ({ page }) => {
   await login(page);
 
-  await page.getByTestId('playground-nav-organizations').click();
+  await page.getByTestId('organizations-link').click();
   await page.getByTestId('new-organization-button').click();
   await page.getByTestId('organization-name-input').fill(data.organizationName);
   await chooseMuiOption(page, 'Plan', 'Business');
@@ -104,13 +195,14 @@ test('organization project approval flow', async ({ page }) => {
   await chooseMuiOption(page, 'Project', data.projectName);
   await page.getByTestId('confirm-upload-file-button').click();
   await expect(page.getByTestId(`file-row-file-${data.fileName.replace('.', '-')}`)).toContainText(data.fileName);
-  await page.getByTestId('file-publish-button-file-regression-plan-pdf').click();
+  await page.getByTestId('publish-file-button').click();
   await expect(page.getByTestId('file-status-file-regression-plan-pdf')).toContainText('Published');
 
-  await page.getByTestId('playground-nav-audit-logs').click();
+  await page.getByTestId('nav-audit-logs-link').click();
   await expect(page.getByTestId('audit-logs-table')).toContainText('Organization created');
   await expect(page.getByTestId('audit-logs-table')).toContainText('Project created');
   await expect(page.getByTestId('audit-logs-table')).toContainText('User invited');
+  await expect(page.getByTestId('audit-logs-table')).toContainText('Approval requested');
   await expect(page.getByTestId('audit-logs-table')).toContainText('Approval approved');
   await expect(page.getByTestId('audit-logs-table')).toContainText('File uploaded');
   await expect(page.getByTestId('audit-logs-table')).toContainText('File published');

@@ -21,7 +21,7 @@ const menuItems = [
   { path: '/', label: 'Backlog2Redmine', icon: <RocketIcon /> },
   { path: '/demo-effects', label: 'Demo Effects', icon: <AutoAwesomeIcon /> },
   { path: '/admin', label: 'Admin Panel', icon: <SettingsIcon /> },
-  ...(import.meta.env.DEV ? [{ path: '/automation-playground', label: 'Automation Playground', icon: <ScienceIcon /> }] : []),
+  { path: '/app', label: 'QA Lab', icon: <ScienceIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {
@@ -41,6 +41,7 @@ export function Layout({ children }: LayoutProps) {
     >
       {/* ── Floating Sidebar ── */}
       <Box
+        data-testid="global-platform-sidebar"
         sx={{
           position: 'fixed',
           left: 16,

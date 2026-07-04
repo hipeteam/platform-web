@@ -81,9 +81,15 @@ export function Backlog2RedminePage() {
 
     if (!checkStoredVersion()) {
       const handleMessage = (event: MessageEvent) => {
-        if (event.data?.type === 'EXTENSION_VERSION' && event.data?.version) {
-          setCurrentVersion(event.data.version);
-          localStorage.setItem('extensionVersion', event.data.version);
+        const version = event.data?.version;
+        const isTrustedSender = event.source === window && event.origin === window.location.origin;
+        const isValidVersion = typeof version === 'string'
+          && version.length <= 50
+          && /^\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(version);
+
+        if (isTrustedSender && event.data?.type === 'EXTENSION_VERSION' && isValidVersion) {
+          setCurrentVersion(version);
+          localStorage.setItem('extensionVersion', version);
           window.removeEventListener('message', handleMessage);
         }
       };

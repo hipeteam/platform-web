@@ -12,7 +12,6 @@ import {
   ListItemText,
   Paper,
   Fade,
-  Button,
 } from '@mui/material';
 import {
   Favorite as FavoriteIcon,
@@ -20,8 +19,6 @@ import {
   AutoAwesome as AutoAwesomeIcon,
   Waves as WavesIcon,
   Palette as PaletteIcon,
-  ContentCopy as CopyIcon,
-  Check as CheckIcon,
 } from '@mui/icons-material';
 import HeartEffect from '../components/effects/HeartEffect';
 import FireworksEffect from '../components/effects/FireworksEffect';
@@ -37,22 +34,9 @@ const effects = [
 
 export function DemoEffectsPage() {
   const [selectedEffect, setSelectedEffect] = useState<string>('heart');
-  const [copied, setCopied] = useState(false);
 
   const ActiveEffect = effects.find((e) => e.id === selectedEffect)?.component || HeartEffect;
 
-  const handleCopySource = async () => {
-    try {
-      const fileName = `${selectedEffect.charAt(0).toUpperCase() + selectedEffect.slice(1)}Effect.tsx`;
-      const response = await fetch(`/src/components/effects/${fileName}`);
-      const text = await response.text();
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
-    }
-  };
 
   return (
     <Box sx={{ display: 'grid', gap: 4 }}>

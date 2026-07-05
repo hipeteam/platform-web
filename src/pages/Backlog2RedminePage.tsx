@@ -222,62 +222,52 @@ export function Backlog2RedminePage() {
           >
             <CardContent sx={{ p: '0 !important' }}>
               <Box sx={{ px: { xs: 2.5, sm: 3.5, md: 4.5 }, py: { xs: 3, sm: 4, md: 4.5 } }}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(280px, 360px)' }, gap: { xs: 3, md: 5 }, alignItems: 'center' }}>
-                <Box>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                      <Chip 
-                        icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />} 
-                        label="Latest Release" 
-                        color="primary"
-                        size="small"
-                      />
-                      <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
-                        v{latestVersion.version_number}
-                      </Typography>
-                    </Box>
-                    <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, letterSpacing: '-0.025em' }}>
-                      Backlog2Redmine
-                    </Typography>
-                    <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.6, maxWidth: 600 }}>
-                      {getDisplayDescription(latestVersion)}
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', pt: 0.5 }}>
-                      <Chip size="small" label={`Released ${formatReleaseDate(latestVersion.release_date)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
-                      <Chip size="small" label="Status: Stable" color="success" />
-                    </Box>
-                  </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, maxWidth: 960 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                  <Chip
+                    icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />}
+                    label="Latest Release"
+                    color="primary"
+                    size="small"
+                  />
+                  <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
+                    v{latestVersion.version_number}
+                  </Typography>
                 </Box>
-                <Box>
-                  <Box sx={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: { xs: 'stretch', md: 'flex-start' }, flexDirection: 'column', gap: 1.25 }}>
-                    {latestVersion.download_url && (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={<DownloadIcon />}
-                        href={latestVersion.download_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        sx={{
-                          px: 3,
-                          py: 1.2,
-                          borderRadius: '12px',
-                          fontWeight: 700,
-                          background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                          boxShadow: '0 8px 20px rgba(99,102,241,0.28)',
-                          transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)',
-                          '&:hover': {
-                            background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                            transform: 'translateY(-2px)',
-                            boxShadow: '0 10px 24px rgba(99,102,241,0.34)',
-                          },
-                        }}
-                      >
-                        Download Latest
-                      </Button>
-                    )}
-                    <Typography variant="caption" sx={{ color: '#64748b' }}>Optimized for developer workflow automation</Typography>
-                  </Box>
+                <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, letterSpacing: '-0.025em' }}>
+                  Backlog2Redmine
+                </Typography>
+                <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.7 }}>
+                  {getDisplayDescription(latestVersion)}
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
+                  <Chip size="small" label={`Released ${formatReleaseDate(latestVersion.release_date)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
+                  <Chip size="small" label="Status: Stable" color="success" />
+                  {latestVersion.download_url && (
+                    <Button
+                      variant="contained"
+                      startIcon={<DownloadIcon />}
+                      href={latestVersion.download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{
+                        ml: { xs: 0, sm: 0.5 },
+                        px: 2.5,
+                        py: 0.85,
+                        borderRadius: '10px',
+                        fontWeight: 700,
+                        background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                        boxShadow: '0 6px 16px rgba(99,102,241,0.24)',
+                        '&:hover': {
+                          background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                          transform: 'translateY(-1px)',
+                          boxShadow: '0 8px 20px rgba(99,102,241,0.3)',
+                        },
+                      }}
+                    >
+                      Download Latest
+                    </Button>
+                  )}
                 </Box>
               </Box>
 

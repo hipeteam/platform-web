@@ -222,8 +222,8 @@ export function Backlog2RedminePage() {
           >
             <CardContent sx={{ p: '0 !important' }}>
               <Box sx={{ px: { xs: 2.5, sm: 3.5, md: 4.5 }, py: { xs: 3, sm: 4, md: 4.5 } }}>
-              <Grid container spacing={{ xs: 3, md: 5 }} alignItems="stretch">
-                <Grid size={{ xs: 12, md: 8 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(280px, 360px)' }, gap: { xs: 3, md: 5 }, alignItems: 'center' }}>
+                <Box>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                       <Chip 
@@ -247,9 +247,9 @@ export function Backlog2RedminePage() {
                       <Chip size="small" label="Status: Stable" color="success" />
                     </Box>
                   </Box>
-                </Grid>
-                <Grid size={{ xs: 12, md: 4 }}>
-                  <Box sx={{ height: '100%', display: 'flex', justifyContent: 'center', flexDirection: 'column', gap: 1.25 }}>
+                </Box>
+                <Box>
+                  <Box sx={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: { xs: 'stretch', md: 'flex-start' }, flexDirection: 'column', gap: 1.25 }}>
                     {latestVersion.download_url && (
                       <Button
                         variant="contained"
@@ -278,8 +278,8 @@ export function Backlog2RedminePage() {
                     )}
                     <Typography variant="caption" sx={{ color: '#64748b' }}>Optimized for developer workflow automation</Typography>
                   </Box>
-                </Grid>
-              </Grid>
+                </Box>
+              </Box>
 
               {Object.keys(latestChangelogGroups).length > 0 && (
                 <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
@@ -287,30 +287,30 @@ export function Backlog2RedminePage() {
                     <DescriptionIcon fontSize="small" color="primary" />
                     What’s New
                   </Typography>
-                  <Grid container spacing={1.5}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
                     {Object.entries(latestChangelogGroups).map(([type, group]) => {
                       const meta = getCategoryMeta(type);
                       return (
-                        <Grid key={type} size={{ xs: 12, md: 6 }}>
+                        <Box key={type}>
                           <Box sx={{ p: 1.75, borderRadius: 1.5, border: `1px solid ${theme.palette.divider}`, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)' }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.1 }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                 <Box sx={{ width: 24, height: 24, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: meta.color, bgcolor: meta.bg }}>{meta.icon}</Box>
-                                <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>{meta.label}</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>{meta.label}</Typography>
                               </Box>
                               <Chip label={group.items.length} size="small" sx={{ height: 22 }} />
                             </Box>
                             <Box sx={{ display: 'grid', gap: 0.6 }}>
                               {group.items.slice(0, 4).map((item, idx) => {
                                 const text = getChangelogText(item);
-                                return <Typography key={idx} variant="caption" sx={{ color: '#475569', lineHeight: 1.55 }}>• {text}</Typography>;
+                                return <Typography key={idx} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.65 }}>• {text}</Typography>;
                               })}
                             </Box>
                           </Box>
-                        </Grid>
+                        </Box>
                       );
                     })}
-                  </Grid>
+                  </Box>
                 </Box>
               )}
               </Box>

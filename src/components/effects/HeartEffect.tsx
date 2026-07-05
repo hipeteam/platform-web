@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { observeCanvasSize, prefersReducedMotion } from './canvas-utils'
 
 export default function HeartEffect() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -10,10 +11,10 @@ export default function HeartEffect() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
+    const { size, disconnect } = observeCanvasSize(canvas, ctx)
+    const reducedMotion = prefersReducedMotion()
 
-    let animationFrameId: number
+    let animationFrameId = 0
     let time = 0
 
     const heartPoints: { x: number; y: number; vx: number; vy: number; size: number; color: string }[] = []
@@ -40,10 +41,10 @@ export default function HeartEffect() {
     const render = () => {
       time += 0.02
       ctx.fillStyle = 'rgba(26, 26, 46, 0.2)'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillRect(0, 0, size.width, size.height)
 
-      const centerX = canvas.width / 2
-      const centerY = canvas.height / 2
+      const centerX = size.width / 2
+      const centerY = size.height / 2
 
       heartPoints.forEach((point, i) => {
         const beat = 1 + 0.15 * Math.sin(time * 3 + i * 0.1)
@@ -62,13 +63,14 @@ export default function HeartEffect() {
         ctx.fill()
       })
 
-      animationFrameId = requestAnimationFrame(render)
+      if (!reducedMotion) animationFrameId = requestAnimationFrame(render)
     }
 
     render()
 
     return () => {
       cancelAnimationFrame(animationFrameId)
+      disconnect()
     }
   }, [])
 

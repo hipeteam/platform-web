@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { observeCanvasSize, prefersReducedMotion } from './canvas-utils'
 
 export default function ParticlesEffect() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -10,34 +11,35 @@ export default function ParticlesEffect() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
+    const { size, disconnect } = observeCanvasSize(canvas, ctx)
+    const reducedMotion = prefersReducedMotion()
 
-    let animationFrameId: number
+    let animationFrameId = 0
     const particles: Particle[] = []
 
     const particleCount = 100
 
     for (let i = 0; i < particleCount; i++) {
-      particles.push(new Particle(canvas.width, canvas.height))
+      particles.push(new Particle(size.width, size.height))
     }
 
     const render = () => {
       ctx.fillStyle = 'rgba(26, 26, 46, 0.2)'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillRect(0, 0, size.width, size.height)
 
       particles.forEach((p) => {
-        p.update()
+        p.update(size.width, size.height)
         p.draw(ctx)
       })
 
-      animationFrameId = requestAnimationFrame(render)
+      if (!reducedMotion) animationFrameId = requestAnimationFrame(render)
     }
 
     render()
 
     return () => {
       cancelAnimationFrame(animationFrameId)
+      disconnect()
     }
   }, [])
 
@@ -104,13 +106,13 @@ class Particle {
     this.alpha = Math.random() * 0.6 + 0.2
   }
 
-  update() {
+  update(width: number, height: number) {
     this.x += this.vx
     this.y += this.vy
 
     // Bounce off walls
-    if (this.x < 0 || this.x > window.innerWidth) this.vx *= -1
-    if (this.y < 0 || this.y > window.innerHeight) this.vy *= -1
+    if (this.x < 0 || this.x > width) this.vx *= -1
+    if (this.y < 0 || this.y > height) this.vy *= -1
 
     // Gentle drift
     this.vx += (Math.random() - 0.5) * 0.02

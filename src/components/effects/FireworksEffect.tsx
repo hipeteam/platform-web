@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { observeCanvasSize, prefersReducedMotion } from './canvas-utils'
 
 export default function FireworksEffect() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -10,11 +11,10 @@ export default function FireworksEffect() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
-    const canvasHeight = canvas.height
+    const { size, disconnect } = observeCanvasSize(canvas, ctx)
+    const reducedMotion = prefersReducedMotion()
 
-    let animationFrameId: number
+    let animationFrameId = 0
     const particles: Particle[] = []
     const fireworks: Firework[] = []
 
@@ -67,7 +67,7 @@ export default function FireworksEffect() {
 
         constructor(x: number, targetY: number, color: string) {
           this.x = x
-          this.y = canvasHeight
+          this.y = size.height
           this.targetY = targetY
 
         this.color = color
@@ -101,11 +101,11 @@ export default function FireworksEffect() {
     const render = () => {
       frame++
       ctx.fillStyle = 'rgba(26, 26, 46, 0.2)'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillRect(0, 0, size.width, size.height)
 
       if (frame % 40 === 0) {
-        const x = Math.random() * canvas.width
-        const targetY = Math.random() * (canvas.height * 0.5)
+        const x = Math.random() * size.width
+        const targetY = Math.random() * (size.height * 0.5)
         const color = colors[Math.floor(Math.random() * colors.length)]
         fireworks.push(new Firework(x, targetY, color))
       }
@@ -126,13 +126,14 @@ export default function FireworksEffect() {
         }
       }
 
-      animationFrameId = requestAnimationFrame(render)
+      if (!reducedMotion) animationFrameId = requestAnimationFrame(render)
     }
 
     render()
 
     return () => {
       cancelAnimationFrame(animationFrameId)
+      disconnect()
     }
   }, [])
 

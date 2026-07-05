@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { observeCanvasSize, prefersReducedMotion } from './canvas-utils'
 
 export default function WaveEffect() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -10,22 +11,22 @@ export default function WaveEffect() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
+    const { size, disconnect } = observeCanvasSize(canvas, ctx)
+    const reducedMotion = prefersReducedMotion()
 
-    let animationFrameId: number
+    let animationFrameId = 0
     let time = 0
 
     const render = () => {
       time += 0.02
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.clearRect(0, 0, size.width, size.height)
 
       // Draw multiple wave layers
       for (let i = 0; i < 3; i++) {
-        drawWaveLayer(ctx, canvas.width, canvas.height, time + i * 0.5, 0.005 + i * 0.001, 20 + i * 10, i)
+        drawWaveLayer(ctx, size.width, size.height, time + i * 0.5, 0.005 + i * 0.001, 20 + i * 10, i)
       }
 
-      animationFrameId = requestAnimationFrame(render)
+      if (!reducedMotion) animationFrameId = requestAnimationFrame(render)
     }
 
     const drawWaveLayer = (
@@ -73,6 +74,7 @@ export default function WaveEffect() {
 
     return () => {
       cancelAnimationFrame(animationFrameId)
+      disconnect()
     }
   }, [])
 

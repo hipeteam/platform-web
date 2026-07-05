@@ -5,7 +5,6 @@ import {
   Typography,
   Card,
   CardContent,
-  Grid,
   Button,
   Chip,
   Alert,
@@ -35,7 +34,8 @@ import {
   Search as SearchIcon,
 } from '@mui/icons-material';
 import { compareVersion, getApiErrorMessage, getVersions } from '../services/api';
-import type { ChangelogGroup, ChangelogItem, VersionItem, VersionCompareResult } from '../types/version';
+import type { VersionItem, VersionCompareResult } from '../types/version';
+import { getChangelogText, getDisplayChangelogGroups, getDisplayDescription } from '../features/releases/release-display';
 
 function getVersionTimestamp(version: VersionItem): number {
   const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0;
@@ -54,54 +54,6 @@ function getCategoryMeta(type: string) {
   if (key.includes('refactor')) return { icon: <RefactorIcon fontSize="small" />, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', label: 'Refactored' };
   if (key.includes('fix')) return { icon: <FixedIcon fontSize="small" />, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', label: 'Fixed' };
   return { icon: <DescriptionIcon fontSize="small" />, color: '#64748b', bg: 'rgba(100,116,139,0.08)', label: type };
-}
-
-function getChangelogText(item: ChangelogItem | string): string {
-  return typeof item === 'string' ? item : item.text;
-}
-const CHANGELOG_CATEGORIES = ['Added', 'Fixed', 'Changed', 'Improved', 'Refactored', 'Removed', 'Docs', 'Security'];
-
-function getHeadingCategory(text: string): string | null {
-  const normalized = text.trim().replace(/:$/, '');
-  return CHANGELOG_CATEGORIES.find((category) => category.toLowerCase() === normalized.toLowerCase()) || null;
-}
-
-function getDisplayChangelogGroups(version: VersionItem): Record<string, ChangelogGroup> {
-  const items = version.changelog || [];
-  const hasLegacyHeadings = items.some((item) => getHeadingCategory(getChangelogText(item)) !== null);
-
-  if (!hasLegacyHeadings && version.changelog_grouped) return version.changelog_grouped;
-
-  const groups: Record<string, ChangelogGroup> = {};
-  let currentCategory = 'Changed';
-  for (const item of items) {
-    const text = getChangelogText(item).trim();
-    const headingCategory = getHeadingCategory(text);
-    if (headingCategory) {
-      currentCategory = headingCategory;
-      continue;
-    }
-
-    const category = !hasLegacyHeadings && typeof item !== 'string' && item.type
-      ? item.type
-      : currentCategory;
-    if (!groups[category]) groups[category] = { items: [], count: 0 };
-    groups[category].items.push(item);
-    groups[category].count += 1;
-  }
-  return groups;
-}
-
-function getDisplayDescription(version: VersionItem): string {
-  const description = version.description?.trim() || '';
-  const isGeneric = /^(added|fixed|changed|improved|refactored|removed|docs|security):?$/i.test(description)
-    || /^Tổng hợp các thay đổi/i.test(description);
-  if (description && !isGeneric) return description;
-
-  const firstMeaningfulChange = (version.changelog || [])
-    .map(getChangelogText)
-    .find((text) => text.trim() && !getHeadingCategory(text));
-  return firstMeaningfulChange || 'Cải thiện tính ổn định và trải nghiệm sử dụng Backlog2Redmine.';
 }
 
 export function Backlog2RedminePage() {
@@ -222,7 +174,7 @@ export function Backlog2RedminePage() {
           >
             <CardContent sx={{ p: '0 !important' }}>
               <Box sx={{ px: { xs: 2.5, sm: 3.5, md: 4.5 }, py: { xs: 3, sm: 4, md: 4.5 } }}>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, maxWidth: 960 }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, width: '100%' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                   <Chip
                     icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />}
@@ -237,7 +189,14 @@ export function Backlog2RedminePage() {
                 <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, letterSpacing: '-0.025em' }}>
                   Backlog2Redmine
                 </Typography>
-                <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.7 }}>
+                <Typography
+                  variant="body1"
+                  sx={{
+                    color: theme.palette.text.secondary,
+                    lineHeight: 1.7,
+                    maxWidth: { xs: '100%', lg: '80rem' },
+                  }}
+                >
                   {getDisplayDescription(latestVersion)}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
@@ -337,18 +296,16 @@ export function Backlog2RedminePage() {
             )}
             {compareQuery.data && (
               <Box sx={{ p: 2.5, borderRadius: 1.5, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)', border: `1px solid ${theme.palette.divider}` }}>
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 4 }}><Chip label={`Current: ${compareQuery.data.current_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} /></Grid>
-                  <Grid size={{ xs: 12, md: 4 }}><Chip label={`Latest: ${compareQuery.data.latest_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} /></Grid>
-                  <Grid size={{ xs: 12, md: 4 }}>
-                    <Chip
-                      icon={compareQuery.data.is_up_to_date ? <CheckCircleIcon /> : <WarningIcon />}
-                      label={compareQuery.data.is_up_to_date ? 'Up to date' : 'Update available'}
-                      color={compareQuery.data.is_up_to_date ? 'success' : 'warning'}
-                      sx={{ width: '100%', height: 36, fontWeight: 700 }}
-                    />
-                  </Grid>
-                </Grid>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+                  <Chip label={`Current: ${compareQuery.data.current_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
+                  <Chip label={`Latest: ${compareQuery.data.latest_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
+                  <Chip
+                    icon={compareQuery.data.is_up_to_date ? <CheckCircleIcon /> : <WarningIcon />}
+                    label={compareQuery.data.is_up_to_date ? 'Up to date' : 'Update available'}
+                    color={compareQuery.data.is_up_to_date ? 'success' : 'warning'}
+                    sx={{ width: '100%', height: 36, fontWeight: 700 }}
+                  />
+                </Box>
               </Box>
             )}
           </CardContent>
@@ -377,14 +334,12 @@ export function Backlog2RedminePage() {
                     '& fieldset': { borderColor: theme.palette.divider }
                   }
                 }}
-                slotProps={{
-                  input: {
-                    startAdornment: (
+                InputProps={{
+                  startAdornment: (
                       <InputAdornment position="start">
                         <SearchIcon sx={{ fontSize: 18, color: theme.palette.text.secondary }} />
                       </InputAdornment>
                     ),
-                  },
                 }}
               />
             </Box>

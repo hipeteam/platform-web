@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/playwright',
   fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   reporter: [['html', { open: 'never' }], ['list']],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1',

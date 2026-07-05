@@ -179,26 +179,3 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: '1px',
   },
 }
-
-interface Particle {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  alpha: number
-  color: string
-  decay: number
-  update: () => void
-  draw: (ctx: CanvasRenderingContext2D) => void
-}
-
-interface Firework {
-  x: number
-  y: number
-  targetY: number
-  vy: number
-  color: string
-  exploded: boolean
-  update: () => void
-  draw: (ctx: CanvasRenderingContext2D) => void
-}

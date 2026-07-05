@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { colors } from '../../styles/theme'
 
 export default function HeartEffect() {
   const canvasRef = useRef<HTMLCanvasElement>(null)

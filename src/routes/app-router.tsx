@@ -111,8 +111,4 @@ export const appRouter = createBrowserRouter([
     ),
     children: publicChildren,
   },
-], {
-  future: {
-    v7_startTransition: true,
-  },
-});
+]);

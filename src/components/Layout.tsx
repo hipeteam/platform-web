@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Box, ListItemIcon, Tooltip, useTheme, Typography, IconButton } from '@mui/material';
+import { Box, ListItemIcon, Tooltip, useTheme, IconButton } from '@mui/material';
 import {
   RocketLaunch as RocketIcon,
   AutoAwesome as AutoAwesomeIcon,

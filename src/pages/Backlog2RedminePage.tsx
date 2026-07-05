@@ -35,7 +35,7 @@ import {
   Search as SearchIcon,
 } from '@mui/icons-material';
 import { compareVersion, getApiErrorMessage, getVersions } from '../services/api';
-import type { ChangelogItem, VersionItem, VersionCompareResult } from '../types/version';
+import type { ChangelogGroup, ChangelogItem, VersionItem, VersionCompareResult } from '../types/version';
 
 function getVersionTimestamp(version: VersionItem): number {
   const releaseTime = version.release_date ? new Date(version.release_date).getTime() : 0;
@@ -58,6 +58,50 @@ function getCategoryMeta(type: string) {
 
 function getChangelogText(item: ChangelogItem | string): string {
   return typeof item === 'string' ? item : item.text;
+}
+const CHANGELOG_CATEGORIES = ['Added', 'Fixed', 'Changed', 'Improved', 'Refactored', 'Removed', 'Docs', 'Security'];
+
+function getHeadingCategory(text: string): string | null {
+  const normalized = text.trim().replace(/:$/, '');
+  return CHANGELOG_CATEGORIES.find((category) => category.toLowerCase() === normalized.toLowerCase()) || null;
+}
+
+function getDisplayChangelogGroups(version: VersionItem): Record<string, ChangelogGroup> {
+  const items = version.changelog || [];
+  const hasLegacyHeadings = items.some((item) => getHeadingCategory(getChangelogText(item)) !== null);
+
+  if (!hasLegacyHeadings && version.changelog_grouped) return version.changelog_grouped;
+
+  const groups: Record<string, ChangelogGroup> = {};
+  let currentCategory = 'Changed';
+  for (const item of items) {
+    const text = getChangelogText(item).trim();
+    const headingCategory = getHeadingCategory(text);
+    if (headingCategory) {
+      currentCategory = headingCategory;
+      continue;
+    }
+
+    const category = !hasLegacyHeadings && typeof item !== 'string' && item.type
+      ? item.type
+      : currentCategory;
+    if (!groups[category]) groups[category] = { items: [], count: 0 };
+    groups[category].items.push(item);
+    groups[category].count += 1;
+  }
+  return groups;
+}
+
+function getDisplayDescription(version: VersionItem): string {
+  const description = version.description?.trim() || '';
+  const isGeneric = /^(added|fixed|changed|improved|refactored|removed|docs|security):?$/i.test(description)
+    || /^Tổng hợp các thay đổi/i.test(description);
+  if (description && !isGeneric) return description;
+
+  const firstMeaningfulChange = (version.changelog || [])
+    .map(getChangelogText)
+    .find((text) => text.trim() && !getHeadingCategory(text));
+  return firstMeaningfulChange || 'Cải thiện tính ổn định và trải nghiệm sử dụng Backlog2Redmine.';
 }
 
 export function Backlog2RedminePage() {
@@ -119,9 +163,10 @@ export function Backlog2RedminePage() {
   const sortedVersions = [...versions].sort((a, b) => getVersionTimestamp(b) - getVersionTimestamp(a));
   const latestVersion = sortedVersions.find((v) => v.is_latest) || sortedVersions[0];
   const historyVersions = sortedVersions.filter((v) => v.id !== latestVersion?.id);
+  const latestChangelogGroups = latestVersion ? getDisplayChangelogGroups(latestVersion) : {};
 
   const filteredHistory = historyVersions.filter((v) => {
-    const target = `${v.version_number} ${v.description || ''}`.toLowerCase();
+    const target = `${v.version_number} ${getDisplayDescription(v)}`.toLowerCase();
     return target.includes(search.toLowerCase());
   });
 
@@ -175,7 +220,8 @@ export function Backlog2RedminePage() {
               overflow: 'hidden',
             }}
           >
-            <CardContent sx={{ p: { xs: 2.5, sm: 3.5, md: 4.5 }, '&:last-child': { pb: { xs: 2.5, sm: 3.5, md: 4.5 } } }}>
+            <CardContent sx={{ p: '0 !important' }}>
+              <Box sx={{ px: { xs: 2.5, sm: 3.5, md: 4.5 }, py: { xs: 3, sm: 4, md: 4.5 } }}>
               <Grid container spacing={{ xs: 3, md: 5 }} alignItems="stretch">
                 <Grid size={{ xs: 12, md: 8 }}>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -194,7 +240,7 @@ export function Backlog2RedminePage() {
                       Backlog2Redmine
                     </Typography>
                     <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.6, maxWidth: 600 }}>
-                      {latestVersion.description || 'Seamless workflow integration for developers.'}
+                      {getDisplayDescription(latestVersion)}
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', pt: 0.5 }}>
                       <Chip size="small" label={`Released ${formatReleaseDate(latestVersion.release_date)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
@@ -235,14 +281,14 @@ export function Backlog2RedminePage() {
                 </Grid>
               </Grid>
 
-              {latestVersion.changelog_grouped && Object.keys(latestVersion.changelog_grouped).length > 0 && (
+              {Object.keys(latestChangelogGroups).length > 0 && (
                 <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
                   <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}>
                     <DescriptionIcon fontSize="small" color="primary" />
                     What’s New
                   </Typography>
                   <Grid container spacing={1.5}>
-                    {Object.entries(latestVersion.changelog_grouped).map(([type, group]) => {
+                    {Object.entries(latestChangelogGroups).map(([type, group]) => {
                       const meta = getCategoryMeta(type);
                       return (
                         <Grid key={type} size={{ xs: 12, md: 6 }}>
@@ -267,6 +313,7 @@ export function Backlog2RedminePage() {
                   </Grid>
                 </Box>
               )}
+              </Box>
             </CardContent>
           </Card>
         </Fade>
@@ -363,7 +410,8 @@ export function Backlog2RedminePage() {
 
             {filteredHistory.map((item) => {
               const isExpanded = expandedVersions.includes(item.id);
-              const hasChangelog = item.changelog_grouped && Object.keys(item.changelog_grouped).length > 0;
+              const changelogGroups = getDisplayChangelogGroups(item);
+              const hasChangelog = Object.keys(changelogGroups).length > 0;
               return (
                 <Box key={item.id} sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5, overflow: 'hidden', bgcolor: mode === 'light' ? 'white' : 'rgba(255,255,255,0.01)', transition: 'all 0.2s ease', '&:hover': { bgcolor: mode === 'light' ? '#f9fafb' : 'rgba(255,255,255,0.03)' } }}>
                   <Box 
@@ -387,7 +435,7 @@ export function Backlog2RedminePage() {
                   >
                     <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: theme.palette.primary.main, opacity: 0.8 }} />
                     <Chip label={`v${item.version_number}`} size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
-                    <Typography sx={{ flex: 1, fontWeight: 600, color: theme.palette.text.primary }}>{item.description || 'No description'}</Typography>
+                    <Typography sx={{ flex: 1, fontWeight: 600, color: theme.palette.text.primary }}>{getDisplayDescription(item)}</Typography>
                     <Typography variant="body2" sx={{ color: theme.palette.text.secondary, minWidth: 100 }}>{formatReleaseDate(item.release_date)}</Typography>
                     {item.download_url && (
                       <Button size="small" variant="outlined" href={item.download_url} target="_blank" rel="noopener noreferrer" startIcon={<DownloadIcon />} onClick={(e) => e.stopPropagation()} sx={{ borderRadius: 1.5, borderColor: theme.palette.divider, color: theme.palette.text.secondary }}>
@@ -401,7 +449,7 @@ export function Backlog2RedminePage() {
                   <Collapse in={isExpanded} timeout={180} unmountOnExit>
                     <Divider sx={{ borderColor: theme.palette.divider }} />
                     <Box sx={{ p: 2, bgcolor: mode === 'light' ? 'rgba(248,250,252,0.6)' : 'rgba(0,0,0,0.1)' }}>
-                      {item.changelog_grouped && Object.entries(item.changelog_grouped).map(([type, group]) => {
+                      {Object.entries(changelogGroups).map(([type, group]) => {
                         const meta = getCategoryMeta(type);
                         return (
                           <Box key={type} sx={{ mb: 1.5 }}>

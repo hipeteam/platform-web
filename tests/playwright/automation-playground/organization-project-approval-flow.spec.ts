@@ -51,6 +51,13 @@ test('existing public pages remain public', async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/);
 });
 
+test('unknown routes show a friendly not found page', async ({ page }) => {
+  await page.goto('/definitely-missing');
+
+  await expect(page.getByTestId('route-error-page')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+});
 test('app root redirects by auth state', async ({ page }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login$/);

@@ -1,5 +1,6 @@
 import {
   Alert,
+  Button,
   Card,
   CardHeader,
   Typography,
@@ -12,7 +13,7 @@ import {
   Chip,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { getVersions } from '@/services/api';
+import { getApiErrorMessage, getVersions } from '@/services/api';
 import type { VersionItem } from '@/types/version';
 
 function formatReleaseDate(value?: string | null): string {
@@ -21,7 +22,7 @@ function formatReleaseDate(value?: string | null): string {
 }
 
 export const VersionHistory = () => {
-  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>({
+  const { data: versions = [], error, isFetching, isLoading, isError, refetch } = useQuery<VersionItem[]>({
     queryKey: ['admin-versions'],
     queryFn: getVersions,
   });
@@ -33,8 +34,21 @@ export const VersionHistory = () => {
       />
       <CardContent sx={{ p: 0 }}>
         {isError && (
-          <Alert severity="error" sx={{ m: 2 }}>
-            Failed to load version history.
+          <Alert
+            severity="error"
+            sx={{ m: 2 }}
+            action={(
+              <Button
+                color="inherit"
+                size="small"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+              >
+                Retry
+              </Button>
+            )}
+          >
+            {getApiErrorMessage(error, 'Failed to load version history.')}
           </Alert>
         )}
         <Table>

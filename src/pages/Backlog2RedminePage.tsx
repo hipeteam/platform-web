@@ -34,7 +34,7 @@ import {
   ExpandMore as ExpandMoreIcon,
   Search as SearchIcon,
 } from '@mui/icons-material';
-import { getVersions, compareVersion } from '../services/api';
+import { compareVersion, getApiErrorMessage, getVersions } from '../services/api';
 import type { ChangelogItem, VersionItem, VersionCompareResult } from '../types/version';
 
 function getVersionTimestamp(version: VersionItem): number {
@@ -67,7 +67,14 @@ export function Backlog2RedminePage() {
   const [expandedVersions, setExpandedVersions] = useState<number[]>([]);
   const [search, setSearch] = useState('');
 
-  const { data: versions = [], isLoading, isError } = useQuery<VersionItem[]>({ queryKey: ['versions'], queryFn: getVersions });
+  const {
+    data: versions = [],
+    error: versionsError,
+    isFetching: isFetchingVersions,
+    isLoading,
+    isError,
+    refetch: refetchVersions,
+  } = useQuery<VersionItem[]>({ queryKey: ['versions'], queryFn: getVersions });
 
   useEffect(() => {
     const checkStoredVersion = () => {
@@ -134,9 +141,22 @@ export function Backlog2RedminePage() {
 
   if (isError) {
     return (
-      <Alert severity="error" sx={{ mt: 2 }}>
+      <Alert
+        severity="error"
+        sx={{ mt: 2 }}
+        action={(
+          <Button
+            color="inherit"
+            size="small"
+            disabled={isFetchingVersions}
+            onClick={() => void refetchVersions()}
+          >
+            Retry
+          </Button>
+        )}
+      >
         <Typography variant="h6">Failed to load versions</Typography>
-        <Typography variant="body2">Please try again later</Typography>
+        <Typography variant="body2">{getApiErrorMessage(versionsError, 'Please try again later.')}</Typography>
       </Alert>
     );
   }
@@ -155,8 +175,8 @@ export function Backlog2RedminePage() {
               overflow: 'hidden',
             }}
           >
-            <CardContent sx={{ p: 4 }}>
-              <Grid container spacing={4}>
+            <CardContent sx={{ p: { xs: 2.5, sm: 3.5, md: 4.5 }, '&:last-child': { pb: { xs: 2.5, sm: 3.5, md: 4.5 } } }}>
+              <Grid container spacing={{ xs: 3, md: 5 }} alignItems="stretch">
                 <Grid size={{ xs: 12, md: 8 }}>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
@@ -216,7 +236,7 @@ export function Backlog2RedminePage() {
               </Grid>
 
               {latestVersion.changelog_grouped && Object.keys(latestVersion.changelog_grouped).length > 0 && (
-                <Box sx={{ mt: 3, pt: 2.5 }}>
+                <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
                   <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}>
                     <DescriptionIcon fontSize="small" color="primary" />
                     What’s New
@@ -260,6 +280,24 @@ export function Backlog2RedminePage() {
               Your Version Status
             </Typography>
             {compareQuery.isLoading && <LinearProgress sx={{ mb: 2, borderRadius: 2 }} />}
+            {compareQuery.isError && (
+              <Alert
+                severity="error"
+                sx={{ mb: 2 }}
+                action={(
+                  <Button
+                    color="inherit"
+                    size="small"
+                    disabled={compareQuery.isFetching}
+                    onClick={() => void compareQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                )}
+              >
+                {getApiErrorMessage(compareQuery.error, 'Failed to compare versions.')}
+              </Alert>
+            )}
             {compareQuery.data && (
               <Box sx={{ p: 2.5, borderRadius: 1.5, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)', border: `1px solid ${theme.palette.divider}` }}>
                 <Grid container spacing={2}>
@@ -282,7 +320,7 @@ export function Backlog2RedminePage() {
 
       <Card sx={{ borderRadius: 1, border: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper, boxShadow: mode === 'light' ? '0 1px 3px 0 rgba(0, 0, 0, 0.05)' : 'none' }}>
         <CardContent sx={{ p: 0 }}>
-          <Box sx={{ position: 'sticky', top: 86, zIndex: 3, px: 3, py: 2.2, borderBottom: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper, backdropFilter: 'blur(10px)' }}>
+          <Box sx={{ px: { xs: 2, sm: 2.5 }, py: { xs: 1.75, sm: 2 }, borderBottom: `1px solid ${theme.palette.divider}`, bgcolor: theme.palette.background.paper }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, color: theme.palette.text.primary }}>
@@ -315,7 +353,7 @@ export function Backlog2RedminePage() {
             </Box>
           </Box>
 
-          <Box sx={{ p: 2.25, display: 'grid', gap: 1.5 }}>
+          <Box sx={{ p: { xs: 1.5, sm: 2 }, display: 'grid', gap: 1.5 }}>
             {filteredHistory.length === 0 && (
               <Box sx={{ textAlign: 'center', py: 6 }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>No matching versions</Typography>

@@ -3,6 +3,7 @@ import { CssBaseline, LinearProgress, ThemeProvider } from '@mui/material';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 
+import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { queryClient } from '@/lib/query-client';
 import { ThemeProviderWrapper, useThemeMode } from '@/lib/theme-context';
 import { appRouter } from '@/routes/app-router';
@@ -15,9 +16,11 @@ function AppContent() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Suspense fallback={<LinearProgress />}>
-        <RouterProvider router={appRouter} />
-      </Suspense>
+      <AppErrorBoundary>
+        <Suspense fallback={<LinearProgress />}>
+          <RouterProvider router={appRouter} />
+        </Suspense>
+      </AppErrorBoundary>
     </ThemeProvider>
   );
 }

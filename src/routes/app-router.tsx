@@ -3,6 +3,7 @@ import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router
 
 import { Layout } from '@/components/Layout';
 import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
+import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 
 const DemoEffectsPage = lazy(() => import('@/pages/DemoEffectsPage').then(({ DemoEffectsPage }) => ({ default: DemoEffectsPage })));
 const AdminPage = lazy(() => import('@/pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })));
@@ -68,6 +69,7 @@ const businessChildren = [
   { path: 'files/:fileId', element: <AutomationFilesPage /> },
   { path: 'audit-logs', element: <AutomationAuditLogsPage /> },
   { path: 'reports', element: <AutomationReportsPage /> },
+  { path: '*', element: <NotFoundPage /> },
 ];
 
 const publicChildren = [
@@ -81,11 +83,13 @@ const publicChildren = [
   { path: 'forms', element: <AutomationFormsPage /> },
   { path: 'modal', element: <AutomationModalPage /> },
   { path: 'icon-buttons', element: <AutomationIconButtonsPage /> },
+  { path: '*', element: <NotFoundPage /> },
 ];
 
 export const appRouter = createBrowserRouter([
   {
     element: <AutomationPlaygroundLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/login', element: <AutomationLoginPage /> },
       {
@@ -99,6 +103,7 @@ export const appRouter = createBrowserRouter([
   },
   {
     path: '/',
+    errorElement: <RouteErrorPage />,
     element: (
       <Layout>
         <Outlet />

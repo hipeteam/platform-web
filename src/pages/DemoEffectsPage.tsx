@@ -13,7 +13,7 @@ import FireworksEffect from '../components/effects/FireworksEffect';
 import { CodeConfessionEffect, GitLoveStoryEffect, LoveCompilerEffect, MatrixHeartEffect } from '../components/effects/LoveCodeEffects';
 import HeartEffect from '../components/effects/HeartEffect';
 import ParticlesEffect from '../components/effects/ParticlesEffect';
-import { AuroraEffect, DotFieldEffect, MeteorEffect, OrbEffect } from '../components/effects/TrendingEffects';
+import { AuroraEffect, DotFieldEffect, MeteorEffect, SpotlightGridEffect as OrbEffect } from '../components/effects/TrendingEffects';
 import WaveEffect from '../components/effects/WaveEffect';
 
 type EffectCategory = 'Love Code' | 'Canvas' | 'Trending';
@@ -132,17 +132,16 @@ const effects: EffectDefinition[] = [
     sourceUrl: 'https://www.reactbits.dev/backgrounds/dot-field',
   },
   {
-    id: 'orb',
-    name: 'Gradient Orb',
+    id: 'spotlight-grid',
+    name: 'Spotlight Grid',
     category: 'Trending',
-    description: 'An iridescent, slowly rotating orb built with layered CSS gradients.',
-    story: 'Best used as a visual anchor when the page needs a single iconic shape.',
-    hook: 'Soft, premium glow with almost no cognitive load.',
-    payoff: 'An abstract centerpiece that works well behind story copy.',
+    description: 'A glassy grid that blooms with light when the pointer moves across it.',
+    story: 'The surface feels like a premium dashboard, so the effect reads as modern before it reads as decorative.',
+    hook: 'The spotlight gives the page a clear focal point.',
+    payoff: 'It feels like a product hero rather than a background loop.',
     icon: <OrbIcon sx={{ color: '#f0abfc' }} />,
     component: OrbEffect,
-    sourceName: 'React Bits',
-    sourceUrl: 'https://reactbits.dev/backgrounds/orb',
+    sourceName: 'In-house trending demo',
   },
   {
     id: 'heart',

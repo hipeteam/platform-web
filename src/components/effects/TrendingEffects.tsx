@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import './trending-effects.css';
 
@@ -92,6 +92,53 @@ export function OrbEffect() {
       <div className="effect-copy">
         <strong>Gradient Orb</strong>
         <span>Iridescent layers with depth, glow and slow rotation</span>
+      </div>
+    </div>
+  );
+}
+
+export function SpotlightGridEffect() {
+  const [pointer, setPointer] = useState({ x: 50, y: 40 });
+
+  const updatePointer = (event: PointerEvent<HTMLDivElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setPointer({
+      x: ((event.clientX - bounds.left) / bounds.width) * 100,
+      y: ((event.clientY - bounds.top) / bounds.height) * 100,
+    });
+  };
+
+  const style = {
+    '--spotlight-x': `${pointer.x}%`,
+    '--spotlight-y': `${pointer.y}%`,
+  } as CSSProperties;
+
+  return (
+    <div
+      className="trending-effect spotlight-grid-effect"
+      style={style}
+      aria-label="Interactive spotlight grid"
+      onPointerMove={updatePointer}
+      onPointerLeave={() => setPointer({ x: 50, y: 40 })}
+    >
+      <div className="spotlight-grid-background" />
+      <div className="spotlight-grid-rings" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="spotlight-grid-panels" aria-hidden="true">
+        <span className="spotlight-panel spotlight-panel-large" />
+        <span className="spotlight-panel" />
+        <span className="spotlight-panel" />
+        <span className="spotlight-panel" />
+        <span className="spotlight-panel spotlight-panel-wide" />
+        <span className="spotlight-panel" />
+      </div>
+      <div className="spotlight-grid-glow" />
+      <div className="effect-copy effect-copy-spotlight">
+        <strong>Spotlight Grid</strong>
+        <span>Move across the surface to reveal a premium glass-grid glow</span>
       </div>
     </div>
   );

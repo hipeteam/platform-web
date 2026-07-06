@@ -6,10 +6,12 @@ import {
 } from '@mui/material';
 import {
   AutoAwesome as AutoAwesomeIcon, BlurOn as AuroraIcon, Celebration as CelebrationIcon,
+  Code as CodeIcon, FavoriteBorder as LoveIcon, Merge as MergeIcon, Terminal as TerminalIcon,
   Favorite as FavoriteIcon, Grain as DotFieldIcon, Launch as LaunchIcon,
   LensBlur as OrbIcon, Palette as PaletteIcon, Public as MeteorIcon, Waves as WavesIcon,
 } from '@mui/icons-material';
 import FireworksEffect from '../components/effects/FireworksEffect';
+import { CodeConfessionEffect, GitLoveStoryEffect, LoveCompilerEffect, MatrixHeartEffect } from '../components/effects/LoveCodeEffects';
 import HeartEffect from '../components/effects/HeartEffect';
 import ParticlesEffect from '../components/effects/ParticlesEffect';
 import { AuroraEffect, DotFieldEffect, MeteorEffect, OrbEffect } from '../components/effects/TrendingEffects';
@@ -18,7 +20,7 @@ import WaveEffect from '../components/effects/WaveEffect';
 type EffectDefinition = {
   id: string;
   name: string;
-  category: 'Canvas' | 'Trending';
+  category: 'Love Code' | 'Canvas' | 'Trending';
   description: string;
   icon: ReactNode;
   component: ComponentType;
@@ -27,6 +29,10 @@ type EffectDefinition = {
 };
 
 const effects: EffectDefinition[] = [
+  { id: 'code-confession', name: 'love.exe Terminal', category: 'Love Code', description: 'Run a terminal program that reveals a developer-style confession line by line.', icon: <TerminalIcon sx={{ color: '#f472b6' }} />, component: CodeConfessionEffect, sourceName: 'Awesome Love Code', sourceUrl: 'https://github.com/sun0225SUN/Awesome-Love-Code' },
+  { id: 'matrix-heart', name: 'Matrix Heart', category: 'Love Code', description: 'Compile a neon heart inside a rain of code, booleans and forever loops.', icon: <CodeIcon sx={{ color: '#4ade80' }} />, component: MatrixHeartEffect, sourceName: 'Declaration of Love', sourceUrl: 'https://github.com/Jacqquard/DeclarationOfLove' },
+  { id: 'love-compiler', name: 'Love Compiler', category: 'Love Code', description: 'Build OurFuture.ts and resolve the only dependencies that really matter.', icon: <LoveIcon sx={{ color: '#f9a8d4' }} />, component: LoveCompilerEffect, sourceName: 'GitHub Romantic Projects', sourceUrl: 'https://github.com/topics/romantic' },
+  { id: 'git-love-story', name: 'Git Merge Story', category: 'Love Code', description: 'A commit history that ends with the most important merge request.', icon: <MergeIcon sx={{ color: '#fb7185' }} />, component: GitLoveStoryEffect, sourceName: 'Awesome Love Code', sourceUrl: 'https://github.com/sun0225SUN/Awesome-Love-Code' },
   { id: 'aurora', name: 'Aurora', category: 'Trending', description: 'Layered atmospheric gradients inspired by modern animated landing pages.', icon: <AuroraIcon sx={{ color: '#22d3ee' }} />, component: AuroraEffect, sourceName: 'React Bits', sourceUrl: 'https://reactbits.dev/backgrounds/aurora' },
   { id: 'meteors', name: 'Meteor Shower', category: 'Trending', description: 'A star field with lightweight, staggered meteor trails.', icon: <MeteorIcon sx={{ color: '#7dd3fc' }} />, component: MeteorEffect, sourceName: 'Aceternity UI', sourceUrl: 'https://ui.aceternity.com/components/meteors' },
   { id: 'dot-field', name: 'Interactive Dot Field', category: 'Trending', description: 'A responsive grid whose glow follows mouse, pen or touch input.', icon: <DotFieldIcon sx={{ color: '#c4b5fd' }} />, component: DotFieldEffect, sourceName: 'React Bits', sourceUrl: 'https://www.reactbits.dev/backgrounds/dot-field' },
@@ -38,7 +44,7 @@ const effects: EffectDefinition[] = [
 ];
 
 export function DemoEffectsPage() {
-  const [selectedEffect, setSelectedEffect] = useState('aurora');
+  const [selectedEffect, setSelectedEffect] = useState('code-confession');
   const activeEffect = effects.find((effect) => effect.id === selectedEffect) ?? effects[0];
   const ActiveEffect = activeEffect.component;
 
@@ -51,7 +57,7 @@ export function DemoEffectsPage() {
             Demo Effects
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Lightweight animation playground inspired by trending React UI libraries.
+            Interactive love-code scenes and visual effects made for developers with feelings.
           </Typography>
         </Box>
         <Chip label={`${effects.length} effects`} color="primary" variant="outlined" />

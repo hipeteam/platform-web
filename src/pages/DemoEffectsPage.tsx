@@ -18,6 +18,13 @@ import WaveEffect from '../components/effects/WaveEffect';
 
 type EffectCategory = 'Love Code' | 'Canvas' | 'Trending';
 
+
+type SceneBeat = {
+  id: string;
+  label: string;
+  summary: string;
+};
+
 type EffectDefinition = {
   id: string;
   name: string;
@@ -225,6 +232,24 @@ const storyBeats = [
 
 const categoryOrder: EffectCategory[] = ['Love Code', 'Trending', 'Canvas'];
 
+const sceneBeatsByCategory: Record<EffectCategory, SceneBeat[]> = {
+  'Love Code': [
+    { id: 'open', label: 'Open', summary: 'A familiar developer metaphor makes the scene instantly readable.' },
+    { id: 'reveal', label: 'Reveal', summary: 'Interaction turns the metaphor into a confession.' },
+    { id: 'finish', label: 'Finish', summary: 'The last state lands like a private line worth sharing.' },
+  ],
+  Trending: [
+    { id: 'open', label: 'Atmosphere', summary: 'The background sets a premium tone before the user touches anything.' },
+    { id: 'reveal', label: 'Motion', summary: 'Subtle movement makes the page feel alive rather than static.' },
+    { id: 'finish', label: 'Focus', summary: 'The effect supports the story instead of competing with it.' },
+  ],
+  Canvas: [
+    { id: 'open', label: 'Build', summary: 'The animation starts small so the eye has somewhere to land.' },
+    { id: 'reveal', label: 'Burst', summary: 'The central moment feels bigger because the lead-in was restrained.' },
+    { id: 'finish', label: 'Encore', summary: 'The final state invites a screenshot or a second replay.' },
+  ],
+};
+
 export function DemoEffectsPage() {
   const [selectedEffect, setSelectedEffect] = useState('code-confession');
   const activeEffect = effects.find((effect) => effect.id === selectedEffect) ?? effects[0];
@@ -369,6 +394,16 @@ export function DemoEffectsPage() {
                   <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Payoff</Typography>
                   <Typography variant="body2" sx={{ color: 'white' }}>{activeEffect.payoff}</Typography>
                 </Box>
+              </Stack>
+
+              <Stack spacing={1} sx={{ mt: 2 }}>
+                <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Chapter notes</Typography>
+                {sceneBeatsByCategory[activeEffect.category].map((beat) => (
+                  <Paper key={beat.id} variant="outlined" sx={{ p: 1.25, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.12)' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'white', mb: 0.3 }}>{beat.label}</Typography>
+                    <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.78)' }}>{beat.summary}</Typography>
+                  </Paper>
+                ))}
               </Stack>
             </Paper>
           </Stack>

@@ -1,345 +1,293 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
   Box, Button, Chip, Fade, Grid, Paper, Stack, Typography,
 } from '@mui/material';
 import {
-  AutoAwesome as AutoAwesomeIcon, BlurOn as AuroraIcon, Celebration as CelebrationIcon,
-  Code as CodeIcon, FavoriteBorder as LoveIcon, Merge as MergeIcon, Terminal as TerminalIcon,
-  Favorite as FavoriteIcon, Grain as DotFieldIcon, Launch as LaunchIcon,
-  LensBlur as OrbIcon, Palette as PaletteIcon, Public as MeteorIcon, Waves as WavesIcon,
+  Celebration as CelebrationIcon,
+  Launch as LaunchIcon,
+  LensBlur as SpotlightIcon,
+  Palette as StoryIcon,
+  Public as MeteorIcon,
+  WbTwilight as AuroraIcon,
 } from '@mui/icons-material';
 import FireworksEffect from '../components/effects/FireworksEffect';
-import { CodeConfessionEffect, GitLoveStoryEffect, LoveCompilerEffect, MatrixHeartEffect } from '../components/effects/LoveCodeEffects';
-import HeartEffect from '../components/effects/HeartEffect';
-import ParticlesEffect from '../components/effects/ParticlesEffect';
-import { AuroraEffect, DotFieldEffect, MeteorEffect, SpotlightGridEffect as OrbEffect } from '../components/effects/TrendingEffects';
-import WaveEffect from '../components/effects/WaveEffect';
+import { AuroraEffect, SpotlightGridEffect } from '../components/effects/TrendingEffects';
 
-type EffectCategory = 'Love Code' | 'Canvas' | 'Trending';
+type SceneCategory = 'Story' | 'Motion' | 'Finale';
 
-
-type SceneBeat = {
-  id: string;
-  label: string;
-  summary: string;
-};
-
-type EffectDefinition = {
+type SceneDefinition = {
   id: string;
   name: string;
-  category: EffectCategory;
+  category: SceneCategory;
+  eyebrow: string;
   description: string;
-  story: string;
-  hook: string;
-  payoff: string;
+  summary: string;
   icon: ReactNode;
+  accent: string;
   component: ComponentType;
   sourceName: string;
   sourceUrl?: string;
 };
 
-const effects: EffectDefinition[] = [
+function LoveLetterExperience() {
+  const [phase, setPhase] = useState(0);
+
+  useEffect(() => {
+    if (phase !== 1) return;
+    const timer = window.setTimeout(() => setPhase(2), 1100);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 2) return;
+    const timer = window.setTimeout(() => setPhase(3), 1100);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const title = phase === 0 ? 'Open the letter' : phase === 1 ? 'Why this page exists' : phase === 2 ? 'What you should feel' : 'The final line';
+  const body =
+    phase === 0
+      ? 'This page should feel simple on the first glance.'
+      : phase === 1
+        ? 'I wanted one page that explains itself without insider language or technical jokes.'
+        : phase === 2
+          ? 'Each scene now has a clear job: one to set the mood, one to pull focus, one to finish strong.'
+          : 'For you, not for insiders. Easy to read, easy to share, easy to remember.';
+
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gap: 2,
+        width: '100%',
+        height: '100%',
+        minHeight: 420,
+        p: { xs: 2, sm: 3 },
+        borderRadius: 4,
+        color: 'common.white',
+        background: 'linear-gradient(160deg, rgba(17, 24, 39, 0.98), rgba(30, 41, 59, 0.96) 55%, rgba(15, 23, 42, 0.98))',
+        border: '1px solid rgba(255,255,255,0.08)',
+        boxShadow: '0 28px 90px rgba(15, 23, 42, 0.45)',
+      }}
+    >
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+        <Chip label="Letter / 3 steps" size="small" sx={{ bgcolor: 'rgba(255,255,255,0.1)', color: 'white' }} />
+        <Chip label={phase === 3 ? 'Complete' : 'In progress'} size="small" sx={{ bgcolor: 'rgba(255,255,255,0.1)', color: 'white' }} />
+      </Stack>
+
+      <Box
+        sx={{
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'grid',
+          gap: 1.5,
+          p: { xs: 2, sm: 3 },
+          borderRadius: 3,
+          minHeight: 260,
+          background:
+            'radial-gradient(circle at 20% 20%, rgba(244, 114, 182, 0.22), transparent 28%), radial-gradient(circle at 80% 20%, rgba(34, 211, 238, 0.18), transparent 28%), linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02))',
+          border: '1px solid rgba(255,255,255,0.08)',
+        }}
+      >
+        <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(120deg, transparent 0 28%, rgba(255,255,255,0.06) 28% 31%, transparent 31% 100%)', opacity: 0.5 }} />
+        <Typography variant="overline" sx={{ color: 'rgba(255,255,255,0.72)' }}>
+          {title}
+        </Typography>
+        <Typography variant="h4" sx={{ fontWeight: 900, letterSpacing: '-0.03em', position: 'relative', zIndex: 1 }}>
+          A page that explains itself.
+        </Typography>
+        <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.8)', maxWidth: 580, position: 'relative', zIndex: 1 }}>
+          {body}
+        </Typography>
+
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 'auto', position: 'relative', zIndex: 1 }}>
+          <Button
+            variant="contained"
+            onClick={() => setPhase((current) => (current === 0 || current === 3 ? 1 : current))}
+            sx={{ bgcolor: 'white', color: '#0f172a', '&:hover': { bgcolor: 'rgba(255,255,255,0.92)' } }}
+          >
+            {phase === 3 ? 'Read again' : phase === 0 ? 'Open letter' : 'Keep reading'}
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={() => setPhase(0)}
+            sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.2)', '&:hover': { borderColor: 'rgba(255,255,255,0.4)', bgcolor: 'rgba(255,255,255,0.06)' } }}
+          >
+            Reset
+          </Button>
+        </Stack>
+      </Box>
+    </Box>
+  );
+}
+
+const scenes: SceneDefinition[] = [
   {
-    id: 'code-confession',
-    name: 'love.exe Terminal',
-    category: 'Love Code',
-    description: 'Run a terminal program that reveals a developer-style confession line by line.',
-    story: 'The scene opens like a hidden app and then turns the shell prompt into a confession.',
-    hook: 'Instantly readable for anyone who has ever used a terminal.',
-    payoff: 'A final line that feels like a private message, not a component demo.',
-    icon: <TerminalIcon sx={{ color: '#f472b6' }} />, 
-    component: CodeConfessionEffect,
-    sourceName: 'Awesome Love Code',
-    sourceUrl: 'https://github.com/sun0225SUN/Awesome-Love-Code',
-  },
-  {
-    id: 'matrix-heart',
-    name: 'Matrix Heart',
-    category: 'Love Code',
-    description: 'Compile a neon heart inside a rain of code, booleans and forever loops.',
-    story: 'A familiar hacker visual becomes a reveal, so the scene feels both technical and emotional.',
-    hook: 'The green code rain makes it feel like a movie scene immediately.',
-    payoff: 'The heart only becomes real after the user triggers it.',
-    icon: <CodeIcon sx={{ color: '#4ade80' }} />,
-    component: MatrixHeartEffect,
-    sourceName: 'Declaration of Love',
-    sourceUrl: 'https://github.com/Jacqquard/DeclarationOfLove',
-  },
-  {
-    id: 'love-compiler',
-    name: 'Love Compiler',
-    category: 'Love Code',
-    description: 'Build OurFuture.ts and resolve the only dependencies that really matter.',
-    story: 'The editor metaphor makes the page feel familiar, then the result lands like a release note.',
-    hook: 'The code pane gives people a place to read before they feel.',
-    payoff: 'The success state becomes the emotional climax.',
-    icon: <LoveIcon sx={{ color: '#f9a8d4' }} />,
-    component: LoveCompilerEffect,
-    sourceName: 'GitHub Romantic Projects',
-    sourceUrl: 'https://github.com/topics/romantic',
-  },
-  {
-    id: 'git-love-story',
-    name: 'Git Merge Story',
-    category: 'Love Code',
-    description: 'A commit history that ends with the most important merge request.',
-    story: 'Relationship history is told as a repository log, so the punchline is built into the structure.',
-    hook: 'Every developer understands commits, branches and merges without effort.',
-    payoff: 'The merge creates a satisfying, screenshot-friendly ending.',
-    icon: <MergeIcon sx={{ color: '#fb7185' }} />,
-    component: GitLoveStoryEffect,
-    sourceName: 'Awesome Love Code',
-    sourceUrl: 'https://github.com/sun0225SUN/Awesome-Love-Code',
+    id: 'love-letter',
+    name: 'Love Letter',
+    category: 'Story',
+    eyebrow: 'Plain language first',
+    description: 'A three-step message that anyone can read without knowing the backstory.',
+    summary: 'A clear story with a gentle build and a final line worth sharing.',
+    icon: <StoryIcon sx={{ color: '#f472b6' }} />,
+    accent: '#f472b6',
+    component: LoveLetterExperience,
+    sourceName: 'In-house story scene',
   },
   {
     id: 'aurora',
-    name: 'Aurora',
-    category: 'Trending',
-    description: 'Layered atmospheric gradients inspired by modern animated landing pages.',
-    story: 'A softer opener that gives the page emotional breathing room before the more playful scenes.',
-    hook: 'The motion feels premium even when nobody touches it.',
-    payoff: 'A calm atmosphere that makes the stronger stories pop harder.',
+    name: 'Aurora Glow',
+    category: 'Motion',
+    eyebrow: 'Premium atmosphere',
+    description: 'Layered color fields that make the page feel alive before anyone clicks.',
+    summary: 'Soft motion that frames the story instead of competing with it.',
     icon: <AuroraIcon sx={{ color: '#22d3ee' }} />,
+    accent: '#22d3ee',
     component: AuroraEffect,
     sourceName: 'React Bits',
     sourceUrl: 'https://reactbits.dev/backgrounds/aurora',
   },
   {
-    id: 'meteors',
-    name: 'Meteor Shower',
-    category: 'Trending',
-    description: 'A star field with lightweight, staggered meteor trails.',
-    story: 'This one adds motion depth, making the page feel less like a gallery and more like a moment.',
-    hook: 'The streaks create instant cinematic energy.',
-    payoff: 'A background that feels alive without stealing focus.',
-    icon: <MeteorIcon sx={{ color: '#7dd3fc' }} />,
-    component: MeteorEffect,
-    sourceName: 'Aceternity UI',
-    sourceUrl: 'https://ui.aceternity.com/components/meteors',
-  },
-  {
-    id: 'dot-field',
-    name: 'Interactive Dot Field',
-    category: 'Trending',
-    description: 'A responsive grid whose glow follows mouse, pen or touch input.',
-    story: 'This gives the visitor a direct physical connection to the page.',
-    hook: 'The pointer becomes part of the scene.',
-    payoff: 'A simple interaction that makes the page feel responsive and playful.',
-    icon: <DotFieldIcon sx={{ color: '#c4b5fd' }} />,
-    component: DotFieldEffect,
-    sourceName: 'React Bits',
-    sourceUrl: 'https://www.reactbits.dev/backgrounds/dot-field',
-  },
-  {
     id: 'spotlight-grid',
     name: 'Spotlight Grid',
-    category: 'Trending',
-    description: 'A glassy grid that blooms with light when the pointer moves across it.',
-    story: 'The surface feels like a premium dashboard, so the effect reads as modern before it reads as decorative.',
-    hook: 'The spotlight gives the page a clear focal point.',
-    payoff: 'It feels like a product hero rather than a background loop.',
-    icon: <OrbIcon sx={{ color: '#f0abfc' }} />,
-    component: OrbEffect,
+    category: 'Motion',
+    eyebrow: 'Interactive focus',
+    description: 'A glass grid that blooms under the pointer like a modern product hero.',
+    summary: 'The cursor turns the surface into a clear focal point.',
+    icon: <SpotlightIcon sx={{ color: '#f0abfc' }} />,
+    accent: '#f0abfc',
+    component: SpotlightGridEffect,
     sourceName: 'In-house trending demo',
   },
   {
-    id: 'heart',
-    name: 'Heart Animation',
-    category: 'Canvas',
-    description: 'A beating parametric heart assembled from glowing particles.',
-    story: 'The shape is obvious, so the emotion lands before any explanation is needed.',
-    hook: 'A classic visual with strong instant recognition.',
-    payoff: 'Feels like a warm reveal instead of a technical demo.',
-    icon: <FavoriteIcon color="error" />,
-    component: HeartEffect,
-    sourceName: 'In-house canvas demo',
-  },
-  {
     id: 'fireworks',
-    name: 'Fireworks',
-    category: 'Canvas',
-    description: 'Particle bursts with gravity, trails and randomized launch points.',
-    story: 'This is the big celebration moment for after a confession or acceptance.',
-    hook: 'Biggest impact per second for pure celebration.',
-    payoff: 'A screenshot-friendly climax that makes the page feel finished.',
+    name: 'Finale Burst',
+    category: 'Finale',
+    eyebrow: 'Big payoff',
+    description: 'A celebration scene for the moment the message lands.',
+    summary: 'The finish line, built to feel like a screenshot moment.',
     icon: <CelebrationIcon sx={{ color: '#f59e0b' }} />,
+    accent: '#f59e0b',
     component: FireworksEffect,
-    sourceName: 'In-house canvas demo',
-  },
-  {
-    id: 'particles',
-    name: 'Floating Particles',
-    category: 'Canvas',
-    description: 'A calm field of drifting, softly glowing particles.',
-    story: 'Use this when the scene needs texture without competing with the message.',
-    hook: 'Quiet motion that lets copy breathe.',
-    payoff: 'Turns empty space into atmosphere.',
-    icon: <AutoAwesomeIcon sx={{ color: '#6366f1' }} />,
-    component: ParticlesEffect,
-    sourceName: 'In-house canvas demo',
-  },
-  {
-    id: 'wave',
-    name: 'Wave Animation',
-    category: 'Canvas',
-    description: 'Three layered sine waves with distinct color and frequency.',
-    story: 'The movement feels musical, which helps the page stay soft and emotional.',
-    hook: 'Rhythmic, elegant motion with a low visual cost.',
-    payoff: 'A background that feels intentional instead of decorative.',
-    icon: <WavesIcon sx={{ color: '#3b82f6' }} />,
-    component: WaveEffect,
-    sourceName: 'In-house canvas demo',
+    sourceName: 'In-house finale demo',
   },
 ];
 
-const categoryMeta: Record<EffectCategory, { label: string; summary: string; accent: string }> = {
-  'Love Code': {
-    label: 'Story scenes',
-    summary: 'Developer metaphors that turn feelings into something readable and shareable.',
+const categoryMeta: Record<SceneCategory, { label: string; summary: string; accent: string }> = {
+  Story: {
+    label: 'Story',
+    summary: 'Clear language and a human message first.',
     accent: '#f472b6',
   },
-  Trending: {
-    label: 'Atmosphere',
-    summary: 'Motion backgrounds that make the page feel premium and alive.',
+  Motion: {
+    label: 'Motion',
+    summary: 'Premium visual scenes that keep the page alive.',
     accent: '#22d3ee',
   },
-  Canvas: {
-    label: 'Finale pieces',
-    summary: 'Classic visual climaxes that work as the payoff after the story builds.',
+  Finale: {
+    label: 'Finale',
+    summary: 'A strong finish that makes the page memorable.',
     accent: '#f59e0b',
   },
 };
 
-const storyBeats = [
+const principles = [
   {
-    step: '01',
-    title: 'Hook fast',
-    body: 'Use a metaphor people already know, so the first second feels familiar.',
+    title: 'One job per scene',
+    body: 'Each scene exists for a single reason, so it is easier to understand and easier to remember.',
   },
   {
-    step: '02',
-    title: 'Reward interaction',
-    body: 'Let the user click, hover or move before the reveal lands.',
+    title: 'Plain language first',
+    body: 'Nobody has to know the code metaphors to get the point.',
   },
   {
-    step: '03',
-    title: 'End with a payoff',
-    body: 'Make the last state feel like a line they want to share.',
+    title: 'Finish with a payoff',
+    body: 'The last thing people see should feel like a natural ending, not just another animation loop.',
   },
 ];
 
-const categoryOrder: EffectCategory[] = ['Trending', 'Love Code', 'Canvas'];
-
-const sceneBeatsByCategory: Record<EffectCategory, SceneBeat[]> = {
-  'Love Code': [
-    { id: 'open', label: 'Open', summary: 'A familiar developer metaphor makes the scene instantly readable.' },
-    { id: 'reveal', label: 'Reveal', summary: 'Interaction turns the metaphor into a confession.' },
-    { id: 'finish', label: 'Finish', summary: 'The last state lands like a private line worth sharing.' },
-  ],
-  Trending: [
-    { id: 'open', label: 'Atmosphere', summary: 'The background sets a premium tone before the user touches anything.' },
-    { id: 'reveal', label: 'Motion', summary: 'Subtle movement makes the page feel alive rather than static.' },
-    { id: 'finish', label: 'Focus', summary: 'The effect supports the story instead of competing with it.' },
-  ],
-  Canvas: [
-    { id: 'open', label: 'Build', summary: 'The animation starts small so the eye has somewhere to land.' },
-    { id: 'reveal', label: 'Burst', summary: 'The central moment feels bigger because the lead-in was restrained.' },
-    { id: 'finish', label: 'Encore', summary: 'The final state invites a screenshot or a second replay.' },
-  ],
-};
+const sceneOrder: SceneCategory[] = ['Story', 'Motion', 'Finale'];
 
 export function DemoEffectsPage() {
-  const [selectedEffect, setSelectedEffect] = useState('code-confession');
-  const activeEffect = effects.find((effect) => effect.id === selectedEffect) ?? effects[0];
-  const ActiveEffect = activeEffect.component;
-  const selectedIndex = effects.findIndex((effect) => effect.id === activeEffect.id);
+  const [selectedScene, setSelectedScene] = useState('spotlight-grid');
+  const activeScene = scenes.find((scene) => scene.id === selectedScene) ?? scenes[0];
+  const ActiveScene = activeScene.component;
+  const activeIndex = scenes.findIndex((scene) => scene.id === activeScene.id);
 
-  const categoryCounts = useMemo(() => {
-    return categoryOrder.reduce<Record<EffectCategory, number>>((acc, category) => {
-      acc[category] = effects.filter((effect) => effect.category === category).length;
-      return acc;
-    }, { 'Love Code': 0, Trending: 0, Canvas: 0 });
-  }, []);
+  const sceneCounts = useMemo(
+    () =>
+      sceneOrder.reduce<Record<SceneCategory, number>>((acc, category) => {
+        acc[category] = scenes.filter((scene) => scene.category === category).length;
+        return acc;
+      }, { Story: 0, Motion: 0, Finale: 0 }),
+    [],
+  );
 
-  const pickRandomEffect = () => {
-    const nextEffect = effects[Math.floor(Math.random() * effects.length)];
-    if (nextEffect) {
-      setSelectedEffect(nextEffect.id);
-    }
+  const randomScene = () => {
+    const next = scenes[Math.floor(Math.random() * scenes.length)];
+    if (next) setSelectedScene(next.id);
   };
 
-  const activeCategoryMeta = categoryMeta[activeEffect.category];
+  const activeMeta = categoryMeta[activeScene.category];
 
   return (
-    <Box sx={{ position: 'relative', display: 'grid', gap: 3, minWidth: 0, width: '100%', maxWidth: '100%', overflow: 'hidden' }}>
-      <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(circle at top left, rgba(99, 102, 241, 0.12), transparent 30%), radial-gradient(circle at top right, rgba(236, 72, 153, 0.11), transparent 24%), radial-gradient(circle at bottom center, rgba(34, 211, 238, 0.08), transparent 32%)' }} />
-
+    <Box sx={{ display: 'grid', gap: 3, minWidth: 0, width: '100%', overflow: 'hidden' }}>
       <Paper
         variant="outlined"
         sx={{
           position: 'relative',
           overflow: 'hidden',
-          borderRadius: 4,
           p: { xs: 2.5, md: 4 },
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96) 58%, rgba(17, 24, 39, 0.98))',
+          borderRadius: 4,
           color: 'common.white',
-          boxShadow: '0 24px 80px rgba(15, 23, 42, 0.22)',
+          background: 'linear-gradient(135deg, rgba(15,23,42,0.98), rgba(30,41,59,0.96) 55%, rgba(17,24,39,0.98))',
+          boxShadow: '0 24px 80px rgba(15,23,42,0.22)',
         }}
       >
-        <Box sx={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 18% 22%, rgba(129, 140, 248, 0.24), transparent 22%), radial-gradient(circle at 84% 20%, rgba(244, 114, 182, 0.18), transparent 20%), radial-gradient(circle at 62% 84%, rgba(34, 211, 238, 0.16), transparent 24%)' }} />
+        <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(circle at 18% 25%, rgba(244, 114, 182, 0.16), transparent 22%), radial-gradient(circle at 82% 18%, rgba(34, 211, 238, 0.14), transparent 20%), radial-gradient(circle at 60% 82%, rgba(245, 158, 11, 0.08), transparent 24%)' }} />
         <Stack spacing={3} sx={{ position: 'relative', zIndex: 1 }}>
           <Stack direction={{ xs: 'column', lg: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', lg: 'center' }} gap={3}>
-            <Box sx={{ maxWidth: 860 }}>
+            <Box sx={{ maxWidth: 900 }}>
               <Typography variant="h4" component="h1" sx={{ fontWeight: 900, letterSpacing: '-0.04em', mb: 1 }}>
                 Demo Effects
               </Typography>
-              <Chip
-                label="Trending showcase"
-                sx={{ mb: 1.5, color: 'white', bgcolor: 'rgba(99, 102, 241, 0.22)', borderColor: 'rgba(99, 102, 241, 0.5)' }}
-                variant="outlined"
-              />
-              <Typography
-                variant="h3"
-                sx={{
-                  fontWeight: 900,
-                  letterSpacing: '-0.04em',
-                  lineHeight: 1,
-                  mb: 1.5,
-                  fontSize: { xs: '2.2rem', sm: '3rem', md: '3.65rem' },
-                  maxWidth: 780,
-                }}
-              >
-                Trending motion, playful confession scenes, and visual payoff in one place.
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mb: 1.5 }}>
+                <Chip label="One strong page" sx={{ color: 'white', bgcolor: 'rgba(255,255,255,0.12)' }} variant="outlined" />
+                <Chip label={`${scenes.length} scenes`} sx={{ color: 'white', bgcolor: 'rgba(255,255,255,0.12)' }} variant="outlined" />
+                <Chip label="Plain language" sx={{ color: 'white', bgcolor: 'rgba(255,255,255,0.12)' }} variant="outlined" />
+              </Stack>
+              <Typography variant="h3" sx={{ fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1, mb: 1.5, fontSize: { xs: '2.2rem', sm: '3rem', md: '3.65rem' }, maxWidth: 840 }}>
+                A page that feels like a message, not a catalog.
               </Typography>
-              <Typography variant="body1" sx={{ color: 'rgba(226, 232, 240, 0.82)', maxWidth: 720, fontSize: { xs: '0.98rem', md: '1.05rem' }, lineHeight: 1.7 }}>
-                We start with modern motion first, then layer in developer metaphors so the page feels more like a showcase than a catalog.
+              <Typography variant="body1" sx={{ color: 'rgba(226,232,240,0.82)', maxWidth: 760, fontSize: { xs: '0.98rem', md: '1.05rem' }, lineHeight: 1.7 }}>
+                We cut the weak pieces, keep only the scenes that carry real weight, and make the love story readable even if the visitor never thinks about code.
               </Typography>
             </Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: { xs: '100%', sm: 'auto' } }}>
-              <Button href="#scene-rail" variant="contained" size="large" sx={{ minWidth: 170, bgcolor: 'white', color: '#0f172a', '&:hover': { bgcolor: 'rgba(255,255,255,0.92)' } }}>
-                Explore scenes
+              <Button onClick={() => setSelectedScene('love-letter')} variant="contained" size="large" sx={{ minWidth: 180, bgcolor: 'white', color: '#0f172a', '&:hover': { bgcolor: 'rgba(255,255,255,0.92)' } }}>
+                Open letter
               </Button>
-              <Button onClick={pickRandomEffect} variant="outlined" size="large" sx={{ minWidth: 170, color: 'white', borderColor: 'rgba(255,255,255,0.22)', '&:hover': { borderColor: 'rgba(255,255,255,0.46)', bgcolor: 'rgba(255,255,255,0.06)' } }}>
+              <Button onClick={randomScene} variant="outlined" size="large" sx={{ minWidth: 180, color: 'white', borderColor: 'rgba(255,255,255,0.22)', '&:hover': { bgcolor: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.45)' } }}>
                 Surprise me
               </Button>
             </Stack>
           </Stack>
 
           <Grid container spacing={1.5}>
-            <Grid item xs={12} sm={6} lg={3}>
+            <Grid item xs={12} sm={4}>
               <Paper variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 3, bgcolor: 'rgba(15, 23, 42, 0.55)', borderColor: 'rgba(255,255,255,0.1)' }}>
-                <Typography variant="overline" sx={{ color: 'rgba(226, 232, 240, 0.7)' }}>Total scenes</Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1, mt: 0.5 }}>{effects.length}</Typography>
-                <Typography variant="body2" sx={{ color: 'rgba(226, 232, 240, 0.72)', mt: 1 }}>12 effects across trending motion, story scenes and payoff pieces.</Typography>
+                <Typography variant="overline" sx={{ color: 'rgba(226,232,240,0.7)' }}>Scenes</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1, mt: 0.5 }}>{scenes.length}</Typography>
+                <Typography variant="body2" sx={{ color: 'rgba(226,232,240,0.72)', mt: 1 }}>Only the pages that feel strong enough to keep.</Typography>
               </Paper>
             </Grid>
-            {categoryOrder.map((category) => (
-              <Grid item xs={12} sm={6} lg={3} key={category}>
+            {sceneOrder.map((category) => (
+              <Grid item xs={12} sm={4} key={category}>
                 <Paper variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 3, bgcolor: 'rgba(15, 23, 42, 0.55)', borderColor: 'rgba(255,255,255,0.1)' }}>
-                  <Typography variant="overline" sx={{ color: 'rgba(226, 232, 240, 0.7)' }}>{categoryMeta[category].label}</Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1, mt: 0.5 }}>{categoryCounts[category]}</Typography>
-                  <Typography variant="body2" sx={{ color: 'rgba(226, 232, 240, 0.72)', mt: 1 }}>{categoryMeta[category].summary}</Typography>
+                  <Typography variant="overline" sx={{ color: 'rgba(226,232,240,0.7)' }}>{categoryMeta[category].label}</Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1, mt: 0.5 }}>{sceneCounts[category]}</Typography>
+                  <Typography variant="body2" sx={{ color: 'rgba(226,232,240,0.72)', mt: 1 }}>{categoryMeta[category].summary}</Typography>
                 </Paper>
               </Grid>
             ))}
@@ -350,19 +298,14 @@ export function DemoEffectsPage() {
       <Grid container spacing={3} sx={{ width: '100%', minWidth: 0, alignItems: 'stretch' }}>
         <Grid item xs={12} lg={4} sx={{ minWidth: 0 }}>
           <Stack spacing={2} sx={{ position: { lg: 'sticky' }, top: { lg: 24 } }}>
-            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, minWidth: 0 }}>
-              <Typography variant="overline" sx={{ color: 'text.secondary' }}>Scrollytelling spine</Typography>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>How a scene keeps attention</Typography>
+            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
+              <Typography variant="overline" sx={{ color: 'text.secondary' }}>Why this feels better</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>The page has a clear job now</Typography>
               <Stack spacing={1.5}>
-                {storyBeats.map((beat) => (
-                  <Paper key={beat.step} variant="outlined" sx={{ p: 1.5, borderRadius: 2, bgcolor: 'background.default' }}>
-                    <Stack direction="row" spacing={1.5} alignItems="flex-start">
-                      <Chip label={beat.step} size="small" sx={{ mt: 0.2, fontWeight: 800 }} />
-                      <Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{beat.title}</Typography>
-                        <Typography variant="body2" color="text.secondary">{beat.body}</Typography>
-                      </Box>
-                    </Stack>
+                {principles.map((principle) => (
+                  <Paper key={principle.title} variant="outlined" sx={{ p: 1.5, borderRadius: 2, bgcolor: 'background.default' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{principle.title}</Typography>
+                    <Typography variant="body2" color="text.secondary">{principle.body}</Typography>
                   </Paper>
                 ))}
               </Stack>
@@ -373,36 +316,25 @@ export function DemoEffectsPage() {
               sx={{
                 p: 2.5,
                 borderRadius: 3,
-                minWidth: 0,
                 color: 'common.white',
-                background: `linear-gradient(145deg, ${activeCategoryMeta.accent}22, rgba(15, 23, 42, 0.95))`,
-                borderColor: `${activeCategoryMeta.accent}55`,
+                background: `linear-gradient(145deg, ${activeMeta.accent}22, rgba(15, 23, 42, 0.95))`,
+                borderColor: `${activeMeta.accent}55`,
               }}
             >
               <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.25 }}>
-                <Typography variant="h6" component="div" sx={{ fontWeight: 850, flexGrow: 1 }}>{activeEffect.name}</Typography>
-                <Chip label={activeEffect.category} size="small" sx={{ bgcolor: 'rgba(255,255,255,0.12)', color: 'white' }} />
+                <Typography variant="h6" sx={{ fontWeight: 850, flexGrow: 1 }}>{activeScene.name}</Typography>
+                <Chip label={activeScene.category} size="small" sx={{ bgcolor: 'rgba(255,255,255,0.12)', color: 'white' }} />
               </Stack>
-              <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mb: 1.5 }}>{activeEffect.story}</Typography>
+              <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mb: 1.5 }}>{activeScene.description}</Typography>
               <Stack spacing={1}>
                 <Box>
-                  <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Hook</Typography>
-                  <Typography variant="body2" sx={{ color: 'white' }}>{activeEffect.hook}</Typography>
+                  <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Eyebrow</Typography>
+                  <Typography variant="body2" sx={{ color: 'white' }}>{activeScene.eyebrow}</Typography>
                 </Box>
                 <Box>
-                  <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Payoff</Typography>
-                  <Typography variant="body2" sx={{ color: 'white' }}>{activeEffect.payoff}</Typography>
+                  <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Summary</Typography>
+                  <Typography variant="body2" sx={{ color: 'white' }}>{activeScene.summary}</Typography>
                 </Box>
-              </Stack>
-
-              <Stack spacing={1} sx={{ mt: 2 }}>
-                <Typography variant="caption" sx={{ textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.68)' }}>Chapter notes</Typography>
-                {sceneBeatsByCategory[activeEffect.category].map((beat) => (
-                  <Paper key={beat.id} variant="outlined" sx={{ p: 1.25, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.12)' }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'white', mb: 0.3 }}>{beat.label}</Typography>
-                    <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.78)' }}>{beat.summary}</Typography>
-                  </Paper>
-                ))}
               </Stack>
             </Paper>
           </Stack>
@@ -425,29 +357,29 @@ export function DemoEffectsPage() {
               aria-live="polite"
             >
               <Box sx={{ minWidth: 0 }}>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5, minWidth: 0, flexWrap: 'wrap' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 850 }}>{activeEffect.name}</Typography>
-                  <Chip label={activeEffect.category} size="small" />
-                  <Chip label={`Scene ${selectedIndex + 1} of ${effects.length}`} size="small" variant="outlined" />
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5, flexWrap: 'wrap' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 850 }}>{activeScene.name}</Typography>
+                  <Chip label={activeScene.category} size="small" />
+                  <Chip label={`${activeIndex + 1} / ${scenes.length}`} size="small" variant="outlined" />
                 </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', maxWidth: 760 }}>
-                  {activeEffect.description}
+                  {activeScene.description}
                 </Typography>
               </Box>
-              {activeEffect.sourceUrl ? (
-                <Button href={activeEffect.sourceUrl} target="_blank" rel="noopener noreferrer" endIcon={<LaunchIcon />} size="small" sx={{ flexShrink: 0 }}>
-                  Inspired by {activeEffect.sourceName}
+              {activeScene.sourceUrl ? (
+                <Button href={activeScene.sourceUrl} target="_blank" rel="noopener noreferrer" endIcon={<LaunchIcon />} size="small" sx={{ flexShrink: 0 }}>
+                  Inspired by {activeScene.sourceName}
                 </Button>
               ) : (
-                <Chip label={activeEffect.sourceName} size="small" variant="outlined" />
+                <Chip label={activeScene.sourceName} size="small" variant="outlined" />
               )}
             </Paper>
 
-            <Fade in key={selectedEffect} timeout={450}>
+            <Fade in key={selectedScene} timeout={450}>
               <Paper
                 data-testid="effect-preview"
                 sx={{
-                  height: { xs: 430, sm: 520, lg: 620 },
+                  height: { xs: 430, sm: 520, lg: 640 },
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -458,7 +390,7 @@ export function DemoEffectsPage() {
                   boxShadow: (theme) => theme.shadows[6],
                 }}
               >
-                <ActiveEffect />
+                <ActiveScene />
               </Paper>
             </Fade>
           </Stack>
@@ -468,24 +400,23 @@ export function DemoEffectsPage() {
       <Box id="scene-rail" sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={1.5}>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 850 }}>Scene gallery</Typography>
-            <Typography variant="body2" color="text.secondary">A bento-like rail where each card gives the scene a clearer role.</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 850 }}>Choose a chapter</Typography>
+            <Typography variant="body2" color="text.secondary">Four scenes only. Each one has a reason to stay.</Typography>
           </Box>
-          <Chip label={`${effects.length} scenes`} color="primary" variant="outlined" />
+          <Chip label={`${scenes.length} scenes`} color="primary" variant="outlined" />
         </Stack>
 
         <Grid container spacing={2} sx={{ width: '100%', minWidth: 0 }}>
-          {effects.map((effect, index) => {
-            const selected = selectedEffect === effect.id;
-            const meta = categoryMeta[effect.category];
+          {scenes.map((scene, index) => {
+            const selected = selectedScene === scene.id;
             return (
-              <Grid key={effect.id} item xs={12} sm={6} xl={4} sx={{ minWidth: 0 }}>
+              <Grid key={scene.id} item xs={12} sm={6} sx={{ minWidth: 0 }}>
                 <Paper
                   component="button"
                   type="button"
-                  data-testid={`effect-option-${effect.id}`}
+                  data-testid={`effect-option-${scene.id}`}
                   aria-current={selected ? 'true' : undefined}
-                  onClick={() => setSelectedEffect(effect.id)}
+                  onClick={() => setSelectedScene(scene.id)}
                   variant="outlined"
                   sx={{
                     width: '100%',
@@ -496,43 +427,43 @@ export function DemoEffectsPage() {
                     cursor: 'pointer',
                     color: 'inherit',
                     transition: 'transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease',
-                    borderColor: selected ? `${meta.accent}99` : 'divider',
-                    boxShadow: selected ? `0 18px 48px ${meta.accent}26` : 'none',
-                    background: selected ? `linear-gradient(180deg, ${meta.accent}12, rgba(255,255,255,0.98))` : undefined,
+                    borderColor: selected ? `${scene.accent}99` : 'divider',
+                    boxShadow: selected ? `0 18px 48px ${scene.accent}26` : 'none',
+                    background: selected ? `linear-gradient(180deg, ${scene.accent}12, rgba(255,255,255,0.98))` : undefined,
                     bgcolor: selected ? undefined : 'background.paper',
                     '&:hover': {
                       transform: 'translateY(-2px)',
-                      borderColor: `${meta.accent}77`,
-                      boxShadow: `0 18px 48px ${meta.accent}18`,
+                      borderColor: `${scene.accent}77`,
+                      boxShadow: `0 18px 48px ${scene.accent}18`,
                     },
                   }}
                 >
                   <Box sx={{ p: 2.25, display: 'grid', gap: 1.4, minHeight: 210 }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1.5}>
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-                        <Box sx={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 2, bgcolor: `${meta.accent}18`, flexShrink: 0 }}>
-                          {effect.icon}
+                        <Box sx={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 2, bgcolor: `${scene.accent}18`, flexShrink: 0 }}>
+                          {scene.icon}
                         </Box>
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="subtitle1" component="div" sx={{ fontWeight: 850, lineHeight: 1.2 }}>{effect.name}</Typography>
-                          <Typography variant="caption" color="text.secondary">Scene {index + 1}</Typography>
+                          <Typography variant="subtitle1" component="div" sx={{ fontWeight: 850, lineHeight: 1.2 }}>{scene.name}</Typography>
+                          <Typography variant="caption" color="text.secondary">Chapter {index + 1}</Typography>
                         </Box>
                       </Stack>
-                      <Chip label={effect.category} size="small" sx={{ flexShrink: 0 }} />
+                      <Chip label={scene.category} size="small" sx={{ flexShrink: 0 }} />
                     </Stack>
 
                     <Typography variant="body2" color="text.secondary" sx={{ minHeight: 48, overflowWrap: 'anywhere' }}>
-                      {meta.summary}
+                      {scene.summary}
                     </Typography>
 
                     <Typography variant="body2" sx={{ fontWeight: 700, color: selected ? 'text.primary' : 'text.secondary', overflowWrap: 'anywhere' }}>
-                      {effect.story}
+                      {scene.eyebrow}
                     </Typography>
 
                     <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ mt: 'auto' }}>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>{effect.sourceName}</Typography>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: selected ? `${meta.accent}` : 'text.secondary' }}>
-                        {selected ? 'Selected' : 'Open scene'}
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>{scene.sourceName}</Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: selected ? scene.accent : 'text.secondary' }}>
+                        {selected ? 'Selected' : 'Open chapter'}
                       </Typography>
                     </Stack>
                   </Box>
@@ -545,3 +476,4 @@ export function DemoEffectsPage() {
     </Box>
   );
 }
+

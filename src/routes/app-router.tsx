@@ -5,7 +5,6 @@ import { Layout } from '@/components/Layout';
 import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 
-const DemoEffectsPage = lazy(() => import('@/pages/DemoEffectsPage').then(({ DemoEffectsPage }) => ({ default: DemoEffectsPage })));
 const AdminPage = lazy(() => import('@/pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })));
 const AutomationApprovalsPage = lazy(() => import('@/pages/AutomationPlaygroundPage').then(({ AutomationApprovalsPage }) => ({ default: AutomationApprovalsPage })));
 const AutomationApprovalDetailPage = lazy(() => import('@/pages/AutomationPlaygroundPage').then(({ AutomationApprovalDetailPage }) => ({ default: AutomationApprovalDetailPage })));
@@ -75,7 +74,6 @@ const businessChildren = [
 const publicChildren = [
   { index: true, element: <Backlog2RedminePage /> },
   { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
-  { path: 'demo-effects', element: <DemoEffectsPage /> },
   { path: 'admin', element: <AdminPage /> },
   { path: 'public-files', element: <AutomationPublicFilesPage /> },
   { path: 'help', element: <AutomationHelpPage /> },
@@ -112,3 +110,5 @@ export const appRouter = createBrowserRouter([
     children: publicChildren,
   },
 ]);
+
+

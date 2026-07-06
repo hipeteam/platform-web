@@ -41,9 +41,6 @@ test('existing public pages remain public', async ({ page }) => {
 
   await page.goto('/backlog2redmine');
   await expect(page).not.toHaveURL(/\/login/);
-
-  await page.goto('/demo-effects');
-  await expect(page.getByText('Demo Effects')).toBeVisible();
   await expect(page).not.toHaveURL(/\/login/);
 
   await page.goto('/public-files');
@@ -237,3 +234,5 @@ test('organization project approval flow', async ({ page }) => {
   await expect(page.getByTestId('audit-logs-table')).toContainText('File uploaded');
   await expect(page.getByTestId('audit-logs-table')).toContainText('File published');
 });
+
+

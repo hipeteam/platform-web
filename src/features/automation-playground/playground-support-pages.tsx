@@ -71,7 +71,7 @@ export function AutomationHelpPage() {
   return (
     <PlaygroundPageCard title="Help" testId="help-page">
       <Typography>Use the public pages for selector experiments. Use demo login only for protected business workflow pages under /app.</Typography>
-      <Alert severity="info">Public pages include Backlog2Redmine, Demo Effects, forms, modal, icon buttons, public files, and this help page.</Alert>
+      <Alert severity="info">Public pages include Backlog2Redmine, forms, modal, icon buttons, public files, and this help page.</Alert>
     </PlaygroundPageCard>
   );
 }
@@ -237,4 +237,6 @@ export function AutomationTestReportGuidePage() {
     </PlaygroundPageCard>
   );
 }
+
+
 

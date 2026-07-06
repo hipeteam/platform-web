@@ -2,7 +2,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { Box, ListItemIcon, Tooltip, useTheme, IconButton } from '@mui/material';
 import {
   RocketLaunch as RocketIcon,
-  AutoAwesome as AutoAwesomeIcon,
   SettingsOutlined as SettingsIcon,
   ScienceOutlined as ScienceIcon,
   DarkModeOutlined as DarkModeIcon,
@@ -17,7 +16,6 @@ interface LayoutProps {
 
 const menuItems = [
   { path: '/', label: 'Backlog2Redmine', icon: <RocketIcon /> },
-  { path: '/demo-effects', label: 'Demo Effects', icon: <AutoAwesomeIcon /> },
   { path: '/admin', label: 'Admin Panel', icon: <SettingsIcon /> },
   { path: '/app', label: 'QA Lab', icon: <ScienceIcon /> },
 ];
@@ -187,3 +185,5 @@ export function Layout({ children }: LayoutProps) {
     </Box>
   );
 }
+
+

@@ -230,7 +230,7 @@ const storyBeats = [
   },
 ];
 
-const categoryOrder: EffectCategory[] = ['Love Code', 'Trending', 'Canvas'];
+const categoryOrder: EffectCategory[] = ['Trending', 'Love Code', 'Canvas'];
 
 const sceneBeatsByCategory: Record<EffectCategory, SceneBeat[]> = {
   'Love Code': [
@@ -296,7 +296,7 @@ export function DemoEffectsPage() {
                 Demo Effects
               </Typography>
               <Chip
-                label="Story-first motion playground"
+                label="Trending showcase"
                 sx={{ mb: 1.5, color: 'white', bgcolor: 'rgba(99, 102, 241, 0.22)', borderColor: 'rgba(99, 102, 241, 0.5)' }}
                 variant="outlined"
               />
@@ -311,10 +311,10 @@ export function DemoEffectsPage() {
                   maxWidth: 780,
                 }}
               >
-                Scenes that feel like a love letter, not a component gallery.
+                Trending motion, playful confession scenes, and visual payoff in one place.
               </Typography>
               <Typography variant="body1" sx={{ color: 'rgba(226, 232, 240, 0.82)', maxWidth: 720, fontSize: { xs: '0.98rem', md: '1.05rem' }, lineHeight: 1.7 }}>
-                We keep the developer metaphors, but give them a real narrative arc: a hook, an interaction, and a payoff people want to screenshot.
+                We start with modern motion first, then layer in developer metaphors so the page feels more like a showcase than a catalog.
               </Typography>
             </Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: { xs: '100%', sm: 'auto' } }}>
@@ -332,7 +332,7 @@ export function DemoEffectsPage() {
               <Paper variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 3, bgcolor: 'rgba(15, 23, 42, 0.55)', borderColor: 'rgba(255,255,255,0.1)' }}>
                 <Typography variant="overline" sx={{ color: 'rgba(226, 232, 240, 0.7)' }}>Total scenes</Typography>
                 <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1, mt: 0.5 }}>{effects.length}</Typography>
-                <Typography variant="body2" sx={{ color: 'rgba(226, 232, 240, 0.72)', mt: 1 }}>12 effects across love-code, atmosphere and payoff pieces.</Typography>
+                <Typography variant="body2" sx={{ color: 'rgba(226, 232, 240, 0.72)', mt: 1 }}>12 effects across trending motion, story scenes and payoff pieces.</Typography>
               </Paper>
             </Grid>
             {categoryOrder.map((category) => (

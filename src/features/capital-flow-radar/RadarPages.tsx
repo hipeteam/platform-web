@@ -219,7 +219,7 @@ function FlowTable({
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Flow</TableCell>
+            <TableCell>Purpose of funds</TableCell>
             <TableCell>Geography</TableCell>
             <TableCell>Type</TableCell>
             <TableCell align="right">Value</TableCell>
@@ -230,9 +230,9 @@ function FlowTable({
           {rows.map((r) => (
             <TableRow key={r.id}>
               <TableCell>
-                <Typography fontWeight={600}>{r.label}</Typography>
+                <Typography fontWeight={600}>{r.purpose ?? r.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {r.sector}
+                  {r.label} · {r.sector}
                 </Typography>
               </TableCell>
               <TableCell>{r.geography}</TableCell>

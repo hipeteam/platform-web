@@ -220,6 +220,7 @@ function FlowTable({
         <TableHead>
           <TableRow>
             <TableCell>Purpose of funds</TableCell>
+            <TableCell>Direction</TableCell>
             <TableCell>Geography</TableCell>
             <TableCell>Type</TableCell>
             <TableCell align="right">Value</TableCell>
@@ -235,7 +236,7 @@ function FlowTable({
                   {r.label} · {r.sector}
                 </Typography>
               </TableCell>
-              <TableCell>{r.geography}</TableCell>
+              <TableCell>{r.direction ?? "NOT CLASSIFIED"}<br /><Typography variant="caption" color="text.secondary">{r.trend ?? "Trend unavailable"}</Typography></TableCell>
               <TableCell>{r.flowType}</TableCell>
               <TableCell align="right">
                 {r.value} {r.unit}

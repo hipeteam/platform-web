@@ -9,8 +9,8 @@ export const radarData: RadarData = {
     { id: 'signal', title: 'Technology signal', value: null, unit: 'signal index', comparison: 'Insufficient comparable observations', direction: 'UNKNOWN', evidenceState: 'HYPOTHESIS', evidenceQuality: 'LIMITED', claimId: 'claim-tech-signal' },
   ],
   flows: [
-    { id: 'f1', label: 'Semiconductors', geography: 'Global', sector: 'Technology', purpose: 'Semiconductor manufacturing capacity', flowType: 'FDI', value: 42.1, unit: 'USD bn', change: 12.4, evidenceState: 'DERIVED', evidenceQuality: 'MODERATE', claimId: 'claim-global-flow' },
-    { id: 'f2', label: 'Renewable energy', geography: 'Vietnam', sector: 'Energy', purpose: 'Renewable energy investment', flowType: 'FDI', value: 8.6, unit: 'USD bn', change: 7.2, evidenceState: 'OBSERVED', evidenceQuality: 'STRONG', claimId: 'claim-vietnam-fdi' },
+    { id: 'f1', label: 'Semiconductors', geography: 'Global', sector: 'Technology', purpose: 'Semiconductor manufacturing capacity', direction: 'INFLOW', trend: 'UP', flowType: 'FDI', value: 42.1, unit: 'USD bn', change: 12.4, evidenceState: 'DERIVED', evidenceQuality: 'MODERATE', claimId: 'claim-global-flow' },
+    { id: 'f2', label: 'Renewable energy', geography: 'Vietnam', sector: 'Energy', purpose: 'Renewable energy investment', direction: 'INFLOW', trend: 'UP', flowType: 'FDI', value: 8.6, unit: 'USD bn', change: 7.2, evidenceState: 'OBSERVED', evidenceQuality: 'STRONG', claimId: 'claim-vietnam-fdi' },
     { id: 'f3', label: 'Electronics exports', geography: 'Vietnam', sector: 'Manufacturing', purpose: 'Electronics export activity', flowType: 'Trade', value: 31.4, unit: 'USD bn', change: -2.1, evidenceState: 'OBSERVED', evidenceQuality: 'STRONG', claimId: 'claim-vietnam-flow' },
     { id: 'f4', label: 'Cloud infrastructure', geography: 'Global', sector: 'Technology', purpose: 'Cloud infrastructure capacity', flowType: 'Capex', value: 18.2, unit: 'USD bn', change: 15.8, evidenceState: 'INFERRED', evidenceQuality: 'LIMITED', claimId: 'claim-tech-signal' },
   ],

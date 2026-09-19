@@ -20,5 +20,9 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'mobile-320',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 800 }, isMobile: true },
+    },
   ],
 });

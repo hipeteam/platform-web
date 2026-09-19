@@ -1,13 +1,14 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Box, ListItemIcon, Tooltip, useTheme, IconButton } from '@mui/material';
+import { Box, ListItemIcon, Tooltip, useTheme, IconButton, Typography } from '@mui/material';
 import {
   RocketLaunch as RocketIcon,
-  SettingsOutlined as SettingsIcon,
-  ScienceOutlined as ScienceIcon,
   DarkModeOutlined as DarkModeIcon,
   LightModeOutlined as LightModeIcon,
+  DashboardOutlined as DashboardIcon,
+  AccountTreeOutlined as FlowIcon,
+  PublicOutlined as VietnamIcon,
+  SearchOutlined as ResearchIcon,
 } from '@mui/icons-material';
-import B2RIcon from '../assets/icon.png';
 import { useThemeMode } from '@/lib/theme-context';
 
 interface LayoutProps {
@@ -15,9 +16,11 @@ interface LayoutProps {
 }
 
 const menuItems = [
-  { path: '/', label: 'Backlog2Redmine', icon: <RocketIcon /> },
-  { path: '/admin', label: 'Admin Panel', icon: <SettingsIcon /> },
-  { path: '/app', label: 'QA Lab', icon: <ScienceIcon /> },
+  { path: '/overview', label: 'Overview', icon: <DashboardIcon /> },
+  { path: '/flows', label: 'Capital Flow', icon: <FlowIcon /> },
+  { path: '/countries/vietnam', label: 'Vietnam', icon: <VietnamIcon /> },
+  { path: '/research', label: 'AI Research', icon: <ResearchIcon /> },
+  { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <RocketIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {
@@ -57,9 +60,10 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         {/* Logo */}
-        <Box
+          <Box
           component={Link}
           to="/"
+          aria-label="Backlog2Redmine home"
           sx={{
             position: 'relative',
             width: { xs: 38, sm: 44 },
@@ -79,7 +83,7 @@ export function Layout({ children }: LayoutProps) {
             },
           }}
         >
-          <img src={B2RIcon} alt="B2R" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <Typography color="primary" fontWeight={800}>CFR</Typography>
         </Box>
 
         {/* Nav Items */}
@@ -100,6 +104,7 @@ export function Layout({ children }: LayoutProps) {
                 <Box
                   component={Link}
                   to={item.path}
+                  aria-label={item.label}
                   sx={{
                     position: 'relative',
                     width: '100%',
@@ -138,6 +143,7 @@ export function Layout({ children }: LayoutProps) {
           <Tooltip title={mode === 'light' ? 'Dark Mode' : 'Light Mode'} placement="right" arrow>
             <IconButton
               onClick={toggleTheme}
+              aria-label={mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               sx={{
                 width: { xs: 38, sm: 44 },
                 height: { xs: 38, sm: 44 },

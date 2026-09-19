@@ -16,11 +16,11 @@ interface LayoutProps {
 }
 
 const menuItems = [
+  { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <RocketIcon /> },
   { path: '/overview', label: 'Overview', icon: <DashboardIcon /> },
   { path: '/flows', label: 'Capital Flow', icon: <FlowIcon /> },
   { path: '/countries/vietnam', label: 'Vietnam', icon: <VietnamIcon /> },
   { path: '/research', label: 'AI Research', icon: <ResearchIcon /> },
-  { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <RocketIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {

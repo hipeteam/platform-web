@@ -7,11 +7,11 @@ export default defineConfig({
   reporter: [['html', { open: 'never' }], ['list']],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1',
-    url: 'http://127.0.0.1:3000',
+    url: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000',
     reuseExistingServer: true,
   },
   use: {
-    baseURL: 'http://127.0.0.1:3000',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

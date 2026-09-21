@@ -3,7 +3,8 @@ import { Outlet, createBrowserRouter } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
-import { EvidencePage, FlowsPage, GraphPage, OverviewPage, ResearchPage, ThemePage, VietnamPage } from '@/features/capital-flow-radar/RadarPages';
+import { ExtensionHubPage } from '@/pages/ExtensionHubPage';
+import { AiHubAccountsPage, AiHubActivityPage, AiHubDashboardPage, AiHubGatewayKeysPage, AiHubLoginPage, AiHubProvidersPage, AiHubRoutingPage, AiHubUsagePage, ProtectedAiHubRoute } from '@/features/ai-hub';
 
 export const appRouter = createBrowserRouter([
   {
@@ -11,7 +12,22 @@ export const appRouter = createBrowserRouter([
     element: <Layout><Outlet /></Layout>,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <Backlog2RedminePage /> }, { path: 'overview', element: <OverviewPage /> }, { path: 'flows', element: <FlowsPage /> }, { path: 'themes/:slug', element: <ThemePage /> }, { path: 'countries/vietnam', element: <VietnamPage /> }, { path: 'graph', element: <GraphPage /> }, { path: 'evidence/:claimId', element: <EvidencePage /> }, { path: 'research', element: <ResearchPage /> }, { path: 'backlog2redmine', element: <Backlog2RedminePage /> }, { path: '*', element: <NotFoundPage /> },
+      { index: true, element: <ExtensionHubPage /> },
+      { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
+      { path: 'admin/login', element: <AiHubLoginPage /> },
+      {
+        element: <ProtectedAiHubRoute />,
+        children: [
+          { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },
+          { path: 'admin/ai-hub/providers', element: <AiHubProvidersPage /> },
+          { path: 'admin/ai-hub/accounts', element: <AiHubAccountsPage /> },
+          { path: 'admin/ai-hub/usage', element: <AiHubUsagePage /> },
+          { path: 'admin/ai-hub/routing', element: <AiHubRoutingPage /> },
+          { path: 'admin/ai-hub/activity', element: <AiHubActivityPage /> },
+          { path: 'admin/ai-hub/gateway-keys', element: <AiHubGatewayKeysPage /> },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);

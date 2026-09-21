@@ -1,3 +1,0 @@
-Test Case ID,Type,Feature,Scenario,Preconditions,Test Data,Steps,Expected Result,Expected URL / Navigation,Priority,Notes,Automation Hints
-LOGIN-001,Positive,Login,Login success,Open /automation-playground/login,"email=user@example.com; password=Password123","Enter Email; Enter Password; Click Login",Automation Playground Dashboard is visible,/automation-playground/dashboard,High,Stable credential for demo,data-testid=email-input; data-testid=password-input; data-testid=login-button
-LOGIN-002,Negative,Login,Login validation error,Open /automation-playground/login,"email=wrong@example.com; password=bad","Enter Email; Enter Password; Click Login",Invalid email or password is visible,No navigation,High,Use login-error for assertion,data-testid=login-error

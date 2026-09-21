@@ -8,6 +8,8 @@ import { queryClient } from '@/lib/query-client';
 import { ThemeProviderWrapper, useThemeMode } from '@/lib/theme-context';
 import { appRouter } from '@/routes/app-router';
 import { getTheme } from '@/theme';
+import { AiHubAuthProvider } from '@/features/ai-hub/auth-context';
+import { AiHubWorkspaceProvider } from '@/features/ai-hub/workspace-context';
 
 function AppContent() {
   const { mode } = useThemeMode();
@@ -28,9 +30,13 @@ function AppContent() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProviderWrapper>
-        <AppContent />
-      </ThemeProviderWrapper>
+      <AiHubAuthProvider>
+        <AiHubWorkspaceProvider>
+          <ThemeProviderWrapper>
+            <AppContent />
+          </ThemeProviderWrapper>
+        </AiHubWorkspaceProvider>
+      </AiHubAuthProvider>
     </QueryClientProvider>
   );
 }

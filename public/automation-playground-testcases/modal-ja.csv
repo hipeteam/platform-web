@@ -1,5 +1,0 @@
-No.,正常/異常,シナリオ１,シナリオ２,シナリオ３,前提条件,ケース（手順）,機能,手順,期待結果（表示）,期待結果（遷移先）,Automation notes / Playwright生成メモ
-MODAL-001,正常,モーダル,表示,招待,/automation-playground/modal を開く,,Modal,Open Invitation Modal をクリック,Invite User ダイアログが表示される,/automation-playground/modal,data-testid=open-invitation-modal-button; role=dialog
-MODAL-002,正常,モーダル,閉じる,キャンセル,招待モーダルを開く,,Modal,Cancel をクリック,ダイアログが非表示になる,/automation-playground/modal,data-testid=cancel-invitation-button
-MODAL-003,異常,モーダル,バリデーション,emailなし,招待モーダルを開く,email empty,Modal,Send Invitation をクリック,Email is required が表示される,/automation-playground/modal,data-testid=invitation-validation
-MODAL-004,正常,モーダル,送信,emailあり,招待モーダルを開く,email=qa@example.com,Modal,Email入力; Send Invitation クリック,Invitation sent successfully が表示される,/automation-playground/modal,data-testid=invitation-email-input; data-testid=invitation-message

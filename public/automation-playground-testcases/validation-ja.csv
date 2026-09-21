@@ -1,5 +1,0 @@
-No.,正常/異常,シナリオ１,シナリオ２,シナリオ３,前提条件,ケース（手順）,機能,手順,期待結果（表示）,期待結果（遷移先）,Automation notes / Playwright生成メモ
-FORM-001,異常,フォーム,バリデーション,Project Nameなし,/automation-playground/forms を開く,Project Name empty,Forms,Submit をクリック,Project Name is required が表示される,/automation-playground/forms,data-testid=submit-form-button; data-testid=form-message
-FORM-002,正常,フォーム,送信,有効入力,/automation-playground/forms を開く,Project Name=AI Kit Demo,Forms,Project Name入力; Submit クリック,Form submitted successfully が表示される,/automation-playground/forms,data-testid=project-name-input; data-testid=form-message
-ICON-001,正常,アイコン,aria-label,高信頼,/automation-playground/icon-buttons を開く,,Icon Buttons,Refresh report ボタンをクリック,高信頼で選択できる,/automation-playground/icon-buttons,aria-label=Refresh report
-ICON-002,異常,アイコン,曖昧,レビュー必須,/automation-playground/icon-buttons を開く,,Icon Buttons,ラベルなしアイコンをクリック,人間レビューが必要,/automation-playground/icon-buttons,low-confidence selector expected

@@ -1,5 +1,0 @@
-No.,正常/異常,シナリオ１,シナリオ２,シナリオ３,前提条件,ケース（手順）,機能,手順,期待結果（表示）,期待結果（遷移先）,Automation notes / Playwright生成メモ
-USERS-001,正常,ユーザー,一覧表示,テーブル,/automation-playground/users を開く,,Users,テーブルを確認,Alice Tanaka Bob Sato Charlie Suzuki が表示される,/automation-playground/users,data-testid=users-table
-USERS-002,正常,ユーザー,検索,Alice検索,/automation-playground/users を開く,search=Alice,Users,Search users に Alice を入力,Alice Tanaka 行が表示される,/automation-playground/users,data-testid=user-search-input
-USERS-003,正常,ユーザー,行アクション,編集,/automation-playground/users を開く,row=Alice Tanaka,Users,Alice 行の編集アイコンをクリック,正しい行のアクションが選択される,/automation-playground/users,data-testid=edit-user-u001
-USERS-004,異常,ユーザー,曖昧アイコン,レビュー必須,/automation-playground/users を開く,row=Alice Tanaka,Users,ラベルなしアイコンをクリック,人間レビューが必要,/automation-playground/users,low-confidence selector expected

@@ -11,7 +11,20 @@ const api = axios.create({
   headers: {
     Accept: 'application/json',
   },
+  withCredentials: true,
 })
+
+export { api }
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('ai-hub:unauthorized'))
+    }
+    return Promise.reject(error)
+  },
+)
 
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) return fallback

@@ -1,3 +1,0 @@
-No.,正常/異常,シナリオ１,シナリオ２,シナリオ３,前提条件,ケース（手順）,機能,手順,期待結果（表示）,期待結果（遷移先）,Automation notes / Playwright生成メモ
-LOGIN-001,正常,ログイン,成功,有効な認証情報,/automation-playground/login を開く,email=user@example.com; password=Password123,Login,Email入力; Password入力; Loginクリック,Automation Playground Dashboard が表示される,/automation-playground/dashboard,data-testid=email-input; data-testid=password-input; data-testid=login-button
-LOGIN-002,異常,ログイン,失敗,無効な認証情報,/automation-playground/login を開く,email=wrong@example.com; password=bad,Login,Email入力; Password入力; Loginクリック,Invalid email or password が表示される,遷移なし,data-testid=login-error

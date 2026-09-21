@@ -1,13 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Box, ListItemIcon, Tooltip, useTheme, IconButton, Typography } from '@mui/material';
 import {
-  RocketLaunch as RocketIcon,
   DarkModeOutlined as DarkModeIcon,
   LightModeOutlined as LightModeIcon,
-  DashboardOutlined as DashboardIcon,
-  AccountTreeOutlined as FlowIcon,
-  PublicOutlined as VietnamIcon,
-  SearchOutlined as ResearchIcon,
+  ExtensionOutlined as ExtensionIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 
@@ -16,17 +12,14 @@ interface LayoutProps {
 }
 
 const menuItems = [
-  { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <RocketIcon /> },
-  { path: '/overview', label: 'Overview', icon: <DashboardIcon /> },
-  { path: '/flows', label: 'Capital Flow', icon: <FlowIcon /> },
-  { path: '/countries/vietnam', label: 'Vietnam', icon: <VietnamIcon /> },
-  { path: '/research', label: 'AI Research', icon: <ResearchIcon /> },
+  { path: '/', label: 'Extension Hub', icon: <ExtensionIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const theme = useTheme();
   const { mode, toggleTheme } = useThemeMode();
+  const visibleMenuItems = menuItems;
 
   const isActive = (path: string) => (path === '/' ? location.pathname === path : location.pathname.startsWith(path));
 
@@ -63,7 +56,7 @@ export function Layout({ children }: LayoutProps) {
           <Box
           component={Link}
           to="/"
-          aria-label="Backlog2Redmine home"
+          aria-label="Platform hub home"
           sx={{
             position: 'relative',
             width: { xs: 38, sm: 44 },
@@ -97,7 +90,7 @@ export function Layout({ children }: LayoutProps) {
             px: { xs: 1, sm: 1.5 },
           }}
         >
-          {menuItems.map((item) => {
+          {visibleMenuItems.map((item) => {
             const active = isActive(item.path);
             return (
               <Tooltip key={item.path} title={item.label} placement="right" arrow>

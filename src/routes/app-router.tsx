@@ -4,6 +4,7 @@ import { Layout } from '@/components/Layout';
 import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 import { ExtensionHubPage } from '@/pages/ExtensionHubPage';
+import { TableSchemaPage } from '@/pages/TableSchemaPage';
 import { AiHubAccountsPage, AiHubActivityPage, AiHubDashboardPage, AiHubGatewayKeysPage, AiHubLoginPage, AiHubProvidersPage, AiHubRoutingPage, AiHubUsagePage, ProtectedAiHubRoute } from '@/features/ai-hub';
 
 export const appRouter = createBrowserRouter([
@@ -13,6 +14,7 @@ export const appRouter = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <ExtensionHubPage /> },
+      { path: 'table-schema', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {

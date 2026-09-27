@@ -30,7 +30,7 @@ export function getDisplayChangelogGroups(version: VersionItem): Record<string, 
 
   if (!hasLegacyHeadings && version.changelog_grouped) return version.changelog_grouped;
 
-  const groups: Record<string, ChangelogGroup> = {};
+  const groups: Record<string, ChangelogGroup> = Object.create(null);
   let currentCategory = 'Changed';
 
   for (const item of items) {

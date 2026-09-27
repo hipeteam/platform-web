@@ -1,3 +1,8 @@
+---
+name: api-client
+description: Maintain frontend API calls, backend contracts and API error presentation.
+---
+
 # API Client
 
 ## Name
@@ -28,3 +33,9 @@ Work on frontend API calls, data contracts, and backend integration.
 - Error handling does not hide important user-facing failures unintentionally.
 - Vite dev proxy still works for local `/api` calls.
 - Components do not use mock release data when an API-backed flow exists.
+
+## Review invariants
+
+- FastAPI `detail` can be a validation array or object. Return only nonempty strings to React error displays; otherwise use the caller fallback.
+- Latest-release fallback must prefer `is_latest`, not assume the first array item is authoritative.
+- Changelog categories are server data; group them with a Map or an object without a prototype.

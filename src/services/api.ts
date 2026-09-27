@@ -2,7 +2,7 @@ import axios from 'axios'
 import type { VersionCompareResult, VersionItem } from '../types/version'
 
 interface ApiErrorPayload {
-  detail?: string
+  detail?: unknown
 }
 
 const api = axios.create({
@@ -30,7 +30,8 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) return fallback
   if (error.code === 'ECONNABORTED') return 'The request timed out. Please try again.'
   if (!error.response) return 'Unable to reach the API. Check your connection and try again.'
-  return error.response.data?.detail || fallback
+  const detail = error.response.data?.detail
+  return typeof detail === 'string' && detail.trim() ? detail : fallback
 }
 
 export async function getVersions(): Promise<VersionItem[]> {
@@ -45,7 +46,7 @@ export async function fetchLatest(): Promise<VersionItem | null> {
   } catch (error) {
     if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error
     const versions = await getVersions()
-    return versions[0] ?? null
+    return versions.find((version) => version.is_latest) ?? versions[0] ?? null
   }
 }
 

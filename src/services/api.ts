@@ -34,25 +34,28 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return typeof detail === 'string' && detail.trim() ? detail : fallback
 }
 
-export async function getVersions(): Promise<VersionItem[]> {
-  const { data } = await api.get<VersionItem[]>('/versions')
+export async function getVersions(product?: string): Promise<VersionItem[]> {
+  const url = product ? `/versions?product=${encodeURIComponent(product)}` : '/versions'
+  const { data } = await api.get<VersionItem[]>(url)
   return data
 }
 
-export async function fetchLatest(): Promise<VersionItem | null> {
+export async function fetchLatest(product?: string): Promise<VersionItem | null> {
   try {
-    const { data } = await api.get<VersionItem>('/versions/latest')
+    const url = product ? `/versions/latest?product=${encodeURIComponent(product)}` : '/versions/latest'
+    const { data } = await api.get<VersionItem>(url)
     return data
   } catch (error) {
     if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error
-    const versions = await getVersions()
+    const versions = await getVersions(product)
     return versions.find((version) => version.is_latest) ?? versions[0] ?? null
   }
 }
 
-export async function compareVersion(currentVersion: string): Promise<VersionCompareResult> {
+export async function compareVersion(currentVersion: string, product?: string): Promise<VersionCompareResult> {
   const { data } = await api.post<VersionCompareResult>('/versions/compare', {
     current_version: currentVersion,
+    product_slug: product || 'backlog2redmine',
   })
   return data
 }

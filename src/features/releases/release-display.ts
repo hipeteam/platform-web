@@ -52,7 +52,7 @@ export function getDisplayChangelogGroups(version: VersionItem): Record<string, 
   return groups;
 }
 
-export function getDisplayDescription(version: VersionItem): string {
+export function getDisplayDescription(version: VersionItem, fallbackTitle?: string): string {
   const description = version.description?.trim() ?? '';
   const isGeneric = /^(added|fixed|changed|improved|refactored|removed|docs|security):?$/i.test(description)
     || /^Tổng hợp các thay đổi/i.test(description);
@@ -63,5 +63,6 @@ export function getDisplayDescription(version: VersionItem): string {
     .find((text) => text.trim() && !getHeadingCategory(text));
 
   return firstMeaningfulChange
-    ?? 'Cải thiện tính ổn định và trải nghiệm sử dụng Backlog2Redmine.';
+    ?? fallbackTitle
+    ?? 'Cải thiện tính ổn định và trải nghiệm sử dụng.';
 }

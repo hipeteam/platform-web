@@ -11,6 +11,7 @@ export type ChangelogGroup = {
 
 export type VersionItem = {
   id: number
+  product_slug?: string
   name: string
   version_number: string
   description?: string | null

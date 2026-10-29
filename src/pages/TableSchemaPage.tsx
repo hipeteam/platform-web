@@ -1,6 +1,58 @@
-import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, Chip, Container, Grid, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
-import { CheckCircleOutline, PrivacyTipOutlined } from '@mui/icons-material';
+import { useMemo, useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Collapse,
+  Container,
+  Divider,
+  Fade,
+  Grid,
+  InputAdornment,
+  LinearProgress,
+  Paper,
+  Skeleton,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+  useTheme,
+} from '@mui/material';
+import {
+  Add as AddIcon,
+  BugReport as FixedIcon,
+  CheckCircle as CheckCircleIcon,
+  CheckCircleOutline,
+  Construction as RefactorIcon,
+  Description as DescriptionIcon,
+  Download as DownloadIcon,
+  ExpandMore as ExpandMoreIcon,
+  History as HistoryIcon,
+  PrivacyTipOutlined,
+  RocketLaunch as RocketLaunchIcon,
+  Search as SearchIcon,
+  Sync as ChangedIcon,
+  Update as UpdateIcon,
+  Warning as WarningIcon,
+} from '@mui/icons-material';
+
+import { useThemeMode } from '@/lib/theme-context';
+import { compareVersion, getApiErrorMessage, getVersions } from '@/services/api';
+import type { VersionCompareResult, VersionItem } from '@/types/version';
+import {
+  getChangelogText,
+  getDisplayChangelogGroups,
+  getDisplayDescription,
+} from '@/features/releases/release-display';
 
 type Scenario = {
   id: string;
@@ -12,13 +64,85 @@ type Scenario = {
 };
 
 const scenarios: Scenario[] = [
-  { id: 'everyday', title: 'Everyday table', summary: 'HTML table · leading-zero IDs', expectation: 'Capture 3 columns and preserve SKU values such as 000184 as text.', headers: ['SKU', 'Item', 'Stock'], rows: [['000184', 'Desk lamp', '24'], ['000219', 'Notebook', '86'], ['000307', 'Pen set', '12']] },
-  { id: 'grouped', title: 'Grouped headers', summary: 'HTML table · rowspan and colspan', expectation: 'Capture a rectangular table with combined multi-row headers and no duplicate rowspan labels.', headers: ['Order ID', 'Shipping City', 'Shipping Date', 'Total'], rows: [['ORD-1042', 'Hanoi', '2026-09-20', '125.50'], ['ORD-1043', 'Da Nang', '2026-09-21', '88.00']] },
-  { id: 'aliases', title: 'Renamed source fields', summary: 'Aliases · output mapping', expectation: 'Map Product Code, Unit Cost, and Available to the saved output schema aliases.', headers: ['Product Code', 'Unit Cost', 'Available'], rows: [['000771', '15.00', '15'], ['000772', '28.50', '31']] },
-  { id: 'quality', title: 'Data quality and CSV safety', summary: 'Invalid values · duplicate key · formula', expectation: 'Flag invalid integer and duplicate SKU values; safely neutralize spreadsheet formulas on CSV export.', headers: ['SKU', 'Quantity', 'Note'], rows: [['000901', 'four', '=HYPERLINK("https://example.com")'], ['000901', '8', 'duplicate key']] },
-  { id: 'aria', title: 'Accessible grid', summary: 'ARIA · role=grid', expectation: 'Capture the accessible grid including 2 rows, 3 columns, and gridcell values.', headers: ['SKU', 'Item', 'Stock'], rows: [['000771', 'Travel mug', '15'], ['000772', 'Canvas tote', '31']] },
-  { id: 'limit', title: 'Capture size limit', summary: '5,001 rows · expect rejection', expectation: 'The capture should be rejected clearly; the last saved capture should remain unchanged.', headers: ['ID', 'Value'], rows: [] },
+  {
+    id: 'everyday',
+    title: 'Everyday table',
+    summary: 'HTML table · leading-zero IDs',
+    expectation: 'Capture 3 columns and preserve SKU values such as 000184 as text.',
+    headers: ['SKU', 'Item', 'Stock'],
+    rows: [
+      ['000184', 'Desk lamp', '24'],
+      ['000219', 'Notebook', '86'],
+      ['000307', 'Pen set', '12'],
+    ],
+  },
+  {
+    id: 'grouped',
+    title: 'Grouped headers',
+    summary: 'HTML table · rowspan and colspan',
+    expectation: 'Capture a rectangular table with combined multi-row headers and no duplicate rowspan labels.',
+    headers: ['Order ID', 'Shipping City', 'Shipping Date', 'Total'],
+    rows: [
+      ['ORD-1042', 'Hanoi', '2026-09-20', '125.50'],
+      ['ORD-1043', 'Da Nang', '2026-09-21', '88.00'],
+    ],
+  },
+  {
+    id: 'aliases',
+    title: 'Renamed source fields',
+    summary: 'Aliases · output mapping',
+    expectation: 'Map Product Code, Unit Cost, and Available to the saved output schema aliases.',
+    headers: ['Product Code', 'Unit Cost', 'Available'],
+    rows: [
+      ['000771', '15.00', '15'],
+      ['000772', '28.50', '31'],
+    ],
+  },
+  {
+    id: 'quality',
+    title: 'Data quality and CSV safety',
+    summary: 'Invalid values · duplicate key · formula',
+    expectation: 'Flag invalid integer and duplicate SKU values; safely neutralize spreadsheet formulas on CSV export.',
+    headers: ['SKU', 'Quantity', 'Note'],
+    rows: [
+      ['000901', 'four', '=HYPERLINK("https://example.com")'],
+      ['000901', '8', 'duplicate key'],
+    ],
+  },
+  {
+    id: 'aria',
+    title: 'Accessible grid',
+    summary: 'ARIA · role=grid',
+    expectation: 'Capture the accessible grid including 2 rows, 3 columns, and gridcell values.',
+    headers: ['SKU', 'Item', 'Stock'],
+    rows: [
+      ['000771', 'Travel mug', '15'],
+      ['000772', 'Canvas tote', '31'],
+    ],
+  },
+  {
+    id: 'limit',
+    title: 'Capture size limit',
+    summary: '5,001 rows · expect rejection',
+    expectation: 'The capture should be rejected clearly; the last saved capture should remain unchanged.',
+    headers: ['ID', 'Value'],
+    rows: [],
+  },
 ];
+
+function formatReleaseDate(value?: string | null): string {
+  if (!value) return '—';
+  return new Date(value).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function getCategoryMeta(type: string) {
+  const key = type.toLowerCase();
+  if (key.includes('add')) return { icon: <AddIcon fontSize="small" />, color: '#10b981', bg: 'rgba(16,185,129,0.08)', label: 'Added' };
+  if (key.includes('change') || key.includes('update')) return { icon: <ChangedIcon fontSize="small" />, color: '#3b82f6', bg: 'rgba(59,130,246,0.08)', label: 'Changed' };
+  if (key.includes('refactor')) return { icon: <RefactorIcon fontSize="small" />, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', label: 'Refactored' };
+  if (key.includes('fix')) return { icon: <FixedIcon fontSize="small" />, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', label: 'Fixed' };
+  return { icon: <DescriptionIcon fontSize="small" />, color: '#64748b', bg: 'rgba(100,116,139,0.08)', label: type };
+}
 
 function AccessibleGrid({ scenario }: { scenario: Scenario }) {
   const [focusedCell, setFocusedCell] = useState({ row: 0, column: 0 });
@@ -50,19 +174,31 @@ function AccessibleGrid({ scenario }: { scenario: Scenario }) {
       <Box role="row" sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(120px, 1fr))', bgcolor: 'action.hover', fontWeight: 700 }}>
         {scenario.headers.map((header) => <Box role="columnheader" key={header} sx={{ p: 1.5 }}>{header}</Box>)}
       </Box>
-      {scenario.rows.map((row, rowIndex) => <Box role="row" key={row[0]} sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(120px, 1fr))', borderTop: 1, borderColor: 'divider' }}>{row.map((cell, columnIndex) => <Box
-        role="gridcell"
-        key={`${row[0]}-${columnIndex}`}
-        data-grid-cell={`${rowIndex}-${columnIndex}`}
-        tabIndex={focusedCell.row === rowIndex && focusedCell.column === columnIndex ? 0 : -1}
-        onKeyDown={(event) => handleCellKeyDown(event, rowIndex, columnIndex)}
-        sx={{ p: 1.5, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
-      >{cell}</Box>)}</Box>)}
+      {scenario.rows.map((row, rowIndex) => (
+        <Box role="row" key={row[0]} sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(120px, 1fr))', borderTop: 1, borderColor: 'divider' }}>
+          {row.map((cell, columnIndex) => (
+            <Box
+              role="gridcell"
+              key={`${row[0]}-${columnIndex}`}
+              data-grid-cell={`${rowIndex}-${columnIndex}`}
+              tabIndex={focusedCell.row === rowIndex && focusedCell.column === columnIndex ? 0 : -1}
+              onKeyDown={(event) => handleCellKeyDown(event, rowIndex, columnIndex)}
+              sx={{ p: 1.5, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
+            >
+              {cell}
+            </Box>
+          ))}
+        </Box>
+      ))}
     </Paper>
   );
 }
 
 export function TableSchemaPage() {
+  const theme = useTheme();
+  const { mode } = useThemeMode();
+
+  // Test scenarios state
   const [activeId, setActiveId] = useState(scenarios[0].id);
   const [checked, setChecked] = useState<string[]>(() => {
     try {
@@ -82,56 +218,556 @@ export function TableSchemaPage() {
     ? Array.from({ length: 5001 }, (_, index) => [String(index + 1).padStart(6, '0'), `Fixture row ${index + 1}`])
     : activeScenario.rows;
 
+  // Releases state
+  const [currentVersion, setCurrentVersion] = useState('');
+  const [expandedVersions, setExpandedVersions] = useState<number[]>([]);
+  const [search, setSearch] = useState('');
+
+  const {
+    data: versions = [],
+    error: versionsError,
+    isFetching: isFetchingVersions,
+    isLoading: isLoadingVersions,
+    isError: isErrorVersions,
+    refetch: refetchVersions,
+  } = useQuery<VersionItem[]>({
+    queryKey: ['versions', 'table-schema'],
+    queryFn: () => getVersions('table-schema'),
+  });
+
+  useEffect(() => {
+    const stored = localStorage.getItem('tableSchemaVersion');
+    if (stored) {
+      setCurrentVersion(stored);
+    }
+  }, []);
+
+  const compareQuery = useQuery<VersionCompareResult>({
+    queryKey: ['compare-version', 'table-schema', currentVersion],
+    queryFn: () => compareVersion(currentVersion, 'table-schema'),
+    enabled: String(currentVersion).trim().length > 0,
+  });
+
+  const sortedVersions = useMemo(() => [...versions], [versions]);
+  const latestVersion = useMemo(() => sortedVersions.find((v) => v.is_latest) ?? sortedVersions[0] ?? null, [sortedVersions]);
+  const historyVersions = useMemo(() => sortedVersions.filter((v) => v.id !== latestVersion?.id), [sortedVersions, latestVersion]);
+  const latestChangelogGroups = useMemo(() => latestVersion ? getDisplayChangelogGroups(latestVersion) : {}, [latestVersion]);
+
+  const filteredHistory = useMemo(() => {
+    return historyVersions.filter((v) => {
+      const target = `${v.version_number} ${getDisplayDescription(v, 'Table Schema Release')}`.toLowerCase();
+      return target.includes(search.toLowerCase());
+    });
+  }, [historyVersions, search]);
+
+  const toggleVersionExpand = (versionId: number) => {
+    setExpandedVersions((prev) => (prev.includes(versionId) ? prev.filter((id) => id !== versionId) : [...prev, versionId]));
+  };
+
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2, md: 5 } }}>
       <Stack spacing={4}>
+        {/* Hero Header */}
         <Box>
           <Chip label="TABLE SCHEMA" color="primary" size="small" sx={{ mb: 2 }} />
-          <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>Reliable reports from changing web tables.</Typography>
+          <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>
+            Reliable reports from changing web tables.
+          </Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 760, fontSize: { xs: '1rem', md: '1.15rem' } }}>
             Select a rendered table, validate it against a reusable schema, and export a clean CSV. Capture starts only when you ask, and table data stays in your browser.
           </Typography>
           <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mt: 3 }}>
-            <Button variant="contained" href="#test-cases">Try the test cases</Button>
+            {latestVersion?.download_url && (
+              <Button
+                variant="contained"
+                startIcon={<DownloadIcon />}
+                href={latestVersion.download_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download v{latestVersion.version_number}
+              </Button>
+            )}
+            <Button variant="outlined" href="#releases">
+              Release History
+            </Button>
+            <Button variant="outlined" color="inherit" href="#test-cases">
+              Try Test Cases
+            </Button>
           </Stack>
         </Box>
 
+        {/* Feature Highlights */}
         <Grid container spacing={2}>
-          {['Select only when you ask', 'Validate before export', 'Keep table content local'].map((item, index) => <Grid item xs={12} md={4} key={item}><Card sx={{ height: '100%' }}><CardContent><Chip label={`0${index + 1}`} size="small" color="primary" /><Typography variant="h6" sx={{ mt: 1.5 }}>{item}</Typography></CardContent></Card></Grid>)}
+          {['Select only when you ask', 'Validate before export', 'Keep table content local'].map((item, index) => (
+            <Grid item xs={12} md={4} key={item}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent>
+                  <Chip label={`0${index + 1}`} size="small" color="primary" />
+                  <Typography variant="h6" sx={{ mt: 1.5 }}>{item}</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          ))}
         </Grid>
 
+        {/* Releases Section */}
+        <Box id="releases" sx={{ scrollMarginTop: 20 }}>
+          <Typography variant="overline" color="primary">RELEASES &amp; DOWNLOADS</Typography>
+          <Typography variant="h2" sx={{ mb: 1 }}>Version Management</Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Download the latest release zip, compare with your installed version, or inspect past changelogs.
+          </Typography>
+
+          {isLoadingVersions ? (
+            <Box sx={{ display: 'grid', gap: 3 }}>
+              <Card><CardContent><Skeleton variant="rounded" height={180} /></CardContent></Card>
+              <Card><CardContent><Skeleton variant="rounded" height={140} /></CardContent></Card>
+            </Box>
+          ) : isErrorVersions ? (
+            <Alert
+              severity="warning"
+              action={
+                <Button color="inherit" size="small" disabled={isFetchingVersions} onClick={() => void refetchVersions()}>
+                  Retry
+                </Button>
+              }
+            >
+              <Typography variant="subtitle2">Could not reach release service</Typography>
+              <Typography variant="body2">{getApiErrorMessage(versionsError, 'Please check your connection.')}</Typography>
+            </Alert>
+          ) : (
+            <Stack spacing={3.5}>
+              {/* Latest Release Card */}
+              {latestVersion ? (
+                <Fade in timeout={450}>
+                  <Card
+                    sx={{
+                      borderRadius: 1,
+                      border: `1px solid ${theme.palette.divider}`,
+                      bgcolor: theme.palette.background.paper,
+                      boxShadow: mode === 'light' ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <CardContent sx={{ p: { xs: 2.5, sm: 3.5, md: 4 } }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.25 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                          <Chip
+                            icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />}
+                            label="Latest Release"
+                            color="primary"
+                            size="small"
+                          />
+                          <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
+                            v{latestVersion.version_number}
+                          </Typography>
+                        </Box>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>
+                          Table Schema
+                        </Typography>
+                        <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.7 }}>
+                          {getDisplayDescription(latestVersion, 'Turn recurring web tables into reliable reports with schema validation and clean CSV exports.')}
+                        </Typography>
+
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
+                          <Chip
+                            size="small"
+                            label={`Released ${formatReleaseDate(latestVersion.release_date)}`}
+                            variant="outlined"
+                            sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }}
+                          />
+                          <Chip size="small" label="Status: Active" color="success" />
+                          {latestVersion.download_url && (
+                            <Button
+                              variant="contained"
+                              startIcon={<DownloadIcon />}
+                              href={latestVersion.download_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              sx={{
+                                px: 2.5,
+                                py: 0.85,
+                                borderRadius: '10px',
+                                fontWeight: 700,
+                                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                                boxShadow: '0 6px 16px rgba(99,102,241,0.24)',
+                                '&:hover': {
+                                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                                  transform: 'translateY(-1px)',
+                                  boxShadow: '0 8px 20px rgba(99,102,241,0.3)',
+                                },
+                              }}
+                            >
+                              Download Latest ZIP
+                            </Button>
+                          )}
+                        </Box>
+                      </Box>
+
+                      {/* What's New */}
+                      {Object.keys(latestChangelogGroups).length > 0 && (
+                        <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
+                          <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}>
+                            <DescriptionIcon fontSize="small" color="primary" />
+                            What’s New in v{latestVersion.version_number}
+                          </Typography>
+                          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
+                            {Object.entries(latestChangelogGroups).map(([type, group]) => {
+                              const meta = getCategoryMeta(type);
+                              return (
+                                <Box key={type} sx={{ p: 1.75, borderRadius: 1.5, border: `1px solid ${theme.palette.divider}`, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)' }}>
+                                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.1 }}>
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                      <Box sx={{ width: 24, height: 24, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: meta.color, bgcolor: meta.bg }}>
+                                        {meta.icon}
+                                      </Box>
+                                      <Typography variant="body2" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>
+                                        {meta.label}
+                                      </Typography>
+                                    </Box>
+                                    <Chip label={group.items.length} size="small" sx={{ height: 22 }} />
+                                  </Box>
+                                  <Stack spacing={0.75}>
+                                    {group.items.map((item, idx) => (
+                                      <Typography key={idx} variant="body2" sx={{ color: theme.palette.text.secondary, fontSize: '0.875rem' }}>
+                                        • {getChangelogText(item)}
+                                      </Typography>
+                                    ))}
+                                  </Stack>
+                                </Box>
+                              );
+                            })}
+                          </Box>
+                        </Box>
+                      )}
+                    </CardContent>
+                  </Card>
+                </Fade>
+              ) : (
+                <Alert severity="info">No version released yet for Table Schema. Registered versions will appear here.</Alert>
+              )}
+
+              {/* Version Comparison Card */}
+              <Card variant="outlined">
+                <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <UpdateIcon color="primary" /> Check Installed Extension
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Enter your currently installed version (e.g. 1.0.1) to check if an update is available.
+                  </Typography>
+
+                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', maxWidth: 460 }}>
+                    <TextField
+                      size="small"
+                      label="Current Version"
+                      placeholder="e.g. 1.0.1"
+                      value={currentVersion}
+                      onChange={(e) => {
+                        const val = e.target.value.trim();
+                        setCurrentVersion(val);
+                        localStorage.setItem('tableSchemaVersion', val);
+                      }}
+                      fullWidth
+                    />
+                  </Box>
+
+                  {compareQuery.isLoading && <LinearProgress sx={{ mt: 2, borderRadius: 1 }} />}
+
+                  {compareQuery.data && (
+                    <Fade in timeout={300}>
+                      <Box sx={{ mt: 2.5 }}>
+                        {compareQuery.data.is_up_to_date ? (
+                          <Alert icon={<CheckCircleIcon />} severity="success">
+                            Your extension (v{compareQuery.data.current_version}) is up to date!
+                          </Alert>
+                        ) : (
+                          <Alert icon={<WarningIcon />} severity="warning">
+                            An update is available! Latest is v{compareQuery.data.latest_version} (current: v{compareQuery.data.current_version}).
+                            {latestVersion?.download_url && (
+                              <Button
+                                size="small"
+                                variant="contained"
+                                href={latestVersion.download_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                sx={{ ml: 2 }}
+                              >
+                                Download Update
+                              </Button>
+                            )}
+                          </Alert>
+                        )}
+                      </Box>
+                    </Fade>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Version History Accordion */}
+              {historyVersions.length > 0 && (
+                <Card variant="outlined">
+                  <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2.5 }}>
+                      <Box>
+                        <Typography variant="h6" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <HistoryIcon color="primary" /> Previous Releases ({historyVersions.length})
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Inspect changes and download past versions.
+                        </Typography>
+                      </Box>
+                      <TextField
+                        size="small"
+                        placeholder="Search versions..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <SearchIcon fontSize="small" />
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={{ minWidth: 220 }}
+                      />
+                    </Box>
+
+                    <Stack spacing={1.5}>
+                      {filteredHistory.map((item) => {
+                        const isExpanded = expandedVersions.includes(item.id);
+                        const groups = getDisplayChangelogGroups(item);
+                        return (
+                          <Paper
+                            key={item.id}
+                            variant="outlined"
+                            sx={{
+                              p: 2,
+                              borderRadius: 1.5,
+                              transition: 'all 0.2s ease',
+                              '&:hover': { borderColor: theme.palette.primary.main },
+                            }}
+                          >
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Typography sx={{ fontWeight: 700, color: '#4f46e5' }}>
+                                  v{item.version_number}
+                                </Typography>
+                                <Chip size="small" label={formatReleaseDate(item.release_date)} variant="outlined" />
+                                <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>
+                                  {getDisplayDescription(item, 'Table Schema release.')}
+                                </Typography>
+                              </Box>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                {item.download_url && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<DownloadIcon />}
+                                    href={item.download_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    ZIP
+                                  </Button>
+                                )}
+                                {Object.keys(groups).length > 0 && (
+                                  <Button
+                                    size="small"
+                                    color="inherit"
+                                    onClick={() => toggleVersionExpand(item.id)}
+                                    endIcon={
+                                      <ExpandMoreIcon
+                                        sx={{
+                                          transform: isExpanded ? 'rotate(180deg)' : 'none',
+                                          transition: 'transform 0.2s',
+                                        }}
+                                      />
+                                    }
+                                  >
+                                    {isExpanded ? 'Hide Changes' : 'Show Changes'}
+                                  </Button>
+                                )}
+                              </Box>
+                            </Box>
+
+                            <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                              <Divider sx={{ my: 1.5 }} />
+                              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5, pt: 0.5 }}>
+                                {Object.entries(groups).map(([type, group]) => {
+                                  const meta = getCategoryMeta(type);
+                                  return (
+                                    <Box key={type} sx={{ p: 1.25, borderRadius: 1, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)' }}>
+                                      <Typography variant="caption" sx={{ fontWeight: 700, color: meta.color, display: 'block', mb: 0.5 }}>
+                                        {meta.label} ({group.items.length})
+                                      </Typography>
+                                      {group.items.map((change, cIdx) => (
+                                        <Typography key={cIdx} variant="body2" sx={{ fontSize: '0.825rem', color: theme.palette.text.secondary }}>
+                                          • {getChangelogText(change)}
+                                        </Typography>
+                                      ))}
+                                    </Box>
+                                  );
+                                })}
+                              </Box>
+                            </Collapse>
+                          </Paper>
+                        );
+                      })}
+                    </Stack>
+                  </CardContent>
+                </Card>
+              )}
+            </Stack>
+          )}
+        </Box>
+
+        {/* Local Test Playground */}
         <Box id="test-cases" sx={{ scrollMarginTop: 20 }}>
           <Typography variant="overline" color="primary">LOCAL TEST PLAYGROUND</Typography>
           <Typography variant="h2" sx={{ mb: 1 }}>Test real table shapes.</Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>Install the extension in Chrome, choose a scenario, then use its picker on the table below.</Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Install the extension in Chrome, choose a scenario, then use its picker on the table below.
+          </Typography>
           <Grid container spacing={2.5}>
             <Grid item xs={12} md={4}>
               <Stack spacing={1} aria-label="Test scenarios">
-                {scenarios.map((scenario, index) => <Button key={scenario.id} variant={activeId === scenario.id ? 'contained' : 'outlined'} color={activeId === scenario.id ? 'primary' : 'inherit'} onClick={() => setActiveId(scenario.id)} sx={{ justifyContent: 'flex-start', textAlign: 'left', py: 1.25, px: 1.5 }} aria-pressed={activeId === scenario.id}>
-                  <Box><Typography variant="body2" fontWeight={700}>{String(index + 1).padStart(2, '0')} · {scenario.title}</Typography><Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>{scenario.summary}</Typography></Box>
-                </Button>)}
+                {scenarios.map((scenario, index) => (
+                  <Button
+                    key={scenario.id}
+                    variant={activeId === scenario.id ? 'contained' : 'outlined'}
+                    color={activeId === scenario.id ? 'primary' : 'inherit'}
+                    onClick={() => setActiveId(scenario.id)}
+                    sx={{ justifyContent: 'flex-start', textAlign: 'left', py: 1.25, px: 1.5 }}
+                    aria-pressed={activeId === scenario.id}
+                  >
+                    <Box>
+                      <Typography variant="body2" fontWeight={700}>
+                        {String(index + 1).padStart(2, '0')} · {scenario.title}
+                      </Typography>
+                      <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                        {scenario.summary}
+                      </Typography>
+                    </Box>
+                  </Button>
+                ))}
               </Stack>
             </Grid>
             <Grid item xs={12} md={8}>
               <Card variant="outlined">
                 <CardContent>
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 1.5 }}>
-                    <Box><Typography variant="h5">{activeScenario.title}</Typography><Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography></Box>
-                    <Button size="small" onClick={markChecked} startIcon={<CheckCircleOutline />}>{checked.includes(activeId) ? 'Checked' : 'Mark checked'}</Button>
+                    <Box>
+                      <Typography variant="h5">{activeScenario.title}</Typography>
+                      <Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography>
+                    </Box>
+                    <Button size="small" onClick={markChecked} startIcon={<CheckCircleOutline />}>
+                      {checked.includes(activeId) ? 'Checked' : 'Mark checked'}
+                    </Button>
                   </Stack>
-                  <Alert severity="info" sx={{ mb: 2 }}><strong>Expected:</strong> {activeScenario.expectation}</Alert>
-                  {activeScenario.id === 'aria' ? <AccessibleGrid scenario={activeScenario} /> : activeScenario.id === 'grouped' ? <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}><Table size="small" aria-label="Grouped order table"><TableHead><TableRow><TableCell rowSpan={2}>Order ID</TableCell><TableCell colSpan={2}>Shipping</TableCell><TableCell rowSpan={2}>Total</TableCell></TableRow><TableRow><TableCell>City</TableCell><TableCell>Date</TableCell></TableRow></TableHead><TableBody>{activeScenario.rows.map((row) => <TableRow key={row[0]}>{row.map((cell, index) => <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer> : activeScenario.id === 'limit' ? <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
-                    {!largeTableReady ? <><Typography fontWeight={700}>Large table is not in the page yet</Typography><Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>Generate 5,001 rows only when you want to check the capture boundary.</Typography><Button variant="outlined" onClick={() => setLargeTableReady(true)}>Generate 5,001 rows</Button></> : <TableContainer sx={{ maxHeight: 360 }}><Table size="small" aria-label="5,001-row capture limit fixture"><TableHead><TableRow>{activeScenario.headers.map((header) => <TableCell key={header}>{header}</TableCell>)}</TableRow></TableHead><TableBody>{dataRows.map((row, index) => <TableRow key={index}>{row.map((cell, cellIndex) => <TableCell key={`${index}-${cellIndex}`}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer>}
-                  </Paper> : <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}><Table size="small" aria-label={`${activeScenario.title} fixture`}><TableHead><TableRow>{activeScenario.headers.map((header) => <TableCell key={header}>{header}</TableCell>)}</TableRow></TableHead><TableBody>{activeScenario.rows.map((row) => <TableRow key={row[0]}>{row.map((cell, index) => <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer>}
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>{checked.length} / {scenarios.length} scenarios marked checked</Typography>
+                  <Alert severity="info" sx={{ mb: 2 }}>
+                    <strong>Expected:</strong> {activeScenario.expectation}
+                  </Alert>
+                  {activeScenario.id === 'aria' ? (
+                    <AccessibleGrid scenario={activeScenario} />
+                  ) : activeScenario.id === 'grouped' ? (
+                    <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+                      <Table size="small" aria-label="Grouped order table">
+                        <TableHead>
+                          <TableRow>
+                            <TableCell rowSpan={2}>Order ID</TableCell>
+                            <TableCell colSpan={2}>Shipping</TableCell>
+                            <TableCell rowSpan={2}>Total</TableCell>
+                          </TableRow>
+                          <TableRow>
+                            <TableCell>City</TableCell>
+                            <TableCell>Date</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {activeScenario.rows.map((row) => (
+                            <TableRow key={row[0]}>
+                              {row.map((cell, index) => (
+                                <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  ) : activeScenario.id === 'limit' ? (
+                    <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
+                      {!largeTableReady ? (
+                        <>
+                          <Typography fontWeight={700}>Large table is not in the page yet</Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+                            Generate 5,001 rows only when you want to check the capture boundary.
+                          </Typography>
+                          <Button variant="outlined" onClick={() => setLargeTableReady(true)}>
+                            Generate 5,001 rows
+                          </Button>
+                        </>
+                      ) : (
+                        <TableContainer sx={{ maxHeight: 360 }}>
+                          <Table size="small" aria-label="5,001-row capture limit fixture">
+                            <TableHead>
+                              <TableRow>
+                                {activeScenario.headers.map((header) => (
+                                  <TableCell key={header}>{header}</TableCell>
+                                ))}
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {dataRows.map((row, index) => (
+                                <TableRow key={index}>
+                                  {row.map((cell, cellIndex) => (
+                                    <TableCell key={`${index}-${cellIndex}`}>{cell}</TableCell>
+                                  ))}
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </TableContainer>
+                      )}
+                    </Paper>
+                  ) : (
+                    <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+                      <Table size="small" aria-label={`${activeScenario.title} fixture`}>
+                        <TableHead>
+                          <TableRow>
+                            {activeScenario.headers.map((header) => (
+                              <TableCell key={header}>{header}</TableCell>
+                            ))}
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {activeScenario.rows.map((row) => (
+                            <TableRow key={row[0]}>
+                              {row.map((cell, index) => (
+                                <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+                    {checked.length} / {scenarios.length} scenarios marked checked
+                  </Typography>
                 </CardContent>
               </Card>
             </Grid>
           </Grid>
         </Box>
 
-        <Alert icon={<PrivacyTipOutlined />} severity="success">This page does not connect to the extension or upload table contents. Use the extension picker to test; checklist state stays in this browser tab.</Alert>
-        <Alert severity="info"><strong>Run the extension locally:</strong> build the extension, load its <code>dist/</code> directory as an unpacked extension at <code>chrome://extensions</code>, open this page in Chrome, then start the extension picker and select the active scenario’s table.</Alert>
+        <Alert icon={<PrivacyTipOutlined />} severity="success">
+          This page does not connect to the extension or upload table contents. Use the extension picker to test; checklist state stays in this browser tab.
+        </Alert>
+        <Alert severity="info">
+          <strong>Run the extension locally:</strong> build the extension, load its <code>dist/</code> directory as an unpacked extension at <code>chrome://extensions</code>, open this page in Chrome, then start the extension picker and select the active scenario’s table.
+        </Alert>
       </Stack>
     </Container>
   );

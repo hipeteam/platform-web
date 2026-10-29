@@ -70,7 +70,7 @@ export function Backlog2RedminePage() {
     isLoading,
     isError,
     refetch: refetchVersions,
-  } = useQuery<VersionItem[]>({ queryKey: ['versions'], queryFn: getVersions });
+  } = useQuery<VersionItem[]>({ queryKey: ['versions', 'backlog2redmine'], queryFn: () => getVersions('backlog2redmine') });
 
   useEffect(() => {
     const checkStoredVersion = () => {
@@ -107,8 +107,8 @@ export function Backlog2RedminePage() {
   }, []);
 
   const compareQuery = useQuery<VersionCompareResult>({
-    queryKey: ['compare-version', currentVersion],
-    queryFn: () => compareVersion(currentVersion),
+    queryKey: ['compare-version', 'backlog2redmine', currentVersion],
+    queryFn: () => compareVersion(currentVersion, 'backlog2redmine'),
     enabled: String(currentVersion).trim().length > 0,
   });
 

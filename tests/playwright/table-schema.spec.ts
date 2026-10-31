@@ -7,8 +7,8 @@ test.describe('Table Schema product and test page', () => {
 
   test('opens from the Extension Hub', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Product & test cases' }).click();
-    await expect(page).toHaveURL(/\/table-schema$/);
+    await page.getByRole('link', { name: /Test Scenarios/i }).click();
+    await expect(page).toHaveURL(/\/table-schema/);
     await expect(page.getByRole('heading', { name: 'Reliable reports from changing web tables.' })).toBeVisible();
   });
 

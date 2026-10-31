@@ -57,7 +57,7 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         {/* Logo */}
-        <Tooltip title="Dev Tool Platform Hub" placement="right" arrow>
+        <Tooltip title="DevNexus Hub" placement="right" arrow>
           <Box
             component={Link}
             to="/"
@@ -71,18 +71,28 @@ export function Layout({ children }: LayoutProps) {
               alignItems: 'center',
               justifyContent: 'center',
               mb: { xs: 3, sm: 4 },
-              transition: 'all 0.2s ease',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               overflow: 'hidden',
+              boxShadow: mode === 'light'
+                ? '0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)'
+                : '0 2px 8px rgba(0, 0, 0, 0.4)',
               '&:hover': {
-                transform: 'scale(1.05)',
+                transform: 'scale(1.06)',
+                boxShadow: mode === 'light'
+                  ? '0 6px 16px rgba(62, 91, 163, 0.25)'
+                  : '0 6px 20px rgba(56, 189, 248, 0.3)',
+              },
+              '&:focus-visible': {
+                outline: `2px solid ${theme.palette.primary.main}`,
+                outlineOffset: 2,
               },
             }}
           >
             <Box
               component="img"
               src="/favicon.svg"
-              alt="Dev Tool Platform"
-              sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              alt="DevNexus"
+              sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
             />
           </Box>
         </Tooltip>

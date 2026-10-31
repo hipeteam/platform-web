@@ -53,31 +53,35 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         {/* Logo */}
+        <Tooltip title="Dev Tool Platform Hub" placement="right" arrow>
           <Box
-          component={Link}
-          to="/"
-          aria-label="Platform hub home"
-          sx={{
-            position: 'relative',
-            width: { xs: 38, sm: 44 },
-            height: { xs: 38, sm: 44 },
-            borderRadius: '8px',
-            background: 'white',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mb: { xs: 3, sm: 4 },
-            transition: 'all 0.2s ease',
-            border: `1px solid ${theme.palette.divider}`,
-            overflow: 'hidden',
-            '&:hover': {
-              transform: 'translateY(-1px)',
-              boxShadow: mode === 'light' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
-            },
-          }}
-        >
-          <Typography color="primary" fontWeight={800}>CFR</Typography>
-        </Box>
+            component={Link}
+            to="/"
+            aria-label="Platform hub home"
+            sx={{
+              position: 'relative',
+              width: { xs: 38, sm: 44 },
+              height: { xs: 38, sm: 44 },
+              borderRadius: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              mb: { xs: 3, sm: 4 },
+              transition: 'all 0.2s ease',
+              overflow: 'hidden',
+              '&:hover': {
+                transform: 'scale(1.05)',
+              },
+            }}
+          >
+            <Box
+              component="img"
+              src="/favicon.svg"
+              alt="Dev Tool Platform"
+              sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
+          </Box>
+        </Tooltip>
 
         {/* Nav Items */}
         <Box

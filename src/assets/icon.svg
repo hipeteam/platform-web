@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" aria-hidden="true">
+  <defs>
+    <linearGradient id="dtpBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131D2E"/>
+      <stop offset="100%" stop-color="#080D15"/>
+    </linearGradient>
+    <linearGradient id="dtpTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="dtpBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#3E5BA3"/>
+    </linearGradient>
+    <linearGradient id="dtpIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Container Squircle -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dtpBg)" stroke="#3E5BA3" stroke-width="2.5"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="1.2"/>
+
+  <!-- Developer Platform Isometric Hex/Node -->
+  <g transform="translate(64, 64)">
+    <!-- Top Diamond Facet -->
+    <path d="M0 -34 L30 -17 L0 0 L-30 -17 Z" fill="url(#dtpTeal)" opacity="0.95"/>
+    <!-- Left Facet -->
+    <path d="M-30 -17 L0 0 L0 34 L-30 17 Z" fill="url(#dtpBlue)" opacity="0.9"/>
+    <!-- Right Facet -->
+    <path d="M0 0 L30 -17 L30 17 L0 34 Z" fill="url(#dtpIndigo)" opacity="0.85"/>
+
+    <!-- Subtle Internal Isometric Seams -->
+    <path d="M0 0 L0 34 M0 0 L30 -17 M0 0 L-30 -17" stroke="#090E17" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Developer Symbol: Clean Code Terminal Angle Brackets in Negative Space / Center Overlay -->
+    <path d="M-14 -4 L-22 3 L-14 10" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 -4 L22 3 L14 10" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-2 12 L2 -6" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>

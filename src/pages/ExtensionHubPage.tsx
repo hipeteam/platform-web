@@ -1,5 +1,140 @@
-import { Box, Button, Card, CardContent, Chip, Container, Grid, Typography } from '@mui/material';
-import { OpenInNew as OpenInNewIcon } from '@mui/icons-material';
+import { Box, Button, Card, CardContent, Chip, Container, Grid, Typography, useTheme } from '@mui/material';
+import { OpenInNew as OpenInNewIcon, ArrowForward as ArrowForwardIcon } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 import { extensionCatalog } from '@/data/extension-catalog';
-export function ExtensionHubPage() { return <Container maxWidth="lg"><Box sx={{ py: { xs: 5, md: 9 } }}><Chip label="Platform Hub" color="primary" sx={{ mb: 2 }} /><Typography variant="h2" component="h1" sx={{ fontWeight: 800, maxWidth: 760, mb: 2 }}>Focused tools for repeatable work.</Typography><Typography variant="h6" color="text.secondary" sx={{ maxWidth: 700, mb: 4 }}>Open the product you need from one compact workspace.</Typography></Box><Grid container spacing={3}>{extensionCatalog.map((product) => <Grid item xs={12} md={6} key={product.slug}><Card><CardContent sx={{ p: 3 }}><Chip label={product.status} size="small" color="success" /><Typography variant="h4" sx={{ mt: 2, mb: 1 }}>{product.name}</Typography><Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>{product.tagline}</Typography><Typography color="text.secondary" sx={{ mb: 3 }}>{product.description}</Typography><Button component={RouterLink} to={`/${product.slug}`} variant="outlined">Product &amp; test cases</Button></CardContent></Card></Grid>)}<Grid item xs={12} md={6}><Card><CardContent sx={{ p: 3 }}><Chip label="Stable" size="small" color="success" /><Typography variant="h4" sx={{ mt: 2, mb: 1 }}>Backlog2Redmine</Typography><Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>Manage releases and keep your browser extension up to date.</Typography><Typography color="text.secondary" sx={{ mb: 3 }}>View the latest release, changelog, version history, and download links.</Typography><Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}><Button component={RouterLink} to="/backlog2redmine" variant="outlined">Open Backlog2Redmine</Button><Button href="https://chromewebstore.google.com/detail/b2r/bgcejcknjhodacodpmcgaahfhhcfkbem" target="_blank" rel="noopener noreferrer" variant="contained" endIcon={<OpenInNewIcon />}>Add to Chrome</Button></Box></CardContent></Card></Grid></Grid></Container>; }
+
+export function ExtensionHubPage() {
+  const theme = useTheme();
+
+  return (
+    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 8 } }}>
+      <Box sx={{ mb: { xs: 4, md: 6 } }}>
+        <Chip label="DEVELOPER EXTENSION HUB" color="primary" size="small" sx={{ mb: 2 }} />
+        <Typography variant="h1" component="h1" sx={{ fontWeight: 800, maxWidth: 760, mb: 1.5, fontSize: { xs: '2rem', sm: '2.5rem' } }}>
+          Focused tools for repeatable work.
+        </Typography>
+        <Typography variant="h6" color="text.secondary" sx={{ maxWidth: 700, fontWeight: 400 }}>
+          Manage releases, inspect changelogs, test capture workflows, and keep your browser extensions up to date.
+        </Typography>
+      </Box>
+
+      <Grid container spacing={3.5}>
+        {/* TableSnap Product Card */}
+        {extensionCatalog.map((product) => (
+          <Grid item xs={12} md={6} key={product.slug}>
+            <Card
+              sx={{
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                borderRadius: '16px',
+                border: `1px solid ${theme.palette.divider}`,
+                transition: 'all 0.2s ease',
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                },
+              }}
+            >
+              <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                  <Chip label="v1.0.1 • Live" size="small" color="secondary" sx={{ fontWeight: 700 }} />
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Local-First Studio</Typography>
+                </Box>
+
+                <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
+                  {product.name}
+                </Typography>
+                <Typography variant="subtitle1" color="secondary.main" sx={{ fontWeight: 600, mb: 1.5 }}>
+                  {product.tagline}
+                </Typography>
+                <Typography color="text.secondary" sx={{ mb: 3, flex: 1, lineHeight: 1.6 }}>
+                  {product.description}
+                </Typography>
+
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', pt: 1 }}>
+                  <Button
+                    component={RouterLink}
+                    to="/tablesnap"
+                    variant="contained"
+                    color="secondary"
+                    endIcon={<ArrowForwardIcon />}
+                    sx={{ borderRadius: '8px', fontWeight: 700 }}
+                  >
+                    Open TableSnap Studio
+                  </Button>
+                  <Button
+                    component={RouterLink}
+                    to="/table-schema#test-cases"
+                    variant="outlined"
+                    sx={{ borderRadius: '8px' }}
+                  >
+                    Test Scenarios
+                  </Button>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+
+        {/* Backlog2Redmine Product Card */}
+        <Grid item xs={12} md={6}>
+          <Card
+            sx={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              borderRadius: '16px',
+              border: `1px solid ${theme.palette.divider}`,
+              transition: 'all 0.2s ease',
+              '&:hover': {
+                transform: 'translateY(-2px)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+              },
+            }}
+          >
+            <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                <Chip label="v1.8.24 • Stable" size="small" color="primary" sx={{ fontWeight: 700 }} />
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Chrome Extension</Typography>
+              </Box>
+
+              <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
+                Backlog2Redmine
+              </Typography>
+              <Typography variant="subtitle1" color="primary.main" sx={{ fontWeight: 600, mb: 1.5 }}>
+                Bi-directional sync and AI translation bridge between Backlog and Redmine.
+              </Typography>
+              <Typography color="text.secondary" sx={{ mb: 3, flex: 1, lineHeight: 1.6 }}>
+                Translate comments, migrate issues, sync spent time, and manage attachments with encrypted API keys and multi-tier AI fallback.
+              </Typography>
+
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', pt: 1 }}>
+                <Button
+                  component={RouterLink}
+                  to="/backlog2redmine"
+                  variant="contained"
+                  color="primary"
+                  endIcon={<ArrowForwardIcon />}
+                  sx={{ borderRadius: '8px', fontWeight: 700 }}
+                >
+                  Manage Releases
+                </Button>
+                <Button
+                  href="https://chromewebstore.google.com/detail/b2r/bgcejcknjhodacodpmcgaahfhhcfkbem"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="outlined"
+                  endIcon={<OpenInNewIcon />}
+                  sx={{ borderRadius: '8px' }}
+                >
+                  Chrome Store
+                </Button>
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Container>
+  );
+}

@@ -182,7 +182,7 @@ export function Backlog2RedminePage() {
                     color="primary"
                     size="small"
                   />
-                  <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
+                  <Typography sx={{ fontWeight: 600, color: theme.palette.primary.main, fontSize: '0.9rem' }}>
                     v{latestVersion.version_number}
                   </Typography>
                 </Box>
@@ -215,12 +215,12 @@ export function Backlog2RedminePage() {
                         py: 0.85,
                         borderRadius: '10px',
                         fontWeight: 700,
-                        background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                        boxShadow: '0 6px 16px rgba(99,102,241,0.24)',
+                        background: 'linear-gradient(135deg, #3E5BA3 0%, #2A4380 100%)',
+                        boxShadow: '0 6px 16px rgba(62, 91, 163, 0.25)',
                         '&:hover': {
-                          background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                          background: 'linear-gradient(135deg, #4A6BB8 0%, #324B88 100%)',
                           transform: 'translateY(-1px)',
-                          boxShadow: '0 8px 20px rgba(99,102,241,0.3)',
+                          boxShadow: '0 8px 20px rgba(62, 91, 163, 0.35)',
                         },
                       }}
                     >

@@ -15,6 +15,7 @@ export const appRouter = createBrowserRouter([
     children: [
       { index: true, element: <ExtensionHubPage /> },
       { path: 'table-schema', element: <TableSchemaPage /> },
+      { path: 'tablesnap', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {

@@ -255,7 +255,7 @@ export function TableSchemaPage() {
 
   const filteredHistory = useMemo(() => {
     return historyVersions.filter((v) => {
-      const target = `${v.version_number} ${getDisplayDescription(v, 'Table Schema Release')}`.toLowerCase();
+      const target = `${v.version_number} ${getDisplayDescription(v, 'TableSnap Release')}`.toLowerCase();
       return target.includes(search.toLowerCase());
     });
   }, [historyVersions, search]);
@@ -269,7 +269,7 @@ export function TableSchemaPage() {
       <Stack spacing={4}>
         {/* Hero Header */}
         <Box>
-          <Chip label="TABLE SCHEMA" color="primary" size="small" sx={{ mb: 2 }} />
+          <Chip label="TABLESNAP" color="primary" size="small" sx={{ mb: 2 }} />
           <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>
             Reliable reports from changing web tables.
           </Typography>
@@ -359,12 +359,12 @@ export function TableSchemaPage() {
                             color="primary"
                             size="small"
                           />
-                          <Typography sx={{ fontWeight: 600, color: '#4f46e5', fontSize: '0.9rem' }}>
+                          <Typography sx={{ fontWeight: 600, color: theme.palette.secondary.main, fontSize: '0.9rem' }}>
                             v{latestVersion.version_number}
                           </Typography>
                         </Box>
                         <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>
-                          Table Schema
+                          TableSnap
                         </Typography>
                         <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.7 }}>
                           {getDisplayDescription(latestVersion, 'Turn recurring web tables into reliable reports with schema validation and clean CSV exports.')}
@@ -390,12 +390,12 @@ export function TableSchemaPage() {
                                 py: 0.85,
                                 borderRadius: '10px',
                                 fontWeight: 700,
-                                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                                boxShadow: '0 6px 16px rgba(99,102,241,0.24)',
+                                background: 'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)',
+                                boxShadow: '0 6px 16px rgba(13, 148, 136, 0.25)',
                                 '&:hover': {
-                                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                                  background: 'linear-gradient(135deg, #14B8A6 0%, #0D9488 100%)',
                                   transform: 'translateY(-1px)',
-                                  boxShadow: '0 8px 20px rgba(99,102,241,0.3)',
+                                  boxShadow: '0 8px 20px rgba(13, 148, 136, 0.35)',
                                 },
                               }}
                             >
@@ -551,12 +551,12 @@ export function TableSchemaPage() {
                           >
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                <Typography sx={{ fontWeight: 700, color: '#4f46e5' }}>
+                                <Typography sx={{ fontWeight: 700, color: theme.palette.secondary.main }}>
                                   v{item.version_number}
                                 </Typography>
                                 <Chip size="small" label={formatReleaseDate(item.release_date)} variant="outlined" />
                                 <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>
-                                  {getDisplayDescription(item, 'Table Schema release.')}
+                                  {getDisplayDescription(item, 'TableSnap release.')}
                                 </Typography>
                               </Box>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

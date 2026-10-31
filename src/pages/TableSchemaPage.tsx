@@ -23,6 +23,8 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
+  Tab,
   TextField,
   Typography,
   useTheme,
@@ -30,18 +32,24 @@ import {
 import {
   Add as AddIcon,
   BugReport as FixedIcon,
+  Check as CheckIcon,
   CheckCircle as CheckCircleIcon,
   CheckCircleOutline,
   Construction as RefactorIcon,
+  ContentCopy as ContentCopyIcon,
   Description as DescriptionIcon,
   Download as DownloadIcon,
   ExpandMore as ExpandMoreIcon,
+  Extension as ExtensionIcon,
   History as HistoryIcon,
   PrivacyTipOutlined,
   RocketLaunch as RocketLaunchIcon,
   Search as SearchIcon,
+  Storefront as StorefrontIcon,
   Sync as ChangedIcon,
+  TableChart as TableChartIcon,
   Update as UpdateIcon,
+  ViewAgenda as AllIcon,
   Warning as WarningIcon,
 } from '@mui/icons-material';
 
@@ -258,6 +266,22 @@ export function TableSchemaPage() {
   const historyVersions = useMemo(() => sortedVersions.filter((v) => v.id !== latestVersion?.id), [sortedVersions, latestVersion]);
   const latestChangelogGroups = useMemo(() => latestVersion ? getDisplayChangelogGroups(latestVersion) : {}, [latestVersion]);
 
+  const [activeTab, setActiveTab] = useState<'all' | 'extension' | 'studio' | 'store'>(() => {
+    if (typeof window !== 'undefined') {
+      if (window.location.hash.includes('store-kit')) return 'store';
+      if (window.location.hash.includes('test-cases')) return 'studio';
+      if (window.location.hash.includes('releases')) return 'extension';
+    }
+    return 'all';
+  });
+
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const handleCopy = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
   const filteredHistory = useMemo(() => {
     return historyVersions.filter((v) => {
       const target = `${v.version_number} ${getDisplayDescription(v, 'TableSnap Release')}`.toLowerCase();
@@ -270,11 +294,54 @@ export function TableSchemaPage() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ py: { xs: 2, md: 5 } }}>
-      <Stack spacing={4}>
+    <Container maxWidth="xl" sx={{ py: { xs: 2, md: 5 }, maxWidth: '100vw', overflowX: 'hidden', px: { xs: 1.5, sm: 3 } }}>
+      <Stack spacing={4} sx={{ maxWidth: '100%', overflowX: 'hidden' }}>
+        {/* Navigation Tabs Bar */}
+        <Paper
+          variant="outlined"
+          sx={{
+            p: 0.5,
+            borderRadius: 2,
+            bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)',
+            maxWidth: '100%',
+            overflow: 'hidden',
+          }}
+        >
+          <Tabs
+            value={activeTab}
+            onChange={(_, val) => setActiveTab(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
+            sx={{
+              maxWidth: '100%',
+              minWidth: 0,
+              '& .MuiTabs-scroller': {
+                overflowX: 'auto !important',
+              },
+              '& .MuiTab-root': {
+                fontWeight: 700,
+                textTransform: 'none',
+                fontSize: { xs: '0.8rem', sm: '0.925rem' },
+                minHeight: 40,
+                borderRadius: 1.5,
+                px: { xs: 1.25, sm: 2 },
+              },
+            }}
+          >
+            <Tab icon={<AllIcon fontSize="small" />} iconPosition="start" label="All Sections" value="all" />
+            <Tab icon={<ExtensionIcon fontSize="small" />} iconPosition="start" label="Chrome Extension" value="extension" />
+            <Tab icon={<TableChartIcon fontSize="small" />} iconPosition="start" label="Test Scenarios Studio" value="studio" />
+            <Tab icon={<StorefrontIcon fontSize="small" />} iconPosition="start" label="Chrome Web Store Kit" value="store" />
+          </Tabs>
+        </Paper>
+
         {/* Hero Header */}
         <Box>
-          <Chip label="TABLESNAP" color="primary" size="small" sx={{ mb: 2 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+            <Chip label="TABLESNAP CHROME EXTENSION" color="primary" size="small" sx={{ fontWeight: 700 }} />
+            <Chip label="Local-First • 100% Private" size="small" variant="outlined" color="secondary" />
+          </Box>
           <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>
             Reliable reports from changing web tables.
           </Typography>
@@ -293,36 +360,42 @@ export function TableSchemaPage() {
                 Download v{latestVersion.version_number}
               </Button>
             )}
-            <Button variant="outlined" href="#releases">
+            <Button variant="outlined" onClick={() => setActiveTab('extension')} href="#releases">
               Release History
             </Button>
-            <Button variant="outlined" color="inherit" href="#test-cases">
+            <Button variant="outlined" color="inherit" onClick={() => setActiveTab('studio')} href="#test-cases">
               Try Test Cases
+            </Button>
+            <Button variant="outlined" color="secondary" onClick={() => setActiveTab('store')} href="#store-kit">
+              Chrome Store Kit
             </Button>
           </Stack>
         </Box>
 
         {/* Feature Highlights */}
-        <Grid container spacing={2}>
-          {['Select only when you ask', 'Validate before export', 'Keep table content local'].map((item, index) => (
-            <Grid item xs={12} md={4} key={item}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent>
-                  <Chip label={`0${index + 1}`} size="small" color="primary" />
-                  <Typography variant="h6" sx={{ mt: 1.5 }}>{item}</Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+        {(activeTab === 'all' || activeTab === 'extension') && (
+          <Grid container spacing={2}>
+            {['Select only when you ask', 'Validate before export', 'Keep table content local'].map((item, index) => (
+              <Grid item xs={12} md={4} key={item}>
+                <Card sx={{ height: '100%' }}>
+                  <CardContent>
+                    <Chip label={`0${index + 1}`} size="small" color="primary" />
+                    <Typography variant="h6" sx={{ mt: 1.5 }}>{item}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
 
         {/* Releases Section */}
-        <Box id="releases" sx={{ scrollMarginTop: 20 }}>
-          <Typography variant="overline" color="primary">RELEASES &amp; DOWNLOADS</Typography>
-          <Typography variant="h2" sx={{ mb: 1 }}>Version Management</Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Download the latest release zip, compare with your installed version, or inspect past changelogs.
-          </Typography>
+        {(activeTab === 'all' || activeTab === 'extension') && (
+          <Box id="releases" sx={{ scrollMarginTop: 20 }}>
+            <Typography variant="overline" color="primary">RELEASES &amp; DOWNLOADS</Typography>
+            <Typography variant="h2" sx={{ mb: 1 }}>Version Management</Typography>
+            <Typography color="text.secondary" sx={{ mb: 3 }}>
+              Download the latest release zip, compare with your installed version, or inspect past changelogs.
+            </Typography>
 
           {isLoadingVersions ? (
             <Box sx={{ display: 'grid', gap: 3 }}>
@@ -627,145 +700,480 @@ export function TableSchemaPage() {
             </Stack>
           )}
         </Box>
+        )}
+
+        {/* Chrome Extension Installation Guide */}
+        {(activeTab === 'all' || activeTab === 'extension') && (
+          <Box id="install-guide" sx={{ scrollMarginTop: 20 }}>
+            <Typography variant="overline" color="primary">QUICK START INSTALLATION</Typography>
+            <Typography variant="h2" sx={{ mb: 1 }}>Run TableSnap in Google Chrome</Typography>
+            <Typography color="text.secondary" sx={{ mb: 3 }}>
+              Install TableSnap in 3 simple steps without needing any store accounts.
+            </Typography>
+            <Grid container spacing={2.5}>
+              <Grid item xs={12} md={4}>
+                <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Chip label="STEP 01" size="small" color="primary" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Download Release ZIP</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                      Download the latest production build zip ({latestVersion ? `v${latestVersion.version_number}` : 'v1.0.1'}) and unzip the archive on your local computer.
+                    </Typography>
+                    {latestVersion?.download_url && (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<DownloadIcon />}
+                        href={latestVersion.download_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Download Package
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Chip label="STEP 02" size="small" color="secondary" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Enable Developer Mode</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                      Open Google Chrome and navigate to <code>chrome://extensions</code> in the address bar. In the upper-right corner, toggle <strong>Developer mode</strong> ON.
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Chip label="STEP 03" size="small" color="success" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Load Unpacked Extension</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                      Click <strong>Load unpacked</strong> and select the unzipped directory. The TableSnap camera icon will immediately appear in your browser toolbar ready to use!
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+          </Box>
+        )}
 
         {/* Local Test Playground */}
-        <Box id="test-cases" sx={{ scrollMarginTop: 20 }}>
-          <Typography variant="overline" color="primary">LOCAL TEST PLAYGROUND</Typography>
-          <Typography variant="h2" sx={{ mb: 1 }}>Test real table shapes.</Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Install the extension in Chrome, choose a scenario, then use its picker on the table below.
-          </Typography>
-          <Grid container spacing={2.5}>
-            <Grid item xs={12} md={4}>
-              <Stack spacing={1} aria-label="Test scenarios">
-                {scenarios.map((scenario, index) => (
-                  <Button
-                    key={scenario.id}
-                    variant={activeId === scenario.id ? 'contained' : 'outlined'}
-                    color={activeId === scenario.id ? 'primary' : 'inherit'}
-                    onClick={() => setActiveId(scenario.id)}
-                    sx={{ justifyContent: 'flex-start', textAlign: 'left', py: 1.25, px: 1.5 }}
-                    aria-pressed={activeId === scenario.id}
-                  >
-                    <Box>
-                      <Typography variant="body2" fontWeight={700}>
-                        {String(index + 1).padStart(2, '0')} · {scenario.title}
-                      </Typography>
-                      <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-                        {scenario.summary}
-                      </Typography>
-                    </Box>
-                  </Button>
-                ))}
-              </Stack>
-            </Grid>
-            <Grid item xs={12} md={8}>
-              <Card variant="outlined">
-                <CardContent>
-                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 1.5 }}>
-                    <Box>
-                      <Typography variant="h5">{activeScenario.title}</Typography>
-                      <Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography>
-                    </Box>
-                    <Button size="small" onClick={markChecked} startIcon={<CheckCircleOutline />}>
-                      {checked.includes(activeId) ? 'Checked' : 'Mark checked'}
+        {(activeTab === 'all' || activeTab === 'studio') && (
+          <Box id="test-cases" sx={{ scrollMarginTop: 20 }}>
+            <Typography variant="overline" color="primary">LOCAL TEST PLAYGROUND</Typography>
+            <Typography variant="h2" sx={{ mb: 1 }}>Test real table shapes.</Typography>
+            <Typography color="text.secondary" sx={{ mb: 3 }}>
+              Install the extension in Chrome, choose a scenario, then use its picker on the table below.
+            </Typography>
+            <Grid container spacing={2.5}>
+              <Grid item xs={12} md={4}>
+                <Stack spacing={1} aria-label="Test scenarios">
+                  {scenarios.map((scenario, index) => (
+                    <Button
+                      key={scenario.id}
+                      variant={activeId === scenario.id ? 'contained' : 'outlined'}
+                      color={activeId === scenario.id ? 'primary' : 'inherit'}
+                      onClick={() => setActiveId(scenario.id)}
+                      sx={{ justifyContent: 'flex-start', textAlign: 'left', py: 1.25, px: 1.5 }}
+                      aria-pressed={activeId === scenario.id}
+                    >
+                      <Box>
+                        <Typography variant="body2" fontWeight={700}>
+                          {String(index + 1).padStart(2, '0')} · {scenario.title}
+                        </Typography>
+                        <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                          {scenario.summary}
+                        </Typography>
+                      </Box>
                     </Button>
-                  </Stack>
-                  <Alert severity="info" sx={{ mb: 2 }}>
-                    <strong>Expected:</strong> {activeScenario.expectation}
-                  </Alert>
-                  {activeScenario.id === 'aria' ? (
-                    <AccessibleGrid scenario={activeScenario} />
-                  ) : activeScenario.id === 'grouped' ? (
-                    <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
-                      <Table size="small" aria-label="Grouped order table">
-                        <TableHead>
-                          <TableRow>
-                            <TableCell rowSpan={2}>Order ID</TableCell>
-                            <TableCell colSpan={2}>Shipping</TableCell>
-                            <TableCell rowSpan={2}>Total</TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell>City</TableCell>
-                            <TableCell>Date</TableCell>
-                          </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {activeScenario.rows.map((row) => (
-                            <TableRow key={row[0]}>
-                              {row.map((cell, index) => (
-                                <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
-                              ))}
+                  ))}
+                </Stack>
+              </Grid>
+              <Grid item xs={12} md={8}>
+                <Card variant="outlined">
+                  <CardContent>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 1.5 }}>
+                      <Box>
+                        <Typography variant="h5">{activeScenario.title}</Typography>
+                        <Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography>
+                      </Box>
+                      <Button size="small" onClick={markChecked} startIcon={<CheckCircleOutline />}>
+                        {checked.includes(activeId) ? 'Checked' : 'Mark checked'}
+                      </Button>
+                    </Stack>
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                      <strong>Expected:</strong> {activeScenario.expectation}
+                    </Alert>
+                    {activeScenario.id === 'aria' ? (
+                      <AccessibleGrid scenario={activeScenario} />
+                    ) : activeScenario.id === 'grouped' ? (
+                      <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+                        <Table size="small" aria-label="Grouped order table">
+                          <TableHead>
+                            <TableRow>
+                              <TableCell rowSpan={2}>Order ID</TableCell>
+                              <TableCell colSpan={2}>Shipping</TableCell>
+                              <TableCell rowSpan={2}>Total</TableCell>
                             </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </TableContainer>
-                  ) : activeScenario.id === 'limit' ? (
-                    <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
-                      {!largeTableReady ? (
-                        <>
-                          <Typography fontWeight={700}>Large table is not in the page yet</Typography>
-                          <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
-                            Generate 5,001 rows only when you want to check the capture boundary.
-                          </Typography>
-                          <Button variant="outlined" onClick={() => setLargeTableReady(true)}>
-                            Generate 5,001 rows
-                          </Button>
-                        </>
-                      ) : (
-                        <TableContainer sx={{ maxHeight: 360 }}>
-                          <Table size="small" aria-label="5,001-row capture limit fixture">
-                            <TableHead>
-                              <TableRow>
-                                {activeScenario.headers.map((header) => (
-                                  <TableCell key={header}>{header}</TableCell>
+                            <TableRow>
+                              <TableCell>City</TableCell>
+                              <TableCell>Date</TableCell>
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {activeScenario.rows.map((row) => (
+                              <TableRow key={row[0]}>
+                                {row.map((cell, index) => (
+                                  <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
                                 ))}
                               </TableRow>
-                            </TableHead>
-                            <TableBody>
-                              {dataRows.map((row, index) => (
-                                <TableRow key={index}>
-                                  {row.map((cell, cellIndex) => (
-                                    <TableCell key={`${index}-${cellIndex}`}>{cell}</TableCell>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    ) : activeScenario.id === 'limit' ? (
+                      <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
+                        {!largeTableReady ? (
+                          <>
+                            <Typography fontWeight={700}>Large table is not in the page yet</Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+                              Generate 5,001 rows only when you want to check the capture boundary.
+                            </Typography>
+                            <Button variant="outlined" onClick={() => setLargeTableReady(true)}>
+                              Generate 5,001 rows
+                            </Button>
+                          </>
+                        ) : (
+                          <TableContainer sx={{ maxHeight: 360 }}>
+                            <Table size="small" aria-label="5,001-row capture limit fixture">
+                              <TableHead>
+                                <TableRow>
+                                  {activeScenario.headers.map((header) => (
+                                    <TableCell key={header}>{header}</TableCell>
                                   ))}
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </TableContainer>
-                      )}
-                    </Paper>
-                  ) : (
-                    <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
-                      <Table size="small" aria-label={`${activeScenario.title} fixture`}>
-                        <TableHead>
-                          <TableRow>
-                            {activeScenario.headers.map((header) => (
-                              <TableCell key={header}>{header}</TableCell>
-                            ))}
-                          </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {activeScenario.rows.map((row) => (
-                            <TableRow key={row[0]}>
-                              {row.map((cell, index) => (
-                                <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
+                              </TableHead>
+                              <TableBody>
+                                {dataRows.map((row, index) => (
+                                  <TableRow key={index}>
+                                    {row.map((cell, cellIndex) => (
+                                      <TableCell key={`${index}-${cellIndex}`}>{cell}</TableCell>
+                                    ))}
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </TableContainer>
+                        )}
+                      </Paper>
+                    ) : (
+                      <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+                        <Table size="small" aria-label={`${activeScenario.title} fixture`}>
+                          <TableHead>
+                            <TableRow>
+                              {activeScenario.headers.map((header) => (
+                                <TableCell key={header}>{header}</TableCell>
                               ))}
                             </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </TableContainer>
-                  )}
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-                    {checked.length} / {scenarios.length} scenarios marked checked
-                  </Typography>
-                </CardContent>
-              </Card>
+                          </TableHead>
+                          <TableBody>
+                            {activeScenario.rows.map((row) => (
+                              <TableRow key={row[0]}>
+                                {row.map((cell, index) => (
+                                  <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>
+                                ))}
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    )}
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+                      {checked.length} / {scenarios.length} scenarios marked checked
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
             </Grid>
-          </Grid>
-        </Box>
+          </Box>
+        )}
+
+        {/* Chrome Web Store Deployment Kit */}
+        {(activeTab === 'all' || activeTab === 'store') && (
+          <Box id="store-kit" sx={{ scrollMarginTop: 20 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 1 }}>
+              <Box>
+                <Typography variant="overline" color="secondary">DEPLOYMENT TOOLKIT</Typography>
+                <Typography variant="h2">Chrome Web Store Deployment Kit</Typography>
+              </Box>
+              <Chip icon={<StorefrontIcon fontSize="small" />} label="Google Store Compliant" color="secondary" />
+            </Box>
+            <Typography color="text.secondary" sx={{ mb: 3 }}>
+              All promotional images, icon resolutions, metadata, and permissions justifications are ready to upload to Chrome Developer Dashboard.
+            </Typography>
+
+            {/* Store Listing Content Helper */}
+            <Card variant="outlined" sx={{ mb: 3.5, borderRadius: 2 }}>
+              <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <StorefrontIcon color="primary" /> Store Listing Content (Copy &amp; Paste Ready)
+                </Typography>
+
+                <Grid container spacing={2}>
+                  <Grid item xs={12} md={6}>
+                    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, height: '100%' }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>EXTENSION NAME (max 45 chars)</Typography>
+                        <Button
+                          size="small"
+                          startIcon={copiedField === 'name' ? <CheckIcon /> : <ContentCopyIcon />}
+                          onClick={() => handleCopy('TableSnap - Web Table to CSV & Schema', 'name')}
+                        >
+                          {copiedField === 'name' ? 'Copied' : 'Copy'}
+                        </Button>
+                      </Box>
+                      <Typography variant="body1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                        TableSnap - Web Table to CSV &amp; Schema
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  <Grid item xs={12} md={6}>
+                    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, height: '100%' }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>SHORT SUMMARY (max 132 chars)</Typography>
+                        <Button
+                          size="small"
+                          startIcon={copiedField === 'summary' ? <CheckIcon /> : <ContentCopyIcon />}
+                          onClick={() => handleCopy('Inspect rendered web tables, validate columns against your schema, and export clean, formula-safe CSV reports 100% locally.', 'summary')}
+                        >
+                          {copiedField === 'summary' ? 'Copied' : 'Copy'}
+                        </Button>
+                      </Box>
+                      <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        Inspect rendered web tables, validate columns against your schema, and export clean, formula-safe CSV reports 100% locally.
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  <Grid item xs={12}>
+                    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+                        <Box>
+                          <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>DETAILED STORE DESCRIPTION (Markdown Formatted)</Typography>
+                          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>Category: Developer Tools / Productivity • Primary Language: English</Typography>
+                        </Box>
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={copiedField === 'description' ? <CheckIcon /> : <ContentCopyIcon />}
+                          onClick={() => handleCopy(
+`Turn recurring web tables into reliable, schema-validated CSV reports with one click — 100% locally and privately.
+
+Tired of copying messy tables from web dashboards, losing leading zeros (e.g., SKU "000184" turning into "184"), or dealing with broken nested headers? TableSnap gives you a lightweight, developer-grade inspector to extract, validate, and clean web tables on the fly.
+
+✦ KEY FEATURES
+
+1. One-Click Table Inspector:
+• Hover over any rendered HTML table or ARIA data grid to inspect rows and columns instantly.
+• Handles complex nested headers (rowspan & colspan) without duplicating labels.
+• Supports modern dynamic SPAs (React, Vue, Angular, AG Grid, MUI DataGrid).
+
+2. Reusable Schema Validation:
+• Define expected columns and data types (Text, Number, Date, Boolean, Custom Regex).
+• Instantly detect column drift: warns you if a column is missing, extra, or renamed.
+• Preserves leading zeros for SKUs, phone numbers, and product codes.
+
+3. Clean, Formula-Safe CSV Export:
+• Generates UTF-8 RFC 4180 compliant CSV files ready for Excel, Google Sheets, or Pandas.
+• Built-in CSV Injection Guard: automatically sanitizes formula triggers (=, +, -, @) to prevent spreadsheet security exploits.
+
+4. 100% Local-First Privacy:
+• Table capture and processing happen exclusively inside your browser memory.
+• ZERO data uploaded to external servers. No cookies, session tokens, or query parameters are ever read or transmitted.
+
+✦ HOW TO USE IN 3 EASY STEPS
+1. Navigate to any webpage containing a table you need to capture.
+2. Click the TableSnap extension icon and click "Select a table".
+3. Click the target table to inspect, validate against your saved schema, and hit "Export CSV".
+
+✦ PRIVACY & PERMISSIONS
+• activeTab: Used solely to detect and inspect the visible table element when requested.
+• storage: Used to save your schema definitions and preferences locally on your computer.
+• downloads: Used to save the generated CSV file directly to your downloads folder.
+• scripting: Used to calculate the bounding box for table selection.`, 'description')}
+                        >
+                          {copiedField === 'description' ? 'Copied Full Description' : 'Copy Full Description'}
+                        </Button>
+                      </Box>
+                      <TextField
+                        fullWidth
+                        multiline
+                        rows={6}
+                        size="small"
+                        InputProps={{ readOnly: true }}
+                        value={`Turn recurring web tables into reliable, schema-validated CSV reports with one click — 100% locally and privately.\n\n✦ KEY FEATURES\n1. One-Click Table Inspector (HTML & ARIA data grids)\n2. Reusable Schema Validation (Type enforcement & zero preservation)\n3. Clean, Formula-Safe CSV Export (RFC 4180 & macro injection protection)\n4. 100% Local-First Privacy (Zero telemetry, zero server uploads)`}
+                      />
+                    </Paper>
+                  </Grid>
+                </Grid>
+              </CardContent>
+            </Card>
+
+            {/* Visual Assets Gallery */}
+            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>Official Graphic Assets</Typography>
+            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+              Pixel-perfect PNG assets generated to meet Chrome Web Store developer specifications.
+            </Typography>
+
+            <Grid container spacing={2.5}>
+              {/* Icons Card */}
+              <Grid item xs={12} md={6}>
+                <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Extension Icons (4 Sizes)</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      16x16, 32x32, 48x48, and 128x128 icons ready for manifest and store prompt.
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: { xs: 1.5, sm: 3 }, p: 2, bgcolor: 'action.hover', borderRadius: 2, mb: 2 }}>
+                      {[
+                        { size: 16, file: 'icon16.png' },
+                        { size: 32, file: 'icon32.png' },
+                        { size: 48, file: 'icon48.png' },
+                        { size: 128, file: 'icon128.png' },
+                      ].map((item) => (
+                        <Box key={item.size} sx={{ textAlign: 'center' }}>
+                          <Box sx={{ height: 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <img
+                              src={`/assets/tablesnap-store/${item.file}`}
+                              alt={`Icon ${item.size}`}
+                              style={{ width: Math.min(item.size, 54), height: Math.min(item.size, 54), objectFit: 'contain' }}
+                            />
+                          </Box>
+                          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mt: 0.5 }}>{item.size}px</Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<DownloadIcon />}
+                      href="/assets/tablesnap-store/icon128.png"
+                      download="tablesnap-icon128.png"
+                    >
+                      Download 128px Icon
+                    </Button>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Small Promo Tile Card */}
+              <Grid item xs={12} md={6}>
+                <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>Small Promo Tile (440 x 280)</Typography>
+                      <Chip label="Required for Search" size="small" color="primary" />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      Displayed in Chrome Web Store search results and category rankings.
+                    </Typography>
+                    <Box sx={{ borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider', mb: 2 }}>
+                      <img
+                        src="/assets/tablesnap-store/promo-small-440x280.png"
+                        alt="Small Promo Tile"
+                        style={{ width: '100%', height: 'auto', display: 'block' }}
+                      />
+                    </Box>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<DownloadIcon />}
+                      href="/assets/tablesnap-store/promo-small-440x280.png"
+                      download="promo-small-440x280.png"
+                    >
+                      Download Promo Tile (440x280)
+                    </Button>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Marquee Banner Card */}
+              <Grid item xs={12}>
+                <Card variant="outlined" sx={{ borderRadius: 2 }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>Marquee Promo Banner (1400 x 560)</Typography>
+                      <Chip label="Featured Showcase Banner" size="small" color="secondary" />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      High-impact panoramic banner used when Google features TableSnap on the Chrome Web Store home page.
+                    </Typography>
+                    <Box sx={{ borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider', mb: 2 }}>
+                      <img
+                        src="/assets/tablesnap-store/promo-marquee-1400x560.png"
+                        alt="Marquee Promo Banner"
+                        style={{ width: '100%', height: 'auto', display: 'block' }}
+                      />
+                    </Box>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<DownloadIcon />}
+                      href="/assets/tablesnap-store/promo-marquee-1400x560.png"
+                      download="promo-marquee-1400x560.png"
+                    >
+                      Download Marquee Banner (1400x560)
+                    </Button>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Screenshots Gallery */}
+              <Grid item xs={12}>
+                <Typography variant="h5" sx={{ fontWeight: 800, mt: 2, mb: 1 }}>Store Screenshots (1280 x 800)</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+                  The 4 core slides showcasing table selection, live schema checks, CSV exports, and privacy guarantees.
+                </Typography>
+                <Grid container spacing={2}>
+                  {[
+                    { title: '1. Select & Inspect Table', file: 'screenshot-1-select-table.png' },
+                    { title: '2. Live Schema Validation', file: 'screenshot-2-validate-schema.png' },
+                    { title: '3. Clean CSV Export', file: 'screenshot-3-clean-csv-export.png' },
+                    { title: '4. Local-First Privacy', file: 'screenshot-4-local-first-privacy.png' },
+                  ].map((screen) => (
+                    <Grid item xs={12} sm={6} key={screen.file}>
+                      <Card variant="outlined" sx={{ borderRadius: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                        <Box sx={{ borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
+                          <img
+                            src={`/assets/tablesnap-store/${screen.file}`}
+                            alt={screen.title}
+                            style={{ width: '100%', height: 'auto', display: 'block' }}
+                          />
+                        </Box>
+                        <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{screen.title}</Typography>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<DownloadIcon />}
+                            href={`/assets/tablesnap-store/${screen.file}`}
+                            download={screen.file}
+                          >
+                            PNG
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Grid>
+            </Grid>
+          </Box>
+        )}
 
         <Alert icon={<PrivacyTipOutlined />} severity="success">
           This page does not connect to the extension or upload table contents. Use the extension picker to test; checklist state stays in this browser tab.

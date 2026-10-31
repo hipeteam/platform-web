@@ -15,7 +15,7 @@ interface LayoutProps {
 
 const menuItems = [
   { path: '/', label: 'Extension Hub', icon: <ExtensionIcon /> },
-  { path: '/tablesnap', label: 'TableSnap Studio', icon: <TableChartIcon /> },
+  { path: '/tablesnap', label: 'TableSnap', icon: <TableChartIcon /> },
   { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <SyncAltIcon /> },
 ];
 

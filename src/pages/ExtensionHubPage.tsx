@@ -39,7 +39,7 @@ export function ExtensionHubPage() {
               <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                   <Chip label="v1.0.1 • Live" size="small" color="secondary" sx={{ fontWeight: 700 }} />
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Local-First Studio</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Chrome Extension &amp; Studio</Typography>
                 </Box>
 
                 <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
@@ -61,7 +61,16 @@ export function ExtensionHubPage() {
                     endIcon={<ArrowForwardIcon />}
                     sx={{ borderRadius: '8px', fontWeight: 700 }}
                   >
-                    Open TableSnap Studio
+                    Open TableSnap Extension
+                  </Button>
+                  <Button
+                    component={RouterLink}
+                    to="/tablesnap#store-kit"
+                    variant="outlined"
+                    color="secondary"
+                    sx={{ borderRadius: '8px', fontWeight: 600 }}
+                  >
+                    Store Kit &amp; Assets
                   </Button>
                   <Button
                     component={RouterLink}

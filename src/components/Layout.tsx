@@ -4,6 +4,8 @@ import {
   DarkModeOutlined as DarkModeIcon,
   LightModeOutlined as LightModeIcon,
   ExtensionOutlined as ExtensionIcon,
+  TableChartOutlined as TableChartIcon,
+  SyncAltOutlined as SyncAltIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 
@@ -13,6 +15,8 @@ interface LayoutProps {
 
 const menuItems = [
   { path: '/', label: 'Extension Hub', icon: <ExtensionIcon /> },
+  { path: '/tablesnap', label: 'TableSnap Studio', icon: <TableChartIcon /> },
+  { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <SyncAltIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {
@@ -21,7 +25,7 @@ export function Layout({ children }: LayoutProps) {
   const { mode, toggleTheme } = useThemeMode();
   const visibleMenuItems = menuItems;
 
-  const isActive = (path: string) => (path === '/' ? location.pathname === path : location.pathname.startsWith(path));
+  const isActive = (path: string) => path === '/' ? location.pathname === '/' : location.pathname.startsWith(path) || (path === '/tablesnap' && location.pathname === '/table-schema');
 
   return (
     <Box

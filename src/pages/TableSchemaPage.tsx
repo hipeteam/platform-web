@@ -202,7 +202,9 @@ export function TableSchemaPage() {
   const [activeId, setActiveId] = useState(scenarios[0].id);
   const [checked, setChecked] = useState<string[]>(() => {
     try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem('table-schema-checked') || '[]');
+      const saved: unknown = JSON.parse(
+        sessionStorage.getItem('tablesnap-checked') || sessionStorage.getItem('table-schema-checked') || '[]'
+      );
       return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string' && scenarios.some((scenario) => scenario.id === id)) : [];
     } catch { return []; }
   });
@@ -210,7 +212,10 @@ export function TableSchemaPage() {
   const activeScenario = useMemo(() => scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0], [activeId]);
   const markChecked = () => setChecked((previous) => {
     const next = previous.includes(activeId) ? previous.filter((id) => id !== activeId) : [...previous, activeId];
-    try { sessionStorage.setItem('table-schema-checked', JSON.stringify(next)); } catch { /* The checklist remains usable without session storage. */ }
+    try {
+      sessionStorage.setItem('tablesnap-checked', JSON.stringify(next));
+      sessionStorage.setItem('table-schema-checked', JSON.stringify(next));
+    } catch { /* The checklist remains usable without session storage. */ }
     return next;
   });
 
@@ -236,7 +241,7 @@ export function TableSchemaPage() {
   });
 
   useEffect(() => {
-    const stored = localStorage.getItem('tableSchemaVersion');
+    const stored = localStorage.getItem('tablesnapVersion') || localStorage.getItem('tableSchemaVersion');
     if (stored) {
       setCurrentVersion(stored);
     }
@@ -445,7 +450,7 @@ export function TableSchemaPage() {
                   </Card>
                 </Fade>
               ) : (
-                <Alert severity="info">No version released yet for Table Schema. Registered versions will appear here.</Alert>
+                <Alert severity="info">No version released yet for TableSnap. Registered versions will appear here.</Alert>
               )}
 
               {/* Version Comparison Card */}

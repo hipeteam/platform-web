@@ -6,6 +6,7 @@ import {
   ExtensionOutlined as ExtensionIcon,
   TableChartOutlined as TableChartIcon,
   SyncAltOutlined as SyncAltIcon,
+  MenuBookOutlined as MenuBookIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 
@@ -17,6 +18,7 @@ const menuItems = [
   { path: '/', label: 'Extension Hub', icon: <ExtensionIcon /> },
   { path: '/tablesnap', label: 'TableSnap', icon: <TableChartIcon /> },
   { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <SyncAltIcon /> },
+  { path: '/life-guide', label: 'Cẩm nang sống', icon: <MenuBookIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {

@@ -2,6 +2,7 @@ import { Outlet, createBrowserRouter } from 'react-router-dom';
 
 import { Layout } from '@/components/Layout';
 import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
+import { LifeGuidePage } from '@/pages/LifeGuidePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 import { ExtensionHubPage } from '@/pages/ExtensionHubPage';
 import { TableSchemaPage } from '@/pages/TableSchemaPage';
@@ -17,6 +18,7 @@ export const appRouter = createBrowserRouter([
       { path: 'table-schema', element: <TableSchemaPage /> },
       { path: 'tablesnap', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
+      { path: 'life-guide', element: <LifeGuidePage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
         element: <ProtectedAiHubRoute />,

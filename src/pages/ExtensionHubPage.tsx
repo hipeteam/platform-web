@@ -5,15 +5,51 @@ import { extensionCatalog } from '@/data/extension-catalog';
 
 export function ExtensionHubPage() {
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 8 } }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+      {/* Hero Header */}
       <Box sx={{ mb: { xs: 4, md: 6 } }}>
-        <Chip label="DEVELOPER EXTENSION HUB" color="primary" size="small" sx={{ mb: 2 }} />
-        <Typography variant="h1" component="h1" sx={{ fontWeight: 800, maxWidth: 760, mb: 1.5, fontSize: { xs: '2rem', sm: '2.5rem' } }}>
+        <Chip
+          label="DEVELOPER EXTENSION HUB"
+          color="primary"
+          size="small"
+          sx={{
+            mb: 2,
+            fontWeight: 700,
+            letterSpacing: '0.05em',
+            borderRadius: '8px',
+          }}
+        />
+        <Typography
+          variant="h1"
+          component="h1"
+          sx={{
+            fontWeight: 800,
+            maxWidth: 780,
+            mb: 1.5,
+            fontSize: { xs: '2.1rem', sm: '2.6rem', md: '3rem' },
+            letterSpacing: '-0.025em',
+            background: isDark
+              ? 'linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%)'
+              : 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #3e5ba3 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}
+        >
           Focused tools for repeatable work.
         </Typography>
-        <Typography variant="h6" color="text.secondary" sx={{ maxWidth: 700, fontWeight: 400 }}>
+        <Typography
+          variant="h6"
+          sx={{
+            maxWidth: 720,
+            fontWeight: 400,
+            lineHeight: 1.6,
+            color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
+            fontSize: { xs: '1rem', md: '1.15rem' },
+          }}
+        >
           Manage releases, inspect changelogs, test capture workflows, and keep your browser extensions up to date.
         </Typography>
       </Box>
@@ -27,28 +63,79 @@ export function ExtensionHubPage() {
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                borderRadius: '16px',
-                border: `1px solid ${theme.palette.divider}`,
-                transition: 'all 0.2s ease',
+                borderRadius: '20px',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.8)'}`,
+                bgcolor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                boxShadow: isDark
+                  ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
+                  : '0 8px 25px -4px rgba(148, 163, 184, 0.15)',
+                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                 '&:hover': {
-                  transform: 'translateY(-2px)',
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                  transform: 'translateY(-3px)',
+                  boxShadow: isDark
+                    ? '0 16px 36px -6px rgba(13, 148, 136, 0.2)'
+                    : '0 14px 32px -4px rgba(13, 148, 136, 0.15)',
+                  borderColor: isDark ? 'rgba(45, 212, 191, 0.4)' : '#0d9488',
                 },
               }}
             >
               <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                  <Chip label="v1.0.1 • Live" size="small" color="secondary" sx={{ fontWeight: 700 }} />
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Chrome Extension &amp; Studio</Typography>
+                  <Chip
+                    label="v1.0.1 • Live"
+                    size="small"
+                    color="secondary"
+                    sx={{
+                      fontWeight: 700,
+                      borderRadius: '8px',
+                      fontSize: '0.75rem',
+                      px: 0.5,
+                    }}
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: isDark ? 'rgba(255, 255, 255, 0.65)' : theme.palette.text.secondary,
+                      fontWeight: 600,
+                      letterSpacing: '0.02em',
+                    }}
+                  >
+                    Chrome Extension &amp; Studio
+                  </Typography>
                 </Box>
 
-                <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
+                <Typography
+                  variant="h4"
+                  component="h2"
+                  sx={{
+                    fontWeight: 800,
+                    mb: 1,
+                    color: isDark ? '#ffffff' : theme.palette.text.primary,
+                    letterSpacing: '-0.02em',
+                  }}
+                >
                   {product.name}
                 </Typography>
-                <Typography variant="subtitle1" color="secondary.main" sx={{ fontWeight: 600, mb: 1.5 }}>
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    color: isDark ? '#5eead4' : '#0d9488',
+                    fontWeight: 600,
+                    mb: 1.5,
+                  }}
+                >
                   {product.tagline}
                 </Typography>
-                <Typography color="text.secondary" sx={{ mb: 3, flex: 1, lineHeight: 1.6 }}>
+                <Typography
+                  sx={{
+                    mb: 3,
+                    flex: 1,
+                    lineHeight: 1.6,
+                    color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
+                  }}
+                >
                   {product.description}
                 </Typography>
 
@@ -59,24 +146,43 @@ export function ExtensionHubPage() {
                     variant="contained"
                     color="secondary"
                     endIcon={<ArrowForwardIcon />}
-                    sx={{ borderRadius: '8px', fontWeight: 700 }}
+                    sx={{
+                      borderRadius: '10px',
+                      fontWeight: 700,
+                      px: 2.2,
+                      py: 1,
+                      boxShadow: '0 4px 14px rgba(13, 148, 136, 0.3)',
+                    }}
                   >
-                    Open TableSnap Extension
+                    Manage Releases
                   </Button>
                   <Button
-                    component={RouterLink}
-                    to="/tablesnap#store-kit"
+                    href="https://chromewebstore.google.com/detail/table-snap/agjgppcegocmhdhdfpkpaabpgipeifhb"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     variant="outlined"
                     color="secondary"
-                    sx={{ borderRadius: '8px', fontWeight: 600 }}
+                    endIcon={<OpenInNewIcon />}
+                    sx={{
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      px: 2,
+                      py: 1,
+                    }}
                   >
-                    Store Kit &amp; Assets
+                    Chrome Store
                   </Button>
                   <Button
                     component={RouterLink}
                     to="/table-schema#test-cases"
                     variant="outlined"
-                    sx={{ borderRadius: '8px' }}
+                    sx={{
+                      borderRadius: '10px',
+                      px: 2,
+                      py: 1,
+                      color: isDark ? '#ffffff' : theme.palette.text.primary,
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.8)',
+                    }}
                   >
                     Test Scenarios
                   </Button>
@@ -93,28 +199,79 @@ export function ExtensionHubPage() {
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
-              borderRadius: '16px',
-              border: `1px solid ${theme.palette.divider}`,
-              transition: 'all 0.2s ease',
+              borderRadius: '20px',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.8)'}`,
+              bgcolor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              boxShadow: isDark
+                ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
+                : '0 8px 25px -4px rgba(148, 163, 184, 0.15)',
+              transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
               '&:hover': {
-                transform: 'translateY(-2px)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                transform: 'translateY(-3px)',
+                boxShadow: isDark
+                  ? '0 16px 36px -6px rgba(59, 130, 246, 0.25)'
+                  : '0 14px 32px -4px rgba(62, 91, 163, 0.2)',
+                borderColor: isDark ? 'rgba(96, 165, 250, 0.4)' : '#3e5ba3',
               },
             }}
           >
             <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                <Chip label="v1.8.24 • Stable" size="small" color="primary" sx={{ fontWeight: 700 }} />
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>Chrome Extension</Typography>
+                <Chip
+                  label="v1.8.24 • Stable"
+                  size="small"
+                  color="primary"
+                  sx={{
+                    fontWeight: 700,
+                    borderRadius: '8px',
+                    fontSize: '0.75rem',
+                    px: 0.5,
+                  }}
+                />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: isDark ? 'rgba(255, 255, 255, 0.65)' : theme.palette.text.secondary,
+                    fontWeight: 600,
+                    letterSpacing: '0.02em',
+                  }}
+                >
+                  Chrome Extension
+                </Typography>
               </Box>
 
-              <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
+              <Typography
+                variant="h4"
+                component="h2"
+                sx={{
+                  fontWeight: 800,
+                  mb: 1,
+                  color: isDark ? '#ffffff' : theme.palette.text.primary,
+                  letterSpacing: '-0.02em',
+                }}
+              >
                 Backlog2Redmine
               </Typography>
-              <Typography variant="subtitle1" color="primary.main" sx={{ fontWeight: 600, mb: 1.5 }}>
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  color: isDark ? '#93c5fd' : '#3e5ba3',
+                  fontWeight: 600,
+                  mb: 1.5,
+                }}
+              >
                 Bi-directional sync and AI translation bridge between Backlog and Redmine.
               </Typography>
-              <Typography color="text.secondary" sx={{ mb: 3, flex: 1, lineHeight: 1.6 }}>
+              <Typography
+                sx={{
+                  mb: 3,
+                  flex: 1,
+                  lineHeight: 1.6,
+                  color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
+                }}
+              >
                 Translate comments, migrate issues, sync spent time, and manage attachments with encrypted API keys and multi-tier AI fallback.
               </Typography>
 
@@ -125,7 +282,13 @@ export function ExtensionHubPage() {
                   variant="contained"
                   color="primary"
                   endIcon={<ArrowForwardIcon />}
-                  sx={{ borderRadius: '8px', fontWeight: 700 }}
+                  sx={{
+                    borderRadius: '10px',
+                    fontWeight: 700,
+                    px: 2.2,
+                    py: 1,
+                    boxShadow: '0 4px 14px rgba(59, 130, 246, 0.3)',
+                  }}
                 >
                   Manage Releases
                 </Button>
@@ -135,7 +298,13 @@ export function ExtensionHubPage() {
                   rel="noopener noreferrer"
                   variant="outlined"
                   endIcon={<OpenInNewIcon />}
-                  sx={{ borderRadius: '8px' }}
+                  sx={{
+                    borderRadius: '10px',
+                    px: 2,
+                    py: 1,
+                    color: isDark ? '#ffffff' : theme.palette.text.primary,
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.8)',
+                  }}
                 >
                   Chrome Store
                 </Button>

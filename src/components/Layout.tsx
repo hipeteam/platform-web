@@ -7,6 +7,7 @@ import {
   TableChartOutlined as TableChartIcon,
   SyncAltOutlined as SyncAltIcon,
   MenuBookOutlined as MenuBookIcon,
+  SportsEsportsOutlined as GameIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 
@@ -19,6 +20,7 @@ const menuItems = [
   { path: '/tablesnap', label: 'TableSnap', icon: <TableChartIcon /> },
   { path: '/backlog2redmine', label: 'Backlog2Redmine', icon: <SyncAltIcon /> },
   { path: '/life-guide', label: 'Cẩm nang sống', icon: <MenuBookIcon /> },
+  { path: '/anima-arena', label: 'Anima Arena', icon: <GameIcon /> },
 ];
 
 export function Layout({ children }: LayoutProps) {

@@ -6,6 +6,7 @@ import { LifeGuidePage } from '@/pages/LifeGuidePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 import { ExtensionHubPage } from '@/pages/ExtensionHubPage';
 import { TableSchemaPage } from '@/pages/TableSchemaPage';
+import { AnimaArenaPage } from '@/pages/AnimaArenaPage';
 import { AiHubAccountsPage, AiHubActivityPage, AiHubDashboardPage, AiHubGatewayKeysPage, AiHubLoginPage, AiHubProvidersPage, AiHubRoutingPage, AiHubUsagePage, ProtectedAiHubRoute } from '@/features/ai-hub';
 
 export const appRouter = createBrowserRouter([
@@ -19,6 +20,8 @@ export const appRouter = createBrowserRouter([
       { path: 'tablesnap', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
       { path: 'life-guide', element: <LifeGuidePage /> },
+      { path: 'anima-arena', element: <AnimaArenaPage /> },
+      { path: 'arena', element: <AnimaArenaPage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
         element: <ProtectedAiHubRoute />,

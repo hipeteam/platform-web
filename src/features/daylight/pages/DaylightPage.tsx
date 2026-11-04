@@ -23,8 +23,7 @@ export const DaylightPage: React.FC = () => {
   const [lang, setLang] = useState<Language>(() => {
     const saved = localStorage.getItem('daylight-lang');
     if (saved === 'vi' || saved === 'en') return saved;
-    const sysLang = navigator.language.toLowerCase();
-    return sysLang.startsWith('vi') ? 'vi' : 'en';
+    return 'vi';
   });
 
   // Location state (saved location or attempt real GPS on first open)

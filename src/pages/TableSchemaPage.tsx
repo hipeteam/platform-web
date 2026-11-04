@@ -339,7 +339,7 @@ export function TableSchemaPage() {
         {/* Hero Header */}
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-            <Chip label="TABLESNAP CHROME EXTENSION" color="primary" size="small" sx={{ fontWeight: 700 }} />
+            <Chip label="T2C • TABLESNAP CHROME EXTENSION" color="primary" size="small" sx={{ fontWeight: 700 }} />
             <Chip label="Local-First • 100% Private" size="small" variant="outlined" color="secondary" />
           </Box>
           <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>
@@ -349,9 +349,20 @@ export function TableSchemaPage() {
             Select a rendered table, validate it against a reusable schema, and export a clean CSV. Capture starts only when you ask, and table data stays in your browser.
           </Typography>
           <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mt: 3 }}>
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<StorefrontIcon />}
+              href="https://chromewebstore.google.com/detail/table-snap/agjgppcegocmhdhdfpkpaabpgipeifhb"
+              target="_blank"
+              rel="noopener noreferrer"
+              sx={{ fontWeight: 700 }}
+            >
+              Chrome Web Store
+            </Button>
             {latestVersion?.download_url && (
               <Button
-                variant="contained"
+                variant="outlined"
                 startIcon={<DownloadIcon />}
                 href={latestVersion.download_url}
                 target="_blank"
@@ -930,13 +941,13 @@ export function TableSchemaPage() {
                         <Button
                           size="small"
                           startIcon={copiedField === 'name' ? <CheckIcon /> : <ContentCopyIcon />}
-                          onClick={() => handleCopy('TableSnap - Web Table to CSV & Schema', 'name')}
+                          onClick={() => handleCopy('T2C - TableSnap: Web Table to CSV & Schema', 'name')}
                         >
                           {copiedField === 'name' ? 'Copied' : 'Copy'}
                         </Button>
                       </Box>
                       <Typography variant="body1" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                        TableSnap - Web Table to CSV &amp; Schema
+                        T2C - TableSnap: Web Table to CSV &amp; Schema
                       </Typography>
                     </Paper>
                   </Grid>

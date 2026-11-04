@@ -19,6 +19,7 @@ import {
 } from '@mui/icons-material';
 import { CreatureVisual } from './CreatureVisual';
 import { PlayerCreature } from '@/services/battlePetsApi';
+import { petSound } from '../utils/petSoundFx';
 
 // Keyframe animations for expressive interactions
 const heartFloat = keyframes`
@@ -216,6 +217,7 @@ export function InteractivePlaygroundStage({
     }
 
     setState('happy');
+    petSound.playPetPop();
     showQuickSpeech('🥰 Thích quá, cảm ơn sen nhé!', 2500);
     spawnFloatingEffect(petPos.x, petPos.y - 15, '💖');
     spawnFloatingEffect(petPos.x - 5, petPos.y - 20, '✨');
@@ -275,6 +277,7 @@ export function InteractivePlaygroundStage({
 
   // Actions: Ném đồ ăn / Đồ chơi / Cho ngủ
   const handleDropFood = () => {
+    petSound.playPetPop();
     setActiveItem({
       id: Date.now(),
       type: 'food',
@@ -285,6 +288,7 @@ export function InteractivePlaygroundStage({
   };
 
   const handleDropBall = () => {
+    petSound.playHit();
     setActiveItem({
       id: Date.now(),
       type: 'ball',

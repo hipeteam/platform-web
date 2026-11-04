@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Typography,
@@ -8,11 +8,16 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  IconButton,
+  Tooltip,
+  keyframes,
 } from '@mui/material';
 import {
   SportsEsports as BattleIcon,
   CheckCircle as VictoryIcon,
   Cancel as DefeatIcon,
+  VolumeUp as VolumeUpIcon,
+  VolumeOff as VolumeOffIcon,
 } from '@mui/icons-material';
 import { CreatureVisual } from './CreatureVisual';
 import {
@@ -20,6 +25,22 @@ import {
   BattleResult,
   executePvEBattle,
 } from '@/services/battlePetsApi';
+import { petSound } from '../utils/petSoundFx';
+
+const floatDamage = keyframes`
+  0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+  20% { transform: translate(-50%, -15px) scale(1.3); opacity: 1; }
+  75% { transform: translate(-50%, -45px) scale(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -75px) scale(0.85); opacity: 0; }
+`;
+
+const arenaRumble = keyframes`
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(3px, 1px); }
+`;
 
 interface BattleArenaArenaProps {
   creature: PlayerCreature;
@@ -35,11 +56,39 @@ export function BattleArenaStage({
   const [inBattle, setInBattle] = useState(false);
   const [battleResult, setBattleResult] = useState<BattleResult | null>(null);
   const [attacking, setAttacking] = useState(false);
+  const [shaking, setShaking] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => petSound.isMuted());
+  const [floatingDamage, setFloatingDamage] = useState<{ id: number; text: string; isCrit?: boolean } | null>(null);
+
+  const toggleMute = () => {
+    setIsMuted(petSound.toggleMute());
+  };
 
   const handleFight = async () => {
     setInBattle(true);
     setBattleResult(null);
     setAttacking(true);
+    setFloatingDamage(null);
+
+    // Initial attack sound
+    const isCrit = Math.random() > 0.6;
+    if (isCrit) {
+      petSound.playCritHit();
+    } else {
+      petSound.playHit();
+    }
+
+    // Trigger visual hit impact
+    setShaking(true);
+    setTimeout(() => setShaking(false), 350);
+
+    // Show floating damage over opponent
+    const estimatedDmg = isCrit ? Math.floor(creature.attack * 1.6) : creature.attack;
+    setFloatingDamage({
+      id: Date.now(),
+      text: `-${estimatedDmg} ${isCrit ? '💥 BẠO KÍCH!' : '⚔️'}`,
+      isCrit,
+    });
 
     try {
       const res = await executePvEBattle(guestId, creature.id);
@@ -47,8 +96,13 @@ export function BattleArenaStage({
         setAttacking(false);
         setBattleResult(res);
         setInBattle(false);
+        if (res.is_victory) {
+          petSound.playVictory();
+        } else {
+          petSound.playDefeat();
+        }
         onBattleFinished(res);
-      }, 1000);
+      }, 1100);
     } catch {
       setInBattle(false);
       setAttacking(false);
@@ -57,20 +111,39 @@ export function BattleArenaStage({
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" sx={{ fontWeight: 800, color: '#ef4444' }}>
-          ⚔️ Elemental Battle Arena (Turn-Based PvE)
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Engage in tactical turn-based combat against wild abyssal monsters. Results and rewards are calculated directly on the server.
-        </Typography>
+      {/* Header bar with Sound Toggle */}
+      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, color: '#ef4444' }}>
+            ⚔️ Đấu Trường Nguyên Tố (Turn-Based PvE)
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Thách đấu quái thú hắc ám hoang dã. Kết quả chiến đấu và phần thưởng kinh nghiệm được tính toán trực tiếp từ máy chủ.
+          </Typography>
+        </Box>
+
+        <Tooltip title={isMuted ? 'Bật âm thanh đấu trường' : 'Tắt âm thanh'}>
+          <IconButton
+            size="small"
+            onClick={toggleMute}
+            sx={{
+              p: 1,
+              borderRadius: '12px',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              bgcolor: isMuted ? 'rgba(0,0,0,0.2)' : 'rgba(239, 68, 68, 0.15)',
+              color: isMuted ? 'text.secondary' : '#ef4444',
+            }}
+          >
+            {isMuted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
+          </IconButton>
+        </Tooltip>
       </Box>
 
       {/* Battlefield Display */}
       <Paper
         elevation={0}
         sx={{
-          height: 360,
+          height: 380,
           borderRadius: 5,
           background: 'linear-gradient(180deg, #18181b 0%, #27272a 100%)',
           border: '1px solid rgba(239, 68, 68, 0.3)',
@@ -80,11 +153,12 @@ export function BattleArenaStage({
           justifyContent: 'space-between',
           alignItems: 'center',
           overflow: 'hidden',
+          animation: shaking ? `${arenaRumble} 0.35s ease-in-out` : 'none',
         }}
       >
         {/* Player Creature Side */}
         <Box sx={{ textAlign: 'center', zIndex: 2, minWidth: 200 }}>
-          <Chip label="ALLY" color="primary" size="small" sx={{ fontWeight: 800, mb: 1 }} />
+          <Chip label="ĐỒNG MINH" color="primary" size="small" sx={{ fontWeight: 800, mb: 1 }} />
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
             {creature.nickname}
           </Typography>
@@ -135,28 +209,57 @@ export function BattleArenaStage({
               textTransform: 'none',
               background: 'linear-gradient(135deg, #ef4444, #b91c1c)',
               boxShadow: '0 8px 20px -5px rgba(239, 68, 68, 0.6)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #dc2626, #991b1b)',
+              },
             }}
           >
-            {inBattle ? 'Fighting...' : 'Battle Now!'}
+            {inBattle ? 'Đang quyết đấu...' : 'Giao đấu ngay!'}
           </Button>
         </Box>
 
         {/* Wild Opponent Side */}
-        <Box sx={{ textAlign: 'center', zIndex: 2, minWidth: 200 }}>
-          <Chip label="OPPONENT" color="error" size="small" sx={{ fontWeight: 800, mb: 1 }} />
+        <Box sx={{ textAlign: 'center', zIndex: 2, minWidth: 200, position: 'relative' }}>
+          {/* Floating Damage Number */}
+          {floatingDamage && (
+            <Box
+              key={floatingDamage.id}
+              sx={{
+                position: 'absolute',
+                top: 20,
+                left: '50%',
+                fontWeight: 900,
+                fontSize: floatingDamage.isCrit ? '1.5rem' : '1.2rem',
+                color: floatingDamage.isCrit ? '#facc15' : '#ef4444',
+                textShadow: '0 0 10px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.6)',
+                zIndex: 10,
+                pointerEvents: 'none',
+                whiteSpace: 'nowrap',
+                animation: `${floatDamage} 1s ease-out forwards`,
+              }}
+            >
+              {floatingDamage.text}
+            </Box>
+          )}
+
+          <Chip label="ĐỐI THỦ HOANG DÃ" color="error" size="small" sx={{ fontWeight: 800, mb: 1 }} />
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
-            {battleResult?.opponent_name || 'Wild Fiend'}
+            {battleResult?.opponent_name || 'Bạch Hổ Hắc Ám'}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-            Wild Abyss Elite
+            Tinh Anh Vực Thẳm • Dark
           </Typography>
 
           <Box sx={{ width: 140, mx: 'auto', mb: 1 }}>
             <LinearProgress
               variant="determinate"
-              value={battleResult?.is_victory ? 0 : 100}
+              value={battleResult ? (battleResult.is_victory ? 0 : 35) : 100}
               color="error"
-              sx={{ height: 6, borderRadius: 3 }}
+              sx={{
+                height: 6,
+                borderRadius: 3,
+                transition: 'value 0.6s ease-out',
+              }}
             />
             <Typography variant="caption" sx={{ fontSize: '0.7rem' }}>
               HP: {battleResult?.is_victory ? '0 / 480' : '480 / 480'}
@@ -191,11 +294,11 @@ export function BattleArenaStage({
             )}
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                {battleResult.is_victory ? 'VICTORY ACHIEVED!' : 'DEFEATED!'}
+                {battleResult.is_victory ? 'CHIẾN THẮNG HUY HOÀNG!' : 'THẤT BẠI TIẾC NUỐI!'}
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Reward: +{battleResult.coins_reward} Coins • +{battleResult.xp_reward} XP
-                {battleResult.level_up && ' • LEVEL UP! ⭐'}
+                Phần thưởng: +{battleResult.coins_reward} Xu • +{battleResult.xp_reward} XP
+                {battleResult.level_up && ' • THĂNG CẤP! ⭐'}
               </Typography>
             </Box>
           </Box>
@@ -203,7 +306,7 @@ export function BattleArenaStage({
           <Divider sx={{ my: 1.5, opacity: 0.1 }} />
 
           <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#f59e0b' }}>
-            📜 Server Battle Action Log:
+            📜 Nhật Ký Đòn Đánh Chi Tiết:
           </Typography>
           <Box sx={{ maxHeight: 150, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             {battleResult.combat_log.map((log, idx) => (

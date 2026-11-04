@@ -19,7 +19,9 @@ import {
   Favorite as HeartIcon,
   Add as AddIcon,
   Launch as LaunchIcon,
+  QrCode2 as QrIcon,
 } from '@mui/icons-material';
+import { ShareExperienceModal } from './ShareExperienceModal';
 import {
   LoveExperienceSummary,
   createLoveExperience,
@@ -38,6 +40,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
   const [yesText, setYesText] = useState('YES! A thousand times YES ❤️');
   const [noBehavior, setNoBehavior] = useState<'dodge' | 'shrink' | 'runaway'>('dodge');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [shareTargetExp, setShareTargetExp] = useState<LoveExperienceSummary | null>(null);
 
   const handleCreate = async () => {
     if (!recipientName.trim()) return;
@@ -150,6 +153,21 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Button
                   size="small"
+                  variant="contained"
+                  startIcon={<QrIcon />}
+                  onClick={() => setShareTargetExp(exp)}
+                  sx={{
+                    textTransform: 'none',
+                    borderRadius: 2,
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #f43f5e, #ec4899)',
+                    '&:hover': { background: 'linear-gradient(135deg, #e11d48, #db2777)' },
+                  }}
+                >
+                  Chia sẻ & QR
+                </Button>
+                <Button
+                  size="small"
                   variant="outlined"
                   startIcon={<LaunchIcon />}
                   component="a"
@@ -157,7 +175,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
                   target="_blank"
                   sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(244, 114, 182, 0.4)', color: '#f472b6' }}
                 >
-                  Open Link
+                  Xem trước
                 </Button>
               </Box>
             </Paper>
@@ -225,6 +243,12 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ShareExperienceModal
+        open={Boolean(shareTargetExp)}
+        onClose={() => setShareTargetExp(null)}
+        experience={shareTargetExp}
+      />
 
       <Snackbar
         open={Boolean(copiedSlug)}

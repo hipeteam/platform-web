@@ -14,7 +14,9 @@ import {
 import {
   Add as AddIcon,
   Launch as LaunchIcon,
+  QrCode2 as QrIcon,
 } from '@mui/icons-material';
+import { ShareExperienceModal } from './ShareExperienceModal';
 import {
   LoveExperienceSummary,
   createLoveExperience,
@@ -30,6 +32,7 @@ export function MysteryGiftStudio({ experiences, onRefresh }: MysteryGiftStudioP
   const [title, setTitle] = useState('A Sweet Surprise Inside');
   const [recipientName, setRecipientName] = useState('');
   const [giftSecret, setGiftSecret] = useState('A weekend trip together & infinite hugs! 🎟️✨');
+  const [shareTargetExp, setShareTargetExp] = useState<LoveExperienceSummary | null>(null);
 
   const handleCreate = async () => {
     if (!recipientName.trim()) return;
@@ -90,17 +93,34 @@ export function MysteryGiftStudio({ experiences, onRefresh }: MysteryGiftStudioP
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
                 For {exp.recipient_name} • Views: {exp.view_count}
               </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<LaunchIcon />}
-                component="a"
-                href={`/love-lab/view/${exp.slug}`}
-                target="_blank"
-                sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(245, 158, 11, 0.4)', color: '#f59e0b' }}
-              >
-                Open Surprise
-              </Button>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<QrIcon />}
+                  onClick={() => setShareTargetExp(exp)}
+                  sx={{
+                    textTransform: 'none',
+                    borderRadius: 2,
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                    color: '#fff',
+                  }}
+                >
+                  Chia sẻ & QR
+                </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<LaunchIcon />}
+                  component="a"
+                  href={`/love-lab/view/${exp.slug}`}
+                  target="_blank"
+                  sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(245, 158, 11, 0.4)', color: '#f59e0b' }}
+                >
+                  Xem trước
+                </Button>
+              </Box>
             </Paper>
           </Grid>
         ))}
@@ -142,6 +162,11 @@ export function MysteryGiftStudio({ experiences, onRefresh }: MysteryGiftStudioP
           </Button>
         </DialogActions>
       </Dialog>
+      <ShareExperienceModal
+        open={Boolean(shareTargetExp)}
+        onClose={() => setShareTargetExp(null)}
+        experience={shareTargetExp}
+      />
     </Box>
   );
 }

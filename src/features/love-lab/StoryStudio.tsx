@@ -14,7 +14,9 @@ import {
 import {
   Add as AddIcon,
   Launch as LaunchIcon,
+  QrCode2 as QrIcon,
 } from '@mui/icons-material';
+import { ShareExperienceModal } from './ShareExperienceModal';
 import {
   LoveExperienceSummary,
   createLoveExperience,
@@ -30,6 +32,7 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
   const [title, setTitle] = useState('Our Journey of Love');
   const [recipientName, setRecipientName] = useState('');
   const [relationshipDate, setRelationshipDate] = useState('2024-02-14');
+  const [shareTargetExp, setShareTargetExp] = useState<LoveExperienceSummary | null>(null);
 
   const handleCreate = async () => {
     if (!recipientName.trim()) return;
@@ -112,6 +115,21 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Button
                   size="small"
+                  variant="contained"
+                  startIcon={<QrIcon />}
+                  onClick={() => setShareTargetExp(exp)}
+                  sx={{
+                    textTransform: 'none',
+                    borderRadius: 2,
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+                    color: '#fff',
+                  }}
+                >
+                  Chia sẻ & QR
+                </Button>
+                <Button
+                  size="small"
                   variant="outlined"
                   startIcon={<LaunchIcon />}
                   component="a"
@@ -119,7 +137,7 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
                   target="_blank"
                   sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(236, 72, 153, 0.4)', color: '#ec4899' }}
                 >
-                  View Page
+                  Xem trước
                 </Button>
               </Box>
             </Paper>
@@ -163,6 +181,11 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
           </Button>
         </DialogActions>
       </Dialog>
+      <ShareExperienceModal
+        open={Boolean(shareTargetExp)}
+        onClose={() => setShareTargetExp(null)}
+        experience={shareTargetExp}
+      />
     </Box>
   );
 }

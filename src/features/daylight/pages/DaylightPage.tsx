@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Container, Grid, CircularProgress } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { Language } from '../types/daylight.types';
+import { useLanguage } from '@/lib/language-context';
 import { fetchLiveWeather } from '../services/weatherApi';
 import { calculateSolarTimes } from '../services/solarCalculator';
 import {
@@ -19,16 +19,19 @@ import { WeatherAtmosphereCanvas } from '../components/background/WeatherAtmosph
 import { DynamicSkyGradient } from '../components/background/DynamicSkyGradient';
 
 export const DaylightPage: React.FC = () => {
-  // Language state synchronized with system or user choice
-  const [lang, setLang] = useState<Language>(() => {
-    const saved = localStorage.getItem('daylight-lang');
-    if (saved === 'vi' || saved === 'en') return saved;
-    return 'vi';
-  });
+  // Global Language context
+  const { lang, setLang } = useLanguage();
 
   // Location state (saved location or attempt real GPS on first open)
   const [location, setLocation] = useState<UserLocation>(() => getStoredLocation());
   const [isLocationModalOpen, setLocationModalOpen] = useState(false);
+
+  // Listen for open location modal request from Global Topbar
+  useEffect(() => {
+    const handleOpenModal = () => setLocationModalOpen(true);
+    window.addEventListener('devnexus-open-location-modal', handleOpenModal);
+    return () => window.removeEventListener('devnexus-open-location-modal', handleOpenModal);
+  }, []);
 
   // Auto-prompt GPS on first run if not yet customized
   useEffect(() => {
@@ -38,6 +41,7 @@ export const DaylightPage: React.FC = () => {
         .then((realLoc) => {
           setLocation(realLoc);
           saveStoredLocation(realLoc);
+          window.dispatchEvent(new CustomEvent('devnexus-location-changed', { detail: realLoc }));
         })
         .catch(() => {
           // Keep default if permission not yet granted
@@ -86,7 +90,7 @@ export const DaylightPage: React.FC = () => {
         sx={{
           position: 'relative',
           zIndex: 2,
-          py: { xs: 3, md: 5 },
+          py: { xs: 2, md: 4 },
         }}
       >
         {/* Hero with live clock & dynamic greeting */}
@@ -95,10 +99,7 @@ export const DaylightPage: React.FC = () => {
         {/* Featured Inspirational Quote */}
         <DaylightQuoteCard
           lang={lang}
-          onToggleLang={(newLang) => {
-            setLang(newLang);
-            localStorage.setItem('daylight-lang', newLang);
-          }}
+          onToggleLang={(newLang) => setLang(newLang)}
         />
 
         {/* Main Grid: Weather & Sun Orbit Visualizer */}
@@ -132,7 +133,11 @@ export const DaylightPage: React.FC = () => {
         open={isLocationModalOpen}
         onClose={() => setLocationModalOpen(false)}
         currentLocation={location}
-        onSelectLocation={(newLoc) => setLocation(newLoc)}
+        onSelectLocation={(newLoc) => {
+          setLocation(newLoc);
+          saveStoredLocation(newLoc);
+          window.dispatchEvent(new CustomEvent('devnexus-location-changed', { detail: newLoc }));
+        }}
         lang={lang}
       />
     </Box>

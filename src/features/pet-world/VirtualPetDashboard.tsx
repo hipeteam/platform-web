@@ -175,13 +175,13 @@ export function VirtualPetDashboard() {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, bgcolor: 'rgba(245, 158, 11, 0.15)', px: 1.5, py: 0.8, borderRadius: 3 }}>
             <CoinIcon sx={{ color: '#f59e0b', fontSize: 20 }} />
             <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#f59e0b' }}>
-              {coins} Coins
+              {coins} Xu
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, bgcolor: 'rgba(236, 72, 153, 0.15)', px: 1.5, py: 0.8, borderRadius: 3 }}>
             <BondIcon sx={{ color: '#ec4899', fontSize: 18 }} />
             <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#ec4899' }}>
-              {activeCreature.bond} Bond
+              {activeCreature.bond} Thân thiết
             </Typography>
           </Box>
         </Box>
@@ -248,7 +248,7 @@ export function VirtualPetDashboard() {
                   '&:hover': { bgcolor: '#ea580c' },
                 }}
               >
-                Combat Training (+35 XP)
+                Rèn luyện Chiến đấu (+35 XP)
               </Button>
               <Button
                 variant="contained"
@@ -265,7 +265,7 @@ export function VirtualPetDashboard() {
                   '&:hover': { bgcolor: '#9333ea' },
                 }}
               >
-                Evolve Form (Req Lv.5)
+                Đột phá Tiến hóa (Y/c Lv.5)
               </Button>
             </Paper>
           </Grid>
@@ -285,13 +285,13 @@ export function VirtualPetDashboard() {
               }}
             >
               <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                Combat Attributes
+                Chỉ số Chiến đấu
               </Typography>
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <HpIcon sx={{ color: '#22c55e', fontSize: 20 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Health Points (HP)</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Sinh lực (HP)</Typography>
                 </Box>
                 <Typography variant="body2" sx={{ fontWeight: 800 }}>{activeCreature.max_hp}</Typography>
               </Box>
@@ -299,7 +299,7 @@ export function VirtualPetDashboard() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <AtkIcon sx={{ color: '#ef4444', fontSize: 20 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Attack (ATK)</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Sức công (ATK)</Typography>
                 </Box>
                 <Typography variant="body2" sx={{ fontWeight: 800 }}>{activeCreature.attack}</Typography>
               </Box>
@@ -307,7 +307,7 @@ export function VirtualPetDashboard() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <ShieldIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Defense (DEF)</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Phòng ngự (DEF)</Typography>
                 </Box>
                 <Typography variant="body2" sx={{ fontWeight: 800 }}>{activeCreature.defense}</Typography>
               </Box>
@@ -315,14 +315,14 @@ export function VirtualPetDashboard() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <SpdIcon sx={{ color: '#eab308', fontSize: 20 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Speed (SPD)</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>Thân pháp (SPD)</Typography>
                 </Box>
                 <Typography variant="body2" sx={{ fontWeight: 800 }}>{activeCreature.speed}</Typography>
               </Box>
 
               <Box sx={{ pt: 1, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.8 }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>Level XP Progress</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>Tiến độ Cấp độ</Typography>
                   <Typography variant="caption" sx={{ fontWeight: 800 }}>{activeCreature.xp} / {activeCreature.level * 60}</Typography>
                 </Box>
                 <LinearProgress variant="determinate" value={Math.min(100, (activeCreature.xp / (activeCreature.level * 60)) * 100)} sx={{ height: 6, borderRadius: 3 }} />
@@ -331,14 +331,14 @@ export function VirtualPetDashboard() {
               {/* Skills List */}
               <Box sx={{ pt: 1 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1, color: '#f97316' }}>
-                  Awakened Skills:
+                  Tuyệt kỹ Thức tỉnh:
                 </Typography>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                   {activeCreature.skills.map((sk) => (
                     <Box key={sk.id} sx={{ p: 1.2, borderRadius: 2, bgcolor: 'rgba(255, 255, 255, 0.04)' }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                         <Typography variant="caption" sx={{ fontWeight: 800 }}>{sk.name}</Typography>
-                        <Typography variant="caption" sx={{ color: 'warning.main' }}>Power: {sk.power || 40}</Typography>
+                        <Typography variant="caption" sx={{ color: 'warning.main' }}>Uy lực: {sk.power || 40}</Typography>
                       </Box>
                       {sk.desc && (
                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.7rem' }}>

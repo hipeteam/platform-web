@@ -6,7 +6,7 @@ test.describe('Table Schema product and test page', () => {
   });
 
   test('opens from the Extension Hub', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/hub');
     await page.getByRole('link', { name: /Test Scenarios/i }).click();
     await expect(page).toHaveURL(/\/table-schema/);
     await expect(page.getByRole('heading', { name: 'Reliable reports from changing web tables.' })).toBeVisible();
@@ -48,7 +48,25 @@ test.describe('Table Schema product and test page', () => {
 
   test('stays within a narrow mobile viewport', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-320', 'Responsive overflow is checked at the configured mobile viewport.');
-    const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
+    const dimensions = await page.evaluate(() => {
+    const overflowing = [];
+    const all = document.querySelectorAll('*');
+    for (const el of all) {
+      const rect = el.getBoundingClientRect();
+      if (rect.right > document.documentElement.clientWidth + 1 || el.scrollWidth > document.documentElement.clientWidth + 1) {
+        overflowing.push({
+          tag: el.tagName,
+          id: el.id,
+          cls: el.className ? String(el.className).slice(0, 50) : '',
+          rectRight: Math.round(rect.right),
+          scrollWidth: el.scrollWidth,
+          text: el.textContent ? el.textContent.trim().slice(0, 40) : ''
+        });
+      }
+    }
+    return { width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, overflowing };
+  });
+  console.log('OVERFLOW:', JSON.stringify(dimensions.overflowing, null, 2));
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);
   });
 

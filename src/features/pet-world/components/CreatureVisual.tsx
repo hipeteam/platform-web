@@ -62,6 +62,8 @@ export interface CreatureVisualProps {
   state?: 'idle' | 'walking' | 'running' | 'sleeping' | 'happy' | 'eating' | 'playing' | 'attacking' | 'hurt' | 'victory';
   mood?: string;
   evolutionTier?: number;
+  level?: number;
+  showStageBadge?: boolean;
 }
 
 export function CreatureVisual({
@@ -73,6 +75,8 @@ export function CreatureVisual({
   state = 'idle',
   mood = 'neutral',
   evolutionTier = 1,
+  level,
+  showStageBadge = false,
 }: CreatureVisualProps) {
   const isSleeping = state === 'sleeping' || mood === 'sleepy';
   const isHappy = state === 'happy' || state === 'victory' || mood === 'happy' || mood === 'excited';
@@ -793,7 +797,7 @@ export function CreatureVisual({
       />
 
       {/* Awakened Evolution Tier 2/3 Crown & Wings Overlay */}
-      {evolutionTier >= 2 && (
+      {(evolutionTier >= 2 || (level && level >= 5)) && (
         <Box
           sx={{
             position: 'absolute',
@@ -807,7 +811,36 @@ export function CreatureVisual({
             pointerEvents: 'none',
           }}
         >
-          {evolutionTier >= 3 ? '👑✨' : '⭐'}
+          {evolutionTier >= 3 || (level && level >= 10) ? '👑🔥' : '⭐✨'}
+        </Box>
+      )}
+
+      {/* Dragon Growth Stage Pill Badge (Chuẩn Đảo Rồng) */}
+      {showStageBadge && (
+        <Box
+          sx={{
+            position: 'absolute',
+            bottom: -8,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            bgcolor: 'rgba(0,0,0,0.75)',
+            border: `1px solid ${elemColors.primary}`,
+            color: '#fff',
+            fontSize: '0.62rem',
+            fontWeight: 800,
+            px: 1,
+            py: 0.2,
+            borderRadius: 3,
+            whiteSpace: 'nowrap',
+            zIndex: 4,
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          {evolutionTier >= 3 || (level && level >= 10)
+            ? '🐉 Thần Rồng Titan'
+            : evolutionTier >= 2 || (level && level >= 5)
+            ? '🦎 Rồng Thiếu Niên'
+            : '🐣 Rồng Con'}
         </Box>
       )}
 

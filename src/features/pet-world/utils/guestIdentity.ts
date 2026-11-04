@@ -6,7 +6,7 @@
 const GUEST_ID_KEY = 'devnexus_pet_guest_id';
 
 export function getOrCreateGuestId(): string {
-  if (typeof window === 'undefined') {
+  if (typeof localStorage === 'undefined') {
     return 'default_guest_player';
   }
   let guestId = localStorage.getItem(GUEST_ID_KEY);
@@ -19,7 +19,7 @@ export function getOrCreateGuestId(): string {
 }
 
 export function resetGuestIdentity(): string {
-  if (typeof window !== 'undefined') {
+  if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(GUEST_ID_KEY);
   }
   return getOrCreateGuestId();

@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Box, Button, Typography, useTheme } from '@mui/material';
 import { OpenInNew as OpenInNewIcon } from '@mui/icons-material';
+import { useLanguage } from '@/lib/language-context';
 
 export function LifeGuidePage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const { t } = useLanguage();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   // Synchronize theme state to iframe whenever theme.palette.mode changes
@@ -72,7 +74,7 @@ export function LifeGuidePage() {
               letterSpacing: '-0.01em',
             }}
           >
-            Cẩm nang sống đáng giá
+            {t('Cẩm nang sống đáng giá', 'Valuable Life Guide')}
           </Typography>
           <Typography
             variant="body2"
@@ -82,7 +84,10 @@ export function LifeGuidePage() {
               mt: 0.3,
             }}
           >
-            Bản tiếng Việt offline: Tra cứu lời khuyên thực chứng về sức khỏe, pháp luật, tài chính và đời sống
+            {t(
+              'Bản tiếng Việt offline: Tra cứu lời khuyên thực chứng về sức khỏe, pháp luật, tài chính và đời sống',
+              'Offline Handbook: Evidence-based guidance on health, law, finance, and daily wellbeing'
+            )}
           </Typography>
         </Box>
 
@@ -107,7 +112,7 @@ export function LifeGuidePage() {
             },
           }}
         >
-          Mở tab riêng toàn màn hình
+          {t('Mở tab riêng toàn màn hình', 'Open in New Fullscreen Tab')}
         </Button>
       </Box>
 
@@ -118,16 +123,17 @@ export function LifeGuidePage() {
           borderRadius: '16px',
           overflow: 'hidden',
           border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : theme.palette.divider}`,
+          bgcolor: isDark ? 'rgba(15, 23, 42, 0.6)' : 'background.paper',
           boxShadow: isDark
-            ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
-            : '0 4px 20px -2px rgba(148, 163, 184, 0.15)',
-          bgcolor: isDark ? '#1b1b1f' : theme.palette.background.paper,
+            ? '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
+            : '0 4px 20px 0 rgba(0, 0, 0, 0.05)',
+          position: 'relative',
         }}
       >
         <iframe
           ref={iframeRef}
           src="/life-guide.html"
-          title="Cẩm nang sống đáng giá"
+          title={t('Cẩm nang sống đáng giá', 'Life Guide Frame')}
           style={{
             width: '100%',
             height: '100%',

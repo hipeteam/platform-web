@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogActions,
   Snackbar,
+  useTheme,
 } from '@mui/material';
 import {
   ContentCopy as CopyIcon,
@@ -26,6 +27,7 @@ import {
   LoveExperienceSummary,
   createLoveExperience,
 } from '@/services/loveLabApi';
+import { useLanguage } from '@/lib/language-context';
 
 interface ConfessionBuilderProps {
   experiences: LoveExperienceSummary[];
@@ -33,11 +35,20 @@ interface ConfessionBuilderProps {
 }
 
 export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderProps) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const { t, lang } = useLanguage();
+  const isVi = lang === 'vi';
+
   const [openModal, setOpenModal] = useState(false);
   const [recipientName, setRecipientName] = useState('');
-  const [question, setQuestion] = useState('Will you be my Valentine?');
-  const [message, setMessage] = useState('Every second spent with you is a memory I treasure forever...');
-  const [yesText, setYesText] = useState('YES! A thousand times YES ❤️');
+  const [question, setQuestion] = useState(isVi ? 'Em sẽ đồng ý làm người yêu anh chứ?' : 'Will you be my Valentine?');
+  const [message, setMessage] = useState(
+    isVi
+      ? 'Từng giây từng phút bên em là những khoảnh khắc quý giá nhất trong cuộc đời anh...'
+      : 'Every second spent with you is a memory I treasure forever...'
+  );
+  const [yesText, setYesText] = useState(isVi ? 'Em đồng ý! Ngàn lần đồng ý ❤️' : 'YES! A thousand times YES ❤️');
   const [noBehavior, setNoBehavior] = useState<'dodge' | 'shrink' | 'runaway'>('dodge');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [shareTargetExp, setShareTargetExp] = useState<LoveExperienceSummary | null>(null);
@@ -71,10 +82,13 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700, color: '#f43f5e' }}>
-            💌 Love Confession & Proposal Builder
+            {t('💌 Thư Tỏ Tình & Lời Cầu Hôn Ngọt Ngào', '💌 Love Confession & Proposal Builder')}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Create an interactive confession link with runaway NO button and celebration fireworks.
+            {t(
+              'Tạo liên kết tỏ tình tương tác với nút KHÔNG biết né tránh cực đáng yêu và pháo hoa rực rỡ.',
+              'Create an interactive confession link with runaway NO button and celebration fireworks.'
+            )}
           </Typography>
         </Box>
         <Button
@@ -88,7 +102,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
             fontWeight: 600,
           }}
         >
-          New Confession
+          {t('Tạo Thư Mới', 'New Confession')}
         </Button>
       </Box>
 
@@ -101,15 +115,17 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
               sx={{
                 p: 3,
                 borderRadius: 3,
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(244, 114, 182, 0.2)',
+                background: isDark ? 'rgba(17, 27, 46, 0.75)' : 'rgba(255, 255, 255, 0.9)',
+                backdropFilter: 'blur(16px)',
+                border: `1px solid ${isDark ? 'rgba(244, 114, 182, 0.2)' : 'rgba(244, 114, 182, 0.35)'}`,
+                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.4)' : '0 8px 20px -4px rgba(244, 63, 94, 0.1)',
                 position: 'relative',
               }}
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1.5 }}>
                 <Chip
                   size="small"
-                  label={exp.status.toUpperCase()}
+                  label={exp.status === 'published' ? t('ĐÃ XUẤT BẢN', 'PUBLISHED') : t('BẢN NHÁP', 'DRAFT')}
                   color={exp.status === 'published' ? 'success' : 'default'}
                   sx={{ fontSize: '0.75rem', fontWeight: 600 }}
                 />
@@ -117,17 +133,17 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
                   <Chip
                     size="small"
                     icon={<HeartIcon sx={{ fontSize: 14 }} />}
-                    label="Said YES! ❤️"
+                    label={t('Đã Đồng Ý! ❤️', 'Said YES! ❤️')}
                     sx={{ bgcolor: 'rgba(236, 72, 153, 0.2)', color: '#ec4899', fontWeight: 600 }}
                   />
                 )}
               </Box>
 
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-                To: {exp.recipient_name}
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5, color: isDark ? '#ffffff' : theme.palette.text.primary }}>
+                {t('Gửi tới', 'To')}: {exp.recipient_name}
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 2 }}>
-                Views: {exp.view_count} • Created: {new Date(exp.created_at).toLocaleDateString()}
+                {t('Lượt xem', 'Views')}: {exp.view_count} • {t('Khởi tạo', 'Created')}: {new Date(exp.created_at).toLocaleDateString(isVi ? 'vi-VN' : 'en-US')}
               </Typography>
 
               {/* Share link snippet */}
@@ -136,9 +152,9 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
                   display: 'flex',
                   alignItems: 'center',
                   p: 1.2,
-                  bgcolor: 'rgba(0, 0, 0, 0.25)',
+                  bgcolor: isDark ? 'rgba(0, 0, 0, 0.3)' : 'rgba(244, 114, 182, 0.08)',
                   borderRadius: 2,
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(244, 114, 182, 0.25)'}`,
                   mb: 2,
                 }}
               >
@@ -164,7 +180,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
                     '&:hover': { background: 'linear-gradient(135deg, #e11d48, #db2777)' },
                   }}
                 >
-                  Chia sẻ & QR
+                  {t('Chia sẻ & Mã QR', 'Share & QR')}
                 </Button>
                 <Button
                   size="small"
@@ -175,7 +191,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
                   target="_blank"
                   sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(244, 114, 182, 0.4)', color: '#f472b6' }}
                 >
-                  Xem trước
+                  {t('Xem trước', 'Preview')}
                 </Button>
               </Box>
             </Paper>
@@ -184,24 +200,38 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
       </Grid>
 
       {/* Creation Modal */}
-      <Dialog open={openModal} onClose={() => setOpenModal(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: '#f43f5e' }}>Create Proposal / Confession</DialogTitle>
+      <Dialog
+        open={openModal}
+        onClose={() => setOpenModal(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            bgcolor: isDark ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
+            backdropFilter: 'blur(20px)',
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: '#f43f5e' }}>
+          {t('Tạo Lời Cầu Hôn / Tỏ Tình', 'Create Proposal / Confession')}
+        </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
           <TextField
-            label="Recipient Name"
-            placeholder="e.g. My Princess / Sweetheart"
+            label={t('Tên Người Nhận', 'Recipient Name')}
+            placeholder={t('Ví dụ: Công Chúa Nhỏ / Em Bé', 'e.g. My Princess / Sweetheart')}
             fullWidth
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
           />
           <TextField
-            label="Proposal Question"
+            label={t('Câu Hỏi Tỏ Tình', 'Proposal Question')}
             fullWidth
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
           />
           <TextField
-            label="Tender Message"
+            label={t('Lời Nhắn Nhủ Yêu Thương', 'Tender Message')}
             multiline
             rows={3}
             fullWidth
@@ -209,20 +239,26 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
             onChange={(e) => setMessage(e.target.value)}
           />
           <TextField
-            label="Button YES Message"
+            label={t('Thông Điệp Khi Bấm "Đồng Ý"', 'Button YES Message')}
             fullWidth
             value={yesText}
             onChange={(e) => setYesText(e.target.value)}
           />
           <Box>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-              Behavior when hovering or tapping NO:
+              {t('Phản ứng khi rê chuột hoặc bấm vào nút "TỪ CHỐI":', 'Behavior when hovering or tapping NO:')}
             </Typography>
             <Box sx={{ display: 'flex', gap: 1 }}>
               {(['dodge', 'runaway', 'shrink'] as const).map((mode) => (
                 <Chip
                   key={mode}
-                  label={mode.toUpperCase()}
+                  label={
+                    mode === 'dodge'
+                      ? t('NÉ TRÁNH', 'DODGE')
+                      : mode === 'runaway'
+                      ? t('CHẠY TRỐN', 'RUNAWAY')
+                      : t('THU NHỎ', 'SHRINK')
+                  }
                   clickable
                   color={noBehavior === mode ? 'primary' : 'default'}
                   onClick={() => setNoBehavior(mode)}
@@ -232,14 +268,14 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 2.5 }}>
-          <Button onClick={() => setOpenModal(false)}>Cancel</Button>
+          <Button onClick={() => setOpenModal(false)}>{t('Hủy', 'Cancel')}</Button>
           <Button
             variant="contained"
             disabled={!recipientName.trim()}
             onClick={handleCreate}
             sx={{ background: 'linear-gradient(135deg, #e11d48, #ec4899)' }}
           >
-            Create & Generate Link
+            {t('Tạo & Tạo Liên Kết', 'Create & Generate Link')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -254,7 +290,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
         open={Boolean(copiedSlug)}
         autoHideDuration={3000}
         onClose={() => setCopiedSlug(null)}
-        message="Secret link copied to clipboard!"
+        message={t('Đã sao chép liên kết bí mật vào bộ nhớ tạm!', 'Secret link copied to clipboard!')}
       />
     </Box>
   );

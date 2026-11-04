@@ -8,6 +8,7 @@ import {
   Alert,
   Paper,
   keyframes,
+  useTheme,
 } from '@mui/material';
 import {
   LockOutlined as LockIcon,
@@ -15,6 +16,7 @@ import {
   KeyOutlined as KeyIcon,
 } from '@mui/icons-material';
 import { unlockLoveLab } from '@/services/loveLabApi';
+import { useLanguage } from '@/lib/language-context';
 
 const floatHeart = keyframes`
   0% { transform: translateY(0px) scale(0.9); opacity: 0.6; }
@@ -27,6 +29,10 @@ interface LoveLabLockScreenProps {
 }
 
 export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const { t } = useLanguage();
+
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +71,12 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
           width: '100%',
           p: { xs: 3.5, sm: 5 },
           borderRadius: 4,
-          background: 'rgba(255, 255, 255, 0.04)',
+          background: isDark ? 'rgba(17, 27, 46, 0.85)' : 'rgba(255, 255, 255, 0.92)',
           backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(244, 114, 182, 0.25)',
-          boxShadow: '0 20px 40px -15px rgba(236, 72, 153, 0.15)',
+          border: `1px solid ${isDark ? 'rgba(244, 114, 182, 0.25)' : 'rgba(244, 114, 182, 0.4)'}`,
+          boxShadow: isDark
+            ? '0 20px 40px -15px rgba(236, 72, 153, 0.25)'
+            : '0 16px 36px -10px rgba(244, 63, 94, 0.15)',
           textAlign: 'center',
           position: 'relative',
           overflow: 'hidden',
@@ -101,11 +109,14 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             mb: 1,
           }}
         >
-          A Little Secret Place
+          {t('Góc Nhỏ Bí Mật', 'A Little Secret Place')}
         </Typography>
 
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3.5, lineHeight: 1.6 }}>
-          This space is dedicated to tender moments and private memories. Enter the secret key to continue.
+          {t(
+            'Không gian riêng tư dành cho những khoảnh khắc dịu dàng và kỷ niệm ngọt ngào. Hãy nhập mật mã bí mật để tiếp tục.',
+            'This space is dedicated to tender moments and private memories. Enter the secret key to continue.'
+          )}
         </Typography>
 
         {error && (
@@ -119,7 +130,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             fullWidth
             type="password"
             autoFocus
-            placeholder="Secret Key"
+            placeholder={t('Mật mã bí mật...', 'Secret Key...')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={loading}
@@ -130,9 +141,9 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
               mb: 3,
               '& .MuiOutlinedInput-root': {
                 borderRadius: 3,
-                bgcolor: 'rgba(0, 0, 0, 0.2)',
+                bgcolor: isDark ? 'rgba(0, 0, 0, 0.25)' : 'rgba(244, 114, 182, 0.06)',
                 '& fieldset': {
-                  borderColor: 'rgba(244, 114, 182, 0.3)',
+                  borderColor: isDark ? 'rgba(244, 114, 182, 0.3)' : 'rgba(244, 114, 182, 0.45)',
                 },
                 '&:hover fieldset': {
                   borderColor: '#f472b6',
@@ -162,7 +173,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
               },
             }}
           >
-            {loading ? 'Unlocking...' : 'Unlock Love Lab'}
+            {loading ? t('Đang mở khóa...', 'Unlocking...') : t('Mở khóa Love Lab', 'Unlock Love Lab')}
           </Button>
         </Box>
       </Paper>

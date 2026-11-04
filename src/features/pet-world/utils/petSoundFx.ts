@@ -316,6 +316,77 @@ class PetSoundManager {
     osc1.stop(this.ctx.currentTime + 0.7);
     osc2.stop(this.ctx.currentTime + 0.7);
   }
+
+  // Pet drop sound
+  public playDrop() {
+    if (this.muted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(180, this.ctx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.09);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.09);
+  }
+
+  // Pet merge pop sound (higher pitch based on tier)
+  public playMerge(tier: number = 1, combo: number = 1) {
+    if (this.muted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    const baseFreq = Math.min(1400, 300 + tier * 70 + (combo > 1 ? combo * 60 : 0));
+    const notes = [baseFreq, baseFreq * 1.25, baseFreq * 1.5];
+    notes.forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = combo > 2 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.035);
+      gain.gain.setValueAtTime(0.25, this.ctx.currentTime + idx * 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + idx * 0.035 + 0.16);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(this.ctx.currentTime + idx * 0.035);
+      osc.stop(this.ctx.currentTime + idx * 0.035 + 0.16);
+    });
+  }
+
+  // Booster tool sounds
+  public playBooster(type: 'hammer' | 'shake' | 'swap') {
+    if (this.muted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    if (type === 'hammer') {
+      this.playCritHit();
+      return;
+    }
+
+    if (type === 'shake') {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(80, this.ctx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.3);
+      return;
+    }
+
+    if (type === 'swap') {
+      this.playChannelling();
+    }
+  }
 }
 
 export const petSound = new PetSoundManager();

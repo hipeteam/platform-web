@@ -372,35 +372,87 @@ export function Layout({ children }: LayoutProps) {
             </Box>
           </Tooltip>
 
-          {/* Theme Toggle Button */}
+          {/* Modern Sliding Capsule Theme Toggle (Harmonized with Language Switcher) */}
           <Tooltip
             title={
               isDark
-                ? (lang === 'vi' ? 'Chuyển sang chế độ Sáng' : 'Switch to Light Mode')
-                : (lang === 'vi' ? 'Chuyển sang chế độ Tối' : 'Switch to Dark Mode')
+                ? (lang === 'vi' ? 'Đang ở chế độ Tối (Bấm để chuyển sang Sáng)' : 'Current: Dark Mode (Click for Light Mode)')
+                : (lang === 'vi' ? 'Đang ở chế độ Sáng (Bấm để chuyển sang Tối)' : 'Current: Light Mode (Click for Dark Mode)')
             }
             arrow
           >
-            <IconButton
-              size="small"
+            <Box
+              role="button"
+              tabIndex={0}
               onClick={toggleTheme}
-              aria-label="Toggle theme mode"
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               sx={{
-                width: 32,
-                height: 32,
+                display: 'inline-flex',
+                alignItems: 'center',
+                position: 'relative',
+                width: { xs: 66, sm: 72 },
+                height: 28,
                 borderRadius: '10px',
-                color: isDark ? '#fbbf24' : '#475569',
-                bgcolor: isDark ? 'rgba(251, 191, 36, 0.1)' : 'rgba(0, 0, 0, 0.04)',
-                border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.25)' : 'rgba(0, 0, 0, 0.08)'}`,
+                p: '2px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(226, 232, 240, 0.9)',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(203, 213, 225, 0.95)'}`,
+                boxShadow: isDark ? 'inset 0 2px 4px rgba(0,0,0,0.3)' : 'inset 0 1px 2px rgba(0,0,0,0.05)',
                 transition: 'all 0.2s ease',
-                '&:hover': {
-                  bgcolor: isDark ? 'rgba(251, 191, 36, 0.2)' : 'rgba(0, 0, 0, 0.08)',
-                  transform: 'rotate(15deg)',
-                },
               }}
             >
-              {isDark ? <LightModeIcon sx={{ fontSize: 18 }} /> : <DarkModeIcon sx={{ fontSize: 18 }} />}
-            </IconButton>
+              {/* Sliding Active Indicator */}
+              <Box
+                sx={{
+                  position: 'absolute',
+                  top: 2,
+                  bottom: 2,
+                  left: isDark ? 'calc(50% + 1px)' : 2,
+                  width: 'calc(50% - 3px)',
+                  borderRadius: '8px',
+                  bgcolor: isDark ? 'rgba(30, 41, 59, 0.95)' : '#ffffff',
+                  boxShadow: isDark
+                    ? '0 2px 6px rgba(56, 189, 248, 0.35)'
+                    : '0 2px 5px rgba(0,0,0,0.15)',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              />
+              {/* Sun Option */}
+              <Box
+                sx={{
+                  flex: 1,
+                  zIndex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: !isDark ? '#d97706' : 'rgba(148, 163, 184, 0.65)',
+                  transition: 'color 0.2s ease, transform 0.2s ease',
+                  transform: !isDark ? 'scale(1.08)' : 'scale(0.9)',
+                }}
+              >
+                <LightModeIcon sx={{ fontSize: 16 }} />
+              </Box>
+              {/* Moon Option */}
+              <Box
+                sx={{
+                  flex: 1,
+                  zIndex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: isDark ? '#38bdf8' : 'rgba(100, 116, 139, 0.65)',
+                  transition: 'color 0.2s ease, transform 0.2s ease',
+                  transform: isDark ? 'scale(1.08)' : 'scale(0.9)',
+                }}
+              >
+                <DarkModeIcon sx={{ fontSize: 16 }} />
+              </Box>
+            </Box>
           </Tooltip>
         </Box>
       </Box>

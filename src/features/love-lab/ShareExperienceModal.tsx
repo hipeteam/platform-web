@@ -22,6 +22,7 @@ import {
   Download as DownloadIcon,
 } from '@mui/icons-material';
 import { LoveExperienceSummary } from '@/services/loveLabApi';
+import { useLanguage } from '@/lib/language-context';
 
 interface ShareExperienceModalProps {
   open: boolean;
@@ -36,6 +37,9 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const { t, lang } = useLanguage();
+  const isVi = lang === 'vi';
+
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
 
@@ -44,7 +48,9 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
   const fullUrl = `${window.location.origin}/love-lab/view/${experience.slug}`;
   const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(fullUrl)}`;
 
-  const romanticMessage = `Gửi ${experience.recipient_name} thân yêu,\nMình đã chuẩn bị một bất ngờ lãng mạn dành riêng cho bạn. Hãy mở món quà bí mật này nhé:\n${fullUrl} ❤️✨`;
+  const romanticMessage = isVi
+    ? `Gửi ${experience.recipient_name} thân yêu,\nMình đã chuẩn bị một bất ngờ lãng mạn dành riêng cho bạn. Hãy mở món quà bí mật này nhé:\n${fullUrl} ❤️✨`
+    : `Dearest ${experience.recipient_name},\nI prepared a special romantic surprise just for you. Open your secret gift here:\n${fullUrl} ❤️✨`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(fullUrl);
@@ -109,10 +115,10 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
           </Box>
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
-              Chia sẻ món quà tình yêu
+              {t('Chia sẻ món quà tình yêu', 'Share Romance Experience')}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              Gửi tặng: <strong style={{ color: '#f43f5e' }}>{experience.recipient_name}</strong>
+              {t('Gửi tặng:', 'To:')} <strong style={{ color: '#f43f5e' }}>{experience.recipient_name}</strong>
               <HeartIcon sx={{ fontSize: 12, color: '#f43f5e' }} />
             </Typography>
           </Box>
@@ -160,7 +166,7 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
             />
           </Box>
           <Typography variant="caption" sx={{ mt: 1.5, color: 'text.secondary', fontWeight: 600 }}>
-            Quét mã QR bằng Camera điện thoại để mở thiệp ngay lập tức 📲
+            {t('Quét mã QR bằng Camera điện thoại để mở thiệp ngay lập tức 📲', 'Scan this QR code with any mobile camera to view instantly 📲')}
           </Typography>
           <Button
             size="small"
@@ -174,14 +180,14 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
               color: '#f43f5e',
             }}
           >
-            Tải ảnh mã QR
+            {t('Tải ảnh mã QR', 'Download QR Image')}
           </Button>
         </Box>
 
         {/* 1-Click Copy Link Box */}
         <Box>
           <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.8 }}>
-            Liên kết trực tiếp:
+            {t('Liên kết trực tiếp:', 'Direct Link:')}
           </Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
             <TextField
@@ -213,7 +219,7 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
                 },
               }}
             >
-              {copiedLink ? 'Đã chép!' : 'Sao chép'}
+              {copiedLink ? t('Đã chép!', 'Copied!') : t('Sao chép', 'Copy Link')}
             </Button>
           </Box>
         </Box>
@@ -222,16 +228,16 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
         <Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.8 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              Lời nhắn gửi kèm mẫu:
+              {t('Lời nhắn gửi kèm mẫu:', 'Romantic Message Template:')}
             </Typography>
-            <Tooltip title="Sao chép toàn bộ lời nhắn">
+            <Tooltip title={isVi ? 'Sao chép toàn bộ lời nhắn' : 'Copy entire message'}>
               <Button
                 size="small"
                 onClick={handleCopyMessage}
                 startIcon={copiedMessage ? <CheckIcon /> : <CopyIcon />}
                 sx={{ textTransform: 'none', fontSize: '0.75rem', color: copiedMessage ? '#10b981' : '#f43f5e' }}
               >
-                {copiedMessage ? 'Đã sao chép lời nhắn!' : 'Sao chép lời nhắn'}
+                {copiedMessage ? t('Đã sao chép lời nhắn!', 'Message Copied!') : t('Sao chép lời nhắn', 'Copy Message')}
               </Button>
             </Tooltip>
           </Box>
@@ -260,14 +266,14 @@ export const ShareExperienceModal: React.FC<ShareExperienceModalProps> = ({
           target="_blank"
           sx={{ borderRadius: '10px', textTransform: 'none', color: theme.palette.text.secondary }}
         >
-          Mở xem trước
+          {t('Mở xem trước', 'Open Preview')}
         </Button>
         <Button
           variant="outlined"
           onClick={onClose}
           sx={{ borderRadius: '10px', textTransform: 'none', borderColor: 'rgba(244, 63, 94, 0.4)', color: '#f43f5e' }}
         >
-          Đóng
+          {t('Đóng', 'Close')}
         </Button>
       </DialogActions>
     </Dialog>

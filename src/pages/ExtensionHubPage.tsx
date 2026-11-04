@@ -4,10 +4,13 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchLatest } from '@/services/api';
 import { extensionCatalog } from '@/data/extension-catalog';
+import { useLanguage } from '@/lib/language-context';
 
 export function ExtensionHubPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const { t, lang } = useLanguage();
+  const isVi = lang === 'vi';
 
   const { data: b2rLatest } = useQuery({
     queryKey: ['versions', 'latest', 'backlog2redmine'],
@@ -24,7 +27,7 @@ export function ExtensionHubPage() {
       {/* Hero Header */}
       <Box sx={{ mb: { xs: 4, md: 6 } }}>
         <Chip
-          label="DEVELOPER EXTENSION HUB"
+          label={t('KHO TIỆN ÍCH DEV CHUYÊN DỤNG', 'DEVELOPER EXTENSION HUB')}
           color="primary"
           size="small"
           sx={{
@@ -50,7 +53,7 @@ export function ExtensionHubPage() {
             WebkitTextFillColor: 'transparent',
           }}
         >
-          Focused tools for repeatable work.
+          {t('Công cụ tối ưu cho công việc lặp lại.', 'Focused tools for repeatable work.')}
         </Typography>
         <Typography
           variant="h6"
@@ -62,7 +65,10 @@ export function ExtensionHubPage() {
             fontSize: { xs: '1rem', md: '1.15rem' },
           }}
         >
-          Manage releases, inspect changelogs, test capture workflows, and keep your browser extensions up to date.
+          {t(
+            'Quản lý phiên bản phát hành, tra cứu changelog, thử nghiệm các kịch bản trích xuất và cập nhật các tiện ích trình duyệt dễ dàng.',
+            'Manage releases, inspect changelogs, test capture workflows, and keep your browser extensions up to date.'
+          )}
         </Typography>
       </Box>
 
@@ -96,7 +102,7 @@ export function ExtensionHubPage() {
               <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                   <Chip
-                    label={`v${tableSnapLatest?.version_number || '1.0.1'} • Live`}
+                    label={`v${tableSnapLatest?.version_number || '1.0.1'} • ${t('Đang chạy', 'Live')}`}
                     size="small"
                     color="secondary"
                     sx={{
@@ -114,7 +120,7 @@ export function ExtensionHubPage() {
                       letterSpacing: '0.02em',
                     }}
                   >
-                    Chrome Extension &amp; Studio
+                    {t('Tiện ích Chrome & Phòng thử nghiệm', 'Chrome Extension & Studio')}
                   </Typography>
                 </Box>
 
@@ -138,7 +144,7 @@ export function ExtensionHubPage() {
                     mb: 1.5,
                   }}
                 >
-                  {product.tagline}
+                  {isVi ? 'Trích xuất bảng HTML từ trang web sang CSV & Markdown tức thì.' : product.tagline}
                 </Typography>
                 <Typography
                   sx={{
@@ -148,7 +154,9 @@ export function ExtensionHubPage() {
                     color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
                   }}
                 >
-                  {product.description}
+                  {isVi
+                    ? 'Chụp và trích xuất mọi cấu trúc bảng phức tạp (rowspan, colspan, định dạng số, mã SKU) mà không bao giờ gửi dữ liệu của bạn ra bên ngoài.'
+                    : product.description}
                 </Typography>
 
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', pt: 1 }}>
@@ -166,7 +174,7 @@ export function ExtensionHubPage() {
                       boxShadow: '0 4px 14px rgba(13, 148, 136, 0.3)',
                     }}
                   >
-                    Manage Releases
+                    {t('Quản lý phiên bản', 'Manage Releases')}
                   </Button>
                   <Button
                     href="https://chromewebstore.google.com/detail/table-snap/agjgppcegocmhdhdfpkpaabpgipeifhb"
@@ -182,7 +190,7 @@ export function ExtensionHubPage() {
                       py: 1,
                     }}
                   >
-                    Chrome Store
+                    {t('Cửa hàng Chrome', 'Chrome Store')}
                   </Button>
                   <Button
                     component={RouterLink}
@@ -196,7 +204,7 @@ export function ExtensionHubPage() {
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.8)',
                     }}
                   >
-                    Test Scenarios
+                    {t('Kịch bản thử nghiệm', 'Test Scenarios')}
                   </Button>
                 </Box>
               </CardContent>
@@ -232,7 +240,7 @@ export function ExtensionHubPage() {
             <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Chip
-                  label={`v${b2rLatest?.version_number || '1.8.26'} • Stable`}
+                  label={`v${b2rLatest?.version_number || '1.8.26'} • ${t('Ổn định', 'Stable')}`}
                   size="small"
                   color="primary"
                   sx={{
@@ -250,7 +258,7 @@ export function ExtensionHubPage() {
                     letterSpacing: '0.02em',
                   }}
                 >
-                  Chrome Extension
+                  {t('Tiện ích Chrome', 'Chrome Extension')}
                 </Typography>
               </Box>
 
@@ -274,7 +282,10 @@ export function ExtensionHubPage() {
                   mb: 1.5,
                 }}
               >
-                Bi-directional sync and AI translation bridge between Backlog and Redmine.
+                {t(
+                  'Cầu nối đồng bộ dữ liệu hai chiều & dịch AI tự động giữa Backlog và Redmine.',
+                  'Bi-directional sync and AI translation bridge between Backlog and Redmine.'
+                )}
               </Typography>
               <Typography
                 sx={{
@@ -284,7 +295,10 @@ export function ExtensionHubPage() {
                   color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
                 }}
               >
-                Translate comments, migrate issues, sync spent time, and manage attachments with encrypted API keys and multi-tier AI fallback.
+                {t(
+                  'Dịch bình luận, chuyển giao issue, đồng bộ giờ làm việc (spent time) và tệp đính kèm với mã hóa an toàn và cơ chế dự phòng AI thông minh.',
+                  'Translate comments, migrate issues, sync spent time, and manage attachments with encrypted API keys and multi-tier AI fallback.'
+                )}
               </Typography>
 
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', pt: 1 }}>
@@ -302,7 +316,7 @@ export function ExtensionHubPage() {
                     boxShadow: '0 4px 14px rgba(59, 130, 246, 0.3)',
                   }}
                 >
-                  Manage Releases
+                  {t('Quản lý phiên bản', 'Manage Releases')}
                 </Button>
                 <Button
                   href="https://chromewebstore.google.com/detail/b2r/bgcejcknjhodacodpmcgaahfhhcfkbem"
@@ -318,7 +332,7 @@ export function ExtensionHubPage() {
                     borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.8)',
                   }}
                 >
-                  Chrome Store
+                  {t('Cửa hàng Chrome', 'Chrome Store')}
                 </Button>
               </Box>
             </CardContent>

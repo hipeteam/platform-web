@@ -1,67 +1,69 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Container,
   Typography,
   Tabs,
   Tab,
-  Button,
   CircularProgress,
+  Button,
+  useTheme,
 } from '@mui/material';
 import {
   Favorite as HeartIcon,
-  MenuBook as BookIcon,
+  AutoStories as BookIcon,
   CardGiftcard as GiftIcon,
-  Lock as LockIcon,
+  LockOutlined as LockIcon,
 } from '@mui/icons-material';
-import { LoveLabLockScreen } from './LoveLabLockScreen';
 import { ConfessionBuilder } from './ConfessionBuilder';
 import { StoryStudio } from './StoryStudio';
 import { MysteryGiftStudio } from './MysteryGiftStudio';
+import { LoveLabLockScreen } from './LoveLabLockScreen';
 import {
-  checkLoveLabSession,
-  fetchLoveExperiences,
-  lockLoveLab,
   LoveExperienceSummary,
+  fetchLoveExperiences,
+  checkLoveLabSession,
+  lockLoveLab,
 } from '@/services/loveLabApi';
+import { useLanguage } from '@/lib/language-context';
 
 export function LoveLabDashboard() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const { t } = useLanguage();
+
+  const [unlocked, setUnlocked] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [currentTab, setCurrentTab] = useState(0);
   const [experiences, setExperiences] = useState<LoveExperienceSummary[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const loadExperiences = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchLoveExperiences();
-      setExperiences(data);
-    } catch {
-      // Session might have expired
-      setIsAuthenticated(false);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    checkLoveLabSession().then((auth) => {
+      setUnlocked(auth);
+      setCheckingAuth(false);
+    });
   }, []);
 
-  const verifySession = useCallback(async () => {
-    const valid = await checkLoveLabSession();
-    setIsAuthenticated(valid);
-    if (valid) {
-      loadExperiences();
-    }
-  }, [loadExperiences]);
+  const loadExperiences = useCallback(async () => {
+    setLoading(true);
+    const data = await fetchLoveExperiences();
+    setExperiences(data);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    verifySession();
-  }, [verifySession]);
+    if (unlocked) {
+      loadExperiences();
+    }
+  }, [unlocked, loadExperiences]);
 
-  const handleLock = async () => {
-    await lockLoveLab();
-    setIsAuthenticated(false);
+  const handleLock = () => {
+    lockLoveLab();
+    setUnlocked(false);
   };
 
-  if (isAuthenticated === null) {
+  if (checkingAuth) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
         <CircularProgress sx={{ color: '#f43f5e' }} />
@@ -69,8 +71,8 @@ export function LoveLabDashboard() {
     );
   }
 
-  if (!isAuthenticated) {
-    return <LoveLabLockScreen onUnlocked={verifySession} />;
+  if (!unlocked) {
+    return <LoveLabLockScreen onUnlocked={() => setUnlocked(true)} />;
   }
 
   const confessionList = experiences.filter((e) => e.type === 'confession');
@@ -94,10 +96,13 @@ export function LoveLabDashboard() {
           </Box>
           <Box>
             <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: 'serif', letterSpacing: '0.02em' }}>
-              LOVE LAB STUDIO
+              {t('XƯỞNG TÌNH YÊU • LOVE LAB', 'LOVE LAB STUDIO')}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              Secret Romance Experience Generator • DevNexus Private Space
+              {t(
+                'Trình khởi tạo trải nghiệm lãng mạn & Không gian bí mật DevNexus',
+                'Secret Romance Experience Generator • DevNexus Private Space'
+              )}
             </Typography>
           </Box>
         </Box>
@@ -114,7 +119,7 @@ export function LoveLabDashboard() {
             color: '#f472b6',
           }}
         >
-          Lock Studio
+          {t('Khóa lại', 'Lock Studio')}
         </Button>
       </Box>
 
@@ -140,9 +145,9 @@ export function LoveLabDashboard() {
           },
         }}
       >
-        <Tab icon={<HeartIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`Love Confession (${confessionList.length})`} />
-        <Tab icon={<BookIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`Story Page Studio (${storyList.length})`} />
-        <Tab icon={<GiftIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`Mystery Gift (${giftList.length})`} />
+        <Tab icon={<HeartIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`${t('Thư Tỏ Tình', 'Love Confession')} (${confessionList.length})`} />
+        <Tab icon={<BookIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`${t('Trang Kỷ Niệm', 'Story Page Studio')} (${storyList.length})`} />
+        <Tab icon={<GiftIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={`${t('Hộp Quà Bí Ẩn', 'Mystery Gift')} (${giftList.length})`} />
       </Tabs>
 
       {/* Tab Panels */}

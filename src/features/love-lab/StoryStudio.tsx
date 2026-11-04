@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  useTheme,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -21,6 +22,7 @@ import {
   LoveExperienceSummary,
   createLoveExperience,
 } from '@/services/loveLabApi';
+import { useLanguage } from '@/lib/language-context';
 
 interface StoryStudioProps {
   experiences: LoveExperienceSummary[];
@@ -28,8 +30,13 @@ interface StoryStudioProps {
 }
 
 export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const { t, lang } = useLanguage();
+  const isVi = lang === 'vi';
+
   const [openModal, setOpenModal] = useState(false);
-  const [title, setTitle] = useState('Our Journey of Love');
+  const [title, setTitle] = useState(isVi ? 'Hành Trình Tình Yêu Của Chúng Mình' : 'Our Journey of Love');
   const [recipientName, setRecipientName] = useState('');
   const [relationshipDate, setRelationshipDate] = useState('2024-02-14');
   const [shareTargetExp, setShareTargetExp] = useState<LoveExperienceSummary | null>(null);
@@ -52,14 +59,16 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
           {
             id: 'sec-2',
             type: 'counter',
-            title: 'Days of Loving You',
-            content: 'Counting every single heartbeat together.',
+            title: isVi ? 'Những Ngày Bên Nhau' : 'Days of Loving You',
+            content: isVi ? 'Đếm từng nhịp đập yêu thương cùng em.' : 'Counting every single heartbeat together.',
           },
           {
             id: 'sec-3',
             type: 'love_letter',
-            title: 'To My One and Only',
-            content: 'From the first day we met, my world became infinitely brighter and warmer...',
+            title: isVi ? 'Gửi Người Duy Nhất Của Anh' : 'To My One and Only',
+            content: isVi
+              ? 'Từ ngày đầu tiên ta gặp nhau, thế giới của anh trở nên rạng rỡ và ấm áp hơn bao giờ hết...'
+              : 'From the first day we met, my world became infinitely brighter and warmer...',
           },
         ],
       },
@@ -73,10 +82,13 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700, color: '#ec4899' }}>
-            📖 Love Page & Memory Story Studio
+            {t('📖 Trang Kỷ Niệm & Câu Chuyện Tình Yêu', '📖 Love Page & Memory Story Studio')}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Build multi-section romance pages: Relationship counters, photo milestones & letters.
+            {t(
+              'Thiết kế trang kỷ niệm với đồng hồ đếm ngày yêu, cột mốc hình ảnh và bức thư tình ngọt ngào.',
+              'Build multi-section romance pages: Relationship counters, photo milestones & letters.'
+            )}
           </Typography>
         </Box>
         <Button
@@ -90,7 +102,7 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
             fontWeight: 600,
           }}
         >
-          New Love Page
+          {t('Tạo Trang Kỷ Niệm', 'New Love Page')}
         </Button>
       </Box>
 
@@ -102,15 +114,17 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
               sx={{
                 p: 3,
                 borderRadius: 3,
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(236, 72, 153, 0.2)',
+                background: isDark ? 'rgba(17, 27, 46, 0.75)' : 'rgba(255, 255, 255, 0.9)',
+                backdropFilter: 'blur(16px)',
+                border: `1px solid ${isDark ? 'rgba(236, 72, 153, 0.2)' : 'rgba(236, 72, 153, 0.35)'}`,
+                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.4)' : '0 8px 20px -4px rgba(236, 72, 153, 0.1)',
               }}
             >
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5, color: isDark ? '#ffffff' : theme.palette.text.primary }}>
                 {exp.title}
               </Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-                For {exp.recipient_name} • Views: {exp.view_count}
+                {t('Dành cho', 'For')} {exp.recipient_name} • {t('Lượt xem', 'Views')}: {exp.view_count}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Button
@@ -126,7 +140,7 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
                     color: '#fff',
                   }}
                 >
-                  Chia sẻ & QR
+                  {t('Chia sẻ & Mã QR', 'Share & QR')}
                 </Button>
                 <Button
                   size="small"
@@ -137,7 +151,7 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
                   target="_blank"
                   sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'rgba(236, 72, 153, 0.4)', color: '#ec4899' }}
                 >
-                  Xem trước
+                  {t('Xem trước', 'Preview')}
                 </Button>
               </Box>
             </Paper>
@@ -145,23 +159,37 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
         ))}
       </Grid>
 
-      <Dialog open={openModal} onClose={() => setOpenModal(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: '#ec4899' }}>Create Love Story Page</DialogTitle>
+      <Dialog
+        open={openModal}
+        onClose={() => setOpenModal(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            bgcolor: isDark ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
+            backdropFilter: 'blur(20px)',
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: '#ec4899' }}>
+          {t('Tạo Trang Kỷ Niệm Tình Yêu', 'Create Love Story Page')}
+        </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
           <TextField
-            label="Page Title"
+            label={t('Tiêu Đề Trang', 'Page Title')}
             fullWidth
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
           <TextField
-            label="Beloved's Name"
+            label={t('Tên Người Ấy', "Beloved's Name")}
             fullWidth
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
           />
           <TextField
-            label="Relationship Anniversary Date"
+            label={t('Ngày Kỷ Niệm Bắt Đầu Yêu', 'Relationship Anniversary Date')}
             type="date"
             fullWidth
             InputLabelProps={{ shrink: true }}
@@ -170,14 +198,14 @@ export function StoryStudio({ experiences, onRefresh }: StoryStudioProps) {
           />
         </DialogContent>
         <DialogActions sx={{ p: 2.5 }}>
-          <Button onClick={() => setOpenModal(false)}>Cancel</Button>
+          <Button onClick={() => setOpenModal(false)}>{t('Hủy', 'Cancel')}</Button>
           <Button
             variant="contained"
             disabled={!recipientName.trim()}
             onClick={handleCreate}
             sx={{ background: 'linear-gradient(135deg, #ec4899, #8b5cf6)' }}
           >
-            Publish Story Page
+            {t('Xuất Bản Trang Kỷ Niệm', 'Publish Story Page')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -18,6 +18,8 @@ import {
   Grass as GrassIcon,
   WaterDrop as WaterIcon,
   Shield as ShieldIcon,
+  Bolt as LightningIcon,
+  AcUnit as IceIcon,
   Air as AirIcon,
 } from "@mui/icons-material";
 import type { StarterSpecies, ElementType } from "../types";
@@ -26,9 +28,10 @@ interface StarterSelectionDialogProps {
   open: boolean;
   starters: StarterSpecies[];
   onSelect: (speciesId: string, nickname: string) => Promise<void>;
+  onClose?: () => void;
 }
 
-export function StarterSelectionDialog({ open, starters, onSelect }: StarterSelectionDialogProps) {
+export function StarterSelectionDialog({ open, starters, onSelect, onClose }: StarterSelectionDialogProps) {
   const [selectedId, setSelectedId] = useState<string>("ember_wolf");
   const [nickname, setNickname] = useState<string>("");
   const [loading, setLoading] = useState(false);
@@ -39,10 +42,15 @@ export function StarterSelectionDialog({ open, starters, onSelect }: StarterSele
         return <Chip icon={<FireIcon />} label="Hỏa (Fire)" size="small" color="error" />;
       case "earth":
         return <Chip icon={<ShieldIcon />} label="Thổ (Earth)" size="small" color="warning" />;
+      case "lightning":
+        return <Chip icon={<LightningIcon />} label="Lôi (Lightning)" size="small" color="secondary" />;
+      case "ice":
+        return <Chip icon={<IceIcon />} label="Băng (Ice)" size="small" color="info" />;
       case "water":
         return <Chip icon={<WaterIcon />} label="Thủy (Water)" size="small" color="info" />;
+      case "nature":
       case "wood":
-        return <Chip icon={<GrassIcon />} label="Mộc (Wood)" size="small" color="success" />;
+        return <Chip icon={<GrassIcon />} label="Mộc (Nature)" size="small" color="success" />;
       default:
         return <Chip icon={<AirIcon />} label="Kim (Metal)" size="small" color="secondary" />;
     }
@@ -54,13 +62,14 @@ export function StarterSelectionDialog({ open, starters, onSelect }: StarterSele
     setLoading(true);
     try {
       await onSelect(selectedId, finalNickname);
+      if (onClose) onClose();
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Dialog open={open} maxWidth="md" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
         🌟 Chọn Linh Thú Khởi Đầu Của Bạn
       </DialogTitle>
@@ -122,7 +131,12 @@ export function StarterSelectionDialog({ open, starters, onSelect }: StarterSele
           />
         </Box>
       </DialogContent>
-      <DialogActions sx={{ justifyContent: "center", pb: 3 }}>
+      <DialogActions sx={{ justifyContent: "center", gap: 1.5, pb: 3 }}>
+        {onClose && (
+          <Button variant="outlined" onClick={onClose} disabled={loading}>
+            Để sau
+          </Button>
+        )}
         <Button
           variant="contained"
           size="large"

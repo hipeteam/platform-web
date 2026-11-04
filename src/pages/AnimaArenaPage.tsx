@@ -6,12 +6,14 @@ import {
   Tab,
   CircularProgress,
   Alert,
+  Button,
   Grid,
 } from "@mui/material";
 import {
   SportsKabaddi as PvpIcon,
   Castle as BossIcon,
   Pets as PetIcon,
+  AutoAwesome as SparkleIcon,
 } from "@mui/icons-material";
 import { getOrCreateGuestId } from "@/features/anima-arena/guest-auth";
 import {
@@ -37,6 +39,7 @@ export function AnimaArenaPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [trainingId, setTrainingId] = useState<string | null>(null);
+  const [openStarterModal, setOpenStarterModal] = useState(false);
 
   const realtime = useAnimaRealtime({ guestId });
 
@@ -76,6 +79,7 @@ export function AnimaArenaPage() {
   const handleAdoptStarter = async (speciesId: string, nickname: string) => {
     const adopted = await adoptStarterCreature(guestId, speciesId, nickname);
     setMyCreatures([adopted]);
+    setOpenStarterModal(false);
   };
 
   // Handle Training
@@ -128,6 +132,28 @@ export function AnimaArenaPage() {
         </Box>
       ) : (
         <>
+          {/* Onboarding Banner for New Tamers */}
+          {myCreatures.length === 0 && (
+            <Alert
+              severity="info"
+              icon={<SparkleIcon fontSize="inherit" />}
+              action={
+                <Button
+                  color="primary"
+                  variant="contained"
+                  size="small"
+                  onClick={() => setOpenStarterModal(true)}
+                  sx={{ textTransform: "none", fontWeight: "bold", whiteSpace: "nowrap" }}
+                >
+                  Chọn Linh Thú Khởi Đầu
+                </Button>
+              }
+              sx={{ mb: 3, alignItems: "center", borderRadius: 2 }}
+            >
+              <b>Chào mừng Tân Thủ đến với Anima Arena!</b> Hãy nhận miễn phí 1 trong 5 Linh thú nguyên tố khởi đầu để tham gia Đấu trường 1v1 và Boss Thế Giới.
+            </Alert>
+          )}
+
           {/* Navigation Tabs */}
           <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
             <Tabs value={activeTab} onChange={(_, val) => setActiveTab(val)}>
@@ -172,9 +198,10 @@ export function AnimaArenaPage() {
 
           {/* Onboarding Starter Dialog */}
           <StarterSelectionDialog
-            open={!loading && myCreatures.length === 0}
+            open={openStarterModal}
             starters={starters}
             onSelect={handleAdoptStarter}
+            onClose={() => setOpenStarterModal(false)}
           />
         </>
       )}

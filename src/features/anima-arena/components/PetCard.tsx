@@ -13,6 +13,8 @@ import {
   Grass as GrassIcon,
   WaterDrop as WaterIcon,
   Shield as ShieldIcon,
+  Bolt as LightningIcon,
+  AcUnit as IceIcon,
   Air as AirIcon,
   FitnessCenter as TrainIcon,
 } from "@mui/icons-material";
@@ -31,14 +33,21 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
         return <Chip icon={<FireIcon />} label="Hỏa" size="small" color="error" />;
       case "earth":
         return <Chip icon={<ShieldIcon />} label="Thổ" size="small" color="warning" />;
+      case "lightning":
+        return <Chip icon={<LightningIcon />} label="Lôi" size="small" color="secondary" />;
+      case "ice":
+        return <Chip icon={<IceIcon />} label="Băng" size="small" color="info" />;
       case "water":
         return <Chip icon={<WaterIcon />} label="Thủy" size="small" color="info" />;
+      case "nature":
       case "wood":
         return <Chip icon={<GrassIcon />} label="Mộc" size="small" color="success" />;
       default:
         return <Chip icon={<AirIcon />} label="Kim" size="small" color="secondary" />;
     }
   };
+
+  const xpRequired = pet.level * 60;
 
   return (
     <Card variant="outlined" sx={{ borderRadius: 2 }}>
@@ -62,11 +71,11 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
         <Box sx={{ mb: 2 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
             <Typography variant="caption" color="text.secondary">Kinh nghiệm (XP)</Typography>
-            <Typography variant="caption" fontWeight="bold">{pet.xp} / {pet.level * 100}</Typography>
+            <Typography variant="caption" fontWeight="bold">{pet.xp} / {xpRequired}</Typography>
           </Box>
           <LinearProgress
             variant="determinate"
-            value={Math.min(100, (pet.xp / (pet.level * 100)) * 100)}
+            value={Math.min(100, (pet.xp / xpRequired) * 100)}
             sx={{ height: 6, borderRadius: 3 }}
           />
         </Box>

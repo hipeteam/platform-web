@@ -1,5 +1,5 @@
-export type ElementType = "fire" | "water" | "earth" | "wood" | "metal";
-export type CombatRole = "attacker" | "tank" | "support" | "speedster" | "disruptor";
+export type ElementType = "fire" | "water" | "earth" | "lightning" | "ice" | "nature" | "dark" | "light" | "wood" | "metal";
+export type CombatRole = "attacker" | "tank" | "assassin" | "support" | "controller" | "speedster" | "disruptor";
 
 export interface PetSkill {
   id: string;

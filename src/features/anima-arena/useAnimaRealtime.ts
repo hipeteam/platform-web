@@ -20,7 +20,47 @@ export function useAnimaRealtime({ guestId, wsUrlOverride }: UseAnimaRealtimeOpt
   const reconnectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activePetRef = useRef<Creature | null>(null);
+  const pendingQueueRef = useRef<{ myPet: Creature; rating: number } | null>(null);
   const targetWsUrlRef = useRef<string>(wsUrlOverride || "ws://127.0.0.1:3001/ws");
+
+  const sendQueueJoinPayload = useCallback(
+    (ws: WebSocket, myPet: Creature, rating: number) => {
+      ws.send(
+        JSON.stringify({
+          protocol: "v1",
+          type: "QUEUE_JOIN",
+          playerId: guestId,
+          rating,
+          pet: {
+            petId: myPet.id,
+            ownerId: guestId,
+            name: myPet.nickname || myPet.name,
+            element: myPet.element.toUpperCase(),
+            level: myPet.level,
+            maxHp: myPet.max_hp,
+            currentHp: myPet.current_hp,
+            atk: myPet.attack,
+            def: myPet.defense,
+            spd: myPet.speed,
+            maxEnergy: 100,
+            currentEnergy: 100,
+            currentShield: 0,
+            skills: myPet.skills.map((s) => ({
+              id: s.id,
+              name: s.name,
+              type: "ATTACK",
+              multiplier: s.multiplier ?? (s.power ? s.power / 50 : 1.2),
+              energyCost: s.type === "basic" ? 0 : (s.energyCost ?? 15),
+              cooldownTurns: s.cooldownTurns ?? 0,
+            })),
+            skillCooldowns: {},
+            statusEffects: {},
+          },
+        })
+      );
+    },
+    [guestId]
+  );
 
   // Clear timers on unmount
   useEffect(() => {

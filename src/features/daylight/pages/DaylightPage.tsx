@@ -20,7 +20,7 @@ import { DynamicSkyGradient } from '../components/background/DynamicSkyGradient'
 
 export const DaylightPage: React.FC = () => {
   // Global Language context
-  const { lang, setLang } = useLanguage();
+  const { lang } = useLanguage();
 
   // Location state (saved location or attempt real GPS on first open)
   const [location, setLocation] = useState<UserLocation>(() => getStoredLocation());
@@ -97,10 +97,7 @@ export const DaylightPage: React.FC = () => {
         <DaylightHero lang={lang} />
 
         {/* Featured Inspirational Quote */}
-        <DaylightQuoteCard
-          lang={lang}
-          onToggleLang={(newLang) => setLang(newLang)}
-        />
+        <DaylightQuoteCard lang={lang} />
 
         {/* Main Grid: Weather & Sun Orbit Visualizer */}
         <Grid container spacing={3}>

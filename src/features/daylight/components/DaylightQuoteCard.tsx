@@ -7,6 +7,7 @@ import {
   IconButton,
   Tooltip,
   useTheme,
+  Chip,
 } from '@mui/material';
 import {
   FormatQuote as QuoteIcon,
@@ -17,16 +18,24 @@ import {
   Shuffle as ShuffleIcon,
   NavigateNext as NextIcon,
   NavigateBefore as PrevIcon,
+  AutoAwesome as SparkleIcon,
 } from '@mui/icons-material';
 import { QUOTES_DATA } from '../services/quoteData';
 import { Language } from '../types/daylight.types';
 
 interface DaylightQuoteCardProps {
   lang: Language;
-  onToggleLang?: (newLang: Language) => void;
 }
 
-export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, onToggleLang }) => {
+const CATEGORY_NAMES: Record<string, { vi: string; en: string }> = {
+  wisdom: { vi: 'Trí tuệ', en: 'Wisdom' },
+  life: { vi: 'Lẽ sống', en: 'Life' },
+  mindfulness: { vi: 'Chánh niệm', en: 'Mindfulness' },
+  creativity: { vi: 'Sáng tạo', en: 'Creativity' },
+  success: { vi: 'Thành công', en: 'Success' },
+};
+
+export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   // Randomize initial quote on page refresh
@@ -43,6 +52,7 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, onTo
 
   const quote = QUOTES_DATA[currentIndex] || QUOTES_DATA[0];
   const isFav = favorites.includes(quote.id);
+  const categoryLabel = CATEGORY_NAMES[quote.category]?.[lang] || (lang === 'vi' ? 'Truyền cảm hứng' : 'Inspiration');
 
   const handleNext = () => {
     setCurrentIndex((prev) => (prev + 1) % QUOTES_DATA.length);
@@ -124,101 +134,21 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, onTo
             </Typography>
           </Box>
 
-          {/* Segmented Pill Language Switcher & Category Badge */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            {/* Compact Sliding Toggle Switch for Language */}
-            <Box
-              role="button"
-              tabIndex={0}
-              onClick={() => onToggleLang?.(lang === 'vi' ? 'en' : 'vi')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onToggleLang?.(lang === 'vi' ? 'en' : 'vi');
-                }
-              }}
-              title={lang === 'vi' ? 'Bấm để đổi sang Tiếng Anh' : 'Click to switch to Vietnamese'}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                position: 'relative',
-                width: 124,
-                height: 32,
-                borderRadius: '16px',
-                p: '3px',
-                cursor: 'pointer',
-                userSelect: 'none',
-                bgcolor: isDark ? 'rgba(15, 23, 42, 0.7)' : 'rgba(226, 232, 240, 0.9)',
-                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(203, 213, 225, 0.9)'}`,
-                boxShadow: isDark ? 'inset 0 2px 4px rgba(0,0,0,0.4)' : 'inset 0 1px 3px rgba(0,0,0,0.06)',
-                transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                '&:hover': {
-                  borderColor: isDark ? 'rgba(96, 165, 250, 0.4)' : 'rgba(59, 130, 246, 0.4)',
-                },
-                '&:focus-visible': {
-                  outline: `2px solid ${isDark ? '#60a5fa' : '#2563eb'}`,
-                  outlineOffset: 2,
-                },
-              }}
-            >
-              {/* Sliding Pill Indicator */}
-              <Box
-                sx={{
-                  position: 'absolute',
-                  top: 3,
-                  bottom: 3,
-                  left: lang === 'vi' ? 3 : 'calc(50% + 1px)',
-                  width: 'calc(50% - 4px)',
-                  borderRadius: '13px',
-                  bgcolor: isDark ? '#2563eb' : '#ffffff',
-                  boxShadow: isDark
-                    ? '0 2px 8px rgba(37, 99, 235, 0.45)'
-                    : '0 2px 6px rgba(15, 23, 42, 0.12)',
-                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                }}
-              />
-
-              {/* VI Side */}
-              <Box
-                sx={{
-                  flex: 1,
-                  zIndex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 0.5,
-                  fontWeight: 700,
-                  fontSize: '0.75rem',
-                  color: lang === 'vi' ? (isDark ? '#ffffff' : '#1e3a8a') : (isDark ? isDark ? '#e2e8f0' : '#334155' : '#64748b'),
-                  transition: 'color 0.2s ease',
-                }}
-              >
-                <span>🇻🇳</span>
-                <span>VI</span>
-              </Box>
-
-              {/* EN Side */}
-              <Box
-                sx={{
-                  flex: 1,
-                  zIndex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 0.5,
-                  fontWeight: 700,
-                  fontSize: '0.75rem',
-                  color: lang === 'en' ? (isDark ? '#ffffff' : '#1e3a8a') : (isDark ? isDark ? '#e2e8f0' : '#334155' : '#64748b'),
-                  transition: 'color 0.2s ease',
-                }}
-              >
-                <span>🇬🇧</span>
-                <span>EN</span>
-              </Box>
-            </Box>
-
-            
-          </Box>
+          {/* Unified Category Badge (Language is managed centrally via Global Header) */}
+          <Chip
+            icon={<SparkleIcon sx={{ fontSize: '0.85rem !important', color: 'inherit' }} />}
+            label={categoryLabel}
+            size="small"
+            sx={{
+              fontWeight: 700,
+              fontSize: '0.75rem',
+              borderRadius: '10px',
+              px: 0.6,
+              bgcolor: isDark ? 'rgba(96, 165, 250, 0.15)' : 'rgba(62, 91, 163, 0.08)',
+              color: isDark ? '#93c5fd' : '#3e5ba3',
+              border: `1px solid ${isDark ? 'rgba(96, 165, 250, 0.25)' : 'rgba(62, 91, 163, 0.18)'}`,
+            }}
+          />
         </Box>
 
         {/* Quote Content */}

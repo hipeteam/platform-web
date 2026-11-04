@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -7,6 +7,7 @@ import {
   useTheme,
   IconButton,
   Typography,
+  Chip,
 } from '@mui/material';
 import {
   DarkModeOutlined as DarkModeIcon,
@@ -23,7 +24,12 @@ import {
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { AmbientAtmosphere } from '@/components/effects/AmbientAtmosphere';
-import { getStoredLocation, UserLocation } from '@/features/daylight/services/locationService';
+import {
+  getStoredLocation,
+  saveStoredLocation,
+  UserLocation,
+} from '@/features/daylight/services/locationService';
+import { LocationPickerModal } from '@/features/daylight/components/LocationPickerModal';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -36,16 +42,6 @@ interface MenuItem {
   icon: React.ReactElement;
 }
 
-const menuItems: MenuItem[] = [
-  { path: '/', label: 'Khoảnh khắc ngày • Daylight', shortLabel: 'Khoảnh khắc', icon: <DaylightIcon /> },
-  { path: '/hub', label: 'Kho tiện ích • Extension Hub', shortLabel: 'Tiện ích', icon: <ExtensionIcon /> },
-  { path: '/tablesnap', label: 'Trích xuất bảng • TableSnap', shortLabel: 'TableSnap', icon: <TableChartIcon /> },
-  { path: '/backlog2redmine', label: 'Đồng bộ Backlog & Redmine', shortLabel: 'B2R Sync', icon: <SyncAltIcon /> },
-  { path: '/life-guide', label: 'Cẩm nang sống', shortLabel: 'Cẩm nang', icon: <MenuBookIcon /> },
-  { path: '/pet-world', label: 'Thế giới thú ảo • Pet World', shortLabel: 'Thú ảo', icon: <PetWorldIcon /> },
-  { path: '/love-lab', label: 'Xưởng tình yêu • Love Lab', shortLabel: 'Love Lab', icon: <LoveLabIcon /> },
-];
-
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const theme = useTheme();
@@ -54,16 +50,70 @@ export function Layout({ children }: LayoutProps) {
   const isDark = mode === 'dark';
 
   const [currentLoc, setCurrentLoc] = useState<UserLocation>(() => getStoredLocation());
+  const [isLocationModalOpen, setLocationModalOpen] = useState(false);
+
+  // Synchronized menu items with current language
+  const menuItems = useMemo<MenuItem[]>(() => [
+    {
+      path: '/',
+      label: lang === 'vi' ? 'Khoảnh khắc ngày' : 'Daylight Moments',
+      shortLabel: lang === 'vi' ? 'Khoảnh khắc' : 'Daylight',
+      icon: <DaylightIcon />,
+    },
+    {
+      path: '/hub',
+      label: lang === 'vi' ? 'Kho tiện ích' : 'Extension Hub',
+      shortLabel: lang === 'vi' ? 'Tiện ích' : 'Hub',
+      icon: <ExtensionIcon />,
+    },
+    {
+      path: '/tablesnap',
+      label: lang === 'vi' ? 'Trích xuất bảng TableSnap' : 'TableSnap Studio',
+      shortLabel: 'TableSnap',
+      icon: <TableChartIcon />,
+    },
+    {
+      path: '/backlog2redmine',
+      label: lang === 'vi' ? 'Đồng bộ Backlog & Redmine' : 'Backlog & Redmine Sync',
+      shortLabel: 'B2R Sync',
+      icon: <SyncAltIcon />,
+    },
+    {
+      path: '/life-guide',
+      label: lang === 'vi' ? 'Cẩm nang sống' : 'Life Guide',
+      shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
+      icon: <MenuBookIcon />,
+    },
+    {
+      path: '/pet-world',
+      label: lang === 'vi' ? 'Thế giới thú ảo' : 'Virtual Pet World',
+      shortLabel: lang === 'vi' ? 'Thú ảo' : 'Pets',
+      icon: <PetWorldIcon />,
+    },
+    {
+      path: '/love-lab',
+      label: lang === 'vi' ? 'Xưởng tình yêu' : 'Love Lab',
+      shortLabel: 'Love Lab',
+      icon: <LoveLabIcon />,
+    },
+  ], [lang]);
 
   useEffect(() => {
     const updateLoc = () => {
       setCurrentLoc(getStoredLocation());
     };
+    const handleOpenModal = () => {
+      setLocationModalOpen(true);
+    };
+
     window.addEventListener('storage', updateLoc);
     window.addEventListener('devnexus-location-changed', updateLoc);
+    window.addEventListener('devnexus-open-location-modal', handleOpenModal);
+
     return () => {
       window.removeEventListener('storage', updateLoc);
       window.removeEventListener('devnexus-location-changed', updateLoc);
+      window.removeEventListener('devnexus-open-location-modal', handleOpenModal);
     };
   }, []);
 
@@ -80,11 +130,27 @@ export function Layout({ children }: LayoutProps) {
     return location.pathname.startsWith(path);
   };
 
-  const handleOpenLocationModal = () => {
-    window.dispatchEvent(new CustomEvent('devnexus-open-location-modal'));
+  const activeItem = menuItems.find((item) => isActive(item.path)) || menuItems[0];
+
+  const handleSelectLocation = (newLoc: UserLocation) => {
+    setCurrentLoc(newLoc);
+    saveStoredLocation(newLoc);
+    window.dispatchEvent(new CustomEvent('devnexus-location-changed', { detail: newLoc }));
   };
 
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
+
+  // Shared glass surface styling tokens
+  const glassSurface = {
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    bgcolor: isDark ? 'rgba(19, 29, 46, 0.78)' : 'rgba(255, 255, 255, 0.80)',
+    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.85)'}`,
+    boxShadow: isDark
+      ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
+      : '0 10px 30px -5px rgba(148, 163, 184, 0.22)',
+    borderRadius: '16px',
+  };
 
   const content = (
     <Box
@@ -95,27 +161,29 @@ export function Layout({ children }: LayoutProps) {
         bgcolor: 'transparent',
       }}
     >
-      {/* 1. Global Floating Topbar */}
+      {/* 1. Global Floating Glass Topbar (Harmonized with Sidebar Floating Island Design) */}
       <Box
         component="header"
         sx={{
+          ...glassSurface,
           position: 'sticky',
-          top: 0,
+          top: { xs: 8, md: 16 },
           zIndex: 90,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          px: { xs: 2, sm: 3, md: 4 },
-          py: 1.2,
-          ml: { xs: 0, md: '104px' },
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          bgcolor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(255, 255, 255, 0.65)',
-          borderBottom: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}`,
+          px: { xs: 1.5, sm: 2.5, md: 3 },
+          py: 0.9,
+          ml: { xs: 1.5, md: '112px' },
+          mr: { xs: 1.5, md: '16px' },
+          mt: { xs: 1, md: 2 },
+          mb: { xs: 1, md: 1.5 },
+          transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {/* Brand Label on Mobile, Breadcrumb on Desktop */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+        {/* Left Section: Mobile Brand / Desktop Module Breadcrumb */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          {/* Mobile Logo Link */}
           <Box
             component={Link}
             to="/"
@@ -123,35 +191,72 @@ export function Layout({ children }: LayoutProps) {
               display: { xs: 'flex', md: 'none' },
               alignItems: 'center',
               justifyContent: 'center',
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               borderRadius: '10px',
               overflow: 'hidden',
               boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+              flexShrink: 0,
             }}
           >
             <Box component="img" src="/favicon.svg" alt="DevNexus" sx={{ width: '100%', height: '100%' }} />
           </Box>
-          <Typography
-            variant="subtitle2"
-            sx={{
-              fontWeight: 800,
-              letterSpacing: '0.04em',
-              background: isDark
-                ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
-                : 'linear-gradient(135deg, #2563eb, #4f46e5)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              fontSize: { xs: '0.85rem', sm: '0.95rem' },
-            }}
-          >
-            DEVNEXUS PLATFORM
-          </Typography>
+
+          {/* Desktop Platform Title + Section Pill */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+            <Typography
+              variant="subtitle2"
+              sx={{
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                background: isDark
+                  ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
+                  : 'linear-gradient(135deg, #2563eb, #4f46e5)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                fontSize: { xs: '0.85rem', sm: '0.92rem' },
+                lineHeight: 1,
+              }}
+            >
+              DEVNEXUS
+            </Typography>
+
+            <Box
+              sx={{
+                display: { xs: 'none', sm: 'block' },
+                width: 4,
+                height: 4,
+                borderRadius: '50%',
+                bgcolor: isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.22)',
+              }}
+            />
+
+            {/* Active Module Indicator Chip */}
+            <Chip
+              size="small"
+              icon={
+                <Box sx={{ display: 'flex', alignItems: 'center', ml: 0.3, '& svg': { fontSize: '0.95rem' } }}>
+                  {activeItem.icon}
+                </Box>
+              }
+              label={activeItem.label}
+              sx={{
+                display: { xs: 'none', sm: 'inline-flex' },
+                height: 24,
+                fontWeight: 700,
+                fontSize: '0.75rem',
+                bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)',
+                color: isDark ? '#38bdf8' : '#2563eb',
+                border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(37, 99, 235, 0.2)'}`,
+                borderRadius: '8px',
+              }}
+            />
+          </Box>
         </Box>
 
-        {/* Global Action Tools: Location + Language Switcher + Theme Toggle */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.5 } }}>
-          {/* Location Badge (Click to open modal / GPS) */}
+        {/* Right Section: Global Location + Unified Language Switcher + Theme Toggle */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.8, sm: 1.5 } }}>
+          {/* Location Badge (Click to open modal / GPS anywhere) */}
           <Tooltip
             title={lang === 'vi' ? 'Bấm để đổi vị trí hoặc lấy GPS' : 'Click to change location or use GPS'}
             arrow
@@ -159,15 +264,15 @@ export function Layout({ children }: LayoutProps) {
             <Box
               role="button"
               tabIndex={0}
-              onClick={handleOpenLocationModal}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpenLocationModal()}
+              onClick={() => setLocationModalOpen(true)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setLocationModalOpen(true)}
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 0.6,
-                px: { xs: 1, sm: 1.5 },
-                py: 0.5,
-                borderRadius: '12px',
+                gap: 0.5,
+                px: { xs: 0.9, sm: 1.4 },
+                py: 0.45,
+                borderRadius: '10px',
                 cursor: 'pointer',
                 bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)',
                 border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(37, 99, 235, 0.2)'}`,
@@ -185,7 +290,7 @@ export function Layout({ children }: LayoutProps) {
                 sx={{
                   fontWeight: 700,
                   fontSize: { xs: '0.72rem', sm: '0.8rem' },
-                  maxWidth: { xs: 90, sm: 140 },
+                  maxWidth: { xs: 80, sm: 140 },
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
@@ -196,8 +301,11 @@ export function Layout({ children }: LayoutProps) {
             </Box>
           </Tooltip>
 
-          {/* Language Switcher Pill */}
-          <Tooltip title={lang === 'vi' ? 'Đổi sang Tiếng Anh' : 'Switch to Vietnamese'} arrow>
+          {/* Unified Global Language Switcher Pill */}
+          <Tooltip
+            title={lang === 'vi' ? 'Chuyển sang Tiếng Anh (English)' : 'Chuyển sang Tiếng Việt (Vietnamese)'}
+            arrow
+          >
             <Box
               role="button"
               tabIndex={0}
@@ -207,14 +315,15 @@ export function Layout({ children }: LayoutProps) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 position: 'relative',
-                width: { xs: 68, sm: 78 },
+                width: { xs: 66, sm: 76 },
                 height: 28,
-                borderRadius: '14px',
+                borderRadius: '10px',
                 p: '2px',
                 cursor: 'pointer',
                 userSelect: 'none',
-                bgcolor: isDark ? 'rgba(15, 23, 42, 0.8)' : 'rgba(226, 232, 240, 0.9)',
-                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(203, 213, 225, 0.9)'}`,
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(226, 232, 240, 0.9)',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(203, 213, 225, 0.95)'}`,
+                boxShadow: isDark ? 'inset 0 2px 4px rgba(0,0,0,0.3)' : 'inset 0 1px 2px rgba(0,0,0,0.05)',
                 transition: 'all 0.2s ease',
               }}
             >
@@ -226,10 +335,12 @@ export function Layout({ children }: LayoutProps) {
                   bottom: 2,
                   left: lang === 'vi' ? 2 : 'calc(50% + 1px)',
                   width: 'calc(50% - 3px)',
-                  borderRadius: '11px',
+                  borderRadius: '8px',
                   bgcolor: isDark ? '#2563eb' : '#ffffff',
-                  boxShadow: '0 2px 5px rgba(0,0,0,0.15)',
-                  transition: 'all 0.2s ease',
+                  boxShadow: isDark
+                    ? '0 2px 6px rgba(37, 99, 235, 0.45)'
+                    : '0 2px 5px rgba(0,0,0,0.15)',
+                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                 }}
               />
               <Box
@@ -238,8 +349,9 @@ export function Layout({ children }: LayoutProps) {
                   zIndex: 1,
                   textAlign: 'center',
                   fontWeight: 800,
-                  fontSize: '0.7rem',
-                  color: lang === 'vi' ? (isDark ? '#fff' : '#1e3a8a') : theme.palette.text.secondary,
+                  fontSize: '0.72rem',
+                  color: lang === 'vi' ? (isDark ? '#fff' : '#1e3a8a') : (isDark ? '#94a3b8' : '#64748b'),
+                  transition: 'color 0.2s ease',
                 }}
               >
                 VI
@@ -250,8 +362,9 @@ export function Layout({ children }: LayoutProps) {
                   zIndex: 1,
                   textAlign: 'center',
                   fontWeight: 800,
-                  fontSize: '0.7rem',
-                  color: lang === 'en' ? (isDark ? '#fff' : '#1e3a8a') : theme.palette.text.secondary,
+                  fontSize: '0.72rem',
+                  color: lang === 'en' ? (isDark ? '#fff' : '#1e3a8a') : (isDark ? '#94a3b8' : '#64748b'),
+                  transition: 'color 0.2s ease',
                 }}
               >
                 EN
@@ -260,7 +373,14 @@ export function Layout({ children }: LayoutProps) {
           </Tooltip>
 
           {/* Theme Toggle Button */}
-          <Tooltip title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'} arrow>
+          <Tooltip
+            title={
+              isDark
+                ? (lang === 'vi' ? 'Chuyển sang chế độ Sáng' : 'Switch to Light Mode')
+                : (lang === 'vi' ? 'Chuyển sang chế độ Tối' : 'Switch to Dark Mode')
+            }
+            arrow
+          >
             <IconButton
               size="small"
               onClick={toggleTheme}
@@ -289,29 +409,22 @@ export function Layout({ children }: LayoutProps) {
       <Box
         data-testid="global-platform-sidebar"
         sx={{
+          ...glassSurface,
           display: { xs: 'none', md: 'flex' },
           position: 'fixed',
-          left: 16,
-          top: 16,
-          bottom: 16,
+          left: '16px',
+          top: '16px',
+          bottom: '16px',
           width: 80,
-          bgcolor: isDark ? 'rgba(19, 29, 46, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '16px',
-          boxShadow: isDark
-            ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
-            : '0 10px 30px -5px rgba(148, 163, 184, 0.25)',
           flexDirection: 'column',
           alignItems: 'center',
           py: 3,
           zIndex: 100,
-          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.8)'}`,
           overflow: 'hidden',
         }}
       >
         {/* Logo */}
-        <Tooltip title="DevNexus Hub" placement="right" arrow>
+        <Tooltip title={lang === 'vi' ? 'Trang chủ DevNexus' : 'DevNexus Hub Home'} placement="right" arrow>
           <Box
             component={Link}
             to="/"
@@ -446,10 +559,12 @@ export function Layout({ children }: LayoutProps) {
           boxShadow: isDark
             ? '0 -4px 20px rgba(0, 0, 0, 0.5)'
             : '0 -4px 20px rgba(148, 163, 184, 0.2)',
-          px: 1,
+          px: 0.5,
           alignItems: 'center',
           justifyContent: 'space-around',
           overflowX: 'auto',
+          scrollbarWidth: 'none',
+          '&::-webkit-scrollbar': { display: 'none' },
         }}
       >
         {menuItems.map((item) => {
@@ -464,7 +579,8 @@ export function Layout({ children }: LayoutProps) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                minWidth: 46,
+                minWidth: 50,
+                flexShrink: 0,
                 px: 0.5,
                 py: 0.5,
                 borderRadius: '8px',
@@ -517,8 +633,9 @@ export function Layout({ children }: LayoutProps) {
         component="main"
         sx={{
           flex: 1,
-          ml: { xs: 0, md: '104px' },
-          p: { xs: 2, sm: 3, md: 4 },
+          ml: { xs: 0, md: '96px' },
+          px: { xs: 1.5, sm: 2.5, md: '16px' },
+          pt: 0,
           pb: { xs: '84px', md: '36px' },
           minWidth: 0,
           position: 'relative',
@@ -526,6 +643,15 @@ export function Layout({ children }: LayoutProps) {
       >
         {children}
       </Box>
+
+      {/* Global Location Picker Modal (Accessible everywhere across the platform) */}
+      <LocationPickerModal
+        open={isLocationModalOpen}
+        onClose={() => setLocationModalOpen(false)}
+        currentLocation={currentLoc}
+        onSelectLocation={handleSelectLocation}
+        lang={lang}
+      />
     </Box>
   );
 

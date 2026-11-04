@@ -50,7 +50,7 @@ export function LifeGuidePage() {
   }, [isDark]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 48px)', minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'calc(100vh - 165px)', md: 'calc(100vh - 110px)' }, minWidth: 0 }}>
       {/* Header Bar */}
       <Box
         sx={{

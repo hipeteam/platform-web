@@ -20,7 +20,7 @@ function AppContent() {
       <CssBaseline />
       <AppErrorBoundary>
         <Suspense fallback={<LinearProgress />}>
-          <RouterProvider router={appRouter} future={{ v7_startTransition: true }} />
+          <RouterProvider router={appRouter} />
         </Suspense>
       </AppErrorBoundary>
     </ThemeProvider>

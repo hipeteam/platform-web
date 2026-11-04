@@ -44,14 +44,14 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
-      '@components': resolve(__dirname, 'src/components'),
-      '@pages': resolve(__dirname, 'src/pages'),
-      '@hooks': resolve(__dirname, 'src/hooks'),
-      '@stores': resolve(__dirname, 'src/stores'),
-      '@types': resolve(__dirname, 'src/types'),
-      '@utils': resolve(__dirname, 'src/utils'),
-      '@services': resolve(__dirname, 'src/services'),
+      '@': resolve(import.meta.dirname, 'src'),
+      '@components': resolve(import.meta.dirname, 'src/components'),
+      '@pages': resolve(import.meta.dirname, 'src/pages'),
+      '@hooks': resolve(import.meta.dirname, 'src/hooks'),
+      '@stores': resolve(import.meta.dirname, 'src/stores'),
+      '@types': resolve(import.meta.dirname, 'src/types'),
+      '@utils': resolve(import.meta.dirname, 'src/utils'),
+      '@services': resolve(import.meta.dirname, 'src/services'),
     },
   },
 })

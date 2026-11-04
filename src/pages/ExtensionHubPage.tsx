@@ -1,11 +1,23 @@
 import { Box, Button, Card, CardContent, Chip, Container, Grid, Typography, useTheme } from '@mui/material';
 import { OpenInNew as OpenInNewIcon, ArrowForward as ArrowForwardIcon } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { fetchLatest } from '@/services/api';
 import { extensionCatalog } from '@/data/extension-catalog';
 
 export function ExtensionHubPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+
+  const { data: b2rLatest } = useQuery({
+    queryKey: ['versions', 'latest', 'backlog2redmine'],
+    queryFn: () => fetchLatest('backlog2redmine'),
+  });
+
+  const { data: tableSnapLatest } = useQuery({
+    queryKey: ['versions', 'latest', 'table-schema'],
+    queryFn: () => fetchLatest('table-schema'),
+  });
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
@@ -84,7 +96,7 @@ export function ExtensionHubPage() {
               <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                   <Chip
-                    label="v1.0.1 • Live"
+                    label={`v${tableSnapLatest?.version_number || '1.0.1'} • Live`}
                     size="small"
                     color="secondary"
                     sx={{
@@ -220,7 +232,7 @@ export function ExtensionHubPage() {
             <CardContent sx={{ p: { xs: 3, sm: 3.5 }, display: 'flex', flexDirection: 'column', flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Chip
-                  label="v1.8.24 • Stable"
+                  label={`v${b2rLatest?.version_number || '1.8.26'} • Stable`}
                   size="small"
                   color="primary"
                   sx={{

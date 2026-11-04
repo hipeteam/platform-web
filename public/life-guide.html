@@ -31,7 +31,7 @@
 {"@type":"Book","@id":"https://chuanman2707.github.io/HowToLiveBetter/#book","name":"Cẩm nang sống đáng giá","url":"https://chuanman2707.github.io/HowToLiveBetter/","inLanguage":"vi","bookFormat":"https://schema.org/EBook","numberOfPages":672,"license":"https://creativecommons.org/licenses/by/4.0/","abstract":"Cẩm nang xếp theo hiệu quả chi phí: 672 mục lời khuyên về sống lâu khỏe, cấp cứu, tiết kiệm, ranh giới pháp luật, phòng thất nghiệp, yêu và hôn nhân, ra nước ngoài, kỹ năng. Mỗi mục ghi chi phí, lợi ích, mức chứng cứ và nguồn sơ cấp; lọc theo tiền, thời gian, ý chí.","about":["sức khỏe","sống lâu","tài chính cá nhân","cấp cứu","kiến thức pháp luật","bảo vệ người tiêu dùng"],"isAccessibleForFree":true}
 ]}
 </script>
-<script>(function(){try{var s=localStorage.getItem('theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})();</script>
+<script>(function(){try{var s=localStorage.getItem('theme-mode')||localStorage.getItem('theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1192,10 +1192,22 @@ function wire(){
   mb.addEventListener('click', () => setMenu(!sb.classList.contains('open')));
   bd.addEventListener('click', () => setMenu(false));
   // Chế độ tối
-  document.getElementById('theme').addEventListener('click', () => {
+  window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'DEVNEXUS_THEME_CHANGE') {
+        const isDark = e.data.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch(err){}
+      }
+    });
+    window.parent.postMessage({ type: 'LIFE_GUIDE_READY' }, '*');
+    document.getElementById('theme').addEventListener('click', () => {
     const dark = !document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', dark);
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+    try {
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+        localStorage.setItem('theme-mode', dark ? 'dark' : 'light');
+        window.parent.postMessage({ type: 'LIFE_GUIDE_THEME_TOGGLED', theme: dark ? 'dark' : 'light' }, '*');
+      } catch (e) {}
   });
 }
 

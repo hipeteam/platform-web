@@ -56,8 +56,8 @@ export function Layout({ children }: LayoutProps) {
   const menuItems = useMemo<MenuItem[]>(() => [
     {
       path: '/',
-      label: lang === 'vi' ? 'Khoảnh khắc ngày' : 'Daylight Moments',
-      shortLabel: lang === 'vi' ? 'Khoảnh khắc' : 'Daylight',
+      label: lang === 'vi' ? 'Nhịp sống ngày mới' : 'Daily Life & Rhythm',
+      shortLabel: lang === 'vi' ? 'Nhịp sống' : 'Dayflow',
       icon: <DaylightIcon />,
     },
     {

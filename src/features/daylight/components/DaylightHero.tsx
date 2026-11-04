@@ -320,6 +320,31 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
     }
   };
 
+  // Dynamic meaningful message based on time of day
+  const getSubGreeting = () => {
+    if (hours >= 5 && hours < 11) {
+      return lang === 'vi'
+        ? 'Chào ngày mới tràn đầy cảm hứng, năng lượng tích cực và những khởi đầu thuận lợi.'
+        : 'A fresh morning filled with positive energy, inspiration, and bright beginnings.';
+    } else if (hours >= 11 && hours < 14) {
+      return lang === 'vi'
+        ? 'Trạm dừng chân thư thái để nạp lại năng lượng cho buổi chiều bứt phá.'
+        : 'A peaceful pause to recharge your mind and body for a productive afternoon.';
+    } else if (hours >= 14 && hours < 18) {
+      return lang === 'vi'
+        ? 'Vững vàng hoàn thành mục tiêu, lưu giữ trọn vẹn giá trị của ngày làm việc.'
+        : 'Focus and stride forward, making every working hour count toward your goals.';
+    } else if (hours >= 18 && hours < 22) {
+      return lang === 'vi'
+        ? 'Gác lại mọi âu lo công việc, trở về với an yên và tận hưởng trọn vẹn buổi tối của bạn.'
+        : 'Leave the workday behind, unwind peacefully, and enjoy your evening.';
+    } else {
+      return lang === 'vi'
+        ? 'Không gian tĩnh lặng để vỗ về tâm trí, tái tạo năng lượng cho ngày mai tươi sáng.'
+        : 'A quiet haven to rest your mind and replenish strength for a brand new tomorrow.';
+    }
+  };
+
   const formattedTime = currentTime.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', {
     hour: '2-digit',
     minute: '2-digit',
@@ -639,9 +664,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
                 : '0 1px 2px rgba(255, 255, 255, 0.8)',
             }}
           >
-            {lang === 'vi'
-              ? 'Khoảnh khắc tĩnh tại để tái tạo năng lượng và mở rộng tầm nhìn.'
-              : 'A serene space to refresh your perspective and breathe.'}
+            {getSubGreeting()}
           </Typography>
         </Box>
 

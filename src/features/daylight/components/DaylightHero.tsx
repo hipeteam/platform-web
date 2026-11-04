@@ -10,9 +10,11 @@ import { Language } from '../types/daylight.types';
 
 interface DaylightHeroProps {
   lang: Language;
+  isDay?: boolean;
+  isSkyDark?: boolean;
 }
 
-export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
+export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDark }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -25,6 +27,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
   const hours = currentTime.getHours();
   const minutes = currentTime.getMinutes();
   const minutesPastMidnight = hours * 60 + minutes;
+
+  // Determine whether current background atmosphere is dark (nighttime, stormy, or dark theme)
+  const isNightByHour = hours < 6 || hours >= 18;
+  const isAtmosphereDark = isSkyDark ?? (isDark || (isDay !== undefined ? !isDay : isNightByHour));
 
   // Workday Progress (9h00 = 540m, 18h00 = 1080m => Total = 540m / 8 tiếng làm việc chuẩn)
   const workStartMinutes = 9 * 60; // 540
@@ -86,9 +92,29 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
   });
 
   return (
-    <Box sx={{ mb: 4 }}>
+    <Box
+      sx={{
+        mb: 3.5,
+        p: { xs: 2.2, sm: 3, md: 3.5 },
+        borderRadius: '24px',
+        backgroundColor: isAtmosphereDark
+          ? 'rgba(15, 23, 42, 0.55)'
+          : 'rgba(255, 255, 255, 0.75)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        border: `1px solid ${
+          isAtmosphereDark
+            ? 'rgba(255, 255, 255, 0.16)'
+            : 'rgba(255, 255, 255, 0.9)'
+        }`,
+        boxShadow: isAtmosphereDark
+          ? '0 12px 32px -4px rgba(0, 0, 0, 0.55)'
+          : '0 10px 30px -5px rgba(148, 163, 184, 0.22)',
+        transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+      }}
+    >
       {/* Date & Work Status Tag */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap', mb: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap', mb: 2 }}>
         {/* Calendar Chip */}
         <Chip
           icon={<CalendarIcon sx={{ fontSize: '0.95rem !important' }} />}
@@ -97,10 +123,13 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
           sx={{
             fontWeight: 600,
             fontSize: '0.8rem',
-            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.75)',
+            backgroundColor: isAtmosphereDark
+              ? 'rgba(30, 41, 59, 0.85)'
+              : 'rgba(255, 255, 255, 0.95)',
             backdropFilter: 'blur(10px)',
-            color: isDark ? '#ffffff' : theme.palette.text.primary,
-            border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.8)'}`,
+            color: isAtmosphereDark ? '#ffffff' : theme.palette.text.primary,
+            border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(203, 213, 225, 0.95)'}`,
+            boxShadow: isAtmosphereDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 1px 4px rgba(0,0,0,0.06)',
           }}
         />
 
@@ -125,9 +154,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               sx={{
                 fontWeight: 700,
                 fontSize: '0.8rem',
-                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#fef3c7',
-                color: isDark ? '#fbbf24' : '#b45309',
-                border: `1px solid ${isDark ? 'rgba(245, 158, 11, 0.35)' : 'rgba(217, 119, 6, 0.3)'}`,
+                backgroundColor: isAtmosphereDark ? 'rgba(245, 158, 11, 0.25)' : '#fef3c7',
+                color: isAtmosphereDark ? '#fef08a' : '#b45309',
+                border: `1px solid ${isAtmosphereDark ? 'rgba(251, 191, 36, 0.45)' : 'rgba(217, 119, 6, 0.35)'}`,
+                boxShadow: isAtmosphereDark ? '0 2px 8px rgba(245, 158, 11, 0.25)' : 'none',
               }}
             />
           </Tooltip>
@@ -153,10 +183,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               sx={{
                 fontWeight: 700,
                 fontSize: '0.8rem',
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#dcfce7',
-                color: isDark ? '#34d399' : '#047857',
-                border: `1px solid ${isDark ? 'rgba(16, 185, 129, 0.4)' : 'rgba(5, 150, 105, 0.3)'}`,
-                boxShadow: isDark ? '0 0 10px rgba(16, 185, 129, 0.15)' : '0 2px 6px rgba(16, 185, 129, 0.12)',
+                backgroundColor: isAtmosphereDark ? 'rgba(16, 185, 129, 0.25)' : '#dcfce7',
+                color: isAtmosphereDark ? '#6ee7b7' : '#047857',
+                border: `1px solid ${isAtmosphereDark ? 'rgba(16, 185, 129, 0.45)' : 'rgba(5, 150, 105, 0.35)'}`,
+                boxShadow: isAtmosphereDark ? '0 0 12px rgba(16, 185, 129, 0.3)' : '0 2px 6px rgba(16, 185, 129, 0.15)',
               }}
             />
           </Tooltip>
@@ -172,7 +202,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
             arrow
           >
             <Chip
-              icon={<DoneWorkIcon sx={{ fontSize: '0.95rem !important', color: '#a855f7 !important' }} />}
+              icon={<DoneWorkIcon sx={{ fontSize: '0.95rem !important', color: '#c084fc !important' }} />}
               label={
                 lang === 'vi'
                   ? 'Đã kết thúc giờ làm việc (100%) • Chúc bạn buổi tối vui vẻ! 🎉'
@@ -182,9 +212,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               sx={{
                 fontWeight: 700,
                 fontSize: '0.8rem',
-                backgroundColor: isDark ? 'rgba(168, 85, 247, 0.2)' : '#f3e8ff',
-                color: isDark ? '#c084fc' : '#7e22ce',
-                border: `1px solid ${isDark ? 'rgba(168, 85, 247, 0.35)' : 'rgba(147, 51, 234, 0.25)'}`,
+                backgroundColor: isAtmosphereDark ? 'rgba(168, 85, 247, 0.28)' : '#f3e8ff',
+                color: isAtmosphereDark ? '#e9d5ff' : '#7e22ce',
+                border: `1px solid ${isAtmosphereDark ? 'rgba(168, 85, 247, 0.45)' : 'rgba(147, 51, 234, 0.3)'}`,
+                boxShadow: isAtmosphereDark ? '0 2px 10px rgba(168, 85, 247, 0.25)' : 'none',
               }}
             />
           </Tooltip>
@@ -193,15 +224,39 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
 
       {/* Visual Workday Progress Bar during active work hours */}
       {workStatus === 'working' && (
-        <Box sx={{ maxWidth: 440, mb: 1.5 }}>
+        <Box sx={{ maxWidth: 440, mb: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.72rem', fontWeight: 600 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#cbd5e1' : '#64748b',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
+              }}
+            >
               09:00 {lang === 'vi' ? 'Bắt đầu' : 'Start'}
             </Typography>
-            <Typography variant="caption" sx={{ color: isDark ? '#34d399' : '#059669', fontSize: '0.75rem', fontWeight: 700 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#34d399' : '#059669',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
+              }}
+            >
               {lang === 'vi' ? `Đã hoàn thành ${workProgressPercent}% ca làm` : `${workProgressPercent}% completed`}
             </Typography>
-            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.72rem', fontWeight: 600 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#cbd5e1' : '#64748b',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
+              }}
+            >
               18:00 {lang === 'vi' ? 'Tan làm' : 'End'}
             </Typography>
           </Box>
@@ -211,10 +266,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
             sx={{
               height: 6,
               borderRadius: 3,
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+              backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
               '& .MuiLinearProgress-bar': {
                 borderRadius: 3,
-                background: 'linear-gradient(90deg, #10b981 0%, #3b82f6 100%)',
+                background: 'linear-gradient(90deg, #10b981 0%, #38bdf8 100%)',
               },
             }}
           />
@@ -235,11 +290,14 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
           <Typography
             variant="h4"
             sx={{
-              fontWeight: 700,
-              fontSize: { xs: '1.4rem', sm: '1.8rem', md: '2.1rem' },
-              color: isDark ? '#ffffff' : theme.palette.text.primary,
-              letterSpacing: '-0.02em',
+              fontWeight: 800,
+              fontSize: { xs: '1.5rem', sm: '1.9rem', md: '2.2rem' },
+              color: isAtmosphereDark ? '#ffffff' : '#0f172a',
+              letterSpacing: '-0.025em',
               mb: 0.5,
+              textShadow: isAtmosphereDark
+                ? '0 2px 14px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.9)'
+                : '0 1px 3px rgba(255, 255, 255, 0.9)',
             }}
           >
             {getGreeting()} ✨
@@ -247,8 +305,12 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
           <Typography
             variant="body1"
             sx={{
-              color: isDark ? '#f1f5f9' : '#1e293b',
+              color: isAtmosphereDark ? 'rgba(255, 255, 255, 0.9)' : '#1e293b',
               fontSize: { xs: '0.9rem', md: '1rem' },
+              fontWeight: isAtmosphereDark ? 500 : 400,
+              textShadow: isAtmosphereDark
+                ? '0 1px 8px rgba(0, 0, 0, 0.9)'
+                : '0 1px 2px rgba(255, 255, 255, 0.8)',
             }}
           >
             {lang === 'vi'
@@ -266,11 +328,11 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
             fontFamily: 'monospace',
             letterSpacing: '-0.03em',
             lineHeight: 1,
-            color: isDark ? '#ffffff' : theme.palette.text.primary,
+            color: isAtmosphereDark ? '#ffffff' : '#0f172a',
             fontFeatureSettings: '"tnum"',
-            textShadow: isDark
-              ? '0 4px 20px rgba(0, 0, 0, 0.6)'
-              : '0 4px 20px rgba(148, 163, 184, 0.25)',
+            textShadow: isAtmosphereDark
+              ? '0 4px 24px rgba(0, 0, 0, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9)'
+              : '0 2px 10px rgba(255, 255, 255, 0.95)',
           }}
         >
           {formattedTime}

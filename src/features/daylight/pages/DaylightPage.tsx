@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Box, Container, Grid, CircularProgress } from '@mui/material';
+import { Box, Container, Grid, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/language-context';
 import { fetchLiveWeather } from '../services/weatherApi';
@@ -19,7 +19,9 @@ import { WeatherAtmosphereCanvas } from '../components/background/WeatherAtmosph
 import { DynamicSkyGradient } from '../components/background/DynamicSkyGradient';
 
 export const DaylightPage: React.FC = () => {
-  // Global Language context
+  // Theme & Language context
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const { lang } = useLanguage();
 
   // Location state (saved location or attempt real GPS on first open)
@@ -94,7 +96,7 @@ export const DaylightPage: React.FC = () => {
         }}
       >
         {/* Hero with live clock & dynamic greeting */}
-        <DaylightHero lang={lang} />
+        <DaylightHero lang={lang} isDay={isDay} isSkyDark={!isDay || isDark} />
 
         {/* Featured Inspirational Quote */}
         <DaylightQuoteCard lang={lang} />

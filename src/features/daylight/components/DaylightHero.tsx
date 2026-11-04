@@ -1,226 +1,284 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress, IconButton } from '@mui/material';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress, IconButton, Button, Grid } from '@mui/material';
 import {
   CalendarToday as CalendarIcon,
-  HourglassEmpty as HourglassIcon,
-  Celebration as DoneWorkIcon,
-  Coffee as CoffeeIcon,
-  Casino as DiceIcon,
-  AutoAwesome as SparkleIcon,
+  Pets as MascotIcon,
+  Check as CheckIcon,
+  Umbrella as RainIcon,
+  DirectionsBike as CommuteIcon,
 } from '@mui/icons-material';
-import { Language } from '../types/daylight.types';
+import { CurrentWeather, Language } from '../types/daylight.types';
 
 interface DaylightHeroProps {
   lang: Language;
   isDay?: boolean;
   isSkyDark?: boolean;
+  weather?: CurrentWeather;
 }
 
-interface ViralMood {
-  vi: string;
-  en: string;
-  badgeVi: string;
-  badgeEn: string;
+export type WorkStage = 'before' | 'morning' | 'lunch' | 'afternoon' | 'pre_finish' | 'after';
+
+export interface StageMascot {
   emoji: string;
+  nameVi: string;
+  nameEn: string;
+  soundTextVi: string;
+  soundTextEn: string;
 }
 
-const BEFORE_WORK_MOODS: ViralMood[] = [
+export interface MascotTheme {
+  id: string;
+  themeNameVi: string;
+  themeNameEn: string;
+  stages: Record<WorkStage, StageMascot>;
+}
+
+export const MASCOT_THEMES: MascotTheme[] = [
   {
-    vi: 'Cà phê sáng đang ngấm... Còn chút xíu nữa là lên dây cót chiến đấu! ☕',
-    en: 'Caffeine loading... Almost ready to conquer the day! ☕',
-    badgeVi: 'Nạp năng lượng',
-    badgeEn: 'Recharging',
-    emoji: '☕',
+    id: 'cats',
+    themeNameVi: 'Boss Mèo Công Sở',
+    themeNameEn: 'Office Cat',
+    stages: {
+      before: {
+        emoji: '🥱',
+        nameVi: 'Mèo ngái ngủ',
+        nameEn: 'Sleepy Cat',
+        soundTextVi: 'Ngáp một cái, uống ngụm nước ấm!',
+        soundTextEn: 'Big yawn, warm water first!',
+      },
+      morning: {
+        emoji: '💻',
+        nameVi: 'Mèo gõ phím',
+        nameEn: 'Coding Cat',
+        soundTextVi: 'Gõ tanh tách, không sót con bug!',
+        soundTextEn: 'Typing fast, squashing bugs!',
+      },
+      lunch: {
+        emoji: '🐟',
+        nameVi: 'Mèo no bụng',
+        nameEn: 'Lunch Cat',
+        soundTextVi: 'Gặm cá no nê, chợp mắt 15p!',
+        soundTextEn: 'Yummy lunch, 15m catnap time!',
+      },
+      afternoon: {
+        emoji: '😼',
+        nameVi: 'Mèo bứt phá',
+        nameEn: 'Focus Cat',
+        soundTextVi: 'Đeo kính râm, tăng tốc về đích!',
+        soundTextEn: 'Focus mode, sprinting forward!',
+      },
+      pre_finish: {
+        emoji: '🐾',
+        nameVi: 'Mèo chuẩn bị về',
+        nameEn: 'Pre-Shift Cat',
+        soundTextVi: '17:30 rồi, chuẩn bị vù về thôi!',
+        soundTextEn: '5:30 PM, wrap it up and get ready!',
+      },
+      after: {
+        emoji: '🛋️',
+        nameVi: 'Mèo nằm ườn',
+        nameEn: 'Chill Cat',
+        soundTextVi: 'Tự do muôn năm! Nghỉ ngơi nào sen ơi!',
+        soundTextEn: 'Pure freedom! Time to relax!',
+      },
+    },
   },
   {
-    vi: 'Tâm hồn còn trên giường nhưng thân xác đã ngồi vào bàn. Cố lên tôi ơi! 🛌',
-    en: 'Body at the desk, soul still in bed. You got this! 🛌',
-    badgeVi: 'Khởi động',
-    badgeEn: 'Warming up',
-    emoji: '🛌',
+    id: 'corgi',
+    themeNameVi: 'Corgi Vui Vẻ',
+    themeNameEn: 'Happy Corgi',
+    stages: {
+      before: {
+        emoji: '🐶',
+        nameVi: 'Corgi ngóng ngày mới',
+        nameEn: 'Morning Corgi',
+        soundTextVi: 'Vẫy đuôi đón bình minh tươi tắn!',
+        soundTextEn: 'Wagging tail, bright morning!',
+      },
+      morning: {
+        emoji: '🐾',
+        nameVi: 'Corgi chăm chỉ',
+        nameEn: 'Working Corgi',
+        soundTextVi: 'Hăng hái làm việc cùng đồng đội!',
+        soundTextEn: 'Eagerly collaborating with team!',
+      },
+      lunch: {
+        emoji: '🍖',
+        nameVi: 'Corgi gặm xương',
+        nameEn: 'Lunch Corgi',
+        soundTextVi: 'Nạp đầy năng lượng, ngon miệng ghê!',
+        soundTextEn: 'Recharging tummy with tasty food!',
+      },
+      afternoon: {
+        emoji: '🏃',
+        nameVi: 'Corgi nước rút',
+        nameEn: 'Sprint Corgi',
+        soundTextVi: 'Chân ngắn chạy đua với deadline!',
+        soundTextEn: 'Short legs running past deadlines!',
+      },
+      pre_finish: {
+        emoji: '🎒',
+        nameVi: 'Corgi đeo ba lô',
+        nameEn: 'Packing Corgi',
+        soundTextVi: 'Sắp được ra công viên dạo mát rồi!',
+        soundTextEn: 'Almost time for an evening stroll!',
+      },
+      after: {
+        emoji: '🎈',
+        nameVi: 'Corgi quẩy tung nóc',
+        nameEn: 'Party Corgi',
+        soundTextVi: 'Tung tăng về nhà, tối nay cực chill!',
+        soundTextEn: 'Heading home, sweet evening time!',
+      },
+    },
   },
   {
-    vi: 'Ăn sáng no nê, hít một hơi thật sâu trước giờ G chạy deadline! 🥐',
-    en: 'Hearty breakfast done. Deep breath before sprint time! 🥐',
-    badgeVi: 'Sẵn sàng',
-    badgeEn: 'Ready',
-    emoji: '🥐',
+    id: 'dev_hero',
+    themeNameVi: 'Chiến Thần Công Sở',
+    themeNameEn: 'Office Warrior',
+    stages: {
+      before: {
+        emoji: '☕',
+        nameVi: 'Cà phê khởi động',
+        nameEn: 'Caffeine Fuel',
+        soundTextVi: 'Caffeine đang ngấm, sẵn sàng chiến!',
+        soundTextEn: 'Caffeine loading, ready to rock!',
+      },
+      morning: {
+        emoji: '⚡',
+        nameVi: 'Gõ phím thần tốc',
+        nameEn: 'Speedy Typer',
+        soundTextVi: 'Commit mượt mà, CI/CD xanh lè!',
+        soundTextEn: 'Smooth commit, all green builds!',
+      },
+      lunch: {
+        emoji: '🍱',
+        nameVi: 'Hộp cơm tiếp sức',
+        nameEn: 'Bento Power',
+        soundTextVi: 'Tạm gác bug, ăn no ấm bụng!',
+        soundTextEn: 'Step away from screen, enjoy food!',
+      },
+      afternoon: {
+        emoji: '🚀',
+        nameVi: 'Tên lửa bứt tốc',
+        nameEn: 'Rocket Sprint',
+        soundTextVi: 'Bứt phá tốc độ, giải quyết rốt ráo!',
+        soundTextEn: 'Blasting tickets before sunset!',
+      },
+      pre_finish: {
+        emoji: '🛵',
+        nameVi: 'Nổ máy xe tay ga',
+        nameEn: 'Commute Prep',
+        soundTextVi: 'Gửi report, lưu file, chuẩn bị lướt!',
+        soundTextEn: 'Send report, save files, roll out!',
+      },
+      after: {
+        emoji: '🍻',
+        nameVi: 'Nâng ly tự do',
+        nameEn: 'Evening Cheer',
+        soundTextVi: 'Git push xong, tận hưởng tối trọn vẹn!',
+        soundTextEn: 'Git pushed, enjoy your evening!',
+      },
+    },
   },
   {
-    vi: 'Chill một bài lofi, giữ tâm bất biến giữa dòng đời vạn biến! 🎧',
-    en: 'Vibing to lofi beats, keeping calm before the action! 🎧',
-    badgeVi: 'Chill sáng',
-    badgeEn: 'Morning Chill',
-    emoji: '🎧',
-  },
-  {
-    vi: 'Chưa tới 9h thì chưa gõ phím. Đạo lý công sở bất diệt! 🧘',
-    en: 'Before 9 AM: strictly observe peace and quiet! 🧘',
-    badgeVi: 'Bình tâm',
-    badgeEn: 'Zen Mode',
-    emoji: '🧘',
+    id: 'zen_zoo',
+    themeNameVi: 'Muôn Thú An Yên',
+    themeNameEn: 'Zen Animals',
+    stages: {
+      before: {
+        emoji: '🦉',
+        nameVi: 'Cú mèo sáng sớm',
+        nameEn: 'Wise Owl',
+        soundTextVi: 'Tâm tĩnh lặng đón ngày mới an lành',
+        soundTextEn: 'Calm mind greeting a peaceful day',
+      },
+      morning: {
+        emoji: '🐝',
+        nameVi: 'Chú ong cần mẫn',
+        nameEn: 'Busy Bee',
+        soundTextVi: 'Cần mẫn xây dựng những giá trị đẹp',
+        soundTextEn: 'Diligently crafting great things',
+      },
+      lunch: {
+        emoji: '🐼',
+        nameVi: 'Gấu trúc thảnh thơi',
+        nameEn: 'Zen Panda',
+        soundTextVi: 'Ăn chậm nhai kỹ, thảnh thơi nghỉ trưa',
+        soundTextEn: 'Mindful bites, resting peacefully',
+      },
+      afternoon: {
+        emoji: '🐆',
+        nameVi: 'Báo gấm bứt phá',
+        nameEn: 'Swift Leopard',
+        soundTextVi: 'Nhanh nhẹn và chuẩn xác từng mục tiêu',
+        soundTextEn: 'Swift and precise on every goal',
+      },
+      pre_finish: {
+        emoji: '🦅',
+        nameVi: 'Đại bàng về tổ',
+        nameEn: 'Homeward Eagle',
+        soundTextVi: 'Sải cánh vững vàng hoàn thành ngày dài',
+        soundTextEn: 'Soaring high, wrapping up the day',
+      },
+      after: {
+        emoji: '🦦',
+        nameVi: 'Rái cá thả trôi',
+        nameEn: 'Floating Otter',
+        soundTextVi: 'Thả trôi âu lo, bình an buổi tối',
+        soundTextEn: 'Floating on calm waters of peace',
+      },
+    },
   },
 ];
 
-const WORKING_MORNING_MOODS: ViralMood[] = [
-  {
-    vi: '🔥 Năng lượng full cây! Bug hôm nay sẽ không sống sót qua tay ta!',
-    en: '🔥 100% mana! No bug will survive my keyboard today!',
-    badgeVi: 'Chiến thần code',
-    badgeEn: 'Code Warrior',
-    emoji: '🔥',
-  },
-  {
-    vi: '🚀 Bàn phím gõ tanh tách, task bay vèo vèo! Chạy deadline như một cơn gió!',
-    en: '🚀 Typing at lightspeed, crushing tickets one by one!',
-    badgeVi: 'Vào guồng',
-    badgeEn: 'In The Flow',
-    emoji: '🚀',
-  },
-  {
-    vi: '☕ Uống một ngụm cà phê, bug lớn hoá nhỏ, bug nhỏ hoá thành feature!',
-    en: '☕ One sip of coffee turns difficult bugs into features!',
-    badgeVi: 'Cà phê tỉnh táo',
-    badgeEn: 'Caffeinated',
-    emoji: '☕',
-  },
-  {
-    vi: '💻 Bình tĩnh tự tin, commit đúng nhánh, không merge nhầm master!',
-    en: '💻 Calm and confident: correct branch, zero accidental merges!',
-    badgeVi: 'Tập trung',
-    badgeEn: 'Focus',
-    emoji: '💻',
-  },
-];
-
-const WORKING_LUNCH_MOODS: ViralMood[] = [
-  {
-    vi: '🍱 Bụng réo chuông báo động! Tạm gác bug, nạp mana cơm trưa thôi!',
-    en: '🍱 Lunch bell ringing! Step away from the screen, refuel time!',
-    badgeVi: 'Nạp mana cơm trưa',
-    badgeEn: 'Lunch Break',
-    emoji: '🍱',
-  },
-  {
-    vi: '😴 15 phút chợp mắt bằng 3 ly cà phê! Ngủ một giấc lấy lại 100% phong độ!',
-    en: '😴 A 15-min power nap equals three espressos. Sweet recharge!',
-    badgeVi: 'Nghỉ ngơi lấy sức',
-    badgeEn: 'Power Nap',
-    emoji: '😴',
-  },
-  {
-    vi: '🍜 "Có thực mới vực được task" - Ăn trưa thật ngon miệng nhé đồng chí!',
-    en: '🍜 Good food fuels great work! Enjoy your meal!',
-    badgeVi: 'Ăn trưa ngon miệng',
-    badgeEn: 'Food Therapy',
-    emoji: '🍜',
-  },
-];
-
-const WORKING_AFTERNOON_MOODS: ViralMood[] = [
-  {
-    vi: '🧋 Triệu hồi ly trà sữa 70% đường 100% đá để hồi sinh năng lượng chiều!',
-    en: '🧋 Boba milk tea summoned! Instant afternoon revive!',
-    badgeVi: 'Cứu cánh trà sữa',
-    badgeEn: 'Boba Boost',
-    emoji: '🧋',
-  },
-  {
-    vi: '💪 Đã vượt qua nửa chặng đường! Cố lên đồng chí, vạch đích 18:00 đang vẫy gọi!',
-    en: '💪 Halfway mark conquered! Keep pushing, 18:00 is on the horizon!',
-    badgeVi: 'Vững tay chèo',
-    badgeEn: 'Halfway There',
-    emoji: '💪',
-  },
-  {
-    vi: '🎯 Tập trung cao độ - Giải quyết nốt task tồn để chiều về không vướng bận!',
-    en: '🎯 Deep focus zone - wrap up today so evening is completely worry-free!',
-    badgeVi: 'Tập trung cao độ',
-    badgeEn: 'Deep Focus',
-    emoji: '🎯',
-  },
-  {
-    vi: '⚡ Vượt qua cơn buồn ngủ đầu chiều là bạn đã thắng 50% trận chiến hôm nay!',
-    en: '⚡ Beat the 2 PM slump and you have already won half the day!',
-    badgeVi: 'Vượt ải buồn ngủ',
-    badgeEn: 'Stay Sharp',
-    emoji: '⚡',
-  },
-];
-
-const WORKING_RUSH_MOODS: ViralMood[] = [
-  {
-    vi: '🏃‍♂️💨 Balo đã kéo khoá, tab đã dọn sẵn! Đếm ngược từng giây về với tự do!',
-    en: '🏃‍♂️💨 Bag packed, tabs closed! Counting every second to freedom!',
-    badgeVi: 'Chế độ đếm ngược',
-    badgeEn: 'Final Countdown',
-    emoji: '🏃‍♂️',
-  },
-  {
-    vi: '🛵 Tiếng pô xe về nhà đang ngân vang trong tâm trí! 18:00 thẳng tiến!',
-    en: '🛵 Freedom is knocking on the door! Almost 18:00!',
-    badgeVi: 'Nước rút',
-    badgeEn: 'Home Run',
-    emoji: '🛵',
-  },
-  {
-    vi: '⚡ Luật ngầm công sở: Tuyệt đối không deploy hay nhận task mới 30 phút cuối ngày!',
-    en: '⚡ Office rule #1: Never deploy or take new tasks in the last 30 minutes!',
-    badgeVi: 'Giữ bình tĩnh',
-    badgeEn: 'Stay Cool',
-    emoji: '⚡',
-  },
-];
-
-const AFTER_WORK_MOODS: ViralMood[] = [
-  {
-    vi: '🛵💨 Chấm công cái ting, biến mất với tốc độ ánh sáng! Về nhà thôi anh em!',
-    en: '🛵💨 Clocked out at lightspeed! Time to head home and chill!',
-    badgeVi: 'Hạ cánh an toàn',
-    badgeEn: 'Safely Landed',
-    emoji: '🛵',
-  },
-  {
-    vi: '🛋️ Bật chế độ "Out of Office" tâm hồn. Tối nay không OT, quẩy thôi! 🎉',
-    en: '🛋️ Mental "Out of Office" activated. Zero OT, pure relaxation! 🎉',
-    badgeVi: 'Tối chill hết nấc',
-    badgeEn: 'Pure Chill',
-    emoji: '🛋️',
-  },
-  {
-    vi: '🎮 Đóng laptop, gấp deadline lại. Giờ là lúc làm "hoàng thượng" của chính mình!',
-    en: '🎮 Laptop closed, tickets shelved. Time to be the king of my night!',
-    badgeVi: 'Tự do muôn năm',
-    badgeEn: 'Freedom Time',
-    emoji: '🎮',
-  },
-  {
-    vi: '🍜 Task thì còn đó, nhưng bụng đói rồi! Về ăn cơm nóng ấm bụng nào! 🍲',
-    en: '🍜 Work is infinite, dinner is now! Warm meals and good vibes! 🍲',
-    badgeVi: 'Ấm bụng về nhà',
-    badgeEn: 'Dinner Call',
-    emoji: '🍜',
-  },
-  {
-    vi: '🍻 Git commit, git push, git out of office! Chúc bạn buổi tối cực chill! ✨',
-    en: '🍻 Git commit, git push, git outta here! Have a fantastic evening! ✨',
-    badgeVi: 'Hoàn thành ngày dài',
-    badgeEn: 'Mission Complete',
-    emoji: '🍻',
-  },
-  {
-    vi: '🌙 8 tiếng cống hiến trọn vẹn! Bạn đã làm rất tốt hôm nay, tự thưởng cho mình nhé!',
-    en: '🌙 8 solid hours delivered! You did great today, treat yourself!',
-    badgeVi: 'Tự thưởng bản thân',
-    badgeEn: 'Well Deserved',
-    emoji: '🌙',
-  },
-];
-
-export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDark }) => {
+export const DaylightHero: React.FC<DaylightHeroProps> = ({
+  lang,
+  isDay,
+  isSkyDark,
+  weather,
+}) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Daily Report Reminder (17:30 to 18:00 or after 17:30 if not done yet today)
+  const todayReportKey = `daylight_daily_report_${currentTime.toISOString().slice(0, 10)}`;
+  const [isReportDone, setIsReportDone] = useState<boolean>(() => {
+    try {
+      const status = localStorage.getItem(todayReportKey);
+      return status === 'done' || status === 'dismissed';
+    } catch {
+      return false;
+    }
+  });
+
+  // Mascot Theme (Persisted in localStorage or daily deterministic)
+  const [themeIndex, setThemeIndex] = useState(() => {
+    try {
+      const saved = localStorage.getItem('daylight-mascot-theme');
+      if (saved) {
+        const found = MASCOT_THEMES.findIndex((t) => t.id === saved);
+        if (found >= 0) return found;
+      }
+    } catch {
+      // ignore
+    }
+    const dayOfYear = Math.floor((new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000);
+    return dayOfYear % MASCOT_THEMES.length;
+  });
+
+  const handleCycleTheme = useCallback(() => {
+    setThemeIndex((prev) => {
+      const next = (prev + 1) % MASCOT_THEMES.length;
+      try {
+        localStorage.setItem('daylight-mascot-theme', MASCOT_THEMES[next].id);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -232,20 +290,19 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
   const seconds = currentTime.getSeconds();
   const minutesPastMidnight = hours * 60 + minutes;
 
-  // Determine whether current background atmosphere is dark (nighttime, stormy, or dark theme)
+  // Atmosphere dark check
   const isNightByHour = hours < 6 || hours >= 18;
   const isAtmosphereDark = Boolean(isSkyDark || isDark || isNightByHour || isDay === false);
 
-  // Workday Progress (9h00 = 540m, 18h00 = 1080m => Total = 540m / 8 tiếng làm việc chuẩn)
+  // Workday: 09:00 (540m) to 18:00 (1080m)
   const workStartMinutes = 9 * 60; // 540
   const workEndMinutes = 18 * 60; // 1080
-  const totalWorkSeconds = (workEndMinutes - workStartMinutes) * 60; // 32,400 seconds
+  const totalWorkSeconds = (workEndMinutes - workStartMinutes) * 60; // 32,400s
 
   let workStatus: 'before' | 'working' | 'after';
   let workProgressPercent = 0;
-
-  // Exact countdown calculations in seconds
   let countdownSeconds = 0;
+
   if (minutesPastMidnight < workStartMinutes) {
     workStatus = 'before';
     workProgressPercent = 0;
@@ -269,58 +326,44 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
   const remMinutes = Math.floor((countdownSeconds % 3600) / 60);
   const remSeconds = countdownSeconds % 60;
 
-  // Active pool of viral moods based on hour
-  const currentMoodPool = useMemo(() => {
-    if (workStatus === 'before') {
-      return BEFORE_WORK_MOODS;
-    }
-    if (workStatus === 'after') {
-      return AFTER_WORK_MOODS;
-    }
-    // During work hours: sub-divided for comedic precision
-    if (hours < 11 || (hours === 11 && minutes < 30)) {
-      return WORKING_MORNING_MOODS;
-    }
-    if (hours < 13 || (hours === 13 && minutes < 30)) {
-      return WORKING_LUNCH_MOODS;
-    }
-    if (hours < 17) {
-      return WORKING_AFTERNOON_MOODS;
-    }
-    return WORKING_RUSH_MOODS;
-  }, [workStatus, hours, minutes]);
+  // Work Stage Detection (6 biological work intervals)
+  const currentStage: WorkStage = useMemo(() => {
+    if (minutesPastMidnight < workStartMinutes) return 'before';
+    if (minutesPastMidnight >= workEndMinutes) return 'after';
+    if (hours < 11 || (hours === 11 && minutes < 30)) return 'morning';
+    if (hours < 13 || (hours === 13 && minutes < 30)) return 'lunch';
+    if (hours < 17 || (hours === 17 && minutes < 0)) return 'afternoon';
+    return 'pre_finish';
+  }, [minutesPastMidnight, workStartMinutes, workEndMinutes, hours, minutes]);
 
-  // Random viral mood index with shuffle button
-  const [moodIndex, setMoodIndex] = useState(() => Math.floor(Math.random() * currentMoodPool.length));
+  const activeTheme = MASCOT_THEMES[themeIndex % MASCOT_THEMES.length] || MASCOT_THEMES[0];
+  const activeMascot = activeTheme.stages[currentStage] || activeTheme.stages.morning;
 
-  const handleShuffleMood = useCallback(() => {
-    setMoodIndex((prev) => {
-      let next = Math.floor(Math.random() * currentMoodPool.length);
-      if (currentMoodPool.length > 1 && next === prev) {
-        next = (prev + 1) % currentMoodPool.length;
-      }
-      return next;
-    });
-  }, [currentMoodPool.length]);
+  // 17:30 to 18:30 daily report reminder
+  const isReportWindow = (hours === 17 && minutes >= 30) || hours === 18;
+  const showReportReminder = isReportWindow && !isReportDone;
 
-  const activeMood = currentMoodPool[moodIndex % currentMoodPool.length] || currentMoodPool[0];
-
-  // Dynamic greeting based on user's current time of day
-  const getGreeting = () => {
-    if (hours >= 5 && hours < 11) {
-      return lang === 'vi' ? 'Chào buổi sáng' : 'Good Morning';
-    } else if (hours >= 11 && hours < 14) {
-      return lang === 'vi' ? 'Chào buổi trưa' : 'Good Midday';
-    } else if (hours >= 14 && hours < 18) {
-      return lang === 'vi' ? 'Chào buổi chiều' : 'Good Afternoon';
-    } else if (hours >= 18 && hours < 22) {
-      return lang === 'vi' ? 'Chào buổi tối' : 'Good Evening';
-    } else {
-      return lang === 'vi' ? 'Chúc bạn đêm an lành' : 'Good Night';
+  const handleReportAction = (action: 'done' | 'dismissed') => {
+    setIsReportDone(true);
+    try {
+      localStorage.setItem(todayReportKey, action);
+    } catch {
+      // ignore
     }
   };
 
-  // Dynamic meaningful message based on time of day
+  const forecast = weather?.forecast;
+  const commute = forecast?.commuteForecast;
+
+  // Dynamic greeting based on time of day
+  const getGreeting = () => {
+    if (hours >= 5 && hours < 11) return lang === 'vi' ? 'Chào buổi sáng' : 'Good Morning';
+    if (hours >= 11 && hours < 14) return lang === 'vi' ? 'Chào buổi trưa' : 'Good Midday';
+    if (hours >= 14 && hours < 18) return lang === 'vi' ? 'Chào buổi chiều' : 'Good Afternoon';
+    if (hours >= 18 && hours < 22) return lang === 'vi' ? 'Chào buổi tối' : 'Good Evening';
+    return lang === 'vi' ? 'Chúc bạn đêm an lành' : 'Good Night';
+  };
+
   const getSubGreeting = () => {
     if (hours >= 5 && hours < 11) {
       return lang === 'vi'
@@ -359,11 +402,64 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
     day: 'numeric',
   });
 
+  // Stage details for the Unified Workday Hub
+  const stageInfo = useMemo(() => {
+    if (workStatus === 'before') {
+      return {
+        badge: lang === 'vi' ? '☕ Khởi động ngày mới' : '☕ Morning Pre-Shift',
+        progressText: '0%',
+        color: '#f59e0b',
+        bg: isAtmosphereDark ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
+        border: 'rgba(245, 158, 11, 0.35)',
+        countdownText: lang === 'vi'
+          ? `⏳ Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s nữa vào ca (09:00)`
+          : `⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s to start (09:00)`,
+      };
+    }
+    if (workStatus === 'after') {
+      return {
+        badge: lang === 'vi' ? '🎉 Đã tan ca' : '🎉 Off-Work',
+        progressText: '100%',
+        color: '#c084fc',
+        bg: isAtmosphereDark ? 'rgba(168, 85, 247, 0.25)' : '#f3e8ff',
+        border: 'rgba(168, 85, 247, 0.4)',
+        countdownText: lang === 'vi'
+          ? '✨ Hoàn thành trọn vẹn ngày làm việc!'
+          : '✨ Workday successfully completed!',
+      };
+    }
+    // In work hours
+    let stageTitle = lang === 'vi' ? '🔥 Vào guồng cày task' : '🔥 In The Flow';
+    if (hours < 11 || (hours === 11 && minutes < 30)) {
+      stageTitle = lang === 'vi' ? '🔥 Chiến thần buổi sáng' : '🔥 Morning Focus';
+    } else if (hours < 13 || (hours === 13 && minutes < 30)) {
+      stageTitle = lang === 'vi' ? '🍱 Nạp mana cơm trưa' : '🍱 Lunch Recharge';
+    } else if (hours < 17) {
+      stageTitle = lang === 'vi' ? '🧋 Vượt ải buổi chiều' : '🧋 Afternoon Sprint';
+    } else {
+      stageTitle = lang === 'vi' ? '🏃‍♂️ Nước rút tan ca' : '🏃‍♂️ Final Countdown';
+    }
+
+    return {
+      badge: `${stageTitle} • ${workProgressPercent}%`,
+      progressText: `${workProgressPercent}%`,
+      color: '#10b981',
+      bg: isAtmosphereDark ? 'rgba(16, 185, 129, 0.22)' : '#dcfce7',
+      border: 'rgba(16, 185, 129, 0.35)',
+      countdownText: lang === 'vi'
+        ? `⏳ Còn ${remHours > 0 ? `${remHours} giờ ` : ''}${remMinutes} phút ${remSeconds}s nữa tan làm (18:00)`
+        : `⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s until off-work (18:00)`,
+    };
+  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark]);
+
+  // Clamped percent for mascot positioning (0 to 100%)
+  const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
+
   return (
     <Box
       sx={{
-        mb: 3.5,
-        p: { xs: 2.2, sm: 3, md: 3.5 },
+        mb: 3,
+        p: { xs: 2.2, sm: 3 },
         borderRadius: '24px',
         backgroundColor: isAtmosphereDark
           ? 'rgba(15, 23, 42, 0.65)'
@@ -381,273 +477,29 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
         transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
     >
-      {/* Date & Work Status Tag */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap', mb: 2 }}>
-        {/* Calendar Chip */}
-        <Chip
-          icon={<CalendarIcon sx={{ fontSize: '0.95rem !important' }} />}
-          label={formattedDate}
-          size="small"
-          sx={{
-            fontWeight: 600,
-            fontSize: '0.8rem',
-            backgroundColor: isAtmosphereDark
-              ? 'rgba(30, 41, 59, 0.9)'
-              : 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(10px)',
-            color: isAtmosphereDark ? '#ffffff' : theme.palette.text.primary,
-            border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(203, 213, 225, 0.95)'}`,
-            boxShadow: isAtmosphereDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 1px 4px rgba(0,0,0,0.06)',
-          }}
-        />
-
-        {/* 1. TRƯỚC 9:00: Chưa bắt đầu làm việc (0%) kèm bộ đếm Còn Xh Yp nữa vào ca */}
-        {workStatus === 'before' && (
-          <Tooltip
-            title={
-              lang === 'vi'
-                ? `Ca làm việc bắt đầu lúc 09:00. Đang sạc năng lượng! Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s nữa vào ca.`
-                : `Workday starts at 09:00. Powering up! Starts in ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s.`
-            }
-            arrow
-          >
-            <Chip
-              icon={<CoffeeIcon sx={{ fontSize: '0.95rem !important', color: '#f59e0b !important' }} />}
-              label={
-                lang === 'vi'
-                  ? `Chưa bắt đầu làm việc (0%) • Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p nữa vào ca`
-                  : `Work: Not Started (0%) • Starts in ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m`
-              }
-              size="small"
-              sx={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                backgroundColor: isAtmosphereDark ? 'rgba(245, 158, 11, 0.25)' : '#fef3c7',
-                color: isAtmosphereDark ? '#fef08a' : '#b45309',
-                border: `1px solid ${isAtmosphereDark ? 'rgba(251, 191, 36, 0.45)' : 'rgba(217, 119, 6, 0.35)'}`,
-                boxShadow: isAtmosphereDark ? '0 2px 8px rgba(245, 158, 11, 0.25)' : 'none',
-              }}
-            />
-          </Tooltip>
-        )}
-
-        {/* 2. TỪ 9:00 ĐẾN 18:00: Tiến độ làm việc: X% kèm đồng hồ cát ⏳ và đếm ngược thời gian tan làm */}
-        {workStatus === 'working' && (
-          <Tooltip
-            title={
-              lang === 'vi'
-                ? `Ca làm việc 09:00 - 18:00 (Tiến độ: ${workProgressPercent}%). Đếm ngược: còn ${remHours} giờ ${remMinutes} phút ${remSeconds}s tới 18:00 tan làm!`
-                : `Working hours 09:00 - 18:00 (Progress: ${workProgressPercent}%). Countdown: ${remHours}h ${remMinutes}m ${remSeconds}s until 18:00 departure!`
-            }
-            arrow
-          >
-            <Chip
-              icon={<HourglassIcon sx={{ fontSize: '0.95rem !important', color: '#10b981 !important' }} />}
-              label={
-                lang === 'vi'
-                  ? `Tiến độ làm việc: ${workProgressPercent}% • ⏳ Còn ${remHours > 0 ? `${remHours} giờ ` : ''}${remMinutes} phút ${remSeconds}s nữa tan làm (18:00)`
-                  : `Work Progress: ${workProgressPercent}% • ⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s until off-work (18:00)`
-              }
-              size="small"
-              sx={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                backgroundColor: isAtmosphereDark ? 'rgba(16, 185, 129, 0.25)' : '#dcfce7',
-                color: isAtmosphereDark ? '#6ee7b7' : '#047857',
-                border: `1px solid ${isAtmosphereDark ? 'rgba(16, 185, 129, 0.45)' : 'rgba(5, 150, 105, 0.35)'}`,
-                boxShadow: isAtmosphereDark ? '0 0 12px rgba(16, 185, 129, 0.3)' : '0 2px 6px rgba(16, 185, 129, 0.15)',
-              }}
-            />
-          </Tooltip>
-        )}
-
-        {/* 3. SAU 18:00: Đã kết thúc giờ làm việc (100%) • Chúc bạn buổi tối vui vẻ! 🎉 */}
-        {workStatus === 'after' && (
-          <Tooltip
-            title={
-              lang === 'vi'
-                ? 'Đã qua 18:00! Giờ làm việc đã kết thúc 100%. Chúc bạn một buổi tối thư giãn tuyệt vời, không vướng bận deadline!'
-                : 'Past 18:00! Workday completed 100%. Have a wonderful relaxing evening free of deadlines!'
-            }
-            arrow
-          >
-            <Chip
-              icon={<DoneWorkIcon sx={{ fontSize: '0.95rem !important', color: '#c084fc !important' }} />}
-              label={
-                lang === 'vi'
-                  ? 'Đã kết thúc giờ làm việc (100%) • Chúc bạn buổi tối vui vẻ! 🎉'
-                  : 'Workday Ended (100%) • Enjoy your evening! 🎉'
-              }
-              size="small"
-              sx={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                backgroundColor: isAtmosphereDark ? 'rgba(168, 85, 247, 0.28)' : '#f3e8ff',
-                color: isAtmosphereDark ? '#e9d5ff' : '#7e22ce',
-                border: `1px solid ${isAtmosphereDark ? 'rgba(168, 85, 247, 0.45)' : 'rgba(147, 51, 234, 0.3)'}`,
-                boxShadow: isAtmosphereDark ? '0 2px 10px rgba(168, 85, 247, 0.25)' : 'none',
-              }}
-            />
-          </Tooltip>
-        )}
-      </Box>
-
-      {/* Visual Workday Progress Bar during active work hours */}
-      {workStatus === 'working' && (
-        <Box sx={{ maxWidth: 480, mb: 2 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#cbd5e1' : '#64748b',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
-              }}
-            >
-              09:00 {lang === 'vi' ? 'Bắt đầu' : 'Start'}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#34d399' : '#059669',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
-              }}
-            >
-              {lang === 'vi' ? `Đã hoàn thành ${workProgressPercent}% ca làm` : `${workProgressPercent}% completed`}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#cbd5e1' : '#64748b',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                textShadow: isAtmosphereDark ? '0 1px 4px rgba(0,0,0,0.8)' : 'none',
-              }}
-            >
-              18:00 {lang === 'vi' ? 'Tan làm' : 'End'}
-            </Typography>
-          </Box>
-          <LinearProgress
-            variant="determinate"
-            value={workProgressPercent}
-            sx={{
-              height: 7,
-              borderRadius: 3.5,
-              backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-              '& .MuiLinearProgress-bar': {
-                borderRadius: 3.5,
-                background: 'linear-gradient(90deg, #10b981 0%, #38bdf8 100%)',
-              },
-            }}
-          />
-        </Box>
-      )}
-
-      {/* 4. VIRAL OFFICE MOOD / VIBE CÔNG SỞ GEN Z NGẪU NHIÊN VUI NHỘN */}
-      <Box
-        sx={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 1.2,
-          p: '6px 14px',
-          mb: 2.2,
-          borderRadius: '16px',
-          backgroundColor: isAtmosphereDark
-            ? 'rgba(30, 41, 59, 0.75)'
-            : 'rgba(241, 245, 249, 0.9)',
-          backdropFilter: 'blur(12px)',
-          border: `1px solid ${
-            isAtmosphereDark
-              ? 'rgba(255, 255, 255, 0.15)'
-              : 'rgba(203, 213, 225, 0.8)'
-          }`,
-          boxShadow: isAtmosphereDark
-            ? '0 4px 16px rgba(0, 0, 0, 0.3)'
-            : '0 2px 8px rgba(148, 163, 184, 0.15)',
-          maxWidth: '100%',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Chip
-          icon={<SparkleIcon sx={{ fontSize: '0.85rem !important', color: '#ec4899 !important' }} />}
-          label={lang === 'vi' ? activeMood.badgeVi : activeMood.badgeEn}
-          size="small"
-          sx={{
-            height: '22px',
-            fontSize: '0.72rem',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            backgroundColor: isAtmosphereDark ? 'rgba(236, 72, 153, 0.2)' : 'rgba(236, 72, 153, 0.12)',
-            color: isAtmosphereDark ? '#f472b6' : '#db2777',
-            border: '1px solid rgba(236, 72, 153, 0.35)',
-          }}
-        />
-
-        <Typography
-          variant="body2"
-          sx={{
-            fontWeight: 600,
-            fontSize: { xs: '0.82rem', sm: '0.88rem' },
-            color: isAtmosphereDark ? '#f1f5f9' : '#1e293b',
-            letterSpacing: '-0.01em',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-          }}
-        >
-          {lang === 'vi' ? activeMood.vi : activeMood.en}
-        </Typography>
-
-        <Tooltip
-          title={lang === 'vi' ? 'Đổi câu vui nhộn khác 🎲' : 'Shuffle fun quote 🎲'}
-          arrow
-        >
-          <IconButton
-            size="small"
-            onClick={handleShuffleMood}
-            sx={{
-              p: '3px',
-              ml: 'auto',
-              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                color: '#ec4899',
-                transform: 'rotate(45deg) scale(1.15)',
-                backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-              },
-            }}
-            aria-label="shuffle mood"
-          >
-            <DiceIcon sx={{ fontSize: '1.05rem' }} />
-          </IconButton>
-        </Tooltip>
-      </Box>
-
-      {/* Greeting and Big Time Clock */}
+      {/* Unified Header Row: Left (Greeting + Subtitle) | Right (Big Live Clock + Date Chip) */}
       <Box
         sx={{
           display: 'flex',
+          alignItems: { xs: 'flex-start', sm: 'center' },
           justifyContent: 'space-between',
-          alignItems: { xs: 'flex-start', md: 'flex-end' },
-          flexDirection: { xs: 'column', md: 'row' },
+          flexDirection: { xs: 'column-reverse', sm: 'row' },
           gap: 2,
+          mb: 2.2,
         }}
       >
-        <Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography
             variant="h4"
             sx={{
               fontWeight: 800,
-              fontSize: { xs: '1.5rem', sm: '1.9rem', md: '2.2rem' },
+              fontSize: { xs: '1.5rem', sm: '1.85rem', md: '2.1rem' },
               color: isAtmosphereDark ? '#ffffff' : '#0f172a',
               letterSpacing: '-0.025em',
-              mb: 0.5,
+              mb: 0.4,
+              lineHeight: 1.2,
               textShadow: isAtmosphereDark
-                ? '0 2px 14px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.9)'
+                ? '0 2px 14px rgba(0, 0, 0, 0.9)'
                 : '0 1px 3px rgba(255, 255, 255, 0.9)',
             }}
           >
@@ -655,37 +507,473 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
           </Typography>
           <Typography
             variant="body1"
+            noWrap
+            title={getSubGreeting()}
             sx={{
-              color: isAtmosphereDark ? 'rgba(255, 255, 255, 0.9)' : '#1e293b',
-              fontSize: { xs: '0.9rem', md: '1rem' },
+              color: isAtmosphereDark ? 'rgba(255, 255, 255, 0.88)' : '#1e293b',
+              fontSize: { xs: '0.88rem', md: '0.96rem' },
               fontWeight: isAtmosphereDark ? 500 : 400,
-              textShadow: isAtmosphereDark
-                ? '0 1px 8px rgba(0, 0, 0, 0.9)'
-                : '0 1px 2px rgba(255, 255, 255, 0.8)',
             }}
           >
             {getSubGreeting()}
           </Typography>
         </Box>
 
-        {/* Live Digits Clock */}
-        <Typography
-          variant="h2"
+        <Box
           sx={{
-            fontWeight: 800,
-            fontSize: { xs: '2.4rem', sm: '3.2rem', md: '3.8rem' },
-            fontFamily: 'monospace',
-            letterSpacing: '-0.03em',
-            lineHeight: 1,
-            color: isAtmosphereDark ? '#ffffff' : '#0f172a',
-            fontFeatureSettings: '"tnum"',
-            textShadow: isAtmosphereDark
-              ? '0 4px 24px rgba(0, 0, 0, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9)'
-              : '0 2px 10px rgba(255, 255, 255, 0.95)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: { xs: 'flex-start', sm: 'flex-end' },
+            flexShrink: 0,
+            gap: 0.6,
           }}
         >
-          {formattedTime}
-        </Typography>
+          <Typography
+            variant="h3"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: '1.8rem', sm: '2.2rem', md: '2.5rem' },
+              fontFamily: 'monospace',
+              letterSpacing: '-0.03em',
+              lineHeight: 1,
+              color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+              fontFeatureSettings: '"tnum"',
+              textShadow: isAtmosphereDark
+                ? '0 0 20px rgba(56, 189, 248, 0.4), 0 2px 4px rgba(0, 0, 0, 0.8)'
+                : '0 2px 6px rgba(2, 132, 199, 0.2)',
+            }}
+          >
+            {formattedTime}
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
+            <Chip
+              icon={<CalendarIcon sx={{ fontSize: '0.85rem !important' }} />}
+              label={formattedDate}
+              size="small"
+              sx={{
+                height: '24px',
+                fontWeight: 600,
+                fontSize: '0.75rem',
+                backgroundColor: isAtmosphereDark
+                  ? 'rgba(30, 41, 59, 0.9)'
+                  : 'rgba(255, 255, 255, 0.95)',
+                color: isAtmosphereDark ? '#cbd5e1' : theme.palette.text.primary,
+                border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.95)'}`,
+              }}
+            />
+            
+          </Box>
+        </Box>
+      </Box>
+
+      {/* =========================================================================
+          STREAMLINED WORKDAY RHYTHM HUB (TIẾN ĐỘ CA LÀM + LINH VẬT + CẢNH BÁO MƯA)
+          ========================================================================= */}
+      <Box
+        sx={{
+          p: { xs: 1.8, sm: 2.2 },
+          borderRadius: '18px',
+          backgroundColor: isAtmosphereDark
+            ? 'rgba(30, 41, 59, 0.72)'
+            : 'rgba(241, 245, 249, 0.85)',
+          backdropFilter: 'blur(16px)',
+          border: `1px solid ${
+            isAtmosphereDark
+              ? 'rgba(255, 255, 255, 0.16)'
+              : 'rgba(203, 213, 225, 0.9)'
+          }`,
+          boxShadow: isAtmosphereDark
+            ? '0 6px 24px -4px rgba(0, 0, 0, 0.45)'
+            : '0 4px 16px -2px rgba(148, 163, 184, 0.2)',
+        }}
+      >
+        {/* 1. Stage Badge & Live Countdown Header + Mascot Switcher */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 1.2,
+            mb: 1.5,
+          }}
+        >
+          <Chip
+            label={stageInfo.badge}
+            size="small"
+            sx={{
+              fontWeight: 800,
+              fontSize: '0.8rem',
+              py: 0.4,
+              px: 0.6,
+              backgroundColor: stageInfo.bg,
+              color: stageInfo.color,
+              border: `1px solid ${stageInfo.border}`,
+              borderRadius: '10px',
+            }}
+          />
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: 700,
+                fontSize: { xs: '0.8rem', sm: '0.86rem' },
+                color: isAtmosphereDark ? '#f1f5f9' : '#0f172a',
+                letterSpacing: '-0.01em',
+                fontFeatureSettings: '"tnum"',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.6,
+                bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.5)' : 'rgba(255, 255, 255, 0.8)',
+                py: 0.45,
+                px: 1.2,
+                borderRadius: '10px',
+                border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.8)'}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {stageInfo.countdownText}
+            </Typography>
+
+            <Tooltip
+              title={
+                lang === 'vi'
+                  ? `Bộ linh vật: ${activeTheme.themeNameVi} • Bấm đổi linh vật! 🐾`
+                  : `Mascot theme: ${activeTheme.themeNameEn} • Click to switch! 🐾`
+              }
+              arrow
+            >
+              <IconButton
+                size="small"
+                onClick={handleCycleTheme}
+                sx={{
+                  p: '5px',
+                  color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+                  bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)',
+                  border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.2)'}`,
+                  '&:hover': {
+                    transform: 'scale(1.1)',
+                    bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.15)',
+                  },
+                }}
+                aria-label="cycle mascot"
+              >
+                <MascotIcon sx={{ fontSize: '1rem' }} />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Box>
+
+        {/* 2. Interactive Progress Track with Animated Running Mascot */}
+        <Box sx={{ position: 'relative', width: '100%', pt: 4.2, pb: 0.5 }}>
+          <Tooltip
+            title={`${activeTheme.themeNameVi} • ${activeMascot.nameVi}`}
+            arrow
+            placement="top"
+          >
+            <Box
+              sx={{
+                position: 'absolute',
+                left: `calc(${mascotPositionPercent}% + ${(1 - (mascotPositionPercent / 50)) * 18}px)`,
+                transform: 'translateX(-50%)',
+                top: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                transition: 'left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.2s ease',
+                zIndex: 3,
+                userSelect: 'none',
+                maxWidth: '180px',
+                pointerEvents: 'auto',
+                '&:hover': {
+                  transform: 'translateX(-50%) scale(1.12)',
+                },
+              }}
+            >
+              <Box
+                sx={{
+                  fontSize: '0.66rem',
+                  fontWeight: 800,
+                  px: 0.8,
+                  py: 0.2,
+                  borderRadius: '6px',
+                  bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
+                  color: isAtmosphereDark ? '#38bdf8' : '#0369a1',
+                  border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(2, 132, 199, 0.4)'}`,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  whiteSpace: 'nowrap',
+                  mb: 0.4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.3,
+                  transform: mascotPositionPercent < 15
+                    ? 'translateX(18%)'
+                    : mascotPositionPercent > 85
+                    ? 'translateX(-18%)'
+                    : 'none',
+                  transition: 'transform 0.3s ease',
+                }}
+              >
+                {lang === 'vi' ? activeMascot.soundTextVi : activeMascot.soundTextEn}
+              </Box>
+
+              <Box
+                sx={{
+                  fontSize: '1.55rem',
+                  lineHeight: 1,
+                  filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))',
+                  transition: 'all 0.3s ease',
+                  transform: workStatus === 'working' ? 'translateY(-2px)' : 'none',
+                }}
+              >
+                {activeMascot.emoji}
+              </Box>
+            </Box>
+          </Tooltip>
+
+          <LinearProgress
+            variant="determinate"
+            value={workProgressPercent}
+            sx={{
+              height: 9,
+              borderRadius: 4.5,
+              backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+              '& .MuiLinearProgress-bar': {
+                borderRadius: 4.5,
+                background: workStatus === 'after'
+                  ? 'linear-gradient(90deg, #a855f7 0%, #ec4899 100%)'
+                  : 'linear-gradient(90deg, #10b981 0%, #38bdf8 65%, #f59e0b 100%)',
+                boxShadow: isAtmosphereDark
+                  ? '0 0 12px rgba(56, 189, 248, 0.5)'
+                  : '0 0 8px rgba(16, 185, 129, 0.3)',
+              },
+            }}
+          />
+
+          {/* Clean Start and Finish Landmarks (No duplicate center text) */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.8 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+              }}
+            >
+              🏢 09:00 {lang === 'vi' ? 'Bắt đầu ca' : 'Start'}
+            </Typography>
+
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+              }}
+            >
+              🏠 18:00 {lang === 'vi' ? 'Tan làm' : 'Finish'}
+            </Typography>
+          </Box>
+
+          {/* Daily Report Reminder Toast Banner (17:30 to 18:00) */}
+          {showReportReminder && (
+            <Box
+              sx={{
+                mt: 1.5,
+                p: { xs: 1.2, sm: 1.5 },
+                borderRadius: '14px',
+                background: isAtmosphereDark
+                  ? 'linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(234, 88, 12, 0.15))'
+                  : 'linear-gradient(90deg, #fef3c7, #ffedd5)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1.2,
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{ fontSize: '1.3rem' }}>📝</Box>
+                <Box>
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      fontWeight: 800,
+                      color: isAtmosphereDark ? '#fbbf24' : '#b45309',
+                      fontSize: '0.85rem',
+                    }}
+                  >
+                    {lang === 'vi' ? '17:30 rồi! Gửi Daily Report & Cập nhật Task hôm nay' : '5:30 PM! Submit Daily Report & Update Tasks'}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: isAtmosphereDark ? '#cbd5e1' : '#475569', display: 'block' }}>
+                    {lang === 'vi'
+                      ? 'Dành 2 phút cập nhật tiến độ công việc trước khi kết thúc ca làm nhé!'
+                      : 'Take 2 mins to log your accomplishments before heading out!'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<CheckIcon />}
+                  onClick={() => handleReportAction('done')}
+                  sx={{
+                    bgcolor: '#f59e0b',
+                    color: '#0f172a',
+                    fontWeight: 800,
+                    fontSize: '0.75rem',
+                    textTransform: 'none',
+                    borderRadius: '8px',
+                    '&:hover': { bgcolor: '#d97706', color: '#ffffff' },
+                  }}
+                >
+                  {lang === 'vi' ? 'Đã gửi report' : 'Report Done'}
+                </Button>
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={() => handleReportAction('dismissed')}
+                  sx={{
+                    color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+                    fontSize: '0.75rem',
+                    textTransform: 'none',
+                    '&:hover': { color: '#ffffff' },
+                  }}
+                >
+                  {lang === 'vi' ? 'Để sau' : 'Later'}
+                </Button>
+              </Box>
+            </Box>
+          )}
+        </Box>
+
+        {/* 3. High-Visibility Weather & 18:00 Commute Alerts (2 Columns 50% - 50%) */}
+        {forecast && (
+          <Grid container spacing={1.5} sx={{ mt: 0.5, pt: 1.5, borderTop: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}` }}>
+            {/* Col 1: Quick 1-2 Hours Summary */}
+            <Grid item xs={12} md={commute ? 6 : 12}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.2,
+                  p: 1.2,
+                  height: '100%',
+                  borderRadius: '12px',
+                  bgcolor: forecast.hasRainSoon
+                    ? isAtmosphereDark ? 'rgba(56, 189, 248, 0.12)' : '#e0f2fe'
+                    : isAtmosphereDark ? 'rgba(15, 23, 42, 0.45)' : '#f8fafc',
+                  border: `1px solid ${
+                    forecast.hasRainSoon
+                      ? 'rgba(56, 189, 248, 0.35)'
+                      : isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)'
+                  }`,
+                }}
+              >
+                <RainIcon sx={{ fontSize: '1.25rem', color: forecast.hasRainSoon ? '#38bdf8' : '#94a3b8', flexShrink: 0 }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.2 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 800,
+                        color: isAtmosphereDark ? '#38bdf8' : '#0369a1',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em',
+                      }}
+                    >
+                      {lang === 'vi' ? 'Dự báo ngắn 1-2 giờ tới:' : 'Next 1-2 Hours:'}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label={lang === 'vi' ? `Mưa ${forecast.rainProbabilityNextHour}%` : `Rain ${forecast.rainProbabilityNextHour}%`}
+                      sx={{
+                        height: 20,
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#bae6fd',
+                        color: isAtmosphereDark ? '#7dd3fc' : '#0369a1',
+                      }}
+                    />
+                  </Box>
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    title={forecast.nextHourSummary[lang]}
+                    sx={{
+                      fontSize: '0.8rem',
+                      color: isAtmosphereDark ? '#f1f5f9' : '#1e293b',
+                    }}
+                  >
+                    {forecast.nextHourSummary[lang]}
+                  </Typography>
+                </Box>
+              </Box>
+            </Grid>
+
+            {/* Col 2: Commute Forecast (18:00 Off-work) */}
+            {commute && (
+              <Grid item xs={12} md={6}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.2,
+                    p: 1.2,
+                    height: '100%',
+                    borderRadius: '12px',
+                    bgcolor: isAtmosphereDark ? 'rgba(99, 102, 241, 0.14)' : '#eef2ff',
+                    border: `1px solid ${isAtmosphereDark ? 'rgba(99, 102, 241, 0.32)' : 'rgba(199, 210, 254, 0.9)'}`,
+                  }}
+                >
+                  <CommuteIcon sx={{ fontSize: '1.3rem', color: '#818cf8', flexShrink: 0 }} />
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.2 }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 800,
+                          color: isAtmosphereDark ? '#a5b4fc' : '#4f46e5',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.03em',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {lang === 'vi' ? 'Thời tiết 18h tan làm:' : '18:00 Commute:'}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        label={`${commute.temperature}°C • ${commute.conditionText[lang]} (Mưa ${commute.rainProbability}%)`}
+                        sx={{
+                          height: 20,
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          bgcolor: isAtmosphereDark ? 'rgba(99, 102, 241, 0.25)' : '#e0e7ff',
+                          color: isAtmosphereDark ? '#c7d2fe' : '#4338ca',
+                        }}
+                      />
+                    </Box>
+                    <Typography
+                      variant="body2"
+                      noWrap
+                      title={commute.advice[lang]}
+                      sx={{
+                        fontSize: '0.8rem',
+                        color: isAtmosphereDark ? '#e2e8f0' : '#334155',
+                      }}
+                    >
+                      {commute.advice[lang]}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Grid>
+            )}
+          </Grid>
+        )}
       </Box>
     </Box>
   );

@@ -1,22 +1,90 @@
+import { Suspense, lazy } from 'react';
 import { Outlet, createBrowserRouter } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
 
 import { Layout } from '@/components/Layout';
-import { Backlog2RedminePage } from '@/pages/Backlog2RedminePage';
-import { LifeGuidePage } from '@/pages/LifeGuidePage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
-import { ExtensionHubPage } from '@/pages/ExtensionHubPage';
-import { TableSchemaPage } from '@/pages/TableSchemaPage';
-import { AnimaArenaPage } from '@/pages/AnimaArenaPage';
-import { DaylightPage } from '@/features/daylight';
-import { AiHubAccountsPage, AiHubActivityPage, AiHubDashboardPage, AiHubGatewayKeysPage, AiHubLoginPage, AiHubProvidersPage, AiHubRoutingPage, AiHubUsagePage, ProtectedAiHubRoute } from '@/features/ai-hub';
-import { LoveLabDashboard } from '@/features/love-lab/LoveLabDashboard';
-import { PublicExperienceView } from '@/features/love-lab/PublicExperienceView';
-import { VirtualPetDashboard } from '@/features/pet-world/VirtualPetDashboard';
+
+// Lazy-loaded routes for optimal initial chunk size and code-splitting
+const DaylightPage = lazy(() =>
+  import('@/features/daylight').then((m) => ({ default: m.DaylightPage }))
+);
+const Backlog2RedminePage = lazy(() =>
+  import('@/pages/Backlog2RedminePage').then((m) => ({ default: m.Backlog2RedminePage }))
+);
+const LifeGuidePage = lazy(() =>
+  import('@/pages/LifeGuidePage').then((m) => ({ default: m.LifeGuidePage }))
+);
+const ExtensionHubPage = lazy(() =>
+  import('@/pages/ExtensionHubPage').then((m) => ({ default: m.ExtensionHubPage }))
+);
+const TableSchemaPage = lazy(() =>
+  import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
+);
+const AnimaArenaPage = lazy(() =>
+  import('@/pages/AnimaArenaPage').then((m) => ({ default: m.AnimaArenaPage }))
+);
+const LoveLabDashboard = lazy(() =>
+  import('@/features/love-lab/LoveLabDashboard').then((m) => ({ default: m.LoveLabDashboard }))
+);
+const PublicExperienceView = lazy(() =>
+  import('@/features/love-lab/PublicExperienceView').then((m) => ({ default: m.PublicExperienceView }))
+);
+
+const AiHubLoginPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubLoginPage }))
+);
+const AiHubDashboardPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubDashboardPage }))
+);
+const AiHubProvidersPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubProvidersPage }))
+);
+const AiHubAccountsPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubAccountsPage }))
+);
+const AiHubUsagePage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubUsagePage }))
+);
+const AiHubRoutingPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubRoutingPage }))
+);
+const AiHubActivityPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubActivityPage }))
+);
+const AiHubGatewayKeysPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubGatewayKeysPage }))
+);
+const ProtectedAiHubRoute = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '60vh',
+        width: '100%',
+      }}
+    >
+      <CircularProgress size={36} thickness={4} />
+    </Box>
+  );
+}
 
 export const appRouter = createBrowserRouter([
   {
     path: '/',
-    element: <Layout><Outlet /></Layout>,
+    element: (
+      <Layout>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Outlet />
+        </Suspense>
+      </Layout>
+    ),
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <DaylightPage /> },
@@ -30,7 +98,6 @@ export const appRouter = createBrowserRouter([
       { path: 'arena', element: <AnimaArenaPage /> },
       { path: 'love-lab', element: <LoveLabDashboard /> },
       { path: 'love-lab/view/:slug', element: <PublicExperienceView /> },
-      { path: 'pet-world', element: <VirtualPetDashboard /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
         element: <ProtectedAiHubRoute />,

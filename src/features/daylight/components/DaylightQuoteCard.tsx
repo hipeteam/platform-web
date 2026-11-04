@@ -1,265 +1,276 @@
-import React, { useState } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Card,
-  CardContent,
-  Typography,
   Box,
+  Typography,
   IconButton,
   Tooltip,
   useTheme,
-  Chip,
+  Fade,
 } from '@mui/material';
 import {
-  FormatQuote as QuoteIcon,
-  FavoriteBorder as FavoriteBorderIcon,
-  Favorite as FavoriteIcon,
+  Shuffle as ShuffleIcon,
   ContentCopy as CopyIcon,
   Check as CheckIcon,
-  Shuffle as ShuffleIcon,
-  NavigateNext as NextIcon,
-  NavigateBefore as PrevIcon,
-  AutoAwesome as SparkleIcon,
+  FavoriteBorder as FavoriteBorderIcon,
+  Favorite as FavoriteIcon,
 } from '@mui/icons-material';
-import { QUOTES_DATA } from '../services/quoteData';
+import { QUOTES_DATA, getDailyQuoteIndex } from '../services/quoteData';
 import { Language } from '../types/daylight.types';
 
 interface DaylightQuoteCardProps {
   lang: Language;
+  variant?: 'banner' | 'inline';
 }
 
-const CATEGORY_NAMES: Record<string, { vi: string; en: string }> = {
-  wisdom: { vi: 'Trí tuệ', en: 'Wisdom' },
-  life: { vi: 'Lẽ sống', en: 'Life' },
-  mindfulness: { vi: 'Chánh niệm', en: 'Mindfulness' },
-  creativity: { vi: 'Sáng tạo', en: 'Creativity' },
-  success: { vi: 'Thành công', en: 'Success' },
+const CATEGORY_META: Record<string, { emoji: string; vi: string; en: string }> = {
+  wisdom: { emoji: '💡', vi: 'Trí tuệ', en: 'Wisdom' },
+  life: { emoji: '🌱', vi: 'Lẽ sống', en: 'Life' },
+  mindfulness: { emoji: '🧘', vi: 'Chánh niệm', en: 'Mindfulness' },
+  creativity: { emoji: '🎨', vi: 'Sáng tạo', en: 'Creativity' },
+  success: { emoji: '🏆', vi: 'Thành công', en: 'Success' },
+  viral_threads: { emoji: '🔥', vi: 'Hot Threads', en: 'Trending' },
+  motivation: { emoji: '🚀', vi: 'Động lực', en: 'Motivation' },
+  healing: { emoji: '🌿', vi: 'Chữa lành', en: 'Healing' },
+  work_tech: { emoji: '💻', vi: 'Dân công sở', en: 'Work & Tech' },
 };
 
-export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang }) => {
+const AUTO_ROTATE_INTERVAL_MS = 300000; // Tự đổi sau mỗi 5 phút
+
+export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, variant = 'banner' }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  // Randomize initial quote on page refresh
-  const [currentIndex, setCurrentIndex] = useState(() => Math.floor(Math.random() * QUOTES_DATA.length));
-  const [favorites, setFavorites] = useState<string[]>(() => {
+
+  // Khi hiển thị inline trên 1 dòng ở Header, ưu tiên các câu danh ngôn súc tích (<= 115 ký tự) để luôn nằm trọn trên 1 dòng
+  const quotesPool = useMemo(() => {
+    if (variant === 'inline') {
+      const concise = QUOTES_DATA.filter((q) => q.text[lang].length <= 115);
+      return concise.length > 0 ? concise : QUOTES_DATA;
+    }
+    return QUOTES_DATA;
+  }, [variant, lang]);
+
+  const [currentIndex, setCurrentIndex] = useState(() => getDailyQuoteIndex(quotesPool.length, 'all'));
+  const [copied, setCopied] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [fadeAnim, setFadeAnim] = useState(true);
+
+  const [likedQuotes, setLikedQuotes] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('daylight-favorite-quotes');
+      const saved = localStorage.getItem('daylight_liked_quotes');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
   });
-  const [copied, setCopied] = useState(false);
 
-  const quote = QUOTES_DATA[currentIndex] || QUOTES_DATA[0];
-  const isFav = favorites.includes(quote.id);
-  const categoryLabel = CATEGORY_NAMES[quote.category]?.[lang] || (lang === 'vi' ? 'Truyền cảm hứng' : 'Inspiration');
+  const quote = useMemo(() => {
+    return quotesPool[currentIndex % quotesPool.length] || quotesPool[0];
+  }, [currentIndex, quotesPool]);
 
-  const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % QUOTES_DATA.length);
-  };
+  const isLiked = likedQuotes.includes(quote.id);
 
-  const handlePrev = () => {
-    setCurrentIndex((prev) => (prev - 1 + QUOTES_DATA.length) % QUOTES_DATA.length);
-  };
-
-  const handleShuffle = () => {
-    const nextIdx = Math.floor(Math.random() * QUOTES_DATA.length);
-    setCurrentIndex(nextIdx);
-  };
-
-  const toggleFavorite = () => {
-    const nextFavs = isFav
-      ? favorites.filter((id) => id !== quote.id)
-      : [...favorites, quote.id];
-    setFavorites(nextFavs);
-    try {
-      localStorage.setItem('daylight-favorite-quotes', JSON.stringify(nextFavs));
-    } catch {
-      // Ignore localStorage write errors
+  // Làm sạch tên tác giả: Bỏ phần "(Hot Threads)" / "(TikTok Viral)" hoặc "Khuyết danh"
+  const cleanAuthor = useMemo(() => {
+    const raw = quote.author.replace(/\s*\([^)]*\)/g, '').trim();
+    if (!raw || raw.toLowerCase().includes('khuyết danh') || raw.toLowerCase().includes('anonymous')) {
+      return '';
     }
-  };
+    return raw;
+  }, [quote.author]);
+
+  const handleNextRandom = useCallback(() => {
+    setFadeAnim(false);
+    setTimeout(() => {
+      setCurrentIndex((prev) => {
+        let next = Math.floor(Math.random() * quotesPool.length);
+        if (quotesPool.length > 1 && next === prev) {
+          next = (prev + 1) % quotesPool.length;
+        }
+        return next;
+      });
+      setFadeAnim(true);
+    }, 200);
+  }, [quotesPool.length]);
+
+  // Tự động xoay vòng quote định kỳ (tạm dừng khi rê chuột)
+  useEffect(() => {
+    if (isHovered) return;
+
+    const timer = setInterval(() => {
+      handleNextRandom();
+    }, AUTO_ROTATE_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, [isHovered, handleNextRandom]);
 
   const handleCopy = () => {
-    const textToCopy = `"${quote.text[lang]}" — ${quote.author}`;
+    const textToCopy = cleanAuthor ? `"${quote.text[lang]}" — ${cleanAuthor}` : `"${quote.text[lang]}"`;
     navigator.clipboard.writeText(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleToggleLike = () => {
+    let next: string[];
+    if (isLiked) {
+      next = likedQuotes.filter((id) => id !== quote.id);
+    } else {
+      next = [...likedQuotes, quote.id];
+    }
+    setLikedQuotes(next);
+    try {
+      localStorage.setItem('daylight_liked_quotes', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const meta = CATEGORY_META[quote.category] || { emoji: '✨', vi: 'Cảm hứng', en: 'Inspiration' };
+  const textLen = quote.text[lang].length + (cleanAuthor ? cleanAuthor.length + 3 : 0);
+
   return (
-    <Card
-      elevation={0}
-      sx={{
-        borderRadius: '24px',
-        backgroundColor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.8)'}`,
-        boxShadow: isDark
-          ? '0 12px 36px -6px rgba(0, 0, 0, 0.5)'
-          : '0 10px 30px -5px rgba(148, 163, 184, 0.2)',
-        position: 'relative',
-        overflow: 'hidden',
-        mb: 3.5,
-      }}
+    <Box
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      sx={
+        variant === 'inline'
+          ? {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.2,
+              width: '100%',
+              minWidth: 0,
+              px: { lg: 1.2, xl: 1.8 },
+              py: 0.4,
+              borderRadius: '12px',
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.025)' : 'rgba(0, 0, 0, 0.02)',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)'}`,
+              transition: 'all 0.3s ease',
+            }
+          : {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: { xs: 'wrap', sm: 'nowrap' },
+              gap: 1,
+              px: { xs: 1.5, sm: 2 },
+              py: 0.85,
+              mb: 2,
+              borderRadius: '16px',
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(255, 255, 255, 0.85)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.85)'}`,
+              boxShadow: isDark
+                ? '0 4px 20px -2px rgba(0, 0, 0, 0.4)'
+                : '0 4px 15px -2px rgba(148, 163, 184, 0.15)',
+              transition: 'all 0.3s ease',
+            }
+      }
     >
-      <CardContent sx={{ p: { xs: 3, sm: 4, md: 5 } }}>
-        {/* Header Action Bar */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: '10px',
-                bgcolor: isDark ? 'rgba(96, 165, 250, 0.15)' : 'rgba(62, 91, 163, 0.1)',
-                color: isDark ? '#93c5fd' : '#3e5ba3',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <QuoteIcon sx={{ fontSize: '1.4rem' }} />
-            </Box>
-            <Typography
-              variant="overline"
-              sx={{
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                color: isDark ? '#93c5fd' : '#3e5ba3',
-                fontSize: '0.75rem',
-              }}
-            >
-              {lang === 'vi' ? 'Danh ngôn truyền cảm hứng' : 'Daily Inspiration'}
-            </Typography>
-          </Box>
-
-          {/* Unified Category Badge (Language is managed centrally via Global Header) */}
-          <Chip
-            icon={<SparkleIcon sx={{ fontSize: '0.85rem !important', color: 'inherit' }} />}
-            label={categoryLabel}
-            size="small"
-            sx={{
-              fontWeight: 700,
-              fontSize: '0.75rem',
-              borderRadius: '10px',
-              px: 0.6,
-              bgcolor: isDark ? 'rgba(96, 165, 250, 0.15)' : 'rgba(62, 91, 163, 0.08)',
-              color: isDark ? '#93c5fd' : '#3e5ba3',
-              border: `1px solid ${isDark ? 'rgba(96, 165, 250, 0.25)' : 'rgba(62, 91, 163, 0.18)'}`,
-            }}
-          />
-        </Box>
-
-        {/* Quote Content */}
-        <Typography
-          variant="h4"
-          component="blockquote"
+      {/* Compact Emoji Category Badge (Tooltip shows full category label) */}
+      <Tooltip title={`${meta.emoji} ${meta[lang]} • ${lang === 'vi' ? 'Bấm để đổi câu' : 'Click for next quote'}`} arrow>
+        <Box
+          onClick={handleNextRandom}
           sx={{
-            fontWeight: 700,
-            fontSize: { xs: '1.25rem', sm: '1.6rem', md: '1.9rem' },
-            lineHeight: 1.45,
-            letterSpacing: '-0.015em',
-            mb: 2.5,
-            color: isDark ? '#ffffff' : '#0f172a',
-            fontStyle: 'italic',
+            width: 24,
+            height: 24,
+            borderRadius: '7px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '0.88rem',
+            flexShrink: 0,
+            cursor: 'pointer',
+            bgcolor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7',
+            border: `1px solid ${isDark ? 'rgba(245, 158, 11, 0.3)' : 'rgba(245, 158, 11, 0.4)'}`,
+            transition: 'transform 0.2s ease',
+            '&:hover': { transform: 'scale(1.1)' },
           }}
         >
-          “{quote.text[lang]}”
-        </Typography>
-
-        {/* Author & Source */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-          <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: isDark ? '#60a5fa' : '#3e5ba3' }}>
-              — {quote.author}
-            </Typography>
-            {quote.source && (
-              <Typography variant="caption" sx={{ color: isDark ? '#e2e8f0' : '#334155', display: 'block' }}>
-                {lang === 'vi' ? 'Tác phẩm' : 'Source'}: {quote.source}
-              </Typography>
-            )}
-          </Box>
-
-          {/* Interactive Controls */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Tooltip title={isFav ? (lang === 'vi' ? 'Bỏ lưu' : 'Unfavorite') : (lang === 'vi' ? 'Yêu thích' : 'Favorite')}>
-              <IconButton
-                onClick={toggleFavorite}
-                size="small"
-                sx={{
-                  color: isFav ? '#f43f5e' : isDark ? '#cbd5e1' : theme.palette.text.secondary,
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(203, 213, 225, 0.8)'}`,
-                  borderRadius: '10px',
-                  p: 0.8,
-                }}
-              >
-                {isFav ? <FavoriteIcon fontSize="small" /> : <FavoriteBorderIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-
-            <Tooltip title={copied ? (lang === 'vi' ? 'Đã sao chép!' : 'Copied!') : (lang === 'vi' ? 'Sao chép câu nói' : 'Copy quote')}>
-              <IconButton
-                onClick={handleCopy}
-                size="small"
-                sx={{
-                  color: copied ? '#10b981' : isDark ? '#cbd5e1' : theme.palette.text.secondary,
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(203, 213, 225, 0.8)'}`,
-                  borderRadius: '10px',
-                  p: 0.8,
-                }}
-              >
-                {copied ? <CheckIcon fontSize="small" /> : <CopyIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-
-            <Tooltip title={lang === 'vi' ? 'Ngẫu nhiên' : 'Randomize'}>
-              <IconButton
-                onClick={handleShuffle}
-                size="small"
-                sx={{
-                  color: isDark ? '#cbd5e1' : theme.palette.text.secondary,
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(203, 213, 225, 0.8)'}`,
-                  borderRadius: '10px',
-                  p: 0.8,
-                }}
-              >
-                <ShuffleIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-
-            <Tooltip title={lang === 'vi' ? 'Trước' : 'Previous'}>
-              <IconButton
-                onClick={handlePrev}
-                size="small"
-                sx={{
-                  color: isDark ? '#cbd5e1' : theme.palette.text.secondary,
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(203, 213, 225, 0.8)'}`,
-                  borderRadius: '10px',
-                  p: 0.8,
-                }}
-              >
-                <PrevIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-
-            <Tooltip title={lang === 'vi' ? 'Tiếp theo' : 'Next'}>
-              <IconButton
-                onClick={handleNext}
-                size="small"
-                sx={{
-                  color: isDark ? '#cbd5e1' : theme.palette.text.secondary,
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(203, 213, 225, 0.8)'}`,
-                  borderRadius: '10px',
-                  p: 0.8,
-                }}
-              >
-                <NextIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </Box>
+          {meta.emoji}
         </Box>
-      </CardContent>
-    </Card>
+      </Tooltip>
+
+      {/* Quote Text Banner - Strictly 1 Line on Desktop with dynamic font sizing */}
+      <Box sx={{ flex: 1, minWidth: 0, px: 1, textAlign: 'center', overflow: 'hidden' }}>
+        <Fade in={fadeAnim} timeout={250}>
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 600,
+              fontSize: textLen > 95 ? { xs: '0.78rem', xl: '0.84rem' } : { xs: '0.84rem', xl: '0.88rem' },
+              lineHeight: 1.3,
+              color: isDark ? '#f8fafc' : '#0f172a',
+              whiteSpace: { xs: 'normal', lg: 'nowrap' },
+            }}
+          >
+            <Box component="span" sx={{ fontStyle: 'italic', color: isDark ? '#f1f5f9' : '#1e293b' }}>
+              &ldquo;{quote.text[lang]}&rdquo;
+            </Box>
+            {cleanAuthor && (
+              <Box
+                component="span"
+                sx={{
+                  color: isDark ? '#38bdf8' : '#0284c7',
+                  ml: 0.7,
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                — {cleanAuthor}
+              </Box>
+            )}
+          </Typography>
+        </Fade>
+      </Box>
+
+      {/* Ultra-Compact Controls */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.15, flexShrink: 0, width: 80, justifyContent: 'flex-end' }}>
+        <Tooltip title={lang === 'vi' ? 'Đổi câu khác' : 'Next quote'}>
+          <IconButton
+            size="small"
+            onClick={handleNextRandom}
+            sx={{
+              color: isDark ? '#94a3b8' : '#64748b',
+              p: 0.3,
+              '&:hover': { color: '#38bdf8' },
+            }}
+          >
+            <ShuffleIcon sx={{ fontSize: '0.9rem' }} />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title={copied ? (lang === 'vi' ? 'Đã sao chép!' : 'Copied!') : (lang === 'vi' ? 'Sao chép' : 'Copy')}>
+          <IconButton
+            size="small"
+            onClick={handleCopy}
+            sx={{
+              color: copied ? '#4ade80' : isDark ? '#94a3b8' : '#64748b',
+              p: 0.3,
+              '&:hover': { color: '#38bdf8' },
+            }}
+          >
+            {copied ? <CheckIcon sx={{ fontSize: '0.9rem' }} /> : <CopyIcon sx={{ fontSize: '0.9rem' }} />}
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title={isLiked ? (lang === 'vi' ? 'Bỏ lưu' : 'Unlike') : (lang === 'vi' ? 'Yêu thích' : 'Like')}>
+          <IconButton
+            size="small"
+            onClick={handleToggleLike}
+            sx={{
+              color: isLiked ? '#f43f5e' : isDark ? '#94a3b8' : '#64748b',
+              p: 0.3,
+              '&:hover': { color: '#f43f5e' },
+            }}
+          >
+            {isLiked ? <FavoriteIcon sx={{ fontSize: '0.9rem' }} /> : <FavoriteBorderIcon sx={{ fontSize: '0.9rem' }} />}
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
   );
 };

@@ -8,7 +8,6 @@ import {
   CardContent,
   Chip,
   Collapse,
-  Container,
   Divider,
   Fade,
   Grid,
@@ -297,7 +296,7 @@ export function TableSchemaPage() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ py: { xs: 2, md: 5 }, maxWidth: '100vw', overflowX: 'hidden', px: { xs: 1.5, sm: 3 } }}>
+    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 }, overflowX: 'hidden' }}>
       <Stack spacing={4} sx={{ maxWidth: '100%', overflowX: 'hidden' }}>
         {/* Navigation Tabs Bar */}
         <Paper
@@ -1245,6 +1244,6 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
           )}
         </Alert>
       </Stack>
-    </Container>
+    </Box>
   );
 }

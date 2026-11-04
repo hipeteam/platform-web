@@ -1,8 +1,19 @@
 export type Language = 'vi' | 'en';
 
+export type QuoteCategory =
+  | 'wisdom'
+  | 'life'
+  | 'mindfulness'
+  | 'creativity'
+  | 'success'
+  | 'viral_threads'
+  | 'motivation'
+  | 'healing'
+  | 'work_tech';
+
 export interface LocalizedQuote {
   id: string;
-  category: 'wisdom' | 'life' | 'mindfulness' | 'creativity' | 'success';
+  category: QuoteCategory;
   author: string;
   text: {
     vi: string;
@@ -37,6 +48,24 @@ export interface CommuteForecast {
   };
 }
 
+export interface HourlyForecastItem {
+  timeLabel: string;
+  hour: number;
+  temp: number;
+  rainProb: number;
+  precip: number;
+  conditionCode: WeatherConditionCode;
+}
+
+export interface DailyForecastItem {
+  date: string;
+  dayLabel: string;
+  tempMax: number;
+  tempMin: number;
+  rainProbMax: number;
+  conditionCode: WeatherConditionCode;
+}
+
 export interface ShortForecast {
   nextHourSummary: {
     vi: string;
@@ -45,6 +74,8 @@ export interface ShortForecast {
   hasRainSoon: boolean;
   rainProbabilityNextHour: number;
   commuteForecast: CommuteForecast | null;
+  hourlyItems?: HourlyForecastItem[];
+  dailyItems?: DailyForecastItem[];
 }
 
 export interface CurrentWeather {

@@ -1,16 +1,24 @@
-import React from 'react';
-import { Card, CardContent, Typography, Box, useTheme, Chip, IconButton, Tooltip } from '@mui/material';
+import {
+  Card,
+  CardContent,
+  Typography,
+  Box,
+  useTheme,
+  Chip,
+  IconButton,
+  Tooltip,
+} from '@mui/material';
 import {
   Air as WindIcon,
   WaterDrop as HumidityIcon,
   WbSunny as UvIcon,
   Refresh as RefreshIcon,
   LocationOn as LocationIcon,
-  EditLocationAlt as ChangeLocationIcon,
-  DirectionsBike as CommuteIcon,
-  Umbrella as RainIcon,
+  KeyboardArrowDown as ArrowDownIcon,
+  AccessTime as HourlyIcon,
+  CalendarMonth as DailyIcon,
 } from '@mui/icons-material';
-import { CurrentWeather, Language } from '../types/daylight.types';
+import { CurrentWeather, Language, WeatherConditionCode } from '../types/daylight.types';
 
 interface WeatherCardProps {
   weather: CurrentWeather;
@@ -18,7 +26,30 @@ interface WeatherCardProps {
   onRefresh?: () => void;
   onOpenLocationPicker?: () => void;
   isLoading?: boolean;
+  goalsCount?: number;
 }
+
+const CONDITION_EMOJIS: Record<WeatherConditionCode, string> = {
+  CLEAR: '☀️',
+  PARTLY_CLOUDY: '⛅',
+  CLOUDY: '☁️',
+  FOG: '🌫️',
+  RAIN: '🌧️',
+  HEAVY_RAIN: '⛈️',
+  THUNDERSTORM: '🌩️',
+  SNOW: '❄️',
+};
+
+const CONDITION_NAMES: Record<WeatherConditionCode, { vi: string; en: string }> = {
+  CLEAR: { vi: 'Trời quang', en: 'Clear' },
+  PARTLY_CLOUDY: { vi: 'Ít mây', en: 'Partly Cloudy' },
+  CLOUDY: { vi: 'Nhiều mây', en: 'Cloudy' },
+  FOG: { vi: 'Sương mù', en: 'Fog' },
+  RAIN: { vi: 'Có mưa', en: 'Rain' },
+  HEAVY_RAIN: { vi: 'Mưa to', en: 'Heavy Rain' },
+  THUNDERSTORM: { vi: 'Dông bão', en: 'Thunderstorm' },
+  SNOW: { vi: 'Tuyết', en: 'Snow' },
+};
 
 export const WeatherCard: React.FC<WeatherCardProps> = ({
   weather,
@@ -26,17 +57,35 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   onRefresh,
   onOpenLocationPicker,
   isLoading,
+  goalsCount = 3,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const forecast = weather.forecast;
-  const commute = forecast?.commuteForecast;
+  const hourly = forecast?.hourlyItems ?? [];
+  const daily = forecast?.dailyItems ?? [];
+
+  // Determine min and max for daily bar width
+  const allMins = daily.map((d) => d.tempMin);
+  const allMaxs = daily.map((d) => d.tempMax);
+  const minTemp = allMins.length > 0 ? Math.min(...allMins) : 22;
+  const maxTemp = allMaxs.length > 0 ? Math.max(...allMaxs) : 36;
+  const tempSpan = Math.max(1, maxTemp - minTemp);
+
+  // Directly calculate number of visible days from goalsCount without any scroll:
+  // goalsCount <= 1 => 3 days
+  // goalsCount = 2  => 4 days
+  // goalsCount = 3  => 5 days (matches user view)
+  // goalsCount = 4  => 6 days (adds 6th day when 4th task added)
+  // goalsCount >= 5 => 7 days (adds 7th day when 5th task added)
+  const daysToShow = Math.min(daily.length, Math.max(3, goalsCount + 2));
+  const visibleDays = daily.slice(0, daysToShow);
 
   return (
     <Card
       elevation={0}
       sx={{
-        borderRadius: '20px',
+        borderRadius: '24px',
         backgroundColor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
@@ -47,67 +96,128 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
+        transition: 'all 0.3s ease',
       }}
     >
-      <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-        {/* Header with Location & Refresh & Change Location */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-          <Box
-            onClick={onOpenLocationPicker}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.8,
-              cursor: 'pointer',
-              p: 0.5,
-              borderRadius: '8px',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                bgcolor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-              },
-            }}
+      <CardContent
+        sx={{
+          p: { xs: 2.2, sm: 2.8 },
+          '&:last-child': { pb: { xs: 2.2, sm: 2.8 } },
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 1.6,
+        }}
+      >
+        {/* 1. Top Header: Location, Live Tag, Refresh */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 1 }}>
+          <Tooltip
+            title={
+              lang === 'vi'
+                ? 'Bấm để đổi phường/quận hoặc lấy tọa độ GPS vệ tinh'
+                : 'Click to switch ward/district or use satellite GPS'
+            }
+            arrow
           >
-            <LocationIcon sx={{ color: '#0d9488', fontSize: '1.25rem' }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: isDark ? '#ffffff' : '#0f172a' }}>
-              {weather.locationName}
-            </Typography>
-            <Tooltip title={lang === 'vi' ? 'Đổi vị trí / Bật GPS' : 'Change Location / GPS'}>
-              <ChangeLocationIcon sx={{ fontSize: '1rem', color: theme.palette.text.secondary }} />
-            </Tooltip>
-            <Chip
-              label={lang === 'vi' ? 'Trực tiếp' : 'Live'}
-              size="small"
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={onOpenLocationPicker}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenLocationPicker?.()}
               sx={{
-                fontWeight: 700,
-                fontSize: '0.65rem',
-                height: 20,
-                bgcolor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#dcfce7',
-                color: '#10b981',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.8,
+                cursor: 'pointer',
+                px: 1.4,
+                py: 0.65,
+                borderRadius: '12px',
+                bgcolor: isDark ? 'rgba(13, 148, 136, 0.15)' : 'rgba(13, 148, 136, 0.08)',
+                border: `1px solid ${isDark ? 'rgba(45, 212, 191, 0.35)' : 'rgba(13, 148, 136, 0.25)'}`,
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                minWidth: 0,
+                '&:hover': {
+                  transform: 'translateY(-1px)',
+                  bgcolor: isDark ? 'rgba(13, 148, 136, 0.25)' : 'rgba(13, 148, 136, 0.15)',
+                  borderColor: isDark ? '#2dd4bf' : '#0d9488',
+                  boxShadow: '0 2px 10px rgba(13, 148, 136, 0.2)',
+                },
               }}
-            />
-          </Box>
+            >
+              <LocationIcon sx={{ color: isDark ? '#2dd4bf' : '#0d9488', fontSize: '1.2rem', flexShrink: 0 }} />
+              <Typography
+                variant="subtitle2"
+                noWrap
+                sx={{
+                  fontWeight: 800,
+                  color: isDark ? '#ffffff' : '#0f172a',
+                  fontSize: { xs: '0.85rem', sm: '0.92rem' },
+                }}
+              >
+                {weather.locationName}
+              </Typography>
+              <ArrowDownIcon
+                sx={{
+                  fontSize: '1.05rem',
+                  color: isDark ? '#2dd4bf' : '#0d9488',
+                  opacity: 0.8,
+                  flexShrink: 0,
+                }}
+              />
+              <Chip
+                label={lang === 'vi' ? 'Trực tiếp' : 'Live'}
+                size="small"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.65rem',
+                  height: 20,
+                  flexShrink: 0,
+                  bgcolor: isDark ? 'rgba(16, 185, 129, 0.25)' : '#dcfce7',
+                  color: isDark ? '#34d399' : '#059669',
+                  border: isDark ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(16, 185, 129, 0.3)',
+                }}
+              />
+            </Box>
+          </Tooltip>
 
           <Tooltip title={lang === 'vi' ? 'Làm mới thời tiết' : 'Refresh Weather'}>
             <IconButton
               size="small"
               onClick={onRefresh}
               disabled={isLoading}
-              sx={{ color: isDark ? '#e2e8f0' : '#334155' }}
+              sx={{
+                color: isDark ? '#e2e8f0' : '#334155',
+                bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
+                flexShrink: 0,
+              }}
             >
               <RefreshIcon sx={{ fontSize: '1.1rem' }} />
             </IconButton>
           </Tooltip>
         </Box>
 
-        {/* Temperature & Condition Text */}
-        <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', my: 1.5 }}>
-          <Box>
+        {/* 2. Current Weather Overview Banner */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 2,
+            p: 1.8,
+            borderRadius: '16px',
+            bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(241, 245, 249, 0.7)',
+            border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(226, 232, 240, 0.8)'}`,
+          }}
+        >
+          {/* Temperature & Condition */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8 }}>
             <Typography
               variant="h2"
               sx={{
-                fontWeight: 800,
-                fontSize: { xs: '2.8rem', sm: '3.4rem' },
+                fontWeight: 900,
+                fontSize: { xs: '2.6rem', sm: '3.2rem' },
                 lineHeight: 1,
                 color: isDark ? '#ffffff' : '#0f172a',
                 fontFeatureSettings: '"tnum"',
@@ -115,183 +225,257 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
             >
               {weather.temperature}°C
             </Typography>
-            <Typography
-              variant="body2"
-              sx={{
-                color: isDark ? '#e2e8f0' : '#334155',
-                mt: 0.5,
-              }}
-            >
-              {lang === 'vi' ? 'Cảm nhận như' : 'Feels like'} {weather.feelsLike}°C
-            </Typography>
-          </Box>
-
-          <Box sx={{ textAlign: 'right' }}>
-            <Typography
-              variant="subtitle1"
-              sx={{
-                fontWeight: 700,
-                color: isDark ? '#5eead4' : '#0d9488',
-                fontSize: '1rem',
-              }}
-            >
-              {weather.conditionText[lang]}
-            </Typography>
-            <Typography variant="caption" sx={{ color: isDark ? '#e2e8f0' : '#334155', display: 'block' }}>
-              {lang === 'vi' ? 'Cập nhật' : 'Updated'}: {weather.lastUpdated}
-            </Typography>
-          </Box>
-        </Box>
-
-        {/* 3 Metric Pills */}
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 1.2,
-            mt: 2,
-            pt: 2,
-            borderTop: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)'}`,
-          }}
-        >
-          <Box sx={{ textAlign: 'center' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.4, mb: 0.3 }}>
-              <HumidityIcon sx={{ fontSize: '0.95rem', color: '#38bdf8' }} />
-              <Typography variant="caption" sx={{ color: isDark ? '#e2e8f0' : '#334155' }}>
-                {lang === 'vi' ? 'Độ ẩm' : 'Humidity'}
-              </Typography>
-            </Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isDark ? '#ffffff' : '#0f172a' }}>
-              {weather.humidity}%
-            </Typography>
-          </Box>
-
-          <Box sx={{ textAlign: 'center' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.4, mb: 0.3 }}>
-              <WindIcon sx={{ fontSize: '0.95rem', color: '#818cf8' }} />
-              <Typography variant="caption" sx={{ color: isDark ? '#e2e8f0' : '#334155' }}>
-                {lang === 'vi' ? 'Gió' : 'Wind'}
-              </Typography>
-            </Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isDark ? '#ffffff' : '#0f172a' }}>
-              {weather.windSpeed} km/h
-            </Typography>
-          </Box>
-
-          <Box sx={{ textAlign: 'center' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.4, mb: 0.3 }}>
-              <UvIcon sx={{ fontSize: '0.95rem', color: '#f59e0b' }} />
-              <Typography variant="caption" sx={{ color: isDark ? '#e2e8f0' : '#334155' }}>
-                {lang === 'vi' ? 'Chỉ số UV' : 'UV Index'}
-              </Typography>
-            </Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isDark ? '#ffffff' : '#0f172a' }}>
-              {weather.uvIndex}
-            </Typography>
-          </Box>
-        </Box>
-
-        {/* Short-Term & Commute Forecast Box */}
-        {forecast && (
-          <Box
-            sx={{
-              mt: 2.2,
-              pt: 2,
-              borderTop: `1px dashed ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(203, 213, 225, 0.8)'}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.2,
-            }}
-          >
-            {/* 1. Next 1-2 Hours Quick Forecast */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                p: 1.2,
-                borderRadius: '12px',
-                bgcolor: forecast.hasRainSoon
-                  ? isDark
-                    ? 'rgba(56, 189, 248, 0.12)'
-                    : '#e0f2fe'
-                  : isDark
-                  ? 'rgba(255, 255, 255, 0.04)'
-                  : '#f8fafc',
-                border: `1px solid ${
-                  forecast.hasRainSoon
-                    ? isDark
-                      ? 'rgba(56, 189, 248, 0.3)'
-                      : 'rgba(56, 189, 248, 0.3)'
-                    : isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(226, 232, 240, 0.8)'
-                }`,
-              }}
-            >
-              <RainIcon
+            <Box>
+              <Typography
+                variant="subtitle1"
                 sx={{
-                  fontSize: '1.2rem',
-                  color: forecast.hasRainSoon ? '#0284c7' : isDark ? '#94a3b8' : '#64748b',
+                  fontWeight: 800,
+                  color: isDark ? '#5eead4' : '#0d9488',
+                  fontSize: '1rem',
+                  lineHeight: 1.2,
                 }}
-              />
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: isDark ? '#38bdf8' : '#0369a1', display: 'block' }}>
-                  {lang === 'vi' ? 'Dự báo ngắn 1-2 giờ tới:' : 'Next 1-2 Hours Forecast:'}
+              >
+                {weather.conditionText[lang]}
+              </Typography>
+              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 600 }}>
+                {lang === 'vi' ? 'Cảm nhận như' : 'Feels like'} {weather.feelsLike}°C
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* 3 Compact Metrics: Humidity, Wind, UV */}
+          <Box sx={{ display: 'flex', gap: { xs: 1.5, sm: 2.2 }, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <HumidityIcon sx={{ fontSize: '1.15rem', color: '#38bdf8' }} />
+              <Box>
+                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                  {lang === 'vi' ? 'Độ ẩm' : 'Humidity'}
                 </Typography>
-                <Typography variant="body2" sx={{ fontSize: '0.8rem', color: isDark ? '#f1f5f9' : '#1e293b' }}>
-                  {forecast.nextHourSummary[lang]}
+                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                  {weather.humidity}%
                 </Typography>
               </Box>
             </Box>
 
-            {/* 2. Commute Forecast (18:00 Off-work) */}
-            {commute && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 1.2,
-                  p: 1.2,
-                  borderRadius: '12px',
-                  bgcolor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-                  border: `1px solid ${isDark ? 'rgba(99, 102, 241, 0.28)' : 'rgba(199, 210, 254, 0.9)'}`,
-                }}
-              >
-                <CommuteIcon sx={{ fontSize: '1.3rem', color: '#6366f1', mt: 0.2 }} />
-                <Box sx={{ flex: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', mb: 0.3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <WindIcon sx={{ fontSize: '1.15rem', color: '#818cf8' }} />
+              <Box>
+                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                  {lang === 'vi' ? 'Gió' : 'Wind'}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                  {weather.windSpeed} km/h
+                </Typography>
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <UvIcon sx={{ fontSize: '1.15rem', color: '#f59e0b' }} />
+              <Box>
+                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                  {lang === 'vi' ? 'Chỉ số UV' : 'UV Index'}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                  {weather.uvIndex}
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+
+        {/* 3. Hourly 24h Strip View (Always visible) */}
+        <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 800,
+                color: isDark ? '#38bdf8' : '#0284c7',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.6,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+              }}
+            >
+              <HourlyIcon sx={{ fontSize: '0.95rem' }} />
+              {lang === 'vi' ? 'Diễn biến 24 giờ tới' : 'Next 24 Hours'}
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.7rem' }}>
+              {lang === 'vi' ? 'Kéo ngang để xem thêm →' : 'Scroll horizontally →'}
+            </Typography>
+          </Box>
+
+          <Box
+            sx={{
+              display: 'flex',
+              gap: 1,
+              overflowX: 'auto',
+              pb: 1,
+              pt: 0.2,
+              '::-webkit-scrollbar': { height: '5px' },
+              '::-webkit-scrollbar-track': { backgroundColor: 'rgba(255, 255, 255, 0.04)', borderRadius: '3px' },
+              '::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(56, 189, 248, 0.3)', borderRadius: '3px' },
+            }}
+          >
+            {hourly.length === 0 ? (
+              <Box sx={{ py: 1.5, textAlign: 'center', width: '100%', color: '#94a3b8' }}>
+                {lang === 'vi' ? 'Đang cập nhật số liệu giờ...' : 'Loading hourly forecast...'}
+              </Box>
+            ) : (
+              hourly.map((item, idx) => {
+                const isCommute = item.hour === 18 || item.hour === 17;
+                const emoji = CONDITION_EMOJIS[item.conditionCode] || '🌤️';
+                return (
+                  <Box
+                    key={idx}
+                    sx={{
+                      minWidth: '68px',
+                      py: 0.9,
+                      px: 0.8,
+                      borderRadius: '12px',
+                      textAlign: 'center',
+                      backgroundColor: isCommute ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                      border: isCommute ? '1px solid rgba(99, 102, 241, 0.4)' : '1px solid rgba(255, 255, 255, 0.06)',
+                      flexShrink: 0,
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                        borderColor: 'rgba(56, 189, 248, 0.4)',
+                      },
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.68rem', fontWeight: 600, display: 'block' }}>
+                      {item.timeLabel}
+                    </Typography>
+                    <Typography sx={{ fontSize: '1.25rem', my: 0.2 }}>
+                      {emoji}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.82rem' }}>
+                      {item.temp}°
+                    </Typography>
                     <Typography
                       variant="caption"
                       sx={{
-                        fontWeight: 800,
-                        color: isDark ? '#818cf8' : '#4f46e5',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
+                        color: item.rainProb > 0 ? '#38bdf8' : '#64748b',
+                        fontSize: '0.64rem',
+                        fontWeight: item.rainProb > 0 ? 700 : 400,
+                        display: 'block',
                       }}
                     >
-                      {lang === 'vi' ? 'Thời tiết lúc 18h tan làm:' : '18:00 Commute Forecast:'}
+                      {item.rainProb > 0 ? `💧${item.rainProb}%` : '—'}
                     </Typography>
-                    <Chip
-                      size="small"
-                      label={`${commute.temperature}°C • ${commute.conditionText[lang]} (Mưa ${commute.rainProbability}%)`}
-                      sx={{
-                        height: 20,
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        bgcolor: isDark ? 'rgba(99, 102, 241, 0.25)' : '#e0e7ff',
-                        color: isDark ? '#c7d2fe' : '#4338ca',
-                      }}
-                    />
                   </Box>
-                  <Typography variant="body2" sx={{ fontSize: '0.8rem', color: isDark ? '#e2e8f0' : '#334155', lineHeight: 1.4 }}>
-                    {commute.advice[lang]}
-                  </Typography>
-                </Box>
-              </Box>
+                );
+              })
             )}
           </Box>
-        )}
+        </Box>
+
+        {/* 4. Multi-Day Forecast (Tự động hiển thị thêm ngày khi tăng task, bỏ hoàn toàn scroll) */}
+        <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.8 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 800,
+                color: isDark ? '#a5b4fc' : '#4f46e5',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.6,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+              }}
+            >
+              <DailyIcon sx={{ fontSize: '0.95rem' }} />
+              {lang === 'vi' ? `Dự báo ${visibleDays.length} ngày tới` : `${visibleDays.length}-Day Forecast`}
+            </Typography>
+            <Typography variant="caption" sx={{ color: isDark ? '#38bdf8' : '#0284c7', fontSize: '0.72rem', fontWeight: 700 }}>
+              {lang === 'vi' ? 'Đồng bộ theo task' : 'Synced with Tasks'}
+            </Typography>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            {visibleDays.map((day, idx) => {
+              const emoji = CONDITION_EMOJIS[day.conditionCode] || '🌤️';
+              const leftOffset = Math.max(0, ((day.tempMin - minTemp) / tempSpan) * 100);
+              const barWidth = Math.max(12, ((day.tempMax - day.tempMin) / tempSpan) * 100);
+
+              return (
+                <Box
+                  key={idx}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    py: 0.7,
+                    px: 1.4,
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                    border: '1px solid rgba(255, 255, 255, 0.05)',
+                    gap: 1.2,
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{
+                      width: 80,
+                      fontWeight: idx === 0 ? 800 : 600,
+                      color: idx === 0 ? '#38bdf8' : '#ffffff',
+                      fontSize: '0.8rem',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {day.dayLabel}
+                  </Typography>
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, width: 110, flexShrink: 0 }}>
+                    <Typography sx={{ fontSize: '1.1rem', lineHeight: 1 }}>{emoji}</Typography>
+                    <Typography variant="caption" noWrap sx={{ color: '#94a3b8', fontSize: '0.72rem' }}>
+                      {CONDITION_NAMES[day.conditionCode]?.[lang] || day.conditionCode}
+                    </Typography>
+                  </Box>
+
+                  {/* Temperature Range Bar */}
+                  <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                    <Typography variant="caption" sx={{ color: '#94a3b8', width: 24, textAlign: 'right', fontSize: '0.74rem' }}>
+                      {day.tempMin}°
+                    </Typography>
+                    <Box sx={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255, 255, 255, 0.08)', position: 'relative' }}>
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          left: `${leftOffset}%`,
+                          width: `${barWidth}%`,
+                          height: '100%',
+                          borderRadius: 3,
+                          background: 'linear-gradient(90deg, #38bdf8, #f59e0b)',
+                        }}
+                      />
+                    </Box>
+                    <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 800, width: 24, fontSize: '0.74rem' }}>
+                      {day.tempMax}°
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ width: 44, textAlign: 'right', flexShrink: 0 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: day.rainProbMax > 0 ? '#38bdf8' : '#64748b',
+                        fontWeight: day.rainProbMax > 0 ? 700 : 400,
+                        fontSize: '0.7rem',
+                      }}
+                    >
+                      {day.rainProbMax > 0 ? `💧${day.rainProbMax}%` : '—'}
+                    </Typography>
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
       </CardContent>
     </Card>
   );

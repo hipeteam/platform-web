@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardContent, Chip, Container, Grid, Typography, useTheme } from '@mui/material';
+import { Box, Button, Card, CardContent, Chip, Grid, Typography, useTheme } from '@mui/material';
 import { OpenInNew as OpenInNewIcon, ArrowForward as ArrowForwardIcon } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -23,7 +23,7 @@ export function ExtensionHubPage() {
   });
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
       {/* Hero Header */}
       <Box sx={{ mb: { xs: 4, md: 6 } }}>
         <Chip
@@ -339,6 +339,6 @@ export function ExtensionHubPage() {
           </Card>
         </Grid>
       </Grid>
-    </Container>
+    </Box>
   );
 }

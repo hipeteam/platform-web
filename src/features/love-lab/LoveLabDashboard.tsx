@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
-  Container,
   Typography,
   Tabs,
   Tab,
@@ -77,7 +76,7 @@ export function LoveLabDashboard() {
   const giftList = experiences.filter((e) => e.type === 'mystery_gift');
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -159,6 +158,6 @@ export function LoveLabDashboard() {
           {currentTab === 2 && <MysteryGiftStudio experiences={giftList} onRefresh={loadExperiences} />}
         </Box>
       )}
-    </Container>
+    </Box>
   );
 }

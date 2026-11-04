@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 import { DevNexusCosmicBackground } from '@/components/effects/DevNexusCosmicBackground';
 

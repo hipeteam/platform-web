@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { getAiHubCurrentIdentity, logoutAiHub } from './api'
 import { isAiHubAdminIdentity } from './auth'
 import type { AiHubIdentity } from './types'
@@ -20,8 +20,7 @@ const AiHubAuthContext = createContext<AiHubAuthContextValue | undefined>(undefi
 export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null)
   const [identity, setIdentity] = useState<AiHubIdentity | null>(null)
-  const [status, setStatus] = useState<AiHubAuthStatus>(token ? 'loading' : 'anonymous')
-  const hasBootstrapped = useRef(false)
+  const [status, setStatus] = useState<AiHubAuthStatus>('anonymous')
 
   const clearToken = useCallback(() => {
     setTokenState(null)
@@ -48,17 +47,8 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearToken])
 
-  useEffect(() => {
-    if (hasBootstrapped.current) return
-    hasBootstrapped.current = true
-    setStatus('loading')
-    void getAiHubCurrentIdentity().then((nextIdentity) => {
-      if (!isAiHubAdminIdentity(nextIdentity)) throw new Error('AI Hub admin access required')
-      setTokenState('cookie')
-      setIdentity(nextIdentity)
-      setStatus('authenticated')
-    }).catch(() => clearToken())
-  }, [clearToken])
+  // Don't eagerly fetch /ai-hub/auth/me on initial mount since no pages require auth.
+  // Auth session is established on-demand via establishSession.
 
   useEffect(() => {
     window.addEventListener('ai-hub:unauthorized', clearToken)

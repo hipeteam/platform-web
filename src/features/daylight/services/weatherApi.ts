@@ -1,4 +1,4 @@
-import { CurrentWeather, WeatherConditionCode, ShortForecast, CommuteForecast } from '../types/daylight.types';
+import { CurrentWeather, WeatherConditionCode, ShortForecast, CommuteForecast, HourlyForecastItem, DailyForecastItem } from '../types/daylight.types';
 
 // Map WMO Weather Interpretation Codes (Open-Meteo)
 export function mapWmoCodeToCondition(wmoCode: number): {
@@ -50,7 +50,7 @@ export async function fetchLiveWeather(
   locationLabel: string = 'Hà Nội'
 ): Promise<CurrentWeather> {
   // Using Open-Meteo with high-resolution seamless multi-model ensemble (best_match)
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=uv_index,temperature_2m,weather_code,precipitation_probability,precipitation&timezone=auto&models=best_match`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=uv_index,temperature_2m,weather_code,precipitation_probability,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&models=best_match`;
 
   try {
     const response = await fetch(url);
@@ -139,11 +139,56 @@ export async function fetchLiveWeather(
       };
     }
 
+    // Next 24 hours of forecast
+    const hourlyItems: HourlyForecastItem[] = [];
+    for (let i = 0; i < 24; i++) {
+      const idx = currentHour + i;
+      if (idx < hourlyTimes.length) {
+        const timeStr = hourlyTimes[idx];
+        const dateObj = new Date(timeStr);
+        const h = dateObj.getHours();
+        const timeLabel = `${String(h).padStart(2, '0')}:00`;
+        hourlyItems.push({
+          timeLabel,
+          hour: h,
+          temp: Math.round(hourlyTemps[idx] ?? 25),
+          rainProb: hourlyProbs[idx] ?? 0,
+          precip: hourlyPrecip[idx] ?? 0,
+          conditionCode: mapWmoCodeToCondition(hourlyCodes[idx] ?? 0).code,
+        });
+      }
+    }
+
+    // 7-day daily forecast
+    const dailyTimes: string[] = data.daily?.time ?? [];
+    const dailyCodes: number[] = data.daily?.weather_code ?? [];
+    const dailyMax: number[] = data.daily?.temperature_2m_max ?? [];
+    const dailyMin: number[] = data.daily?.temperature_2m_min ?? [];
+    const dailyRainProb: number[] = data.daily?.precipitation_probability_max ?? [];
+    const DAY_NAMES_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+    const dailyItems: DailyForecastItem[] = [];
+    for (let i = 0; i < dailyTimes.length; i++) {
+      const dObj = new Date(dailyTimes[i]);
+      const dayIdx = dObj.getDay();
+      const dayLabel = i === 0 ? 'Hôm nay' : (DAY_NAMES_VI[dayIdx] || dailyTimes[i]);
+      dailyItems.push({
+        date: dailyTimes[i],
+        dayLabel,
+        tempMax: Math.round(dailyMax[i] ?? 30),
+        tempMin: Math.round(dailyMin[i] ?? 24),
+        rainProbMax: dailyRainProb[i] ?? 10,
+        conditionCode: mapWmoCodeToCondition(dailyCodes[i] ?? 0).code,
+      });
+    }
+
     const forecast: ShortForecast = {
       nextHourSummary,
       hasRainSoon,
       rainProbabilityNextHour: next2HoursProb,
       commuteForecast,
+      hourlyItems,
+      dailyItems,
     };
 
     return {

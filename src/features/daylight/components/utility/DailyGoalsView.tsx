@@ -1,0 +1,450 @@
+import { useState, useEffect } from 'react';
+import {
+  Box,
+  Typography,
+  TextField,
+  IconButton,
+  Checkbox,
+  LinearProgress,
+  Chip,
+  Button,
+  Tooltip,
+} from '@mui/material';
+import {
+  Add as AddIcon,
+  DeleteOutline as DeleteIcon,
+  AutoAwesome as SparkleIcon,
+  EmojiEvents as TrophyIcon,
+  RestartAlt as ResetIcon,
+  CheckCircle as DoneAllIcon,
+  LightbulbOutlined as IdeaIcon,
+  Star as StarIcon,
+} from '@mui/icons-material';
+import { Language } from '../../types/daylight.types';
+
+interface DailyGoalsViewProps {
+  lang: Language;
+  onGoalsCountChange?: (count: number) => void;
+}
+
+interface GoalItem {
+  id: string;
+  text: string;
+  completed: boolean;
+}
+
+const getTodayKey = () => new Date().toISOString().slice(0, 10);
+
+const PRESET_SUGGESTIONS = {
+  vi: [
+    '🎯 Task cốt lõi',
+    '🚀 Review PR & hỗ trợ team',
+    '🏃 Vận động 20p',
+    '💡 Đọc tài liệu 15p',
+    '🍵 Uống nước & nghỉ mắt',
+  ],
+  en: [
+    '🎯 Core task',
+    '🚀 Review PR & team sync',
+    '🏃 20m workout',
+    '💡 15m tech reading',
+    '🍵 Hydrate & rest eyes',
+  ],
+};
+
+const MOTIVATIONAL_MESSAGES = {
+  vi: {
+    zero: 'Tiến độ hôm nay',
+    started: 'Đang tiến hành ⚡',
+    halfway: 'Đạt hơn 50% 🔥',
+    done: 'Hoàn thành mục tiêu 🎉',
+  },
+  en: {
+    zero: "Today's progress",
+    started: 'In progress ⚡',
+    halfway: 'Over 50% done 🔥',
+    done: 'All completed 🎉',
+  },
+};
+
+export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCountChange }) => {
+  const [goals, setGoals] = useState<GoalItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(`daylight_goals_${getTodayKey()}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    // Default 3 starter items
+    return [
+      { id: '1', text: lang === 'vi' ? 'Nhiệm vụ cốt lõi hôm nay' : 'Core task of the day', completed: false },
+      { id: '2', text: lang === 'vi' ? 'Review & đồng bộ cùng team' : 'Review & sync with team', completed: false },
+      { id: '3', text: lang === 'vi' ? '20 phút vận động hoặc đọc sách' : '20 mins workout or reading', completed: false },
+    ];
+  });
+
+  const [inputVal, setInputVal] = useState('');
+
+  useEffect(() => {
+    onGoalsCountChange?.(goals.length);
+  }, [goals.length, onGoalsCountChange]);
+
+  const saveGoals = (updated: GoalItem[]) => {
+    setGoals(updated);
+    try {
+      localStorage.setItem(`daylight_goals_${getTodayKey()}`, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleGoal = (id: string) => {
+    const next = goals.map((g) => (g.id === id ? { ...g, completed: !g.completed } : g));
+    saveGoals(next);
+  };
+
+  const addGoal = (textToAdd?: string) => {
+    const text = (textToAdd ?? inputVal).trim();
+    if (!text) return;
+    if (goals.length >= 5) return; // limit to 5 priorities
+    const newGoal: GoalItem = {
+      id: Date.now().toString(),
+      text,
+      completed: false,
+    };
+    saveGoals([...goals, newGoal]);
+    setInputVal('');
+  };
+
+  const removeGoal = (id: string) => {
+    const next = goals.filter((g) => g.id !== id);
+    saveGoals(next);
+  };
+
+  const resetToday = () => {
+    const reset = goals.map((g) => ({ ...g, completed: false }));
+    saveGoals(reset);
+  };
+
+  const completedCount = goals.filter((g) => g.completed).length;
+  const totalCount = goals.length;
+  const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const isAllDone = totalCount > 0 && completedCount === totalCount;
+
+  const getCheerMessage = () => {
+    if (totalCount === 0 || completedCount === 0) return MOTIVATIONAL_MESSAGES[lang].zero;
+    if (completedCount === totalCount) return MOTIVATIONAL_MESSAGES[lang].done;
+    if (completedCount >= totalCount / 2) return MOTIVATIONAL_MESSAGES[lang].halfway;
+    return MOTIVATIONAL_MESSAGES[lang].started;
+  };
+
+  return (
+    <Box
+      sx={{
+        p: { xs: 2.2, sm: 2.8 },
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: 1.5,
+      }}
+    >
+      {/* Top Header */}
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, flexWrap: 'nowrap', gap: 1.5 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
+              <StarIcon sx={{ color: '#fbbf24', fontSize: '1.25rem' }} />
+              {lang === 'vi' ? 'Top 3 Ưu Tiên Hôm Nay' : 'Top 3 Daily Priorities'}
+            </Typography>
+            {isAllDone && (
+              <Chip
+                icon={<TrophyIcon sx={{ fontSize: '0.9rem', color: '#fbbf24 !important' }} />}
+                label={lang === 'vi' ? 'Hoàn thành! 🎉' : 'All done! 🎉'}
+                size="small"
+                sx={{
+                  backgroundColor: 'rgba(251, 191, 36, 0.15)',
+                  border: '1px solid rgba(251, 191, 36, 0.4)',
+                  color: '#fbbf24',
+                  fontWeight: 800,
+                  fontSize: '0.72rem',
+                }}
+              />
+            )}
+          </Box>
+        </Box>
+
+        <Tooltip title={lang === 'vi' ? 'Làm mới các việc chưa tích' : 'Reset task checkmarks'}>
+          <IconButton
+            size="small"
+            onClick={resetToday}
+            sx={{ color: '#94a3b8', bgcolor: 'rgba(255, 255, 255, 0.05)', '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.1)' } }}
+          >
+            <ResetIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Box>
+
+      {/* Progress Card & Cheer Message */}
+      <Box
+        sx={{
+          mb: 2.5,
+          p: 2,
+          borderRadius: '16px',
+          bgcolor: isAllDone ? 'rgba(52, 211, 153, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+          border: `1px solid ${isAllDone ? 'rgba(52, 211, 153, 0.4)' : 'rgba(255, 255, 255, 0.08)'}`,
+          transition: 'all 0.3s ease',
+        }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, mb: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flex: 1, minWidth: 0 }}>
+            {isAllDone ? (
+              <DoneAllIcon sx={{ fontSize: '1.1rem', color: '#4ade80', flexShrink: 0 }} />
+            ) : (
+              <SparkleIcon sx={{ fontSize: '1.05rem', color: '#fbbf24', flexShrink: 0 }} />
+            )}
+            <Typography
+              variant="body2"
+              noWrap
+              title={getCheerMessage()}
+              sx={{
+                color: isAllDone ? '#4ade80' : '#e2e8f0',
+                fontWeight: 700,
+                fontSize: '0.84rem',
+                minWidth: 0,
+              }}
+            >
+              {getCheerMessage()}
+            </Typography>
+          </Box>
+          <Typography
+            variant="body2"
+            sx={{
+              color: isAllDone ? '#4ade80' : '#fbbf24',
+              fontWeight: 900,
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {completedCount}/{totalCount} ({progressPercent}%)
+          </Typography>
+        </Box>
+        <LinearProgress
+          variant="determinate"
+          value={progressPercent}
+          sx={{
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            '& .MuiLinearProgress-bar': {
+              borderRadius: 4,
+              background: isAllDone
+                ? 'linear-gradient(90deg, #34d399, #10b981)'
+                : 'linear-gradient(90deg, #fbbf24, #f59e0b)',
+            },
+          }}
+        />
+      </Box>
+
+      {/* Goals List with Adaptive Density (Maintains exact ~410px balance across 1 to 5 items) */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: goals.length >= 4 ? 0.75 : 1.05, mb: 1.5 }}>
+        {goals.map((g, idx) => (
+          <Box
+            key={g.id}
+            onClick={() => toggleGoal(g.id)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              py: goals.length >= 4 ? 0.85 : 1.15,
+              px: { xs: 1.2, sm: 1.4 },
+              borderRadius: '14px',
+              backgroundColor: g.completed ? 'rgba(52, 211, 153, 0.09)' : 'rgba(255, 255, 255, 0.03)',
+              border: g.completed
+                ? '1px solid rgba(52, 211, 153, 0.35)'
+                : '1px solid rgba(255, 255, 255, 0.08)',
+              cursor: 'pointer',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                backgroundColor: g.completed ? 'rgba(52, 211, 153, 0.15)' : 'rgba(255, 255, 255, 0.06)',
+                borderColor: g.completed ? 'rgba(52, 211, 153, 0.6)' : 'rgba(251, 191, 36, 0.4)',
+                transform: 'translateX(3px)',
+              },
+            }}
+          >
+            <Checkbox
+              checked={g.completed}
+              onChange={() => toggleGoal(g.id)}
+              onClick={(e) => e.stopPropagation()}
+              sx={{
+                color: 'rgba(255, 255, 255, 0.25)',
+                '&.Mui-checked': { color: '#34d399' },
+                p: 0.4,
+                mr: 1,
+              }}
+            />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, minWidth: 0 }}>
+                <Chip
+                  label={`#${idx + 1}`}
+                  size="small"
+                  sx={{
+                    height: '20px',
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    bgcolor: g.completed ? 'rgba(52, 211, 153, 0.2)' : 'rgba(251, 191, 36, 0.15)',
+                    color: g.completed ? '#34d399' : '#fbbf24',
+                    border: `1px solid ${g.completed ? 'rgba(52, 211, 153, 0.4)' : 'rgba(251, 191, 36, 0.3)'}`,
+                  }}
+                />
+                <Typography
+                  variant="body2"
+                  noWrap
+                  title={g.text}
+                  sx={{
+                    fontWeight: g.completed ? 500 : 700,
+                    color: g.completed ? '#94a3b8' : '#ffffff',
+                    textDecoration: g.completed ? 'line-through' : 'none',
+                    minWidth: 0,
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  {g.text}
+                </Typography>
+              </Box>
+            </Box>
+
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                removeGoal(g.id);
+              }}
+              sx={{
+                color: 'rgba(255, 255, 255, 0.25)',
+                '&:hover': { color: '#f87171', bgcolor: 'rgba(248, 113, 113, 0.1)' },
+                ml: 0.8,
+              }}
+            >
+              <DeleteIcon sx={{ fontSize: '1rem' }} />
+            </IconButton>
+          </Box>
+        ))}
+
+        {/* Ghost placeholder slot when only 1 or 2 items exist to prevent empty gaps */}
+        {goals.length < 3 && (
+          <Box
+            onClick={() => {
+              const firstUnused = PRESET_SUGGESTIONS[lang].find((s) => !goals.some((g) => g.text === s));
+              if (firstUnused) addGoal(firstUnused);
+            }}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              py: 0.9,
+              px: 1.4,
+              borderRadius: '14px',
+              border: '1px dashed rgba(255, 255, 255, 0.12)',
+              bgcolor: 'rgba(255, 255, 255, 0.015)',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              '&:hover': {
+                borderColor: 'rgba(251, 191, 36, 0.45)',
+                color: '#fbbf24',
+                bgcolor: 'rgba(251, 191, 36, 0.04)',
+              },
+            }}
+          >
+            <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: 0.6 }}>
+              {lang === 'vi' ? `+ Thêm việc ưu tiên #${goals.length + 1}...` : `+ Add priority #${goals.length + 1}...`}
+            </Typography>
+          </Box>
+        )}
+      </Box>
+
+      {/* Add New Goal Input */}
+      {goals.length < 5 && (
+        <Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
+          <TextField
+            fullWidth
+            size="small"
+            placeholder={lang === 'vi' ? 'Thêm việc cần làm... (Enter)' : 'Add priority... (Enter)'}
+            value={inputVal}
+            onChange={(e) => setInputVal(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addGoal();
+              }
+            }}
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                borderRadius: '12px',
+                color: '#ffffff',
+                fontSize: '0.88rem',
+                '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.12)' },
+                '&:hover fieldset': { borderColor: 'rgba(251, 191, 36, 0.4)' },
+                '&.Mui-focused fieldset': { borderColor: '#fbbf24' },
+              },
+            }}
+          />
+          <Button
+            variant="contained"
+            onClick={() => addGoal()}
+            disabled={!inputVal.trim()}
+            sx={{
+              backgroundColor: '#fbbf24',
+              color: '#0f172a',
+              fontWeight: 800,
+              borderRadius: '12px',
+              textTransform: 'none',
+              px: 2.2,
+              '&:hover': { backgroundColor: '#f59e0b', color: '#0f172a' },
+            }}
+          >
+            <AddIcon />
+          </Button>
+        </Box>
+      )}
+
+      {/* Quick Inspiration Pills with Friendly Icon */}
+      <Box sx={{ p: 1.8, borderRadius: '14px', bgcolor: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+        <Typography variant="caption" sx={{ color: '#fbbf24', display: 'flex', alignItems: 'center', gap: 0.6, mb: 1.2, fontWeight: 700 }}>
+          <IdeaIcon sx={{ fontSize: '0.95rem' }} />
+          {lang === 'vi' ? 'Gợi ý nhanh:' : 'Quick suggestions:'}
+        </Typography>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
+          {PRESET_SUGGESTIONS[lang].map((suggestion, i) => (
+            <Chip
+              key={i}
+              label={suggestion}
+              size="small"
+              onClick={() => addGoal(suggestion)}
+              clickable
+              sx={{
+                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#cbd5e1',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                py: 0.4,
+                borderRadius: '8px',
+                '&:hover': {
+                  backgroundColor: 'rgba(251, 191, 36, 0.15)',
+                  borderColor: 'rgba(251, 191, 36, 0.4)',
+                  color: '#ffffff',
+                },
+              }}
+            />
+          ))}
+        </Box>
+      </Box>
+    </Box>
+  );
+};

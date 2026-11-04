@@ -163,12 +163,12 @@ export function Backlog2RedminePage() {
   }
 
   return (
-    <Box sx={{ display: 'grid', gap: 3.5 }}>
+    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 }, display: 'grid', gap: 3 }}>
       {latestVersion && (
         <Fade in timeout={450}>
           <Card
             sx={{
-              borderRadius: 1,
+              borderRadius: '20px',
               border: `1px solid ${theme.palette.divider}`,
               bgcolor: theme.palette.background.paper,
               boxShadow: mode === 'light' ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',

@@ -11,7 +11,6 @@ import {
   IconButton,
 } from '@mui/material';
 import {
-  FitnessCenter as TrainIcon,
   Close as CloseIcon,
   FlashOn as EnergyIcon,
   Bolt as SparkIcon,
@@ -21,7 +20,6 @@ import { CreatureVisual } from './CreatureVisual';
 import { PlayerCreature } from '@/services/battlePetsApi';
 import { petSound } from '../utils/petSoundFx';
 import { useLanguage } from '@/lib/language-context';
-import { formatElement, formatRole, translateSpeciesName } from '../utils/petI18n';
 
 const dojoPulse = keyframes`
   0%, 100% { transform: scale(1); opacity: 0.8; }
@@ -53,7 +51,7 @@ export function TrainingDojoModal({
   loading,
   onConfirmTraining,
 }: TrainingDojoModalProps) {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
 
   const [tapsDone, setTapsDone] = useState(0);
   const totalTapsRequired = 4;

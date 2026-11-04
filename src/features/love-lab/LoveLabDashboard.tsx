@@ -7,7 +7,6 @@ import {
   Tab,
   CircularProgress,
   Button,
-  useTheme,
 } from '@mui/material';
 import {
   Favorite as HeartIcon,
@@ -28,9 +27,7 @@ import {
 import { useLanguage } from '@/lib/language-context';
 
 export function LoveLabDashboard() {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-  const { t } = useLanguage();
+    const { t } = useLanguage();
 
   const [unlocked, setUnlocked] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);

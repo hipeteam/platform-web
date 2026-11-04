@@ -23,8 +23,7 @@ import { useLanguage } from '@/lib/language-context';
 export function VirtualPetDashboard() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const { t, lang } = useLanguage();
-  const isVi = lang === 'vi';
+  const { t } = useLanguage();
 
   const [chartModalOpen, setChartModalOpen] = useState(false);
 

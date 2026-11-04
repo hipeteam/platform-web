@@ -4,7 +4,7 @@ import { petSound } from './utils/petSoundFx';
 
 // In-memory localStorage mock for node environment
 const storageMock: Record<string, string> = {};
-const root = (typeof window !== 'undefined' ? window : globalThis) as any;
+const root = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, Storage>;
 
 if (!('localStorage' in root) || typeof root.localStorage?.clear !== 'function') {
   const customStorage = {

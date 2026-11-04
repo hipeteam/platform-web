@@ -5,7 +5,6 @@ import {
   ListItemIcon,
   Tooltip,
   useTheme,
-  IconButton,
   Typography,
   Chip,
 } from '@mui/material';

@@ -25,7 +25,7 @@ import {
   Vibration as ShakeIcon,
   Shuffle as SwapIcon,
 } from '@mui/icons-material';
-import { PET_TIERS, PetTier } from '../types/suikaTypes';
+import { PET_TIERS } from '../types/suikaTypes';
 import { petSound } from '../utils/petSoundFx';
 import { useLanguage } from '@/lib/language-context';
 
@@ -128,7 +128,7 @@ export function PetSuikaGame({ onOpenEvolutionChart }: PetSuikaGameProps) {
   const [activeTool, setActiveTool] = useState<'hammer' | null>(null);
 
   // Dropper UI state
-  const [currentLevel, setCurrentLevel] = useState(1);
+  const [, setCurrentLevel] = useState(1);
   const [nextLevel, setNextLevel] = useState(1);
   const [canDrop, setCanDrop] = useState(true);
 

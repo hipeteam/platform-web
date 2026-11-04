@@ -20,9 +20,11 @@ export function useAnimaRealtime({ guestId, wsUrlOverride }: UseAnimaRealtimeOpt
   const reconnectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activePetRef = useRef<Creature | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const pendingQueueRef = useRef<{ myPet: Creature; rating: number } | null>(null);
   const targetWsUrlRef = useRef<string>(wsUrlOverride || "ws://127.0.0.1:3001/ws");
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const sendQueueJoinPayload = useCallback(
     (ws: WebSocket, myPet: Creature, rating: number) => {
       ws.send(

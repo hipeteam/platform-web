@@ -117,7 +117,7 @@ export function InteractivePlaygroundStage({
   const [activeItem, setActiveItem] = useState<PlaygroundItem | null>(null);
 
   // Local happiness
-  const [happiness, setHappiness] = useState<number>(90);
+  const [, setHappiness] = useState<number>(90);
 
   const spawnFloatingEffect = (x: number, y: number, icon: string = '❤️') => {
     const id = Date.now() + Math.random();

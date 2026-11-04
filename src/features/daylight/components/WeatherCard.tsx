@@ -9,7 +9,6 @@ import {
   EditLocationAlt as ChangeLocationIcon,
   DirectionsBike as CommuteIcon,
   Umbrella as RainIcon,
-  InfoOutlined as InfoIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
 

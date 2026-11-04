@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress } from '@mui/material';
 import {
-  AccessTime as ClockIcon,
   CalendarToday as CalendarIcon,
   HourglassEmpty as HourglassIcon,
-  WorkOutline as WorkIcon,
   Celebration as DoneWorkIcon,
   Coffee as CoffeeIcon,
 } from '@mui/icons-material';
@@ -28,10 +26,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
   const minutes = currentTime.getMinutes();
   const minutesPastMidnight = hours * 60 + minutes;
 
-  // 1. Day Progress (0h to 24h = 1440 minutes)
-  const dayProgressPercent = Math.round((minutesPastMidnight / 1440) * 100);
-
-  // 2. Workday Progress (9h00 = 540m, 18h00 = 1080m => Total = 540m)
+  // Workday Progress (9h00 = 540m, 18h00 = 1080m => Total = 540m / 8 tiếng làm việc chuẩn)
   const workStartMinutes = 9 * 60; // 540
   const workEndMinutes = 18 * 60; // 1080
   const totalWorkMinutes = workEndMinutes - workStartMinutes; // 540 mins
@@ -92,7 +87,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
 
   return (
     <Box sx={{ mb: 4 }}>
-      {/* Date & Progress Tags */}
+      {/* Date & Work Status Tag */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap', mb: 1.5 }}>
         {/* Calendar Chip */}
         <Chip
@@ -109,30 +104,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
           }}
         />
 
-        {/* 24-Hour Day Progress Chip */}
-        <Tooltip
-          title={
-            lang === 'vi'
-              ? 'Tiến độ 24 giờ trong ngày (tính từ 00:00 đến 23:59)'
-              : '24-hour day completion (from 00:00 to 23:59)'
-          }
-          arrow
-        >
-          <Chip
-            icon={<ClockIcon sx={{ fontSize: '0.95rem !important' }} />}
-            label={`${lang === 'vi' ? 'Tiến độ ngày' : 'Day Progress'}: ${dayProgressPercent}%`}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.8rem',
-              backgroundColor: isDark ? 'rgba(96, 165, 250, 0.2)' : 'rgba(62, 91, 163, 0.12)',
-              color: isDark ? '#93c5fd' : '#2563eb',
-              border: `1px solid ${isDark ? 'rgba(96, 165, 250, 0.35)' : 'rgba(62, 91, 163, 0.2)'}`,
-            }}
-          />
-        </Tooltip>
-
-        {/* 8-Hour Workday Progress & Countdown */}
+        {/* 8-Hour Workday Progress & Countdown (0% lúc 9h, 100% lúc 18h) */}
         {workStatus === 'before' && (
           <Tooltip
             title={
@@ -146,7 +118,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               icon={<CoffeeIcon sx={{ fontSize: '0.95rem !important', color: '#f59e0b !important' }} />}
               label={
                 lang === 'vi'
-                  ? `Giờ làm: Chưa bắt đầu (0%) • Còn ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}p vào ca`
+                  ? `Chưa bắt đầu làm việc (0%) • Còn ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}p vào ca`
                   : `Work: Not Started (0%) • Starts in ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}m`
               }
               size="small"
@@ -174,8 +146,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               icon={<HourglassIcon sx={{ fontSize: '0.95rem !important', color: '#10b981 !important' }} />}
               label={
                 lang === 'vi'
-                  ? `Giờ làm: ${workProgressPercent}% • ⏳ Còn ${remainingWorkHours}h ${remainingWorkMins}p nữa tan làm`
-                  : `Work: ${workProgressPercent}% • ⏳ ${remainingWorkHours}h ${remainingWorkMins}m until off-work`
+                  ? `Tiến độ làm việc: ${workProgressPercent}% • ⏳ Còn ${remainingWorkHours}h ${remainingWorkMins}p nữa tan làm (18:00)`
+                  : `Work Progress: ${workProgressPercent}% • ⏳ ${remainingWorkHours}h ${remainingWorkMins}m until off-work (18:00)`
               }
               size="small"
               sx={{
@@ -194,8 +166,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
           <Tooltip
             title={
               lang === 'vi'
-                ? 'Đã qua 18:00! Giờ làm việc đã hoàn tất 100%. Chúc bạn một buổi tối thư giãn tuyệt vời!'
-                : 'Past 18:00! Workday 100% completed. Have a wonderful relaxing evening!'
+                ? 'Đã qua 18:00! Giờ làm việc đã kết thúc 100%. Chúc bạn một buổi tối thư giãn tuyệt vời!'
+                : 'Past 18:00! Workday completed 100%. Have a wonderful relaxing evening!'
             }
             arrow
           >
@@ -203,8 +175,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
               icon={<DoneWorkIcon sx={{ fontSize: '0.95rem !important', color: '#a855f7 !important' }} />}
               label={
                 lang === 'vi'
-                  ? 'Đã tan làm (100%) • Chúc bạn buổi tối vui vẻ! 🎉'
-                  : 'Off-Work (100%) • Enjoy your evening! 🎉'
+                  ? 'Đã kết thúc giờ làm việc (100%) • Chúc bạn buổi tối vui vẻ! 🎉'
+                  : 'Workday Ended (100%) • Enjoy your evening! 🎉'
               }
               size="small"
               sx={{
@@ -219,12 +191,12 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang }) => {
         )}
       </Box>
 
-      {/* Mini Visual Workday Progress Bar during active work hours */}
+      {/* Visual Workday Progress Bar during active work hours */}
       {workStatus === 'working' && (
-        <Box sx={{ maxWidth: 420, mb: 1.5 }}>
+        <Box sx={{ maxWidth: 440, mb: 1.5 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: '0.72rem', fontWeight: 600 }}>
-              09:00 {lang === 'vi' ? 'Vào ca' : 'Start'}
+              09:00 {lang === 'vi' ? 'Bắt đầu' : 'Start'}
             </Typography>
             <Typography variant="caption" sx={{ color: isDark ? '#34d399' : '#059669', fontSize: '0.75rem', fontWeight: 700 }}>
               {lang === 'vi' ? `Đã hoàn thành ${workProgressPercent}% ca làm` : `${workProgressPercent}% completed`}

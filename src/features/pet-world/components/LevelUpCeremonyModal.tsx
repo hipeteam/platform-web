@@ -8,7 +8,6 @@ import {
   Grid,
   Chip,
   keyframes,
-  Stack,
 } from '@mui/material';
 import {
   Favorite as HpIcon,

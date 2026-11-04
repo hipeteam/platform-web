@@ -341,7 +341,7 @@ export function TableSchemaPage() {
 
         {/* Hero Header */}
         <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
             <Chip label={t('T2C • TIỆN ÍCH TABLESNAP CHROME', 'T2C • TABLESNAP CHROME EXTENSION')} color="primary" size="small" sx={{ fontWeight: 700 }} />
             <Chip label={t('Xử lý cục bộ • Riêng tư 100%', 'Local-First • 100% Private')} size="small" variant="outlined" color="secondary" />
           </Box>

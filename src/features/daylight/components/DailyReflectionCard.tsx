@@ -35,7 +35,9 @@ export const DailyReflectionCard: React.FC<DailyReflectionCardProps> = ({ lang }
       localStorage.setItem(todayKey, reflectionText);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
-    } catch {}
+    } catch {
+      // Storage unavailable or quota exceeded
+    }
   };
 
   return (

@@ -62,8 +62,9 @@ export async function unlockLoveLab(password: string): Promise<{ success: boolea
       sessionStorage.setItem('devnexus_love_token', data.token);
     }
     return { success: true, message: data.message };
-  } catch (err: any) {
-    const msg = err.response?.data?.detail || 'Incorrect password. Access denied.';
+  } catch (err: unknown) {
+    const errorResponse = err as { response?: { data?: { detail?: string } } };
+    const msg = errorResponse.response?.data?.detail || 'Incorrect password. Access denied.';
     return { success: false, message: msg };
   }
 }
@@ -84,8 +85,8 @@ export async function createLoveExperience(payload: {
   type: 'confession' | 'love_page' | 'mystery_gift';
   title: string;
   recipient_name: string;
-  theme_config?: Record<string, any>;
-  content_config?: Record<string, any>;
+  theme_config?: Record<string, unknown>;
+  content_config?: Record<string, unknown>;
 }): Promise<LoveExperienceSummary> {
   const token = sessionStorage.getItem('devnexus_love_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -95,7 +96,7 @@ export async function createLoveExperience(payload: {
 
 export async function updateLoveExperience(
   experienceId: string,
-  payload: Partial<LoveExperienceSummary> & { theme_config?: any; content_config?: any },
+  payload: Partial<LoveExperienceSummary> & { theme_config?: Record<string, unknown>; content_config?: Record<string, unknown> },
 ): Promise<LoveExperienceSummary> {
   const token = sessionStorage.getItem('devnexus_love_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};

@@ -11,7 +11,6 @@ import {
   ListItemText,
   ListItemIcon,
   Typography,
-  Box,
   CircularProgress,
   Alert,
   Divider,
@@ -58,8 +57,8 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       saveStoredLocation(loc);
       onSelectLocation(loc);
       onClose();
-    } catch (err: any) {
-      if (err.code === 1) {
+    } catch (err: unknown) {
+      if ((err as { code?: number })?.code === 1) {
         setErrorMsg(
           lang === 'vi'
             ? 'Quyền truy cập vị trí bị từ chối. Vui lòng cho phép quyền trong cài đặt trình duyệt hoặc chọn thành phố bên dưới.'

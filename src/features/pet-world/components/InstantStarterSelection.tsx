@@ -7,10 +7,6 @@ import {
   Button,
   TextField,
   Chip,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
 } from '@mui/material';
 import {
   Whatshot as FireIcon,

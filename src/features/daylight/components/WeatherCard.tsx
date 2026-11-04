@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, CardContent, Typography, Box, useTheme, Chip, IconButton, Tooltip, Button } from '@mui/material';
+import { Card, CardContent, Typography, Box, useTheme, Chip, IconButton, Tooltip } from '@mui/material';
 import {
   Air as WindIcon,
   WaterDrop as HumidityIcon,

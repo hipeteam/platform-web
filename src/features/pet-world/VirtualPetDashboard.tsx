@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Container,
@@ -12,7 +12,6 @@ import {
   Snackbar,
   Tabs,
   Tab,
-  Divider,
 } from '@mui/material';
 import {
   Whatshot as BattleIcon,
@@ -28,7 +27,6 @@ import {
   FavoriteBorder as HpIcon,
 } from '@mui/icons-material';
 import { InstantStarterSelection } from './components/InstantStarterSelection';
-import { CreatureVisual } from './components/CreatureVisual';
 import { BattleArenaStage } from './components/BattleArenaStage';
 import { SocialTamerHub } from './components/SocialTamerHub';
 import { InteractivePlaygroundStage } from './components/InteractivePlaygroundStage';
@@ -57,7 +55,7 @@ export function VirtualPetDashboard() {
 
   const guestId = getOrCreateGuestId();
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [starterList, myCreatures, otherTamers] = await Promise.all([
@@ -71,11 +69,11 @@ export function VirtualPetDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [guestId]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const activeCreature = creatures[0] || null;
 
@@ -110,8 +108,9 @@ export function VirtualPetDashboard() {
       const evolved = await evolveCreature(activeCreature.id, guestId);
       setCreatures([evolved]);
       setToastMessage(`✨ INCREDIBLE! ${evolved.nickname} EVOLVED to Tier ${evolved.evolution_tier}! ✨`);
-    } catch (err: any) {
-      setToastMessage(err.response?.data?.detail || 'Evolution requirements not met yet.');
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { detail?: string } } };
+      setToastMessage(axiosErr.response?.data?.detail || 'Evolution requirements not met yet.');
     } finally {
       setActionLoading(false);
     }

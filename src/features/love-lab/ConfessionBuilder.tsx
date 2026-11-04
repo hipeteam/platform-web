@@ -17,7 +17,6 @@ import {
 import {
   ContentCopy as CopyIcon,
   Favorite as HeartIcon,
-  Visibility as PreviewIcon,
   Add as AddIcon,
   Launch as LaunchIcon,
 } from '@mui/icons-material';

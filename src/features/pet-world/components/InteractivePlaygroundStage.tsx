@@ -10,13 +10,11 @@ import {
   keyframes,
 } from '@mui/material';
 import {
-  Favorite as HeartIcon,
   Restaurant as FoodIcon,
   SportsBaseball as BallIcon,
   TouchApp as PetIcon,
   Bedtime as SleepIcon,
   WbSunny as DayIcon,
-  AutoAwesome as SparkleIcon,
   Refresh as ResetPosIcon,
 } from '@mui/icons-material';
 import { CreatureVisual } from './CreatureVisual';
@@ -78,11 +76,12 @@ export function InteractivePlaygroundStage({
 
   // Position in percentage (0 to 100) inside container
   const [petPos, setPetPos] = useState<{ x: number; y: number }>({ x: 50, y: 55 });
+  const petPosRef = useRef(petPos);
+  petPosRef.current = petPos;
   const [direction, setDirection] = useState<'left' | 'right'>('right');
   const [state, setState] = useState<'idle' | 'walking' | 'sleeping' | 'happy' | 'eating' | 'playing'>('idle');
   const [speech, setSpeech] = useState<string | null>('👋 Chạm vào mình đi!');
   const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   
   // Interactive particles & dropped items
   const [hearts, setHearts] = useState<FloatingHeart[]>([]);
@@ -149,7 +148,7 @@ export function InteractivePlaygroundStage({
     if (!activeItem || isDragging) return;
 
     setState('walking');
-    setDirection(activeItem.x > petPos.x ? 'right' : 'left');
+    setDirection(activeItem.x > petPosRef.current.x ? 'right' : 'left');
 
     const approachTimer = setTimeout(() => {
       setPetPos({ x: activeItem.x, y: Math.min(75, activeItem.y + 2) });
@@ -159,13 +158,13 @@ export function InteractivePlaygroundStage({
         if (activeItem.type === 'food') {
           setState('eating');
           showQuickSpeech('😋 Măm măm ngon quá!');
-          spawnFloatingEffect(petPos.x, petPos.y - 15, '🍗');
+          spawnFloatingEffect(activeItem.x, activeItem.y - 15, '🍗');
           setHappiness((h) => Math.min(100, h + 10));
           if (onBondGain) onBondGain(15);
         } else {
           setState('playing');
           showQuickSpeech('⚽ Tung hứng vui quá!');
-          spawnFloatingEffect(petPos.x, petPos.y - 15, '⭐');
+          spawnFloatingEffect(activeItem.x, activeItem.y - 15, '⭐');
           setHappiness((h) => Math.min(100, h + 8));
           if (onBondGain) onBondGain(10);
         }
@@ -173,7 +172,7 @@ export function InteractivePlaygroundStage({
         setTimeout(() => {
           setActiveItem(null);
           setState('happy');
-          spawnFloatingEffect(petPos.x, petPos.y - 15, '❤️');
+          spawnFloatingEffect(activeItem.x, activeItem.y - 15, '❤️');
           setTimeout(() => setState('idle'), 1500);
         }, 1500);
       }, 1600);

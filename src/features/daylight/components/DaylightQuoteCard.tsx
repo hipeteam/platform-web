@@ -6,7 +6,6 @@ import {
   Box,
   IconButton,
   Tooltip,
-  Chip,
   useTheme,
 } from '@mui/material';
 import {
@@ -18,7 +17,6 @@ import {
   Shuffle as ShuffleIcon,
   NavigateNext as NextIcon,
   NavigateBefore as PrevIcon,
-  Translate as TranslateIcon,
 } from '@mui/icons-material';
 import { QUOTES_DATA } from '../services/quoteData';
 import { Language } from '../types/daylight.types';
@@ -27,14 +25,6 @@ interface DaylightQuoteCardProps {
   lang: Language;
   onToggleLang?: (newLang: Language) => void;
 }
-
-const CATEGORY_NAMES: Record<string, { vi: string; en: string }> = {
-  wisdom: { vi: 'Trí tuệ', en: 'Wisdom' },
-  life: { vi: 'Lẽ sống', en: 'Life' },
-  mindfulness: { vi: 'Chánh niệm', en: 'Mindfulness' },
-  creativity: { vi: 'Sáng tạo', en: 'Creativity' },
-  success: { vi: 'Thành công', en: 'Success' },
-};
 
 export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, onToggleLang }) => {
   const theme = useTheme();
@@ -74,7 +64,9 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, onTo
     setFavorites(nextFavs);
     try {
       localStorage.setItem('daylight-favorite-quotes', JSON.stringify(nextFavs));
-    } catch {}
+    } catch {
+      // Ignore localStorage write errors
+    }
   };
 
   const handleCopy = () => {

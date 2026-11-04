@@ -1,15 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Box, useTheme } from '@mui/material';
 
-interface AuroraWavePoint {
-  x: number;
-  y: number;
-  originY: number;
-  speed: number;
-  amplitude: number;
-  phase: number;
-}
-
 interface ConstellationNode {
   x: number;
   y: number;

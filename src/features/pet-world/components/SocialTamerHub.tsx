@@ -10,7 +10,6 @@ import {
   Divider,
 } from '@mui/material';
 import {
-  Public as WorldIcon,
   Celebration as CheerIcon,
   SportsKabaddi as RaidIcon,
   AutoFixHigh as PrankIcon,

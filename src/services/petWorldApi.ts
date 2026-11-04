@@ -4,7 +4,7 @@ export interface PetSpecies {
   id: string;
   display_name: string;
   description: string;
-  base_stats: Record<string, any>;
+  base_stats: Record<string, unknown>;
   asset_bundle_id: string;
 }
 

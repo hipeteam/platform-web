@@ -12,7 +12,6 @@ import {
   LinearProgress,
 } from '@mui/material';
 import {
-  SportsEsports as GameIcon,
   EmojiEvents as TrophyIcon,
   PlayArrow as PlayIcon,
 } from '@mui/icons-material';

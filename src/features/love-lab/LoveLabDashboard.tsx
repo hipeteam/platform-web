@@ -1,17 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Container,
   Typography,
   Tabs,
   Tab,
-  IconButton,
   Button,
   CircularProgress,
 } from '@mui/material';
 import {
   Favorite as HeartIcon,
-  AutoAwesome as SparklesIcon,
   MenuBook as BookIcon,
   CardGiftcard as GiftIcon,
   Lock as LockIcon,
@@ -33,15 +31,7 @@ export function LoveLabDashboard() {
   const [experiences, setExperiences] = useState<LoveExperienceSummary[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const verifySession = async () => {
-    const valid = await checkLoveLabSession();
-    setIsAuthenticated(valid);
-    if (valid) {
-      loadExperiences();
-    }
-  };
-
-  const loadExperiences = async () => {
+  const loadExperiences = useCallback(async () => {
     setLoading(true);
     try {
       const data = await fetchLoveExperiences();
@@ -52,11 +42,19 @@ export function LoveLabDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const verifySession = useCallback(async () => {
+    const valid = await checkLoveLabSession();
+    setIsAuthenticated(valid);
+    if (valid) {
+      loadExperiences();
+    }
+  }, [loadExperiences]);
 
   useEffect(() => {
     verifySession();
-  }, []);
+  }, [verifySession]);
 
   const handleLock = async () => {
     await lockLoveLab();

@@ -76,12 +76,16 @@ export function getStoredLocation(): UserLocation {
   try {
     const saved = localStorage.getItem('daylight-user-location');
     if (saved) return JSON.parse(saved);
-  } catch {}
+  } catch {
+    // Return default fallback if localStorage is inaccessible
+  }
   return POPULAR_LOCATIONS[0];
 }
 
 export function saveStoredLocation(loc: UserLocation) {
   try {
     localStorage.setItem('daylight-user-location', JSON.stringify(loc));
-  } catch {}
+  } catch {
+    // Ignore storage write failure
+  }
 }

@@ -5,21 +5,15 @@ import {
   Paper,
   Button,
   TextField,
-  IconButton,
   Grid,
-  Chip,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
-  Divider,
 } from '@mui/material';
 import {
   Add as AddIcon,
   Launch as LaunchIcon,
-  Timeline as TimelineIcon,
-  PhotoLibrary as GalleryIcon,
-  Favorite as HeartIcon,
 } from '@mui/icons-material';
 import {
   LoveExperienceSummary,

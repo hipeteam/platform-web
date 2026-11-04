@@ -87,7 +87,6 @@ export function calculateMoonPhase(date: Date = new Date()): MoonInfo {
   let c = 0;
   let e = 0;
   let jd = 0;
-  let b = 0;
 
   if (month < 3) {
     c = year - 1;
@@ -97,7 +96,6 @@ export function calculateMoonPhase(date: Date = new Date()): MoonInfo {
     e = month;
   }
 
-  b = Math.floor(c / 400) - Math.floor(c / 100) + Math.floor(c / 4);
   jd = 365.25 * c + 30.6 * (e + 1) + day - 694039.09;
   const phaseDays = (jd / 29.53058867) - Math.floor(jd / 29.53058867);
   const age = phaseDays * 29.53;

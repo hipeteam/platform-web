@@ -7,7 +7,6 @@ import {
   Tabs,
   Tab,
   Chip,
-  Button,
 } from '@mui/material';
 import {
   Pets as MammalIcon,

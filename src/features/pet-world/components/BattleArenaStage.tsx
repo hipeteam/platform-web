@@ -4,7 +4,6 @@ import {
   Typography,
   Paper,
   Button,
-  Grid,
   LinearProgress,
   Chip,
   CircularProgress,
@@ -12,9 +11,6 @@ import {
 } from '@mui/material';
 import {
   SportsEsports as BattleIcon,
-  EmojiEvents as TrophyIcon,
-  Shield as ShieldIcon,
-  FlashOn as AttackIcon,
   CheckCircle as VictoryIcon,
   Cancel as DefeatIcon,
 } from '@mui/icons-material';

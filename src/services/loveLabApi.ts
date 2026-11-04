@@ -44,41 +44,106 @@ export interface PublicExperience {
   accepted_at?: string | null;
 }
 
+const LOVE_LAB_SESSION_KEY = 'devnexus_love_unlocked';
+
+function getSessionStorage(): Storage | null {
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    return window.sessionStorage;
+  }
+  if (typeof sessionStorage !== 'undefined') {
+    return sessionStorage;
+  }
+  return null;
+}
+
+export function getExpectedLoveLabPassword(): string {
+  const envPass = import.meta.env.VITE_LOVE_LAB_PASSWORD as string | undefined;
+  return (envPass && envPass.trim()) || '1997';
+}
+
 export async function checkLoveLabSession(): Promise<boolean> {
+  const storage = getSessionStorage();
+  if (storage && storage.getItem(LOVE_LAB_SESSION_KEY) === 'true') {
+    return true;
+  }
   try {
     const { data } = await api.get<{ authenticated: boolean }>('/love-lab/session');
-    return data.authenticated;
+    if (data.authenticated) {
+      storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
+      return true;
+    }
   } catch {
-    return false;
+    // BE is offline or not authenticated
   }
+  return false;
 }
 
 export async function unlockLoveLab(password: string): Promise<{ success: boolean; message: string }> {
+  const expected = getExpectedLoveLabPassword();
+  const trimmed = password.trim();
+  const storage = getSessionStorage();
+
+  // Validate on Frontend directly without requiring complex Backend verification
+  if (trimmed === expected) {
+    storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
+
+    // Silently attempt backend unlock in background if backend is running, ignore failures
+    api
+      .post<{ authenticated: boolean; message: string; token?: string }>('/love-lab/unlock', {
+        password: trimmed,
+      })
+      .then(({ data }) => {
+        if (data?.token) {
+          storage?.setItem('devnexus_love_token', data.token);
+        }
+      })
+      .catch(() => {
+        // Backend failure does not affect Frontend unlock
+      });
+
+    return { success: true, message: 'Love Lab unlocked successfully.' };
+  }
+
+  // Fallback: If user configured a custom password on backend that differs from FE ENV
   try {
     const { data } = await api.post<{ authenticated: boolean; message: string; token?: string }>('/love-lab/unlock', {
-      password,
+      password: trimmed,
     });
-    if (data.token) {
-      sessionStorage.setItem('devnexus_love_token', data.token);
+    if (data.authenticated) {
+      storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
+      if (data.token) {
+        storage?.setItem('devnexus_love_token', data.token);
+      }
+      return { success: true, message: data.message };
     }
-    return { success: true, message: data.message };
-  } catch (err: unknown) {
-    const errorResponse = err as { response?: { data?: { detail?: string } } };
-    const msg = errorResponse.response?.data?.detail || 'Incorrect password. Access denied.';
-    return { success: false, message: msg };
+  } catch {
+    // Both FE and BE rejected
   }
+
+  return { success: false, message: 'Incorrect password. Access denied.' };
 }
 
 export async function lockLoveLab(): Promise<void> {
-  sessionStorage.removeItem('devnexus_love_token');
-  await api.post('/love-lab/lock');
+  const storage = getSessionStorage();
+  storage?.removeItem(LOVE_LAB_SESSION_KEY);
+  storage?.removeItem('devnexus_love_token');
+  try {
+    await api.post('/love-lab/lock');
+  } catch {
+    // Ignore backend lock failure
+  }
 }
 
 export async function fetchLoveExperiences(): Promise<LoveExperienceSummary[]> {
-  const token = sessionStorage.getItem('devnexus_love_token');
+  const storage = getSessionStorage();
+  const token = storage?.getItem('devnexus_love_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const { data } = await api.get<LoveExperienceSummary[]>('/love-lab/experiences', { headers });
-  return data;
+  try {
+    const { data } = await api.get<LoveExperienceSummary[]>('/love-lab/experiences', { headers });
+    return data;
+  } catch {
+    return [];
+  }
 }
 
 export async function createLoveExperience(payload: {
@@ -88,7 +153,8 @@ export async function createLoveExperience(payload: {
   theme_config?: Record<string, unknown>;
   content_config?: Record<string, unknown>;
 }): Promise<LoveExperienceSummary> {
-  const token = sessionStorage.getItem('devnexus_love_token');
+  const storage = getSessionStorage();
+  const token = storage?.getItem('devnexus_love_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const { data } = await api.post<LoveExperienceSummary>('/love-lab/experiences', payload, { headers });
   return data;
@@ -98,7 +164,8 @@ export async function updateLoveExperience(
   experienceId: string,
   payload: Partial<LoveExperienceSummary> & { theme_config?: Record<string, unknown>; content_config?: Record<string, unknown> },
 ): Promise<LoveExperienceSummary> {
-  const token = sessionStorage.getItem('devnexus_love_token');
+  const storage = getSessionStorage();
+  const token = storage?.getItem('devnexus_love_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const { data } = await api.put<LoveExperienceSummary>(`/love-lab/experiences/${experienceId}`, payload, { headers });
   return data;

@@ -33,7 +33,8 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
   const isDark = theme.palette.mode === 'dark';
   const { t } = useLanguage();
 
-  const [password, setPassword] = useState('');
+  const envPassword = (import.meta.env.VITE_LOVE_LAB_PASSWORD as string | undefined) || '';
+  const [password, setPassword] = useState(envPassword);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,7 +122,12 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
 
         {error && (
           <Alert severity="error" sx={{ mb: 3, borderRadius: 2, textAlign: 'left', fontSize: '0.85rem' }}>
-            {error}
+            {error === 'Incorrect password. Access denied.'
+              ? t(
+                  'Mật khẩu không đúng. Vui lòng kiểm tra lại (mặc định: 1997 hoặc biến môi trường LOVE_LAB_ACCESS_PASSWORD / VITE_LOVE_LAB_PASSWORD).',
+                  'Incorrect password. Access denied (default: 1997 or LOVE_LAB_ACCESS_PASSWORD / VITE_LOVE_LAB_PASSWORD).'
+                )
+              : error}
           </Alert>
         )}
 
@@ -134,6 +140,14 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={loading}
+            helperText={
+              envPassword
+                ? t(
+                    'Mật mã được nạp sẵn từ biến môi trường VITE_LOVE_LAB_PASSWORD',
+                    'Password prefilled from VITE_LOVE_LAB_PASSWORD'
+                  )
+                : undefined
+            }
             InputProps={{
               startAdornment: <KeyIcon sx={{ color: '#f472b6', mr: 1, fontSize: 20 }} />,
             }}

@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress } from '@mui/material';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress, IconButton } from '@mui/material';
 import {
   CalendarToday as CalendarIcon,
   HourglassEmpty as HourglassIcon,
   Celebration as DoneWorkIcon,
   Coffee as CoffeeIcon,
+  Casino as DiceIcon,
+  AutoAwesome as SparkleIcon,
 } from '@mui/icons-material';
 import { Language } from '../types/daylight.types';
 
@@ -13,6 +15,207 @@ interface DaylightHeroProps {
   isDay?: boolean;
   isSkyDark?: boolean;
 }
+
+interface ViralMood {
+  vi: string;
+  en: string;
+  badgeVi: string;
+  badgeEn: string;
+  emoji: string;
+}
+
+const BEFORE_WORK_MOODS: ViralMood[] = [
+  {
+    vi: 'Cà phê sáng đang ngấm... Còn chút xíu nữa là lên dây cót chiến đấu! ☕',
+    en: 'Caffeine loading... Almost ready to conquer the day! ☕',
+    badgeVi: 'Nạp năng lượng',
+    badgeEn: 'Recharging',
+    emoji: '☕',
+  },
+  {
+    vi: 'Tâm hồn còn trên giường nhưng thân xác đã ngồi vào bàn. Cố lên tôi ơi! 🛌',
+    en: 'Body at the desk, soul still in bed. You got this! 🛌',
+    badgeVi: 'Khởi động',
+    badgeEn: 'Warming up',
+    emoji: '🛌',
+  },
+  {
+    vi: 'Ăn sáng no nê, hít một hơi thật sâu trước giờ G chạy deadline! 🥐',
+    en: 'Hearty breakfast done. Deep breath before sprint time! 🥐',
+    badgeVi: 'Sẵn sàng',
+    badgeEn: 'Ready',
+    emoji: '🥐',
+  },
+  {
+    vi: 'Chill một bài lofi, giữ tâm bất biến giữa dòng đời vạn biến! 🎧',
+    en: 'Vibing to lofi beats, keeping calm before the action! 🎧',
+    badgeVi: 'Chill sáng',
+    badgeEn: 'Morning Chill',
+    emoji: '🎧',
+  },
+  {
+    vi: 'Chưa tới 9h thì chưa gõ phím. Đạo lý công sở bất diệt! 🧘',
+    en: 'Before 9 AM: strictly observe peace and quiet! 🧘',
+    badgeVi: 'Bình tâm',
+    badgeEn: 'Zen Mode',
+    emoji: '🧘',
+  },
+];
+
+const WORKING_MORNING_MOODS: ViralMood[] = [
+  {
+    vi: '🔥 Năng lượng full cây! Bug hôm nay sẽ không sống sót qua tay ta!',
+    en: '🔥 100% mana! No bug will survive my keyboard today!',
+    badgeVi: 'Chiến thần code',
+    badgeEn: 'Code Warrior',
+    emoji: '🔥',
+  },
+  {
+    vi: '🚀 Bàn phím gõ tanh tách, task bay vèo vèo! Chạy deadline như một cơn gió!',
+    en: '🚀 Typing at lightspeed, crushing tickets one by one!',
+    badgeVi: 'Vào guồng',
+    badgeEn: 'In The Flow',
+    emoji: '🚀',
+  },
+  {
+    vi: '☕ Uống một ngụm cà phê, bug lớn hoá nhỏ, bug nhỏ hoá thành feature!',
+    en: '☕ One sip of coffee turns difficult bugs into features!',
+    badgeVi: 'Cà phê tỉnh táo',
+    badgeEn: 'Caffeinated',
+    emoji: '☕',
+  },
+  {
+    vi: '💻 Bình tĩnh tự tin, commit đúng nhánh, không merge nhầm master!',
+    en: '💻 Calm and confident: correct branch, zero accidental merges!',
+    badgeVi: 'Tập trung',
+    badgeEn: 'Focus',
+    emoji: '💻',
+  },
+];
+
+const WORKING_LUNCH_MOODS: ViralMood[] = [
+  {
+    vi: '🍱 Bụng réo chuông báo động! Tạm gác bug, nạp mana cơm trưa thôi!',
+    en: '🍱 Lunch bell ringing! Step away from the screen, refuel time!',
+    badgeVi: 'Nạp mana cơm trưa',
+    badgeEn: 'Lunch Break',
+    emoji: '🍱',
+  },
+  {
+    vi: '😴 15 phút chợp mắt bằng 3 ly cà phê! Ngủ một giấc lấy lại 100% phong độ!',
+    en: '😴 A 15-min power nap equals three espressos. Sweet recharge!',
+    badgeVi: 'Nghỉ ngơi lấy sức',
+    badgeEn: 'Power Nap',
+    emoji: '😴',
+  },
+  {
+    vi: '🍜 "Có thực mới vực được task" - Ăn trưa thật ngon miệng nhé đồng chí!',
+    en: '🍜 Good food fuels great work! Enjoy your meal!',
+    badgeVi: 'Ăn trưa ngon miệng',
+    badgeEn: 'Food Therapy',
+    emoji: '🍜',
+  },
+];
+
+const WORKING_AFTERNOON_MOODS: ViralMood[] = [
+  {
+    vi: '🧋 Triệu hồi ly trà sữa 70% đường 100% đá để hồi sinh năng lượng chiều!',
+    en: '🧋 Boba milk tea summoned! Instant afternoon revive!',
+    badgeVi: 'Cứu cánh trà sữa',
+    badgeEn: 'Boba Boost',
+    emoji: '🧋',
+  },
+  {
+    vi: '💪 Đã vượt qua nửa chặng đường! Cố lên đồng chí, vạch đích 18:00 đang vẫy gọi!',
+    en: '💪 Halfway mark conquered! Keep pushing, 18:00 is on the horizon!',
+    badgeVi: 'Vững tay chèo',
+    badgeEn: 'Halfway There',
+    emoji: '💪',
+  },
+  {
+    vi: '🎯 Tập trung cao độ - Giải quyết nốt task tồn để chiều về không vướng bận!',
+    en: '🎯 Deep focus zone - wrap up today so evening is completely worry-free!',
+    badgeVi: 'Tập trung cao độ',
+    badgeEn: 'Deep Focus',
+    emoji: '🎯',
+  },
+  {
+    vi: '⚡ Vượt qua cơn buồn ngủ đầu chiều là bạn đã thắng 50% trận chiến hôm nay!',
+    en: '⚡ Beat the 2 PM slump and you have already won half the day!',
+    badgeVi: 'Vượt ải buồn ngủ',
+    badgeEn: 'Stay Sharp',
+    emoji: '⚡',
+  },
+];
+
+const WORKING_RUSH_MOODS: ViralMood[] = [
+  {
+    vi: '🏃‍♂️💨 Balo đã kéo khoá, tab đã dọn sẵn! Đếm ngược từng giây về với tự do!',
+    en: '🏃‍♂️💨 Bag packed, tabs closed! Counting every second to freedom!',
+    badgeVi: 'Chế độ đếm ngược',
+    badgeEn: 'Final Countdown',
+    emoji: '🏃‍♂️',
+  },
+  {
+    vi: '🛵 Tiếng pô xe về nhà đang ngân vang trong tâm trí! 18:00 thẳng tiến!',
+    en: '🛵 Freedom is knocking on the door! Almost 18:00!',
+    badgeVi: 'Nước rút',
+    badgeEn: 'Home Run',
+    emoji: '🛵',
+  },
+  {
+    vi: '⚡ Luật ngầm công sở: Tuyệt đối không deploy hay nhận task mới 30 phút cuối ngày!',
+    en: '⚡ Office rule #1: Never deploy or take new tasks in the last 30 minutes!',
+    badgeVi: 'Giữ bình tĩnh',
+    badgeEn: 'Stay Cool',
+    emoji: '⚡',
+  },
+];
+
+const AFTER_WORK_MOODS: ViralMood[] = [
+  {
+    vi: '🛵💨 Chấm công cái ting, biến mất với tốc độ ánh sáng! Về nhà thôi anh em!',
+    en: '🛵💨 Clocked out at lightspeed! Time to head home and chill!',
+    badgeVi: 'Hạ cánh an toàn',
+    badgeEn: 'Safely Landed',
+    emoji: '🛵',
+  },
+  {
+    vi: '🛋️ Bật chế độ "Out of Office" tâm hồn. Tối nay không OT, quẩy thôi! 🎉',
+    en: '🛋️ Mental "Out of Office" activated. Zero OT, pure relaxation! 🎉',
+    badgeVi: 'Tối chill hết nấc',
+    badgeEn: 'Pure Chill',
+    emoji: '🛋️',
+  },
+  {
+    vi: '🎮 Đóng laptop, gấp deadline lại. Giờ là lúc làm "hoàng thượng" của chính mình!',
+    en: '🎮 Laptop closed, tickets shelved. Time to be the king of my night!',
+    badgeVi: 'Tự do muôn năm',
+    badgeEn: 'Freedom Time',
+    emoji: '🎮',
+  },
+  {
+    vi: '🍜 Task thì còn đó, nhưng bụng đói rồi! Về ăn cơm nóng ấm bụng nào! 🍲',
+    en: '🍜 Work is infinite, dinner is now! Warm meals and good vibes! 🍲',
+    badgeVi: 'Ấm bụng về nhà',
+    badgeEn: 'Dinner Call',
+    emoji: '🍜',
+  },
+  {
+    vi: '🍻 Git commit, git push, git out of office! Chúc bạn buổi tối cực chill! ✨',
+    en: '🍻 Git commit, git push, git outta here! Have a fantastic evening! ✨',
+    badgeVi: 'Hoàn thành ngày dài',
+    badgeEn: 'Mission Complete',
+    emoji: '🍻',
+  },
+  {
+    vi: '🌙 8 tiếng cống hiến trọn vẹn! Bạn đã làm rất tốt hôm nay, tự thưởng cho mình nhé!',
+    en: '🌙 8 solid hours delivered! You did great today, treat yourself!',
+    badgeVi: 'Tự thưởng bản thân',
+    badgeEn: 'Well Deserved',
+    emoji: '🌙',
+  },
+];
 
 export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDark }) => {
   const theme = useTheme();
@@ -26,41 +229,81 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
 
   const hours = currentTime.getHours();
   const minutes = currentTime.getMinutes();
+  const seconds = currentTime.getSeconds();
   const minutesPastMidnight = hours * 60 + minutes;
 
   // Determine whether current background atmosphere is dark (nighttime, stormy, or dark theme)
   const isNightByHour = hours < 6 || hours >= 18;
-  const isAtmosphereDark = isSkyDark ?? (isDark || (isDay !== undefined ? !isDay : isNightByHour));
+  const isAtmosphereDark = Boolean(isSkyDark || isDark || isNightByHour || isDay === false);
 
   // Workday Progress (9h00 = 540m, 18h00 = 1080m => Total = 540m / 8 tiếng làm việc chuẩn)
   const workStartMinutes = 9 * 60; // 540
   const workEndMinutes = 18 * 60; // 1080
-  const totalWorkMinutes = workEndMinutes - workStartMinutes; // 540 mins
+  const totalWorkSeconds = (workEndMinutes - workStartMinutes) * 60; // 32,400 seconds
 
   let workStatus: 'before' | 'working' | 'after';
   let workProgressPercent = 0;
-  let remainingWorkHours = 0;
-  let remainingWorkMins = 0;
-  let timeToStartHours = 0;
-  let timeToStartMins = 0;
 
+  // Exact countdown calculations in seconds
+  let countdownSeconds = 0;
   if (minutesPastMidnight < workStartMinutes) {
     workStatus = 'before';
     workProgressPercent = 0;
-    const diff = workStartMinutes - minutesPastMidnight;
-    timeToStartHours = Math.floor(diff / 60);
-    timeToStartMins = diff % 60;
+    const startSec = workStartMinutes * 60;
+    const currentSec = minutesPastMidnight * 60 + seconds;
+    countdownSeconds = Math.max(0, startSec - currentSec);
   } else if (minutesPastMidnight >= workEndMinutes) {
     workStatus = 'after';
     workProgressPercent = 100;
+    countdownSeconds = 0;
   } else {
     workStatus = 'working';
-    const elapsedWork = minutesPastMidnight - workStartMinutes;
-    workProgressPercent = Math.min(100, Math.max(0, Math.round((elapsedWork / totalWorkMinutes) * 100)));
-    const remaining = workEndMinutes - minutesPastMidnight;
-    remainingWorkHours = Math.floor(remaining / 60);
-    remainingWorkMins = remaining % 60;
+    const elapsedSec = (minutesPastMidnight - workStartMinutes) * 60 + seconds;
+    workProgressPercent = Math.min(100, Math.max(0, Math.round((elapsedSec / totalWorkSeconds) * 100)));
+    const endSec = workEndMinutes * 60;
+    const currentSec = minutesPastMidnight * 60 + seconds;
+    countdownSeconds = Math.max(0, endSec - currentSec);
   }
+
+  const remHours = Math.floor(countdownSeconds / 3600);
+  const remMinutes = Math.floor((countdownSeconds % 3600) / 60);
+  const remSeconds = countdownSeconds % 60;
+
+  // Active pool of viral moods based on hour
+  const currentMoodPool = useMemo(() => {
+    if (workStatus === 'before') {
+      return BEFORE_WORK_MOODS;
+    }
+    if (workStatus === 'after') {
+      return AFTER_WORK_MOODS;
+    }
+    // During work hours: sub-divided for comedic precision
+    if (hours < 11 || (hours === 11 && minutes < 30)) {
+      return WORKING_MORNING_MOODS;
+    }
+    if (hours < 13 || (hours === 13 && minutes < 30)) {
+      return WORKING_LUNCH_MOODS;
+    }
+    if (hours < 17) {
+      return WORKING_AFTERNOON_MOODS;
+    }
+    return WORKING_RUSH_MOODS;
+  }, [workStatus, hours, minutes]);
+
+  // Random viral mood index with shuffle button
+  const [moodIndex, setMoodIndex] = useState(() => Math.floor(Math.random() * currentMoodPool.length));
+
+  const handleShuffleMood = useCallback(() => {
+    setMoodIndex((prev) => {
+      let next = Math.floor(Math.random() * currentMoodPool.length);
+      if (currentMoodPool.length > 1 && next === prev) {
+        next = (prev + 1) % currentMoodPool.length;
+      }
+      return next;
+    });
+  }, [currentMoodPool.length]);
+
+  const activeMood = currentMoodPool[moodIndex % currentMoodPool.length] || currentMoodPool[0];
 
   // Dynamic greeting based on user's current time of day
   const getGreeting = () => {
@@ -98,18 +341,18 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
         p: { xs: 2.2, sm: 3, md: 3.5 },
         borderRadius: '24px',
         backgroundColor: isAtmosphereDark
-          ? 'rgba(15, 23, 42, 0.55)'
-          : 'rgba(255, 255, 255, 0.75)',
+          ? 'rgba(15, 23, 42, 0.65)'
+          : 'rgba(255, 255, 255, 0.85)',
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
         border: `1px solid ${
           isAtmosphereDark
-            ? 'rgba(255, 255, 255, 0.16)'
-            : 'rgba(255, 255, 255, 0.9)'
+            ? 'rgba(255, 255, 255, 0.18)'
+            : 'rgba(255, 255, 255, 0.95)'
         }`,
         boxShadow: isAtmosphereDark
-          ? '0 12px 32px -4px rgba(0, 0, 0, 0.55)'
-          : '0 10px 30px -5px rgba(148, 163, 184, 0.22)',
+          ? '0 12px 36px -4px rgba(0, 0, 0, 0.65)'
+          : '0 10px 30px -5px rgba(148, 163, 184, 0.25)',
         transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
     >
@@ -124,7 +367,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
             fontWeight: 600,
             fontSize: '0.8rem',
             backgroundColor: isAtmosphereDark
-              ? 'rgba(30, 41, 59, 0.85)'
+              ? 'rgba(30, 41, 59, 0.9)'
               : 'rgba(255, 255, 255, 0.95)',
             backdropFilter: 'blur(10px)',
             color: isAtmosphereDark ? '#ffffff' : theme.palette.text.primary,
@@ -133,13 +376,13 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
           }}
         />
 
-        {/* 8-Hour Workday Progress & Countdown (0% lúc 9h, 100% lúc 18h) */}
+        {/* 1. TRƯỚC 9:00: Chưa bắt đầu làm việc (0%) kèm bộ đếm Còn Xh Yp nữa vào ca */}
         {workStatus === 'before' && (
           <Tooltip
             title={
               lang === 'vi'
-                ? `Ca làm việc bắt đầu lúc 09:00. Còn ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}p nữa bắt đầu.`
-                : `Workday starts at 09:00. Starts in ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}m.`
+                ? `Ca làm việc bắt đầu lúc 09:00. Đang sạc năng lượng! Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s nữa vào ca.`
+                : `Workday starts at 09:00. Powering up! Starts in ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s.`
             }
             arrow
           >
@@ -147,8 +390,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
               icon={<CoffeeIcon sx={{ fontSize: '0.95rem !important', color: '#f59e0b !important' }} />}
               label={
                 lang === 'vi'
-                  ? `Chưa bắt đầu làm việc (0%) • Còn ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}p vào ca`
-                  : `Work: Not Started (0%) • Starts in ${timeToStartHours > 0 ? `${timeToStartHours}h ` : ''}${timeToStartMins}m`
+                  ? `Chưa bắt đầu làm việc (0%) • Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p nữa vào ca`
+                  : `Work: Not Started (0%) • Starts in ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m`
               }
               size="small"
               sx={{
@@ -163,12 +406,13 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
           </Tooltip>
         )}
 
+        {/* 2. TỪ 9:00 ĐẾN 18:00: Tiến độ làm việc: X% kèm đồng hồ cát ⏳ và đếm ngược thời gian tan làm */}
         {workStatus === 'working' && (
           <Tooltip
             title={
               lang === 'vi'
-                ? `Ca làm việc 09:00 - 18:00 (Tiến độ: ${workProgressPercent}%). Đếm ngược tới 18:00 tan làm!`
-                : `Working hours 09:00 - 18:00 (Progress: ${workProgressPercent}%). Countdown to 18:00 departure!`
+                ? `Ca làm việc 09:00 - 18:00 (Tiến độ: ${workProgressPercent}%). Đếm ngược: còn ${remHours} giờ ${remMinutes} phút ${remSeconds}s tới 18:00 tan làm!`
+                : `Working hours 09:00 - 18:00 (Progress: ${workProgressPercent}%). Countdown: ${remHours}h ${remMinutes}m ${remSeconds}s until 18:00 departure!`
             }
             arrow
           >
@@ -176,8 +420,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
               icon={<HourglassIcon sx={{ fontSize: '0.95rem !important', color: '#10b981 !important' }} />}
               label={
                 lang === 'vi'
-                  ? `Tiến độ làm việc: ${workProgressPercent}% • ⏳ Còn ${remainingWorkHours}h ${remainingWorkMins}p nữa tan làm (18:00)`
-                  : `Work Progress: ${workProgressPercent}% • ⏳ ${remainingWorkHours}h ${remainingWorkMins}m until off-work (18:00)`
+                  ? `Tiến độ làm việc: ${workProgressPercent}% • ⏳ Còn ${remHours > 0 ? `${remHours} giờ ` : ''}${remMinutes} phút ${remSeconds}s nữa tan làm (18:00)`
+                  : `Work Progress: ${workProgressPercent}% • ⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s until off-work (18:00)`
               }
               size="small"
               sx={{
@@ -192,12 +436,13 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
           </Tooltip>
         )}
 
+        {/* 3. SAU 18:00: Đã kết thúc giờ làm việc (100%) • Chúc bạn buổi tối vui vẻ! 🎉 */}
         {workStatus === 'after' && (
           <Tooltip
             title={
               lang === 'vi'
-                ? 'Đã qua 18:00! Giờ làm việc đã kết thúc 100%. Chúc bạn một buổi tối thư giãn tuyệt vời!'
-                : 'Past 18:00! Workday completed 100%. Have a wonderful relaxing evening!'
+                ? 'Đã qua 18:00! Giờ làm việc đã kết thúc 100%. Chúc bạn một buổi tối thư giãn tuyệt vời, không vướng bận deadline!'
+                : 'Past 18:00! Workday completed 100%. Have a wonderful relaxing evening free of deadlines!'
             }
             arrow
           >
@@ -224,7 +469,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
 
       {/* Visual Workday Progress Bar during active work hours */}
       {workStatus === 'working' && (
-        <Box sx={{ maxWidth: 440, mb: 2 }}>
+        <Box sx={{ maxWidth: 480, mb: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Typography
               variant="caption"
@@ -264,17 +509,98 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({ lang, isDay, isSkyDa
             variant="determinate"
             value={workProgressPercent}
             sx={{
-              height: 6,
-              borderRadius: 3,
+              height: 7,
+              borderRadius: 3.5,
               backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
               '& .MuiLinearProgress-bar': {
-                borderRadius: 3,
+                borderRadius: 3.5,
                 background: 'linear-gradient(90deg, #10b981 0%, #38bdf8 100%)',
               },
             }}
           />
         </Box>
       )}
+
+      {/* 4. VIRAL OFFICE MOOD / VIBE CÔNG SỞ GEN Z NGẪU NHIÊN VUI NHỘN */}
+      <Box
+        sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 1.2,
+          p: '6px 14px',
+          mb: 2.2,
+          borderRadius: '16px',
+          backgroundColor: isAtmosphereDark
+            ? 'rgba(30, 41, 59, 0.75)'
+            : 'rgba(241, 245, 249, 0.9)',
+          backdropFilter: 'blur(12px)',
+          border: `1px solid ${
+            isAtmosphereDark
+              ? 'rgba(255, 255, 255, 0.15)'
+              : 'rgba(203, 213, 225, 0.8)'
+          }`,
+          boxShadow: isAtmosphereDark
+            ? '0 4px 16px rgba(0, 0, 0, 0.3)'
+            : '0 2px 8px rgba(148, 163, 184, 0.15)',
+          maxWidth: '100%',
+          flexWrap: 'wrap',
+        }}
+      >
+        <Chip
+          icon={<SparkleIcon sx={{ fontSize: '0.85rem !important', color: '#ec4899 !important' }} />}
+          label={lang === 'vi' ? activeMood.badgeVi : activeMood.badgeEn}
+          size="small"
+          sx={{
+            height: '22px',
+            fontSize: '0.72rem',
+            fontWeight: 800,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            backgroundColor: isAtmosphereDark ? 'rgba(236, 72, 153, 0.2)' : 'rgba(236, 72, 153, 0.12)',
+            color: isAtmosphereDark ? '#f472b6' : '#db2777',
+            border: '1px solid rgba(236, 72, 153, 0.35)',
+          }}
+        />
+
+        <Typography
+          variant="body2"
+          sx={{
+            fontWeight: 600,
+            fontSize: { xs: '0.82rem', sm: '0.88rem' },
+            color: isAtmosphereDark ? '#f1f5f9' : '#1e293b',
+            letterSpacing: '-0.01em',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5,
+          }}
+        >
+          {lang === 'vi' ? activeMood.vi : activeMood.en}
+        </Typography>
+
+        <Tooltip
+          title={lang === 'vi' ? 'Đổi câu vui nhộn khác 🎲' : 'Shuffle fun quote 🎲'}
+          arrow
+        >
+          <IconButton
+            size="small"
+            onClick={handleShuffleMood}
+            sx={{
+              p: '3px',
+              ml: 'auto',
+              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+              transition: 'all 0.2s ease',
+              '&:hover': {
+                color: '#ec4899',
+                transform: 'rotate(45deg) scale(1.15)',
+                backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
+              },
+            }}
+            aria-label="shuffle mood"
+          >
+            <DiceIcon sx={{ fontSize: '1.05rem' }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
 
       {/* Greeting and Big Time Clock */}
       <Box

@@ -180,8 +180,8 @@ export function Layout({ children }: LayoutProps) {
           alignItems: 'center',
           px: { xs: 1.5, sm: 2.5, md: 3 },
           py: 0.9,
-          ml: { xs: 1.5, md: '112px' },
-          mr: { xs: 1.5, md: '16px' },
+          ml: { xs: 1, md: '112px' },
+          mr: { xs: 1, md: '16px' },
           mt: { xs: 1, md: 2 },
           mb: { xs: 1, md: 1.5 },
           transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -295,6 +295,7 @@ export function Layout({ children }: LayoutProps) {
                 variant="caption"
                 sx={{
                   fontWeight: 700,
+                  display: { xs: 'none', sm: 'block' },
                   fontSize: { xs: '0.72rem', sm: '0.8rem' },
                   maxWidth: { xs: 80, sm: 140 },
                   overflow: 'hidden',

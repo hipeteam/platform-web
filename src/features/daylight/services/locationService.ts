@@ -6,9 +6,16 @@ export interface UserLocation {
   isCustom?: boolean;
 }
 
+export const DEFAULT_LOCATION: UserLocation = {
+  city: 'TP. Hồ Chí Minh',
+  country: 'Việt Nam',
+  latitude: 10.8231,
+  longitude: 106.6297,
+};
+
 export const POPULAR_LOCATIONS: UserLocation[] = [
+  DEFAULT_LOCATION,
   { city: 'Hà Nội', country: 'Việt Nam', latitude: 21.0285, longitude: 105.8542 },
-  { city: 'TP. Hồ Chí Minh', country: 'Việt Nam', latitude: 10.8231, longitude: 106.6297 },
   { city: 'Đà Nẵng', country: 'Việt Nam', latitude: 16.0544, longitude: 108.2022 },
   { city: 'Hải Phòng', country: 'Việt Nam', latitude: 20.8449, longitude: 106.6881 },
   { city: 'Cần Thơ', country: 'Việt Nam', latitude: 10.0452, longitude: 105.7469 },
@@ -79,7 +86,7 @@ export function getStoredLocation(): UserLocation {
   } catch {
     // Return default fallback if localStorage is inaccessible
   }
-  return POPULAR_LOCATIONS[0];
+  return DEFAULT_LOCATION;
 }
 
 export function saveStoredLocation(loc: UserLocation) {

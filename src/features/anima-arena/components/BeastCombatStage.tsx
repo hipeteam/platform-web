@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import type { BeastElement } from '../types/beast.types';
-import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl } from '../services/beastCatalog';
+import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl, getBeastArtworkUrl } from '../services/beastCatalog';
 
 export interface BeastCombatStageProps {
   playerSpeciesId: number;
@@ -11,7 +11,9 @@ export interface BeastCombatStageProps {
   playerCurrentHp: number;
   playerMaxHp: number;
   playerEnergy: number;
+  playerBarrierHp?: number;
   playerIsShiny?: boolean;
+  playerStatusIcons?: string[];
 
   oppSpeciesId: number;
   oppName: string;
@@ -20,7 +22,9 @@ export interface BeastCombatStageProps {
   oppCurrentHp: number;
   oppMaxHp: number;
   oppEnergy: number;
+  oppBarrierHp?: number;
   oppIsShiny?: boolean;
+  oppStatusIcons?: string[];
 
   playerState: 'idle' | 'attacking' | 'hurt' | 'fainted';
   oppState: 'idle' | 'attacking' | 'hurt' | 'fainted';
@@ -50,6 +54,17 @@ const ELEMENT_COLOR_MAP: Record<BeastElement, string> = {
   light: '#fde047',
 };
 
+// Background Environment Gradients based on Opponent Element
+const ARENA_ENV_BACKGROUNDS: Record<BeastElement, string> = {
+  fire: 'radial-gradient(circle at 75% 25%, rgba(239, 68, 68, 0.35) 0%, #090e17 65%)',
+  water: 'radial-gradient(circle at 75% 25%, rgba(56, 189, 248, 0.35) 0%, #090e17 65%)',
+  nature: 'radial-gradient(circle at 75% 25%, rgba(34, 197, 94, 0.30) 0%, #090e17 65%)',
+  lightning: 'radial-gradient(circle at 75% 25%, rgba(234, 179, 8, 0.35) 0%, #090e17 65%)',
+  earth: 'radial-gradient(circle at 75% 25%, rgba(217, 119, 6, 0.35) 0%, #090e17 65%)',
+  dark: 'radial-gradient(circle at 75% 25%, rgba(168, 85, 247, 0.40) 0%, #090e17 65%)',
+  light: 'radial-gradient(circle at 75% 25%, rgba(253, 224, 71, 0.35) 0%, #090e17 65%)',
+};
+
 export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   playerSpeciesId,
   playerName,
@@ -58,7 +73,9 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   playerCurrentHp,
   playerMaxHp,
   playerEnergy,
+  playerBarrierHp = 0,
   playerIsShiny = false,
+  playerStatusIcons = [],
 
   oppSpeciesId,
   oppName,
@@ -67,7 +84,9 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   oppCurrentHp,
   oppMaxHp,
   oppEnergy,
+  oppBarrierHp = 0,
   oppIsShiny = false,
+  oppStatusIcons = [],
 
   playerState,
   oppState,
@@ -76,7 +95,7 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Canvas VFX Particle System
+  // HiDPI / Retina Anti-Aliased Canvas VFX Particle System
   useEffect(() => {
     if (!activeVfx) return;
 
@@ -85,13 +104,19 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    canvas.width = canvas.parentElement?.clientWidth || 700;
-    canvas.height = canvas.parentElement?.clientHeight || 400;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
 
-    const startX = activeVfx.from === 'player' ? canvas.width * 0.25 : canvas.width * 0.75;
-    const startY = activeVfx.from === 'player' ? canvas.height * 0.70 : canvas.height * 0.35;
-    const targetX = activeVfx.from === 'player' ? canvas.width * 0.75 : canvas.width * 0.25;
-    const targetY = activeVfx.from === 'player' ? canvas.height * 0.35 : canvas.height * 0.70;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const startX = activeVfx.from === 'player' ? rect.width * 0.25 : rect.width * 0.75;
+    const startY = activeVfx.from === 'player' ? rect.height * 0.70 : rect.height * 0.35;
+    const targetX = activeVfx.from === 'player' ? rect.width * 0.75 : rect.width * 0.25;
+    const targetY = activeVfx.from === 'player' ? rect.height * 0.35 : rect.height * 0.70;
 
     let progress = 0;
     const color = ELEMENT_COLOR_MAP[activeVfx.type] || '#38bdf8';
@@ -108,51 +133,51 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
 
     let animId = 0;
     const renderVfx = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, rect.width, rect.height);
 
-      progress += 0.04;
+      progress += 0.045;
       const curX = startX + (targetX - startX) * progress;
       const curY = startY + (targetY - startY) * progress;
 
-      // Projectile glow
+      // Projectile glow with smooth radial gradient
       if (progress < 1) {
         ctx.save();
+        const radGrad = ctx.createRadialGradient(curX, curY, 2, curX, curY, 20);
+        radGrad.addColorStop(0, '#ffffff');
+        radGrad.addColorStop(0.4, color);
+        radGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = radGrad;
         ctx.beginPath();
-        ctx.arc(curX, curY, 14, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 20;
+        ctx.arc(curX, curY, 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Spawn trail particles
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 3; i++) {
           particles.push({
             x: curX,
             y: curY,
             vx: (Math.random() - 0.5) * 4,
             vy: (Math.random() - 0.5) * 4,
             alpha: 1,
-            size: Math.random() * 6 + 3,
+            size: Math.random() * 5 + 2,
           });
         }
-      } else if (progress >= 1 && progress < 1.08) {
-        // Explosion at impact
-        for (let i = 0; i < 35; i++) {
+      } else if (progress >= 1 && progress < 1.09) {
+        // Impact burst
+        for (let i = 0; i < 40; i++) {
           const angle = Math.random() * Math.PI * 2;
-          const speed = Math.random() * 7 + 2;
+          const speed = Math.random() * 8 + 3;
           particles.push({
             x: targetX,
             y: targetY,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
             alpha: 1,
-            size: Math.random() * 8 + 4,
+            size: Math.random() * 7 + 3,
           });
         }
       }
 
-      // Render & update particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx;
@@ -170,15 +195,15 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.shadowColor = color;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 8;
         ctx.fill();
         ctx.restore();
       }
 
-      if (progress < 1.8) {
+      if (progress < 1.7) {
         animId = requestAnimationFrame(renderVfx);
       } else {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, rect.width, rect.height);
       }
     };
 
@@ -194,37 +219,37 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
       sx={{
         position: 'relative',
         width: '100%',
-        height: { xs: 340, md: 420 },
+        height: { xs: 350, md: 440 },
         borderRadius: 3,
         overflow: 'hidden',
-        background: 'linear-gradient(180deg, #090e17 0%, #111e33 60%, #1e293b 100%)',
-        border: '1px solid rgba(56, 189, 248, 0.25)',
-        boxShadow: '0 12px 36px rgba(0, 0, 0, 0.6), inset 0 0 40px rgba(15, 23, 42, 0.8)',
+        background: `${ARENA_ENV_BACKGROUNDS[oppElement]}, #090e17`,
+        border: `1px solid ${ELEMENT_COLOR_MAP[oppElement]}44`,
+        boxShadow: '0 12px 40px rgba(0, 0, 0, 0.7), inset 0 0 50px rgba(0, 0, 0, 0.8)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         userSelect: 'none',
       }}
     >
-      {/* 3D Battle Arena Platform Grid */}
+      {/* 3D Battle Arena Ground Platform */}
       <Box
         sx={{
           position: 'absolute',
           inset: 0,
-          opacity: 0.18,
+          opacity: 0.22,
           backgroundImage: `
-            radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.4) 0%, transparent 65%),
-            linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px)
+            radial-gradient(circle at 50% 50%, ${ELEMENT_COLOR_MAP[oppElement]}55 0%, transparent 65%),
+            linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px)
           `,
-          backgroundSize: '100% 100%, 36px 36px, 36px 36px',
+          backgroundSize: '100% 100%, 40px 40px, 40px 40px',
           perspective: 600,
-          transform: 'rotateX(40deg) translateY(40px)',
+          transform: 'rotateX(42deg) translateY(45px)',
           pointerEvents: 'none',
         }}
       />
 
-      {/* VFX Canvas Overlay */}
+      {/* HiDPI Canvas VFX Layer */}
       <canvas
         ref={canvasRef}
         style={{
@@ -238,95 +263,114 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         }}
       />
 
-      {/* TOP: Opponent Status Bar & Front 3D Sprite */}
-      <Box sx={{ position: 'relative', p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', zIndex: 5 }}>
+      {/* TOP: Opponent Status Bar & Sprite */}
+      <Box sx={{ position: 'relative', p: { xs: 1.5, sm: 2 }, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', zIndex: 5 }}>
         {/* Opponent Info Box */}
         <Box
           sx={{
-            background: 'rgba(15, 23, 42, 0.85)',
+            background: 'rgba(15, 23, 42, 0.88)',
             border: `1px solid ${ELEMENT_COLOR_MAP[oppElement]}88`,
             borderRadius: 2,
-            p: 1.2,
-            minWidth: { xs: 170, sm: 220 },
-            backdropFilter: 'blur(8px)',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+            p: 1.4,
+            minWidth: { xs: 175, sm: 230 },
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
           }}
         >
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-            <Typography variant="subtitle2" fontWeight={800} sx={{ color: '#f8fafc', fontSize: '0.88rem' }}>
+            <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc', fontSize: '0.88rem' }}>
               {oppName} {oppIsShiny && '✨'}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800 }}>
               Lv.{oppLevel}
             </Typography>
           </Box>
 
-          {/* HP Bar */}
-          <Box sx={{ width: '100%', height: 8, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 1, overflow: 'hidden', position: 'relative' }}>
+          {/* HP Bar & Shield Overlay */}
+          <Box sx={{ width: '100%', height: 9, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 1, overflow: 'hidden', position: 'relative' }}>
             <Box
               sx={{
                 width: `${oppHpPct}%`,
                 height: '100%',
                 bgcolor: oppHpPct > 50 ? '#22c55e' : oppHpPct > 25 ? '#eab308' : '#ef4444',
-                transition: 'width 0.4s ease-out',
-                boxShadow: '0 0 8px currentColor',
+                transition: 'width 0.35s ease-out',
+                boxShadow: '0 0 10px currentColor',
               }}
             />
+            {oppBarrierHp > 0 && (
+              <Box
+                sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: `${Math.min(100, (oppBarrierHp / oppMaxHp) * 100)}%`,
+                  height: '100%',
+                  bgcolor: 'rgba(56, 189, 248, 0.8)',
+                  boxShadow: '0 0 8px #38bdf8',
+                }}
+              />
+            )}
           </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.4 }}>
-            <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.72rem' }}>
-              HP
-            </Typography>
+
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.4 }}>
+            <Box sx={{ display: 'flex', gap: 0.4 }}>
+              {oppStatusIcons.map((ic, i) => (
+                <Typography key={i} variant="caption" sx={{ fontSize: '0.75rem' }}>
+                  {ic}
+                </Typography>
+              ))}
+            </Box>
             <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.72rem', fontWeight: 700 }}>
-              {oppCurrentHp} / {oppMaxHp}
+              {oppCurrentHp} {oppBarrierHp > 0 ? `(+${oppBarrierHp}🛡️)` : ''} / {oppMaxHp}
             </Typography>
           </Box>
         </Box>
 
-        {/* Opponent Sprite Stage */}
+        {/* Opponent Sprite Stage with Zero-Aliasing Aura Glow */}
         <Box
           sx={{
             position: 'absolute',
             right: { xs: '12%', sm: '18%' },
-            top: { xs: 50, sm: 60 },
+            top: { xs: 55, sm: 65 },
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             transition: 'transform 0.25s ease, filter 0.2s ease',
             transform:
               oppState === 'attacking'
-                ? 'translate(-40px, 35px) scale(1.15)'
+                ? 'translate(-45px, 35px) scale(1.15)'
                 : oppState === 'hurt'
-                ? 'translate(25px, -10px) scale(0.95)'
+                ? 'translate(30px, -10px) scale(0.95)'
                 : 'none',
-            filter: oppState === 'hurt' ? 'brightness(1.8) drop-shadow(0 0 16px #ef4444)' : 'none',
+            filter: oppState === 'hurt' ? 'brightness(1.8) drop-shadow(0 0 20px #ef4444)' : 'none',
           }}
         >
-          {/* Ground Shadow */}
+          {/* Soft Ground Shadow */}
           <Box
             sx={{
               position: 'absolute',
               bottom: -6,
-              width: 80,
+              width: 85,
               height: 24,
               borderRadius: '50%',
-              bgcolor: 'rgba(0,0,0,0.5)',
+              bgcolor: 'rgba(0,0,0,0.6)',
               filter: 'blur(6px)',
               zIndex: 1,
             }}
           />
 
-          {/* Front Animated 3D/2D Sprite */}
+          {/* Front Animated 3D/2D Sprite with Anti-Aliasing Smoothing */}
           <Box
             component="img"
             src={getBeastFrontSpriteUrl(oppSpeciesId, oppIsShiny)}
             alt={oppName}
             sx={{
-              width: { xs: 90, sm: 120 },
-              height: { xs: 90, sm: 120 },
+              width: { xs: 95, sm: 125 },
+              height: { xs: 95, sm: 125 },
               objectFit: 'contain',
               zIndex: 2,
-              filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+              filter: `drop-shadow(0 6px 14px rgba(0,0,0,0.6)) drop-shadow(0 0 10px ${ELEMENT_COLOR_MAP[oppElement]}55)`,
+              imageRendering: 'auto',
             }}
           />
 
@@ -336,10 +380,10 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
               key={floatingText.id}
               sx={{
                 position: 'absolute',
-                top: -24,
+                top: -26,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                animation: 'floatUp 0.8s ease-out forwards',
+                animation: 'floatUp 0.85s ease-out forwards',
                 zIndex: 20,
                 textAlign: 'center',
                 pointerEvents: 'none',
@@ -350,20 +394,20 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
                 fontWeight={900}
                 sx={{
                   color: floatingText.isCrit ? '#fde047' : '#f8fafc',
-                  textShadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 12px currentColor',
-                  fontSize: floatingText.isCrit ? '1.4rem' : '1.1rem',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.95), 0 0 14px currentColor',
+                  fontSize: floatingText.isCrit ? '1.45rem' : '1.15rem',
                   whiteSpace: 'nowrap',
                 }}
               >
                 {floatingText.text}
               </Typography>
               {floatingText.elementRating === 'super_effective' && (
-                <Typography variant="caption" fontWeight={800} sx={{ color: '#f97316', display: 'block', textShadow: '0 1px 4px #000' }}>
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#f97316', display: 'block', textShadow: '0 1px 4px #000' }}>
                   🔥 KHẮC HỆ (x1.4)
                 </Typography>
               )}
               {floatingText.elementRating === 'resisted' && (
-                <Typography variant="caption" fontWeight={800} sx={{ color: '#94a3b8', display: 'block', textShadow: '0 1px 4px #000' }}>
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#94a3b8', display: 'block', textShadow: '0 1px 4px #000' }}>
                   🛡️ BỊ KHÁNG (x0.75)
                 </Typography>
               )}
@@ -373,7 +417,7 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
       </Box>
 
       {/* BOTTOM: Player Back Sprite & Status Bar */}
-      <Box sx={{ position: 'relative', p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', zIndex: 5 }}>
+      <Box sx={{ position: 'relative', p: { xs: 1.5, sm: 2 }, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', zIndex: 5 }}>
         {/* Player Sprite Stage (Back View) */}
         <Box
           sx={{
@@ -386,51 +430,49 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
             transition: 'transform 0.25s ease, filter 0.2s ease',
             transform:
               playerState === 'attacking'
-                ? 'translate(45px, -35px) scale(1.15)'
+                ? 'translate(50px, -35px) scale(1.15)'
                 : playerState === 'hurt'
-                ? 'translate(-25px, 15px) scale(0.95)'
+                ? 'translate(-30px, 15px) scale(0.95)'
                 : 'none',
-            filter: playerState === 'hurt' ? 'brightness(1.8) drop-shadow(0 0 16px #ef4444)' : 'none',
+            filter: playerState === 'hurt' ? 'brightness(1.8) drop-shadow(0 0 20px #ef4444)' : 'none',
           }}
         >
-          {/* Ground Shadow */}
           <Box
             sx={{
               position: 'absolute',
               bottom: -8,
-              width: 90,
+              width: 95,
               height: 26,
               borderRadius: '50%',
-              bgcolor: 'rgba(0,0,0,0.55)',
+              bgcolor: 'rgba(0,0,0,0.65)',
               filter: 'blur(7px)',
               zIndex: 1,
             }}
           />
 
-          {/* Back Animated 3D/2D Sprite */}
           <Box
             component="img"
             src={getBeastBackSpriteUrl(playerSpeciesId, playerIsShiny)}
             alt={playerName}
             sx={{
-              width: { xs: 110, sm: 145 },
-              height: { xs: 110, sm: 145 },
+              width: { xs: 115, sm: 148 },
+              height: { xs: 115, sm: 148 },
               objectFit: 'contain',
               zIndex: 2,
-              filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.5))',
+              filter: `drop-shadow(0 8px 16px rgba(0,0,0,0.6)) drop-shadow(0 0 12px ${ELEMENT_COLOR_MAP[playerElement]}55)`,
+              imageRendering: 'auto',
             }}
           />
 
-          {/* Floating Damage on Player */}
           {floatingText && floatingText.target === 'player' && (
             <Box
               key={floatingText.id}
               sx={{
                 position: 'absolute',
-                top: -24,
+                top: -26,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                animation: 'floatUp 0.8s ease-out forwards',
+                animation: 'floatUp 0.85s ease-out forwards',
                 zIndex: 20,
                 textAlign: 'center',
                 pointerEvents: 'none',
@@ -441,8 +483,8 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
                 fontWeight={900}
                 sx={{
                   color: floatingText.isCrit ? '#ef4444' : '#f8fafc',
-                  textShadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 12px currentColor',
-                  fontSize: floatingText.isCrit ? '1.4rem' : '1.1rem',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.95), 0 0 14px currentColor',
+                  fontSize: floatingText.isCrit ? '1.45rem' : '1.15rem',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -452,23 +494,22 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
           )}
         </Box>
 
-        {/* Spacer to push player status to right */}
         <Box sx={{ width: 100 }} />
 
         {/* Player Status Bar */}
         <Box
           sx={{
-            background: 'rgba(15, 23, 42, 0.88)',
+            background: 'rgba(15, 23, 42, 0.90)',
             border: `1px solid ${ELEMENT_COLOR_MAP[playerElement]}aa`,
             borderRadius: 2,
             p: 1.4,
             minWidth: { xs: 180, sm: 240 },
-            backdropFilter: 'blur(8px)',
-            boxShadow: '0 4px 18px rgba(0,0,0,0.45)',
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
           }}
         >
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-            <Typography variant="subtitle2" fontWeight={800} sx={{ color: '#f8fafc', fontSize: '0.92rem' }}>
+            <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc', fontSize: '0.92rem' }}>
               {playerName} {playerIsShiny && '✨'}
             </Typography>
             <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 800 }}>
@@ -476,28 +517,46 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
             </Typography>
           </Box>
 
-          {/* HP Bar */}
+          {/* HP Bar with Barrier Overlay */}
           <Box sx={{ width: '100%', height: 9, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 1, overflow: 'hidden', position: 'relative' }}>
             <Box
               sx={{
                 width: `${playerHpPct}%`,
                 height: '100%',
                 bgcolor: playerHpPct > 50 ? '#22c55e' : playerHpPct > 25 ? '#eab308' : '#ef4444',
-                transition: 'width 0.4s ease-out',
+                transition: 'width 0.35s ease-out',
                 boxShadow: '0 0 10px currentColor',
               }}
             />
+            {playerBarrierHp > 0 && (
+              <Box
+                sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: `${Math.min(100, (playerBarrierHp / playerMaxHp) * 100)}%`,
+                  height: '100%',
+                  bgcolor: 'rgba(56, 189, 248, 0.8)',
+                  boxShadow: '0 0 8px #38bdf8',
+                }}
+              />
+            )}
           </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.4 }}>
-            <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.72rem' }}>
-              HP
-            </Typography>
+
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.4 }}>
+            <Box sx={{ display: 'flex', gap: 0.4 }}>
+              {playerStatusIcons.map((ic, i) => (
+                <Typography key={i} variant="caption" sx={{ fontSize: '0.75rem' }}>
+                  {ic}
+                </Typography>
+              ))}
+            </Box>
             <Typography variant="caption" sx={{ color: '#f1f5f9', fontSize: '0.72rem', fontWeight: 700 }}>
-              {playerCurrentHp} / {playerMaxHp}
+              {playerCurrentHp} {playerBarrierHp > 0 ? `(+${playerBarrierHp}🛡️)` : ''} / {playerMaxHp}
             </Typography>
           </Box>
 
-          {/* Energy Segments (0 to 3) */}
+          {/* Energy Segments */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mt: 0.8 }}>
             <Typography variant="caption" sx={{ color: '#38bdf8', fontSize: '0.68rem', fontWeight: 800 }}>
               NĂNG LƯỢNG:
@@ -510,7 +569,7 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
                   height: 6,
                   borderRadius: 0.5,
                   bgcolor: playerEnergy >= slot ? '#38bdf8' : 'rgba(255,255,255,0.12)',
-                  boxShadow: playerEnergy >= slot ? '0 0 6px #38bdf8' : 'none',
+                  boxShadow: playerEnergy >= slot ? '0 0 8px #38bdf8' : 'none',
                   transition: 'background-color 0.2s',
                 }}
               />
@@ -519,14 +578,13 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         </Box>
       </Box>
 
-      {/* Animation keyframes */}
       <style>
         {`
           @keyframes floatUp {
-            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.85); }
             20% { opacity: 1; transform: translate(-50%, -5px) scale(1.1); }
-            80% { opacity: 1; transform: translate(-50%, -20px) scale(1.0); }
-            100% { opacity: 0; transform: translate(-50%, -35px) scale(0.9); }
+            80% { opacity: 1; transform: translate(-50%, -22px) scale(1.0); }
+            100% { opacity: 0; transform: translate(-50%, -38px) scale(0.9); }
           }
         `}
       </style>

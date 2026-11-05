@@ -34,27 +34,24 @@ export interface CombatantState {
   maxHp: number;
   currentHp: number;
   energy: number;
-  barrierHp: number;
-  atkMultiplier: number;
-  defMultiplier: number;
+  barrierHp: number; // Shield absorbing damage
+  atkMultiplier: number; // e.g. 1.35 for +35% ATK
+  defMultiplier: number; // e.g. 0.65 for -35% DEF
   isStunned: boolean;
   burnTurnsLeft: number;
   freezeTurnsLeft: number;
+  defBreakTurnsLeft: number;
+  atkUpTurnsLeft: number;
 }
 
 export function createCombatantState(beast: PlayerBeast): CombatantState {
   const species = BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard;
-  // Calculate scaled stats with Level and Stars
-  // Level scaling: +4% per level above 1
-  // Star scaling: +12% per star above 1
-  // Bond scaling: up to +10% at 100 bond
   const levelMult = 1 + (beast.level - 1) * 0.04;
-  const starMult = 1 + (beast.stars - 1) * 0.12;
+  const starMult = 1 + (beast.stars - 1) * 0.15; // +15% per star
   const bondMult = 1 + (beast.bond / 100) * 0.10;
   const shinyMult = beast.isShiny ? 1.15 : 1.0;
 
   const totalMultiplier = levelMult * starMult * bondMult * shinyMult;
-
   const scaledMaxHp = Math.round(species.baseStats.hp * totalMultiplier);
 
   return {
@@ -62,13 +59,15 @@ export function createCombatantState(beast: PlayerBeast): CombatantState {
     species,
     maxHp: scaledMaxHp,
     currentHp: scaledMaxHp,
-    energy: 1, // Start with 1 energy
+    energy: 1,
     barrierHp: 0,
     atkMultiplier: 1.0,
     defMultiplier: 1.0,
     isStunned: false,
     burnTurnsLeft: 0,
     freezeTurnsLeft: 0,
+    defBreakTurnsLeft: 0,
+    atkUpTurnsLeft: 0,
   };
 }
 
@@ -77,15 +76,43 @@ export function calculateDamage(
   defender: CombatantState,
   skill: BeastSkill
 ): DamageCalculationResult {
+  // Check if this is a pure status / buff / barrier skill with power = 0
+  if (skill.power === 0) {
+    let barrierGranted = 0;
+    let log = `${attacker.beast.nickname} sử dụng [${skill.name}]!`;
+
+    if (skill.effectType === 'barrier') {
+      barrierGranted = Math.round(attacker.maxHp * 0.25);
+      log += ` Nhận Khiên Hộ Thể hấp thụ ${barrierGranted} sát thương! 🛡️`;
+    } else if (skill.effectType === 'atk_up') {
+      log += ` Tăng 35% Sức Mạnh Tấn Công! ⚔️`;
+    }
+
+    return {
+      rawDamage: 0,
+      finalDamage: 0,
+      isCrit: false,
+      isStatusOnly: true,
+      elementMultiplier: 1.0,
+      elementRating: 'neutral',
+      defMitigationPercent: 0,
+      barrierGranted,
+      statusApplied: skill.effectType
+        ? { type: skill.effectType, duration: skill.effectDuration || 2 }
+        : undefined,
+      log,
+    };
+  }
+
   const totalMult = (1 + (attacker.beast.level - 1) * 0.04) *
-    (1 + (attacker.beast.stars - 1) * 0.12) *
+    (1 + (attacker.beast.stars - 1) * 0.15) *
     (1 + (attacker.beast.bond / 100) * 0.10) *
     (attacker.beast.isShiny ? 1.15 : 1.0);
 
   const effectiveAtk = attacker.species.baseStats.atk * totalMult * attacker.atkMultiplier;
 
   const defMult = (1 + (defender.beast.level - 1) * 0.04) *
-    (1 + (defender.beast.stars - 1) * 0.12);
+    (1 + (defender.beast.stars - 1) * 0.15);
   const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier;
 
   // Elemental Advantage Check
@@ -101,8 +128,6 @@ export function calculateDamage(
 
   // Base Damage = ATK * (Power / 50)
   const baseDmg = effectiveAtk * (skill.power / 50.0);
-
-  // Random variance +/- 5%
   const variance = 0.95 + Math.random() * 0.10;
 
   const rawDmg = Math.round(baseDmg * elemMult * critMult);
@@ -117,6 +142,11 @@ export function calculateDamage(
     };
   }
 
+  let lifestealHealed = 0;
+  if (skill.effectType === 'lifesteal') {
+    lifestealHealed = Math.round(finalDamage * 0.40);
+  }
+
   // Generate Combat Log
   let log = `${attacker.beast.nickname} sử dụng [${skill.name}]! Gây ${finalDamage} sát thương.`;
   if (elemRating === 'super_effective') {
@@ -126,6 +156,9 @@ export function calculateDamage(
   }
   if (isCrit) {
     log += ' 💥 BẠO KÍCH!';
+  }
+  if (lifestealHealed > 0) {
+    log += ` Hút ${lifestealHealed} HP sinh lực! 💚`;
   }
   if (statusApplied) {
     const vnNames: Record<string, string> = {
@@ -137,16 +170,18 @@ export function calculateDamage(
       atk_up: 'Tăng Công ⚔️',
       lifesteal: 'Hút Máu 💚',
     };
-    log += ` Kích hoạt hiệu ứng: ${vnNames[statusApplied.type] || statusApplied.type}!`;
+    log += ` Kích hoạt trạng thái: ${vnNames[statusApplied.type] || statusApplied.type}!`;
   }
 
   return {
     rawDamage: rawDmg,
     finalDamage,
     isCrit,
+    isStatusOnly: false,
     elementMultiplier: elemMult,
     elementRating: elemRating,
     defMitigationPercent,
+    lifestealHealed,
     statusApplied,
     log,
   };

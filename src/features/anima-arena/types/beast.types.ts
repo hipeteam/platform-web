@@ -1,14 +1,16 @@
-// Beast Arena Types & Domain Model
+// Beast Arena Types & Domain Model v2
 
 export type BeastElement = 'fire' | 'water' | 'nature' | 'lightning' | 'earth' | 'dark' | 'light';
 
 export type BeastRarity = 'R' | 'SR' | 'SSR' | 'UR';
 
+export type BeastRole = 'attacker' | 'tank' | 'assassin' | 'support' | 'control';
+
 export interface BeastSkill {
   id: string;
   name: string;
   element: BeastElement;
-  power: number; // 0 to 140
+  power: number; // 0 to 180 (0 for pure buff/shield status)
   energyCost: number; // 0 (basic generator) to 3 (ultimate)
   category: 'physical' | 'special' | 'status';
   description: string;
@@ -17,16 +19,24 @@ export interface BeastSkill {
   effectDuration?: number; // turns
 }
 
+export interface PassiveTrait {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export interface BeastSpeciesDef {
   id: string;
-  pokedexId: number; // mapped to PokeAPI / Showdown animated sprite
+  pokedexId: number; // mapped to PokeAPI / Showdown
   name: string;
   title: string;
   element: BeastElement;
+  role: BeastRole;
   rarity: BeastRarity;
   stage: 1 | 2 | 3;
-  evolvesTo?: string; // next species id
+  evolvesTo?: string;
   evolveLevel?: number;
+  passiveTrait: PassiveTrait;
   baseStats: {
     hp: number;
     atk: number;
@@ -57,9 +67,12 @@ export interface DamageCalculationResult {
   rawDamage: number;
   finalDamage: number;
   isCrit: boolean;
+  isStatusOnly: boolean;
   elementMultiplier: number;
   elementRating: 'super_effective' | 'resisted' | 'neutral';
   defMitigationPercent: number;
+  barrierGranted?: number;
+  lifestealHealed?: number;
   statusApplied?: {
     type: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up' | 'lifesteal';
     duration: number;
@@ -77,5 +90,5 @@ export interface GachaPullResult {
 export interface CombatStatusEffect {
   type: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up';
   duration: number;
-  value?: number; // barrier amount or stat boost
+  value?: number;
 }

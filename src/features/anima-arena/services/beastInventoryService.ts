@@ -1,9 +1,11 @@
 import type { PlayerBeast, GachaPullResult, BeastRarity } from '../types/beast.types';
-import { BEAST_CATALOG, GACHA_BANNER } from './beastCatalog';
+import { BEAST_CATALOG, GACHA_BANNER, SHARD_SHOP_CATALOG } from './beastCatalog';
 
 const STORAGE_KEY_BEASTS = 'anima_beasts_inventory_v1';
 const STORAGE_KEY_RESOURCES = 'anima_beasts_resources_v1';
 const STORAGE_KEY_PITY = 'anima_beasts_pity_count_v1';
+const STORAGE_KEY_TEAM = 'anima_beasts_active_team_v1';
+const STORAGE_KEY_AFK_TIME = 'anima_beasts_last_afk_time_v1';
 
 export interface UserResources {
   gems: number;
@@ -13,17 +15,16 @@ export interface UserResources {
 }
 
 const DEFAULT_RESOURCES: UserResources = {
-  gems: 1500, // Free starting gift for testing Gacha
+  gems: 1500,
   gold: 10000,
-  shards: 50,
-  foodBait: 20,
+  shards: 80,
+  foodBait: 25,
 };
 
 let memoryBeasts: PlayerBeast[] | null = null;
 let memoryResources: UserResources | null = null;
-let memoryPity: number | null = null;
+let memoryTeamIds: string[] | null = null;
 
-// Create a starter beast
 export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string): PlayerBeast {
   const species = BEAST_CATALOG[speciesId] || BEAST_CATALOG.ember_lizard;
   return {
@@ -34,7 +35,7 @@ export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string
     xp: 0,
     stars: 1,
     isShiny: false,
-    bond: 20,
+    bond: 25,
     currentHp: species.baseStats.hp,
     energy: 1,
     equippedSkillIds: species.skills.map((s) => s.id),
@@ -61,10 +62,11 @@ export const beastInventoryService = {
     } catch {
       // ignore
     }
-    // Default starter
-    const starter = createStarterBeast('ember_lizard', 'Tiểu Hỏa Tích');
-    this.saveBeasts([starter]);
-    return [starter];
+    const starter1 = createStarterBeast('ember_lizard', 'Tiểu Hỏa Tích');
+    const starter2 = createStarterBeast('aqua_turtle', 'Tiểu Thủy Quy');
+    const starter3 = createStarterBeast('seed_sprout', 'Mầm Xanh');
+    this.saveBeasts([starter1, starter2, starter3]);
+    return [starter1, starter2, starter3];
   },
 
   saveBeasts(beasts: PlayerBeast[]): void {
@@ -80,9 +82,16 @@ export const beastInventoryService = {
 
   // Resources
   getResources(): UserResources {
+    if (memoryResources) return { ...memoryResources };
     try {
-      const data = localStorage.getItem(STORAGE_KEY_RESOURCES);
-      if (data) return JSON.parse(data);
+      if (typeof localStorage !== 'undefined') {
+        const data = localStorage.getItem(STORAGE_KEY_RESOURCES);
+        if (data) {
+          const parsed = JSON.parse(data);
+          memoryResources = parsed;
+          return parsed;
+        }
+      }
     } catch {
       // ignore
     }
@@ -91,8 +100,47 @@ export const beastInventoryService = {
   },
 
   saveResources(resources: UserResources): void {
+    memoryResources = { ...resources };
     try {
-      localStorage.setItem(STORAGE_KEY_RESOURCES, JSON.stringify(resources));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_RESOURCES, JSON.stringify(resources));
+      }
+    } catch {
+      // ignore
+    }
+  },
+
+  // Active 3v3 Team (Array of 3 instanceIds)
+  getActiveTeam(): PlayerBeast[] {
+    const beasts = this.getBeasts();
+    let teamIds: string[] = [];
+    if (memoryTeamIds && memoryTeamIds.length > 0) {
+      teamIds = memoryTeamIds;
+    } else {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const data = localStorage.getItem(STORAGE_KEY_TEAM);
+          if (data) teamIds = JSON.parse(data);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    let team = beasts.filter((b) => teamIds.includes(b.instanceId));
+    if (team.length === 0) {
+      team = beasts.slice(0, 3);
+      this.saveActiveTeam(team.map((b) => b.instanceId));
+    }
+    return team;
+  },
+
+  saveActiveTeam(instanceIds: string[]): void {
+    memoryTeamIds = [...instanceIds];
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(instanceIds));
+      }
     } catch {
       // ignore
     }
@@ -108,7 +156,40 @@ export const beastInventoryService = {
   },
 
   savePity(pity: number): void {
-    localStorage.setItem(STORAGE_KEY_PITY, pity.toString());
+    try {
+      localStorage.setItem(STORAGE_KEY_PITY, pity.toString());
+    } catch {
+      // ignore
+    }
+  },
+
+  // AFK Habitat Rewards (Collect Gold & Food while away)
+  collectAfkHabitatRewards(): { gold: number; food: number; hours: number } {
+    const now = Date.now();
+    let lastTime = now - 3600 * 1000 * 2; // default 2 hours ago
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_AFK_TIME);
+      if (stored) lastTime = parseInt(stored, 10);
+    } catch {
+      // ignore
+    }
+
+    const elapsedHours = Math.min(8, Math.max(0.1, (now - lastTime) / (3600 * 1000)));
+    const goldEarned = Math.round(elapsedHours * 450);
+    const foodEarned = Math.max(1, Math.round(elapsedHours * 2));
+
+    const res = this.getResources();
+    res.gold += goldEarned;
+    res.foodBait += foodEarned;
+    this.saveResources(res);
+
+    try {
+      localStorage.setItem(STORAGE_KEY_AFK_TIME, now.toString());
+    } catch {
+      // ignore
+    }
+
+    return { gold: goldEarned, food: foodEarned, hours: parseFloat(elapsedHours.toFixed(1)) };
   },
 
   // Level Up / Train
@@ -137,6 +218,36 @@ export const beastInventoryService = {
     };
   },
 
+  // Star-Up Breakthrough (1 to 5 Stars using Soul Shards)
+  starUpBeast(instanceId: string): { success: boolean; beast?: PlayerBeast; message: string } {
+    const beasts = this.getBeasts();
+    const idx = beasts.findIndex((b) => b.instanceId === instanceId);
+    if (idx === -1) return { success: false, message: 'Không tìm thấy thần thú' };
+
+    const currentBeast = beasts[idx];
+    if (currentBeast.stars >= 5) {
+      return { success: false, message: 'Thần thú đã đạt tối đa 5⭐ Hoàng Kim!' };
+    }
+
+    const costShards = currentBeast.stars * 20; // 20, 40, 60, 80 shards
+    const resources = this.getResources();
+    if (resources.shards < costShards) {
+      return { success: false, message: `Cần ${costShards} Mảnh Tinh Hồn để đột phá (Bạn có: ${resources.shards})` };
+    }
+
+    resources.shards -= costShards;
+    currentBeast.stars += 1;
+
+    this.saveBeasts(beasts);
+    this.saveResources(resources);
+
+    return {
+      success: true,
+      beast: currentBeast,
+      message: `🌟 Đột Phá Thành Công! Thần thú đạt ${currentBeast.stars}⭐ (+15% toàn chỉ số)!`,
+    };
+  },
+
   // Feed with bait
   feedBeast(instanceId: string): { success: boolean; beast?: PlayerBeast; message: string } {
     const beasts = this.getBeasts();
@@ -145,7 +256,7 @@ export const beastInventoryService = {
 
     const resources = this.getResources();
     if (resources.foodBait < 1) {
-      return { success: false, message: 'Đã hết Thức Ăn! Hãy chiến đấu để nhận thêm.' };
+      return { success: false, message: 'Đã hết Thức Ăn! Hãy thu hoạch chuồng hoặc chiến đấu.' };
     }
 
     resources.foodBait -= 1;
@@ -194,6 +305,30 @@ export const beastInventoryService = {
     };
   },
 
+  // Buy from Shard Shop
+  buyFromShardShop(speciesId: string): { success: boolean; message: string } {
+    const item = SHARD_SHOP_CATALOG.find((i) => i.speciesId === speciesId);
+    if (!item) return { success: false, message: 'Vật phẩm không tồn tại' };
+
+    const resources = this.getResources();
+    if (resources.shards < item.shardsCost) {
+      return { success: false, message: `Cần ${item.shardsCost} Mảnh Tinh Hồn (Bạn có: ${resources.shards})` };
+    }
+
+    resources.shards -= item.shardsCost;
+    const beasts = this.getBeasts();
+    const newBeast = createStarterBeast(speciesId);
+    beasts.push(newBeast);
+
+    this.saveBeasts(beasts);
+    this.saveResources(resources);
+
+    return {
+      success: true,
+      message: `🎉 Mở khóa thành công Thần Thú [${item.label}]!`,
+    };
+  },
+
   // Gacha Pull Logic
   pullGacha(pullCount: 1 | 10): { success: boolean; pulls: GachaPullResult[]; message: string } {
     const cost = pullCount === 1 ? GACHA_BANNER.COST_1X : GACHA_BANNER.COST_10X;
@@ -237,21 +372,15 @@ export const beastInventoryService = {
         }
       }
 
-      // Filter pool by rarity
       let pool = speciesList.filter((s) => s.rarity === targetRarity);
       if (pool.length === 0) pool = speciesList;
 
       const chosenSpecies = pool[Math.floor(Math.random() * pool.length)];
-
-      // 5% chance to roll Shiny variant (or 100% if UR)
       const isShiny = targetRarity === 'UR' || Math.random() < 0.08;
-
-      // Check if duplicate
       const hasDuplicate = existingBeasts.some((b) => b.speciesId === chosenSpecies.id);
 
       if (hasDuplicate) {
-        // Give shards for star upgrade
-        const shardsAmt = targetRarity === 'UR' ? 50 : targetRarity === 'SSR' ? 30 : targetRarity === 'SR' ? 15 : 5;
+        const shardsAmt = targetRarity === 'UR' ? 60 : targetRarity === 'SSR' ? 35 : targetRarity === 'SR' ? 18 : 6;
         resources.shards += shardsAmt;
 
         const dummyBeast = createStarterBeast(chosenSpecies.id);

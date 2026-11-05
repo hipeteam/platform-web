@@ -3,7 +3,7 @@ import { calculateDamage, createCombatantState, getElementMultiplier } from './s
 import { createStarterBeast, beastInventoryService } from './services/beastInventoryService';
 import { BEAST_CATALOG } from './services/beastCatalog';
 
-describe('Beast Arena Combat & Damage Engine', () => {
+describe('Beast Arena Combat & Damage Engine v2', () => {
   it('correctly calculates elemental advantage (Fire vs Nature = 1.4x, Fire vs Water = 0.75x)', () => {
     const fireVsNature = getElementMultiplier('fire', 'nature');
     expect(fireVsNature.multiplier).toBe(1.4);
@@ -18,34 +18,52 @@ describe('Beast Arena Combat & Damage Engine', () => {
     expect(fireVsFire.rating).toBe('neutral');
   });
 
-  it('correctly computes RPG defense mitigation and damage output', () => {
-    const attackerBeast = createStarterBeast('ember_lizard', 'Charmander');
-    const defenderBeast = createStarterBeast('seed_sprout', 'Bulbasaur');
+  it('correctly distinguishes offensive attacks from pure status/barrier skills', () => {
+    const attackerBeast = createStarterBeast('aqua_turtle', 'Squirtle');
+    const defenderBeast = createStarterBeast('ember_lizard', 'Charmander');
 
     const attackerState = createCombatantState(attackerBeast);
     const defenderState = createCombatantState(defenderBeast);
 
-    const skill = BEAST_CATALOG.ember_lizard.skills[1]; // Hơi Thở Tro Tàn (power 70, fire)
+    // Pure status skill: Kim Giáp Hộ Mệnh (power: 0, barrier)
+    const barrierSkill = BEAST_CATALOG.aqua_turtle.skills[1];
+    const statusResult = calculateDamage(attackerState, defenderState, barrierSkill);
 
-    const result = calculateDamage(attackerState, defenderState, skill);
+    expect(statusResult.isStatusOnly).toBe(true);
+    expect(statusResult.finalDamage).toBe(0);
+    expect(statusResult.barrierGranted).toBeGreaterThan(0);
+    expect(statusResult.log).toContain('Nhận Khiên Hộ Thể');
 
-    expect(result.finalDamage).toBeGreaterThan(0);
-    expect(result.elementMultiplier).toBe(1.4);
-    expect(result.elementRating).toBe('super_effective');
-    expect(result.defMitigationPercent).toBeGreaterThan(0);
-    expect(result.log).toContain('Charmander sử dụng [Hơi Thở Tro Tàn]');
-    expect(result.log).toContain('KHẮC HỆ (x1.4)');
+    // Offensive skill: Súng Nước Áp Lực (power: 40)
+    const attackSkill = BEAST_CATALOG.aqua_turtle.skills[0];
+    const attackResult = calculateDamage(attackerState, defenderState, attackSkill);
+
+    expect(attackResult.isStatusOnly).toBe(false);
+    expect(attackResult.finalDamage).toBeGreaterThan(0);
+    expect(attackResult.elementMultiplier).toBe(1.4);
+    expect(attackResult.elementRating).toBe('super_effective');
   });
 
-  it('handles training, feeding, and evolution flow in inventory service', () => {
-    const beast = createStarterBeast('ember_lizard', 'Tiểu Hỏa Tích');
-    beast.level = 16; // Ready to evolve
+  it('handles star-up breakthrough, AFK rewards, and 3v3 team management', () => {
+    const beasts = beastInventoryService.getBeasts();
+    const primary = beasts[0];
 
-    beastInventoryService.saveBeasts([beast]);
+    // Give shards for star up
+    const res = beastInventoryService.getResources();
+    res.shards = 100;
+    beastInventoryService.saveResources(res);
 
-    const evolveRes = beastInventoryService.evolveBeast(beast.instanceId);
-    expect(evolveRes.success).toBe(true);
-    expect(evolveRes.beast?.speciesId).toBe('flame_raptor');
-    expect(evolveRes.beast?.nickname).toBe('Hỏa Khủng Long');
+    const starRes = beastInventoryService.starUpBeast(primary.instanceId);
+    expect(starRes.success).toBe(true);
+    expect(starRes.beast?.stars).toBe(2);
+
+    // AFK harvest
+    const afkRes = beastInventoryService.collectAfkHabitatRewards();
+    expect(afkRes.gold).toBeGreaterThan(0);
+
+    // Team management
+    const team = beastInventoryService.getActiveTeam();
+    expect(team.length).toBeGreaterThanOrEqual(1);
+    expect(team.length).toBeLessThanOrEqual(3);
   });
 });

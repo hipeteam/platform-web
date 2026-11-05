@@ -5,17 +5,19 @@ import {
   Button,
   Grid,
   Chip,
-  Paper,
   Tabs,
   Tab,
+  Dialog,
+  DialogContent,
 } from '@mui/material';
 import {
   SportsKabaddi as FightIcon,
   AutoAwesome as SparkleIcon,
-  Shield as ShieldIcon,
   Refresh as ResetIcon,
   SmartToy as BotIcon,
   Group as PvpIcon,
+  SwapHoriz as SwitchPetIcon,
+  Bolt as SpdIcon,
 } from '@mui/icons-material';
 import type { PlayerBeast, BeastSkill, BeastElement } from '../types/beast.types';
 import { BEAST_CATALOG } from '../services/beastCatalog';
@@ -29,22 +31,60 @@ import { beastInventoryService, type UserResources } from '../services/beastInve
 
 export interface BeastArenaGameProps {
   playerBeast: PlayerBeast;
+  team: PlayerBeast[];
+  onSwitchActiveBeast: (beast: PlayerBeast) => void;
   resources: UserResources;
   onResourcesUpdated: () => void;
   onOpenGacha: () => void;
 }
 
-// Bot Presets for PvE Trial Tower
-const BOT_PRESETS = [
-  { level: 5, speciesId: 'ember_lizard', name: 'Tiểu Hỏa Vệ Sĩ', stageTitle: 'Tầng 1: Đầm Lầy Tro' },
-  { level: 15, speciesId: 'flame_raptor', name: 'Hỏa Khủng Long Điên Cuồng', stageTitle: 'Tầng 5: Khe Nứt Nham Thạch' },
-  { level: 25, speciesId: 'leviathan_cannon', name: 'Pháo Đài Biển Sâu', stageTitle: 'Tầng 10: Vực Sâu Thủy Quái' },
-  { level: 35, speciesId: 'thunder_monarch', name: 'Lôi Đình Cuồng Thú', stageTitle: 'Tầng 20: Đỉnh Bão Tố' },
-  { level: 50, speciesId: 'void_emperor', name: 'Hư Không Siêu Thần (BOSS)', stageTitle: 'Tầng 50: Hư Không Tận Cùng' },
+// Bot Presets with full 3-beast teams for higher floors
+const TRIAL_STAGES = [
+  {
+    floor: 1,
+    title: 'Tầng 1: Đầm Lầy Tro',
+    team: [{ level: 5, speciesId: 'ember_lizard', name: 'Tiểu Hỏa Vệ Binh' }],
+  },
+  {
+    floor: 5,
+    title: 'Tầng 5: Khe Nứt Nham Thạch',
+    team: [
+      { level: 15, speciesId: 'flame_raptor', name: 'Hỏa Khủng Long' },
+      { level: 12, speciesId: 'aqua_turtle', name: 'Thủy Giáp Quy' },
+    ],
+  },
+  {
+    floor: 15,
+    title: 'Tầng 15: Vực Biển Sâu',
+    team: [
+      { level: 28, speciesId: 'leviathan_cannon', name: 'Thần Pháo Biển Sâu' },
+      { level: 25, speciesId: 'spark_rodent', name: 'Lôi Điện Thử' },
+    ],
+  },
+  {
+    floor: 30,
+    title: 'Tầng 30: Đỉnh Bão Tố',
+    team: [
+      { level: 42, speciesId: 'thunder_monarch', name: 'Thiên Phạt Lôi Thú' },
+      { level: 40, speciesId: 'gaia_titan', name: 'Vạn Cổ Thụ Thần' },
+      { level: 38, speciesId: 'inferno_dragon', name: 'Hắc Hỏa Long' },
+    ],
+  },
+  {
+    floor: 50,
+    title: 'Tầng 50: Hư Không Tận Cùng (BOSS THẦN THOẠI)',
+    team: [
+      { level: 60, speciesId: 'void_emperor', name: 'Hư Không Siêu Thần (UR)' },
+      { level: 55, speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần' },
+      { level: 55, speciesId: 'inferno_dragon', name: 'Hắc Hỏa Thần Long' },
+    ],
+  },
 ];
 
 export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   playerBeast,
+  team,
+  onSwitchActiveBeast,
   resources,
   onResourcesUpdated,
   onOpenGacha,
@@ -52,22 +92,25 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const [mode, setMode] = useState<'pve' | 'pvp'>('pve');
   const [stageIndex, setStageIndex] = useState(0);
 
+  // 3v3 Switch Pet Dialog
+  const [openSwitchModal, setOpenSwitchModal] = useState(false);
+
   // Combat States
   const [playerState, setPlayerState] = useState<CombatantState>(() => createCombatantState(playerBeast));
   const [oppState, setOppState] = useState<CombatantState>(() => {
-    const preset = BOT_PRESETS[0];
+    const oppPreset = TRIAL_STAGES[0].team[0];
     const dummyOpp: PlayerBeast = {
       instanceId: 'bot_0',
-      speciesId: preset.speciesId,
-      nickname: preset.name,
-      level: preset.level,
+      speciesId: oppPreset.speciesId,
+      nickname: oppPreset.name,
+      level: oppPreset.level,
       xp: 0,
-      stars: 2,
+      stars: 1,
       isShiny: false,
-      bond: 50,
+      bond: 40,
       currentHp: 400,
       energy: 1,
-      equippedSkillIds: BEAST_CATALOG[preset.speciesId]?.skills.map((s) => s.id) || [],
+      equippedSkillIds: BEAST_CATALOG[oppPreset.speciesId]?.skills.map((s) => s.id) || [],
     };
     return createCombatantState(dummyOpp);
   });
@@ -76,7 +119,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const [isTurnLocked, setIsTurnLocked] = useState(false);
   const [battleOutcome, setBattleOutcome] = useState<'ongoing' | 'victory' | 'defeat'>('ongoing');
 
-  // Animation triggers
+  // Animation Triggers
   const [playerAnim, setPlayerAnim] = useState<'idle' | 'attacking' | 'hurt' | 'fainted'>('idle');
   const [oppAnim, setOppAnim] = useState<'idle' | 'attacking' | 'hurt' | 'fainted'>('idle');
   const [floatingText, setFloatingText] = useState<{
@@ -88,35 +131,90 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   } | null>(null);
   const [activeVfx, setActiveVfx] = useState<{ type: BeastElement; from: 'player' | 'opp'; id: number } | null>(null);
 
-  // Reset match when active beast or stage changes
+  // Initialize Match
   const initMatch = (newStageIdx = stageIndex) => {
-    const preset = BOT_PRESETS[Math.min(newStageIdx, BOT_PRESETS.length - 1)];
+    const stage = TRIAL_STAGES[Math.min(newStageIdx, TRIAL_STAGES.length - 1)];
+    const oppPreset = stage.team[0];
+
     const dummyOpp: PlayerBeast = {
       instanceId: `bot_${newStageIdx}`,
-      speciesId: preset.speciesId,
-      nickname: mode === 'pvp' ? `Chiến Thần Elo: ${1200 + newStageIdx * 80}` : preset.name,
-      level: mode === 'pvp' ? Math.max(1, playerBeast.level + (newStageIdx % 3) - 1) : preset.level,
+      speciesId: oppPreset.speciesId,
+      nickname: mode === 'pvp' ? `Chiến Thần Elo: ${1200 + newStageIdx * 110}` : oppPreset.name,
+      level: mode === 'pvp' ? Math.max(1, playerBeast.level + (newStageIdx % 3) - 1) : oppPreset.level,
       xp: 0,
-      stars: mode === 'pvp' ? 3 : 2,
-      isShiny: newStageIdx >= 4,
+      stars: mode === 'pvp' ? 3 : Math.min(5, Math.floor(newStageIdx / 1) + 1),
+      isShiny: newStageIdx >= 3,
       bond: 60,
       currentHp: 500,
       energy: 1,
-      equippedSkillIds: BEAST_CATALOG[preset.speciesId]?.skills.map((s) => s.id) || [],
+      equippedSkillIds: BEAST_CATALOG[oppPreset.speciesId]?.skills.map((s) => s.id) || [],
     };
 
-    setPlayerState(createCombatantState(playerBeast));
-    setOppState(createCombatantState(dummyOpp));
+    const newPState = createCombatantState(playerBeast);
+    const newOState = createCombatantState(dummyOpp);
+
+    setPlayerState(newPState);
+    setOppState(newOState);
     setBattleOutcome('ongoing');
     setIsTurnLocked(false);
-    setCombatLogs([`⚔️ BẮT ĐẦU TRẬN ĐẤU: ${playerBeast.nickname} vs ${dummyOpp.nickname}!`]);
+
+    // Speed (SPD) Check for Turn Priority!
+    const playerFirst = newPState.species.baseStats.spd >= newOState.species.baseStats.spd;
+    const spdText = playerFirst
+      ? `${playerBeast.nickname} có Tốc độ (${newPState.species.baseStats.spd} SPD) nhanh hơn ➔ Đánh trước!`
+      : `${dummyOpp.nickname} có Tốc độ (${newOState.species.baseStats.spd} SPD) vượt trội ➔ Cướp quyền đánh trước!`;
+
+    setCombatLogs([
+      `⚔️ BẮT ĐẦU TRẬN ĐẤU: ${playerBeast.nickname} vs ${dummyOpp.nickname}!`,
+      `⚡ ${spdText}`,
+    ]);
+
+    // If opponent has higher SPD, bot strikes first after 600ms
+    if (!playerFirst) {
+      setIsTurnLocked(true);
+      setTimeout(() => {
+        executeBotTurnWithStates(newOState, newPState);
+      }, 700);
+    }
   };
 
   useEffect(() => {
     initMatch(stageIndex);
-  }, [playerBeast.instanceId, playerBeast.level, stageIndex, mode]);
+  }, [playerBeast.instanceId, stageIndex, mode]);
 
-  // Execute Player Turn
+  // Turn Upkeep: Decrement status durations, apply DoT (Burn)
+  const applyTurnUpkeep = (state: CombatantState, setState: React.Dispatch<React.SetStateAction<CombatantState>>, isPlayer: boolean): boolean => {
+    let nextHp = state.currentHp;
+    let isFrozenOrStunned = false;
+
+    // Burn Damage (8% maxHp)
+    if (state.burnTurnsLeft > 0) {
+      const burnDmg = Math.round(state.maxHp * 0.08);
+      nextHp = Math.max(0, nextHp - burnDmg);
+      setCombatLogs((prev) => [`🔥 ${state.beast.nickname} chịu ${burnDmg} sát thương Thiêu Đốt!`, ...prev]);
+    }
+
+    if (state.freezeTurnsLeft > 0 || state.isStunned) {
+      isFrozenOrStunned = true;
+      setCombatLogs((prev) => [`❄️ ${state.beast.nickname} bị khống chế mất lượt hành động!`, ...prev]);
+    }
+
+    setState((prev) => ({
+      ...prev,
+      currentHp: nextHp,
+      burnTurnsLeft: Math.max(0, prev.burnTurnsLeft - 1),
+      freezeTurnsLeft: Math.max(0, prev.freezeTurnsLeft - 1),
+      isStunned: false, // Stun lasts 1 action
+      defBreakTurnsLeft: Math.max(0, prev.defBreakTurnsLeft - 1),
+      defMultiplier: prev.defBreakTurnsLeft - 1 <= 0 ? 1.0 : prev.defMultiplier,
+      atkUpTurnsLeft: Math.max(0, prev.atkUpTurnsLeft - 1),
+      atkMultiplier: prev.atkUpTurnsLeft - 1 <= 0 ? 1.0 : prev.atkMultiplier,
+    }));
+
+    return isFrozenOrStunned;
+  };
+
+  // Player Turn Execution
   const handlePlayerAttack = (skill: BeastSkill) => {
     if (isTurnLocked || battleOutcome !== 'ongoing') return;
     if (playerState.energy < skill.energyCost) {
@@ -126,19 +224,47 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 
     setIsTurnLocked(true);
 
-    // 1. Consume Energy & Trigger Player Attack
-    setPlayerState((prev) => ({
-      ...prev,
-      energy: skill.energyCost === 0 ? Math.min(3, prev.energy + 1) : prev.energy - skill.energyCost,
-    }));
-    setPlayerAnim('attacking');
-    setActiveVfx({ type: skill.element, from: 'player', id: Date.now() });
+    // Turn Upkeep on Player
+    const playerLostTurn = applyTurnUpkeep(playerState, setPlayerState, true);
+    if (playerLostTurn) {
+      setTimeout(() => {
+        executeBotTurnWithStates(oppState, playerState);
+      }, 700);
+      return;
+    }
 
-    // 2. Calculate Damage
+    // Energy management
+    const nextEnergy = skill.energyCost === 0 ? Math.min(3, playerState.energy + 1) : playerState.energy - skill.energyCost;
+    setPlayerState((prev) => ({ ...prev, energy: nextEnergy }));
+    setPlayerAnim('attacking');
+
+    if (skill.power > 0) {
+      setActiveVfx({ type: skill.element, from: 'player', id: Date.now() });
+    }
+
     const result = calculateDamage(playerState, oppState, skill);
 
     setTimeout(() => {
       setPlayerAnim('idle');
+
+      // Pure Status / Buff Skill
+      if (result.isStatusOnly) {
+        if (result.barrierGranted) {
+          setPlayerState((prev) => ({ ...prev, barrierHp: prev.barrierHp + (result.barrierGranted || 0) }));
+        }
+        if (result.statusApplied?.type === 'atk_up') {
+          setPlayerState((prev) => ({ ...prev, atkMultiplier: 1.35, atkUpTurnsLeft: 3 }));
+        }
+        setCombatLogs((prev) => [result.log, ...prev]);
+
+        // Proceed to bot turn after 600ms
+        setTimeout(() => {
+          executeBotTurnWithStates(oppState, playerState);
+        }, 650);
+        return;
+      }
+
+      // Offensive Attack
       setOppAnim('hurt');
       setFloatingText({
         target: 'opp',
@@ -148,23 +274,71 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         id: Date.now(),
       });
 
-      const nextOppHp = Math.max(0, oppState.currentHp - result.finalDamage);
-      setOppState((prev) => ({ ...prev, currentHp: nextOppHp }));
+      // Shield Absorption logic
+      let remainingDmg = result.finalDamage;
+      let newOppBarrier = oppState.barrierHp;
+      if (newOppBarrier > 0) {
+        if (newOppBarrier >= remainingDmg) {
+          newOppBarrier -= remainingDmg;
+          remainingDmg = 0;
+        } else {
+          remainingDmg -= newOppBarrier;
+          newOppBarrier = 0;
+        }
+      }
+
+      const nextOppHp = Math.max(0, oppState.currentHp - remainingDmg);
+
+      // Apply Debuff / Status on Opponent if triggered
+      let burnLeft = oppState.burnTurnsLeft;
+      let freezeLeft = oppState.freezeTurnsLeft;
+      let isStun = oppState.isStunned;
+      let defMult = oppState.defMultiplier;
+      let defBreakLeft = oppState.defBreakTurnsLeft;
+
+      if (result.statusApplied) {
+        if (result.statusApplied.type === 'burn') burnLeft = 2;
+        if (result.statusApplied.type === 'freeze') freezeLeft = 1;
+        if (result.statusApplied.type === 'stun') isStun = true;
+        if (result.statusApplied.type === 'def_break') {
+          defMult = 0.65;
+          defBreakLeft = 2;
+        }
+      }
+
+      const updatedOppState: CombatantState = {
+        ...oppState,
+        currentHp: nextOppHp,
+        barrierHp: newOppBarrier,
+        burnTurnsLeft: burnLeft,
+        freezeTurnsLeft: freezeLeft,
+        isStunned: isStun,
+        defMultiplier: defMult,
+        defBreakTurnsLeft: defBreakLeft,
+      };
+      setOppState(updatedOppState);
+
+      // Lifesteal healing on player
+      let updatedPState = { ...playerState, energy: nextEnergy };
+      if (result.lifestealHealed && result.lifestealHealed > 0) {
+        updatedPState.currentHp = Math.min(playerState.maxHp, playerState.currentHp + result.lifestealHealed);
+        setPlayerState(updatedPState);
+      }
+
       setCombatLogs((prev) => [result.log, ...prev]);
 
       setTimeout(() => {
         setOppAnim('idle');
 
-        // Check if Opponent Fainted
+        // Check Victory
         if (nextOppHp <= 0) {
           setOppAnim('fainted');
           setBattleOutcome('victory');
           setCombatLogs((prev) => [`🏆 CHIẾN THẮNG! ${oppState.beast.nickname} đã gục ngã!`, ...prev]);
 
-          // Reward Gems & Gold
           const res = beastInventoryService.getResources();
-          res.gold += 300 + stageIndex * 100;
-          res.gems += 50;
+          res.gold += 400 + stageIndex * 150;
+          res.gems += 60;
           res.foodBait += 2;
           beastInventoryService.saveResources(res);
           onResourcesUpdated();
@@ -172,34 +346,57 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           return;
         }
 
-        // 3. AI / Bot Counter-Attack after 650ms
+        // Bot Counter-Attack
         setTimeout(() => {
-          executeBotTurn(nextOppHp);
+          executeBotTurnWithStates(updatedOppState, updatedPState);
         }, 650);
       }, 450);
     }, 400);
   };
 
-  // Bot Turn Execution
-  const executeBotTurn = (currentOppHp: number) => {
-    const oppSkills = oppState.species.skills;
-    // Choose strongest available skill
-    const affordableSkills = oppSkills.filter((s) => s.energyCost <= oppState.energy);
+  // Bot Turn with Fresh States
+  const executeBotTurnWithStates = (currentOppState: CombatantState, currentPState: CombatantState) => {
+    // Upkeep on Bot
+    const botLostTurn = applyTurnUpkeep(currentOppState, setOppState, false);
+    if (botLostTurn) {
+      setIsTurnLocked(false);
+      return;
+    }
+
+    const oppSkills = currentOppState.species.skills;
+    const affordableSkills = oppSkills.filter((s) => s.energyCost <= currentOppState.energy);
     const chosenSkill = affordableSkills.length > 0
       ? affordableSkills[affordableSkills.length - 1]
       : oppSkills[0];
 
-    setOppState((prev) => ({
-      ...prev,
-      energy: chosenSkill.energyCost === 0 ? Math.min(3, prev.energy + 1) : prev.energy - chosenSkill.energyCost,
-    }));
-    setOppAnim('attacking');
-    setActiveVfx({ type: chosenSkill.element, from: 'opp', id: Date.now() });
+    const nextEnergy = chosenSkill.energyCost === 0
+      ? Math.min(3, currentOppState.energy + 1)
+      : currentOppState.energy - chosenSkill.energyCost;
 
-    const botResult = calculateDamage(oppState, playerState, chosenSkill);
+    setOppState((prev) => ({ ...prev, energy: nextEnergy }));
+    setOppAnim('attacking');
+
+    if (chosenSkill.power > 0) {
+      setActiveVfx({ type: chosenSkill.element, from: 'opp', id: Date.now() });
+    }
+
+    const botResult = calculateDamage(currentOppState, currentPState, chosenSkill);
 
     setTimeout(() => {
       setOppAnim('idle');
+
+      if (botResult.isStatusOnly) {
+        if (botResult.barrierGranted) {
+          setOppState((prev) => ({ ...prev, barrierHp: prev.barrierHp + (botResult.barrierGranted || 0) }));
+        }
+        if (botResult.statusApplied?.type === 'atk_up') {
+          setOppState((prev) => ({ ...prev, atkMultiplier: 1.35, atkUpTurnsLeft: 3 }));
+        }
+        setCombatLogs((prev) => [botResult.log, ...prev]);
+        setIsTurnLocked(false);
+        return;
+      }
+
       setPlayerAnim('hurt');
       setFloatingText({
         target: 'player',
@@ -209,8 +406,26 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         id: Date.now(),
       });
 
-      const nextPlayerHp = Math.max(0, playerState.currentHp - botResult.finalDamage);
-      setPlayerState((prev) => ({ ...prev, currentHp: nextPlayerHp }));
+      // Shield damage on player
+      let remainingDmg = botResult.finalDamage;
+      let newPBarrier = currentPState.barrierHp;
+      if (newPBarrier > 0) {
+        if (newPBarrier >= remainingDmg) {
+          newPBarrier -= remainingDmg;
+          remainingDmg = 0;
+        } else {
+          remainingDmg -= newPBarrier;
+          newPBarrier = 0;
+        }
+      }
+
+      const nextPlayerHp = Math.max(0, currentPState.currentHp - remainingDmg);
+      setPlayerState((prev) => ({
+        ...prev,
+        currentHp: nextPlayerHp,
+        barrierHp: newPBarrier,
+      }));
+
       setCombatLogs((prev) => [botResult.log, ...prev]);
 
       setTimeout(() => {
@@ -218,18 +433,30 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         if (nextPlayerHp <= 0) {
           setPlayerAnim('fainted');
           setBattleOutcome('defeat');
-          setCombatLogs((prev) => [`💀 THẤT BẠI! ${playerState.beast.nickname} đã kiệt sức.`, ...prev]);
+          setCombatLogs((prev) => [`💀 THẤT BẠI! ${currentPState.beast.nickname} đã kiệt sức.`, ...prev]);
         }
         setIsTurnLocked(false);
       }, 450);
     }, 400);
   };
 
+  // Status Icons for UI
+  const getStatusIcons = (s: CombatantState): string[] => {
+    const list: string[] = [];
+    if (s.barrierHp > 0) list.push('🛡️');
+    if (s.burnTurnsLeft > 0) list.push('🔥');
+    if (s.freezeTurnsLeft > 0) list.push('❄️');
+    if (s.isStunned) list.push('⚡');
+    if (s.defBreakTurnsLeft > 0) list.push('💔');
+    if (s.atkUpTurnsLeft > 0) list.push('⚔️');
+    return list;
+  };
+
   const skills = playerState.species.skills;
 
   return (
     <Box sx={{ width: '100%' }}>
-      {/* Top Controls: Mode Switcher & Stage Select */}
+      {/* Top Bar: Mode Switcher, 3v3 Switch Pet Button, Gacha */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
         <Tabs
           value={mode}
@@ -245,6 +472,18 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Tabs>
 
         <Box sx={{ display: 'flex', gap: 1 }}>
+          {/* Switch Pet Button during 3v3 Match */}
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<SwitchPetIcon />}
+            onClick={() => setOpenSwitchModal(true)}
+            disabled={isTurnLocked || battleOutcome !== 'ongoing'}
+            sx={{ borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 800 }}
+          >
+            Đổi Thú (Đội 3v3)
+          </Button>
+
           <Button
             variant="outlined"
             size="small"
@@ -252,8 +491,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             onClick={() => initMatch(stageIndex)}
             sx={{ borderColor: 'rgba(255,255,255,0.2)', color: '#cbd5e1' }}
           >
-            Làm Mới Trận
+            Làm Mới
           </Button>
+
           <Button
             variant="contained"
             size="small"
@@ -265,7 +505,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
               fontWeight: 900,
             }}
           >
-            Triệu Hồi Gacha
+            Gacha
           </Button>
         </Box>
       </Box>
@@ -279,7 +519,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         playerCurrentHp={playerState.currentHp}
         playerMaxHp={playerState.maxHp}
         playerEnergy={playerState.energy}
+        playerBarrierHp={playerState.barrierHp}
         playerIsShiny={playerState.beast.isShiny}
+        playerStatusIcons={getStatusIcons(playerState)}
 
         oppSpeciesId={oppState.species.pokedexId}
         oppName={oppState.beast.nickname}
@@ -288,7 +530,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         oppCurrentHp={oppState.currentHp}
         oppMaxHp={oppState.maxHp}
         oppEnergy={oppState.energy}
+        oppBarrierHp={oppState.barrierHp}
         oppIsShiny={oppState.beast.isShiny}
+        oppStatusIcons={getStatusIcons(oppState)}
 
         playerState={playerAnim}
         oppState={oppAnim}
@@ -313,14 +557,14 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           </Typography>
           <Typography variant="body2" sx={{ color: '#cbd5e1', mt: 0.5 }}>
             {battleOutcome === 'victory'
-              ? 'Nhận thưởng: +50 Kim Cương 💎, +500 Vàng 🪙, +2 Thức Ăn 🍖'
-              : 'Hãy vào khu Nuôi Dưỡng cho ăn và luyện tập để gia tăng sức mạnh.'}
+              ? 'Phần thưởng đã nhận: +60 Kim Cương 💎, +550 Vàng 🪙, +2 Thức Ăn 🍖'
+              : 'Hãy vào khu Chuồng Sinh Thái cho ăn, đột phá sao hoặc đổi thú khắc hệ.'}
           </Typography>
           <Button
             variant="contained"
             onClick={() => {
               if (battleOutcome === 'victory') {
-                setStageIndex((prev) => (prev + 1) % BOT_PRESETS.length);
+                setStageIndex((prev) => (prev + 1) % TRIAL_STAGES.length);
               } else {
                 initMatch(stageIndex);
               }
@@ -332,17 +576,25 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Box>
       )}
 
-      {/* Skill Action Panel & Combat Log */}
+      {/* Passive Trait Notice & Skills Panel */}
       <Grid container spacing={2} sx={{ mt: 1.5 }}>
-        {/* Left: 3-4 Beast Skills */}
+        {/* Left: 3 Beast Skills with Trait Info */}
         <Grid item xs={12} md={7}>
           <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <Typography variant="subtitle2" fontWeight={800} sx={{ color: '#94a3b8', mb: 1.2 }}>
-              KỸ NĂNG XUẤT CHIÊU (CHỌN 1 TRONG 3):
-            </Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+              <Typography variant="subtitle2" fontWeight={800} sx={{ color: '#94a3b8' }}>
+                KỸ NĂNG XUẤT CHIÊU (CHỌN 1 TRONG 3):
+              </Typography>
+              <Chip
+                icon={<SpdIcon sx={{ fontSize: '14px !important' }} />}
+                label={`Nội Tại: ${playerState.species.passiveTrait.name}`}
+                size="small"
+                sx={{ bgcolor: 'rgba(234, 179, 8, 0.15)', color: '#fde047', fontWeight: 800, fontSize: '0.68rem' }}
+              />
+            </Box>
 
             <Grid container spacing={1.5}>
-              {skills.map((skill, idx) => {
+              {skills.map((skill) => {
                 const canUse = playerState.energy >= skill.energyCost && !isTurnLocked && battleOutcome === 'ongoing';
                 return (
                   <Grid item xs={12} sm={4} key={skill.id}>
@@ -380,7 +632,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                         />
                       </Box>
                       <Typography variant="caption" sx={{ color: '#cbd5e1', fontSize: '0.72rem', display: 'block', mb: 0.4 }}>
-                        Sát thương: {skill.power} • {skill.category === 'physical' ? 'Vật Lý' : 'Phép Thuật'}
+                        {skill.power === 0 ? 'Kỹ năng Hỗ Trợ / Khiên' : `Sát thương: ${skill.power}`}
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.68rem', lineHeight: 1.2 }}>
                         {skill.description}
@@ -432,6 +684,67 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           </Box>
         </Grid>
       </Grid>
+
+      {/* 3v3 Switch Beast Modal */}
+      <Dialog
+        open={openSwitchModal}
+        onClose={() => setOpenSwitchModal(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { bgcolor: '#090e17', border: '1px solid #38bdf8', borderRadius: 3, color: '#f8fafc' } }}
+      >
+        <DialogContent sx={{ p: 2.5 }}>
+          <Typography variant="h6" fontWeight={900} sx={{ mb: 1.5, color: '#38bdf8' }}>
+            XOAY TUA ĐỔI THÚ (ĐỘI HÌNH 3V3)
+          </Typography>
+          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mb: 2 }}>
+            Đổi sang thần thú khắc hệ để xoay chuyển cục diện trận đấu!
+          </Typography>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {team.map((b) => {
+              const bSpecies = BEAST_CATALOG[b.speciesId];
+              const isCurrent = b.instanceId === playerBeast.instanceId;
+              return (
+                <Box
+                  key={b.instanceId}
+                  onClick={() => {
+                    if (isCurrent) return;
+                    onSwitchActiveBeast(b);
+                    setOpenSwitchModal(false);
+                    setCombatLogs((prev) => [`🔄 Đổi thú: Triệu hồi [${b.nickname}] ra sân chiến đấu!`, ...prev]);
+                  }}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    bgcolor: isCurrent ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                    border: `1px solid ${isCurrent ? '#38bdf8' : 'rgba(255,255,255,0.1)'}`,
+                    cursor: isCurrent ? 'default' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    '&:hover': { bgcolor: isCurrent ? undefined : 'rgba(56, 189, 248, 0.1)' },
+                  }}
+                >
+                  <Box>
+                    <Typography variant="subtitle2" fontWeight={800}>
+                      {b.nickname} {isCurrent && '(Đang Chiến Đấu)'}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#94a3b8' }}>
+                      Cấp {b.level} • Hệ {bSpecies.element.toUpperCase()} • {b.stars}⭐
+                    </Typography>
+                  </Box>
+                  <Chip
+                    label={isCurrent ? 'XUẤT TRẬN' : 'CHỌN'}
+                    size="small"
+                    sx={{ bgcolor: isCurrent ? '#38bdf8' : 'rgba(255,255,255,0.1)', color: isCurrent ? '#000' : '#fff', fontWeight: 800 }}
+                  />
+                </Box>
+              );
+            })}
+          </Box>
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 };

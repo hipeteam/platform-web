@@ -28,18 +28,30 @@ export function AnimaArenaPage() {
   // Beast Arena Subtabs: 'combat' vs 'sanctuary'
   const [beastSubTab, setBeastSubTab] = useState<'combat' | 'sanctuary'>('combat');
 
-  // Inventory & Resources
+  // Inventory, Team & Resources
   const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
-  const [activeBeast, setActiveBeast] = useState<PlayerBeast>(() => beasts[0] || beastInventoryService.getBeasts()[0]);
+  const [team, setTeam] = useState<PlayerBeast[]>(() => beastInventoryService.getActiveTeam());
+  const [activeBeast, setActiveBeast] = useState<PlayerBeast>(() => team[0] || beasts[0]);
   const [resources, setResources] = useState(() => beastInventoryService.getResources());
   const [isGachaOpen, setIsGachaOpen] = useState(false);
 
   const refreshData = () => {
     const nextBeasts = beastInventoryService.getBeasts();
     setBeasts(nextBeasts);
-    const updatedActive = nextBeasts.find((b) => b.instanceId === activeBeast.instanceId) || nextBeasts[0];
+    const nextTeam = beastInventoryService.getActiveTeam();
+    setTeam(nextTeam);
+    const updatedActive = nextBeasts.find((b) => b.instanceId === activeBeast.instanceId) || nextTeam[0] || nextBeasts[0];
     setActiveBeast(updatedActive);
     setResources(beastInventoryService.getResources());
+  };
+
+  const handleUpdateTeam = (teamIds: string[]) => {
+    const nextBeasts = beastInventoryService.getBeasts();
+    const newTeam = nextBeasts.filter((b) => teamIds.includes(b.instanceId));
+    setTeam(newTeam);
+    if (!teamIds.includes(activeBeast.instanceId) && newTeam.length > 0) {
+      setActiveBeast(newTeam[0]);
+    }
   };
 
   return (
@@ -78,7 +90,7 @@ export function AnimaArenaPage() {
                 WebkitTextFillColor: 'transparent',
               }}
             >
-              {selectedGame === 'beast' ? '🐉 Đấu Trường Thần Thú (Beast Gacha Arena)' : '🐍 Đấu Trường Rắn Săn Mồi (Slither Arena)'}
+              {selectedGame === 'beast' ? '🐉 Đấu Trường Thần Thú (Beast Arena 3v3)' : '🐍 Đấu Trường Rắn Săn Mồi (Slither Arena)'}
             </Typography>
             <Chip
               label="ONLINE PVP"
@@ -88,7 +100,7 @@ export function AnimaArenaPage() {
           </Box>
           <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.2, fontSize: '0.82rem' }}>
             {selectedGame === 'beast'
-              ? 'Animation 3D/2D trực tuyến • Gacha Triệu Hồi UR/SSR • Leo Tháp Bot PvE & Đấu Trường Xếp Hạng PvP'
+              ? 'Chiến Đấu 3v3 Đổi Thú • Nội Tại Tộc Hệ • Chuồng Môi Trường Thu Hoạch AFK • Gacha & Cửa Hàng Tinh Hồn'
               : 'Thu thập năng lượng • Bứt tốc chặn đầu • Tranh tài giật Top 1 Bảng Xếp Hạng thời gian thực'}
           </Typography>
         </Box>
@@ -107,6 +119,11 @@ export function AnimaArenaPage() {
                 <GoldIcon sx={{ color: '#eab308', fontSize: 18 }} />
                 <Typography variant="subtitle2" fontWeight={800} sx={{ color: '#eab308' }}>
                   {resources.gold}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, bgcolor: 'rgba(255,255,255,0.06)', px: 1.2, py: 0.4, borderRadius: 2 }}>
+                <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900 }}>
+                  {resources.shards} 💎 Mảnh
                 </Typography>
               </Box>
             </Box>
@@ -160,8 +177,8 @@ export function AnimaArenaPage() {
                 '& .MuiTabs-indicator': { bgcolor: '#38bdf8' },
               }}
             >
-              <Tab icon={<GameIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chiến Đấu (PvE / PvP)" value="combat" />
-              <Tab icon={<SanctuaryIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Nuôi Dưỡng & Tiến Hóa" value="sanctuary" />
+              <Tab icon={<GameIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chiến Đấu 3v3 (PvE / PvP)" value="combat" />
+              <Tab icon={<SanctuaryIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chuồng Sinh Thái & Nuôi Thú" value="sanctuary" />
             </Tabs>
 
             <Button
@@ -176,7 +193,7 @@ export function AnimaArenaPage() {
                 boxShadow: '0 0 16px rgba(234, 179, 8, 0.4)',
               }}
             >
-              QUAY GACHA
+              GACHA & ĐỔI MẢNH
             </Button>
           </Box>
 
@@ -184,24 +201,28 @@ export function AnimaArenaPage() {
           {beastSubTab === 'combat' && (
             <BeastArenaGame
               playerBeast={activeBeast}
+              team={team}
+              onSwitchActiveBeast={setActiveBeast}
               resources={resources}
               onResourcesUpdated={refreshData}
               onOpenGacha={() => setIsGachaOpen(true)}
             />
           )}
 
-          {/* Subtab 2: Sanctuary & Evolution */}
+          {/* Subtab 2: Sanctuary, Habitat AFK & Evolution */}
           {beastSubTab === 'sanctuary' && (
             <BeastSanctuary
               beasts={beasts}
               activeBeast={activeBeast}
               onSelectActiveBeast={setActiveBeast}
+              team={team}
+              onUpdateTeam={handleUpdateTeam}
               resources={resources}
               onRefreshData={refreshData}
             />
           )}
 
-          {/* Gacha Modal */}
+          {/* Gacha & Shard Shop Modal */}
           <BeastGachaModal
             open={isGachaOpen}
             onClose={() => setIsGachaOpen(false)}

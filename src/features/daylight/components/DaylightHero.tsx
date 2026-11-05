@@ -1017,9 +1017,28 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                 sx={{
                   fontSize: '1.55rem',
                   lineHeight: 1,
+                  display: 'inline-block',
                   filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))',
                   transition: 'all 0.3s ease',
-                  transform: workStatus === 'working' ? 'translateY(-2px)' : 'none',
+                  // Flip horizontally so the mascot faces forward (right) along the 0% -> 100% progress track
+                  transform: 'scaleX(-1)',
+                  ...(workStatus === 'working' && {
+                    animation: 'mascotRun 1.2s infinite ease-in-out',
+                    '@keyframes mascotRun': {
+                      '0%, 100%': {
+                        transform: 'scaleX(-1) translateY(0) rotate(0deg)',
+                      },
+                      '25%': {
+                        transform: 'scaleX(-1) translateY(-3px) rotate(-3deg)',
+                      },
+                      '50%': {
+                        transform: 'scaleX(-1) translateY(-1px) rotate(0deg)',
+                      },
+                      '75%': {
+                        transform: 'scaleX(-1) translateY(-4px) rotate(3deg)',
+                      },
+                    },
+                  }),
                 }}
               >
                 {activeMascot.emoji}

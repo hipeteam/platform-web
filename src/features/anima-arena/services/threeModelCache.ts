@@ -12,6 +12,7 @@ export interface Beast3DInstance {
   mixer: THREE.AnimationMixer | null;
   auraRing: THREE.Mesh;
   satellites: THREE.Group;
+  headHeight: number;
   currentState: BeastAnimState;
   setState: (state: BeastAnimState) => void;
   setHurtFlash: (isHurt: boolean) => void;
@@ -40,7 +41,9 @@ export function resolveBeastGlbUrl(speciesId: string, archetype: BeastArchetype,
   if (speciesId.includes('demon')) return '/assets/models/beasts/demon.glb';
   if (speciesId.includes('skeleton')) return '/assets/models/beasts/skeleton.glb';
   if (speciesId === 'rabbit_battle') return '/assets/models/beasts/goblin.glb';
-  if (speciesId === 'golem_rune' && stage >= 2) return '/assets/models/beasts/golem_rigged.glb';
+  if (speciesId === 'golem_rune') return stage >= 2 ? '/assets/models/beasts/golem_rigged.glb' : '/assets/models/beasts/golem.glb';
+  if (speciesId === 'aberrant_wolf') return '/assets/models/beasts/wolf.glb';
+  if (speciesId === 'void_emperor') return '/assets/models/beasts/aberrant.glb';
 
   switch (archetype) {
     case 'dragon':
@@ -60,7 +63,7 @@ export function resolveBeastGlbUrl(speciesId: string, archetype: BeastArchetype,
     case 'mammoth':
       return '/assets/models/beasts/turtle.glb';
     case 'golem':
-      return '/assets/models/beasts/golem.glb';
+      return stage >= 2 ? '/assets/models/beasts/golem_rigged.glb' : '/assets/models/beasts/golem.glb';
     case 'aberrant':
       return stage >= 2 ? '/assets/models/beasts/aberrant.glb' : '/assets/models/beasts/demon.glb';
     case 'rabbit':
@@ -152,7 +155,6 @@ export async function loadEnvironmentProp3D(
 
     container.add(cloned);
   } catch {
-    // Fallback procedural low-poly prop if offline
     const geo = key === 'tree' ? new THREE.ConeGeometry(0.8, targetHeight, 6) : new THREE.DodecahedronGeometry(targetHeight * 0.45, 0);
     const mat = new THREE.MeshStandardMaterial({ color: tintHex || 0x334155, roughness: 0.7 });
     const mesh = new THREE.Mesh(geo, mat);
@@ -199,7 +201,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const rarity = options.rarity || (species ? species.rarity : 'Rare');
   const variant: BeastVariant = options.variant || (options.isShiny ? 'shiny' : 'normal');
 
-  const stageScale = stage === 3 ? 1.22 : stage === 2 ? 1.08 : 0.95;
+  const stageScale = stage === 3 ? 1.24 : stage === 2 ? 1.1 : 0.95;
   const targetHeight = (options.targetHeight || 2.1) * stageScale;
 
   const elemColors = ELEMENT_3D_COLORS[element] || ELEMENT_3D_COLORS.fire;
@@ -226,34 +228,160 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const ringMat = new THREE.MeshBasicMaterial({
     color: tintColor,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.72,
   });
   const auraRing = new THREE.Mesh(ringGeo, ringMat);
   auraRing.rotation.x = Math.PI / 2;
   auraRing.position.y = 0.05;
   rootGroup.add(auraRing);
 
-  // 2. 3D Orbiting Elemental Satellites (for Stage 2/3 or High Rarity)
+  // 2. 3D Orbiting Elemental Satellites & Evolution Accessories
   const satellites = new THREE.Group();
   rootGroup.add(satellites);
-  const orbCount = stage >= 3 || rarity === 'Mythic' || rarity === 'UR' ? 3 : stage === 2 || rarity === 'Legendary' ? 2 : 0;
+
+  const orbCount =
+    stage >= 3 || rarity === 'Mythic' || rarity === 'UR'
+      ? 4
+      : stage === 2 || rarity === 'Legendary' || rarity === 'SSR'
+      ? 2
+      : 0;
+
   for (let i = 0; i < orbCount; i++) {
     const angle = (i / orbCount) * Math.PI * 2;
     const crystalGeo = new THREE.OctahedronGeometry(0.14, 0);
     const crystalMat = new THREE.MeshStandardMaterial({
       color: elemColors.light,
       emissive: tintColor,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.9,
       roughness: 0.2,
       metalness: 0.8,
     });
     const crystal = new THREE.Mesh(crystalGeo, crystalMat);
     crystal.position.set(
-      Math.cos(angle) * (targetHeight * 0.48),
+      Math.cos(angle) * (targetHeight * 0.5),
       targetHeight * 0.55,
-      Math.sin(angle) * (targetHeight * 0.48)
+      Math.sin(angle) * (targetHeight * 0.5)
     );
     satellites.add(crystal);
+  }
+
+  // 3. 3D Evolution & Species-Specific Attachments (Mounted to modelRoot so they move with the beast!)
+  const wingsGroup = new THREE.Group();
+  const haloMeshRef: { current: THREE.Mesh | null } = { current: null };
+
+  // Stage 2+ Evolution Crown Crest atop the head
+  if (stage >= 2) {
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, targetHeight * 0.96, 0.08);
+    const centerHornGeo = new THREE.ConeGeometry(0.1, 0.34, 5);
+    const hornMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: tintColor,
+      emissiveIntensity: 0.6,
+      metalness: 0.85,
+      roughness: 0.2,
+    });
+    const centerHorn = new THREE.Mesh(centerHornGeo, hornMat);
+    crownGroup.add(centerHorn);
+
+    if (stage >= 3) {
+      const leftHorn = new THREE.Mesh(centerHornGeo, hornMat);
+      leftHorn.scale.setScalar(0.75);
+      leftHorn.position.set(-0.18, -0.04, 0);
+      leftHorn.rotation.z = 0.35;
+      crownGroup.add(leftHorn);
+
+      const rightHorn = new THREE.Mesh(centerHornGeo, hornMat);
+      rightHorn.scale.setScalar(0.75);
+      rightHorn.position.set(0.18, -0.04, 0);
+      rightHorn.rotation.z = -0.35;
+      crownGroup.add(rightHorn);
+    }
+    modelRoot.add(crownGroup);
+  }
+
+  // Stage 3 / Mythic / Celestial 3D Astral Halo & Energy Wings
+  if (stage >= 3 || rarity === 'Mythic' || rarity === 'UR' || variant === 'celestial') {
+    const haloGeo = new THREE.TorusGeometry(targetHeight * 0.36, 0.032, 8, 32);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: variant === 'corrupted' ? 0xc084fc : 0xfde047,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+    haloMesh.position.set(0, targetHeight * 0.68, -0.28);
+    modelRoot.add(haloMesh);
+    haloMeshRef.current = haloMesh;
+
+    // 3D Energy Blade Wings
+    wingsGroup.position.set(0, targetHeight * 0.62, -0.2);
+    const wingBladeGeo = new THREE.ConeGeometry(0.14, targetHeight * 0.55, 4);
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: elemColors.light,
+      emissive: tintColor,
+      emissiveIntensity: 0.85,
+      transparent: true,
+      opacity: 0.82,
+    });
+    for (const sideSign of [-1, 1]) {
+      const sideWing = new THREE.Group();
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(wingBladeGeo, wingMat);
+        blade.rotation.z = sideSign * (-0.75 - b * 0.28);
+        blade.position.set(sideSign * (0.35 + b * 0.12), 0.1 - b * 0.12, 0);
+        sideWing.add(blade);
+      }
+      wingsGroup.add(sideWing);
+    }
+    modelRoot.add(wingsGroup);
+  }
+
+  // Species-Specific 3D Equipment: Twin Hydraulic Cannons for Tortoise / Leviathan
+  if (archetype === 'turtle' && stage >= 2) {
+    const cannonGeo = new THREE.CylinderGeometry(0.11, 0.14, targetHeight * 0.48, 12);
+    const cannonMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.4,
+      metalness: 0.9,
+      roughness: 0.2,
+    });
+    const leftCannon = new THREE.Mesh(cannonGeo, cannonMat);
+    leftCannon.position.set(-0.38, targetHeight * 0.72, 0.1);
+    leftCannon.rotation.x = Math.PI * 0.28;
+    modelRoot.add(leftCannon);
+
+    const rightCannon = new THREE.Mesh(cannonGeo, cannonMat);
+    rightCannon.position.set(0.38, targetHeight * 0.72, 0.1);
+    rightCannon.rotation.x = Math.PI * 0.28;
+    modelRoot.add(rightCannon);
+  }
+
+  // Species-Specific 3D Moon Orb & Starlight Ears for Moon/Celestial Rabbit
+  if (archetype === 'rabbit') {
+    const moonGeo = new THREE.SphereGeometry(0.18, 16, 16);
+    const moonMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const moonOrb = new THREE.Mesh(moonGeo, moonMat);
+    moonOrb.position.set(0, targetHeight * 1.05, 0);
+    modelRoot.add(moonOrb);
+  }
+
+  // Species-Specific 3D Floating Stone Fists for Stage 1 Golem
+  if (archetype === 'golem' && stage === 1) {
+    const fistGeo = new THREE.DodecahedronGeometry(0.24, 0);
+    const fistMat = new THREE.MeshStandardMaterial({
+      color: tintColor,
+      emissive: emissiveColor,
+      emissiveIntensity: 0.45,
+      roughness: 0.5,
+    });
+    const leftFist = new THREE.Mesh(fistGeo, fistMat);
+    leftFist.position.set(-targetHeight * 0.45, targetHeight * 0.5, 0.2);
+    satellites.add(leftFist);
+
+    const rightFist = new THREE.Mesh(fistGeo, fistMat);
+    rightFist.position.set(targetHeight * 0.45, targetHeight * 0.5, 0.2);
+    satellites.add(rightFist);
   }
 
   const meshesForFlash: THREE.MeshStandardMaterial[] = [];
@@ -285,7 +413,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
 
     clonedScene.position.set(-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z);
 
-    // Clone materials & apply subtle elemental tint + shadow flags
+    // Clone materials & apply elemental tint + shadow flags
     clonedScene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
@@ -296,11 +424,11 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
         if (origMat) {
           const mat = origMat.clone() as THREE.MeshStandardMaterial;
           if (mat.color) {
-            mat.color.lerp(tintColor, variant === 'normal' ? 0.22 : 0.45);
+            mat.color.lerp(tintColor, variant === 'normal' ? 0.24 : 0.48);
           }
           if ('emissive' in mat && mat.emissive) {
             mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = variant === 'normal' ? 0.14 : 0.32;
+            mat.emissiveIntensity = variant === 'normal' ? 0.16 : 0.36;
           }
           mesh.material = mat;
           meshesForFlash.push(mat);
@@ -321,7 +449,6 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       }
     }
   } catch {
-    // Fallback 3D procedural crystal beast if asset fails
     const fallbackGeo = new THREE.IcosahedronGeometry(targetHeight * 0.4, 1);
     const fallbackMat = new THREE.MeshStandardMaterial({
       color: tintColor,
@@ -374,7 +501,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
           mat.emissiveIntensity = 1.4;
         } else {
           mat.emissive.copy(emissiveColor);
-          mat.emissiveIntensity = variant === 'normal' ? 0.14 : 0.32;
+          mat.emissiveIntensity = variant === 'normal' ? 0.16 : 0.36;
         }
       }
     }
@@ -386,30 +513,43 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       mixer.update(dt);
     }
 
-    // Rotate aura ring & satellites in 3D space
+    // Rotate aura ring, halo, wings & satellites in 3D space
     auraRing.rotation.z = elapsed * 1.4;
-    satellites.rotation.y = elapsed * 2.1;
+    satellites.rotation.y = elapsed * 2.2;
     satellites.position.y = Math.sin(elapsed * 3) * 0.08;
 
-    // Procedural 3D motion enhancements (especially for static meshes or dramatic combat impact)
+    if (haloMeshRef.current) {
+      haloMeshRef.current.rotation.z = -elapsed * 1.8;
+    }
+    if (wingsGroup.children.length === 2) {
+      const flap = Math.sin(elapsed * 5.5) * 0.24;
+      wingsGroup.children[0].rotation.y = flap;
+      wingsGroup.children[1].rotation.y = -flap;
+    }
+
     if (currentState === 'death') {
       modelRoot.rotation.z = THREE.MathUtils.lerp(modelRoot.rotation.z, Math.PI * 0.45, dt * 6);
       modelRoot.position.y = THREE.MathUtils.lerp(modelRoot.position.y, -0.2, dt * 6);
     } else if (currentState === 'attack') {
       const jumpArc = Math.sin(Math.min(1, stateTimer * 3.5) * Math.PI);
-      modelRoot.position.y = jumpArc * 0.45;
-      modelRoot.rotation.z = 0;
+      modelRoot.position.y = jumpArc * 0.48;
+      if (!hasSkeletalAnims) {
+        // 3D front-flip attack for static models
+        modelRoot.rotation.x = Math.min(1, stateTimer * 3.5) * Math.PI * 2;
+      } else {
+        modelRoot.rotation.z = 0;
+      }
     } else if (currentState === 'hurt') {
       modelRoot.position.y = Math.sin(stateTimer * 25) * 0.08;
       modelRoot.rotation.z = Math.sin(stateTimer * 30) * 0.12;
     } else {
+      modelRoot.rotation.x = THREE.MathUtils.lerp(modelRoot.rotation.x, 0, dt * 8);
       modelRoot.rotation.z = THREE.MathUtils.lerp(modelRoot.rotation.z, 0, dt * 8);
       if (!hasSkeletalAnims) {
-        // Procedural 3D hop/breath for static GLBs like rabbit.glb / golem.glb
-        const speed = currentState === 'walk' ? 7.5 : 3.2;
-        const amp = currentState === 'walk' ? 0.22 : 0.07;
+        const speed = currentState === 'walk' ? 7.5 : 3.4;
+        const amp = currentState === 'walk' ? 0.24 : 0.09;
         modelRoot.position.y = Math.abs(Math.sin(elapsed * speed)) * amp;
-        const squash = 1 + Math.sin(elapsed * speed) * 0.04;
+        const squash = 1 + Math.sin(elapsed * speed) * 0.05;
         modelRoot.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
       } else {
         modelRoot.position.y = THREE.MathUtils.lerp(modelRoot.position.y, 0, dt * 8);
@@ -434,6 +574,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     mixer,
     auraRing,
     satellites,
+    headHeight: targetHeight + 0.35,
     get currentState() {
       return currentState;
     },
@@ -446,7 +587,6 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
 
 // ============================================================================
 // SHARED OFFSCREEN WEBGL MULTIPLEXER FOR INDIVIDUAL BEAST PREVIEWS
-// Renders unlimited MythicBeastVisual 3D .glb canvases using ONLY 1 WebGLContext!
 // ============================================================================
 interface RegisteredViewport {
   id: string;

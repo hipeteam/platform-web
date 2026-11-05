@@ -139,6 +139,90 @@ const CAMPAIGN_STAGES = [
   },
 ];
 
+// Ranked PvP Challenger Ladder Rivals
+const PVP_RIVALS = [
+  {
+    id: 0,
+    shortLabel: '🥉 Tân Binh Khải [1180]',
+    title: 'Đấu Trường Elo: Tân Binh Khải [Elo 1180 • Hạng Đồng]',
+    elo: 1180,
+    theme: 'forest' as const,
+    rewardGold: 500,
+    rewardGems: 70,
+    team: [
+      { speciesId: 'fox_spirit', name: 'Linh Hồ [Khải]', level: 3, stage: 1, rarity: 'Rare' as const },
+      { speciesId: 'rabbit_moon', name: 'Ngọc Thố [Khải]', level: 3, stage: 1, rarity: 'Rare' as const },
+      { speciesId: 'aqua_turtle', name: 'Thủy Quy [Khải]', level: 3, stage: 1, rarity: 'Common' as const },
+    ],
+  },
+  {
+    id: 1,
+    shortLabel: '🥈 Chiến Tướng Sơn [1320]',
+    title: 'Đấu Trường Elo: Chiến Tướng Sơn [Elo 1320 • Hạng Bạc]',
+    elo: 1320,
+    theme: 'volcano' as const,
+    rewardGold: 750,
+    rewardGems: 95,
+    team: [
+      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor [Sơn]', level: 8, stage: 2, rarity: 'Epic' as const },
+      { speciesId: 'flame_raptor', name: 'Hỏa Long [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const },
+      { speciesId: 'golem_rune', name: 'Phù Văn Golem [Sơn]', level: 8, stage: 2, rarity: 'Epic' as const },
+    ],
+  },
+  {
+    id: 2,
+    shortLabel: '🥇 Huyền Nữ Băng Tâm [1480]',
+    title: 'Đấu Trường Elo: Huyền Nữ Băng Tâm [Elo 1480 • Hạng Vàng]',
+    elo: 1480,
+    theme: 'ocean' as const,
+    rewardGold: 1100,
+    rewardGems: 130,
+    team: [
+      { speciesId: 'raptor_frost', name: 'Băng Phong Raptor [Băng Tâm]', level: 16, stage: 2, rarity: 'Epic' as const },
+      { speciesId: 'slime_crystal', name: 'Băng Tinh Slime [Băng Tâm]', level: 15, stage: 2, rarity: 'Epic' as const },
+      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo [Băng Tâm]', level: 16, stage: 3, rarity: 'Legendary' as const },
+    ],
+  },
+  {
+    id: 3,
+    shortLabel: '💎 Long Vương Kiệt [1650]',
+    title: 'Đấu Trường Elo: Long Vương Kiệt [Elo 1650 • Kim Cương]',
+    elo: 1650,
+    theme: 'volcano' as const,
+    rewardGold: 1800,
+    rewardGems: 180,
+    team: [
+      { speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần [Kiệt]', level: 26, stage: 3, rarity: 'Legendary' as const },
+      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu [Kiệt]', level: 25, stage: 3, rarity: 'Mythic' as const },
+      { speciesId: 'fox_kitsune', name: 'Cửu Vĩ Thiên Hồ [Kiệt]', level: 25, stage: 3, rarity: 'Legendary' as const },
+    ],
+  },
+  {
+    id: 4,
+    shortLabel: '👑 Hư Không Ma Đế [1880]',
+    title: 'Đấu Trường Elo: Hư Không Ma Đế [Elo 1880 • Cao Thủ Thần Thoại]',
+    elo: 1880,
+    theme: 'void' as const,
+    rewardGold: 3000,
+    rewardGems: 260,
+    team: [
+      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần [Ma Đế]', level: 40, stage: 3, rarity: 'Mythic' as const },
+      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long [Ma Đế]', level: 38, stage: 3, rarity: 'Mythic' as const },
+      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang [Ma Đế]', level: 38, stage: 3, rarity: 'Epic' as const },
+    ],
+  },
+];
+
+const PVP_ELO_STORAGE_KEY = 'anima_beast_pvp_elo_v1';
+
+function getPvpRankBadge(elo: number): { label: string; color: string } {
+  if (elo >= 1700) return { label: `👑 Cao Thủ Thần Thoại (${elo} Elo)`, color: '#f43f5e' };
+  if (elo >= 1500) return { label: `💎 Kim Cương (${elo} Elo)`, color: '#38bdf8' };
+  if (elo >= 1350) return { label: `🥇 Vàng (${elo} Elo)`, color: '#fde047' };
+  if (elo >= 1200) return { label: `🥈 Bạc (${elo} Elo)`, color: '#cbd5e1' };
+  return { label: `🥉 Đồng (${elo} Elo)`, color: '#d97706' };
+}
+
 function computeStatusIcons(u: CombatBeastUnit): string[] {
   const icons: string[] = [];
   if (u.barrierHp > 0) icons.push('🛡️');
@@ -156,6 +240,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 }) => {
   const [mode, setMode] = useState<'pve' | 'pvp'>('pve');
   const [stageIdx, setStageIdx] = useState(0);
+  const [pvpRivalIdx, setPvpRivalIdx] = useState(0);
+  const [pvpElo, setPvpElo] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(PVP_ELO_STORAGE_KEY);
+      return saved ? Math.max(800, parseInt(saved, 10) || 1200) : 1200;
+    } catch {
+      return 1200;
+    }
+  });
   const [isAuto, setIsAuto] = useState(false);
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
   const [turnNumber, setTurnNumber] = useState(1);
@@ -238,9 +331,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     return resolved.slice(0, 3);
   };
 
-  // Initialize Match
-  const initMatch = (targetStageIdx = stageIdx) => {
-    const stageDef = CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
+  // Initialize Match (Supports both PvE Campaign Stages & Ranked PvP Rivals)
+  const initMatch = (targetStageIdx = stageIdx, targetRivalIdx = pvpRivalIdx) => {
+    const stageDef =
+      mode === 'pvp'
+        ? PVP_RIVALS[Math.min(targetRivalIdx, PVP_RIVALS.length - 1)]
+        : CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
 
     // Build 3 Player Units (Always exactly 3 units fielded)
     const activeTeam = resolveActiveTeam();
@@ -249,6 +345,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       const baseState = createCombatantState(b);
       const boostedHp = Math.round(baseState.maxHp * teamSynergy.mult);
       const startBarrier = idx === 0 ? Math.round(boostedHp * 0.15) : 0; // Frontline Tank gets 15% vanguard shield
+      const spd = s.baseStats.spd + b.level * 2;
       const unit: CombatBeastUnit = {
         instanceId: b.instanceId,
         speciesId: b.speciesId,
@@ -260,7 +357,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         rarity: s.rarity,
         level: b.level,
         stars: b.stars,
-        spd: s.baseStats.spd + b.level * 2,
+        spd,
+        atb: 0,
         currentHp: boostedHp,
         maxHp: boostedHp,
         barrierHp: startBarrier,
@@ -278,17 +376,16 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     });
 
     // Build 3 Opponent Units
-    const avgPlayerLv = Math.max(1, Math.round(newPUnits.reduce((acc, u) => acc + u.level, 0) / newPUnits.length));
     const newOUnits: CombatBeastUnit[] = stageDef.team.map((t, idx) => {
       const s = BEAST_CATALOG[t.speciesId] || BEAST_CATALOG.ember_lizard;
-      const effectiveLv = mode === 'pvp' ? Math.max(1, avgPlayerLv + (idx === 0 ? 1 : 0)) : t.level;
-      // Scale enemy HP smoothly so early stages are fun and winnable
-      const enemyScale = mode === 'pvp' ? 0.95 : targetStageIdx <= 1 ? 0.72 : 0.88;
+      const effectiveLv = t.level;
+      const enemyScale = mode === 'pvp' ? 0.92 : targetStageIdx <= 1 ? 0.72 : 0.88;
       const hp = Math.round(s.baseStats.hp * (1 + (effectiveLv - 1) * 0.04) * enemyScale);
+      const spd = s.baseStats.spd + effectiveLv;
       return {
-        instanceId: `opp_${targetStageIdx}_${idx}`,
+        instanceId: `opp_${mode}_${targetStageIdx}_${idx}`,
         speciesId: t.speciesId,
-        name: mode === 'pvp' ? `${s.name} [Elo ${1250 + targetStageIdx * 100}]` : t.name,
+        name: t.name,
         group: s.group,
         element: s.element,
         role: s.role,
@@ -296,12 +393,13 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         rarity: t.rarity,
         level: effectiveLv,
         stars: Math.min(5, Math.floor(effectiveLv / 10) + 1),
-        spd: s.baseStats.spd + effectiveLv,
+        spd,
+        atb: 0,
         currentHp: hp,
         maxHp: hp,
         barrierHp: 0,
         energy: 1,
-        isShiny: idx === 0 && targetStageIdx >= 5,
+        isShiny: idx === 0 && (mode === 'pvp' ? targetRivalIdx >= 2 : targetStageIdx >= 5),
         isFainted: false,
         burnTurnsLeft: 0,
         freezeTurnsLeft: 0,
@@ -312,25 +410,41 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       };
     });
 
+    // Seed initial ATB gauges by SPD (fastest player unit starts at 100% ATB)
+    const maxSpd = Math.max(
+      1,
+      ...newPUnits.map((u) => u.spd),
+      ...newOUnits.map((u) => u.spd)
+    );
+    let fastestPIdx = 0;
+    newPUnits.forEach((u, idx) => {
+      u.atb = Math.round((u.spd / maxSpd) * 88);
+      if (u.spd > newPUnits[fastestPIdx].spd) fastestPIdx = idx;
+    });
+    newPUnits[fastestPIdx].atb = 100;
+    newOUnits.forEach((u) => {
+      u.atb = Math.round((u.spd / maxSpd) * 82);
+    });
+
     setPlayerUnits(newPUnits);
     setOppUnits(newOUnits);
     setSelectedTargetIdx(0);
     setTurnNumber(1);
     setTurnStep(0);
-    setActiveUnit({ side: 'player', index: 0 });
+    setActiveUnit({ side: 'player', index: fastestPIdx });
     setBattleOutcome('ongoing');
     setIsTurnLocked(false);
     setCombatLogs([
       `🏟️ KHỞI TRANH 3V3: ${stageDef.title} — Kích hoạt [${teamSynergy.name}]!`,
-      `🛡️ Tiền Tuyến [${newPUnits[0]?.name}] nhận Khiên Tiên Phong bảo hộ đầu trận!`,
+      `⚡ [${newPUnits[fastestPIdx]?.name}] có Tốc Độ cao nhất (${newPUnits[fastestPIdx]?.spd} SPD -> 100% ATB), giành quyền tiên phong!`,
     ]);
   };
 
   useEffect(() => {
-    initMatch(stageIdx);
-  }, [stageIdx, mode, team.map((t) => `${t.instanceId}_${t.level}_${t.stars}`).join(',')]);
+    initMatch(stageIdx, pvpRivalIdx);
+  }, [stageIdx, pvpRivalIdx, mode, team.map((t) => `${t.instanceId}_${t.level}_${t.stars}`).join(',')]);
 
-  // Build SPD-sorted Turn Order Queue for the Top Bar
+  // Build ATB/SPD-sorted Turn Order Queue for the Top Bar
   const turnOrderQueue = useMemo<TurnOrderItem[]>(() => {
     const items: TurnOrderItem[] = [];
     playerUnits.forEach((u, idx) => {
@@ -342,6 +456,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           speciesId: u.speciesId,
           element: u.element,
           spd: u.spd,
+          atb: u.atb,
           isCurrent: activeUnit.side === 'player' && activeUnit.index === idx,
         });
       }
@@ -355,15 +470,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           speciesId: u.speciesId,
           element: u.element,
           spd: u.spd,
+          atb: u.atb,
           isCurrent: activeUnit.side === 'opp' && activeUnit.index === idx,
         });
       }
     });
-    // Put current active unit at the front, sort remaining by SPD descending
     return items.sort((a, b) => {
       if (a.isCurrent) return -1;
       if (b.isCurrent) return 1;
-      return b.spd - a.spd;
+      return (b.atb ?? 0) - (a.atb ?? 0) || b.spd - a.spd;
     });
   }, [playerUnits, oppUnits, activeUnit]);
 
@@ -385,7 +500,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       if (!pUnit || pUnit.isFainted || pUnit.currentHp <= 0) return;
 
       const s = BEAST_CATALOG[pUnit.speciesId] || BEAST_CATALOG.ember_lizard;
-      // Smart Auto AI: pick Ultimate if energy >= 3, else Special if energy >= 1, else Basic
       const affordable = s.skills.filter((sk) => sk.energyCost <= pUnit.energy);
       const chosenSkill = affordable[affordable.length - 1] || s.skills[0];
 
@@ -397,7 +511,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     }
   }, [turnStep, activeUnit.side, activeUnit.index, battleOutcome, isTurnLocked, isAuto, speedMultiplier]);
 
-  // Advance to the next living unit in alternating team rotation
+  // True Speed Action Gauge (ATB 0% -> 100%) Turn Advancement Engine
   const advanceTurn = (
     nextP: CombatBeastUnit[],
     nextO: CombatBeastUnit[],
@@ -409,16 +523,33 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setBattleOutcome('victory');
       setIsTurnLocked(false);
 
-      // Grant Rewards & Level-Up EXP to Player Team!
-      const stageDef = CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
+      const stageDef =
+        mode === 'pvp'
+          ? PVP_RIVALS[Math.min(pvpRivalIdx, PVP_RIVALS.length - 1)]
+          : CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
+
       const res = beastInventoryService.getResources();
       res.gold += stageDef.rewardGold;
       res.gems += stageDef.rewardGems;
       res.foodBait += 3;
-      res.shards += 8;
+      res.shards += mode === 'pvp' ? 12 : 8;
       beastInventoryService.saveResources(res);
 
-      // Level up all participating team members by +1 Level from combat EXP!
+      // Update Ranked PvP Elo on Victory
+      let eloMsg = '';
+      if (mode === 'pvp') {
+        const eloGain = 28;
+        const nextElo = pvpElo + eloGain;
+        setPvpElo(nextElo);
+        try {
+          localStorage.setItem(PVP_ELO_STORAGE_KEY, String(nextElo));
+        } catch {
+          // ignore storage quota errors
+        }
+        eloMsg = ` • Thăng Hạng PvP: +${eloGain} Elo (Tổng: ${nextElo} Elo)!`;
+      }
+
+      // Level up all participating team members by +1 Level from combat EXP
       const allBeasts = beastInventoryService.getBeasts();
       const teamIds = new Set(nextP.map((u) => u.instanceId));
       allBeasts.forEach((b) => {
@@ -431,7 +562,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       onResourcesUpdated();
 
       setCombatLogs((prev) => [
-        `🏆 CHIẾN THẮNG! Cả đội hình nhận EXP Thực Chiến (+1 Cấp Độ), +${stageDef.rewardGold} 🪙 Vàng, +${stageDef.rewardGems} 💎 Kim Cương, +8 Mảnh Tinh Hồn!`,
+        `🏆 CHIẾN THẮNG! Cả đội nhận EXP Thực Chiến (+1 Cấp), +${stageDef.rewardGold} 🪙 Vàng, +${stageDef.rewardGems} 💎 Kim Cương${eloMsg}`,
         ...prev,
       ]);
       return;
@@ -441,39 +572,81 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     if (allPDead) {
       setBattleOutcome('defeat');
       setIsTurnLocked(false);
-      setCombatLogs((prev) => [`💀 Đội hình đã kiệt sức! Hãy chọn Ải thấp hơn để cày cấp hoặc Đột Phá Sao trong Chuồng Sinh Thái.`, ...prev]);
+
+      if (mode === 'pvp') {
+        const nextElo = Math.max(800, pvpElo - 10);
+        setPvpElo(nextElo);
+        try {
+          localStorage.setItem(PVP_ELO_STORAGE_KEY, String(nextElo));
+        } catch {
+          // ignore
+        }
+      }
+
+      setCombatLogs((prev) => [
+        `💀 Đội hình đã kiệt sức! Hãy chọn Ải thấp hơn để cày cấp hoặc Đột Phá Sao trong Chuồng Sinh Thái.`,
+        ...prev,
+      ]);
       return;
     }
 
     setTurnNumber((t) => t + 1);
 
-    if (justActedSide === 'player') {
-      // Find next living opponent rotating through indices 0 -> 1 -> 2
-      let candidate = justActedIdx % nextO.length;
-      for (let step = 0; step < nextO.length; step++) {
-        const checkIdx = (justActedIdx + step) % nextO.length;
-        if (!nextO[checkIdx].isFainted && nextO[checkIdx].currentHp > 0) {
-          candidate = checkIdx;
-          break;
-        }
-      }
-      setActiveUnit({ side: 'opp', index: candidate });
-      setIsTurnLocked(false);
-      setTurnStep((s) => s + 1);
-    } else {
-      // Find next living player beast rotating through 0 -> 1 -> 2
-      let candidate = (justActedIdx + 1) % nextP.length;
-      for (let step = 0; step < nextP.length; step++) {
-        const checkIdx = (justActedIdx + 1 + step) % nextP.length;
-        if (!nextP[checkIdx].isFainted && nextP[checkIdx].currentHp > 0) {
-          candidate = checkIdx;
-          break;
-        }
-      }
-      setActiveUnit({ side: 'player', index: candidate });
-      setIsTurnLocked(false);
-      setTurnStep((s) => s + 1);
+    // 1. Reset ATB of the unit that just acted (Assassins retain +18% ATB passive!)
+    const actedArr = justActedSide === 'player' ? nextP : nextO;
+    if (actedArr[justActedIdx]) {
+      actedArr[justActedIdx] = {
+        ...actedArr[justActedIdx],
+        atb: actedArr[justActedIdx].role === 'assassin' ? 18 : 0,
+      };
     }
+
+    // 2. Calculate minimum time ticks until the next living unit reaches 100% ATB
+    let minTicks = Infinity;
+    const allLiving: { side: 'player' | 'opp'; idx: number; unit: CombatBeastUnit }[] = [];
+
+    nextP.forEach((u, idx) => {
+      if (!u.isFainted && u.currentHp > 0) {
+        const curAtb = u.atb ?? 0;
+        const ticks = Math.max(0, (100 - curAtb) / Math.max(10, u.spd));
+        if (ticks < minTicks) minTicks = ticks;
+        allLiving.push({ side: 'player', idx, unit: u });
+      }
+    });
+    nextO.forEach((u, idx) => {
+      if (!u.isFainted && u.currentHp > 0) {
+        const curAtb = u.atb ?? 0;
+        const ticks = Math.max(0, (100 - curAtb) / Math.max(10, u.spd));
+        if (ticks < minTicks) minTicks = ticks;
+        allLiving.push({ side: 'opp', idx, unit: u });
+      }
+    });
+
+    if (!isFinite(minTicks)) minTicks = 0;
+
+    // 3. Advance all living units' ATB gauges proportionally by their SPD
+    let bestCandidate: { side: 'player' | 'opp'; index: number; atb: number; spd: number } | null = null;
+
+    allLiving.forEach(({ side, idx, unit }) => {
+      const updatedAtb = Math.min(100, (unit.atb ?? 0) + minTicks * Math.max(10, unit.spd));
+      unit.atb = Math.round(updatedAtb);
+      if (
+        !bestCandidate ||
+        updatedAtb > bestCandidate.atb + 0.01 ||
+        (Math.abs(updatedAtb - bestCandidate.atb) <= 0.01 && unit.spd > bestCandidate.spd)
+      ) {
+        bestCandidate = { side, index: idx, atb: updatedAtb, spd: unit.spd };
+      }
+    });
+
+    setPlayerUnits([...nextP]);
+    setOppUnits([...nextO]);
+
+    if (bestCandidate) {
+      setActiveUnit({ side: (bestCandidate as { side: 'player' | 'opp'; index: number }).side, index: (bestCandidate as { side: 'player' | 'opp'; index: number }).index });
+    }
+    setIsTurnLocked(false);
+    setTurnStep((s) => s + 1);
   };
 
   // Player Executes a Skill
@@ -818,7 +991,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     }, animDelay);
   };
 
-  const currentStageDef = CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
+  const currentStageDef =
+    mode === 'pvp'
+      ? PVP_RIVALS[Math.min(pvpRivalIdx, PVP_RIVALS.length - 1)]
+      : CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
+  const pvpRankInfo = getPvpRankBadge(pvpElo);
   const activePUnit =
     playerUnits[activeUnit.side === 'player' ? activeUnit.index : 0] ||
     playerUnits.find((u) => !u.isFainted) ||
@@ -860,6 +1037,20 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Tabs>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          {mode === 'pvp' && (
+            <Chip
+              label={pvpRankInfo.label}
+              size="small"
+              sx={{
+                bgcolor: 'rgba(15, 23, 42, 0.9)',
+                color: pvpRankInfo.color,
+                border: `1.5px solid ${pvpRankInfo.color}`,
+                fontWeight: 900,
+                fontSize: '0.74rem',
+              }}
+            />
+          )}
+
           <Button
             variant={isAuto ? 'contained' : 'outlined'}
             size="small"
@@ -907,7 +1098,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             variant="outlined"
             size="small"
             startIcon={<ResetIcon />}
-            onClick={() => initMatch(stageIdx)}
+            onClick={() => initMatch(stageIdx, pvpRivalIdx)}
             sx={{
               borderColor: 'rgba(255, 255, 255, 0.16)',
               color: '#cbd5e1',
@@ -922,7 +1113,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Box>
       </Box>
 
-      {/* CAMPAIGN STAGE SELECTOR (Thanh Chọn Ải từ Lv.1 -> Lv.50 bao quát 5 Tộc Hệ) */}
+      {/* STAGE OR RANKED PVP RIVAL SELECTOR BAR */}
       <Box
         sx={{
           display: 'flex',
@@ -934,26 +1125,45 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         }}
       >
         <Typography variant="caption" fontWeight={900} sx={{ color: '#94a3b8', whiteSpace: 'nowrap', mr: 0.5 }}>
-          🗺️ CHỌN ẢI:
+          {mode === 'pvp' ? '🏆 THÁCH ĐẤU ĐỐI THỦ ELO:' : '🗺️ CHỌN ẢI:'}
         </Typography>
-        {CAMPAIGN_STAGES.map((st, idx) => (
-          <Chip
-            key={st.id}
-            label={st.shortLabel}
-            onClick={() => setStageIdx(idx)}
-            sx={{
-              cursor: 'pointer',
-              fontWeight: 900,
-              fontSize: '0.72rem',
-              height: 28,
-              bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)',
-              color: stageIdx === idx ? '#000' : '#cbd5e1',
-              border: `1px solid ${stageIdx === idx ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
-              transition: 'all 0.2s ease',
-              '&:hover': { bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(56, 189, 248, 0.18)' },
-            }}
-          />
-        ))}
+        {mode === 'pvp'
+          ? PVP_RIVALS.map((riv, idx) => (
+              <Chip
+                key={riv.id}
+                label={riv.shortLabel}
+                onClick={() => setPvpRivalIdx(idx)}
+                sx={{
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '0.72rem',
+                  height: 28,
+                  bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(15, 23, 42, 0.85)',
+                  color: pvpRivalIdx === idx ? '#000' : '#fde047',
+                  border: `1px solid ${pvpRivalIdx === idx ? '#fde047' : 'rgba(250, 204, 21, 0.25)'}`,
+                  transition: 'all 0.2s ease',
+                  '&:hover': { bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(250, 204, 21, 0.15)' },
+                }}
+              />
+            ))
+          : CAMPAIGN_STAGES.map((st, idx) => (
+              <Chip
+                key={st.id}
+                label={st.shortLabel}
+                onClick={() => setStageIdx(idx)}
+                sx={{
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '0.72rem',
+                  height: 28,
+                  bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)',
+                  color: stageIdx === idx ? '#000' : '#cbd5e1',
+                  border: `1px solid ${stageIdx === idx ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
+                  transition: 'all 0.2s ease',
+                  '&:hover': { bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(56, 189, 248, 0.18)' },
+                }}
+              />
+            ))}
       </Box>
 
       {/* MAIN 3V3 STADIUM STAGE */}

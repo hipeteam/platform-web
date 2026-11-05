@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity } from '../types/beast.types';
@@ -22,6 +22,7 @@ export interface CombatBeastUnit {
   level: number;
   stars: number;
   spd: number;
+  atb?: number; // 0 to 100 Action Gauge
   currentHp: number;
   maxHp: number;
   barrierHp: number;
@@ -43,6 +44,7 @@ export interface TurnOrderItem {
   speciesId: string;
   element: BeastElement;
   spd: number;
+  atb?: number;
   isCurrent: boolean;
 }
 
@@ -135,17 +137,17 @@ const OPP_3D_SLOTS: [number, number, number][] = [
   [6.5, 0, 2.9],    // Index 2: Backline Bottom
 ];
 
-// Screen Overlay Anchor Positions matching the 3D Perspective Camera projection
-const PLAYER_HUD_POS = [
-  { left: '26%', top: '34%', label: 'TIỀN TUYẾN' },
-  { left: '8%', top: '14%', label: 'HẬU TUYẾN' },
-  { left: '6%', top: '56%', label: 'HẬU TUYẾN' },
+// Fallback initial screen percentages before first 3D projection frame
+const INITIAL_PLAYER_HUD = [
+  { left: '30%', top: '42%' },
+  { left: '14%', top: '24%' },
+  { left: '14%', top: '64%' },
 ];
 
-const OPP_HUD_POS = [
-  { right: '26%', top: '34%', label: 'TIỀN TUYẾN' },
-  { right: '8%', top: '14%', label: 'HẬU TUYẾN' },
-  { right: '6%', top: '56%', label: 'HẬU TUYẾN' },
+const INITIAL_OPP_HUD = [
+  { left: '70%', top: '42%' },
+  { left: '86%', top: '24%' },
+  { left: '86%', top: '64%' },
 ];
 
 interface PedestalRig {
@@ -163,6 +165,7 @@ interface Active3DVfx {
   color: number;
   startTime: number;
   duration: number;
+  isAoe: boolean;
   shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[];
   impacted: boolean;
 }
@@ -185,9 +188,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical' | 'orbit'>('cinematic');
   const themeCfg = STADIUM_3D_CONFIG[stageTheme] || STADIUM_3D_CONFIG.volcano;
 
-  // Store latest combat props in ref for the 60fps Three.js loop
+  // Map of DOM elements for real-time 60fps 3D -> 2D Screen Projection
+  const hudDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
   const combatStateRef = useRef({
     playerTeam,
     oppTeam,
@@ -196,6 +202,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     attackingUnit,
     hurtUnit,
     hoveredSkillType,
+    cameraMode,
   });
   combatStateRef.current = {
     playerTeam,
@@ -205,11 +212,13 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     attackingUnit,
     hurtUnit,
     hoveredSkillType,
+    cameraMode,
   };
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const vfxQueueRef = useRef<Active3DVfx[]>([]);
   const cameraShakeRef = useRef<number>(0);
+  const impactFlashLightRef = useRef<THREE.PointLight | null>(null);
   const beastInstancesRef = useRef<Map<string, { key: string; inst: Beast3DInstance }>>(new Map());
   const pedestalsRef = useRef<{ player: PedestalRig[]; opp: PedestalRig[] }>({ player: [], opp: [] });
 
@@ -235,7 +244,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.18;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(themeCfg.bgHex);
@@ -243,15 +252,17 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(38, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 160);
-    const baseCamPos = new THREE.Vector3(0, 9.8, 16.2);
-    camera.position.copy(baseCamPos);
-    camera.lookAt(0, 0.6, 0);
+    const defaultCamPos = new THREE.Vector3(0, 9.6, 16.0);
+    const currentCamPos = defaultCamPos.clone();
+    const currentLookAt = new THREE.Vector3(0, 0.7, 0);
+    camera.position.copy(currentCamPos);
+    camera.lookAt(currentLookAt);
 
     // 1. 3D Volumetric Lighting & Shadows
-    const hemiLight = new THREE.HemisphereLight(themeCfg.ambientHex, themeCfg.floorHex, 1.4);
+    const hemiLight = new THREE.HemisphereLight(themeCfg.ambientHex, themeCfg.floorHex, 1.45);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 2.25);
     dirLight.position.set(8, 16, 10);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
@@ -272,6 +283,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const rimLightRight = new THREE.PointLight(themeCfg.liquidHex, 3.5, 22);
     rimLightRight.position.set(9, 4, -4);
     scene.add(rimLightRight);
+
+    // Dynamic Impact Explosion PointLight
+    const impactLight = new THREE.PointLight(0xfde047, 0, 18);
+    impactLight.position.set(0, 2.5, 0);
+    scene.add(impactLight);
+    impactFlashLightRef.current = impactLight;
 
     // 2. 3D Colosseum Main Platform & Surrounding Liquid/Void Sea
     const seaGeo = new THREE.PlaneGeometry(120, 120);
@@ -359,7 +376,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         propObj.rotation.y = idx * 1.1;
         envGroup.add(propObj);
 
-        // Add glowing brazier orb atop pillars/totems
         if (propKey === 'pillar' || propKey === 'totem') {
           const orbGeo = new THREE.SphereGeometry(0.28, 12, 12);
           const orbMat = new THREE.MeshBasicMaterial({ color: themeCfg.rimHex });
@@ -415,7 +431,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       const basePos = new THREE.Vector3(coords[0], coords[1], coords[2]);
       group.position.copy(basePos);
 
-      // 3D Stone Cylinder Base
       const pedGeo = new THREE.CylinderGeometry(1.15, 1.35, 0.36, 24);
       const pedMat = new THREE.MeshStandardMaterial({
         color: 0x1e293b,
@@ -428,7 +443,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       pedMesh.castShadow = true;
       group.add(pedMesh);
 
-      // Glowing Tactical Indicator Ring
       const ringGeo = new THREE.TorusGeometry(1.22, 0.06, 8, 32);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
       const ringMesh = new THREE.Mesh(ringGeo, ringMat);
@@ -436,7 +450,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       ringMesh.position.y = 0.37;
       group.add(ringMesh);
 
-      // Vertical Volumetric Spotlight Beam (for Active Turn / Target Lock)
       const beamGeo = new THREE.CylinderGeometry(1.1, 1.2, 4.5, 24, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
@@ -458,7 +471,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       opp: OPP_3D_SLOTS.map(createPedestal),
     };
 
-    // Handle Resize
     const updateSize = () => {
       if (!container) return;
       const w = container.clientWidth;
@@ -472,9 +484,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     updateSize();
     window.addEventListener('resize', updateSize);
 
-    // 6. Main 60FPS Three.js Render & Animation Loop
+    // 6. Main 60FPS Three.js Render, Dynamic Camera & 3D->2D HUD Projection Loop
     let rafId = 0;
     let prevTime = performance.now();
+    const projVec = new THREE.Vector3();
+    const targetCamPos = new THREE.Vector3();
+    const targetLookAt = new THREE.Vector3();
 
     const animate = (now: number) => {
       const dt = Math.min(0.1, (now - prevTime) / 1000);
@@ -483,7 +498,37 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 
       const state = combatStateRef.current;
 
-      // Subtle cinematic camera motion + impact shake
+      // Dynamic Camera Target Calculation (Cinematic Zoom on Attack/Ultimate vs Tactical vs Orbit)
+      if (state.cameraMode === 'orbit') {
+        targetCamPos.set(Math.sin(elapsed * 0.35) * 15.5, 8.8, Math.cos(elapsed * 0.35) * 15.5);
+        targetLookAt.set(0, 0.8, 0);
+      } else if (state.cameraMode === 'cinematic' && state.attackingUnit) {
+        const atkSide = state.attackingUnit.side;
+        const atkSlots = atkSide === 'player' ? PLAYER_3D_SLOTS : OPP_3D_SLOTS;
+        const atkCoords = atkSlots[Math.min(2, Math.max(0, state.attackingUnit.index))];
+        const activeVfxHasAoe = vfxQueueRef.current.some((v) => v.isAoe);
+
+        if (activeVfxHasAoe) {
+          // Dramatic Ultimate Close-Up Zoom!
+          targetCamPos.set(atkCoords[0] * 0.45, 5.4, 9.8);
+          targetLookAt.set(atkCoords[0] * 0.3, 1.3, atkCoords[2] * 0.4);
+        } else {
+          // Action Lunge Camera Tilt
+          targetCamPos.set(atkCoords[0] * 0.22, 8.2, 13.8);
+          targetLookAt.set(atkCoords[0] * 0.15, 0.9, 0);
+        }
+      } else {
+        targetCamPos.set(
+          defaultCamPos.x + Math.sin(elapsed * 0.45) * 0.32,
+          defaultCamPos.y + Math.cos(elapsed * 0.35) * 0.14,
+          defaultCamPos.z
+        );
+        targetLookAt.set(0, 0.7, 0);
+      }
+
+      currentCamPos.lerp(targetCamPos, dt * 5.5);
+      currentLookAt.lerp(targetLookAt, dt * 6.5);
+
       let shakeX = 0;
       let shakeY = 0;
       if (cameraShakeRef.current > 0) {
@@ -491,12 +536,15 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         shakeY = (Math.random() - 0.5) * cameraShakeRef.current;
         cameraShakeRef.current = Math.max(0, cameraShakeRef.current - dt * 2.8);
       }
-      camera.position.set(
-        baseCamPos.x + Math.sin(elapsed * 0.45) * 0.35 + shakeX,
-        baseCamPos.y + Math.cos(elapsed * 0.35) * 0.15 + shakeY,
-        baseCamPos.z
-      );
-      camera.lookAt(0, 0.7, 0);
+
+      camera.position.set(currentCamPos.x + shakeX, currentCamPos.y + shakeY, currentCamPos.z);
+      camera.lookAt(currentLookAt);
+      camera.updateMatrixWorld();
+
+      // Decay Impact Flash Light
+      if (impactFlashLightRef.current && impactFlashLightRef.current.intensity > 0) {
+        impactFlashLightRef.current.intensity = Math.max(0, impactFlashLightRef.current.intensity - dt * 18);
+      }
 
       // Float ambient 3D particles upward
       const posAttr = pGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -507,13 +555,14 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       }
       posAttr.needsUpdate = true;
 
-      // Update Pedestal Highlights & Beast 3D Models
+      // Update Pedestal Highlights, Beast 3D Models & Real-Time 3D-to-2D HUD Screen Projection
       (['player', 'opp'] as const).forEach((side) => {
         const teamArr = side === 'player' ? state.playerTeam : state.oppTeam;
         const peds = pedestalsRef.current[side];
 
         peds.forEach((ped, idx) => {
           const unit = teamArr[idx];
+          const slotKey = `${side}_${idx}`;
           if (!unit) {
             ped.group.visible = false;
             return;
@@ -532,7 +581,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           } else if (isHoverAoe) {
             ped.ringMat.color.setHex(0xe879f9);
             ped.beamMat.color.setHex(0xe879f9);
-            ped.beamMat.opacity = 0.24;
+            ped.beamMat.opacity = 0.25;
           } else if (isHoverBuff) {
             ped.ringMat.color.setHex(0x4ade80);
             ped.beamMat.color.setHex(0x4ade80);
@@ -547,9 +596,11 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             ped.beamMat.opacity = 0;
           }
 
-          // Update 3D Beast Instance on this Pedestal
-          const slotKey = `${side}_${idx}`;
           const entry = beastInstancesRef.current.get(slotKey);
+          let headWorldY = ped.basePos.y + 2.65;
+          let currentWorldX = ped.basePos.x;
+          let currentWorldZ = ped.basePos.z;
+
           if (entry) {
             const inst = entry.inst;
             const isAtk = state.attackingUnit?.side === side && state.attackingUnit.index === idx;
@@ -566,7 +617,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               inst.setState('idle');
             }
 
-            // 3D Lunge forward when attacking
             const targetX = isAtk ? ped.basePos.x + (side === 'player' ? 1.85 : -1.85) : ped.basePos.x;
             inst.group.position.x = THREE.MathUtils.lerp(inst.group.position.x, targetX, dt * 12);
             inst.group.position.y = ped.basePos.y + 0.36;
@@ -574,6 +624,21 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             inst.group.rotation.y = side === 'player' ? Math.PI * 0.45 : -Math.PI * 0.45;
 
             inst.update(dt, elapsed);
+
+            currentWorldX = inst.group.position.x;
+            currentWorldZ = inst.group.position.z;
+            headWorldY = inst.group.position.y + inst.headHeight;
+          }
+
+          // Project 3D Head Coordinates to 2D Screen Percentages for HUD Overlay
+          const hudEl = hudDomRefs.current.get(slotKey);
+          if (hudEl) {
+            projVec.set(currentWorldX, headWorldY, currentWorldZ);
+            projVec.project(camera);
+            const pctX = Math.min(89, Math.max(11, (projVec.x * 0.5 + 0.5) * 100));
+            const pctY = Math.min(84, Math.max(12, (-projVec.y * 0.5 + 0.5) * 100));
+            hudEl.style.left = `${pctX.toFixed(2)}%`;
+            hudEl.style.top = `${pctY.toFixed(2)}%`;
           }
         });
       });
@@ -588,7 +653,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             const childOrb = vfx.mesh.children[tIdx];
             if (childOrb) {
               childOrb.position.lerpVectors(vfx.startPos, tPos, progress);
-              childOrb.position.y += Math.sin(progress * Math.PI) * 2.2;
+              childOrb.position.y += Math.sin(progress * Math.PI) * (vfx.isAoe ? 3.1 : 2.1);
               childOrb.rotation.x += dt * 8;
               childOrb.rotation.y += dt * 8;
             }
@@ -596,8 +661,13 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         } else {
           if (!vfx.impacted) {
             vfx.impacted = true;
-            cameraShakeRef.current = 0.45;
-            // Hide projectile orbs and expand 3D shockwave rings at targets
+            cameraShakeRef.current = vfx.isAoe ? 0.72 : 0.42;
+            if (impactFlashLightRef.current && vfx.targetPositions[0]) {
+              impactFlashLightRef.current.color.setHex(vfx.color);
+              impactFlashLightRef.current.position.copy(vfx.targetPositions[0]);
+              impactFlashLightRef.current.position.y += 1.5;
+              impactFlashLightRef.current.intensity = vfx.isAoe ? 9.5 : 5.5;
+            }
             vfx.mesh.children.forEach((c) => {
               c.visible = false;
             });
@@ -607,7 +677,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           }
           const postProgress = (progress - 1) / 0.65;
           vfx.shockwaves.forEach((sw) => {
-            const scale = 1 + postProgress * 3.8;
+            const scale = 1 + postProgress * (vfx.isAoe ? 4.6 : 3.6);
             sw.mesh.scale.set(scale, scale, 1);
             sw.mat.opacity = Math.max(0, 0.9 * (1 - postProgress));
           });
@@ -735,15 +805,16 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const vfxGroup = new THREE.Group();
     const shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
 
-    // Create 3D Energy Orbs for each target
+    const orbScale = activeVfx.isAoe ? 1.35 : 1.0;
+
     targetPositions.forEach(() => {
       const orbGroup = new THREE.Group();
-      const coreGeo = new THREE.OctahedronGeometry(0.42, 1);
+      const coreGeo = new THREE.OctahedronGeometry(0.42 * orbScale, 1);
       const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
       orbGroup.add(coreMesh);
 
-      const shellGeo = new THREE.IcosahedronGeometry(0.62, 1);
+      const shellGeo = new THREE.IcosahedronGeometry(0.64 * orbScale, 1);
       const shellMat = new THREE.MeshBasicMaterial({
         color: vfxColor,
         wireframe: true,
@@ -757,9 +828,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       vfxGroup.add(orbGroup);
     });
 
-    // Create 3D Impact Shockwave Rings at Target Positions
     targetPositions.forEach((tPos) => {
-      const swGeo = new THREE.RingGeometry(0.4, 0.75, 32);
+      const swGeo = new THREE.RingGeometry(0.4, 0.78, 32);
       const swMat = new THREE.MeshBasicMaterial({
         color: vfxColor,
         side: THREE.DoubleSide,
@@ -781,25 +851,32 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       targetPositions,
       color: vfxColor,
       startTime: performance.now(),
-      duration: 280,
+      duration: activeVfx.isAoe ? 320 : 260,
+      isAoe: !!activeVfx.isAoe,
       shockwaves,
       impacted: false,
     });
   }, [activeVfx]);
 
-  // Render Floating Tactical HUD Card anchored over each 3D Beast
+  // Render Floating Tactical HUD Card anchored over each 3D Beast via 3D->2D Screen Projection
   const renderUnitHudOverlay = (unit: CombatBeastUnit, idx: number, side: 'player' | 'opp') => {
-    const pos = side === 'player' ? PLAYER_HUD_POS[idx] : OPP_HUD_POS[idx];
+    const slotKey = `${side}_${idx}`;
+    const initPos = side === 'player' ? INITIAL_PLAYER_HUD[idx] : INITIAL_OPP_HUD[idx];
     const isCurrentTurn = activeUnit.side === side && activeUnit.index === idx && !unit.isFainted;
     const isSelectedTarget = side === 'opp' && selectedTargetIdx === idx && !unit.isFainted;
     const isHoveredAoe = side === 'opp' && hoveredSkillType === 'aoe' && !unit.isFainted;
     const isHoveredBuff = side === 'player' && hoveredSkillType === 'buff' && !unit.isFainted;
     const hpPct = Math.max(0, Math.min(100, (unit.currentHp / unit.maxHp) * 100));
     const shieldPct = Math.max(0, Math.min(100, (unit.barrierHp / unit.maxHp) * 100));
+    const atbPct = Math.max(0, Math.min(100, unit.atb ?? (isCurrentTurn ? 100 : 50)));
 
     return (
       <Box
         key={unit.instanceId}
+        ref={(el: HTMLDivElement | null) => {
+          if (el) hudDomRefs.current.set(slotKey, el);
+          else hudDomRefs.current.delete(slotKey);
+        }}
         onClick={() => {
           if (side === 'opp' && !unit.isFainted) {
             onSelectTarget(idx);
@@ -807,26 +884,26 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         }}
         sx={{
           position: 'absolute',
-          top: pos.top,
-          ...(side === 'player'
-            ? { left: (pos as { left: string }).left }
-            : { right: (pos as { right: string }).right }),
+          left: initPos.left,
+          top: initPos.top,
+          transform: 'translate(-50%, -100%)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           cursor: side === 'opp' && !unit.isFainted ? 'pointer' : 'default',
           zIndex: isCurrentTurn ? 18 : 12,
-          opacity: unit.isFainted ? 0.35 : 1,
-          transition: 'all 0.25s ease',
+          opacity: unit.isFainted ? 0.32 : 1,
+          transition: 'opacity 0.25s ease',
+          pointerEvents: 'auto',
         }}
       >
         <Box
           sx={{
-            minWidth: { xs: 108, sm: 132 },
+            minWidth: { xs: 106, sm: 132 },
             px: 1,
-            py: 0.5,
+            py: 0.45,
             borderRadius: 2,
-            bgcolor: 'rgba(9, 13, 22, 0.86)',
+            bgcolor: 'rgba(9, 13, 22, 0.88)',
             backdropFilter: 'blur(6px)',
             border: `1.5px solid ${
               isCurrentTurn
@@ -858,7 +935,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 textAlign: 'center',
                 color: '#38bdf8',
                 fontWeight: 900,
-                fontSize: '0.6rem',
+                fontSize: '0.58rem',
                 letterSpacing: '0.04em',
               }}
             >
@@ -873,7 +950,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 textAlign: 'center',
                 color: '#e879f9',
                 fontWeight: 900,
-                fontSize: '0.6rem',
+                fontSize: '0.58rem',
               }}
             >
               💥 TOÀN THỂ AOE
@@ -887,7 +964,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 textAlign: 'center',
                 color: '#4ade80',
                 fontWeight: 900,
-                fontSize: '0.6rem',
+                fontSize: '0.58rem',
               }}
             >
               🛡️ BUFF ĐỒNG ĐỘI
@@ -901,7 +978,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 textAlign: 'center',
                 color: '#f97316',
                 fontWeight: 900,
-                fontSize: '0.6rem',
+                fontSize: '0.58rem',
               }}
             >
               🎯 MỤC TIÊU KHÓA
@@ -915,7 +992,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               fontWeight={800}
               sx={{
                 color: '#f8fafc',
-                fontSize: '0.68rem',
+                fontSize: '0.67rem',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -924,7 +1001,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             >
               {unit.group ? GROUP_CONFIG[unit.group]?.icon : ''}{ROLE_CONFIG[unit.role]?.icon || ''} {unit.name}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.64rem' }}>
+            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.63rem' }}>
               Lv.{unit.level}
             </Typography>
           </Box>
@@ -938,7 +1015,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               borderRadius: 1,
               overflow: 'hidden',
               position: 'relative',
-              my: 0.3,
+              mt: 0.25,
             }}
           >
             <Box
@@ -963,16 +1040,37 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             )}
           </Box>
 
+          {/* SPD Action Bar (ATB Gauge) */}
+          <Box
+            sx={{
+              width: '100%',
+              height: 3,
+              bgcolor: 'rgba(255,255,255,0.08)',
+              borderRadius: 1,
+              overflow: 'hidden',
+              my: 0.25,
+            }}
+          >
+            <Box
+              sx={{
+                width: `${atbPct}%`,
+                height: '100%',
+                bgcolor: '#38bdf8',
+                transition: 'width 0.25s ease',
+              }}
+            />
+          </Box>
+
           {/* HP Numbers, Status Icons & Energy Pips */}
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Typography variant="caption" sx={{ color: '#cbd5e1', fontSize: '0.6rem', fontWeight: 700 }}>
+            <Typography variant="caption" sx={{ color: '#cbd5e1', fontSize: '0.58rem', fontWeight: 700 }}>
               {unit.currentHp}
               {unit.barrierHp > 0 ? `+${unit.barrierHp}🛡️` : ''}
             </Typography>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
               {unit.statusIcons.map((ic, i) => (
-                <span key={i} style={{ fontSize: '0.65rem' }}>
+                <span key={i} style={{ fontSize: '0.64rem' }}>
                   {ic}
                 </span>
               ))}
@@ -992,16 +1090,13 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           </Box>
         </Box>
 
-        {/* Click Hitbox over the 3D Model */}
-        <Box sx={{ width: 96, height: 96 }} />
-
         {/* Floating Combat Damage / Status Popup */}
         {floatingText && floatingText.targetSide === side && floatingText.targetIdx === idx && (
           <Box
             key={floatingText.id}
             sx={{
               position: 'absolute',
-              top: 32,
+              top: -28,
               left: '50%',
               transform: 'translateX(-50%)',
               animation: 'floatUp3D 0.9s ease-out forwards',
@@ -1073,7 +1168,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         }}
       />
 
-      {/* TOP BAR OVERLAY: Stage Title + SPD Turn Order Timeline */}
+      {/* TOP BAR OVERLAY: Stage Title + Camera Mode Switcher + SPD/ATB Turn Order Timeline */}
       <Box
         sx={{
           position: 'relative',
@@ -1088,7 +1183,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           gap: 1,
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Chip
             label={themeCfg.label}
             size="small"
@@ -1098,6 +1193,30 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               border: `1px solid ${themeCfg.ringCss}`,
               fontWeight: 900,
               fontSize: '0.68rem',
+            }}
+          />
+          <Chip
+            label={
+              cameraMode === 'cinematic'
+                ? '🎥 Góc máy: Điện Ảnh'
+                : cameraMode === 'tactical'
+                ? '🎥 Góc máy: Toàn Cảnh'
+                : '🎥 Góc máy: Xoay 360°'
+            }
+            size="small"
+            onClick={() =>
+              setCameraMode((prev) =>
+                prev === 'cinematic' ? 'tactical' : prev === 'tactical' ? 'orbit' : 'cinematic'
+              )
+            }
+            sx={{
+              cursor: 'pointer',
+              bgcolor: 'rgba(56, 189, 248, 0.16)',
+              color: '#38bdf8',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              fontWeight: 800,
+              fontSize: '0.66rem',
+              '&:hover': { bgcolor: 'rgba(56, 189, 248, 0.28)' },
             }}
           />
           <Typography variant="caption" fontWeight={800} sx={{ color: '#e2e8f0', textShadow: '0 1px 4px #000' }}>
@@ -1118,7 +1237,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           }}
         >
           <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800, fontSize: '0.65rem', mr: 0.5 }}>
-            LƯỢT ĐI (SPD):
+            THANH TỐC ĐỘ (ATB):
           </Typography>
           {turnOrderQueue.map((item, qIdx) => (
             <Box
@@ -1134,19 +1253,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                   : 'rgba(239, 68, 68, 0.2)',
                 color: item.isCurrent ? '#000' : '#f8fafc',
                 border: `1px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`,
-                fontSize: '0.65rem',
+                fontSize: '0.64rem',
                 fontWeight: 900,
                 whiteSpace: 'nowrap',
               }}
             >
               {qIdx === 0 ? '▶ ' : ''}
-              {item.name.split(' ')[0]} ({item.spd})
+              {item.name.split(' ')[0]} ({item.atb !== undefined ? `${Math.round(item.atb)}%` : item.spd})
             </Box>
           ))}
         </Box>
       </Box>
 
-      {/* HUD OVERLAYS FOR 3 PLAYER UNITS & 3 OPPONENT UNITS */}
+      {/* HUD OVERLAYS PROJECTED ABOVE 3D BEAST HEADS */}
       {playerTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'player'))}
       {oppTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'opp'))}
 

@@ -40,6 +40,18 @@ const STORAGE_KEY_RESOURCES = 'anima_beasts_resources_v1';
 const STORAGE_KEY_PITY = 'anima_beasts_pity_count_v1';
 const STORAGE_KEY_TEAM = 'anima_beasts_active_team_v1';
 const STORAGE_KEY_AFK_TIME = 'anima_beasts_last_afk_time_v1';
+const STORAGE_KEY_BIOMES = 'anima_beasts_unlocked_biomes_v1';
+const STORAGE_KEY_BIOME_LV = 'anima_beasts_biome_levels_v1';
+const STORAGE_KEY_STAGE_PROGRESS = 'anima_beasts_stage_progress_v1';
+
+export type HabitatBiomeId = 'forest' | 'volcano' | 'ocean' | 'thunder';
+
+export const HABITAT_UNLOCK_COST: Record<HabitatBiomeId, { gold: number; gems: number; label: string }> = {
+  forest: { gold: 0, gems: 0, label: 'Chuồng Rừng Linh Mộc' },
+  volcano: { gold: 1800, gems: 0, label: 'Chuồng Hỏa Sơn' },
+  ocean: { gold: 2500, gems: 80, label: 'Chuồng Thủy Cung' },
+  thunder: { gold: 3500, gems: 150, label: 'Chuồng Đảo Thiên Lôi' },
+};
 
 export interface UserResources {
   gems: number;
@@ -203,7 +215,109 @@ export const beastInventoryService = {
     }
   },
 
-  // AFK Habitat Rewards (Collect Gold & Food while away)
+  // Habitat Biomes Unlock & Upgrade Economy (Starts with only 'forest' unlocked!)
+  getUnlockedBiomes(): HabitatBiomeId[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_BIOMES);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return ['forest'];
+  },
+
+  unlockBiome(biome: HabitatBiomeId): { success: boolean; message: string; unlocked: HabitatBiomeId[] } {
+    const unlocked = this.getUnlockedBiomes();
+    if (unlocked.includes(biome)) {
+      return { success: true, message: 'Chuồng này đã được mở khóa!', unlocked };
+    }
+    const cost = HABITAT_UNLOCK_COST[biome];
+    const res = this.getResources();
+    if (res.gold < cost.gold || res.gems < cost.gems) {
+      return {
+        success: false,
+        message: `Cần ${cost.gold} 🪙 Vàng${cost.gems > 0 ? ` + ${cost.gems} 💎 Kim Cương` : ''} để mở khóa [${cost.label}]!`,
+        unlocked,
+      };
+    }
+    res.gold -= cost.gold;
+    res.gems -= cost.gems;
+    this.saveResources(res);
+    const next = [...unlocked, biome];
+    try {
+      localStorage.setItem(STORAGE_KEY_BIOMES, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    return {
+      success: true,
+      message: `🎉 Đã mở khóa thành công [${cost.label}]! Sản lượng AFK và sức chứa linh thú được mở rộng!`,
+      unlocked: next,
+    };
+  },
+
+  getBiomeLevels(): Record<HabitatBiomeId, number> {
+    const defaults: Record<HabitatBiomeId, number> = { forest: 1, volcano: 1, ocean: 1, thunder: 1 };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_BIOME_LV);
+      if (raw) return { ...defaults, ...JSON.parse(raw) };
+    } catch {
+      // ignore
+    }
+    return defaults;
+  },
+
+  upgradeBiome(biome: HabitatBiomeId): { success: boolean; level: number; message: string } {
+    const levels = this.getBiomeLevels();
+    const curLv = levels[biome] || 1;
+    if (curLv >= 5) {
+      return { success: false, level: curLv, message: 'Chuồng Sinh Thái đã đạt Cấp tối đa (Lv.5)!' };
+    }
+    const costGold = curLv * 800;
+    const res = this.getResources();
+    if (res.gold < costGold) {
+      return { success: false, level: curLv, message: `Cần ${costGold} 🪙 Vàng để nâng cấp Chuồng lên Lv.${curLv + 1}!` };
+    }
+    res.gold -= costGold;
+    this.saveResources(res);
+    levels[biome] = curLv + 1;
+    try {
+      localStorage.setItem(STORAGE_KEY_BIOME_LV, JSON.stringify(levels));
+    } catch {
+      // ignore
+    }
+    return {
+      success: true,
+      level: levels[biome],
+      message: `🏡 Chuồng Sinh Thái đã nâng lên Cấp ${levels[biome]} (+25% Sản lượng AFK & mở rộng sức chứa)!`,
+    };
+  },
+
+  // Campaign Stage Sequential Progression (Starts at Stage 0 = Ải 1)
+  getUnlockedStageIdx(): number {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_STAGE_PROGRESS);
+      return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  unlockStageIdx(stageIdx: number): number {
+    const currentMax = this.getUnlockedStageIdx();
+    const nextMax = Math.max(currentMax, stageIdx);
+    try {
+      localStorage.setItem(STORAGE_KEY_STAGE_PROGRESS, String(nextMax));
+    } catch {
+      // ignore
+    }
+    return nextMax;
+  },
+
+  // AFK Habitat Rewards (Collect Gold & Food while away, scaled by unlocked habitats & levels)
   collectAfkHabitatRewards(): { gold: number; food: number; hours: number } {
     const now = Date.now();
     let lastTime = now - 3600 * 1000 * 2; // default 2 hours ago
@@ -214,9 +328,13 @@ export const beastInventoryService = {
       // ignore
     }
 
-    const elapsedHours = Math.min(8, Math.max(0.1, (now - lastTime) / (3600 * 1000)));
-    const goldEarned = Math.round(elapsedHours * 450);
-    const foodEarned = Math.max(1, Math.round(elapsedHours * 2));
+    const unlocked = this.getUnlockedBiomes();
+    const levels = this.getBiomeLevels();
+    const totalBiomeMultiplier = unlocked.reduce((acc, bKey) => acc + (1 + ((levels[bKey] || 1) - 1) * 0.25), 0);
+
+    const elapsedHours = Math.min(8, Math.max(0.15, (now - lastTime) / (3600 * 1000)));
+    const goldEarned = Math.round(elapsedHours * 380 * totalBiomeMultiplier);
+    const foodEarned = Math.max(1, Math.round(elapsedHours * 2 * totalBiomeMultiplier));
 
     const res = this.getResources();
     res.gold += goldEarned;

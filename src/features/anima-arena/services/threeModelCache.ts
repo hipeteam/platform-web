@@ -187,22 +187,44 @@ export interface CreateBeast3DOptions {
   speciesId: string;
   element?: BeastElement;
   stage?: 1 | 2 | 3;
+  level?: number;
   rarity?: BeastRarity;
   isShiny?: boolean;
   variant?: BeastVariant;
   targetHeight?: number;
 }
 
+// Oviparous (egg-laying) archetypes hatch from a glowing 3D elemental egg at Lv.1-2
+const OVIPAROUS_ARCHETYPES: Set<BeastArchetype> = new Set([
+  'dragon',
+  'raptor',
+  'turtle',
+  'phoenix',
+]);
+
 export async function createBeast3DInstance(options: CreateBeast3DOptions): Promise<Beast3DInstance> {
   const species = BEAST_CATALOG[options.speciesId];
   const archetype: BeastArchetype = species ? species.archetype : 'dragon';
+  const group = species ? species.group : 'beast';
+  const role = species ? species.role : 'fighter';
   const element: BeastElement = options.element || (species ? species.element : 'fire');
-  const stage = options.stage || (species ? species.stage : 1);
+  const level = options.level || 1;
+  const stage = options.stage || (level >= 16 ? 3 : level >= 6 ? 2 : species ? species.stage : 1);
   const rarity = options.rarity || (species ? species.rarity : 'Rare');
   const variant: BeastVariant = options.variant || (options.isShiny ? 'shiny' : 'normal');
 
-  const stageScale = stage === 3 ? 1.24 : stage === 2 ? 1.1 : 0.95;
-  const targetHeight = (options.targetHeight || 2.1) * stageScale;
+  // Biological Growth Curve (Egg/Hatchling 0.72x -> Juvenile 0.98x -> Adult 1.16x -> Titan 1.32x)
+  const isHatchlingStage = stage === 1 && level <= 2;
+  const isOviparousEgg = isHatchlingStage && OVIPAROUS_ARCHETYPES.has(archetype);
+  const growthScale =
+    stage === 3 || level >= 16
+      ? 1.28
+      : stage === 2 || level >= 6
+      ? 1.08
+      : isHatchlingStage
+      ? 0.72
+      : 0.92;
+  const targetHeight = (options.targetHeight || 2.1) * growthScale;
 
   const elemColors = ELEMENT_3D_COLORS[element] || ELEMENT_3D_COLORS.fire;
   let tintColor = new THREE.Color(elemColors.main);
@@ -265,43 +287,127 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     satellites.add(crystal);
   }
 
-  // 3. 3D Evolution & Species-Specific Attachments (Mounted to modelRoot so they move with the beast!)
+  // 3. 3D Biological Life Stages & X / Y / Z Visual Evolution Parts (Mounted to modelRoot)
   const wingsGroup = new THREE.Group();
   const haloMeshRef: { current: THREE.Mesh | null } = { current: null };
 
-  // Stage 2+ Evolution Crown Crest atop the head
-  if (stage >= 2) {
+  // STAGE 0/1 OVIPAROUS CRACKED EGG SHELL CRADLE (Động vật đẻ trứng mới nở Lv.1-2)
+  if (isOviparousEgg) {
+    const eggGroup = new THREE.Group();
+    const lowerShellGeo = new THREE.SphereGeometry(targetHeight * 0.48, 16, 12, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58);
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: 0xfefce8,
+      emissive: tintColor,
+      emissiveIntensity: 0.35,
+      roughness: 0.4,
+      metalness: 0.2,
+      side: THREE.DoubleSide,
+    });
+    const lowerShell = new THREE.Mesh(lowerShellGeo, shellMat);
+    lowerShell.position.y = targetHeight * 0.35;
+    eggGroup.add(lowerShell);
+
+    // Jagged cracked egg rim teeth
+    const toothGeo = new THREE.ConeGeometry(0.11, 0.22, 4);
+    for (let t = 0; t < 8; t++) {
+      const ang = (t / 8) * Math.PI * 2;
+      const tooth = new THREE.Mesh(toothGeo, shellMat);
+      tooth.position.set(
+        Math.cos(ang) * (targetHeight * 0.44),
+        targetHeight * 0.42,
+        Math.sin(ang) * (targetHeight * 0.44)
+      );
+      eggGroup.add(tooth);
+    }
+    modelRoot.add(eggGroup);
+  }
+
+  // PART X (Stage 2+ or Lv.5+): Crown Horns + Elemental Shoulder Pauldrons (Giáp Vai & Sừng Chiến Đấu)
+  if (stage >= 2 || level >= 5) {
     const crownGroup = new THREE.Group();
     crownGroup.position.set(0, targetHeight * 0.96, 0.08);
-    const centerHornGeo = new THREE.ConeGeometry(0.1, 0.34, 5);
+    const centerHornGeo = new THREE.ConeGeometry(0.1, 0.36, 5);
     const hornMat = new THREE.MeshStandardMaterial({
       color: 0xfde047,
       emissive: tintColor,
-      emissiveIntensity: 0.6,
+      emissiveIntensity: 0.65,
       metalness: 0.85,
       roughness: 0.2,
     });
     const centerHorn = new THREE.Mesh(centerHornGeo, hornMat);
     crownGroup.add(centerHorn);
 
-    if (stage >= 3) {
-      const leftHorn = new THREE.Mesh(centerHornGeo, hornMat);
-      leftHorn.scale.setScalar(0.75);
-      leftHorn.position.set(-0.18, -0.04, 0);
-      leftHorn.rotation.z = 0.35;
-      crownGroup.add(leftHorn);
+    const leftHorn = new THREE.Mesh(centerHornGeo, hornMat);
+    leftHorn.scale.setScalar(stage >= 3 ? 0.85 : 0.65);
+    leftHorn.position.set(-0.18, -0.04, 0);
+    leftHorn.rotation.z = 0.35;
+    crownGroup.add(leftHorn);
 
-      const rightHorn = new THREE.Mesh(centerHornGeo, hornMat);
-      rightHorn.scale.setScalar(0.75);
-      rightHorn.position.set(0.18, -0.04, 0);
-      rightHorn.rotation.z = -0.35;
-      crownGroup.add(rightHorn);
-    }
+    const rightHorn = new THREE.Mesh(centerHornGeo, hornMat);
+    rightHorn.scale.setScalar(stage >= 3 ? 0.85 : 0.65);
+    rightHorn.position.set(0.18, -0.04, 0);
+    rightHorn.rotation.z = -0.35;
+    crownGroup.add(rightHorn);
     modelRoot.add(crownGroup);
+
+    // Shoulder Pauldrons (Giáp Vai Nguyên Tố)
+    const pauldronGeo = new THREE.DodecahedronGeometry(targetHeight * 0.12, 0);
+    const pauldronMat = new THREE.MeshStandardMaterial({
+      color: tintColor,
+      emissive: emissiveColor,
+      emissiveIntensity: 0.55,
+      metalness: 0.8,
+      roughness: 0.25,
+    });
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(pauldronGeo, pauldronMat);
+      pauldron.scale.set(1.2, 0.75, 1.0);
+      pauldron.position.set(side * (targetHeight * 0.32), targetHeight * 0.62, 0.06);
+      modelRoot.add(pauldron);
+    }
   }
 
-  // Stage 3 / Mythic / Celestial 3D Astral Halo & Energy Wings
-  if (stage >= 3 || rarity === 'Mythic' || rarity === 'UR' || variant === 'celestial') {
+  // PART Y (Lv.8+ or Epic/Legendary/Mythic): Dorsal Crystal Spines & Multi-Tail Plumes (Gai Lưng Tinh Thể & Đuôi Linh Hồn)
+  if (stage >= 2 || level >= 8 || rarity === 'Epic' || rarity === 'Legendary' || rarity === 'Mythic' || rarity === 'SSR' || rarity === 'UR') {
+    const spineGeo = new THREE.OctahedronGeometry(0.11, 0);
+    const spineMat = new THREE.MeshStandardMaterial({
+      color: elemColors.light,
+      emissive: tintColor,
+      emissiveIntensity: 0.85,
+      metalness: 0.75,
+      roughness: 0.2,
+    });
+    for (let s = 0; s < 3; s++) {
+      const spine = new THREE.Mesh(spineGeo, spineMat);
+      spine.scale.set(0.7, 1.45, 0.7);
+      spine.position.set(0, targetHeight * (0.72 - s * 0.14), -targetHeight * 0.22 - s * 0.04);
+      spine.rotation.x = -0.45;
+      modelRoot.add(spine);
+    }
+
+    // Group & Rarity Second Outer Hexagram Ring on Ground Pedestal
+    const groupHexColors: Record<string, number> = {
+      beast: 0x4ade80,
+      ancient: 0xf97316,
+      mythic: 0xfde047,
+      arcane: 0x38bdf8,
+      aberrant: 0xc084fc,
+    };
+    const outerRingGeo = new THREE.RingGeometry(targetHeight * 0.48, targetHeight * 0.53, 6);
+    outerRingGeo.rotateX(-Math.PI / 2);
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: groupHexColors[group] || 0xfde047,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+    });
+    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+    outerRing.position.y = 0.03;
+    auraRing.add(outerRing);
+  }
+
+  // PART Z (Stage 3 / Lv.15+ / Legendary / Mythic): 3D Astral Halo, Flapping Wings & Role Signature Weapon
+  if (stage >= 3 || level >= 15 || rarity === 'Mythic' || rarity === 'UR' || rarity === 'Legendary' || rarity === 'SSR' || variant === 'celestial') {
     const haloGeo = new THREE.TorusGeometry(targetHeight * 0.36, 0.032, 8, 32);
     const haloMat = new THREE.MeshBasicMaterial({
       color: variant === 'corrupted' ? 0xc084fc : 0xfde047,
@@ -334,6 +440,33 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       wingsGroup.add(sideWing);
     }
     modelRoot.add(wingsGroup);
+
+    // Role Signature Floating Weapon (Gươm/Khiên/Trượng Pháp Thuật theo Vai Trò)
+    const weaponMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: tintColor,
+      emissiveIntensity: 0.8,
+      metalness: 0.9,
+      roughness: 0.15,
+    });
+    if (role === 'tank') {
+      const shieldGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.06, 6);
+      shieldGeo.rotateX(Math.PI / 2);
+      const shieldMesh = new THREE.Mesh(shieldGeo, weaponMat);
+      shieldMesh.position.set(targetHeight * 0.42, targetHeight * 0.52, 0.28);
+      modelRoot.add(shieldMesh);
+    } else if (role === 'controller' || role === 'support') {
+      const staffGeo = new THREE.CylinderGeometry(0.035, 0.035, targetHeight * 0.72, 8);
+      const staffMesh = new THREE.Mesh(staffGeo, weaponMat);
+      staffMesh.position.set(targetHeight * 0.42, targetHeight * 0.55, 0.15);
+      modelRoot.add(staffMesh);
+    } else {
+      const bladeGeo = new THREE.ConeGeometry(0.08, targetHeight * 0.62, 4);
+      const bladeMesh = new THREE.Mesh(bladeGeo, weaponMat);
+      bladeMesh.position.set(targetHeight * 0.44, targetHeight * 0.58, 0.18);
+      bladeMesh.rotation.x = 0.35;
+      modelRoot.add(bladeMesh);
+    }
   }
 
   // Species-Specific 3D Equipment: Twin Hydraulic Cannons for Tortoise / Leviathan

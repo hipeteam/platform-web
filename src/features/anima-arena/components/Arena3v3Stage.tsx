@@ -77,6 +77,7 @@ export interface Arena3v3StageProps {
     toIdx: number;
     isAoe?: boolean;
     isHeal?: boolean;
+    skillStyle?: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison';
     id: number;
   } | null;
   hoveredSkillType?: 'single' | 'aoe' | 'buff' | null;
@@ -125,30 +126,43 @@ const STADIUM_3D_CONFIG = {
   },
 };
 
-// 3D World Coordinates for the 6 Battle Pedestals (V-Formation)
-const PLAYER_3D_SLOTS: [number, number, number][] = [
+// 3D World Coordinates for Horizontal (Side-by-Side) vs Vertical Rectangular (Tactical Front-Back) Stadium
+const PLAYER_SLOTS_HORIZONTAL: [number, number, number][] = [
   [-3.4, 0, 0.5],   // Index 0: Frontline Tank
   [-6.5, 0, -2.5],  // Index 1: Backline Top
   [-6.5, 0, 2.9],   // Index 2: Backline Bottom
 ];
 
-const OPP_3D_SLOTS: [number, number, number][] = [
+const OPP_SLOTS_HORIZONTAL: [number, number, number][] = [
   [3.4, 0, 0.5],    // Index 0: Frontline Tank
   [6.5, 0, -2.5],   // Index 1: Backline Top
   [6.5, 0, 2.9],    // Index 2: Backline Bottom
 ];
 
+// Vertical Rectangular Tactical Layout (Player in Bottom Foreground facing North, Opponent in Top Background facing South)
+const PLAYER_SLOTS_VERTICAL: [number, number, number][] = [
+  [0.0, 0, 2.4],    // Index 0: Vanguard Center
+  [-3.9, 0, 4.3],   // Index 1: Flank Left
+  [3.9, 0, 4.3],    // Index 2: Flank Right
+];
+
+const OPP_SLOTS_VERTICAL: [number, number, number][] = [
+  [0.0, 0, -2.2],   // Index 0: Enemy Vanguard Center
+  [-3.9, 0, -4.2],  // Index 1: Enemy Flank Left
+  [3.9, 0, -4.2],   // Index 2: Enemy Flank Right
+];
+
 // Fallback initial screen percentages before first 3D projection frame
 const INITIAL_PLAYER_HUD = [
-  { left: '30%', top: '42%' },
-  { left: '14%', top: '24%' },
-  { left: '14%', top: '64%' },
+  { left: '50%', top: '66%' },
+  { left: '26%', top: '76%' },
+  { left: '74%', top: '76%' },
 ];
 
 const INITIAL_OPP_HUD = [
-  { left: '70%', top: '42%' },
-  { left: '86%', top: '24%' },
-  { left: '86%', top: '64%' },
+  { left: '50%', top: '34%' },
+  { left: '26%', top: '22%' },
+  { left: '74%', top: '22%' },
 ];
 
 interface PedestalRig {
@@ -167,6 +181,7 @@ interface Active3DVfx {
   startTime: number;
   duration: number;
   isAoe: boolean;
+  skillStyle: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison';
   shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[];
   impacted: boolean;
 }
@@ -190,7 +205,11 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical' | 'orbit'>('cinematic');
+  const [layoutMode, setLayoutMode] = useState<'vertical' | 'horizontal'>('vertical');
   const themeCfg = STADIUM_3D_CONFIG[stageTheme] || STADIUM_3D_CONFIG.volcano;
+
+  const currentPlayerSlots = layoutMode === 'vertical' ? PLAYER_SLOTS_VERTICAL : PLAYER_SLOTS_HORIZONTAL;
+  const currentOppSlots = layoutMode === 'vertical' ? OPP_SLOTS_VERTICAL : OPP_SLOTS_HORIZONTAL;
 
   // Map of DOM elements for real-time 60fps 3D -> 2D Screen Projection
   const hudDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -204,6 +223,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     hurtUnit,
     hoveredSkillType,
     cameraMode,
+    layoutMode,
+    activeVfx,
   });
   combatStateRef.current = {
     playerTeam,
@@ -214,6 +235,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     hurtUnit,
     hoveredSkillType,
     cameraMode,
+    layoutMode,
+    activeVfx,
   };
 
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -291,48 +314,78 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     scene.add(impactLight);
     impactFlashLightRef.current = impactLight;
 
-    // 2. 3D Colosseum Main Platform & Surrounding Liquid/Void Sea
+    // 2. Friendly Natural Rectangular Meadow / Valley Floor & Energy Stream
     const seaGeo = new THREE.PlaneGeometry(120, 120);
     const seaMat = new THREE.MeshStandardMaterial({
       color: themeCfg.liquidHex,
       emissive: themeCfg.liquidHex,
-      emissiveIntensity: stageTheme === 'volcano' ? 0.65 : 0.25,
-      roughness: 0.25,
-      metalness: 0.6,
+      emissiveIntensity: stageTheme === 'volcano' ? 0.55 : 0.22,
+      roughness: 0.3,
+      metalness: 0.5,
     });
     const seaMesh = new THREE.Mesh(seaGeo, seaMat);
     seaMesh.rotation.x = -Math.PI / 2;
     seaMesh.position.y = -0.85;
     scene.add(seaMesh);
 
-    const stadiumGeo = new THREE.CylinderGeometry(10.8, 12.2, 0.9, 48);
+    // Friendly Rectangular Tactical Valley Platform (Chữ nhật bo viền thân thiện)
+    const rectWidth = layoutMode === 'vertical' ? 14.8 : 19.5;
+    const rectDepth = layoutMode === 'vertical' ? 14.2 : 12.6;
+    const stadiumGeo = new THREE.BoxGeometry(rectWidth, 0.9, rectDepth);
     const stadiumMat = new THREE.MeshStandardMaterial({
       color: themeCfg.floorHex,
-      roughness: 0.65,
-      metalness: 0.25,
+      roughness: 0.68,
+      metalness: 0.15,
     });
     const stadiumMesh = new THREE.Mesh(stadiumGeo, stadiumMat);
     stadiumMesh.position.y = -0.45;
     stadiumMesh.receiveShadow = true;
     scene.add(stadiumMesh);
 
-    // Glowing Colosseum Magic Ring on the Floor
-    const outerRingGeo = new THREE.RingGeometry(9.8, 10.2, 64);
+    // Natural Border Curb Stones & Wooden/Crystal Rails around the Rectangular Arena
+    const borderMat = new THREE.MeshStandardMaterial({
+      color: themeCfg.rimHex,
+      emissive: themeCfg.rimHex,
+      emissiveIntensity: 0.28,
+      roughness: 0.45,
+      metalness: 0.4,
+    });
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(rectWidth + 0.4, 0.32, 0.35), borderMat);
+    topRail.position.set(0, 0.12, -rectDepth / 2);
+    scene.add(topRail);
+
+    const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(rectWidth + 0.4, 0.24, 0.32), borderMat);
+    bottomRail.position.set(0, 0.08, rectDepth / 2);
+    scene.add(bottomRail);
+
+    const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, rectDepth + 0.4), borderMat);
+    leftRail.position.set(-rectWidth / 2, 0.1, 0);
+    scene.add(leftRail);
+
+    const rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, rectDepth + 0.4), borderMat);
+    rightRail.position.set(rectWidth / 2, 0.1, 0);
+    scene.add(rightRail);
+
+    // Central Dividing Stream / Tactical Midline & Center Emblem
+    const midLineGeo = new THREE.PlaneGeometry(
+      layoutMode === 'vertical' ? rectWidth - 0.8 : 0.35,
+      layoutMode === 'vertical' ? 0.35 : rectDepth - 0.8
+    );
     const outerRingMat = new THREE.MeshBasicMaterial({
       color: themeCfg.rimHex,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.55,
     });
-    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = 0.02;
-    scene.add(outerRing);
+    const midLine = new THREE.Mesh(midLineGeo, outerRingMat);
+    midLine.rotation.x = -Math.PI / 2;
+    midLine.position.y = 0.02;
+    scene.add(midLine);
 
-    const centerCircleGeo = new THREE.RingGeometry(2.1, 2.35, 48);
+    const centerCircleGeo = new THREE.RingGeometry(1.75, 2.05, 48);
     const centerCircle = new THREE.Mesh(centerCircleGeo, outerRingMat);
     centerCircle.rotation.x = -Math.PI / 2;
-    centerCircle.position.y = 0.02;
+    centerCircle.position.y = 0.025;
     scene.add(centerCircle);
 
     // 3. Load Real 3D Environment Props (.glb trees, pillars, rocks, totems, plants) around the Colosseum
@@ -468,8 +521,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     };
 
     pedestalsRef.current = {
-      player: PLAYER_3D_SLOTS.map(createPedestal),
-      opp: OPP_3D_SLOTS.map(createPedestal),
+      player: currentPlayerSlots.map(createPedestal),
+      opp: currentOppSlots.map(createPedestal),
     };
 
     const updateSize = () => {
@@ -498,33 +551,35 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       prevTime = now;
 
       const state = combatStateRef.current;
+      const pSlots = state.layoutMode === 'vertical' ? PLAYER_SLOTS_VERTICAL : PLAYER_SLOTS_HORIZONTAL;
+      const oSlots = state.layoutMode === 'vertical' ? OPP_SLOTS_VERTICAL : OPP_SLOTS_HORIZONTAL;
+      const baseCamZ = state.layoutMode === 'vertical' ? 14.8 : 16.0;
+      const baseCamY = state.layoutMode === 'vertical' ? 10.6 : 9.6;
 
       // Dynamic Camera Target Calculation (Cinematic Zoom on Attack/Ultimate vs Tactical vs Orbit)
       if (state.cameraMode === 'orbit') {
-        targetCamPos.set(Math.sin(elapsed * 0.35) * 15.5, 8.8, Math.cos(elapsed * 0.35) * 15.5);
+        targetCamPos.set(Math.sin(elapsed * 0.35) * 15.5, 9.2, Math.cos(elapsed * 0.35) * 15.5);
         targetLookAt.set(0, 0.8, 0);
       } else if (state.cameraMode === 'cinematic' && state.attackingUnit) {
         const atkSide = state.attackingUnit.side;
-        const atkSlots = atkSide === 'player' ? PLAYER_3D_SLOTS : OPP_3D_SLOTS;
+        const atkSlots = atkSide === 'player' ? pSlots : oSlots;
         const atkCoords = atkSlots[Math.min(2, Math.max(0, state.attackingUnit.index))];
         const activeVfxHasAoe = vfxQueueRef.current.some((v) => v.isAoe);
 
         if (activeVfxHasAoe) {
-          // Dramatic Ultimate Close-Up Zoom!
-          targetCamPos.set(atkCoords[0] * 0.45, 5.4, 9.8);
+          targetCamPos.set(atkCoords[0] * 0.45, 5.8, 10.4);
           targetLookAt.set(atkCoords[0] * 0.3, 1.3, atkCoords[2] * 0.4);
         } else {
-          // Action Lunge Camera Tilt
-          targetCamPos.set(atkCoords[0] * 0.22, 8.2, 13.8);
+          targetCamPos.set(atkCoords[0] * 0.22, 8.6, 13.5);
           targetLookAt.set(atkCoords[0] * 0.15, 0.9, 0);
         }
       } else {
         targetCamPos.set(
-          defaultCamPos.x + Math.sin(elapsed * 0.45) * 0.32,
-          defaultCamPos.y + Math.cos(elapsed * 0.35) * 0.14,
-          defaultCamPos.z
+          Math.sin(elapsed * 0.45) * 0.32,
+          baseCamY + Math.cos(elapsed * 0.35) * 0.14,
+          baseCamZ
         );
-        targetLookAt.set(0, 0.7, 0);
+        targetLookAt.set(0, 0.5, 0);
       }
 
       currentCamPos.lerp(targetCamPos, dt * 5.5);
@@ -618,11 +673,33 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               inst.setState('idle');
             }
 
-            const targetX = isAtk ? ped.basePos.x + (side === 'player' ? 1.85 : -1.85) : ped.basePos.x;
-            inst.group.position.x = THREE.MathUtils.lerp(inst.group.position.x, targetX, dt * 12);
+            // Melee Dash & Lunge toward Target Position in 3D space
+            let targetX = ped.basePos.x;
+            let targetZ = ped.basePos.z;
+            if (isAtk) {
+              const curVfx = state.activeVfx;
+              if (curVfx && curVfx.skillStyle === 'melee_dash') {
+                const enemySlots = side === 'player' ? oSlots : pSlots;
+                const tCoord = enemySlots[Math.min(2, Math.max(0, curVfx.toIdx))];
+                targetX = THREE.MathUtils.lerp(ped.basePos.x, tCoord[0], 0.68);
+                targetZ = THREE.MathUtils.lerp(ped.basePos.z, tCoord[2], 0.68);
+              } else if (state.layoutMode === 'vertical') {
+                targetZ = ped.basePos.z + (side === 'player' ? -1.4 : 1.4);
+              } else {
+                targetX = ped.basePos.x + (side === 'player' ? 1.85 : -1.85);
+              }
+            }
+            inst.group.position.x = THREE.MathUtils.lerp(inst.group.position.x, targetX, dt * 13);
             inst.group.position.y = ped.basePos.y + 0.36;
-            inst.group.position.z = ped.basePos.z;
-            inst.group.rotation.y = side === 'player' ? Math.PI * 0.45 : -Math.PI * 0.45;
+            inst.group.position.z = THREE.MathUtils.lerp(inst.group.position.z, targetZ, dt * 13);
+            inst.group.rotation.y =
+              state.layoutMode === 'vertical'
+                ? side === 'player'
+                  ? Math.PI
+                  : 0
+                : side === 'player'
+                ? Math.PI * 0.45
+                : -Math.PI * 0.45;
 
             inst.update(dt, elapsed);
 
@@ -644,7 +721,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         });
       });
 
-      // Update Active 3D Skill Projectiles & Shockwaves
+      // Update Active 3D Skill Projectiles & 5 Distinct Choreography Styles
       for (let i = vfxQueueRef.current.length - 1; i >= 0; i--) {
         const vfx = vfxQueueRef.current[i];
         const progress = (now - vfx.startTime) / vfx.duration;
@@ -652,11 +729,37 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         if (progress <= 1) {
           vfx.targetPositions.forEach((tPos, tIdx) => {
             const childOrb = vfx.mesh.children[tIdx];
-            if (childOrb) {
+            if (!childOrb) return;
+
+            if (vfx.skillStyle === 'meteor_aoe') {
+              // Sky Meteor Barrage: Rain down from Y=9.5 diagonally onto each enemy
+              const skyOrigin = new THREE.Vector3(tPos.x - 2.2, 9.5, tPos.z - 1.5);
+              childOrb.position.lerpVectors(skyOrigin, tPos, progress);
+              childOrb.rotation.x += dt * 12;
+              childOrb.rotation.z += dt * 12;
+            } else if (vfx.skillStyle === 'shield_pillar') {
+              // Sanctuary Pillar & Hexagonal Dome rising at target
+              childOrb.position.set(tPos.x, 0.4 + Math.sin(progress * Math.PI) * 0.8, tPos.z);
+              childOrb.rotation.y += dt * 6;
+              const s = 0.6 + Math.sin(progress * Math.PI) * 0.65;
+              childOrb.scale.set(s, 1 + progress * 0.5, s);
+            } else if (vfx.skillStyle === 'control_prison') {
+              // Frost / Void Crystal Cage locking around target
+              childOrb.position.set(tPos.x, 1.2, tPos.z);
+              childOrb.rotation.y += dt * 9;
+              const s = Math.min(1.25, progress * 1.6);
+              childOrb.scale.setScalar(s);
+            } else if (vfx.skillStyle === 'melee_dash') {
+              // Melee Crescent Slash Arc at target
+              childOrb.position.lerpVectors(vfx.startPos, tPos, Math.min(1, progress * 1.25));
+              childOrb.rotation.z += dt * 18;
+              childOrb.rotation.y += dt * 14;
+            } else {
+              // Beam Stream / Elemental Bolt
               childOrb.position.lerpVectors(vfx.startPos, tPos, progress);
-              childOrb.position.y += Math.sin(progress * Math.PI) * (vfx.isAoe ? 3.1 : 2.1);
-              childOrb.rotation.x += dt * 8;
-              childOrb.rotation.y += dt * 8;
+              childOrb.position.y += Math.sin(progress * Math.PI) * 0.65;
+              childOrb.rotation.x += dt * 10;
+              childOrb.rotation.y += dt * 10;
             }
           });
         } else {
@@ -705,12 +808,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       renderer.dispose();
       sceneRef.current = null;
     };
-  }, [stageTheme]);
+  }, [stageTheme, layoutMode]);
 
   // Synchronize 6 3D .glb Beast Models with playerTeam & oppTeam
   const teamSignature = [
-    ...playerTeam.map((u, i) => `p_${i}_${u.speciesId}_${u.stage}_${u.isShiny}`),
-    ...oppTeam.map((u, i) => `o_${i}_${u.speciesId}_${u.stage}_${u.isShiny}`),
+    ...playerTeam.map((u, i) => `p_${i}_${u.speciesId}_${u.stage}_${u.level}_${u.isShiny}`),
+    ...oppTeam.map((u, i) => `o_${i}_${u.speciesId}_${u.stage}_${u.level}_${u.isShiny}`),
   ].join('|');
 
   useEffect(() => {
@@ -734,7 +837,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           return;
         }
 
-        const unitSignature = `${unit.speciesId}_${unit.element}_${unit.stage}_${unit.rarity}_${unit.isShiny}`;
+        const unitSignature = `${unit.speciesId}_${unit.element}_${unit.stage}_${unit.level}_${unit.rarity}_${unit.isShiny}_${layoutMode}`;
         if (existing && existing.key === unitSignature) {
           return;
         }
@@ -749,6 +852,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           speciesId: unit.speciesId,
           element: unit.element,
           stage: unit.stage,
+          level: unit.level,
           rarity: unit.rarity,
           isShiny: unit.isShiny,
           targetHeight: idx === 0 ? 2.35 : 2.0,
@@ -758,34 +862,41 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             return;
           }
           inst.group.position.set(coords[0], coords[1] + 0.36, coords[2]);
-          inst.group.rotation.y = side === 'player' ? Math.PI * 0.45 : -Math.PI * 0.45;
+          inst.group.rotation.y =
+            layoutMode === 'vertical'
+              ? side === 'player'
+                ? Math.PI
+                : 0
+              : side === 'player'
+              ? Math.PI * 0.45
+              : -Math.PI * 0.45;
           sceneRef.current.add(inst.group);
           beastInstancesRef.current.set(slotKey, { key: unitSignature, inst });
         });
       });
     };
 
-    syncSide('player', playerTeam, PLAYER_3D_SLOTS);
-    syncSide('opp', oppTeam, OPP_3D_SLOTS);
+    syncSide('player', playerTeam, currentPlayerSlots);
+    syncSide('opp', oppTeam, currentOppSlots);
 
     return () => {
       isEffectCancelled = true;
     };
-  }, [teamSignature, stageTheme]);
+  }, [teamSignature, stageTheme, layoutMode]);
 
-  // Spawn 3D Skill Projectiles & Shockwaves in Three.js Space when activeVfx triggers
+  // Spawn 5 Distinct 3D Skill Choreography Styles in Three.js Space when activeVfx triggers
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || !activeVfx) return;
 
-    const fromSlots = activeVfx.fromSide === 'player' ? PLAYER_3D_SLOTS : OPP_3D_SLOTS;
+    const fromSlots = activeVfx.fromSide === 'player' ? currentPlayerSlots : currentOppSlots;
     const toSlots = activeVfx.isHeal
       ? activeVfx.fromSide === 'player'
-        ? PLAYER_3D_SLOTS
-        : OPP_3D_SLOTS
+        ? currentPlayerSlots
+        : currentOppSlots
       : activeVfx.fromSide === 'player'
-      ? OPP_3D_SLOTS
-      : PLAYER_3D_SLOTS;
+      ? currentOppSlots
+      : currentPlayerSlots;
 
     const startCoords = fromSlots[Math.min(2, Math.max(0, activeVfx.fromIdx))];
     const startPos = new THREE.Vector3(startCoords[0], 1.4, startCoords[2]);
@@ -802,28 +913,82 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 
     const elemColors = ELEMENT_3D_COLORS[activeVfx.type] || ELEMENT_3D_COLORS.fire;
     const vfxColor = activeVfx.isHeal ? 0x4ade80 : elemColors.main;
+    const skillStyle =
+      activeVfx.skillStyle ||
+      (activeVfx.isHeal ? 'shield_pillar' : activeVfx.isAoe ? 'meteor_aoe' : 'beam_stream');
 
     const vfxGroup = new THREE.Group();
     const shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
 
-    const orbScale = activeVfx.isAoe ? 1.35 : 1.0;
-
     targetPositions.forEach(() => {
       const orbGroup = new THREE.Group();
-      const coreGeo = new THREE.OctahedronGeometry(0.42 * orbScale, 1);
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      orbGroup.add(coreMesh);
 
-      const shellGeo = new THREE.IcosahedronGeometry(0.64 * orbScale, 1);
-      const shellMat = new THREE.MeshBasicMaterial({
-        color: vfxColor,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.85,
-      });
-      const shellMesh = new THREE.Mesh(shellGeo, shellMat);
-      orbGroup.add(shellMesh);
+      if (skillStyle === 'melee_dash') {
+        // Glowing 3D Crescent Blade Slash Wave
+        const crescentGeo = new THREE.TorusGeometry(0.95, 0.12, 8, 24, Math.PI * 1.15);
+        const crescentMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        const crescentMesh = new THREE.Mesh(crescentGeo, crescentMat);
+        orbGroup.add(crescentMesh);
+
+        const outerBladeGeo = new THREE.TorusGeometry(1.12, 0.08, 8, 24, Math.PI * 1.25);
+        const outerBladeMat = new THREE.MeshBasicMaterial({ color: vfxColor, transparent: true, opacity: 0.85 });
+        orbGroup.add(new THREE.Mesh(outerBladeGeo, outerBladeMat));
+      } else if (skillStyle === 'meteor_aoe') {
+        // Giant Craggy Elemental Meteor with Flame Tail
+        const meteorGeo = new THREE.DodecahedronGeometry(0.78, 1);
+        const meteorMat = new THREE.MeshStandardMaterial({
+          color: vfxColor,
+          emissive: vfxColor,
+          emissiveIntensity: 1.2,
+          roughness: 0.3,
+        });
+        orbGroup.add(new THREE.Mesh(meteorGeo, meteorMat));
+
+        const tailGeo = new THREE.ConeGeometry(0.55, 2.2, 8);
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.75 });
+        const tailMesh = new THREE.Mesh(tailGeo, tailMat);
+        tailMesh.position.y = 1.1;
+        orbGroup.add(tailMesh);
+      } else if (skillStyle === 'shield_pillar') {
+        // Vertical Sanctuary Light Pillar + Hexagonal Shield Dome
+        const pillarGeo = new THREE.CylinderGeometry(1.15, 1.15, 3.8, 16, 1, true);
+        const pillarMat = new THREE.MeshBasicMaterial({
+          color: vfxColor,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide,
+        });
+        orbGroup.add(new THREE.Mesh(pillarGeo, pillarMat));
+
+        const domeGeo = new THREE.IcosahedronGeometry(1.25, 1);
+        const domeMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.75,
+        });
+        orbGroup.add(new THREE.Mesh(domeGeo, domeMat));
+      } else if (skillStyle === 'control_prison') {
+        // 3D Crystal Prison Cage
+        const prisonGeo = new THREE.OctahedronGeometry(1.15, 0);
+        const prisonMat = new THREE.MeshBasicMaterial({
+          color: vfxColor,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.9,
+        });
+        orbGroup.add(new THREE.Mesh(prisonGeo, prisonMat));
+      } else {
+        // Multi-Ring Energy Laser Spear (beam_stream)
+        const spearGeo = new THREE.ConeGeometry(0.32, 1.65, 8);
+        spearGeo.rotateX(Math.PI / 2);
+        const spearMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        orbGroup.add(new THREE.Mesh(spearGeo, spearMat));
+
+        const ringGeo = new THREE.TorusGeometry(0.52, 0.06, 8, 20);
+        const ringMat = new THREE.MeshBasicMaterial({ color: vfxColor });
+        orbGroup.add(new THREE.Mesh(ringGeo, ringMat));
+      }
 
       orbGroup.position.copy(startPos);
       vfxGroup.add(orbGroup);
@@ -852,8 +1017,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       targetPositions,
       color: vfxColor,
       startTime: performance.now(),
-      duration: activeVfx.isAoe ? 320 : 260,
+      duration: activeVfx.isAoe ? 360 : 280,
       isAoe: !!activeVfx.isAoe,
+      skillStyle,
       shockwaves,
       impacted: false,
     });
@@ -1194,6 +1360,20 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               border: `1px solid ${themeCfg.ringCss}`,
               fontWeight: 900,
               fontSize: '0.68rem',
+            }}
+          />
+          <Chip
+            label={layoutMode === 'vertical' ? '📐 Sàn Dọc Chữ Nhật' : '↔️ Sàn Ngang Cổ Điển'}
+            size="small"
+            onClick={() => setLayoutMode((prev) => (prev === 'vertical' ? 'horizontal' : 'vertical'))}
+            sx={{
+              cursor: 'pointer',
+              bgcolor: 'rgba(34, 197, 94, 0.18)',
+              color: '#4ade80',
+              border: '1px solid rgba(34, 197, 94, 0.45)',
+              fontWeight: 900,
+              fontSize: '0.66rem',
+              '&:hover': { bgcolor: 'rgba(34, 197, 94, 0.3)' },
             }}
           />
           <Chip

@@ -28,7 +28,12 @@ import {
   ELEMENT_CONFIG,
   RARITY_CONFIG,
 } from '../services/beastCatalog';
-import { beastInventoryService, SPIRIT_RUNE_CONFIG, type UserResources } from '../services/beastInventoryService';
+import {
+  beastInventoryService,
+  SPIRIT_RUNE_CONFIG,
+  HABITAT_UNLOCK_COST,
+  type UserResources,
+} from '../services/beastInventoryService';
 import { loadEnvironmentProp3D, registerBeast3DViewport, type PropModelKey } from '../services/threeModelCache';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
@@ -122,6 +127,12 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [openTeamModal, setOpenTeamModal] = useState(false);
   const [biome, setBiome] = useState<HabitatBiome>('forest');
+  const [unlockedBiomes, setUnlockedBiomes] = useState<HabitatBiome[]>(() =>
+    beastInventoryService.getUnlockedBiomes()
+  );
+  const [biomeLevels, setBiomeLevels] = useState<Record<HabitatBiome, number>>(() =>
+    beastInventoryService.getBiomeLevels()
+  );
   const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
@@ -129,6 +140,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
   const species = BEAST_CATALOG[activeBeast.speciesId] || BEAST_CATALOG.ember_lizard;
   const currentBiome = BIOME_CONFIG[biome];
+  const currentBiomeLevel = biomeLevels[biome] || 1;
+  const maxRoamingCapacity = 3 + currentBiomeLevel; // Lv.1 = 4 beasts, Lv.5 = 8 beasts
 
   // 3D WebGL Habitat Environment Scenery (loads real .glb 3D trees, rocks, totems, plants & glowing crystals)
   useEffect(() => {
@@ -262,10 +275,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     return s && s.group === selectedGroup;
   });
 
-  // Sync roaming agents when beasts list changes
+  // Sync roaming agents when beasts list or habitat capacity changes
   useEffect(() => {
     setRoamingAgents((prev) => {
-      return beasts.slice(0, 8).map((b, idx) => {
+      return beasts.slice(0, maxRoamingCapacity).map((b, idx) => {
         const existing = prev.find((a) => a.instanceId === b.instanceId);
         if (existing) return existing;
         const startX = 18 + ((idx * 19) % 64);
@@ -439,21 +452,54 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const canEvolve = !!species.evolvesTo && activeBeast.level >= (species.evolveLevel || 16);
   const starUpCost = activeBeast.stars * 20;
 
-  // Toggle Beast in 3v3 Team
+  // Habitat Unlock & Upgrade Handlers
+  const handleSelectOrUnlockBiome = (bKey: HabitatBiome) => {
+    if (unlockedBiomes.includes(bKey)) {
+      setBiome(bKey);
+      return;
+    }
+    const res = beastInventoryService.unlockBiome(bKey);
+    setActionFeedback(res.message);
+    if (res.success) {
+      setUnlockedBiomes(res.unlocked);
+      setBiome(bKey);
+      onRefreshData();
+    }
+  };
+
+  const handleUpgradeBiome = () => {
+    const res = beastInventoryService.upgradeBiome(biome);
+    setActionFeedback(res.message);
+    if (res.success) {
+      setBiomeLevels(beastInventoryService.getBiomeLevels());
+      onRefreshData();
+    }
+  };
+
+  // Smooth 1-Click Select / Deselect Beast in 3v3 Team (No blocking browser alerts!)
   const toggleTeamMember = (instanceId: string) => {
     let currentTeamIds = team.map((b) => b.instanceId);
+    const targetBeast = beasts.find((b) => b.instanceId === instanceId);
     if (currentTeamIds.includes(instanceId)) {
       if (currentTeamIds.length <= 1) {
-        alert('Đội hình chiến đấu cần ít nhất 1 thần thú!');
+        setActionFeedback('⚠️ Đội hình xuất chiến cần giữ lại ít nhất 1 thần thú tiên phong!');
         return;
       }
       currentTeamIds = currentTeamIds.filter((id) => id !== instanceId);
+      setActionFeedback(`➖ Đã bỏ chọn [${targetBeast?.nickname || 'Thần thú'}] khỏi đội hình 3v3.`);
     } else {
       if (currentTeamIds.length >= 3) {
-        alert('Đội hình tối đa 3 thần thú (3v3)! Hãy bỏ bớt 1 con trước khi thêm.');
-        return;
+        // Automatically replace the 3rd slot so 1-click selection always works smoothly
+        const replacedId = currentTeamIds[2];
+        const replacedBeast = beasts.find((b) => b.instanceId === replacedId);
+        currentTeamIds = [currentTeamIds[0], currentTeamIds[1], instanceId];
+        setActionFeedback(
+          `🔄 Đã đưa [${targetBeast?.nickname}] vào Đội hình 3v3 (thay thế vị trí của [${replacedBeast?.nickname}])!`
+        );
+      } else {
+        currentTeamIds.push(instanceId);
+        setActionFeedback(`✅ Đã chọn [${targetBeast?.nickname}] vào Đội hình chiến đấu 3v3 (${currentTeamIds.length}/3)!`);
       }
-      currentTeamIds.push(instanceId);
     }
     beastInventoryService.saveActiveTeam(currentTeamIds);
     onUpdateTeam(currentTeamIds);
@@ -490,10 +536,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <Typography variant="h6" fontWeight={900} sx={{ color: currentBiome.accentColor }}>
-                🏡 CHUỒNG SINH THÁI THẦN THÚ: {currentBiome.name.toUpperCase()}
+                🏡 {currentBiome.name.toUpperCase()} (CẤP {currentBiomeLevel}/5)
               </Typography>
               <Chip
-                label={currentBiome.badge}
+                label={`${currentBiome.badge} • Sức chứa: ${Math.min(beasts.length, maxRoamingCapacity)}/${maxRoamingCapacity}`}
                 size="small"
                 sx={{
                   bgcolor: 'rgba(255,255,255,0.08)',
@@ -502,35 +548,57 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   border: `1px solid ${currentBiome.fenceColor}`,
                 }}
               />
+              {currentBiomeLevel < 5 && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={handleUpgradeBiome}
+                  sx={{
+                    py: 0.2,
+                    px: 1,
+                    fontSize: '0.68rem',
+                    fontWeight: 900,
+                    borderColor: '#fde047',
+                    color: '#fde047',
+                    bgcolor: 'rgba(250, 204, 21, 0.1)',
+                  }}
+                >
+                  ⬆️ Nâng Chuồng Lv.{currentBiomeLevel + 1} ({currentBiomeLevel * 800} 🪙)
+                </Button>
+              )}
             </Box>
             <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.3 }}>
-              {currentBiome.bonusDesc} (Click trực tiếp vào thú đang đi dạo để Vuốt Ve nhận +50 🪙 Vàng!)
+              {currentBiome.bonusDesc} (Mới vào mở sẵn Chuồng Rừng; các Chuồng nguyên tố khác cần mở khóa bằng Vàng/Kim Cương!)
             </Typography>
           </Box>
 
-          {/* Biome Switcher Buttons */}
+          {/* Biome Switcher & Unlock Buttons */}
           <Box sx={{ display: 'flex', gap: 0.8, flexWrap: 'wrap' }}>
             {(Object.keys(BIOME_CONFIG) as HabitatBiome[]).map((bKey) => {
               const cfg = BIOME_CONFIG[bKey];
               const active = biome === bKey;
+              const isUnlocked = unlockedBiomes.includes(bKey);
+              const unlockCost = HABITAT_UNLOCK_COST[bKey];
               return (
                 <Button
                   key={bKey}
                   size="small"
                   variant={active ? 'contained' : 'outlined'}
-                  onClick={() => setBiome(bKey)}
+                  onClick={() => handleSelectOrUnlockBiome(bKey)}
                   sx={{
                     fontWeight: 800,
-                    fontSize: '0.72rem',
+                    fontSize: '0.7rem',
                     borderRadius: 2,
                     textTransform: 'none',
-                    bgcolor: active ? cfg.fenceColor : 'rgba(15,23,42,0.7)',
-                    color: active ? '#000' : '#cbd5e1',
-                    borderColor: cfg.fenceColor,
+                    bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.7)' : 'rgba(15,23,42,0.9)',
+                    color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047',
+                    borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250, 204, 21, 0.45)',
                     '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' },
                   }}
                 >
-                  {cfg.name}
+                  {isUnlocked
+                    ? `${cfg.name} (Lv.${biomeLevels[bKey] || 1})`
+                    : `🔒 Mở ${cfg.name} (${unlockCost.gold}🪙${unlockCost.gems > 0 ? `+${unlockCost.gems}💎` : ''})`}
                 </Button>
               );
             })}
@@ -643,10 +711,12 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   </Box>
                 )}
 
-                {/* Custom Mythic Beast Vector Sprite Walking */}
+                {/* Custom Mythic Beast 3D Model Walking (with Biological Growth Stage) */}
                 <MythicBeastVisual
                   speciesId={b.speciesId}
                   element={bSpecies.element}
+                  stage={bSpecies.stage}
+                  level={b.level}
                   rarity={bSpecies.rarity}
                   isShiny={b.isShiny}
                   variant={b.variant}
@@ -800,6 +870,96 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               </Typography>
             </Box>
 
+            {/* LIVE 3V3 ACTIVE TEAM SLOTS BAR WITH 1-CLICK DESELECT */}
+            <Box
+              sx={{
+                mb: 1.5,
+                p: 1,
+                borderRadius: 2,
+                bgcolor: 'rgba(9, 14, 23, 0.9)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+              }}
+            >
+              <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8', display: 'block', mb: 0.6, fontSize: '0.66rem' }}>
+                ⚔️ ĐỘI HÌNH XUẤT CHIẾN 3V3 ({team.length}/3 — Bấm ✕ để bỏ chọn nhanh):
+              </Typography>
+              <Grid container spacing={0.8}>
+                {[0, 1, 2].map((slotIdx) => {
+                  const member = team[slotIdx];
+                  return (
+                    <Grid item xs={4} key={slotIdx}>
+                      <Box
+                        onClick={() => member && onSelectActiveBeast(member)}
+                        sx={{
+                          p: 0.6,
+                          borderRadius: 1.5,
+                          bgcolor: member ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255,255,255,0.03)',
+                          border: `1px dashed ${member ? '#38bdf8' : 'rgba(255,255,255,0.15)'}`,
+                          textAlign: 'center',
+                          position: 'relative',
+                          cursor: member ? 'pointer' : 'default',
+                          minHeight: 54,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Typography variant="caption" sx={{ fontSize: '0.56rem', color: '#94a3b8', fontWeight: 800 }}>
+                          {slotIdx === 0 ? '🛡️ TIÊN PHONG' : `⚔️ HẬU PHƯƠNG ${slotIdx}`}
+                        </Typography>
+                        {member ? (
+                          <>
+                            <Typography
+                              variant="caption"
+                              fontWeight={900}
+                              sx={{
+                                color: '#f8fafc',
+                                fontSize: '0.64rem',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {member.nickname}
+                            </Typography>
+                            <Typography variant="caption" sx={{ fontSize: '0.56rem', color: '#fde047', fontWeight: 800 }}>
+                              Lv.{member.level}
+                            </Typography>
+                            {team.length > 1 && (
+                              <Box
+                                component="span"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleTeamMember(member.instanceId);
+                                }}
+                                sx={{
+                                  position: 'absolute',
+                                  top: 2,
+                                  right: 4,
+                                  fontSize: '0.62rem',
+                                  fontWeight: 900,
+                                  color: '#f87171',
+                                  cursor: 'pointer',
+                                  '&:hover': { color: '#ef4444', transform: 'scale(1.2)' },
+                                }}
+                                title="Bỏ chọn khỏi đội hình"
+                              >
+                                ✕
+                              </Box>
+                            )}
+                          </>
+                        ) : (
+                          <Typography variant="caption" sx={{ fontSize: '0.6rem', color: '#64748b' }}>
+                            + Trống
+                          </Typography>
+                        )}
+                      </Box>
+                    </Grid>
+                  );
+                })}
+              </Grid>
+            </Box>
+
             {/* 5-Group Filter Bar */}
             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1.5 }}>
               <Button
@@ -876,6 +1036,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     <MythicBeastVisual
                       speciesId={b.speciesId}
                       element={bSpecies.element}
+                      stage={bSpecies.stage}
+                      level={b.level}
                       rarity={bSpecies.rarity}
                       isShiny={b.isShiny}
                       variant={b.variant}
@@ -908,19 +1070,31 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                       </Box>
                     </Box>
 
-                    {isInTeam && (
-                      <Chip
-                        label="ĐỘI HÌNH"
-                        size="small"
-                        sx={{
-                          bgcolor: 'rgba(56, 189, 248, 0.2)',
-                          color: '#38bdf8',
-                          fontSize: '0.6rem',
-                          height: 18,
-                          fontWeight: 900,
-                        }}
-                      />
-                    )}
+                    <Button
+                      size="small"
+                      variant={isInTeam ? 'contained' : 'outlined'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleTeamMember(b.instanceId);
+                      }}
+                      sx={{
+                        minWidth: 0,
+                        px: 1,
+                        py: 0.3,
+                        fontSize: '0.62rem',
+                        fontWeight: 900,
+                        borderRadius: 1.5,
+                        textTransform: 'none',
+                        bgcolor: isInTeam ? 'rgba(239, 68, 68, 0.18)' : 'rgba(56, 189, 248, 0.12)',
+                        color: isInTeam ? '#f87171' : '#38bdf8',
+                        borderColor: isInTeam ? 'rgba(239, 68, 68, 0.45)' : 'rgba(56, 189, 248, 0.4)',
+                        '&:hover': {
+                          bgcolor: isInTeam ? 'rgba(239, 68, 68, 0.32)' : 'rgba(56, 189, 248, 0.25)',
+                        },
+                      }}
+                    >
+                      {isInTeam ? '✕ Bỏ Chọn' : '+ Chọn Đội'}
+                    </Button>
                   </Box>
                 );
               })}
@@ -1002,15 +1176,35 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               </Box>
             </Box>
 
-            {/* Beast Visual Showcase with Custom Mythic SVG Artwork */}
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', my: 2 }}>
+            {/* Beast Visual Showcase with 3D Biological Life Stages (Egg/Baby -> Juvenile -> Adult/Titan + X/Y/Z Parts) */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', my: 1.5 }}>
               <MythicBeastVisual
                 speciesId={activeBeast.speciesId}
                 element={species.element}
+                stage={species.stage}
+                level={activeBeast.level}
                 rarity={species.rarity}
                 isShiny={activeBeast.isShiny}
                 variant={activeBeast.variant}
                 size={180}
+              />
+              <Chip
+                label={
+                  activeBeast.level <= 2 && species.stage === 1
+                    ? '🥚 Giai đoạn 1: Ấu Thú Sơ Sinh / Mới Nở (Lv.1-2)'
+                    : activeBeast.level < 15 && species.stage < 3
+                    ? '🦖 Giai đoạn 2: Trưởng Thành (+Sừng Chiến Đấu X & Gai Lưng Y)'
+                    : '👑 Giai đoạn 3: Thần Hóa Tối Thượng (+Đôi Cánh Z, Vũ Khí Tộc & Hào Quang)'
+                }
+                size="small"
+                sx={{
+                  mt: 0.5,
+                  bgcolor: 'rgba(250, 204, 21, 0.14)',
+                  color: '#fde047',
+                  border: '1px solid rgba(250, 204, 21, 0.4)',
+                  fontWeight: 800,
+                  fontSize: '0.66rem',
+                }}
               />
             </Box>
 

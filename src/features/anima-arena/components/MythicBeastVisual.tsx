@@ -14,6 +14,7 @@ export interface MythicBeastVisualProps {
   speciesId: string;
   element?: BeastElement;
   stage?: 1 | 2 | 3;
+  level?: number;
   rarity?: BeastRarity;
   isShiny?: boolean;
   variant?: BeastVariant;
@@ -32,6 +33,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   speciesId,
   element: elementProp,
   stage: stageProp,
+  level = 1,
   rarity: rarityProp,
   isShiny = false,
   variant: variantProp,
@@ -120,6 +122,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       speciesId,
       element,
       stage,
+      level,
       rarity,
       isShiny,
       variant,
@@ -167,7 +170,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
         beastRef.current = null;
       }
     };
-  }, [speciesId, element, stage, rarity, isShiny, variant, size]);
+  }, [speciesId, element, stage, level, rarity, isShiny, variant, size]);
 
   return (
     <Box

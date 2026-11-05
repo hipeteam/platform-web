@@ -19,7 +19,7 @@ import {
 } from '@mui/icons-material';
 import type { PlayerBeast, BeastSkill, BeastElement } from '../types/beast.types';
 import { BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
-import { calculateDamage, createCombatantState } from '../services/combatDamageEngine';
+import { calculateDamage, createCombatantState, getElementMultiplier } from '../services/combatDamageEngine';
 import { Arena3v3Stage, type CombatBeastUnit, type TurnOrderItem } from './Arena3v3Stage';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastInventoryService, SPIRIT_RUNE_CONFIG, type UserResources } from '../services/beastInventoryService';
@@ -307,6 +307,10 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 }) => {
   const [mode, setMode] = useState<'pve' | 'pvp'>('pve');
   const [stageIdx, setStageIdx] = useState(0);
+  const [unlockedStageIdx, setUnlockedStageIdx] = useState<number>(() =>
+    beastInventoryService.getUnlockedStageIdx()
+  );
+  const [matchPhase, setMatchPhase] = useState<'ready' | 'fighting' | 'finished'>('ready');
   const [pvpRivalIdx, setPvpRivalIdx] = useState(0);
   const [pvpElo, setPvpElo] = useState<number>(() => {
     try {
@@ -357,6 +361,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     toIdx: number;
     isAoe?: boolean;
     isHeal?: boolean;
+    skillStyle?: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison';
     id: number;
   } | null>(null);
 
@@ -399,12 +404,50 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     return resolved.slice(0, 3);
   };
 
-  // Initialize Match (Supports both PvE Campaign Stages & Ranked PvP Rivals)
-  const initMatch = (targetStageIdx = stageIdx, targetRivalIdx = pvpRivalIdx) => {
+  // Procedural Randomized Enemy Generator per Stage (Thú trong ải sinh ngẫu nhiên thay vì cố định)
+  const generateRandomStageTeam = (targetStageIdx: number) => {
+    const baseStage = CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
+    const allSpecies = Object.values(BEAST_CATALOG);
+    const prefixes = ['Thủ Lĩnh', 'Cuồng Nộ', 'Tinh Anh', 'Biến Dị', 'Hộ Vệ', 'Hoang Dã'];
+    const targetStageTier: 1 | 2 | 3 = targetStageIdx >= 5 ? 3 : targetStageIdx >= 2 ? 2 : 1;
+
+    // Filter pool suitable for the stage tier, fallback to all species
+    let pool = allSpecies.filter((s) =>
+      targetStageTier === 1 ? s.stage <= 2 : targetStageTier === 2 ? s.stage >= 1 && s.stage <= 3 : s.stage >= 2
+    );
+    if (pool.length < 3) pool = allSpecies;
+
+    // Shuffle pool to pick 3 distinct random species every match
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    return [0, 1, 2].map((slotIdx) => {
+      // Keep Final Boss in Slot 0 of Stage 8, randomize everything else
+      const chosen =
+        targetStageIdx === 7 && slotIdx === 0
+          ? BEAST_CATALOG.void_emperor || shuffled[0]
+          : shuffled[slotIdx % shuffled.length];
+      const baseLv = baseStage.team[slotIdx]?.level || Math.max(1, targetStageIdx * 5);
+      const lvVariance = targetStageIdx === 0 ? 0 : Math.floor(Math.random() * 3) - 1;
+      const finalLv = Math.max(1, baseLv + lvVariance);
+      const prefix = slotIdx === 0 ? 'Thủ Lĩnh' : prefixes[Math.floor(Math.random() * prefixes.length)];
+      return {
+        speciesId: chosen.id,
+        name: `${prefix} ${chosen.name}`,
+        level: finalLv,
+        stage: chosen.stage,
+        rarity: chosen.rarity,
+      };
+    });
+  };
+
+  // Initialize Match (Supports both PvE Campaign Stages with Randomized Enemies & Ranked PvP Rivals)
+  const initMatch = (targetStageIdx = stageIdx, targetRivalIdx = pvpRivalIdx, autoStart = false) => {
+    // Always stop Auto when resetting or preparing a new match
+    setIsAuto(false);
     const stageDef =
       mode === 'pvp'
         ? PVP_RIVALS[Math.min(targetRivalIdx, PVP_RIVALS.length - 1)]
         : CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
+    const oppTeamTemplate = mode === 'pvp' ? stageDef.team : generateRandomStageTeam(targetStageIdx);
 
     // Build 3 Player Units (Always exactly 3 units fielded)
     const activeTeam = resolveActiveTeam();
@@ -444,15 +487,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       return unit;
     });
 
-    // Build 3 Opponent Units
-    const newOUnits: CombatBeastUnit[] = stageDef.team.map((t, idx) => {
+    // Build 3 Opponent Units (Randomized in PvE)
+    const newOUnits: CombatBeastUnit[] = oppTeamTemplate.map((t, idx) => {
       const s = BEAST_CATALOG[t.speciesId] || BEAST_CATALOG.ember_lizard;
       const effectiveLv = t.level;
       const enemyScale = mode === 'pvp' ? 0.92 : targetStageIdx <= 1 ? 0.72 : 0.88;
       const hp = Math.round(s.baseStats.hp * (1 + (effectiveLv - 1) * 0.04) * enemyScale);
       const spd = s.baseStats.spd + effectiveLv;
       return {
-        instanceId: `opp_${mode}_${targetStageIdx}_${idx}`,
+        instanceId: `opp_${mode}_${targetStageIdx}_${idx}_${Date.now()}`,
         speciesId: t.speciesId,
         name: t.name,
         group: s.group,
@@ -468,7 +511,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         maxHp: hp,
         barrierHp: 0,
         energy: 1,
-        isShiny: idx === 0 && (mode === 'pvp' ? targetRivalIdx >= 2 : targetStageIdx >= 5),
+        isShiny: (idx === 0 && (mode === 'pvp' ? targetRivalIdx >= 2 : targetStageIdx >= 5)) || Math.random() < 0.15,
         isFainted: false,
         burnTurnsLeft: 0,
         freezeTurnsLeft: 0,
@@ -502,10 +545,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     setTurnStep(0);
     setActiveUnit({ side: 'player', index: fastestPIdx });
     setBattleOutcome('ongoing');
+    setMatchPhase(autoStart ? 'fighting' : 'ready');
     setIsTurnLocked(false);
     setCombatLogs([
-      `🏟️ KHỞI TRANH 3V3: ${stageDef.title} — Kích hoạt [${teamSynergy.name}]!`,
-      `⚡ [${newPUnits[fastestPIdx]?.name}] có Tốc Độ cao nhất (${newPUnits[fastestPIdx]?.spd} SPD -> 100% ATB), giành quyền tiên phong!`,
+      `🏟️ SẴN SÀNG 3V3: ${stageDef.title} — Đội địch xuất hiện: ${newOUnits.map((u) => u.name).join(', ')}!`,
+      `⚡ Bấm [⚔️ BẮT ĐẦU CHIẾN ĐẤU] hoặc bật [TỰ ĐỘNG] để khai chiến!`,
     ]);
   };
 
@@ -551,9 +595,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     });
   }, [playerUnits, oppUnits, activeUnit]);
 
-  // Reactive Bot Turn & Continuous Uninterrupted Auto-Battle Driver
+  // Reactive Bot Turn & Continuous Uninterrupted Auto-Battle Driver (Only runs during 'fighting' phase!)
   useEffect(() => {
-    if (battleOutcome !== 'ongoing' || isTurnLocked) return;
+    if (matchPhase !== 'fighting' || battleOutcome !== 'ongoing' || isTurnLocked) return;
 
     if (activeUnit.side === 'opp') {
       const delay = speedMultiplier === 2 ? 220 : 450;
@@ -578,7 +622,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       }, delay);
       return () => clearTimeout(timer);
     }
-  }, [turnStep, activeUnit.side, activeUnit.index, battleOutcome, isTurnLocked, isAuto, speedMultiplier]);
+  }, [matchPhase, turnStep, activeUnit.side, activeUnit.index, battleOutcome, isTurnLocked, isAuto, speedMultiplier]);
 
   // True Speed Action Gauge (ATB 0% -> 100%) Turn Advancement Engine
   const advanceTurn = (
@@ -590,8 +634,17 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     const allODead = nextO.every((u) => u.isFainted || u.currentHp <= 0);
     if (allODead) {
       playCombatSfx('victory', sfxEnabled);
+      // Automatically STOP Auto when 1 match ends!
+      setIsAuto(false);
+      setMatchPhase('finished');
       setBattleOutcome('victory');
       setIsTurnLocked(false);
+
+      // Unlock the next sequential Campaign Stage if player beat their highest unlocked stage
+      if (mode === 'pve' && stageIdx >= unlockedStageIdx && stageIdx < CAMPAIGN_STAGES.length - 1) {
+        const nextUnlocked = beastInventoryService.unlockStageIdx(stageIdx + 1);
+        setUnlockedStageIdx(nextUnlocked);
+      }
 
       const stageDef =
         mode === 'pvp'
@@ -632,7 +685,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       onResourcesUpdated();
 
       setCombatLogs((prev) => [
-        `🏆 CHIẾN THẮNG! Cả đội nhận EXP Thực Chiến (+1 Cấp), +${stageDef.rewardGold} 🪙 Vàng, +${stageDef.rewardGems} 💎 Kim Cương${eloMsg}`,
+        `🏆 CHIẾN THẮNG! Auto đã tự động dừng. Cả đội nhận EXP (+1 Cấp), +${stageDef.rewardGold} 🪙 Vàng, +${stageDef.rewardGems} 💎 Kim Cương${eloMsg}`,
         ...prev,
       ]);
       return;
@@ -640,6 +693,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 
     const allPDead = nextP.every((u) => u.isFainted || u.currentHp <= 0);
     if (allPDead) {
+      // Automatically STOP Auto when 1 match ends!
+      setIsAuto(false);
+      setMatchPhase('finished');
       setBattleOutcome('defeat');
       setIsTurnLocked(false);
 
@@ -792,6 +848,20 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 
     const isStatusBuff = skill.power === 0;
     const isAoe = skill.energyCost >= 3;
+    const skillStyle: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison' =
+      isStatusBuff
+        ? 'shield_pillar'
+        : isAoe
+        ? 'meteor_aoe'
+        : skill.effectType === 'freeze' || skill.effectType === 'stun'
+        ? 'control_prison'
+        : skill.category === 'physical' || skill.energyCost === 0
+        ? 'melee_dash'
+        : 'beam_stream';
+
+    if (matchPhase === 'ready') {
+      setMatchPhase('fighting');
+    }
     playCombatSfx(isStatusBuff ? 'buff' : isAoe ? 'ult' : 'attack', sfxEnabled);
 
     setAttackingUnit({ side: 'player', index: pIdx });
@@ -802,6 +872,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       toIdx: isStatusBuff ? pIdx : tIdx,
       isAoe,
       isHeal: isStatusBuff || skill.effectType === 'lifesteal',
+      skillStyle,
       id: Date.now(),
     });
 
@@ -1009,12 +1080,23 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     bot.statusIcons = computeStatusIcons(bot);
     currentO[botIdx] = bot;
 
+    const botSkillStyle: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison' =
+      chosenSkill.energyCost >= 3
+        ? 'meteor_aoe'
+        : chosenSkill.effectType === 'freeze' || chosenSkill.effectType === 'stun'
+        ? 'control_prison'
+        : chosenSkill.category === 'physical' || chosenSkill.energyCost === 0
+        ? 'melee_dash'
+        : 'beam_stream';
+
+    playCombatSfx('attack', sfxEnabled);
     setAttackingUnit({ side: 'opp', index: botIdx });
     setActiveVfx({
       type: chosenSkill.element,
       fromSide: 'opp',
       fromIdx: botIdx,
       toIdx: targetPIdx,
+      skillStyle: botSkillStyle,
       id: Date.now(),
     });
 
@@ -1154,7 +1236,13 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             variant={isAuto ? 'contained' : 'outlined'}
             size="small"
             startIcon={<AutoIcon />}
-            onClick={() => setIsAuto(!isAuto)}
+            onClick={() => {
+              const nextAuto = !isAuto;
+              setIsAuto(nextAuto);
+              if (nextAuto && matchPhase === 'ready') {
+                setMatchPhase('fighting');
+              }
+            }}
             sx={{
               bgcolor: isAuto ? 'rgba(34, 197, 94, 0.2)' : 'rgba(15, 23, 42, 0.75)',
               color: isAuto ? '#4ade80' : '#94a3b8',
@@ -1263,25 +1351,95 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                 }}
               />
             ))
-          : CAMPAIGN_STAGES.map((st, idx) => (
-              <Chip
-                key={st.id}
-                label={st.shortLabel}
-                onClick={() => setStageIdx(idx)}
-                sx={{
-                  cursor: 'pointer',
-                  fontWeight: 900,
-                  fontSize: '0.72rem',
-                  height: 28,
-                  bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)',
-                  color: stageIdx === idx ? '#000' : '#cbd5e1',
-                  border: `1px solid ${stageIdx === idx ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
-                  transition: 'all 0.2s ease',
-                  '&:hover': { bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(56, 189, 248, 0.18)' },
-                }}
-              />
-            ))}
+          : CAMPAIGN_STAGES.map((st, idx) => {
+              const isUnlocked = idx <= unlockedStageIdx;
+              return (
+                <Chip
+                  key={st.id}
+                  label={isUnlocked ? st.shortLabel : `🔒 ${st.shortLabel} (Khóa)`}
+                  onClick={() => {
+                    if (isUnlocked) {
+                      setStageIdx(idx);
+                    }
+                  }}
+                  sx={{
+                    cursor: isUnlocked ? 'pointer' : 'not-allowed',
+                    opacity: isUnlocked ? 1 : 0.48,
+                    fontWeight: 900,
+                    fontSize: '0.72rem',
+                    height: 28,
+                    bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)',
+                    color: stageIdx === idx ? '#000' : isUnlocked ? '#cbd5e1' : '#64748b',
+                    border: `1px solid ${stageIdx === idx ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
+                    transition: 'all 0.2s ease',
+                    '&:hover': {
+                      bgcolor: isUnlocked ? (stageIdx === idx ? '#38bdf8' : 'rgba(56, 189, 248, 0.18)') : 'rgba(15, 23, 42, 0.85)',
+                    },
+                  }}
+                />
+              );
+            })}
       </Box>
+
+      {/* PRE-MATCH READY BANNER (Chuẩn bị vào trận & Sinh quái ngẫu nhiên) */}
+      {matchPhase === 'ready' && battleOutcome === 'ongoing' && (
+        <Box
+          sx={{
+            mb: 1.5,
+            p: 1.5,
+            borderRadius: 2.5,
+            background: 'linear-gradient(90deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 58, 138, 0.75) 50%, rgba(15, 23, 42, 0.95) 100%)',
+            border: '1.5px solid #38bdf8',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 1.5,
+          }}
+        >
+          <Box>
+            <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#fde047' }}>
+              ⚔️ CHUẨN BỊ GIAO CHIẾN 3V3 — {currentStageDef.title}
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#cbd5e1', display: 'block' }}>
+              Đội hình địch xuất hiện ngẫu nhiên: {oppUnits.map((u) => `${u.name} (Lv.${u.level})`).join(' • ')}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            {mode === 'pve' && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => initMatch(stageIdx, pvpRivalIdx, false)}
+                sx={{
+                  borderColor: '#fde047',
+                  color: '#fde047',
+                  fontWeight: 900,
+                  borderRadius: 2,
+                  textTransform: 'none',
+                }}
+              >
+                🎲 Đổi Quái Ngẫu Nhiên Khác
+              </Button>
+            )}
+            <Button
+              size="small"
+              variant="contained"
+              onClick={() => setMatchPhase('fighting')}
+              sx={{
+                background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+                color: '#000',
+                fontWeight: 900,
+                px: 2.5,
+                borderRadius: 2,
+                boxShadow: '0 0 18px rgba(34, 197, 94, 0.5)',
+              }}
+            >
+              ⚔️ BẮT ĐẦU CHIẾN ĐẤU (START)
+            </Button>
+          </Box>
+        </Box>
+      )}
 
       {/* MAIN 3V3 STADIUM STAGE */}
       <Arena3v3Stage
@@ -1495,6 +1653,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                   activeUnit.side === 'player';
                 const isUlt = skill.energyCost >= 3;
                 const isBuff = skill.power === 0;
+                const lockedEnemy = oppUnits[selectedTargetIdx] || oppUnits.find((u) => !u.isFainted);
+                const elemCheck =
+                  !isBuff && lockedEnemy
+                    ? getElementMultiplier(skill.element, lockedEnemy.element)
+                    : { multiplier: 1.0, rating: 'neutral' as const };
 
                 return (
                   <Grid item xs={12} sm={4} key={skill.id}>
@@ -1507,7 +1670,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                       onMouseLeave={() => setHoveredSkillType(null)}
                       sx={{
                         p: 1.2,
-                        minHeight: 88,
+                        minHeight: 92,
                         flexDirection: 'column',
                         alignItems: 'flex-start',
                         textAlign: 'left',
@@ -1533,21 +1696,39 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                         },
                       }}
                     >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', mb: 0.3 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', mb: 0.3, gap: 0.4 }}>
                         <Typography variant="body2" fontWeight={900}>
                           {skill.name}
                         </Typography>
-                        <Chip
-                          label={skill.energyCost === 0 ? '+1⚡' : `${skill.energyCost}⚡`}
-                          size="small"
-                          sx={{
-                            fontSize: '0.65rem',
-                            height: 18,
-                            bgcolor: skill.energyCost === 0 ? 'rgba(34, 197, 94, 0.25)' : 'rgba(0,0,0,0.5)',
-                            color: skill.energyCost === 0 ? '#4ade80' : '#fde047',
-                            fontWeight: 900,
-                          }}
-                        />
+                        <Box sx={{ display: 'flex', gap: 0.4 }}>
+                          {!isBuff && elemCheck.rating !== 'neutral' && (
+                            <Chip
+                              label={elemCheck.rating === 'super_effective' ? '🔥 Khắc x1.4' : '🛡️ Kháng x0.75'}
+                              size="small"
+                              sx={{
+                                fontSize: '0.58rem',
+                                height: 18,
+                                bgcolor:
+                                  elemCheck.rating === 'super_effective'
+                                    ? 'rgba(249, 115, 22, 0.3)'
+                                    : 'rgba(148, 163, 184, 0.25)',
+                                color: elemCheck.rating === 'super_effective' ? '#fde047' : '#cbd5e1',
+                                fontWeight: 900,
+                              }}
+                            />
+                          )}
+                          <Chip
+                            label={skill.energyCost === 0 ? '+1⚡' : `${skill.energyCost}⚡`}
+                            size="small"
+                            sx={{
+                              fontSize: '0.65rem',
+                              height: 18,
+                              bgcolor: skill.energyCost === 0 ? 'rgba(34, 197, 94, 0.25)' : 'rgba(0,0,0,0.5)',
+                              color: skill.energyCost === 0 ? '#4ade80' : '#fde047',
+                              fontWeight: 900,
+                            }}
+                          />
+                        </Box>
                       </Box>
                       <Typography
                         variant="caption"
@@ -1559,10 +1740,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                         }}
                       >
                         {isUlt
-                          ? '💥 TUYỆT KỸ AOE (TOÀN ĐỘI ĐỊCH)'
+                          ? '☄️ MƯA THIÊN THẠCH AOE (TOÀN ĐỘI ĐỊCH)'
                           : isBuff
-                          ? '🛡️ KHIÊN / BUFF TOÀN ĐỘI TA'
-                          : `⚔️ ĐÁNH ĐƠN (UY LỰC ${skill.power})`}
+                          ? '🛡️ CỘT SÁNG HỘ THỂ (TOÀN ĐỘI TA)'
+                          : skill.energyCost === 0
+                          ? `🗡️ LAO TỚI CẬN CHIẾN (UY LỰC ${skill.power})`
+                          : `⚡ TIA NĂNG LƯỢNG (UY LỰC ${skill.power})`}
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.65rem', lineHeight: 1.25 }}>
                         {skill.description}

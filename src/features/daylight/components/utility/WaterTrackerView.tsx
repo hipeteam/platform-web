@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -21,92 +21,95 @@ import {
   EmojiEvents as TrophyIcon,
   Spa as HealthIcon,
   SettingsOutlined as SettingsIcon,
+  AccountCircle as AccountCircleIcon,
 } from '@mui/icons-material';
 import { Language } from '../../types/daylight.types';
+import { useAuth } from '../../../../lib/auth-context';
+import {
+  DEFAULT_TARGET_ML,
+  DEFAULT_CUP_SIZE_ML,
+  PRESET_CUPS,
+  getTodayKey,
+  getStoredWater,
+  setStoredWater,
+  getStoredCupSize,
+  setStoredCupSize,
+  getStoredTarget,
+  setStoredTarget,
+} from '../../services/waterTrackerService';
 
-interface WaterTrackerViewProps {
+export interface WaterTrackerViewProps {
   lang: Language;
 }
 
-const DEFAULT_TARGET_ML = 2000;
-const DEFAULT_CUP_SIZE_ML = 250;
-const PRESET_CUPS = [150, 200, 250, 300, 350, 400, 500];
-
-const getTodayKey = () => new Date().toISOString().slice(0, 10);
+export {
+  DEFAULT_TARGET_ML,
+  DEFAULT_CUP_SIZE_ML,
+  PRESET_CUPS,
+  getTodayKey,
+  getStoredWater,
+  setStoredWater,
+  getStoredCupSize,
+  setStoredCupSize,
+  getStoredTarget,
+  setStoredTarget,
+};
 
 export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
-  // 1. Custom Cup Size & Target Configuration from LocalStorage
-  const [cupSizeMl, setCupSizeMl] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('daylight_water_cup_size');
-      if (saved) {
-        const val = parseInt(saved, 10);
-        if (!isNaN(val) && val >= 50 && val <= 1500) return val;
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_CUP_SIZE_ML;
-  });
+  const { user } = useAuth();
+  const userId = user?.id || 'guest';
+  const userDisplayName = user?.displayName || user?.username || (lang === 'vi' ? 'Khách' : 'Guest');
 
-  const [waterTargetMl, setWaterTargetMl] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('daylight_water_target_ml');
-      if (saved) {
-        const val = parseInt(saved, 10);
-        if (!isNaN(val) && val >= 500 && val <= 6000) return val;
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_TARGET_ML;
-  });
+  // 1. Custom Cup Size & Target Configuration per user
+  const [cupSizeMl, setCupSizeMl] = useState<number>(() => getStoredCupSize(userId));
+  const [waterTargetMl, setWaterTargetMl] = useState<number>(() => getStoredTarget(userId));
 
   // Settings Dialog State
   const [openSettings, setOpenSettings] = useState(false);
   const [tempCupSize, setTempCupSize] = useState<number>(cupSizeMl);
   const [tempTarget, setTempTarget] = useState<number>(waterTargetMl);
 
-  // 2. Daily Consumed Water State
-  const [waterMl, setWaterMl] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem('daylight_wellness_water');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.date === getTodayKey() && typeof parsed.ml === 'number') {
-          return parsed.ml;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return 750; // gentle starter for a new day
-  });
+  // 2. Daily Consumed Water State per user (resets to 0 for a new day)
+  const [waterMl, setWaterMl] = useState<number>(() => getStoredWater(userId));
 
-  const saveWater = (newMl: number) => {
-    const val = Math.max(0, Math.min(6000, newMl));
-    setWaterMl(val);
-    try {
-      localStorage.setItem(
-        'daylight_wellness_water',
-        JSON.stringify({ date: getTodayKey(), ml: val })
-      );
-    } catch {
-      // ignore
-    }
-  };
+  // Re-sync states whenever the active user switches (login / logout / change user)
+  useEffect(() => {
+    setCupSizeMl(getStoredCupSize(userId));
+    setWaterTargetMl(getStoredTarget(userId));
+    setWaterMl(getStoredWater(userId));
+  }, [userId]);
+
+  // Midnight / Day rollover detector: resets to 0 if date changes during session
+  useEffect(() => {
+    const checkDayReset = () => {
+      const today = getTodayKey();
+      const currentStored = getStoredWater(userId, today);
+      setWaterMl(currentStored);
+    };
+
+    window.addEventListener('focus', checkDayReset);
+    const interval = setInterval(checkDayReset, 30000); // Check every 30 seconds
+    return () => {
+      window.removeEventListener('focus', checkDayReset);
+      clearInterval(interval);
+    };
+  }, [userId]);
+
+  const saveWater = useCallback(
+    (newMl: number) => {
+      const val = setStoredWater(userId, newMl);
+      setWaterMl(val);
+    },
+    [userId]
+  );
 
   const handleSaveSettings = () => {
     const validCup = Math.max(50, Math.min(1500, tempCupSize || 250));
     const validTarget = Math.max(500, Math.min(6000, tempTarget || 2000));
     setCupSizeMl(validCup);
     setWaterTargetMl(validTarget);
-    try {
-      localStorage.setItem('daylight_water_cup_size', validCup.toString());
-      localStorage.setItem('daylight_water_target_ml', validTarget.toString());
-    } catch {
-      // ignore
-    }
+    setStoredCupSize(userId, validCup);
+    setStoredTarget(userId, validTarget);
     setOpenSettings(false);
   };
 
@@ -125,6 +128,18 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
             <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em' }}>
               {lang === 'vi' ? 'Nhật Ký Uống Nước Mỗi Ngày' : 'Daily Hydration Tracker'}
             </Typography>
+            <Chip
+              icon={<AccountCircleIcon sx={{ fontSize: '0.9rem !important', color: user ? '#38bdf8 !important' : '#94a3b8 !important' }} />}
+              label={userDisplayName}
+              size="small"
+              sx={{
+                bgcolor: user ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 255, 255, 0.07)',
+                border: user ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(255, 255, 255, 0.12)',
+                color: user ? '#38bdf8' : '#cbd5e1',
+                fontWeight: 700,
+                fontSize: '0.72rem',
+              }}
+            />
             <Chip
               label={`${cupSizeMl}ml / ${lang === 'vi' ? 'ly' : 'cup'}`}
               size="small"
@@ -318,7 +333,10 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
             variant="contained"
             size="large"
             startIcon={<AddIcon />}
-            onClick={() => saveWater(waterMl + cupSizeMl)}
+            onClick={() => {
+              const current = getStoredWater(userId);
+              saveWater(current + cupSizeMl);
+            }}
             sx={{
               flex: 1,
               py: 1.1,
@@ -338,7 +356,10 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
             size="large"
             startIcon={<RemoveIcon />}
             disabled={waterMl <= 0}
-            onClick={() => saveWater(waterMl - cupSizeMl)}
+            onClick={() => {
+              const current = getStoredWater(userId);
+              saveWater(current - cupSizeMl);
+            }}
             sx={{
               py: 1.1,
               px: 2.5,
@@ -446,3 +467,4 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
     </Box>
   );
 };
+export default WaterTrackerView;

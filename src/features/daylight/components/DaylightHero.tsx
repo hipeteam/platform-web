@@ -336,8 +336,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const currentStage: WorkStage = useMemo(() => {
     if (minutesPastMidnight < workStartMinutes) return 'before';
     if (minutesPastMidnight >= workEndMinutes) return 'after';
-    if (hours < 11 || (hours === 11 && minutes < 30)) return 'morning';
-    if (hours < 13 || (hours === 13 && minutes < 30)) return 'lunch';
+    if (hours < 11 || (hours === 11 && minutes < 45)) return 'morning';
+    if (hours < 13) return 'lunch';
     if (hours < 17 || (hours === 17 && minutes < 0)) return 'afternoon';
     return 'pre_finish';
   }, [minutesPastMidnight, workStartMinutes, workEndMinutes, hours, minutes]);
@@ -364,8 +364,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   // Dynamic greeting based on time of day
   const getGreeting = () => {
     if (hours >= 5 && hours < 11) return lang === 'vi' ? 'Chào buổi sáng' : 'Good Morning';
-    if (hours >= 11 && hours < 14) return lang === 'vi' ? 'Chào buổi trưa' : 'Good Midday';
-    if (hours >= 14 && hours < 18) return lang === 'vi' ? 'Chào buổi chiều' : 'Good Afternoon';
+    if (hours >= 11 && hours < 13) return lang === 'vi' ? 'Chào buổi trưa' : 'Good Midday';
+    if (hours >= 13 && hours < 18) return lang === 'vi' ? 'Chào buổi chiều' : 'Good Afternoon';
     if (hours >= 18 && hours < 22) return lang === 'vi' ? 'Chào buổi tối' : 'Good Evening';
     return lang === 'vi' ? 'Chúc bạn đêm an lành' : 'Good Night';
   };
@@ -373,8 +373,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   // Time-of-day dynamic atmospheric icon/emoji
   const getGreetingIcon = () => {
     if (hours >= 5 && hours < 11) return '🌅'; // Bình minh tươi sáng
-    if (hours >= 11 && hours < 14) return '☀️'; // Nắng trưa rạng rỡ
-    if (hours >= 14 && hours < 18) return '🌤️'; // Nắng chiều êm dịu
+    if (hours >= 11 && hours < 13) return '☀️'; // Nắng trưa rạng rỡ
+    if (hours >= 13 && hours < 18) return '🌤️'; // Nắng chiều êm dịu
     if (hours >= 18 && hours < 22) return '🌆'; // Phố xá hoàng hôn / lên đèn
     return '🌙'; // Đêm tĩnh lặng
   };
@@ -384,11 +384,11 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       return lang === 'vi'
         ? 'Chào ngày mới tràn đầy cảm hứng, năng lượng tích cực và những khởi đầu thuận lợi.'
         : 'A fresh morning filled with positive energy, inspiration, and bright beginnings.';
-    } else if (hours >= 11 && hours < 14) {
+    } else if (hours >= 11 && hours < 13) {
       return lang === 'vi'
         ? 'Trạm dừng chân thư thái để nạp lại năng lượng cho buổi chiều bứt phá.'
         : 'A peaceful pause to recharge your mind and body for a productive afternoon.';
-    } else if (hours >= 14 && hours < 18) {
+    } else if (hours >= 13 && hours < 18) {
       return lang === 'vi'
         ? 'Vững vàng hoàn thành mục tiêu, lưu giữ trọn vẹn giá trị của ngày làm việc.'
         : 'Focus and stride forward, making every working hour count toward your goals.';
@@ -471,9 +471,9 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     }
     // In work hours
     let stageTitle = lang === 'vi' ? '🔥 Vào guồng cày task' : '🔥 In The Flow';
-    if (hours < 11 || (hours === 11 && minutes < 30)) {
+    if (hours < 11 || (hours === 11 && minutes < 45)) {
       stageTitle = lang === 'vi' ? '🔥 Chiến thần buổi sáng' : '🔥 Morning Focus';
-    } else if (hours < 13 || (hours === 13 && minutes < 30)) {
+    } else if (hours < 13) {
       stageTitle = lang === 'vi' ? '🍱 Nạp mana cơm trưa' : '🍱 Lunch Recharge';
     } else if (hours < 17) {
       stageTitle = lang === 'vi' ? '🧋 Vượt ải buổi chiều' : '🧋 Afternoon Sprint';

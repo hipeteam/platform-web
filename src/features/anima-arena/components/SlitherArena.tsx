@@ -5,6 +5,7 @@ import {
   getRankTier,
   submitMatchToBackend,
 } from "../services/slitherCareerService";
+import { generateRandomNickname } from "../services/nicknameService";
 import { SlitherCareerModal } from "./SlitherCareerModal";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -26,6 +27,9 @@ import {
   Speed as BoostIcon,
   Bolt as BoltIcon,
   ExitToApp as ExitIcon,
+  ContentCopy as CopyIcon,
+  Check as CheckIcon,
+  Casino as DiceIcon,
 } from "@mui/icons-material";
 
 // ==========================================
@@ -190,6 +194,9 @@ interface Snake {
   score: number;
   kills: number;
   isDead: boolean;
+  targetX?: number;
+  targetY?: number;
+  targetSegments?: Point[];
 }
 
 // Procedural sound synthesizer using Web Audio API
@@ -300,19 +307,104 @@ export function SlitherArena() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // User Settings
+  // User Settings (auto-clears legacy "#" names so everyone gets natural rich names)
   const [playerName, setPlayerName] = useState(() => {
-    return localStorage.getItem("slither_player_name") || "Tân Thủ Chiến Xà";
+    try {
+      const saved = localStorage.getItem("slither_player_name");
+      if (
+        saved &&
+        saved.trim() &&
+        saved.trim() !== "Tân Thủ Chiến Xà" &&
+        !saved.includes("#")
+      ) {
+        return saved.trim();
+      }
+    } catch { /* ignore */ }
+    const fresh = generateRandomNickname();
+    try {
+      localStorage.setItem("slither_player_name", fresh);
+    } catch { /* ignore */ }
+    return fresh;
   });
+  const [isRollingDice, setIsRollingDice] = useState(false);
+
+  const handleRerollNickname = () => {
+    setIsRollingDice(true);
+    setTimeout(() => setIsRollingDice(false), 400);
+
+    const usedNames: string[] = [playerName];
+    if (gameStateRef.current) {
+      gameStateRef.current.remoteSnakes.forEach((s) => usedNames.push(s.name));
+      gameStateRef.current.bots.forEach((b) => usedNames.push(b.name));
+    }
+
+    const nextName = generateRandomNickname(usedNames);
+    setPlayerName(nextName);
+    try {
+      localStorage.setItem("slither_player_name", nextName);
+    } catch { /* ignore */ }
+  };
   const [selectedSkin, setSelectedSkin] = useState<string>("gold");
   const [onlineCount, setOnlineCount] = useState<number>(1);
   const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
   const wsRef = useRef<WebSocket | null>(null);
+
+  // Synchronous refs to prevent WebSocket flapping on keystrokes
+  const playerNameRef = useRef(playerName);
+  const selectedSkinRef = useRef(selectedSkin);
+
+  useEffect(() => {
+    playerNameRef.current = playerName;
+    if (gameStateRef.current.player) {
+      gameStateRef.current.player.name = playerName;
+    }
+  }, [playerName]);
+
+  useEffect(() => {
+    selectedSkinRef.current = selectedSkin;
+    if (gameStateRef.current.player) {
+      gameStateRef.current.player.skinId = selectedSkin;
+    }
+  }, [selectedSkin]);
+
+  // Unified Single Arena for all players: defaults to "arena" or optional query param ?room=xxx
+  const [roomId] = useState<string>(() => {
+    try {
+      // Clear legacy segregated room storage to ensure everyone rejoins the same arena
+      localStorage.removeItem("slither_room_id");
+      const urlParams = new URLSearchParams(window.location.search);
+      const qRoom = urlParams.get("room");
+      if (qRoom && qRoom.trim()) return qRoom.trim().toLowerCase();
+    } catch { /* ignore */ }
+    return "arena";
+  });
+  const [copySuccess, setCopySuccess] = useState<boolean>(false);
+
+  const handleCopyRoomLink = () => {
+    try {
+      const url = new URL(window.location.href);
+      if (roomId && roomId !== "arena") {
+        url.searchParams.set("room", roomId);
+      } else {
+        url.searchParams.delete("room");
+      }
+      navigator.clipboard.writeText(url.toString());
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } catch { /* ignore */ }
+  };
+
+  // Session-unique player ID per tab to allow distinct snakes in same room
   const playerIdRef = useRef<string>(
-    localStorage.getItem("slither_player_id") || (() => {
-      const id = "p_" + Math.random().toString(36).slice(2, 10);
-      try { localStorage.setItem("slither_player_id", id); } catch { /* ignore */ }
-      return id;
+    (() => {
+      try {
+        const sid = sessionStorage.getItem("slither_session_player_id");
+        if (sid) return sid;
+        const newId = "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem("slither_session_player_id", newId);
+        return newId;
+      } catch { /* ignore */ }
+      return "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
     })()
   );
   const [isPlaying, setIsPlaying] = useState(false);
@@ -327,6 +419,15 @@ export function SlitherArena() {
   const [newBadgeUnlocked, setNewBadgeUnlocked] = useState<string | null>(null);
   const [isRecordMatch, setIsRecordMatch] = useState(false);
   const matchStartTimeRef = useRef<number>(Date.now());
+  const [killFeed, setKillFeed] = useState<{ id: number; text: string; time: number }[]>([]);
+
+  const triggerKillNotification = useCallback((text: string) => {
+    const id = Date.now() + Math.random();
+    setKillFeed((prev) => [...prev.slice(-3), { id, text, time: Date.now() }]);
+    setTimeout(() => {
+      setKillFeed((prev) => prev.filter((item) => item.id !== id));
+    }, 4500);
+  }, []);
 
   const handleExitGame = useCallback(() => {
     setOpenCareerModal(false);
@@ -367,10 +468,13 @@ export function SlitherArena() {
     nextFoodId: number;
     mousePos: Point;
     camera: Point;
+    zoom: number;
+    targetZoom: number;
     broadcastChannel: BroadcastChannel | null;
     quality: "smooth" | "high";
     careerStats: PlayerCareerStats;
     leaderboard: { name: string; score: number; isMe: boolean }[];
+    pendingEatenFoods: Set<number>;
   }>({
     player: null,
     bots: [],
@@ -379,15 +483,43 @@ export function SlitherArena() {
     nextFoodId: 1,
     mousePos: { x: 0, y: 0 },
     camera: { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 },
+    zoom: 0.85,
+    targetZoom: 0.85,
     broadcastChannel: null,
     quality: "smooth" as "smooth" | "high",
     careerStats: loadCareerStats(),
     leaderboard: [],
+    pendingEatenFoods: new Set<number>(),
   });
 
   useEffect(() => {
     gameStateRef.current.careerStats = careerStats;
   }, [careerStats]);
+
+  // Synchronize canvas internal buffer dimensions with container to fix zoom-in blur
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const handleResize = () => {
+      const rect = container.getBoundingClientRect();
+      const newWidth = Math.max(320, Math.floor(rect.width));
+      const newHeight = Math.max(200, Math.floor(rect.height));
+      if (canvas.width !== newWidth || canvas.height !== newHeight) {
+        canvas.width = newWidth;
+        canvas.height = newHeight;
+      }
+    };
+
+    handleResize();
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   // Sound toggle
   const toggleSound = () => {
@@ -406,23 +538,33 @@ export function SlitherArena() {
     }
   };
 
-  // Create initial foods
-  const spawnInitialFood = useCallback((count = 260) => {
+  // Create initial foods (Deterministic PRNG seeded by roomId so all players see identical map foods)
+  const spawnInitialFood = useCallback((count = 320) => {
     const foods: FoodPellet[] = [];
     const colors = ["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa", "#f472b6", "#38bdf8"];
+    let seed = 0;
+    const cleanRoom = (roomId || "lobby").trim().toLowerCase();
+    for (let i = 0; i < cleanRoom.length; i++) {
+      seed = (seed * 31 + cleanRoom.charCodeAt(i)) >>> 0;
+    }
+    const seededRandom = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
     for (let i = 0; i < count; i++) {
       foods.push({
         id: i + 1,
-        x: Math.random() * (WORLD_SIZE - 200) + 100,
-        y: Math.random() * (WORLD_SIZE - 200) + 100,
-        radius: Math.random() * 2.5 + 3,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        value: Math.floor(Math.random() * 4) + 1,
+        x: seededRandom() * (WORLD_SIZE - 200) + 100,
+        y: seededRandom() * (WORLD_SIZE - 200) + 100,
+        radius: seededRandom() * 2.5 + 3,
+        color: colors[Math.floor(seededRandom() * colors.length)],
+        value: Math.floor(seededRandom() * 4) + 1,
       });
     }
     gameStateRef.current.foods = foods;
     gameStateRef.current.nextFoodId = count + 1;
-  }, []);
+  }, [roomId]);
 
   // Spawn food from dead snake
   const spawnFoodFromCorpse = useCallback((segments: Point[], skinId: string) => {
@@ -530,46 +672,155 @@ export function SlitherArena() {
     setIsDead(false);
   };
 
-  // Unified Realtime Multiplayer: WebSocket (cross-device default-arena) + BroadcastChannel fallback
+  // Unified Realtime Multiplayer: WebSocket (cross-device room) + BroadcastChannel per room
   useEffect(() => {
+    const playerId = playerIdRef.current;
     let ws: WebSocket | null = null;
     let pingInterval: ReturnType<typeof setInterval> | null = null;
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let channel: BroadcastChannel | null = null;
     let isDisposed = false;
 
-    // Local BroadcastChannel for instant same-browser sync
-    try {
-      channel = new BroadcastChannel("slither_arena_channel");
-      gameStateRef.current.broadcastChannel = channel;
-      channel.onmessage = (event) => {
-        const { type, data } = event.data || {};
-        if (!data || !data.id || data.id === playerIdRef.current) return;
+    const cleanRoomId = (roomId || "lobby").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "lobby";
+
+    // Clear remote snakes when entering room
+    gameStateRef.current.remoteSnakes.clear();
+
+    const handlePeerMessage = (type: string, data: any) => {
+        if (!data) return;
 
         if (type === "SYNC_POSITION") {
-          gameStateRef.current.remoteSnakes.set(data.id, {
-            ...data,
-            isRemote: true,
-            isBot: false,
-          });
-        } else if (type === "SNAKE_DIED") {
-          const dead = gameStateRef.current.remoteSnakes.get(data.id);
-          if (dead) {
-            spawnFoodFromCorpse(data.segments || dead.segments, data.skinId || dead.skinId);
+          if (data.id && data.id !== playerIdRef.current) {
+            const existing = gameStateRef.current.remoteSnakes.get(data.id);
+            if (existing) {
+              existing.name = data.name;
+              existing.skinId = data.skinId;
+              existing.score = data.score;
+              existing.kills = data.kills;
+              existing.speed = data.speed;
+              existing.isBoosting = data.isBoosting;
+              existing.targetX = data.x;
+              existing.targetY = data.y;
+              existing.targetAngle = data.angle;
+              existing.targetSegments = data.segments;
+            } else {
+              gameStateRef.current.remoteSnakes.set(data.id, {
+                ...data,
+                isRemote: true,
+                isBot: false,
+                targetX: data.x,
+                targetY: data.y,
+                targetAngle: data.angle,
+                targetSegments: data.segments,
+              });
+              setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+            }
+          }
+
+          // Realtime Food Synchronization: remove pellets eaten by remote players
+          if (data.eatenFoods && Array.isArray(data.eatenFoods) && data.eatenFoods.length > 0) {
+            const eatenSet = new Set(data.eatenFoods);
+            gameStateRef.current.foods = gameStateRef.current.foods.filter((f) => !eatenSet.has(f.id));
+          }
+        } else if (type === "ROOM_WELCOME" || type === "MEMBER_JOINED" || type === "MEMBER_LEFT") {
+          if (data.player_count !== undefined) {
+            setOnlineCount(data.player_count);
+          }
+          if (type === "MEMBER_LEFT" && data.id) {
             gameStateRef.current.remoteSnakes.delete(data.id);
+            setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+          }
+          if (type === "MEMBER_JOINED" && data.id !== playerIdRef.current) {
+            // Reply with local player's position so the new player sees us immediately
+            const p = gameStateRef.current.player;
+            if (p && !p.isDead) {
+              channel?.postMessage({
+                type: "SYNC_POSITION",
+                data: {
+                  id: p.id,
+                  name: p.name,
+                  skinId: p.skinId,
+                  x: Math.round(p.x * 10) / 10,
+                  y: Math.round(p.y * 10) / 10,
+                  angle: Math.round(p.angle * 100) / 100,
+                  speed: Math.round(p.speed * 10) / 10,
+                  isBoosting: p.isBoosting,
+                  score: p.score,
+                  kills: p.kills,
+                  segments: p.segments.slice(0, 50).map((pt) => ({
+                    x: Math.round(pt.x * 10) / 10,
+                    y: Math.round(pt.y * 10) / 10,
+                  })),
+                },
+              });
+            }
+          }
+        } else if (type === "SNAKE_DIED") {
+          if (data.id && data.id !== playerIdRef.current) {
+            const dead = gameStateRef.current.remoteSnakes.get(data.id);
+            spawnFoodFromCorpse(
+              data.segments || (dead ? dead.segments : []),
+              data.skinId || (dead ? dead.skinId : "gold")
+            );
+            gameStateRef.current.remoteSnakes.delete(data.id);
+            setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+
+            // Kill Attribution & Esports Celebration Banner
+            const localPlayer = gameStateRef.current.player;
+            if (data.killerId === playerIdRef.current && localPlayer && !localPlayer.isDead) {
+              localPlayer.kills += 1;
+              localPlayer.score += 250;
+              sfx.playKill();
+              triggerKillNotification(`⚔️ Bạn đã hạ gục ${data.victimName || "đối thủ"}! (+250 điểm)`);
+            } else if (data.victimName && data.killerName) {
+              triggerKillNotification(`💀 ${data.killerName} đã hạ gục ${data.victimName}!`);
+            }
           }
         }
       };
+
+    // Local BroadcastChannel for instant same-browser multi-tab sync per room
+    try {
+      channel = new BroadcastChannel(`slither_arena_room_${cleanRoomId}`);
+      gameStateRef.current.broadcastChannel = channel;
+
+      channel.postMessage({
+        type: "MEMBER_JOINED",
+        data: {
+          id: playerIdRef.current,
+          name: playerNameRef.current.trim() || "Chiến Xà",
+          skinId: selectedSkinRef.current,
+        },
+      });
+
+      channel.onmessage = (event) => {
+        const { type, data } = event.data || {};
+        handlePeerMessage(type, data);
+      };
     } catch { /* ignore unsupported */ }
 
-    // Connect WebSocket to default-arena
+    // Connect WebSocket to backend room with full VITE_API_URL and relative proxy support
     const connectWs = () => {
       if (isDisposed) return;
       try {
-        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const host = window.location.host;
-        const encodedName = encodeURIComponent(playerName.trim() || "Chiến Xà");
-        const url = `${protocol}//${host}/api/slither/ws/default-arena?player_id=${playerIdRef.current}&player_name=${encodedName}&skin_id=${selectedSkin}`;
+        const encName = encodeURIComponent(playerNameRef.current.trim() || "Chiến Xà");
+        const params = `player_id=${playerIdRef.current}&player_name=${encName}&skin_id=${selectedSkinRef.current}`;
+        const envApi = import.meta.env.VITE_API_URL;
+        let url: string;
+        if (envApi && typeof envApi === "string" && envApi.startsWith("http")) {
+          try {
+            const urlObj = new URL(envApi);
+            const wsProto = urlObj.protocol === "https:" ? "wss:" : "ws:";
+            const basePath = urlObj.pathname.replace(/\/+$/, "");
+            url = `${wsProto}//${urlObj.host}${basePath}/slither/ws/${cleanRoomId}?${params}`;
+          } catch {
+            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            url = `${protocol}//${window.location.host}/api/slither/ws/${cleanRoomId}?${params}`;
+          }
+        } else {
+          const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+          url = `${protocol}//${window.location.host}/api/slither/ws/${cleanRoomId}?${params}`;
+        }
 
         ws = new WebSocket(url);
         wsRef.current = ws;
@@ -589,33 +840,7 @@ export function SlitherArena() {
           try {
             const parsed = JSON.parse(event.data);
             const { type, data } = parsed || {};
-            if (!data) return;
-
-            if (type === "ROOM_WELCOME" || type === "MEMBER_JOINED" || type === "MEMBER_LEFT") {
-              if (data.player_count !== undefined) {
-                setOnlineCount(data.player_count);
-              }
-              if (type === "MEMBER_LEFT" && data.id) {
-                gameStateRef.current.remoteSnakes.delete(data.id);
-              }
-            } else if (type === "SYNC_POSITION") {
-              if (data.id && data.id !== playerIdRef.current) {
-                gameStateRef.current.remoteSnakes.set(data.id, {
-                  ...data,
-                  isRemote: true,
-                  isBot: false,
-                });
-              }
-            } else if (type === "SNAKE_DIED") {
-              if (data.id && data.id !== playerIdRef.current) {
-                const dead = gameStateRef.current.remoteSnakes.get(data.id);
-                spawnFoodFromCorpse(
-                  data.segments || (dead ? dead.segments : []),
-                  data.skinId || (dead ? dead.skinId : "gold")
-                );
-                gameStateRef.current.remoteSnakes.delete(data.id);
-              }
-            }
+            handlePeerMessage(type, data);
           } catch { /* ignore malformed */ }
         };
 
@@ -641,10 +866,16 @@ export function SlitherArena() {
       if (pingInterval) clearInterval(pingInterval);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (ws) ws.close();
-      if (channel) channel.close();
+      if (channel) {
+        channel.postMessage({
+          type: "MEMBER_LEFT",
+          data: { id: playerId },
+        });
+        channel.close();
+      }
       wsRef.current = null;
     };
-  }, [playerName, selectedSkin, spawnFoodFromCorpse]);
+  }, [roomId, spawnFoodFromCorpse, triggerKillNotification]);
 
   // Handle Input (Mouse Move, Click/Space for Boost)
   useEffect(() => {
@@ -659,8 +890,8 @@ export function SlitherArena() {
       const player = gameStateRef.current.player;
       if (!player || player.isDead) return;
 
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
       const dx = mouseX - centerX;
       const dy = mouseY - centerY;
       player.targetAngle = Math.atan2(dy, dx);
@@ -706,8 +937,8 @@ export function SlitherArena() {
       const player = gameStateRef.current.player;
       if (!player || player.isDead) return;
 
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
       player.targetAngle = Math.atan2(touchY - centerY, touchX - centerX);
     };
 
@@ -721,6 +952,16 @@ export function SlitherArena() {
       if (player) player.isBoosting = false;
     };
 
+    // Smooth Mouse Wheel Zoom (Phóng to / Thu nhỏ đấu trường)
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.06 : 0.06;
+      gameStateRef.current.targetZoom = Math.max(
+        0.45,
+        Math.min(1.4, gameStateRef.current.targetZoom + delta)
+      );
+    };
+
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mousedown", handleMouseDown);
     window.addEventListener("mouseup", handleMouseUp);
@@ -732,6 +973,7 @@ export function SlitherArena() {
       canvas.addEventListener("touchmove", handleTouchMove, { passive: true });
       canvas.addEventListener("touchstart", handleTouchStart, { passive: true });
       canvas.addEventListener("touchend", handleTouchEnd, { passive: true });
+      canvas.addEventListener("wheel", handleWheel, { passive: false });
     }
 
     return () => {
@@ -744,6 +986,7 @@ export function SlitherArena() {
         canvas.removeEventListener("touchmove", handleTouchMove);
         canvas.removeEventListener("touchstart", handleTouchStart);
         canvas.removeEventListener("touchend", handleTouchEnd);
+        canvas.removeEventListener("wheel", handleWheel);
       }
     };
   }, []);
@@ -823,7 +1066,67 @@ export function SlitherArena() {
 
       // Update each snake's motion
       allActiveSnakes.forEach((snake) => {
-        // Smooth angle turn towards targetAngle
+        // Silky-Smooth Dead-Reckoning & Prediction for Remote Multiplayer Snakes
+        if (snake.isRemote) {
+          const currentSpeed = snake.isBoosting ? BOOST_SPEED : (snake.speed || BASE_SPEED);
+          const step = currentSpeed * (dt * 60);
+
+          if (snake.targetX !== undefined && snake.targetY !== undefined) {
+            // Project remote target forward along its angle (dead reckoning)
+            const aimAngle = snake.targetAngle ?? snake.angle;
+            snake.targetX += Math.cos(aimAngle) * step;
+            snake.targetY += Math.sin(aimAngle) * step;
+
+            snake.targetX = Math.max(20, Math.min(WORLD_SIZE - 20, snake.targetX));
+            snake.targetY = Math.max(20, Math.min(WORLD_SIZE - 20, snake.targetY));
+
+            // Smooth linear interpolation to target with exponential decay
+            const lerpFactor = Math.min(1, dt * 14);
+            snake.x += (snake.targetX - snake.x) * lerpFactor;
+            snake.y += (snake.targetY - snake.y) * lerpFactor;
+          } else {
+            snake.x += Math.cos(snake.angle) * step;
+            snake.y += Math.sin(snake.angle) * step;
+          }
+
+          if (snake.targetAngle !== undefined) {
+            let diff = snake.targetAngle - snake.angle;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            snake.angle += diff * Math.min(1, dt * 16);
+          }
+
+          // Segments length adjustment
+          const targetLength = snake.targetSegments ? snake.targetSegments.length : snake.segments.length;
+          while (snake.segments.length < targetLength) {
+            const last = snake.segments[snake.segments.length - 1] || { x: snake.x, y: snake.y };
+            snake.segments.push({ x: last.x, y: last.y });
+          }
+          while (snake.segments.length > targetLength && snake.segments.length > 5) {
+            snake.segments.pop();
+          }
+
+          // Inverse Kinematics on remote snake segments
+          if (snake.segments.length > 0) {
+            snake.segments[0] = { x: snake.x, y: snake.y };
+            for (let i = 1; i < snake.segments.length; i++) {
+              const prev = snake.segments[i - 1];
+              const curr = snake.segments[i];
+              const dx = prev.x - curr.x;
+              const dy = prev.y - curr.y;
+              const distSq = dx * dx + dy * dy;
+              if (distSq > 121) {
+                const dist = Math.sqrt(distSq);
+                const ratio = SEGMENT_DISTANCE / dist;
+                curr.x = prev.x - dx * ratio;
+                curr.y = prev.y - dy * ratio;
+              }
+            }
+          }
+          return;
+        }
+
+        // Local Player & Bot Physics Simulation
         let diff = snake.targetAngle - snake.angle;
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -886,6 +1189,7 @@ export function SlitherArena() {
       for (let i = foods.length - 1; i >= 0; i--) {
         const food = foods[i];
         let eaten = false;
+        let eater: Snake | null = null;
 
         for (let sIdx = 0; sIdx < allActiveSnakes.length; sIdx++) {
           const snake = allActiveSnakes[sIdx];
@@ -895,6 +1199,7 @@ export function SlitherArena() {
 
           if (Math.abs(dx) <= maxD && Math.abs(dy) <= maxD && (dx * dx + dy * dy <= maxD * maxD)) {
             eaten = true;
+            eater = snake;
             snake.score += food.value * 10;
 
             // Grow snake
@@ -912,6 +1217,9 @@ export function SlitherArena() {
 
         if (eaten) {
           foods.splice(i, 1);
+          if (eater === player) {
+            gameStateRef.current.pendingEatenFoods.add(food.id);
+          }
         }
       }
 
@@ -933,6 +1241,9 @@ export function SlitherArena() {
       // 3. COLLISION DETECTION (Head hits other snake's body)
       for (const snake of allActiveSnakes) {
         if (snake.isDead) continue;
+        // Remote snakes authoritatively detect their own collisions on their local machine
+        // to completely eliminate desync and ghost deaths
+        if (snake.isRemote) continue;
 
         // Check against every other snake's body segments
         for (const other of allActiveSnakes) {
@@ -996,13 +1307,19 @@ export function SlitherArena() {
                   was_top1: wasTop1,
                 });
 
-                // Notify peers across WebSocket and BroadcastChannel
+                // Notify peers across WebSocket and BroadcastChannel with killer & victim info
                 const deathMsg = {
                   type: "SNAKE_DIED",
                   data: {
                     id: player.id,
+                    killerId: other.id,
+                    killerName: other.name,
+                    victimName: player.name,
                     skinId: player.skinId,
-                    segments: player.segments.slice(0, 30),
+                    segments: player.segments.slice(0, 50).map((pt) => ({
+                      x: Math.round(pt.x * 10) / 10,
+                      y: Math.round(pt.y * 10) / 10,
+                    })),
                   },
                 };
                 if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -1039,24 +1356,31 @@ export function SlitherArena() {
         cam.y += (player.y - cam.y) * 0.1;
       }
 
-      // 5. BROADCAST SYNC TO SERVER & PEERS (every 60ms)
+      // 5. BROADCAST SYNC TO SERVER & PEERS (high-refresh ~28 FPS tick)
       broadcastTimer += dt;
-      if (broadcastTimer > 0.06 && player && !player.isDead) {
+      if (broadcastTimer > 0.035 && player && !player.isDead) {
         broadcastTimer = 0;
+        const eatenList = Array.from(gameStateRef.current.pendingEatenFoods);
+        gameStateRef.current.pendingEatenFoods.clear();
+
         const syncMsg = {
           type: "SYNC_POSITION",
           data: {
             id: player.id,
             name: player.name,
             skinId: player.skinId,
-            x: player.x,
-            y: player.y,
-            angle: player.angle,
-            speed: player.speed,
+            x: Math.round(player.x * 10) / 10,
+            y: Math.round(player.y * 10) / 10,
+            angle: Math.round(player.angle * 100) / 100,
+            speed: Math.round(player.speed * 10) / 10,
             isBoosting: player.isBoosting,
             score: player.score,
             kills: player.kills,
-            segments: player.segments.slice(0, 40),
+            segments: player.segments.slice(0, 60).map((pt) => ({
+              x: Math.round(pt.x * 10) / 10,
+              y: Math.round(pt.y * 10) / 10,
+            })),
+            eatenFoods: eatenList.length > 0 ? eatenList : undefined,
           },
         };
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -1094,29 +1418,35 @@ export function SlitherArena() {
       // ==========================================
       // 7. RENDER FRAME
       // ==========================================
-      const cam = gameStateRef.current.camera;
+      const gState = gameStateRef.current;
+      gState.zoom += (gState.targetZoom - gState.zoom) * 0.1;
+      const zoom = gState.zoom;
+
+      const cam = gState.camera;
       const viewW = canvas.width;
       const viewH = canvas.height;
-      const offsetX = viewW / 2 - cam.x;
-      const offsetY = viewH / 2 - cam.y;
+      const halfW = (viewW / 2) / zoom;
+      const halfH = (viewH / 2) / zoom;
 
       // Dark sci-fi arena background
       ctx.fillStyle = "#090d16";
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const isSmooth = gameStateRef.current.quality === "smooth";
+      const isSmooth = gState.quality === "smooth";
 
-      // Arena grid pattern (larger grid in smooth mode for 50% fewer line strokes)
+      // Arena camera transform: center on screen and scale smoothly
       ctx.save();
-      ctx.translate(offsetX, offsetY);
+      ctx.translate(viewW / 2, viewH / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cam.x, -cam.y);
 
       ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
       ctx.lineWidth = 1;
       const gridSize = isSmooth ? 140 : 80;
-      const startX = Math.floor(Math.max(0, cam.x - viewW / 2) / gridSize) * gridSize;
-      const endX = Math.min(WORLD_SIZE, cam.x + viewW / 2);
-      const startY = Math.floor(Math.max(0, cam.y - viewH / 2) / gridSize) * gridSize;
-      const endY = Math.min(WORLD_SIZE, cam.y + viewH / 2);
+      const startX = Math.floor(Math.max(0, cam.x - halfW) / gridSize) * gridSize;
+      const endX = Math.min(WORLD_SIZE, cam.x + halfW);
+      const startY = Math.floor(Math.max(0, cam.y - halfH) / gridSize) * gridSize;
+      const endY = Math.min(WORLD_SIZE, cam.y + halfH);
 
       ctx.beginPath();
       const clipLeft = Math.max(0, startX);
@@ -1148,10 +1478,10 @@ export function SlitherArena() {
       for (let i = 0; i < foods.length; i++) {
         const f = foods[i];
         if (
-          f.x + offsetX < -15 ||
-          f.x + offsetX > viewW + 15 ||
-          f.y + offsetY < -15 ||
-          f.y + offsetY > viewH + 15
+          f.x < cam.x - halfW - 25 ||
+          f.x > cam.x + halfW + 25 ||
+          f.y < cam.y - halfH - 25 ||
+          f.y > cam.y + halfH + 25
         ) {
           continue;
         }
@@ -1183,14 +1513,12 @@ export function SlitherArena() {
 
         // Viewport culling: skip rendering if entirely outside visible screen
         const head = s.segments[0];
-        const screenX = head.x + offsetX;
-        const screenY = head.y + offsetY;
         const maxSpan = s.segments.length * 11 + 60;
         if (
-          screenX < -maxSpan ||
-          screenX > viewW + maxSpan ||
-          screenY < -maxSpan ||
-          screenY > viewH + maxSpan
+          head.x < cam.x - halfW - maxSpan ||
+          head.x > cam.x + halfW + maxSpan ||
+          head.y < cam.y - halfH - maxSpan ||
+          head.y > cam.y + halfH + maxSpan
         ) {
           return;
         }
@@ -1246,13 +1574,14 @@ export function SlitherArena() {
 
         ctx.restore();
 
-        // Nameplate over head (Crisp 3D drop shadow without Gaussian blur overhead)
+        // Nameplate over head (Safe truncation + Crisp 3D drop shadow)
+        const displayName = s.name && s.name.length > 20 ? s.name.slice(0, 18) + "…" : (s.name || "Chiến Xà");
         ctx.font = "bold 11px Inter, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
-        ctx.fillText(s.name, head.x + 1, head.y - 19);
+        ctx.fillText(displayName, head.x + 1, head.y - 19);
         ctx.fillStyle = s === player ? "#38bdf8" : "#f1f5f9";
-        ctx.fillText(s.name, head.x, head.y - 20);
+        ctx.fillText(displayName, head.x, head.y - 20);
       };
 
       // Draw all bots and remote snakes
@@ -1261,6 +1590,71 @@ export function SlitherArena() {
       if (player && !player.isDead) drawSnake(player);
 
       ctx.restore();
+
+      // Screen-Space Directional Compass: Locates Remote Players & Teammates off-screen
+      const cx = viewW / 2;
+      const cy = viewH / 2;
+      remoteSnakes.forEach((remote) => {
+        if (remote.isDead) return;
+        const screenX = cx + (remote.x - cam.x) * zoom;
+        const screenY = cy + (remote.y - cam.y) * zoom;
+        const margin = 48;
+        const isOffScreen =
+          screenX < margin ||
+          screenX > viewW - margin ||
+          screenY < margin ||
+          screenY > viewH - margin;
+
+        if (isOffScreen) {
+          const dx = screenX - cx;
+          const dy = screenY - cy;
+          const angle = Math.atan2(dy, dx);
+          const distWorld = Math.hypot(remote.x - cam.x, remote.y - cam.y);
+          const distMeters = Math.max(1, Math.round(distWorld / 35));
+
+          const maxX = viewW / 2 - margin;
+          const maxY = viewH / 2 - margin;
+          const absCos = Math.abs(Math.cos(angle));
+          const absSin = Math.abs(Math.sin(angle));
+          let edgeDist = 0;
+          if (absCos * maxY > absSin * maxX) {
+            edgeDist = maxX / Math.max(0.001, absCos);
+          } else {
+            edgeDist = maxY / Math.max(0.001, absSin);
+          }
+
+          const clampX = cx + Math.cos(angle) * edgeDist;
+          const clampY = cy + Math.sin(angle) * edgeDist;
+
+          ctx.save();
+          ctx.translate(clampX, clampY);
+          ctx.rotate(angle);
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(-6, -6);
+          ctx.lineTo(-3, 0);
+          ctx.lineTo(-6, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(clampX, clampY);
+          ctx.font = "bold 10px Inter, sans-serif";
+          const tag = `${remote.name.slice(0, 10)} (${distMeters}m)`;
+          const textW = ctx.measureText(tag).width;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+          ctx.fillRect(-textW / 2 - 4, 10, textW + 8, 16);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-textW / 2 - 4, 10, textW + 8, 16);
+          ctx.fillStyle = "#7dd3fc";
+          ctx.textAlign = "center";
+          ctx.fillText(tag, 0, 22);
+          ctx.restore();
+        }
+      });
 
       // Mini-map radar on bottom left
       const mapSize = 110;
@@ -1327,6 +1721,45 @@ export function SlitherArena() {
         }}
       />
 
+      {/* Live Multiplayer Kill Feed Banner */}
+      {killFeed.length > 0 && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: 70,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 0.8,
+            zIndex: 15,
+            pointerEvents: "none",
+          }}
+        >
+          {killFeed.map((kf) => (
+            <Paper
+              key={kf.id}
+              elevation={4}
+              sx={{
+                px: 2,
+                py: 0.6,
+                bgcolor: "rgba(15, 23, 42, 0.92)",
+                backdropFilter: "blur(8px)",
+                border: "1px solid rgba(56, 189, 248, 0.5)",
+                borderRadius: 3,
+                color: "#ffffff",
+                fontSize: "0.85rem",
+                fontWeight: 800,
+                boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
+              }}
+            >
+              {kf.text}
+            </Paper>
+          ))}
+        </Box>
+      )}
+
       {/* Top Left: Sound, Fullscreen, Player Info */}
       <Box
         sx={{
@@ -1347,6 +1780,21 @@ export function SlitherArena() {
             color: "#f87171",
             fontWeight: "bold",
             border: "1px solid rgba(239, 68, 68, 0.4)",
+          }}
+        />
+        <Chip
+          icon={<Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: isWsConnected ? "#22c55e" : "#38bdf8", boxShadow: `0 0 8px ${isWsConnected ? "#22c55e" : "#38bdf8"}`, ml: 0.8 }} />}
+          label={isWsConnected ? `Đấu Trường Trực Tuyến • ${onlineCount} người` : `Đấu Trường Nội Bộ • ${onlineCount} người`}
+          size="small"
+          onClick={handleCopyRoomLink}
+          title="Tất cả mọi người đang chơi chung 1 phòng. Bấm để sao chép link rủ bạn bè!"
+          sx={{
+            bgcolor: "rgba(34, 197, 94, 0.18)",
+            color: "#4ade80",
+            fontWeight: 800,
+            border: "1px solid rgba(34, 197, 94, 0.45)",
+            cursor: "pointer",
+            "&:hover": { bgcolor: "rgba(34, 197, 94, 0.3)" },
           }}
         />
         {isPlaying && (
@@ -1544,6 +1992,40 @@ export function SlitherArena() {
         </Paper>
       </Box>
 
+      {/* Active Kill Feed Overlay */}
+      {isPlaying && killFeed.length > 0 && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: 60,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.6,
+            alignItems: "center",
+            pointerEvents: "none",
+            zIndex: 15,
+          }}
+        >
+          {killFeed.map((item) => (
+            <Chip
+              key={item.id}
+              label={item.text}
+              size="small"
+              sx={{
+                bgcolor: "rgba(15, 23, 42, 0.85)",
+                color: "#f87171",
+                border: "1px solid rgba(239, 68, 68, 0.4)",
+                fontWeight: 800,
+                fontSize: "0.78rem",
+                backdropFilter: "blur(6px)",
+              }}
+            />
+          ))}
+        </Box>
+      )}
+
       {/* Control Tips during gameplay */}
       {isPlaying && (
         <Box
@@ -1568,6 +2050,9 @@ export function SlitherArena() {
           </Typography>
           <Typography variant="caption" sx={{ color: "#38bdf8" }}>
             ⚡ <b>Chuột Trái / Space</b> tăng tốc
+          </Typography>
+          <Typography variant="caption" sx={{ color: "#fbbf24" }}>
+            🔍 <b>Cuộn chuột</b> zoom
           </Typography>
           <Typography variant="caption" sx={{ color: "#f87171" }}>
             ⌨️ <b>Esc</b> thoát sảnh
@@ -1604,27 +2089,79 @@ export function SlitherArena() {
               boxShadow: "0 0 50px rgba(56, 189, 248, 0.22)",
             }}
           >
-            <Typography variant="h5" fontWeight="bold" sx={{ color: "#f8fafc", mb: 0.5 }}>
-              🐍 Đấu Trường Rắn Săn Mồi
+            <Typography variant="h5" fontWeight="900" sx={{ color: "#ffffff", mb: 0.8, letterSpacing: "-0.01em" }}>
+              🐍 Đấu Trường Rắn Săn Mồi (DevNexus Arena)
             </Typography>
-            <Typography variant="body2" sx={{ color: "#94a3b8", mb: 1 }}>
-              Vào cùng 1 phòng, tranh tài giật top ăn hạt năng lượng và hạ gục đối thủ theo thời gian thực!
+            <Typography variant="body2" sx={{ color: "#e2e8f0", mb: 2, fontSize: "0.92rem", lineHeight: 1.5 }}>
+              Tất cả người chơi tham gia <b>chung 1 đấu trường thời gian thực</b>. Ăn hạt năng lượng, bứt tốc chặn đầu và tranh tài Top 1!
             </Typography>
 
-            {/* Live Shared Arena Status */}
-            <Box sx={{ display: "flex", justifyContent: "center", mb: 1.5 }}>
-              <Chip
+            {/* High-Contrast Live Arena Status Banner */}
+            <Box
+              sx={{
+                mb: 2.5,
+                p: 1.8,
+                bgcolor: "rgba(30, 41, 59, 0.75)",
+                borderRadius: 2.5,
+                border: "1px solid rgba(56, 189, 248, 0.35)",
+                boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 1.5,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.2, flexWrap: "wrap" }}>
+                <Box
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: "50%",
+                    bgcolor: "#22c55e",
+                    boxShadow: "0 0 10px #22c55e",
+                  }}
+                />
+                <Typography variant="subtitle2" sx={{ color: "#ffffff", fontWeight: 800, fontSize: "0.95rem" }}>
+                  Đấu Trường: <span style={{ color: "#38bdf8" }}>Chung Toàn Đội</span>
+                </Typography>
+                <Chip
+                  size="small"
+                  label={`🔥 ${onlineCount} người đang chiến`}
+                  sx={{
+                    bgcolor: "rgba(34, 197, 94, 0.2)",
+                    color: "#4ade80",
+                    fontWeight: 800,
+                    border: "1px solid rgba(34, 197, 94, 0.5)",
+                    fontSize: "0.8rem",
+                  }}
+                />
+              </Box>
+
+              <Button
                 size="small"
-                icon={<Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: isWsConnected ? "#22c55e" : "#eab308", ml: 0.5, boxShadow: isWsConnected ? "0 0 8px #22c55e" : "none" }} />}
-                label={isWsConnected ? `Đại Sảnh Chung (default-arena): ${onlineCount} Chiến Xà Đang Chiến` : "Đại Sảnh: Đang kết nối..."}
+                variant="outlined"
+                startIcon={copySuccess ? <CheckIcon /> : <CopyIcon />}
+                onClick={handleCopyRoomLink}
                 sx={{
-                  bgcolor: isWsConnected ? "rgba(34, 197, 94, 0.15)" : "rgba(234, 179, 8, 0.15)",
-                  color: isWsConnected ? "#4ade80" : "#facc15",
-                  border: `1px solid ${isWsConnected ? "rgba(34, 197, 94, 0.35)" : "rgba(234, 179, 8, 0.35)"}`,
+                  color: copySuccess ? "#4ade80" : "#38bdf8",
+                  borderColor: copySuccess ? "#4ade80" : "rgba(56, 189, 248, 0.5)",
+                  bgcolor: "rgba(56, 189, 248, 0.1)",
+                  fontSize: "0.8rem",
                   fontWeight: 800,
-                  fontSize: "0.76rem",
+                  textTransform: "none",
+                  borderRadius: 2,
+                  px: 1.8,
+                  py: 0.5,
+                  "&:hover": {
+                    borderColor: "#38bdf8",
+                    bgcolor: "rgba(56, 189, 248, 0.22)",
+                    color: "#7dd3fc",
+                  },
                 }}
-              />
+              >
+                {copySuccess ? "Đã chép link game! ✅" : "Sao chép link rủ bạn 📋"}
+              </Button>
             </Box>
 
             {/* Career Rank Banner */}
@@ -1669,31 +2206,77 @@ export function SlitherArena() {
               );
             })()}
 
-            {/* Name Input */}
-            <TextField
-              fullWidth
-              size="small"
-              label="Biệt Danh Chiến Xà"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              sx={{
-                mb: 2,
-                "& .MuiOutlinedInput-root": {
-                  color: "#fff",
-                  "& fieldset": { borderColor: "rgba(255,255,255,0.2)" },
-                  "&:hover fieldset": { borderColor: "#38bdf8" },
-                  "&.Mui-focused fieldset": { borderColor: "#38bdf8" },
-                },
-                "& .MuiInputLabel-root": { color: "#94a3b8" },
-              }}
-            />
+            {/* Name Input with SINGLE Clean Dice Reroll Button */}
+            <Box sx={{ display: "flex", gap: 1.2, alignItems: "center", mb: 2.2 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Biệt Danh Chiến Xà"
+                inputProps={{ maxLength: 22 }}
+                value={playerName}
+                onChange={(e) => {
+                  setPlayerName(e.target.value);
+                  try {
+                    localStorage.setItem("slither_player_name", e.target.value);
+                  } catch { /* ignore */ }
+                }}
+                placeholder="Nhập hoặc bấm Đổi Tên..."
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    color: "#ffffff",
+                    fontSize: "0.95rem",
+                    fontWeight: 700,
+                    bgcolor: "rgba(15, 23, 42, 0.65)",
+                    "& fieldset": { borderColor: "rgba(56, 189, 248, 0.3)" },
+                    "&:hover fieldset": { borderColor: "#38bdf8" },
+                    "&.Mui-focused fieldset": { borderColor: "#38bdf8" },
+                  },
+                  "& .MuiInputLabel-root": { color: "#94a3b8" },
+                }}
+              />
+              <Tooltip title="Lắc xúc xắc đổi biệt danh ngẫu nhiên (hoàn toàn tự nhiên, không số #xx)" arrow placement="top">
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={handleRerollNickname}
+                  startIcon={
+                    <DiceIcon
+                      sx={{
+                        fontSize: "1.25rem",
+                        transition: "transform 0.4s ease",
+                        transform: isRollingDice ? "rotate(360deg) scale(1.18)" : "none",
+                      }}
+                    />
+                  }
+                  sx={{
+                    height: 40,
+                    px: 2,
+                    borderColor: "rgba(56, 189, 248, 0.5)",
+                    color: "#38bdf8",
+                    bgcolor: "rgba(56, 189, 248, 0.1)",
+                    fontWeight: 800,
+                    fontSize: "0.86rem",
+                    textTransform: "none",
+                    whiteSpace: "nowrap",
+                    borderRadius: 2,
+                    "&:hover": {
+                      borderColor: "#38bdf8",
+                      bgcolor: "rgba(56, 189, 248, 0.22)",
+                      color: "#7dd3fc",
+                    },
+                  }}
+                >
+                  Đổi Tên
+                </Button>
+              </Tooltip>
+            </Box>
 
             {/* Skin Selection with Swatches (16 Skins) */}
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-              <Typography variant="caption" sx={{ color: "#cbd5e1", fontWeight: "bold" }}>
-                Chọn Skin Chiến Xà ({SKINS.length} Mẫu):
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.2 }}>
+              <Typography variant="subtitle2" sx={{ color: "#ffffff", fontWeight: 800, fontSize: "0.9rem" }}>
+                🎨 Chọn Skin Chiến Xà ({SKINS.length} Mẫu):
               </Typography>
-              <Typography variant="caption" sx={{ color: "#38bdf8", fontWeight: "bold" }}>
+              <Typography variant="caption" sx={{ color: "#38bdf8", fontWeight: 800, fontSize: "0.85rem" }}>
                 Đang chọn: {SKINS.find((s) => s.id === selectedSkin)?.name}
               </Typography>
             </Box>
@@ -1727,8 +2310,8 @@ export function SlitherArena() {
                       p: 1,
                       borderRadius: 2,
                       border: "2px solid",
-                      borderColor: isSelected ? skin.headColor : "rgba(255,255,255,0.08)",
-                      bgcolor: isSelected ? skin.glowColor : "rgba(30, 41, 59, 0.45)",
+                      borderColor: isSelected ? skin.headColor : "rgba(255,255,255,0.18)",
+                      bgcolor: isSelected ? skin.glowColor : "rgba(30, 41, 59, 0.75)",
                       cursor: "pointer",
                       transition: "all 0.18s ease",
                       textAlign: "left",

@@ -79,7 +79,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       try {
         const results = await searchOnlineLocations(query);
         setOnlineResults(results);
-      } catch (err: unknown) {
+      } catch (_err: unknown) {
         setOnlineResults([]);
       } finally {
         setIsSearchingOnline(false);

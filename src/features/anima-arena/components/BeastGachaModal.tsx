@@ -20,7 +20,8 @@ import {
 } from '@mui/icons-material';
 import type { GachaPullResult, BeastRarity } from '../types/beast.types';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
-import { getBeastArtworkUrl, GACHA_BANNER, SHARD_SHOP_CATALOG, BEAST_CATALOG } from '../services/beastCatalog';
+import { GACHA_BANNER, SHARD_SHOP_CATALOG, BEAST_CATALOG } from '../services/beastCatalog';
+import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface BeastGachaModalProps {
   open: boolean;
@@ -167,7 +168,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
             {!isRevealing && pullResults && (
               <Box sx={{ mb: 3 }}>
                 <Typography variant="subtitle1" fontWeight={800} sx={{ mb: 2, color: '#38bdf8', textAlign: 'center' }}>
-                  ✨ KẾT QUẢ TRIỆU HỒI
+                  ✨ KẾT QUẢ TRIỆU HỒI LINH THÚ ĐỘC QUYỀN
                 </Typography>
                 <Grid container spacing={1.5} justifyContent="center">
                   {pullResults.map((p, idx) => {
@@ -195,11 +196,12 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                               position: 'absolute',
                               top: 6,
                               left: 6,
-                              fontSize: '0.65rem',
+                              fontSize: '0.62rem',
                               height: 18,
                               bgcolor: meta.border,
                               color: '#000',
                               fontWeight: 900,
+                              zIndex: 5,
                             }}
                           />
                           {p.beast.isShiny && (
@@ -210,26 +212,24 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                                 position: 'absolute',
                                 top: 6,
                                 right: 6,
-                                fontSize: '0.65rem',
+                                fontSize: '0.62rem',
                                 height: 18,
                                 bgcolor: '#fde047',
                                 color: '#000',
                                 fontWeight: 900,
+                                zIndex: 5,
                               }}
                             />
                           )}
-                          <Box
-                            component="img"
-                            src={getBeastArtworkUrl(p.species.pokedexId)}
-                            alt={p.species.name}
-                            sx={{
-                              width: 80,
-                              height: 80,
-                              objectFit: 'contain',
-                              my: 1.5,
-                              filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.5))',
-                            }}
-                          />
+                          <Box sx={{ display: 'flex', justifyContent: 'center', my: 1.5 }}>
+                            <MythicBeastVisual
+                              speciesId={p.species.id}
+                              element={p.species.element}
+                              rarity={p.species.rarity}
+                              isShiny={p.beast.isShiny}
+                              size={84}
+                            />
+                          </Box>
                           <Typography variant="subtitle2" fontWeight={800} sx={{ color: meta.text, fontSize: '0.85rem' }}>
                             {p.species.name}
                           </Typography>
@@ -244,7 +244,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
               </Box>
             )}
 
-            {/* Banner Artwork Preview */}
+            {/* Banner Artwork Preview (100% Custom Mythic Beasts) */}
             {!isRevealing && !pullResults && (
               <Box
                 sx={{
@@ -262,25 +262,10 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                 <Typography variant="body2" sx={{ color: '#94a3b8', mb: 2, maxWidth: 520, mx: 'auto' }}>
                   Tỉ lệ triệu hồi Thần Thoại UR (2%), Huyền Thoại SSR (8%), Sử Thi SR (30%). Bảo hiểm nổ SSR/UR chắc chắn mỗi 40 lượt quay!
                 </Typography>
-                <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3, my: 1 }}>
-                  <Box
-                    component="img"
-                    src={getBeastArtworkUrl(150)}
-                    alt="Void Emperor"
-                    sx={{ width: 100, height: 100, objectFit: 'contain', filter: 'drop-shadow(0 0 16px rgba(168,85,247,0.7))' }}
-                  />
-                  <Box
-                    component="img"
-                    src={getBeastArtworkUrl(6)}
-                    alt="Inferno Dragon"
-                    sx={{ width: 100, height: 100, objectFit: 'contain', filter: 'drop-shadow(0 0 16px rgba(239,68,68,0.7))' }}
-                  />
-                  <Box
-                    component="img"
-                    src={getBeastArtworkUrl(9)}
-                    alt="Leviathan Cannon"
-                    sx={{ width: 100, height: 100, objectFit: 'contain', filter: 'drop-shadow(0 0 16px rgba(56,189,248,0.7))' }}
-                  />
+                <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3, my: 1, flexWrap: 'wrap' }}>
+                  <MythicBeastVisual speciesId="void_emperor" element="dark" rarity="UR" isShiny={true} size={105} />
+                  <MythicBeastVisual speciesId="inferno_dragon" element="fire" rarity="SSR" size={105} />
+                  <MythicBeastVisual speciesId="leviathan_cannon" element="water" rarity="SSR" size={105} />
                 </Box>
               </Box>
             )}
@@ -347,12 +332,15 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                         textAlign: 'center',
                       }}
                     >
-                      <Box
-                        component="img"
-                        src={getBeastArtworkUrl(s.pokedexId)}
-                        alt={s.name}
-                        sx={{ width: 85, height: 85, objectFit: 'contain', mx: 'auto', mb: 1 }}
-                      />
+                      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+                        <MythicBeastVisual
+                          speciesId={s.id}
+                          element={s.element}
+                          rarity={s.rarity}
+                          isShiny={s.rarity === 'UR'}
+                          size={90}
+                        />
+                      </Box>
                       <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc' }}>
                         {s.name}
                       </Typography>

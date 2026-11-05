@@ -67,7 +67,7 @@ export async function checkLoveLabSession(): Promise<boolean> {
     return true;
   }
   try {
-    const { data } = await api.get<{ authenticated: boolean }>('/love-lab/session');
+    const { data } = await api.get<{ authenticated: boolean }>('/love-lab/session', { timeout: 1000 });
     if (data.authenticated) {
       storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
       return true;
@@ -108,7 +108,7 @@ export async function unlockLoveLab(password: string): Promise<{ success: boolea
   try {
     const { data } = await api.post<{ authenticated: boolean; message: string; token?: string }>('/love-lab/unlock', {
       password: trimmed,
-    });
+    }, { timeout: 1000 });
     if (data.authenticated) {
       storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
       if (data.token) {
@@ -128,7 +128,7 @@ export async function lockLoveLab(): Promise<void> {
   storage?.removeItem(LOVE_LAB_SESSION_KEY);
   storage?.removeItem('devnexus_love_token');
   try {
-    await api.post('/love-lab/lock');
+    await api.post('/love-lab/lock', {}, { timeout: 1000 });
   } catch {
     // Ignore backend lock failure
   }

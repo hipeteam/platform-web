@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -15,6 +16,7 @@ import {
   Refresh as RefreshIcon,
   LocationOn as LocationIcon,
   KeyboardArrowDown as ArrowDownIcon,
+  KeyboardArrowUp as ArrowUpIcon,
   AccessTime as HourlyIcon,
   CalendarMonth as DailyIcon,
 } from '@mui/icons-material';
@@ -57,7 +59,6 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   onRefresh,
   onOpenLocationPicker,
   isLoading,
-  goalsCount = 3,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -72,14 +73,28 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   const maxTemp = allMaxs.length > 0 ? Math.max(...allMaxs) : 36;
   const tempSpan = Math.max(1, maxTemp - minTemp);
 
-  // Directly calculate number of visible days from goalsCount without any scroll:
-  // goalsCount <= 1 => 3 days
-  // goalsCount = 2  => 4 days
-  // goalsCount = 3  => 5 days (matches user view)
-  // goalsCount = 4  => 6 days (adds 6th day when 4th task added)
-  // goalsCount >= 5 => 7 days (adds 7th day when 5th task added)
-  const daysToShow = Math.min(daily.length, Math.max(3, goalsCount + 2));
-  const visibleDays = daily.slice(0, daysToShow);
+  // User toggleable collapse / expand for daily forecast
+  const [isExpanded, setIsExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('daylight-weather-expanded') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleExpand = () => {
+    setIsExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('daylight-weather-expanded', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const visibleDays = isExpanded ? daily : daily.slice(0, 3);
 
   return (
     <Card
@@ -390,9 +405,44 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
               <DailyIcon sx={{ fontSize: '0.95rem' }} />
               {lang === 'vi' ? `Dự báo ${visibleDays.length} ngày tới` : `${visibleDays.length}-Day Forecast`}
             </Typography>
-            <Typography variant="caption" sx={{ color: isDark ? '#38bdf8' : '#0284c7', fontSize: '0.72rem', fontWeight: 700 }}>
-              {lang === 'vi' ? 'Đồng bộ theo task' : 'Synced with Tasks'}
-            </Typography>
+
+            {daily.length > 3 && (
+              <Box
+                role="button"
+                tabIndex={0}
+                onClick={handleToggleExpand}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleToggleExpand()}
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.3,
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  color: isDark ? '#38bdf8' : '#0284c7',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  py: 0.25,
+                  px: 0.8,
+                  borderRadius: '6px',
+                  bgcolor: isDark ? 'rgba(56, 189, 248, 0.1)' : 'rgba(2, 132, 199, 0.08)',
+                  border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(2, 132, 199, 0.2)'}`,
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    bgcolor: isDark ? 'rgba(56, 189, 248, 0.2)' : 'rgba(2, 132, 199, 0.15)',
+                    transform: 'translateY(-1px)',
+                  },
+                }}
+              >
+                {isExpanded
+                  ? (lang === 'vi' ? 'Thu gọn (3 ngày)' : 'Collapse (3 days)')
+                  : (lang === 'vi' ? 'Mở rộng (7 ngày)' : 'Expand (7 days)')}
+                {isExpanded ? (
+                  <ArrowUpIcon sx={{ fontSize: '0.95rem' }} />
+                ) : (
+                  <ArrowDownIcon sx={{ fontSize: '0.95rem' }} />
+                )}
+              </Box>
+            )}
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>

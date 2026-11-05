@@ -280,6 +280,12 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     });
   }, []);
 
+  // Witty capitalism & workday mood phrase index (click-to-shuffle)
+  const [wittyIndex, setWittyIndex] = useState(0);
+  const cycleWittyMood = useCallback(() => {
+    setWittyIndex((prev) => prev + 1);
+  }, []);
+
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -364,6 +370,15 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     return lang === 'vi' ? 'Chúc bạn đêm an lành' : 'Good Night';
   };
 
+  // Time-of-day dynamic atmospheric icon/emoji
+  const getGreetingIcon = () => {
+    if (hours >= 5 && hours < 11) return '🌅'; // Bình minh tươi sáng
+    if (hours >= 11 && hours < 14) return '☀️'; // Nắng trưa rạng rỡ
+    if (hours >= 14 && hours < 18) return '🌤️'; // Nắng chiều êm dịu
+    if (hours >= 18 && hours < 22) return '🌆'; // Phố xá hoàng hôn / lên đèn
+    return '🌙'; // Đêm tĩnh lặng
+  };
+
   const getSubGreeting = () => {
     if (hours >= 5 && hours < 11) {
       return lang === 'vi'
@@ -404,7 +419,24 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
 
   // Stage details for the Unified Workday Hub
   const stageInfo = useMemo(() => {
+    const timeFormatted = `${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s`;
+    const timeFormattedEn = `${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s`;
+
     if (workStatus === 'before') {
+      const viPhrases = [
+        `⏳ Còn ${timeFormatted} nữa làm nô lệ tư bản`,
+        `⏳ Còn ${timeFormatted} nữa cống hiến cho tư bản`,
+        `⏳ Còn ${timeFormatted} nữa bán mình cho tư bản`,
+        `⏳ Còn ${timeFormatted} tận hưởng tự do trước giờ G`,
+        `⏳ Còn ${timeFormatted} nữa điểm danh chấm công`,
+      ];
+      const enPhrases = [
+        `⏳ ${timeFormattedEn} until corporate servitude`,
+        `⏳ ${timeFormattedEn} to serve capitalism`,
+        `⏳ ${timeFormattedEn} of sweet freedom left`,
+        `⏳ ${timeFormattedEn} until clock-in grind`,
+      ];
+
       return {
         badge: lang === 'vi' ? '☕ Khởi động ngày mới' : '☕ Morning Pre-Shift',
         progressText: '0%',
@@ -412,11 +444,20 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         bg: isAtmosphereDark ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
         border: 'rgba(245, 158, 11, 0.35)',
         countdownText: lang === 'vi'
-          ? `⏳ Còn ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s nữa vào ca (09:00)`
-          : `⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s to start (09:00)`,
+          ? viPhrases[wittyIndex % viPhrases.length]
+          : enPhrases[wittyIndex % enPhrases.length],
       };
     }
     if (workStatus === 'after') {
+      const viAfter = [
+        '🎉 Đã thoát ly tư bản thành công!',
+        '✨ Đã giải cứu bản thân, về nhà thôi!',
+        '🍻 Hết giờ làm, xõa thôi anh em!',
+      ];
+      const enAfter = [
+        '🎉 Escaped corporate servitude!',
+        '✨ Workday done, sweet freedom unlocked!',
+      ];
       return {
         badge: lang === 'vi' ? '🎉 Đã tan ca' : '🎉 Off-Work',
         progressText: '100%',
@@ -424,8 +465,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         bg: isAtmosphereDark ? 'rgba(168, 85, 247, 0.25)' : '#f3e8ff',
         border: 'rgba(168, 85, 247, 0.4)',
         countdownText: lang === 'vi'
-          ? '✨ Hoàn thành trọn vẹn ngày làm việc!'
-          : '✨ Workday successfully completed!',
+          ? viAfter[wittyIndex % viAfter.length]
+          : enAfter[wittyIndex % enAfter.length],
       };
     }
     // In work hours
@@ -440,6 +481,18 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       stageTitle = lang === 'vi' ? '🏃‍♂️ Nước rút tan ca' : '🏃‍♂️ Final Countdown';
     }
 
+    const viWork = [
+      `⏳ Còn ${timeFormatted} nữa thoát ly tư bản`,
+      `⏳ Còn ${timeFormatted} nữa được tự do`,
+      `⏳ Còn ${timeFormatted} nữa hoàn lương về nhà`,
+      `⏳ Còn ${timeFormatted} nữa tắt máy sập nguồn`,
+    ];
+    const enWork = [
+      `⏳ ${timeFormattedEn} until corporate escape`,
+      `⏳ ${timeFormattedEn} until sweet freedom`,
+      `⏳ ${timeFormattedEn} until clock-out`,
+    ];
+
     return {
       badge: `${stageTitle} • ${workProgressPercent}%`,
       progressText: `${workProgressPercent}%`,
@@ -447,10 +500,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       bg: isAtmosphereDark ? 'rgba(16, 185, 129, 0.22)' : '#dcfce7',
       border: 'rgba(16, 185, 129, 0.35)',
       countdownText: lang === 'vi'
-        ? `⏳ Còn ${remHours > 0 ? `${remHours} giờ ` : ''}${remMinutes} phút ${remSeconds}s nữa tan làm (18:00)`
-        : `⏳ ${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s until off-work (18:00)`,
+        ? viWork[wittyIndex % viWork.length]
+        : enWork[wittyIndex % enWork.length],
     };
-  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark]);
+  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark, wittyIndex]);
 
   // Clamped percent for mascot positioning (0 to 100%)
   const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
@@ -503,7 +556,19 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                 : '0 1px 3px rgba(255, 255, 255, 0.9)',
             }}
           >
-            {getGreeting()} ✨
+            {getGreeting()}{' '}
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-block',
+                transition: 'transform 0.3s ease',
+                cursor: 'default',
+                userSelect: 'none',
+                '&:hover': { transform: 'scale(1.2) rotate(8deg)' },
+              }}
+            >
+              {getGreetingIcon()}
+            </Box>
           </Typography>
           <Typography
             variant="body1"
@@ -614,27 +679,44 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           />
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography
-              variant="body2"
-              sx={{
-                fontWeight: 700,
-                fontSize: { xs: '0.8rem', sm: '0.86rem' },
-                color: isAtmosphereDark ? '#f1f5f9' : '#0f172a',
-                letterSpacing: '-0.01em',
-                fontFeatureSettings: '"tnum"',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.6,
-                bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.5)' : 'rgba(255, 255, 255, 0.8)',
-                py: 0.45,
-                px: 1.2,
-                borderRadius: '10px',
-                border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.8)'}`,
-                whiteSpace: 'nowrap',
-              }}
+            <Tooltip
+              title={lang === 'vi' ? 'Bấm để đổi câu nói hài hước' : 'Click to shuffle funny mood'}
+              arrow
             >
-              {stageInfo.countdownText}
-            </Typography>
+              <Typography
+                variant="body2"
+                role="button"
+                tabIndex={0}
+                onClick={cycleWittyMood}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && cycleWittyMood()}
+                sx={{
+                  fontWeight: 700,
+                  fontSize: { xs: '0.8rem', sm: '0.86rem' },
+                  color: isAtmosphereDark ? '#f1f5f9' : '#0f172a',
+                  letterSpacing: '-0.01em',
+                  fontFeatureSettings: '"tnum"',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.5)' : 'rgba(255, 255, 255, 0.8)',
+                  py: 0.45,
+                  px: 1.2,
+                  borderRadius: '10px',
+                  border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.8)'}`,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    transform: 'scale(1.02)',
+                    borderColor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(37, 99, 235, 0.4)',
+                    bgcolor: isAtmosphereDark ? 'rgba(30, 41, 59, 0.8)' : 'rgba(241, 245, 249, 0.95)',
+                  },
+                }}
+              >
+                {stageInfo.countdownText}
+              </Typography>
+            </Tooltip>
 
             <Tooltip
               title={

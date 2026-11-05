@@ -11,6 +11,7 @@ import {
 import {
   DarkModeOutlined as DarkModeIcon,
   LightModeOutlined as LightModeIcon,
+  LanguageOutlined as LanguageIcon,
   ExtensionOutlined as ExtensionIcon,
   TableChartOutlined as TableChartIcon,
   SyncAltOutlined as SyncAltIcon,
@@ -221,8 +222,8 @@ export function Layout({ children }: LayoutProps) {
             <DaylightQuoteCard lang={lang} variant="inline" />
           </Box>
 
-          {/* Right Section: Unified Language Switcher + Theme Toggle */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.8, sm: 1.2 }, flexShrink: 0 }}>
+          {/* Right Section: Mobile-only Language Switcher + Theme Toggle (On Desktop moved to Sidebar bottom) */}
+          <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: { xs: 0.8, sm: 1.2 }, flexShrink: 0 }}>
             {/* Unified Global Language Switcher Pill */}
             <Tooltip
               title={lang === 'vi' ? 'Chuyển sang Tiếng Anh (English)' : 'Chuyển sang Tiếng Việt (Vietnamese)'}
@@ -513,6 +514,124 @@ export function Layout({ children }: LayoutProps) {
               </Tooltip>
             );
           })}
+        </Box>
+
+        {/* Bottom Sidebar Preferences (Language & Theme Mode - Linear / VS Code style) */}
+        <Box
+          data-testid="sidebar-preferences-footer"
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 1.2,
+            width: '100%',
+            px: 1.5,
+            pt: 1.5,
+            mt: 'auto',
+            borderTop: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}`,
+          }}
+        >
+          {/* Language Toggle Button with Globe Icon */}
+          <Tooltip
+            title={lang === 'vi' ? 'Đổi ngôn ngữ (Hiện tại: Tiếng Việt • Bấm để sang EN)' : 'Switch Language (Current: English • Click for VI)'}
+            placement="right"
+            arrow
+          >
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={toggleLang}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleLang()}
+              aria-label="Toggle language"
+              sx={{
+                width: 44,
+                height: 44,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(241, 245, 249, 0.85)',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(203, 213, 225, 0.85)'}`,
+                color: isDark ? '#e2e8f0' : '#1e293b',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                '&:hover': {
+                  bgcolor: isDark ? 'rgba(56, 189, 248, 0.15)' : 'rgba(37, 99, 235, 0.1)',
+                  borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(37, 99, 235, 0.3)',
+                  color: isDark ? '#38bdf8' : '#2563eb',
+                  transform: 'scale(1.06)',
+                },
+              }}
+            >
+              <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <LanguageIcon sx={{ fontSize: 22, color: 'inherit' }} />
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    bottom: -5,
+                    right: -7,
+                    fontSize: '0.55rem',
+                    fontWeight: 900,
+                    lineHeight: 1,
+                    px: '3px',
+                    py: '1.5px',
+                    borderRadius: '4px',
+                    bgcolor: isDark ? '#1e293b' : '#ffffff',
+                    color: isDark ? '#38bdf8' : '#2563eb',
+                    border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(37, 99, 235, 0.35)'}`,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                  }}
+                >
+                  {lang.toUpperCase()}
+                </Box>
+              </Box>
+            </Box>
+          </Tooltip>
+
+          {/* Theme Mode Toggle Button */}
+          <Tooltip
+            title={
+              isDark
+                ? (lang === 'vi' ? 'Chuyển sang Giao diện Sáng' : 'Switch to Light Mode')
+                : (lang === 'vi' ? 'Chuyển sang Giao diện Tối' : 'Switch to Dark Mode')
+            }
+            placement="right"
+            arrow
+          >
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={toggleTheme}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              sx={{
+                width: 44,
+                height: 44,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(241, 245, 249, 0.85)',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(203, 213, 225, 0.85)'}`,
+                color: isDark ? '#38bdf8' : '#d97706',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                '&:hover': {
+                  bgcolor: isDark ? 'rgba(56, 189, 248, 0.15)' : 'rgba(245, 158, 11, 0.12)',
+                  borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(245, 158, 11, 0.35)',
+                  transform: 'scale(1.06)',
+                },
+              }}
+            >
+              {isDark ? (
+                <DarkModeIcon sx={{ fontSize: 21, color: '#38bdf8' }} />
+              ) : (
+                <LightModeIcon sx={{ fontSize: 21, color: '#d97706' }} />
+              )}
+            </Box>
+          </Tooltip>
         </Box>
       </Box>
 

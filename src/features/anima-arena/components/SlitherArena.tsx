@@ -491,6 +491,7 @@ export function SlitherArena() {
     careerStats: PlayerCareerStats;
     leaderboard: { name: string; score: number; isMe: boolean }[];
     pendingEatenFoods: Set<number>;
+    botRespawnTimers: Map<number, number>;
   }>({
     player: null,
     bots: [],
@@ -506,6 +507,7 @@ export function SlitherArena() {
     careerStats: loadCareerStats(),
     leaderboard: [],
     pendingEatenFoods: new Set<number>(),
+    botRespawnTimers: new Map<number, number>(),
   });
 
   useEffect(() => {
@@ -601,27 +603,37 @@ export function SlitherArena() {
     gameStateRef.current.foods.push(...newFoods);
   }, []);
 
-  // Spawn a Bot (with anti-spawn kill distance check and spawn shield)
+  // Spawn a Bot (with comprehensive anti-spawn kill safe distance across ALL snakes)
   const spawnBot = useCallback((id: string, name: string): Snake => {
     let x = Math.random() * (WORLD_SIZE - 400) + 200;
     let y = Math.random() * (WORLD_SIZE - 400) + 200;
+    let angle = Math.random() * Math.PI * 2;
 
-    // Avoid spawning directly on top of or in front of the local player
+    // Comprehensive Safe Spawn: Check distance against ALL living snakes (player, bots, remotes)
     const curPlayer = gameStateRef.current.player;
-    if (curPlayer && !curPlayer.isDead) {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const dx = x - curPlayer.x;
-        const dy = y - curPlayer.y;
-        if (dx * dx + dy * dy < 202500) { // < 450px safe distance
-          x = Math.random() * (WORLD_SIZE - 400) + 200;
-          y = Math.random() * (WORLD_SIZE - 400) + 200;
-        } else {
+    const livingSnakes: Snake[] = [];
+    if (curPlayer && !curPlayer.isDead) livingSnakes.push(curPlayer);
+    gameStateRef.current.bots.forEach((b) => { if (!b.isDead) livingSnakes.push(b); });
+    gameStateRef.current.remoteSnakes.forEach((r) => { if (!r.isDead) livingSnakes.push(r); });
+
+    for (let attempt = 0; attempt < 12; attempt++) {
+      let isSafe = true;
+      for (const other of livingSnakes) {
+        const dx = x - other.x;
+        const dy = y - other.y;
+        const minSafeDist = (other === curPlayer) ? 500 : 280;
+        if (dx * dx + dy * dy < minSafeDist * minSafeDist) {
+          isSafe = false;
           break;
         }
       }
+      if (isSafe) {
+        break;
+      }
+      x = Math.random() * (WORLD_SIZE - 400) + 200;
+      y = Math.random() * (WORLD_SIZE - 400) + 200;
+      angle = Math.random() * Math.PI * 2;
     }
-
-    const angle = Math.random() * Math.PI * 2;
     const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
     const initialLen = Math.floor(Math.random() * 25) + 15;
     const segments: Point[] = [];
@@ -1483,9 +1495,31 @@ export function SlitherArena() {
 
           const isOtherShielded = Boolean(other.shieldTimer && other.shieldTimer > 0);
 
-          // Coarse Distance Culling: Skip if other snake is nowhere near
-          const maxReach = other.segments.length * 11 + 50;
-          if (Math.abs(snake.x - other.x) > maxReach || Math.abs(snake.y - other.y) > maxReach) {
+          // Fast & Accurate Bounding Box Pre-Check of other snake's entire body
+          // (Eliminates the ghost-phasing bug where snakes pass through curved bodies and tails)
+          let minX = other.x, maxX = other.x, minY = other.y, maxY = other.y;
+          for (let s = 0; s < other.segments.length; s += 4) {
+            const pt = other.segments[s];
+            if (pt.x < minX) minX = pt.x;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.y > maxY) maxY = pt.y;
+          }
+          const lastSeg = other.segments[other.segments.length - 1];
+          if (lastSeg) {
+            if (lastSeg.x < minX) minX = lastSeg.x;
+            if (lastSeg.x > maxX) maxX = lastSeg.x;
+            if (lastSeg.y < minY) minY = lastSeg.y;
+            if (lastSeg.y > maxY) maxY = lastSeg.y;
+          }
+
+          // If snake head is completely outside the other snake's true body bounding box + 32px, skip safely
+          if (
+            snake.x < minX - 32 ||
+            snake.x > maxX + 32 ||
+            snake.y < minY - 32 ||
+            snake.y > maxY + 32
+          ) {
             continue;
           }
 
@@ -1493,7 +1527,7 @@ export function SlitherArena() {
           if (!isSnakeShielded && !isOtherShielded) {
             const headDx = snake.x - other.x;
             const headDy = snake.y - other.y;
-            if (headDx * headDx + headDy * headDy < 256) { // Heads within 16px
+            if (headDx * headDx + headDy * headDy < 289) { // Heads within 17px
               if (snake.score < other.score * 0.85) {
                 onSnakeDie(snake, other);
                 break;
@@ -1509,17 +1543,20 @@ export function SlitherArena() {
             }
           }
 
-          // B. Head-to-Body Collision (Forgiving tight hitbox: actual visual contact)
-          if (isSnakeShielded || isOtherShielded) continue;
+          // B. Head-to-Body Collision
+          // Note: Only isSnakeShielded protects this snake's head from dying;
+          // other's shield does not grant invulnerability to someone crashing into its body.
+          if (isSnakeShielded) continue;
 
-          for (let sIdx = 3; sIdx < other.segments.length; sIdx++) {
+          for (let sIdx = 2; sIdx < other.segments.length; sIdx++) {
             const seg = other.segments[sIdx];
             const dx = snake.x - seg.x;
             const dy = snake.y - seg.y;
 
-            // Visual segment radius is ~7-12px. Contact requires actual boundary overlap (dist < 12px)
-            const segRadius = Math.max(6, 12 - (sIdx / other.segments.length) * 4);
-            const contactLimit = segRadius + 1.5; // Strict, fair contact (no invisible wall death)
+            // Visual segment radius is ~7-13px. Contact requires actual boundary overlap
+            const segRadius = Math.max(7, 13 - (sIdx / other.segments.length) * 4);
+            // Dynamic contact threshold with anti-tunneling padding during boost
+            const contactLimit = segRadius + (snake.isBoosting ? 3.5 : 2.0);
 
             if (Math.abs(dx) <= contactLimit && Math.abs(dy) <= contactLimit && (dx * dx + dy * dy < contactLimit * contactLimit)) {
               onSnakeDie(snake, other);
@@ -1534,12 +1571,21 @@ export function SlitherArena() {
       const remoteCount = gameStateRef.current.remoteSnakes.size;
       const targetTotalSnakes = 14;
       const desiredBots = Math.max(4, targetTotalSnakes - (1 + remoteCount));
+      const currentTimeMs = Date.now();
       if (bots.length > desiredBots) {
         bots.splice(desiredBots);
       } else {
         bots.forEach((bot, idx) => {
           if (bot.isDead && idx < desiredBots) {
-            bots[idx] = spawnBot(`bot_${Date.now()}_${idx}`, BOT_NAMES[idx % BOT_NAMES.length]);
+            let respawnTime = gameStateRef.current.botRespawnTimers.get(idx);
+            if (!respawnTime) {
+              // 3.5 seconds cooldown before bot revives
+              respawnTime = currentTimeMs + 3500;
+              gameStateRef.current.botRespawnTimers.set(idx, respawnTime);
+            } else if (currentTimeMs >= respawnTime) {
+              gameStateRef.current.botRespawnTimers.delete(idx);
+              bots[idx] = spawnBot(`bot_${currentTimeMs}_${idx}`, BOT_NAMES[idx % BOT_NAMES.length]);
+            }
           }
         });
       }

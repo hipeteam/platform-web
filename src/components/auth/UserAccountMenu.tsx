@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Box,
   Typography,
-  Button,
   Avatar,
   Popover,
   Divider,
@@ -10,6 +9,7 @@ import {
   ListItemIcon,
   ListItemText,
   Chip,
+  Tooltip,
   useTheme,
 } from '@mui/material';
 import {
@@ -59,75 +59,81 @@ export const UserAccountMenu: React.FC = () => {
       {isAuthenticated && user ? (
         /* Logged In User Pill */
         <>
-          <Box
-            role="button"
-            tabIndex={0}
-            onClick={handleOpenMenu}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpenMenu(e as unknown as React.MouseEvent<HTMLElement>)}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1,
-              px: { xs: 1, sm: 1.4 },
-              py: 0.5,
-              borderRadius: '12px',
-              cursor: 'pointer',
-              userSelect: 'none',
-              bgcolor: isDark ? 'rgba(30, 41, 59, 0.75)' : 'rgba(241, 245, 249, 0.9)',
-              border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(37, 99, 235, 0.25)'}`,
-              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-              '&:hover': {
-                transform: 'translateY(-1px)',
-                bgcolor: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 1)',
-                borderColor: isDark ? '#38bdf8' : '#2563eb',
-                boxShadow: isDark
-                  ? '0 4px 14px rgba(56, 189, 248, 0.25)'
-                  : '0 4px 14px rgba(37, 99, 235, 0.15)',
-              },
-            }}
+          <Tooltip
+            title={lang === 'vi' ? `Tài khoản: ${user.displayName || user.username} (Bấm để xem hồ sơ)` : `Account: ${user.displayName || user.username} (Click for profile)`}
+            arrow
           >
-            {/* Avatar with Online Pulse Indicator */}
-            <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Avatar
-                sx={{
-                  width: 26,
-                  height: 26,
-                  fontSize: '0.75rem',
-                  fontWeight: 900,
-                  background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
-                  color: '#ffffff',
-                }}
-              >
-                {avatarInitials}
-              </Avatar>
-              <Box
-                sx={{
-                  position: 'absolute',
-                  bottom: -1,
-                  right: -1,
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  bgcolor: '#10b981',
-                  border: `1.5px solid ${isDark ? '#0f172a' : '#ffffff'}`,
-                }}
-              />
-            </Box>
-
-            <Typography
-              variant="body2"
-              noWrap
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={handleOpenMenu}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpenMenu(e as unknown as React.MouseEvent<HTMLElement>)}
+              aria-label="User profile menu"
               sx={{
-                display: { xs: 'none', sm: 'block' },
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                color: isDark ? '#f1f5f9' : '#0f172a',
-                maxWidth: 120,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.8,
+                p: '3px',
+                pr: { xs: '3px', sm: 1.2 },
+                borderRadius: '10px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                bgcolor: isDark ? 'rgba(30, 41, 59, 0.75)' : 'rgba(241, 245, 249, 0.9)',
+                border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(37, 99, 235, 0.25)'}`,
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                '&:hover': {
+                  transform: 'scale(1.04)',
+                  bgcolor: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 1)',
+                  borderColor: isDark ? '#38bdf8' : '#2563eb',
+                  boxShadow: isDark
+                    ? '0 4px 14px rgba(56, 189, 248, 0.25)'
+                    : '0 4px 14px rgba(37, 99, 235, 0.15)',
+                },
               }}
             >
-              {user.displayName || user.username}
-            </Typography>
-          </Box>
+              {/* Avatar with Online Pulse Indicator */}
+              <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <Avatar
+                  sx={{
+                    width: 24,
+                    height: 24,
+                    fontSize: '0.7rem',
+                    fontWeight: 900,
+                    background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
+                    color: '#ffffff',
+                  }}
+                >
+                  {avatarInitials}
+                </Avatar>
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    bottom: -1,
+                    right: -1,
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    bgcolor: '#10b981',
+                    border: `1.5px solid ${isDark ? '#0f172a' : '#ffffff'}`,
+                  }}
+                />
+              </Box>
+
+              <Typography
+                variant="body2"
+                noWrap
+                sx={{
+                  display: { xs: 'none', sm: 'block' },
+                  fontWeight: 700,
+                  fontSize: '0.78rem',
+                  color: isDark ? '#f1f5f9' : '#0f172a',
+                  maxWidth: 90,
+                }}
+              >
+                {user.displayName || user.username}
+              </Typography>
+            </Box>
+          </Tooltip>
 
           {/* User Popover Profile Details */}
           <Popover
@@ -229,41 +235,43 @@ export const UserAccountMenu: React.FC = () => {
           </Popover>
         </>
       ) : (
-        /* Not Logged In Button */
-        <Button
-          size="small"
-          onClick={() => handleOpenAuth('login')}
-          startIcon={<PersonIcon sx={{ fontSize: '1.1rem !important' }} />}
-          sx={{
-            borderRadius: '12px',
-            textTransform: 'none',
-            fontWeight: 800,
-            fontSize: '0.8rem',
-            px: { xs: 1.2, sm: 1.8 },
-            py: 0.55,
-            bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)',
-            color: isDark ? '#38bdf8' : '#2563eb',
-            border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(37, 99, 235, 0.25)'}`,
-            boxShadow: 'none',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-            '&:hover': {
-              transform: 'translateY(-1px)',
-              bgcolor: isDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(37, 99, 235, 0.15)',
-              borderColor: isDark ? '#38bdf8' : '#2563eb',
-              boxShadow: isDark
-                ? '0 4px 14px rgba(56, 189, 248, 0.25)'
-                : '0 4px 14px rgba(37, 99, 235, 0.15)',
-            },
-          }}
+        /* Not Logged In Icon Button */
+        <Tooltip
+          title={lang === 'vi' ? 'Tài khoản (Đăng nhập / Đăng ký)' : 'Account (Sign In / Register)'}
+          arrow
         >
-          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-            {lang === 'vi' ? 'Đăng nhập / Đăng ký' : 'Sign In / Register'}
+          <Box
+            role="button"
+            tabIndex={0}
+            onClick={() => handleOpenAuth('login')}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpenAuth('login')}
+            aria-label="Account sign in or register"
+            sx={{
+              width: 30,
+              height: 30,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '9px',
+              cursor: 'pointer',
+              userSelect: 'none',
+              bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)',
+              color: isDark ? '#38bdf8' : '#2563eb',
+              border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(37, 99, 235, 0.25)'}`,
+              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              '&:hover': {
+                transform: 'scale(1.08)',
+                bgcolor: isDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(37, 99, 235, 0.15)',
+                borderColor: isDark ? '#38bdf8' : '#2563eb',
+                boxShadow: isDark
+                  ? '0 3px 10px rgba(56, 189, 248, 0.25)'
+                  : '0 3px 10px rgba(37, 99, 235, 0.15)',
+              },
+            }}
+          >
+            <PersonIcon sx={{ fontSize: 18 }} />
           </Box>
-          <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
-            {lang === 'vi' ? 'Tài khoản' : 'Sign In'}
-          </Box>
-        </Button>
+        </Tooltip>
       )}
 
       {/* Auth Modal */}

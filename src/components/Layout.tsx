@@ -40,7 +40,7 @@ interface MenuItem {
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const theme = useTheme();
-  const { mode, toggleTheme } = useThemeMode();
+  const { mode } = useThemeMode();
   const { lang, toggleLang } = useLanguage();
   const isDark = mode === 'dark';
 
@@ -173,26 +173,8 @@ export function Layout({ children }: LayoutProps) {
                 flexShrink: 0,
               }}
             >
-              <Box component="img" src="/favicon.svg" alt="DevNexus" sx={{ width: '100%', height: '100%' }} />
+              <Box component="img" src="/favicon.svg" alt="Logo" sx={{ width: '100%', height: '100%' }} />
             </Box>
-
-            <Typography
-              variant="subtitle2"
-              sx={{
-                display: { xs: 'block', md: 'none' },
-                fontWeight: 800,
-                letterSpacing: '0.04em',
-                background: isDark
-                  ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
-                  : 'linear-gradient(135deg, #2563eb, #4f46e5)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                fontSize: '0.85rem',
-                lineHeight: 1,
-              }}
-            >
-              DEVNEXUS
-            </Typography>
 
             {/* Active Module Indicator Chip */}
             <Tooltip title={activeItem.label} arrow>
@@ -297,89 +279,6 @@ export function Layout({ children }: LayoutProps) {
                 </Box>
               </Box>
             </Tooltip>
-
-            {/* Modern Sliding Capsule Theme Toggle */}
-            <Tooltip
-              title={
-                isDark
-                  ? (lang === 'vi' ? 'Đang ở chế độ Tối (Bấm để chuyển sang Sáng)' : 'Current: Dark Mode (Click for Light Mode)')
-                  : (lang === 'vi' ? 'Đang ở chế độ Sáng (Bấm để chuyển sang Tối)' : 'Current: Light Mode (Click for Dark Mode)')
-              }
-              arrow
-            >
-              <Box
-                role="button"
-                tabIndex={0}
-                onClick={toggleTheme}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
-                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  position: 'relative',
-                  width: { xs: 64, sm: 68 },
-                  height: 26,
-                  borderRadius: '9px',
-                  p: '2px',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  bgcolor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(226, 232, 240, 0.9)',
-                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(203, 213, 225, 0.95)'}`,
-                  boxShadow: isDark ? 'inset 0 2px 4px rgba(0,0,0,0.3)' : 'inset 0 1px 2px rgba(0,0,0,0.05)',
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                {/* Sliding Active Indicator */}
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    top: 2,
-                    bottom: 2,
-                    left: isDark ? 'calc(50% + 1px)' : 2,
-                    width: 'calc(50% - 3px)',
-                    borderRadius: '7px',
-                    bgcolor: isDark ? 'rgba(30, 41, 59, 0.95)' : '#ffffff',
-                    boxShadow: isDark
-                      ? '0 2px 6px rgba(56, 189, 248, 0.35)'
-                      : '0 2px 5px rgba(0,0,0,0.15)',
-                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                />
-                {/* Sun Option */}
-                <Box
-                  sx={{
-                    flex: 1,
-                    zIndex: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: !isDark ? '#d97706' : 'rgba(148, 163, 184, 0.65)',
-                    transition: 'color 0.2s ease, transform 0.2s ease',
-                    transform: !isDark ? 'scale(1.08)' : 'scale(0.9)',
-                  }}
-                >
-                  <LightModeIcon sx={{ fontSize: 15 }} />
-                </Box>
-                {/* Moon Option */}
-                <Box
-                  sx={{
-                    flex: 1,
-                    zIndex: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: isDark ? '#38bdf8' : 'rgba(100, 116, 139, 0.65)',
-                    transition: 'color 0.2s ease, transform 0.2s ease',
-                    transform: isDark ? 'scale(1.08)' : 'scale(0.9)',
-                  }}
-                >
-                  <DarkModeIcon sx={{ fontSize: 15 }} />
-                </Box>
-              </Box>
-            </Tooltip>
           </Box>
 
           {/* User Account Menu (Sign In / Register / Profile) */}
@@ -407,7 +306,7 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         {/* Logo */}
-        <Tooltip title={lang === 'vi' ? 'Trang chủ DevNexus' : 'DevNexus Hub Home'} placement="right" arrow>
+        <Tooltip title={lang === 'vi' ? 'Trang chủ' : 'Home'} placement="right" arrow>
           <Box
             component={Link}
             to="/"
@@ -437,7 +336,7 @@ export function Layout({ children }: LayoutProps) {
             <Box
               component="img"
               src="/favicon.svg"
-              alt="DevNexus"
+              alt="Logo"
               sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
             />
           </Box>
@@ -593,50 +492,6 @@ export function Layout({ children }: LayoutProps) {
                   {lang.toUpperCase()}
                 </Box>
               </Box>
-            </Box>
-          </Tooltip>
-
-          {/* Theme Mode Toggle Button */}
-          <Tooltip
-            title={
-              isDark
-                ? (lang === 'vi' ? 'Chuyển sang Giao diện Sáng' : 'Switch to Light Mode')
-                : (lang === 'vi' ? 'Chuyển sang Giao diện Tối' : 'Switch to Dark Mode')
-            }
-            placement="right"
-            arrow
-          >
-            <Box
-              role="button"
-              tabIndex={0}
-              onClick={toggleTheme}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
-              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              sx={{
-                width: 44,
-                height: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                userSelect: 'none',
-                bgcolor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(241, 245, 249, 0.85)',
-                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(203, 213, 225, 0.85)'}`,
-                color: isDark ? '#38bdf8' : '#d97706',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                '&:hover': {
-                  bgcolor: isDark ? 'rgba(56, 189, 248, 0.15)' : 'rgba(245, 158, 11, 0.12)',
-                  borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(245, 158, 11, 0.35)',
-                  transform: 'scale(1.06)',
-                },
-              }}
-            >
-              {isDark ? (
-                <DarkModeIcon sx={{ fontSize: 21, color: '#38bdf8' }} />
-              ) : (
-                <LightModeIcon sx={{ fontSize: 21, color: '#d97706' }} />
-              )}
             </Box>
           </Tooltip>
         </Box>

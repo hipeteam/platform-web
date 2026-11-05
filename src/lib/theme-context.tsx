@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useMemo, useEffect, ReactNode } from 'react';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -23,35 +23,21 @@ interface ThemeProviderWrapperProps {
 }
 
 export function ThemeProviderWrapper({ children }: ThemeProviderWrapperProps) {
-  const [mode, setMode] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('theme-mode') || localStorage.getItem('theme');
-    return (saved as ThemeMode) || 'light';
-  });
+  // Hard-locked to 'dark' mode as the single unified source of truth for the platform
+  const mode: ThemeMode = 'dark';
+  const toggleTheme = () => {};
+  const setMode = () => {};
 
   useEffect(() => {
-    localStorage.setItem('theme-mode', mode);
-    localStorage.setItem('theme', mode);
-  }, [mode]);
-
-  // Listen to iframe theme toggle messages
-  useEffect(() => {
-    const handleMessage = (e: MessageEvent) => {
-      if (e.data && e.data.type === 'LIFE_GUIDE_THEME_TOGGLED') {
-        const newTheme = e.data.theme as ThemeMode;
-        if (newTheme === 'light' || newTheme === 'dark') {
-          setMode(newTheme);
-        }
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    try {
+      localStorage.setItem('theme-mode', 'dark');
+      localStorage.setItem('theme', 'dark');
+    } catch {
+      // ignore
+    }
   }, []);
 
-  const toggleTheme = () => {
-    setMode((prev) => (prev === 'light' ? 'dark' : 'light'));
-  };
-
-  const value = useMemo(() => ({ mode, toggleTheme, setMode }), [mode]);
+  const value = useMemo(() => ({ mode, toggleTheme, setMode }), []);
 
   return (
     <ThemeContext.Provider value={value}>

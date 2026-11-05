@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Typography,
+  useTheme,
   Button,
   Paper,
   Chip,
@@ -55,6 +56,8 @@ const playGentleBell = (frequency: number = 528) => {
 };
 
 export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const [activeMode, setActiveMode] = useState<HealthSubMode>('eye');
 
   // 1. Eye 20-20-20 State
@@ -208,7 +211,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, flexWrap: 'nowrap', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
               <ErgonomicsIcon sx={{ color: '#34d399', fontSize: '1.25rem' }} />
               {lang === 'vi' ? 'Trạm Phục Hồi Sức Khỏe Công Sở' : 'Desk Wellness & Recovery Hub'}
             </Typography>
@@ -342,7 +345,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
         >
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1 }}>
             <EyeIcon sx={{ color: '#34d399', fontSize: '1.8rem' }} />
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#ffffff' }}>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
               {lang === 'vi' ? 'Quy Tắc 20-20-20 Phục Hồi Mắt' : 'The 20-20-20 Golden Rule'}
             </Typography>
           </Box>
@@ -437,7 +440,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
         >
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1 }}>
             <BreatheIcon sx={{ color: '#38bdf8', fontSize: '1.8rem' }} />
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#ffffff' }}>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
               {lang === 'vi' ? 'Kỹ Thuật Thở 4-7-8 Xua Tan Căng Thẳng' : '4-7-8 Relaxing Breath Technique'}
             </Typography>
           </Box>
@@ -545,7 +548,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Typography variant="h4">{STRETCHES[stretchIndex].icon}</Typography>
               <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff' }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
                   {lang === 'vi' ? STRETCHES[stretchIndex].titleVi : STRETCHES[stretchIndex].titleEn}
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#f59e0b', fontWeight: 700 }}>

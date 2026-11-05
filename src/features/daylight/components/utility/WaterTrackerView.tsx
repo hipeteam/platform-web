@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
+  useTheme,
   Button,
   IconButton,
   LinearProgress,
@@ -56,6 +57,8 @@ export {
 };
 
 export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const { user } = useAuth();
   const userId = user?.id || 'guest';
   const userDisplayName = user?.displayName || user?.username || (lang === 'vi' ? 'Khách' : 'Guest');
@@ -125,7 +128,7 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, flexWrap: 'nowrap', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '-0.01em' }}>
               {lang === 'vi' ? 'Nhật Ký Uống Nước Mỗi Ngày' : 'Daily Hydration Tracker'}
             </Typography>
             <Chip
@@ -211,9 +214,11 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
         sx={{
           p: { xs: 2.2, sm: 3 },
           borderRadius: '20px',
-          background: 'radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.15), rgba(15, 23, 42, 0.6))',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
-          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.3)',
+          background: isDark
+            ? 'radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.15), rgba(15, 23, 42, 0.6))'
+            : 'radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.15), rgba(240, 249, 255, 0.9))',
+          border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(56, 189, 248, 0.4)'}`,
+          boxShadow: isDark ? '0 8px 30px rgba(0, 0, 0, 0.3)' : '0 8px 24px rgba(56, 189, 248, 0.1)',
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
@@ -223,16 +228,16 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
         {/* Big Volume & Percentage */}
         <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
-            <WaterIcon sx={{ color: '#38bdf8', fontSize: '2rem' }} />
-            <Typography variant="h3" sx={{ fontWeight: 900, color: '#ffffff' }}>
-              {waterMl} <Typography component="span" variant="h5" sx={{ color: '#38bdf8', fontWeight: 700 }}>/ {waterTargetMl} ml</Typography>
+            <WaterIcon sx={{ color: isDark ? '#38bdf8' : '#0284c7', fontSize: '2rem' }} />
+            <Typography variant="h3" sx={{ fontWeight: 900, color: isDark ? '#ffffff' : '#0f172a' }}>
+              {waterMl} <Typography component="span" variant="h5" sx={{ color: isDark ? '#38bdf8' : '#0284c7', fontWeight: 800 }}>/ {waterTargetMl} ml</Typography>
             </Typography>
           </Box>
           <Box sx={{ textAlign: 'right' }}>
-            <Typography variant="h5" sx={{ fontWeight: 900, color: isGoalReached ? '#4ade80' : '#38bdf8' }}>
+            <Typography variant="h5" sx={{ fontWeight: 900, color: isGoalReached ? (isDark ? '#4ade80' : '#16a34a') : (isDark ? '#38bdf8' : '#0284c7') }}>
               {waterProgress}%
             </Typography>
-            <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', fontWeight: 700 }}>
+            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontWeight: 700 }}>
               {currentCups} / {totalCups} {lang === 'vi' ? 'ly nước' : 'glasses'}
             </Typography>
           </Box>
@@ -245,13 +250,13 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
           sx={{
             height: 10,
             borderRadius: 5,
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#e2e8f0',
             mb: 2.5,
             '& .MuiLinearProgress-bar': {
               borderRadius: 5,
               background: isGoalReached
-                ? 'linear-gradient(90deg, #38bdf8, #4ade80)'
-                : 'linear-gradient(90deg, #38bdf8, #818cf8)',
+                ? (isDark ? 'linear-gradient(90deg, #38bdf8, #4ade80)' : 'linear-gradient(90deg, #0284c7, #16a34a)')
+                : (isDark ? 'linear-gradient(90deg, #38bdf8, #818cf8)' : 'linear-gradient(90deg, #0284c7, #6366f1)'),
             },
           }}
         />

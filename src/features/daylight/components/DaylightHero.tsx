@@ -232,6 +232,147 @@ export const MASCOT_THEMES: MascotTheme[] = [
   },
 ];
 
+export const VIRAL_STATUS_PHRASES = {
+  before: {
+    vi: [
+      '☕ Bật chế độ bán mình',
+      '🥐 Ăn sáng lấy sức cày cuốc',
+      '🧘 Đang gom nhặt linh hồn',
+      '⏰ Giường níu kéo, deadline réo',
+      '☕ 99% Cà phê, 1% Tỉnh táo',
+      '🐢 Đang lết thân đến công ty',
+      '🔋 Đang kích nguồn sinh học',
+    ],
+    en: [
+      '☕ Clocking into capitalism',
+      '🥐 Breakfast before the grind',
+      '🧘 Gathering lost soul pieces',
+      '⏰ Bed is calling, deadline screaming',
+      '☕ 99% Caffeine, 1% Awake',
+      '🔋 Low human battery charging...',
+    ],
+  },
+  morning: {
+    vi: [
+      '🔥 Múa phím như hacker Hollywood',
+      '🐛 Tính năng mới hay bug mới?',
+      '🚀 Code bằng niềm tin và hy vọng',
+      '🧠 Đang vận nội công gánh team',
+      '⚡ Sáng hừng hực, quyết tâm 200%',
+      '☕ Cà phê nhỏ giọt, task ngập đầu',
+      '🎯 Đang tập trung, xin đừng gọi tên',
+      '💻 Giải cứu server khỏi sụp đổ',
+    ],
+    en: [
+      '🔥 Typing like a movie hacker',
+      '🐛 Not a bug, it’s a surprise feature',
+      '🚀 Coding on pure hope and dreams',
+      '🧠 Channeling galaxy brain energy',
+      '⚡ Morning sprint mode activated',
+      '💻 Saving production from chaos',
+    ],
+  },
+  lunch_eat: {
+    vi: [
+      '🍱 Nạp mana cơm trưa',
+      '🥩 Cơm áo gạo tiền, cơm trước đã!',
+      '🍜 Tạm đình chiến với bug để đi ăn',
+      '🍲 Đi ăn thôi, sếp cũng phải đói!',
+      '🥢 Ăn no để còn sức thở dài',
+      '🍛 Bụng sôi như deadline réo',
+      '🧆 Nuôi nấng mầm mống béo bụng',
+      '🥗 Ăn cơm công sở, nhớ cơm mẹ nấu',
+    ],
+    en: [
+      '🍱 Recharging bio-mana with carbs',
+      '🍜 Truce with bugs, lunchtime!',
+      '🥩 Boss gotta eat too, let’s feast!',
+      '🍲 Fueling up for the afternoon battle',
+      '🥢 Eating well to survive the day',
+      '🥗 Office bento therapy session',
+    ],
+  },
+  lunch_rest: {
+    vi: [
+      '😴 Chợp mắt tí, đừng ai gọi hồn!',
+      '🔋 Chế độ tiết kiệm pin sinh học',
+      '🧘 Đang tải lại hệ điều hành con người',
+      '🛌 Đi gặp chu công đàm đạo',
+      '💤 Ngủ lấy sức chiều combat tiếp',
+      '🔌 Cắm sạc não bộ cấp tốc',
+      '✨ Tạm ngắt kết nối với trần gian',
+      '🤫 Im lặng cho các chiến thần say giấc',
+    ],
+    en: [
+      '😴 15-minute power nap, do not disturb!',
+      '🔋 Biological power-saving mode ON',
+      '🧘 Rebooting human operating system',
+      '💤 Charging mental batteries',
+      '✨ Disconnected from mortal realm',
+      '🔌 Quick brain recharge in progress',
+    ],
+  },
+  afternoon: {
+    vi: [
+      '🧋 Trà sữa cứu rỗi linh hồn',
+      '🥱 Mắt mở to nhưng não đã đi ngủ',
+      '🥤 Một ngụm đường, mười phần tỉnh táo',
+      '💻 Mắt nhìn màn hình, hồn bay về giường',
+      '🔥 Đang chạy KPI bằng nghị lực sống',
+      '🚀 Cầu mong không ai nhắn tin lúc này',
+      '☕ Uống cà phê như uống nước lọc',
+      '⚡ Chiều buông xuống, mí mắt cũng buông',
+    ],
+    en: [
+      '🧋 Boba tea saving my mortal soul',
+      '🥱 Eyes wide open, brain in sleep mode',
+      '🔥 Running on pure sugar and willpower',
+      '☕ Coffee is now 80% of my blood',
+      '💻 Staring at code, soul floating away',
+      '🚀 Praying no urgent Slack pings drop',
+    ],
+  },
+  pre_finish: {
+    vi: [
+      '🏃‍♂️ Chuẩn bị bật skill tốc biến về',
+      '⏰ Mắt liếc đồng hồ từng giây một',
+      '📦 Cất não vào balo, sẵn sàng về',
+      '🚀 Đang tắt dần các tab bí mật',
+      '🏁 Đích đến tự do chỉ còn vài bước',
+      '🛑 Đừng ai giao task giờ này, xin đấy!',
+      '🛵 Chân đã sẵn sàng trên bàn đạp ga',
+      '🎒 Đếm ngược từng phút để hồi sinh',
+    ],
+    en: [
+      '🏃‍♂️ Getting ready to teleport home',
+      '⏰ Staring intensely at the clock',
+      '📦 Packing my brain into my backpack',
+      '🛑 Please do NOT assign tasks right now!',
+      '🛵 Engine already revving for freedom',
+      '🏁 Final countdown to sweet liberty',
+    ],
+  },
+  after: {
+    vi: [
+      '🎉 Trả lại tự do cho bản thân!',
+      '🍻 Tắt máy rút nguồn, té khẩn cấp!',
+      '🛵 Phóng xe như bay về với tổ ấm',
+      '🎮 Giải cứu thế giới ảo thôi!',
+      '✨ Bye sếp, bye team, hẹn mai cày tiếp',
+      '🛌 Giường êm nệm ấm đang vẫy gọi',
+      '🍕 Nạp đồ ngon chữa lành tâm hồn',
+    ],
+    en: [
+      '🎉 Freedom unlocked! Escaped corporate realm!',
+      '🍻 Shutdown machine, vanish immediately!',
+      '🛵 Speeding home to my blanket sanctuary',
+      '🎮 Off to save the virtual world!',
+      '✨ Bye team, see you in tomorrow’s simulation!',
+      '🍕 Treating myself after survival today',
+    ],
+  },
+};
+
 export const DaylightHero: React.FC<DaylightHeroProps> = ({
   lang,
   isDay,
@@ -284,6 +425,17 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const [wittyIndex, setWittyIndex] = useState(0);
   const cycleWittyMood = useCallback(() => {
     setWittyIndex((prev) => prev + 1);
+  }, []);
+
+  // Click-to-shuffle viral status badge
+  const [badgeIndex, setBadgeIndex] = useState(() => {
+    const dayOfYear = Math.floor(
+      (new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000
+    );
+    return dayOfYear;
+  });
+  const cycleBadgePhrase = useCallback(() => {
+    setBadgeIndex((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
@@ -373,33 +525,49 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   // Time-of-day dynamic atmospheric icon/emoji
   const getGreetingIcon = () => {
     if (hours >= 5 && hours < 11) return '🌅'; // Bình minh tươi sáng
-    if (hours >= 11 && hours < 13) return '☀️'; // Nắng trưa rạng rỡ
+    if (hours >= 11 && hours < 13) {
+      return (hours === 11 || (hours === 12 && minutes < 30)) ? '🍱' : '😴';
+    }
     if (hours >= 13 && hours < 18) return '🌤️'; // Nắng chiều êm dịu
     if (hours >= 18 && hours < 22) return '🌆'; // Phố xá hoàng hôn / lên đèn
     return '🌙'; // Đêm tĩnh lặng
   };
 
   const getSubGreeting = () => {
-    if (hours >= 5 && hours < 11) {
+    if (hours >= 5 && hours < 9) {
       return lang === 'vi'
-        ? 'Chào ngày mới tràn đầy cảm hứng, năng lượng tích cực và những khởi đầu thuận lợi.'
-        : 'A fresh morning filled with positive energy, inspiration, and bright beginnings.';
+        ? 'Một tách cà phê nồng nàn, tinh thần sảng khoái sẵn sàng đè bẹp mọi deadline.'
+        : 'A warm brew, high spirits, ready to crush every deadline today.';
+    } else if (hours >= 9 && (hours < 11 || (hours === 11 && minutes < 45))) {
+      return lang === 'vi'
+        ? 'Đang trong khung giờ vàng của sự tập trung, code mượt mà không một vết gợn.'
+        : 'Prime focus hours: clean code, smooth commits, zero interruptions.';
     } else if (hours >= 11 && hours < 13) {
+      if (hours === 11 || (hours === 12 && minutes < 30)) {
+        return lang === 'vi'
+          ? 'Ăn thật no, nạp thật đẫy mana - trời đánh còn tránh bữa cơm trưa cơ mà!'
+          : 'Eat well and recharge your mana - food comes first above all bugs!';
+      } else {
+        return lang === 'vi'
+          ? 'Chợp mắt tí xíu cho não bộ hồi sinh, chiều tỉnh táo combat tiếp.'
+          : 'A quick restful nap to reboot the brain for the afternoon battle.';
+      }
+    } else if (hours >= 13 && hours < 17) {
       return lang === 'vi'
-        ? 'Trạm dừng chân thư thái để nạp lại năng lượng cho buổi chiều bứt phá.'
-        : 'A peaceful pause to recharge your mind and body for a productive afternoon.';
-    } else if (hours >= 13 && hours < 18) {
+        ? 'Một ly trà sữa sương sương, xốc lại tinh thần vượt qua cơn buồn ngủ buổi chiều.'
+        : 'A splash of iced tea to revive the soul and power past the afternoon slump.';
+    } else if (hours >= 17 && hours < 18) {
       return lang === 'vi'
-        ? 'Vững vàng hoàn thành mục tiêu, lưu giữ trọn vẹn giá trị của ngày làm việc.'
-        : 'Focus and stride forward, making every working hour count toward your goals.';
+        ? 'Gói ghém công việc gọn gàng, chuẩn bị rút lui trong trật tự và danh dự.'
+        : 'Wrapping up tasks, preparing an honorable and graceful departure.';
     } else if (hours >= 18 && hours < 22) {
       return lang === 'vi'
-        ? 'Gác lại mọi âu lo công việc, trở về với an yên và tận hưởng trọn vẹn buổi tối của bạn.'
-        : 'Leave the workday behind, unwind peacefully, and enjoy your evening.';
+        ? 'Đóng laptop, tắt thông báo, bật chế độ tận hưởng cuộc sống riêng thôi nào!'
+        : 'Close laptops, mute notifications, and enjoy your well-earned freedom!';
     } else {
       return lang === 'vi'
-        ? 'Không gian tĩnh lặng để vỗ về tâm trí, tái tạo năng lượng cho ngày mai tươi sáng.'
-        : 'A quiet haven to rest your mind and replenish strength for a brand new tomorrow.';
+        ? 'Ngủ sớm để bảo tồn nhan sắc và nơ-ron thần kinh, mai còn sức kiếm tiền tiếp.'
+        : 'Sleep early to preserve your sanity and neurons for tomorrow’s adventures.';
     }
   };
 
@@ -437,10 +605,11 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         `⏳ ${timeFormattedEn} until clock-in grind`,
       ];
 
+      const beforeList = lang === 'vi' ? VIRAL_STATUS_PHRASES.before.vi : VIRAL_STATUS_PHRASES.before.en;
       return {
-        badge: lang === 'vi' ? '☕ Khởi động ngày mới' : '☕ Morning Pre-Shift',
+        badge: beforeList[badgeIndex % beforeList.length],
         progressText: '0%',
-        color: '#f59e0b',
+        color: '#d97706',
         bg: isAtmosphereDark ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
         border: 'rgba(245, 158, 11, 0.35)',
         countdownText: lang === 'vi'
@@ -453,15 +622,17 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         '🎉 Đã thoát ly tư bản thành công!',
         '✨ Đã giải cứu bản thân, về nhà thôi!',
         '🍻 Hết giờ làm, xõa thôi anh em!',
+        '🛵 Phóng nhanh kẻo kẹt xe anh em ơi!',
       ];
       const enAfter = [
         '🎉 Escaped corporate servitude!',
         '✨ Workday done, sweet freedom unlocked!',
       ];
+      const afterList = lang === 'vi' ? VIRAL_STATUS_PHRASES.after.vi : VIRAL_STATUS_PHRASES.after.en;
       return {
-        badge: lang === 'vi' ? '🎉 Đã tan ca' : '🎉 Off-Work',
+        badge: afterList[badgeIndex % afterList.length],
         progressText: '100%',
-        color: '#c084fc',
+        color: '#9333ea',
         bg: isAtmosphereDark ? 'rgba(168, 85, 247, 0.25)' : '#f3e8ff',
         border: 'rgba(168, 85, 247, 0.4)',
         countdownText: lang === 'vi'
@@ -469,16 +640,39 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           : enAfter[wittyIndex % enAfter.length],
       };
     }
-    // In work hours
-    let stageTitle = lang === 'vi' ? '🔥 Vào guồng cày task' : '🔥 In The Flow';
+    // In work hours: pick appropriate viral phrase pool based on specific sub-stage
+    let badgeList = VIRAL_STATUS_PHRASES.morning[lang === 'vi' ? 'vi' : 'en'];
+    let badgeColor = '#0284c7';
+    let badgeBg = isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#e0f2fe';
+    let badgeBorder = 'rgba(56, 189, 248, 0.35)';
+
     if (hours < 11 || (hours === 11 && minutes < 45)) {
-      stageTitle = lang === 'vi' ? '🔥 Chiến thần buổi sáng' : '🔥 Morning Focus';
+      badgeList = VIRAL_STATUS_PHRASES.morning[lang === 'vi' ? 'vi' : 'en'];
+      badgeColor = '#0284c7';
+      badgeBg = isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#e0f2fe';
+      badgeBorder = 'rgba(56, 189, 248, 0.35)';
     } else if (hours < 13) {
-      stageTitle = lang === 'vi' ? '🍱 Nạp mana cơm trưa' : '🍱 Lunch Recharge';
+      if (hours === 11 || (hours === 12 && minutes < 30)) {
+        badgeList = VIRAL_STATUS_PHRASES.lunch_eat[lang === 'vi' ? 'vi' : 'en'];
+        badgeColor = '#ea580c';
+        badgeBg = isAtmosphereDark ? 'rgba(249, 115, 22, 0.2)' : '#ffedd5';
+        badgeBorder = 'rgba(249, 115, 22, 0.35)';
+      } else {
+        badgeList = VIRAL_STATUS_PHRASES.lunch_rest[lang === 'vi' ? 'vi' : 'en'];
+        badgeColor = '#7c3aed';
+        badgeBg = isAtmosphereDark ? 'rgba(139, 92, 246, 0.2)' : '#f3e8ff';
+        badgeBorder = 'rgba(139, 92, 246, 0.35)';
+      }
     } else if (hours < 17) {
-      stageTitle = lang === 'vi' ? '🧋 Vượt ải buổi chiều' : '🧋 Afternoon Sprint';
+      badgeList = VIRAL_STATUS_PHRASES.afternoon[lang === 'vi' ? 'vi' : 'en'];
+      badgeColor = '#db2777';
+      badgeBg = isAtmosphereDark ? 'rgba(236, 72, 153, 0.2)' : '#fce7f3';
+      badgeBorder = 'rgba(236, 72, 153, 0.35)';
     } else {
-      stageTitle = lang === 'vi' ? '🏃‍♂️ Nước rút tan ca' : '🏃‍♂️ Final Countdown';
+      badgeList = VIRAL_STATUS_PHRASES.pre_finish[lang === 'vi' ? 'vi' : 'en'];
+      badgeColor = '#059669';
+      badgeBg = isAtmosphereDark ? 'rgba(16, 185, 129, 0.22)' : '#dcfce7';
+      badgeBorder = 'rgba(16, 185, 129, 0.35)';
     }
 
     const viWork = [
@@ -486,6 +680,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       `⏳ Còn ${timeFormatted} nữa được tự do`,
       `⏳ Còn ${timeFormatted} nữa hoàn lương về nhà`,
       `⏳ Còn ${timeFormatted} nữa tắt máy sập nguồn`,
+      `⏳ Còn ${timeFormatted} nữa trốn sếp về sớm`,
     ];
     const enWork = [
       `⏳ ${timeFormattedEn} until corporate escape`,
@@ -494,16 +689,16 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     ];
 
     return {
-      badge: `${stageTitle} • ${workProgressPercent}%`,
+      badge: badgeList[badgeIndex % badgeList.length],
       progressText: `${workProgressPercent}%`,
-      color: '#10b981',
-      bg: isAtmosphereDark ? 'rgba(16, 185, 129, 0.22)' : '#dcfce7',
-      border: 'rgba(16, 185, 129, 0.35)',
+      color: badgeColor,
+      bg: badgeBg,
+      border: badgeBorder,
       countdownText: lang === 'vi'
         ? viWork[wittyIndex % viWork.length]
         : enWork[wittyIndex % enWork.length],
     };
-  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark, wittyIndex]);
+  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark, wittyIndex, badgeIndex]);
 
   // Clamped percent for mascot positioning (0 to 100%)
   const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
@@ -663,20 +858,38 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
             mb: 1.5,
           }}
         >
-          <Chip
-            label={stageInfo.badge}
-            size="small"
-            sx={{
-              fontWeight: 800,
-              fontSize: '0.8rem',
-              py: 0.4,
-              px: 0.6,
-              backgroundColor: stageInfo.bg,
-              color: stageInfo.color,
-              border: `1px solid ${stageInfo.border}`,
-              borderRadius: '10px',
-            }}
-          />
+          <Tooltip
+            title={lang === 'vi' ? 'Bấm để đổi câu trạng thái viral! 🎲' : 'Click to shuffle viral status! 🎲'}
+            arrow
+          >
+            <Chip
+              label={stageInfo.badge}
+              size="small"
+              onClick={cycleBadgePhrase}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                py: 0.4,
+                px: 0.8,
+                backgroundColor: stageInfo.bg,
+                color: stageInfo.color,
+                border: `1px solid ${stageInfo.border}`,
+                borderRadius: '10px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                transition: 'all 0.2s ease',
+                '&:hover': {
+                  transform: 'scale(1.05)',
+                  boxShadow: isAtmosphereDark
+                    ? '0 2px 10px rgba(0, 0, 0, 0.4)'
+                    : '0 2px 10px rgba(0, 0, 0, 0.1)',
+                },
+                '&:active': {
+                  transform: 'scale(0.97)',
+                },
+              }}
+            />
+          </Tooltip>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Tooltip

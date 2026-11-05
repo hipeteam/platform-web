@@ -45,8 +45,8 @@ function hashPassword(pass: string): string {
 const DEFAULT_DEMO_ACCOUNT: StoredAccount = {
   id: 'usr_demo_1997',
   username: 'demo',
-  displayName: 'DevNexus Explorer',
-  email: 'explorer@devnexus.local',
+  displayName: 'Explorer',
+  email: 'explorer@workspace.local',
   role: 'developer',
   createdAt: new Date('2026-01-01').toISOString(),
   lastLoginAt: new Date().toISOString(),

@@ -350,8 +350,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                       px: 0.8,
                       borderRadius: '12px',
                       textAlign: 'center',
-                      backgroundColor: isCommute ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.04)',
-                      border: isCommute ? '1px solid rgba(99, 102, 241, 0.4)' : '1px solid rgba(255, 255, 255, 0.06)',
+                      backgroundColor: isCommute ? (isDark ? 'rgba(99, 102, 241, 0.16)' : '#e0e7ff') : (isDark ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc'),
+                      border: isCommute ? (isDark ? '1px solid rgba(99, 102, 241, 0.4)' : '1px solid #c7d2fe') : (isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid #e2e8f0'),
                       flexShrink: 0,
                       transition: 'all 0.2s ease',
                       '&:hover': {
@@ -360,13 +360,13 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                       },
                     }}
                   >
-                    <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.68rem', fontWeight: 600, display: 'block' }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', fontSize: '0.68rem', fontWeight: 600, display: 'block' }}>
                       {item.timeLabel}
                     </Typography>
                     <Typography sx={{ fontSize: '1.25rem', my: 0.2 }}>
                       {emoji}
                     </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.82rem' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.82rem' }}>
                       {item.temp}°
                     </Typography>
                     <Typography
@@ -461,8 +461,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                     py: 0.7,
                     px: 1.4,
                     borderRadius: '10px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
+                    border: isDark ? '1px solid rgba(255, 255, 255, 0.05)' : '1px solid #e2e8f0',
                     gap: 1.2,
                   }}
                 >
@@ -472,7 +472,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                     sx={{
                       width: 80,
                       fontWeight: idx === 0 ? 800 : 600,
-                      color: idx === 0 ? '#38bdf8' : '#ffffff',
+                      color: idx === 0 ? (isDark ? '#38bdf8' : '#0284c7') : (isDark ? '#ffffff' : '#0f172a'),
                       fontSize: '0.8rem',
                       flexShrink: 0,
                     }}
@@ -482,17 +482,17 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
 
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, width: 110, flexShrink: 0 }}>
                     <Typography sx={{ fontSize: '1.1rem', lineHeight: 1 }}>{emoji}</Typography>
-                    <Typography variant="caption" noWrap sx={{ color: '#94a3b8', fontSize: '0.72rem' }}>
+                    <Typography variant="caption" noWrap sx={{ color: isDark ? '#94a3b8' : '#475569', fontSize: '0.72rem' }}>
                       {CONDITION_NAMES[day.conditionCode]?.[lang] || day.conditionCode}
                     </Typography>
                   </Box>
 
                   {/* Temperature Range Bar */}
                   <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                    <Typography variant="caption" sx={{ color: '#94a3b8', width: 24, textAlign: 'right', fontSize: '0.74rem' }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', width: 24, textAlign: 'right', fontSize: '0.74rem' }}>
                       {day.tempMin}°
                     </Typography>
-                    <Box sx={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255, 255, 255, 0.08)', position: 'relative' }}>
+                    <Box sx={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0', position: 'relative' }}>
                       <Box
                         sx={{
                           position: 'absolute',
@@ -504,7 +504,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                         }}
                       />
                     </Box>
-                    <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 800, width: 24, fontSize: '0.74rem' }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#ffffff' : '#0f172a', fontWeight: 800, width: 24, fontSize: '0.74rem' }}>
                       {day.tempMax}°
                     </Typography>
                   </Box>

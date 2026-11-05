@@ -799,6 +799,17 @@ export function SlitherArena() {
       };
     } catch { /* ignore unsupported */ }
 
+    // Trigger gentle background warm-up for cloud server (e.g. Render free tier cold-start)
+    try {
+      const envApi = import.meta.env.VITE_API_URL;
+      const pingUrl = envApi && typeof envApi === "string" && envApi.startsWith("http")
+        ? `${envApi.replace(/\/+$/, "")}/slither/online`
+        : "/api/slither/online";
+      fetch(pingUrl, { method: "GET", cache: "no-store" }).catch(() => {});
+    } catch { /* ignore */ }
+
+    let retryCount = 0;
+
     // Connect WebSocket to backend room with full VITE_API_URL and relative proxy support
     const connectWs = () => {
       if (isDisposed) return;
@@ -827,6 +838,7 @@ export function SlitherArena() {
 
         ws.onopen = () => {
           if (isDisposed) return;
+          retryCount = 0;
           setIsWsConnected(true);
           pingInterval = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
@@ -848,11 +860,15 @@ export function SlitherArena() {
           if (isDisposed) return;
           setIsWsConnected(false);
           if (pingInterval) clearInterval(pingInterval);
-          reconnectTimeout = setTimeout(connectWs, 3000);
+          retryCount++;
+          // Progressive backoff (2s, 3s, 4.5s... up to 10s max)
+          const delay = Math.min(10000, Math.round(2000 * Math.pow(1.35, Math.min(retryCount, 6))));
+          reconnectTimeout = setTimeout(connectWs, delay);
         };
 
         ws.onerror = () => {
-          if (ws) ws.close();
+          // Do not manually force ws.close() while connecting to prevent browser handshake abort warnings;
+          // onclose will automatically handle retry cleanly.
         };
       } catch {
         setIsWsConnected(false);
@@ -865,7 +881,17 @@ export function SlitherArena() {
       isDisposed = true;
       if (pingInterval) clearInterval(pingInterval);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      if (ws) ws.close();
+      if (ws) {
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        try {
+          if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+            ws.close();
+          }
+        } catch { /* ignore */ }
+      }
       if (channel) {
         channel.postMessage({
           type: "MEMBER_LEFT",
@@ -2090,7 +2116,7 @@ export function SlitherArena() {
             }}
           >
             <Typography variant="h5" fontWeight="900" sx={{ color: "#ffffff", mb: 0.8, letterSpacing: "-0.01em" }}>
-              🐍 Đấu Trường Rắn Săn Mồi (DevNexus Arena)
+              🐍 Đấu Trường Rắn Săn Mồi
             </Typography>
             <Typography variant="body2" sx={{ color: "#e2e8f0", mb: 2, fontSize: "0.92rem", lineHeight: 1.5 }}>
               Tất cả người chơi tham gia <b>chung 1 đấu trường thời gian thực</b>. Ăn hạt năng lượng, bứt tốc chặn đầu và tranh tài Top 1!

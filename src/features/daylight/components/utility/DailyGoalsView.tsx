@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
+  useTheme,
   TextField,
   IconButton,
   Checkbox,
@@ -68,6 +69,8 @@ const MOTIVATIONAL_MESSAGES = {
 };
 
 export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCountChange }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const [goals, setGoals] = useState<GoalItem[]>(() => {
     try {
       const raw = localStorage.getItem(`daylight_goals_${getTodayKey()}`);
@@ -156,7 +159,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, flexWrap: 'nowrap', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
               <StarIcon sx={{ color: '#fbbf24', fontSize: '1.25rem' }} />
               {lang === 'vi' ? 'Top 3 Ưu Tiên Hôm Nay' : 'Top 3 Daily Priorities'}
             </Typography>
@@ -181,7 +184,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <IconButton
             size="small"
             onClick={resetToday}
-            sx={{ color: '#94a3b8', bgcolor: 'rgba(255, 255, 255, 0.05)', '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.1)' } }}
+            sx={{ color: isDark ? '#94a3b8' : '#64748b', bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)', '&:hover': { bgcolor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)' } }}
           >
             <ResetIcon fontSize="small" />
           </IconButton>
@@ -194,24 +197,24 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           mb: 2.5,
           p: 2,
           borderRadius: '16px',
-          bgcolor: isAllDone ? 'rgba(52, 211, 153, 0.12)' : 'rgba(255, 255, 255, 0.04)',
-          border: `1px solid ${isAllDone ? 'rgba(52, 211, 153, 0.4)' : 'rgba(255, 255, 255, 0.08)'}`,
+          bgcolor: isAllDone ? (isDark ? 'rgba(52, 211, 153, 0.12)' : 'rgba(52, 211, 153, 0.16)') : (isDark ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc'),
+          border: `1px solid ${isAllDone ? 'rgba(52, 211, 153, 0.4)' : (isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0')}`,
           transition: 'all 0.3s ease',
         }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, mb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flex: 1, minWidth: 0 }}>
             {isAllDone ? (
-              <DoneAllIcon sx={{ fontSize: '1.1rem', color: '#4ade80', flexShrink: 0 }} />
+              <DoneAllIcon sx={{ fontSize: '1.1rem', color: isDark ? '#4ade80' : '#16a34a', flexShrink: 0 }} />
             ) : (
-              <SparkleIcon sx={{ fontSize: '1.05rem', color: '#fbbf24', flexShrink: 0 }} />
+              <SparkleIcon sx={{ fontSize: '1.05rem', color: isDark ? '#fbbf24' : '#d97706', flexShrink: 0 }} />
             )}
             <Typography
               variant="body2"
               noWrap
               title={getCheerMessage()}
               sx={{
-                color: isAllDone ? '#4ade80' : '#e2e8f0',
+                color: isAllDone ? (isDark ? '#4ade80' : '#16a34a') : (isDark ? '#e2e8f0' : '#334155'),
                 fontWeight: 700,
                 fontSize: '0.84rem',
                 minWidth: 0,
@@ -223,7 +226,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <Typography
             variant="body2"
             sx={{
-              color: isAllDone ? '#4ade80' : '#fbbf24',
+              color: isAllDone ? (isDark ? '#4ade80' : '#16a34a') : (isDark ? '#fbbf24' : '#d97706'),
               fontWeight: 900,
               flexShrink: 0,
               whiteSpace: 'nowrap',
@@ -238,7 +241,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           sx={{
             height: 8,
             borderRadius: 4,
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
             '& .MuiLinearProgress-bar': {
               borderRadius: 4,
               background: isAllDone
@@ -261,15 +264,15 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
               py: goals.length >= 4 ? 0.85 : 1.15,
               px: { xs: 1.2, sm: 1.4 },
               borderRadius: '14px',
-              backgroundColor: g.completed ? 'rgba(52, 211, 153, 0.09)' : 'rgba(255, 255, 255, 0.03)',
+              backgroundColor: g.completed ? (isDark ? 'rgba(52, 211, 153, 0.09)' : 'rgba(52, 211, 153, 0.12)') : (isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc'),
               border: g.completed
-                ? '1px solid rgba(52, 211, 153, 0.35)'
-                : '1px solid rgba(255, 255, 255, 0.08)',
+                ? (isDark ? '1px solid rgba(52, 211, 153, 0.35)' : '1px solid rgba(5, 150, 105, 0.4)')
+                : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0'),
               cursor: 'pointer',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
-                backgroundColor: g.completed ? 'rgba(52, 211, 153, 0.15)' : 'rgba(255, 255, 255, 0.06)',
-                borderColor: g.completed ? 'rgba(52, 211, 153, 0.6)' : 'rgba(251, 191, 36, 0.4)',
+                backgroundColor: g.completed ? (isDark ? 'rgba(52, 211, 153, 0.15)' : 'rgba(52, 211, 153, 0.2)') : (isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9'),
+                borderColor: g.completed ? '#34d399' : (isDark ? 'rgba(251, 191, 36, 0.4)' : '#d97706'),
                 transform: 'translateX(3px)',
               },
             }}
@@ -279,8 +282,8 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
               onChange={() => toggleGoal(g.id)}
               onClick={(e) => e.stopPropagation()}
               sx={{
-                color: 'rgba(255, 255, 255, 0.25)',
-                '&.Mui-checked': { color: '#34d399' },
+                color: isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.3)',
+                '&.Mui-checked': { color: isDark ? '#34d399' : '#059669' },
                 p: 0.4,
                 mr: 1,
               }}
@@ -295,9 +298,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
                     fontSize: '0.68rem',
                     fontWeight: 800,
                     flexShrink: 0,
-                    bgcolor: g.completed ? 'rgba(52, 211, 153, 0.2)' : 'rgba(251, 191, 36, 0.15)',
-                    color: g.completed ? '#34d399' : '#fbbf24',
-                    border: `1px solid ${g.completed ? 'rgba(52, 211, 153, 0.4)' : 'rgba(251, 191, 36, 0.3)'}`,
+                    bgcolor: g.completed ? (isDark ? 'rgba(52, 211, 153, 0.2)' : 'rgba(52, 211, 153, 0.18)') : (isDark ? 'rgba(251, 191, 36, 0.15)' : '#fef3c7'),
+                    color: g.completed ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fbbf24' : '#b45309'),
+                    border: `1px solid ${g.completed ? (isDark ? 'rgba(52, 211, 153, 0.4)' : '#34d399') : (isDark ? 'rgba(251, 191, 36, 0.3)' : '#f59e0b')}`,
                   }}
                 />
                 <Typography
@@ -306,7 +309,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
                   title={g.text}
                   sx={{
                     fontWeight: g.completed ? 500 : 700,
-                    color: g.completed ? '#94a3b8' : '#ffffff',
+                    color: g.completed ? '#94a3b8' : (isDark ? '#ffffff' : '#0f172a'),
                     textDecoration: g.completed ? 'line-through' : 'none',
                     minWidth: 0,
                     fontSize: '0.88rem',
@@ -324,8 +327,8 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
                 removeGoal(g.id);
               }}
               sx={{
-                color: 'rgba(255, 255, 255, 0.25)',
-                '&:hover': { color: '#f87171', bgcolor: 'rgba(248, 113, 113, 0.1)' },
+                color: isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.3)',
+                '&:hover': { color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.1)' },
                 ml: 0.8,
               }}
             >
@@ -348,9 +351,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
               py: 0.9,
               px: 1.4,
               borderRadius: '14px',
-              border: '1px dashed rgba(255, 255, 255, 0.12)',
-              bgcolor: 'rgba(255, 255, 255, 0.015)',
-              color: '#94a3b8',
+              border: isDark ? '1px dashed rgba(255, 255, 255, 0.15)' : '1px dashed #cbd5e1',
+              bgcolor: isDark ? 'rgba(255, 255, 255, 0.015)' : 'rgba(0, 0, 0, 0.015)',
+              color: isDark ? '#94a3b8' : '#64748b',
               cursor: 'pointer',
               transition: 'all 0.2s ease',
               '&:hover': {
@@ -384,13 +387,13 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
             }}
             sx={{
               '& .MuiOutlinedInput-root': {
-                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc',
                 borderRadius: '12px',
-                color: '#ffffff',
+                color: isDark ? '#ffffff' : '#0f172a',
                 fontSize: '0.88rem',
-                '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.12)' },
-                '&:hover fieldset': { borderColor: 'rgba(251, 191, 36, 0.4)' },
-                '&.Mui-focused fieldset': { borderColor: '#fbbf24' },
+                '& fieldset': { borderColor: isDark ? 'rgba(255, 255, 255, 0.15)' : '#cbd5e1' },
+                '&:hover fieldset': { borderColor: isDark ? 'rgba(251, 191, 36, 0.4)' : '#d97706' },
+                '&.Mui-focused fieldset': { borderColor: isDark ? '#fbbf24' : '#d97706' },
               },
             }}
           />
@@ -414,8 +417,8 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
       )}
 
       {/* Quick Inspiration Pills with Friendly Icon */}
-      <Box sx={{ p: 1.8, borderRadius: '14px', bgcolor: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-        <Typography variant="caption" sx={{ color: '#fbbf24', display: 'flex', alignItems: 'center', gap: 0.6, mb: 1.2, fontWeight: 700 }}>
+      <Box sx={{ p: 1.8, borderRadius: '14px', bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.05)' : '#e2e8f0'}` }}>
+        <Typography variant="caption" sx={{ color: isDark ? '#fbbf24' : '#b45309', display: 'flex', alignItems: 'center', gap: 0.6, mb: 1.2, fontWeight: 800 }}>
           <IdeaIcon sx={{ fontSize: '0.95rem' }} />
           {lang === 'vi' ? 'Gợi ý nhanh:' : 'Quick suggestions:'}
         </Typography>
@@ -428,17 +431,17 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
               onClick={() => addGoal(suggestion)}
               clickable
               sx={{
-                backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                color: '#cbd5e1',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#ffffff',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : '#cbd5e1'}`,
+                color: isDark ? '#cbd5e1' : '#334155',
                 fontSize: '0.74rem',
                 fontWeight: 600,
                 py: 0.4,
                 borderRadius: '8px',
                 '&:hover': {
-                  backgroundColor: 'rgba(251, 191, 36, 0.15)',
-                  borderColor: 'rgba(251, 191, 36, 0.4)',
-                  color: '#ffffff',
+                  backgroundColor: isDark ? 'rgba(251, 191, 36, 0.15)' : '#fef3c7',
+                  borderColor: isDark ? 'rgba(251, 191, 36, 0.4)' : '#f59e0b',
+                  color: isDark ? '#ffffff' : '#b45309',
                 },
               }}
             />

@@ -148,7 +148,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.2 }}>
                 {tab === 'login'
-                  ? (lang === 'vi' ? 'Đăng nhập DevNexus' : 'Sign In to DevNexus')
+                  ? (lang === 'vi' ? 'Đăng nhập' : 'Sign In')
                   : (lang === 'vi' ? 'Tạo tài khoản mới' : 'Create an Account')}
               </Typography>
               <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>

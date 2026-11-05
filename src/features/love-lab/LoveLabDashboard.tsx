@@ -96,8 +96,8 @@ export function LoveLabDashboard() {
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {t(
-                'Trình khởi tạo trải nghiệm lãng mạn & Không gian bí mật DevNexus',
-                'Secret Romance Experience Generator • DevNexus Private Space'
+                'Trình khởi tạo trải nghiệm lãng mạn & Không gian riêng tư',
+                'Secret Romance Experience Generator • Private Space'
               )}
             </Typography>
           </Box>

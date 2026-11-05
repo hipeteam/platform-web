@@ -1,21 +1,42 @@
 import { describe, it, expect } from 'vitest';
 import { calculateDamage, createCombatantState, getElementMultiplier } from './services/combatDamageEngine';
 import { createStarterBeast, beastInventoryService } from './services/beastInventoryService';
-import { BEAST_CATALOG } from './services/beastCatalog';
+import { BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG, ELEMENT_CONFIG } from './services/beastCatalog';
 
-describe('Beast Arena Combat & Damage Engine v2', () => {
-  it('correctly calculates elemental advantage (Fire vs Nature = 1.4x, Fire vs Water = 0.75x)', () => {
+describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () => {
+  it('correctly calculates elemental advantage across the 9 elements chart', () => {
+    // Fire vs Nature & Ice
     const fireVsNature = getElementMultiplier('fire', 'nature');
     expect(fireVsNature.multiplier).toBe(1.4);
     expect(fireVsNature.rating).toBe('super_effective');
 
+    const fireVsIce = getElementMultiplier('fire', 'ice');
+    expect(fireVsIce.multiplier).toBe(1.4);
+    expect(fireVsIce.rating).toBe('super_effective');
+
+    // Wind vs Earth
+    const windVsEarth = getElementMultiplier('wind', 'earth');
+    expect(windVsEarth.multiplier).toBe(1.4);
+    expect(windVsEarth.rating).toBe('super_effective');
+
+    // Ice vs Wind
+    const iceVsWind = getElementMultiplier('ice', 'wind');
+    expect(iceVsWind.multiplier).toBe(1.4);
+    expect(iceVsWind.rating).toBe('super_effective');
+
+    // Lightning vs Water
+    const lightningVsWater = getElementMultiplier('lightning', 'water');
+    expect(lightningVsWater.multiplier).toBe(1.4);
+    expect(lightningVsWater.rating).toBe('super_effective');
+
+    // Resisted checks
     const fireVsWater = getElementMultiplier('fire', 'water');
     expect(fireVsWater.multiplier).toBe(0.75);
     expect(fireVsWater.rating).toBe('resisted');
 
-    const fireVsFire = getElementMultiplier('fire', 'fire');
-    expect(fireVsFire.multiplier).toBe(1.0);
-    expect(fireVsFire.rating).toBe('neutral');
+    const windVsIce = getElementMultiplier('wind', 'ice');
+    expect(windVsIce.multiplier).toBe(0.75);
+    expect(windVsIce.rating).toBe('resisted');
   });
 
   it('correctly distinguishes offensive attacks from pure status/barrier skills', () => {
@@ -42,6 +63,39 @@ describe('Beast Arena Combat & Damage Engine v2', () => {
     expect(attackResult.finalDamage).toBeGreaterThan(0);
     expect(attackResult.elementMultiplier).toBe(1.4);
     expect(attackResult.elementRating).toBe('super_effective');
+  });
+
+  it('verifies 5 Creature Groups taxonomy and that cute creatures have critical combat roles', () => {
+    // 5 Groups defined
+    expect(GROUP_CONFIG.beast).toBeDefined();
+    expect(GROUP_CONFIG.ancient).toBeDefined();
+    expect(GROUP_CONFIG.mythic).toBeDefined();
+    expect(GROUP_CONFIG.arcane).toBeDefined();
+    expect(GROUP_CONFIG.aberrant).toBeDefined();
+
+    // Cute Rabbit is Beast group, Support role with heal/barrier
+    const rabbit = BEAST_CATALOG.rabbit_moon;
+    expect(rabbit.group).toBe('beast');
+    expect(rabbit.role).toBe('support');
+    expect(rabbit.archetype).toBe('rabbit');
+    expect(rabbit.skills.some((s) => s.category === 'status')).toBe(true);
+
+    // Cute Slime is Arcane group, Controller role
+    const slime = BEAST_CATALOG.slime_hydro;
+    expect(slime.group).toBe('arcane');
+    expect(slime.role).toBe('controller');
+    expect(slime.archetype).toBe('slime');
+
+    // Ancient Raptor is Ancient group, Fighter/Assassin role
+    const raptor = BEAST_CATALOG.raptor_ancient;
+    expect(raptor.group).toBe('ancient');
+    expect(raptor.role).toBe('fighter');
+    expect(raptor.archetype).toBe('raptor');
+
+    // Void Emperor is Aberrant group
+    const voidGod = BEAST_CATALOG.void_emperor;
+    expect(voidGod.group).toBe('aberrant');
+    expect(voidGod.archetype).toBe('aberrant');
   });
 
   it('handles star-up breakthrough, AFK rewards, and 3v3 team management', () => {

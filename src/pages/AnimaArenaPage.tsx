@@ -30,7 +30,20 @@ export function AnimaArenaPage() {
 
   // Inventory, Team & Resources
   const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
-  const [team, setTeam] = useState<PlayerBeast[]>(() => beastInventoryService.getActiveTeam());
+  const [team, setTeam] = useState<PlayerBeast[]>(() => {
+    let t = beastInventoryService.getActiveTeam();
+    const all = beastInventoryService.getBeasts();
+    if (t.length < 3) {
+      for (const b of all) {
+        if (!t.some((item) => item.instanceId === b.instanceId)) {
+          t.push(b);
+          if (t.length >= 3) break;
+        }
+      }
+      beastInventoryService.saveActiveTeam(t.map((b) => b.instanceId));
+    }
+    return t;
+  });
   const [activeBeast, setActiveBeast] = useState<PlayerBeast>(() => team[0] || beasts[0]);
   const [resources, setResources] = useState(() => beastInventoryService.getResources());
   const [isGachaOpen, setIsGachaOpen] = useState(false);
@@ -38,7 +51,16 @@ export function AnimaArenaPage() {
   const refreshData = () => {
     const nextBeasts = beastInventoryService.getBeasts();
     setBeasts(nextBeasts);
-    const nextTeam = beastInventoryService.getActiveTeam();
+    let nextTeam = beastInventoryService.getActiveTeam();
+    if (nextTeam.length < 3) {
+      for (const b of nextBeasts) {
+        if (!nextTeam.some((t) => t.instanceId === b.instanceId)) {
+          nextTeam.push(b);
+          if (nextTeam.length >= 3) break;
+        }
+      }
+      beastInventoryService.saveActiveTeam(nextTeam.map((b) => b.instanceId));
+    }
     setTeam(nextTeam);
     const updatedActive = nextBeasts.find((b) => b.instanceId === activeBeast.instanceId) || nextTeam[0] || nextBeasts[0];
     setActiveBeast(updatedActive);
@@ -47,7 +69,16 @@ export function AnimaArenaPage() {
 
   const handleUpdateTeam = (teamIds: string[]) => {
     const nextBeasts = beastInventoryService.getBeasts();
-    const newTeam = nextBeasts.filter((b) => teamIds.includes(b.instanceId));
+    let newTeam = nextBeasts.filter((b) => teamIds.includes(b.instanceId));
+    if (newTeam.length < 3) {
+      for (const b of nextBeasts) {
+        if (!newTeam.some((t) => t.instanceId === b.instanceId)) {
+          newTeam.push(b);
+          if (newTeam.length >= 3) break;
+        }
+      }
+    }
+    beastInventoryService.saveActiveTeam(newTeam.map((b) => b.instanceId));
     setTeam(newTeam);
     if (!teamIds.includes(activeBeast.instanceId) && newTeam.length > 0) {
       setActiveBeast(newTeam[0]);
@@ -143,7 +174,7 @@ export function AnimaArenaPage() {
                 '&:hover': { bgcolor: selectedGame === 'beast' ? '#38bdf8' : 'rgba(255,255,255,0.08)' },
               }}
             >
-              🐉 Thần Thú Gacha
+              🐉 Đấu Trường Thú
             </Button>
             <Button
               size="small"

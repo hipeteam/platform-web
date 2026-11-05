@@ -19,8 +19,14 @@ import {
   CheckCircle as SelectedIcon,
   Favorite as PetIcon,
 } from '@mui/icons-material';
-import type { PlayerBeast } from '../types/beast.types';
-import { BEAST_CATALOG } from '../services/beastCatalog';
+import type { PlayerBeast, CreatureGroup } from '../types/beast.types';
+import {
+  BEAST_CATALOG,
+  GROUP_CONFIG,
+  ROLE_CONFIG,
+  ELEMENT_CONFIG,
+  RARITY_CONFIG,
+} from '../services/beastCatalog';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
@@ -71,7 +77,7 @@ const BIOME_CONFIG: Record<
     groundBg: 'radial-gradient(ellipse at 50% 60%, rgba(34, 197, 94, 0.28) 0%, rgba(6, 78, 59, 0.85) 75%, #022c22 100%)',
     fenceColor: '#22c55e',
     accentColor: '#4ade80',
-    bonusDesc: 'Suối nguồn cổ thụ giúp thần thú hồi phục thể lực và tăng tốc độ kết nối tâm linh.',
+    bonusDesc: 'Suối nguồn cổ thụ giúp linh thú hồi phục thể lực và tăng tốc độ kết nối tâm linh.',
   },
   volcano: {
     name: '🌋 Chuồng Hỏa Sơn',
@@ -89,7 +95,7 @@ const BIOME_CONFIG: Record<
     groundBg: 'radial-gradient(ellipse at 50% 60%, rgba(56, 189, 248, 0.3) 0%, rgba(12, 74, 110, 0.85) 75%, #041e30 100%)',
     fenceColor: '#38bdf8',
     accentColor: '#7dd3fc',
-    bonusDesc: 'Thánh địa san hô dưới đáy đại dương giúp thần thú hấp thụ linh khí biển sâu.',
+    bonusDesc: 'Thánh địa san hô dưới đáy đại dương giúp linh thú hấp thụ linh khí biển sâu.',
   },
   thunder: {
     name: '⚡ Chuồng Đảo Thiên Lôi',
@@ -100,16 +106,6 @@ const BIOME_CONFIG: Record<
     accentColor: '#fde047',
     bonusDesc: 'Đảo nổi tích điện trên tầng mây giúp kích hoạt huyết mạch thần thoại.',
   },
-};
-
-const ELEMENT_BADGES: Record<string, { bg: string; text: string; label: string }> = {
-  fire: { bg: '#ef4444', text: '#fff', label: 'HỎA 🔥' },
-  water: { bg: '#38bdf8', text: '#000', label: 'THỦY 🌊' },
-  nature: { bg: '#22c55e', text: '#000', label: 'MỘC 🌿' },
-  lightning: { bg: '#eab308', text: '#000', label: 'LÔI ⚡' },
-  earth: { bg: '#d97706', text: '#fff', label: 'THỔ 🪨' },
-  dark: { bg: '#a855f7', text: '#fff', label: 'HẮC ÁM 🌑' },
-  light: { bg: '#fde047', text: '#000', label: 'QUANG MINH ✨' },
 };
 
 export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
@@ -124,12 +120,24 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [openTeamModal, setOpenTeamModal] = useState(false);
   const [biome, setBiome] = useState<HabitatBiome>('forest');
+  const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
 
   const species = BEAST_CATALOG[activeBeast.speciesId] || BEAST_CATALOG.ember_lizard;
-  const elemBadge = ELEMENT_BADGES[species.element] || ELEMENT_BADGES.fire;
   const currentBiome = BIOME_CONFIG[biome];
+
+  const groupInfo = GROUP_CONFIG[species.group] || GROUP_CONFIG.beast;
+  const roleInfo = ROLE_CONFIG[species.role] || ROLE_CONFIG.fighter;
+  const elemInfo = ELEMENT_CONFIG[species.element] || ELEMENT_CONFIG.fire;
+  const rarityInfo = RARITY_CONFIG[species.rarity] || RARITY_CONFIG.Rare;
+
+  // Filtered beasts by Group
+  const filteredBeasts = beasts.filter((b) => {
+    if (selectedGroup === 'all') return true;
+    const s = BEAST_CATALOG[b.speciesId];
+    return s && s.group === selectedGroup;
+  });
 
   // Sync roaming agents when beasts list changes
   useEffect(() => {
@@ -422,44 +430,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             }}
           />
 
-          {/* Decorative Biome Scenery SVG (Trees / Volcano / Coral / Crystals) */}
-          <svg
-            viewBox="0 0 800 280"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: 0.45 }}
-          >
-            {biome === 'forest' && (
-              <>
-                <circle cx="95" cy="70" r="38" fill="#16a34a" />
-                <rect x="88" y="95" width="14" height="35" fill="#78350f" />
-                <circle cx="710" cy="75" r="42" fill="#15803d" />
-                <rect x="702" y="102" width="16" height="38" fill="#78350f" />
-                <ellipse cx="400" cy="165" rx="95" ry="28" fill="#0284c7" opacity="0.45" />
-              </>
-            )}
-            {biome === 'volcano' && (
-              <>
-                <polygon points="40,140 110,35 180,140" fill="#7f1d1d" />
-                <polygon points="95,58 110,35 125,58" fill="#ef4444" />
-                <polygon points="620,140 695,30 765,140" fill="#991b1b" />
-                <ellipse cx="400" cy="170" rx="110" ry="30" fill="#ef4444" opacity="0.35" />
-              </>
-            )}
-            {biome === 'ocean' && (
-              <>
-                <circle cx="130" cy="80" r="14" fill="none" stroke="#38bdf8" strokeWidth="2" />
-                <circle cx="670" cy="65" r="18" fill="none" stroke="#7dd3fc" strokeWidth="2" />
-                <ellipse cx="400" cy="165" rx="140" ry="36" fill="#0284c7" opacity="0.35" />
-              </>
-            )}
-            {biome === 'thunder' && (
-              <>
-                <polygon points="100,40 80,85 105,85 90,125 130,75 105,75" fill="#fde047" />
-                <polygon points="690,40 670,85 695,85 680,125 720,75 695,75" fill="#fde047" />
-                <ellipse cx="400" cy="165" rx="120" ry="32" fill="#eab308" opacity="0.25" />
-              </>
-            )}
-          </svg>
-
           {/* Dropped Food Items on the Habitat Floor */}
           {droppedFoods.map((food) => (
             <Box
@@ -532,6 +502,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   element={bSpecies.element}
                   rarity={bSpecies.rarity}
                   isShiny={b.isShiny}
+                  variant={b.variant}
                   size={74}
                   isWalking={true}
                   facingDirection={agent.facing}
@@ -662,7 +633,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           2. ROSTER & ACTIVE BEAST TRAINING STUDIO
          ===================================================================== */}
       <Grid container spacing={3}>
-        {/* LEFT: Beast Roster */}
+        {/* LEFT: Beast Roster with 5-Group Filter Tabs */}
         <Grid item xs={12} md={4}>
           <Box
             sx={{
@@ -673,20 +644,70 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               height: '100%',
             }}
           >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
               <Typography variant="subtitle1" fontWeight={800} sx={{ color: '#f8fafc' }}>
-                KHO THẦN THÚ ({beasts.length})
+                KHO LINH THÚ ({beasts.length})
               </Typography>
               <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 800 }}>
                 {resources.shards} Mảnh 💎
               </Typography>
             </Box>
 
+            {/* 5-Group Filter Bar */}
+            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1.5 }}>
+              <Button
+                size="small"
+                variant={selectedGroup === 'all' ? 'contained' : 'outlined'}
+                onClick={() => setSelectedGroup('all')}
+                sx={{
+                  minWidth: 0,
+                  px: 1,
+                  py: 0.2,
+                  fontSize: '0.65rem',
+                  fontWeight: 800,
+                  bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'transparent',
+                  color: selectedGroup === 'all' ? '#000' : '#94a3b8',
+                  borderColor: 'rgba(255,255,255,0.1)',
+                }}
+              >
+                Tất cả
+              </Button>
+              {(Object.keys(GROUP_CONFIG) as CreatureGroup[]).map((grpKey) => {
+                const gCfg = GROUP_CONFIG[grpKey];
+                const isAct = selectedGroup === grpKey;
+                return (
+                  <Button
+                    key={grpKey}
+                    size="small"
+                    variant={isAct ? 'contained' : 'outlined'}
+                    onClick={() => setSelectedGroup(grpKey)}
+                    sx={{
+                      minWidth: 0,
+                      px: 0.8,
+                      py: 0.2,
+                      fontSize: '0.65rem',
+                      fontWeight: 800,
+                      bgcolor: isAct ? gCfg.color : 'transparent',
+                      color: isAct ? '#000' : '#cbd5e1',
+                      borderColor: gCfg.color,
+                      '&:hover': { bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.06)' },
+                    }}
+                  >
+                    {gCfg.icon}
+                  </Button>
+                );
+              })}
+            </Box>
+
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.2, maxHeight: 440, overflowY: 'auto', pr: 0.5 }}>
-              {beasts.map((b) => {
+              {filteredBeasts.map((b) => {
                 const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
                 const isSelected = b.instanceId === activeBeast.instanceId;
                 const isInTeam = team.some((t) => t.instanceId === b.instanceId);
+                const bGrp = GROUP_CONFIG[bSpecies.group] || GROUP_CONFIG.beast;
+                const bRole = ROLE_CONFIG[bSpecies.role] || ROLE_CONFIG.fighter;
+                const bElem = ELEMENT_CONFIG[bSpecies.element] || ELEMENT_CONFIG.fire;
+
                 return (
                   <Box
                     key={b.instanceId}
@@ -694,7 +715,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 1.5,
+                      gap: 1.2,
                       p: 1.2,
                       borderRadius: 2,
                       bgcolor: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.03)',
@@ -710,10 +731,11 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                       element={bSpecies.element}
                       rarity={bSpecies.rarity}
                       isShiny={b.isShiny}
+                      variant={b.variant}
                       size={48}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Typography
                           variant="body2"
                           fontWeight={800}
@@ -727,9 +749,16 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                           </Typography>
                         )}
                       </Box>
-                      <Typography variant="caption" sx={{ color: '#94a3b8' }}>
-                        Lv.{b.level} • {b.stars}⭐ • {bSpecies.rarity}
-                      </Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.3, flexWrap: 'wrap' }}>
+                        <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.68rem' }}>
+                          Lv.{b.level} • {b.stars}⭐
+                        </Typography>
+                        <Chip
+                          label={`${bGrp.icon} ${bRole.icon}`}
+                          size="small"
+                          sx={{ height: 16, fontSize: '0.6rem', bgcolor: 'rgba(255,255,255,0.08)', color: bElem.color }}
+                        />
+                      </Box>
                     </Box>
 
                     {isInTeam && (
@@ -739,7 +768,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                         sx={{
                           bgcolor: 'rgba(56, 189, 248, 0.2)',
                           color: '#38bdf8',
-                          fontSize: '0.62rem',
+                          fontSize: '0.6rem',
                           height: 18,
                           fontWeight: 900,
                         }}
@@ -767,27 +796,44 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             {/* Header info */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
               <Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.5, flexWrap: 'wrap' }}>
                   <Typography variant="h5" fontWeight={900} sx={{ color: '#f8fafc' }}>
                     {activeBeast.nickname}
                   </Typography>
+                  {/* Group Badge */}
                   <Chip
-                    label={elemBadge.label}
+                    label={`${groupInfo.icon} ${groupInfo.label}`}
                     size="small"
-                    sx={{ bgcolor: elemBadge.bg, color: elemBadge.text, fontWeight: 900, fontSize: '0.7rem' }}
+                    sx={{ bgcolor: `${groupInfo.color}22`, color: groupInfo.color, border: `1px solid ${groupInfo.color}`, fontWeight: 900, fontSize: '0.68rem' }}
                   />
+                  {/* Role Badge */}
                   <Chip
-                    label={`HẠNG ${species.rarity}`}
+                    label={`${roleInfo.icon} ${roleInfo.label}`}
                     size="small"
-                    sx={{ bgcolor: 'rgba(255,255,255,0.1)', color: '#38bdf8', fontWeight: 800, fontSize: '0.7rem' }}
+                    sx={{ bgcolor: `${roleInfo.color}22`, color: roleInfo.color, border: `1px solid ${roleInfo.color}`, fontWeight: 900, fontSize: '0.68rem' }}
                   />
-                  {activeBeast.isShiny && (
-                    <Chip label="DỊ SẮC SHINY ✨" size="small" sx={{ bgcolor: '#fde047', color: '#000', fontWeight: 900 }} />
+                  {/* Element Badge */}
+                  <Chip
+                    label={elemInfo.badge}
+                    size="small"
+                    sx={{ bgcolor: elemInfo.color, color: '#000', fontWeight: 900, fontSize: '0.68rem' }}
+                  />
+                  {/* Rarity Badge */}
+                  <Chip
+                    label={rarityInfo.label}
+                    size="small"
+                    sx={{ bgcolor: 'rgba(255,255,255,0.08)', color: rarityInfo.color, fontWeight: 900, fontSize: '0.68rem' }}
+                  />
+                  {activeBeast.variant && activeBeast.variant !== 'normal' && (
+                    <Chip label={`BIẾN THỂ ${activeBeast.variant.toUpperCase()}`} size="small" sx={{ bgcolor: '#fde047', color: '#000', fontWeight: 900 }} />
                   )}
                 </Box>
-                {/* Passive Trait Info */}
+                {/* Passive Trait Info & Group Synergy */}
                 <Typography variant="caption" sx={{ color: '#eab308', display: 'block', fontWeight: 700 }}>
-                  ⚡ Nội Tại Tộc Hệ: [{species.passiveTrait.name}] — {species.passiveTrait.description}
+                  ⚡ Nội Tại Tộc: [{species.passiveTrait.name}] — {species.passiveTrait.description}
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#38bdf8', display: 'block', fontWeight: 600 }}>
+                  🌟 Hào Quang Nhóm [{groupInfo.label}]: {groupInfo.bonus}
                 </Typography>
               </Box>
 
@@ -816,6 +862,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 element={species.element}
                 rarity={species.rarity}
                 isShiny={activeBeast.isShiny}
+                variant={activeBeast.variant}
                 size={180}
               />
             </Box>
@@ -984,6 +1031,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
               const isSelected = team.some((t) => t.instanceId === b.instanceId);
               const posIndex = team.findIndex((t) => t.instanceId === b.instanceId);
+              const bGrp = GROUP_CONFIG[bSpecies.group] || GROUP_CONFIG.beast;
+              const bRole = ROLE_CONFIG[bSpecies.role] || ROLE_CONFIG.fighter;
+
               return (
                 <Grid item xs={12} sm={6} key={b.instanceId}>
                   <Box
@@ -1006,6 +1056,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                         element={bSpecies.element}
                         rarity={bSpecies.rarity}
                         isShiny={b.isShiny}
+                        variant={b.variant}
                         size={44}
                       />
                       <Box>
@@ -1013,7 +1064,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                           {b.nickname}
                         </Typography>
                         <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
-                          Lv.{b.level} • {b.stars}⭐ • {bSpecies.element.toUpperCase()}
+                          Lv.{b.level} • {bGrp.icon} {bRole.label}
                         </Typography>
                         {isSelected && (
                           <Chip

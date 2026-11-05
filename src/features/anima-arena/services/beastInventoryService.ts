@@ -1,4 +1,4 @@
-import type { PlayerBeast, GachaPullResult, BeastRarity } from '../types/beast.types';
+import type { PlayerBeast, GachaPullResult, BeastRarity, BeastVariant } from '../types/beast.types';
 import { BEAST_CATALOG, GACHA_BANNER, SHARD_SHOP_CATALOG } from './beastCatalog';
 
 const STORAGE_KEY_BEASTS = 'anima_beasts_inventory_v1';
@@ -25,7 +25,7 @@ let memoryBeasts: PlayerBeast[] | null = null;
 let memoryResources: UserResources | null = null;
 let memoryTeamIds: string[] | null = null;
 
-export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string): PlayerBeast {
+export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string, variant: BeastVariant = 'normal'): PlayerBeast {
   const species = BEAST_CATALOG[speciesId] || BEAST_CATALOG.ember_lizard;
   return {
     instanceId: `beast_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -34,7 +34,8 @@ export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string
     level: 1,
     xp: 0,
     stars: 1,
-    isShiny: false,
+    isShiny: variant === 'shiny',
+    variant,
     bond: 25,
     currentHp: species.baseStats.hp,
     energy: 1,
@@ -64,7 +65,7 @@ export const beastInventoryService = {
     }
     const starter1 = createStarterBeast('ember_lizard', 'Tiểu Hỏa Tích');
     const starter2 = createStarterBeast('aqua_turtle', 'Tiểu Thủy Quy');
-    const starter3 = createStarterBeast('seed_sprout', 'Mầm Xanh');
+    const starter3 = createStarterBeast('rabbit_moon', 'Tiểu Ngọc Thố');
     this.saveBeasts([starter1, starter2, starter3]);
     return [starter1, starter2, starter3];
   },
@@ -128,8 +129,13 @@ export const beastInventoryService = {
     }
 
     let team = beasts.filter((b) => teamIds.includes(b.instanceId));
-    if (team.length === 0) {
-      team = beasts.slice(0, 3);
+    if (team.length < 3) {
+      for (const b of beasts) {
+        if (!team.some((t) => t.instanceId === b.instanceId)) {
+          team.push(b);
+          if (team.length >= 3) break;
+        }
+      }
       this.saveActiveTeam(team.map((b) => b.instanceId));
     }
     return team;
@@ -351,39 +357,69 @@ export const beastInventoryService = {
 
     for (let i = 0; i < pullCount; i++) {
       pity += 1;
-      let targetRarity: BeastRarity = 'R';
+      let targetRarity: BeastRarity = 'Rare';
 
-      // Check Hard Pity (Every 40 pulls = SSR or UR guaranteed)
+      // Check Hard Pity (Every 40 pulls = Mythic or Legendary guaranteed)
       if (pity >= GACHA_BANNER.PITY_TARGET) {
-        targetRarity = Math.random() < 0.2 ? 'UR' : 'SSR';
+        targetRarity = Math.random() < 0.25 ? 'Mythic' : 'Legendary';
         pity = 0;
       } else {
         const roll = Math.random();
-        if (roll < GACHA_BANNER.RATES.UR) {
-          targetRarity = 'UR';
+        if (roll < 0.03) {
+          targetRarity = 'Mythic';
           pity = 0;
-        } else if (roll < GACHA_BANNER.RATES.UR + GACHA_BANNER.RATES.SSR) {
-          targetRarity = 'SSR';
+        } else if (roll < 0.12) {
+          targetRarity = 'Legendary';
           pity = 0;
-        } else if (roll < GACHA_BANNER.RATES.UR + GACHA_BANNER.RATES.SSR + GACHA_BANNER.RATES.SR) {
-          targetRarity = 'SR';
+        } else if (roll < 0.40) {
+          targetRarity = 'Epic';
+        } else if (roll < 0.75) {
+          targetRarity = 'Rare';
         } else {
-          targetRarity = 'R';
+          targetRarity = 'Common';
         }
       }
 
-      let pool = speciesList.filter((s) => s.rarity === targetRarity);
+      let pool = speciesList.filter(
+        (s) =>
+          s.rarity === targetRarity ||
+          (targetRarity === 'Mythic' && (s.rarity === 'UR' || s.rarity === 'Mythic')) ||
+          (targetRarity === 'Legendary' && (s.rarity === 'SSR' || s.rarity === 'Legendary')) ||
+          (targetRarity === 'Epic' && (s.rarity === 'SR' || s.rarity === 'Epic')) ||
+          (targetRarity === 'Rare' && (s.rarity === 'R' || s.rarity === 'Rare'))
+      );
       if (pool.length === 0) pool = speciesList;
 
       const chosenSpecies = pool[Math.floor(Math.random() * pool.length)];
-      const isShiny = targetRarity === 'UR' || Math.random() < 0.08;
+
+      // Variant Roll
+      let variant: BeastVariant = 'normal';
+      const variantRoll = Math.random();
+      if (targetRarity === 'Mythic' || variantRoll < 0.05) {
+        variant = 'celestial';
+      } else if (variantRoll < 0.12) {
+        variant = 'shiny';
+      } else if (variantRoll < 0.18) {
+        variant = 'corrupted';
+      } else if (variantRoll < 0.24) {
+        variant = 'ancient';
+      }
+
+      const isShiny = variant === 'shiny';
       const hasDuplicate = existingBeasts.some((b) => b.speciesId === chosenSpecies.id);
 
       if (hasDuplicate) {
-        const shardsAmt = targetRarity === 'UR' ? 60 : targetRarity === 'SSR' ? 35 : targetRarity === 'SR' ? 18 : 6;
+        const shardsAmt =
+          chosenSpecies.rarity === 'Mythic' || chosenSpecies.rarity === 'UR'
+            ? 60
+            : chosenSpecies.rarity === 'Legendary' || chosenSpecies.rarity === 'SSR'
+            ? 35
+            : chosenSpecies.rarity === 'Epic' || chosenSpecies.rarity === 'SR'
+            ? 18
+            : 6;
         resources.shards += shardsAmt;
 
-        const dummyBeast = createStarterBeast(chosenSpecies.id);
+        const dummyBeast = createStarterBeast(chosenSpecies.id, undefined, variant);
         dummyBeast.isShiny = isShiny;
 
         results.push({
@@ -393,7 +429,7 @@ export const beastInventoryService = {
           shardsReceived: shardsAmt,
         });
       } else {
-        const newBeast = createStarterBeast(chosenSpecies.id);
+        const newBeast = createStarterBeast(chosenSpecies.id, undefined, variant);
         newBeast.isShiny = isShiny;
         existingBeasts.push(newBeast);
 

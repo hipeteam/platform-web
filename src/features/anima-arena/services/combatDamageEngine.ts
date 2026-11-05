@@ -1,13 +1,15 @@
 import type { BeastElement, BeastSkill, PlayerBeast, DamageCalculationResult, BeastSpeciesDef } from '../types/beast.types';
 import { BEAST_CATALOG } from './beastCatalog';
 
-// Element Advantage Multipliers (1.4x Super Effective, 0.75x Resisted)
+// 9 Elements Advantage Multipliers (1.4x Super Effective, 0.75x Resisted)
 export const ELEMENT_CHART: Record<BeastElement, { strongAgainst: BeastElement[]; weakAgainst: BeastElement[] }> = {
-  fire: { strongAgainst: ['nature'], weakAgainst: ['water', 'earth'] },
+  fire: { strongAgainst: ['nature', 'ice'], weakAgainst: ['water', 'earth'] },
   water: { strongAgainst: ['fire', 'earth'], weakAgainst: ['lightning', 'nature'] },
-  nature: { strongAgainst: ['water', 'earth'], weakAgainst: ['fire'] },
-  lightning: { strongAgainst: ['water'], weakAgainst: ['nature', 'earth'] },
-  earth: { strongAgainst: ['fire', 'lightning'], weakAgainst: ['nature', 'water'] },
+  nature: { strongAgainst: ['water', 'earth'], weakAgainst: ['fire', 'ice'] },
+  wind: { strongAgainst: ['earth', 'nature'], weakAgainst: ['ice', 'lightning'] },
+  earth: { strongAgainst: ['fire', 'lightning'], weakAgainst: ['nature', 'water', 'wind'] },
+  ice: { strongAgainst: ['nature', 'wind'], weakAgainst: ['fire', 'earth'] },
+  lightning: { strongAgainst: ['water', 'wind'], weakAgainst: ['earth', 'nature'] },
   dark: { strongAgainst: ['light'], weakAgainst: ['light'] },
   light: { strongAgainst: ['dark'], weakAgainst: ['dark'] },
 };

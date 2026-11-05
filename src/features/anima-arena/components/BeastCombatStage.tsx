@@ -48,8 +48,10 @@ const ELEMENT_COLOR_MAP: Record<BeastElement, string> = {
   fire: '#ef4444',
   water: '#38bdf8',
   nature: '#22c55e',
-  lightning: '#eab308',
+  wind: '#14b8a6',
   earth: '#d97706',
+  ice: '#06b6d4',
+  lightning: '#eab308',
   dark: '#a855f7',
   light: '#fde047',
 };
@@ -59,8 +61,10 @@ const ARENA_ENV_BACKGROUNDS: Record<BeastElement, string> = {
   fire: 'radial-gradient(circle at 75% 25%, rgba(239, 68, 68, 0.35) 0%, #090e17 65%)',
   water: 'radial-gradient(circle at 75% 25%, rgba(56, 189, 248, 0.35) 0%, #090e17 65%)',
   nature: 'radial-gradient(circle at 75% 25%, rgba(34, 197, 94, 0.30) 0%, #090e17 65%)',
-  lightning: 'radial-gradient(circle at 75% 25%, rgba(234, 179, 8, 0.35) 0%, #090e17 65%)',
+  wind: 'radial-gradient(circle at 75% 25%, rgba(20, 184, 166, 0.35) 0%, #090e17 65%)',
   earth: 'radial-gradient(circle at 75% 25%, rgba(217, 119, 6, 0.35) 0%, #090e17 65%)',
+  ice: 'radial-gradient(circle at 75% 25%, rgba(6, 182, 212, 0.35) 0%, #090e17 65%)',
+  lightning: 'radial-gradient(circle at 75% 25%, rgba(234, 179, 8, 0.35) 0%, #090e17 65%)',
   dark: 'radial-gradient(circle at 75% 25%, rgba(168, 85, 247, 0.40) 0%, #090e17 65%)',
   light: 'radial-gradient(circle at 75% 25%, rgba(253, 224, 71, 0.35) 0%, #090e17 65%)',
 };

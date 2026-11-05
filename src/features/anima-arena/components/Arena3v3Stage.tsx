@@ -1,16 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { Box, Typography, Chip } from '@mui/material';
-import type { BeastElement, BeastRole } from '../types/beast.types';
+import type { BeastElement, BeastRole, CreatureGroup, BeastRarity } from '../types/beast.types';
+import { ROLE_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface CombatBeastUnit {
   instanceId: string;
   speciesId: string;
   name: string;
+  group?: CreatureGroup;
   element: BeastElement;
   role: BeastRole;
   stage: 1 | 2 | 3;
-  rarity: 'R' | 'SR' | 'SSR' | 'UR';
+  rarity: BeastRarity;
   level: number;
   stars: number;
   spd: number;
@@ -68,14 +70,17 @@ export interface Arena3v3StageProps {
     isHeal?: boolean;
     id: number;
   } | null;
+  hoveredSkillType?: 'single' | 'aoe' | 'buff' | null;
 }
 
 const ELEMENT_COLOR_MAP: Record<BeastElement, string> = {
   fire: '#ef4444',
   water: '#38bdf8',
   nature: '#22c55e',
-  lightning: '#eab308',
+  wind: '#14b8a6',
   earth: '#d97706',
+  ice: '#06b6d4',
+  lightning: '#eab308',
   dark: '#a855f7',
   light: '#fde047',
 };
@@ -145,6 +150,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   hurtUnit,
   floatingText,
   activeVfx,
+  hoveredSkillType,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const theme = STADIUM_THEMES[stageTheme] || STADIUM_THEMES.volcano;
@@ -289,6 +295,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const pos = side === 'player' ? PLAYER_FORMATION_POS[idx] : OPP_FORMATION_POS[idx];
     const isCurrentTurn = activeUnit.side === side && activeUnit.index === idx && !unit.isFainted;
     const isSelectedTarget = side === 'opp' && selectedTargetIdx === idx && !unit.isFainted;
+    const isHoveredAoe = side === 'opp' && hoveredSkillType === 'aoe' && !unit.isFainted;
+    const isHoveredBuff = side === 'player' && hoveredSkillType === 'buff' && !unit.isFainted;
     const isAttacking = attackingUnit?.side === side && attackingUnit.index === idx;
     const isHurt = hurtUnit?.side === side && hurtUnit.index === idx;
     const hpPct = Math.max(0, Math.min(100, (unit.currentHp / unit.maxHp) * 100));
@@ -304,7 +312,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         }}
         sx={{
           position: 'absolute',
-          ...(side === 'player' ? { left: pos.left } : { right: pos.right }),
+          ...(side === 'player'
+            ? { left: (pos as { left: string; top: string }).left }
+            : { right: (pos as { right: string; top: string }).right }),
           top: pos.top,
           transform: 'translateY(-45%)',
           display: 'flex',
@@ -314,9 +324,26 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           zIndex: idx === 0 ? 8 : 6,
           opacity: unit.isFainted ? 0.32 : 1,
           transition: 'transform 0.2s, filter 0.2s',
-          '&:hover': side === 'opp' && !unit.isFainted ? { filter: 'brightness(1.18)' } : undefined,
+          '&:hover': side === 'opp' && !unit.isFainted ? { filter: 'brightness(1.22)' } : undefined,
         }}
       >
+        {/* Tactical Spotlight Beam from above on active unit */}
+        {isCurrentTurn && (
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: 12,
+              width: 100,
+              height: 230,
+              background: 'linear-gradient(0deg, rgba(56, 189, 248, 0.45) 0%, rgba(56, 189, 248, 0.02) 100%)',
+              clipPath: 'polygon(25% 0%, 75% 0%, 100% 100%, 0% 100%)',
+              pointerEvents: 'none',
+              animation: 'pulse 1.6s ease-in-out infinite alternate',
+              zIndex: 1,
+            }}
+          />
+        )}
+
         {/* OVERHEAD HUD: Name, Lv, HP Bar, Shield Bar, Energy Orbs & Status Icons */}
         <Box
           sx={{
@@ -324,18 +351,26 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             px: 1,
             py: 0.5,
             borderRadius: 1.5,
-            bgcolor: 'rgba(9, 14, 23, 0.90)',
+            bgcolor: 'rgba(9, 14, 23, 0.92)',
             border: `1.5px solid ${
               isCurrentTurn
                 ? '#38bdf8'
+                : isHoveredAoe
+                ? '#a855f7'
+                : isHoveredBuff
+                ? '#22c55e'
                 : isSelectedTarget
                 ? '#f97316'
                 : 'rgba(255,255,255,0.16)'
             }`,
             boxShadow: isCurrentTurn
-              ? '0 0 14px rgba(56, 189, 248, 0.7)'
+              ? '0 0 16px rgba(56, 189, 248, 0.8)'
+              : isHoveredAoe
+              ? '0 0 18px rgba(168, 85, 247, 0.8)'
+              : isHoveredBuff
+              ? '0 0 18px rgba(34, 197, 94, 0.8)'
               : isSelectedTarget
-              ? '0 0 14px rgba(249, 115, 22, 0.7)'
+              ? '0 0 16px rgba(249, 115, 22, 0.8)'
               : '0 4px 10px rgba(0,0,0,0.6)',
             minWidth: { xs: 98, sm: 128 },
             zIndex: 12,
@@ -357,7 +392,37 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               ⚡ ĐANG HÀNH ĐỘNG
             </Typography>
           )}
-          {isSelectedTarget && (
+          {isHoveredAoe && (
+            <Typography
+              variant="caption"
+              sx={{
+                display: 'block',
+                textAlign: 'center',
+                color: '#e879f9',
+                fontWeight: 900,
+                fontSize: '0.62rem',
+                letterSpacing: '0.04em',
+              }}
+            >
+              💥 TOÀN THỂ AOE
+            </Typography>
+          )}
+          {isHoveredBuff && (
+            <Typography
+              variant="caption"
+              sx={{
+                display: 'block',
+                textAlign: 'center',
+                color: '#4ade80',
+                fontWeight: 900,
+                fontSize: '0.62rem',
+                letterSpacing: '0.04em',
+              }}
+            >
+              🛡️ BUFF ĐỒNG ĐỘI
+            </Typography>
+          )}
+          {!isHoveredAoe && isSelectedTarget && (
             <Typography
               variant="caption"
               sx={{
@@ -384,10 +449,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
-                maxWidth: 85,
+                maxWidth: 95,
               }}
             >
-              {unit.name}
+              {unit.group ? GROUP_CONFIG[unit.group]?.icon : ''}{ROLE_CONFIG[unit.role]?.icon || ''} {unit.name}
             </Typography>
             <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.65rem' }}>
               Lv.{unit.level}
@@ -574,24 +639,81 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         userSelect: 'none',
       }}
     >
-      {/* STADIUM BACKGROUND SCENERY (Pillars, Mountains & Colosseum Arch) */}
+      {/* THEMED RICH BACKGROUND SCENERY SVG (Cây cối, Núi đá, Đuốc lửa, San hô, Tinh vân) */}
       <svg
         width="100%"
-        height="50%"
-        viewBox="0 0 1000 260"
+        height="55%"
+        viewBox="0 0 1000 280"
         preserveAspectRatio="none"
-        style={{ position: 'absolute', top: 0, left: 0, opacity: 0.35, pointerEvents: 'none' }}
+        style={{ position: 'absolute', top: 0, left: 0, opacity: 0.65, pointerEvents: 'none' }}
       >
-        {/* Distant Mountain Peaks & Colosseum Pillars */}
-        <polygon points="0,260 120,90 260,260" fill={theme.ringColor} opacity="0.25" />
-        <polygon points="180,260 340,60 500,260" fill="#0f172a" />
-        <polygon points="500,260 680,70 840,260" fill="#0f172a" />
-        <polygon points="740,260 890,85 1000,260" fill={theme.ringColor} opacity="0.25" />
-        {/* Ancient Runic Pillars */}
-        <rect x="90" y="70" width="28" height="190" fill="#1e293b" />
-        <rect x="882" y="70" width="28" height="190" fill="#1e293b" />
-        <circle cx="104" cy="65" r="14" fill={theme.ringColor} />
-        <circle cx="896" cy="65" r="14" fill={theme.ringColor} />
+        {stageTheme === 'volcano' && (
+          <g>
+            <polygon points="0,280 120,60 250,280" fill="#450a0a" />
+            <polygon points="180,280 360,20 540,280" fill="#7f1d1d" />
+            <polygon points="460,280 640,40 820,280" fill="#450a0a" />
+            <polygon points="720,280 880,80 1000,280" fill="#7f1d1d" />
+            <ellipse cx="360" cy="20" rx="35" ry="12" fill="#ef4444" />
+            <ellipse cx="360" cy="15" rx="20" ry="8" fill="#fde047" />
+            <path d="M355 28 Q340 100 320 200 Q310 260 290 280" stroke="#f97316" strokeWidth="6" fill="none" opacity="0.8" />
+            <path d="M365 28 Q390 120 410 210 Q420 270 440 280" stroke="#ef4444" strokeWidth="5" fill="none" opacity="0.75" />
+            <polygon points="80,90 65,280 95,280" fill="#180909" stroke="#ef4444" strokeWidth="1.5" />
+            <polygon points="920,90 905,280 935,280" fill="#180909" stroke="#ef4444" strokeWidth="1.5" />
+            <circle cx="80" cy="85" r="10" fill="#fde047" />
+            <circle cx="80" cy="85" r="18" fill="#ef4444" opacity="0.4" />
+            <circle cx="920" cy="85" r="10" fill="#fde047" />
+            <circle cx="920" cy="85" r="18" fill="#ef4444" opacity="0.4" />
+          </g>
+        )}
+
+        {stageTheme === 'forest' && (
+          <g>
+            <path d="M460 280 Q480 140 470 50 Q480 0 520 0 Q530 50 520 140 Q540 280 560 280 Z" fill="#14532d" />
+            <ellipse cx="500" cy="50" rx="260" ry="85" fill="#166534" opacity="0.7" />
+            <ellipse cx="500" cy="40" rx="200" ry="60" fill="#22c55e" opacity="0.4" />
+            <polygon points="0,280 80,110 160,280" fill="#052e16" opacity="0.6" />
+            <polygon points="120,280 220,130 320,280" fill="#064e3b" opacity="0.6" />
+            <polygon points="680,280 780,120 880,280" fill="#064e3b" opacity="0.6" />
+            <polygon points="840,280 920,100 1000,280" fill="#052e16" opacity="0.6" />
+            <path d="M380 80 Q370 160 380 220" stroke="#4ade80" strokeWidth="3" fill="none" opacity="0.6" />
+            <path d="M620 80 Q630 170 620 230" stroke="#4ade80" strokeWidth="3" fill="none" opacity="0.6" />
+            <rect x="75" y="120" width="22" height="160" rx="4" fill="#0f172a" stroke="#22c55e" strokeWidth="1.5" />
+            <rect x="903" y="120" width="22" height="160" rx="4" fill="#0f172a" stroke="#22c55e" strokeWidth="1.5" />
+            <circle cx="86" cy="115" r="10" fill="#4ade80" />
+            <circle cx="86" cy="115" r="18" fill="#22c55e" opacity="0.3" />
+            <circle cx="914" cy="115" r="10" fill="#4ade80" />
+            <circle cx="914" cy="115" r="18" fill="#22c55e" opacity="0.3" />
+          </g>
+        )}
+
+        {stageTheme === 'ocean' && (
+          <g>
+            <rect x="180" y="70" width="28" height="210" fill="#075985" opacity="0.6" />
+            <rect x="340" y="70" width="28" height="210" fill="#075985" opacity="0.6" />
+            <path d="M180 70 Q260 25 340 70" stroke="#38bdf8" strokeWidth="6" fill="none" opacity="0.6" />
+            <rect x="630" y="70" width="28" height="210" fill="#075985" opacity="0.6" />
+            <rect x="790" y="70" width="28" height="210" fill="#075985" opacity="0.6" />
+            <path d="M630 70 Q710 25 790 70" stroke="#38bdf8" strokeWidth="6" fill="none" opacity="0.6" />
+            <path d="M60 280 Q70 190 110 170 Q100 230 120 280" fill="#ec4899" opacity="0.65" />
+            <path d="M880 280 Q910 200 940 170 Q930 230 950 280" fill="#06b6d4" opacity="0.65" />
+            <path d="M40 280 Q20 210 50 150" stroke="#10b981" strokeWidth="5" fill="none" opacity="0.5" />
+            <path d="M960 280 Q980 200 950 140" stroke="#10b981" strokeWidth="5" fill="none" opacity="0.5" />
+            <circle cx="280" cy="130" r="6" fill="#bae6fd" opacity="0.6" />
+            <circle cx="720" cy="150" r="7" fill="#bae6fd" opacity="0.6" />
+          </g>
+        )}
+
+        {stageTheme === 'void' && (
+          <g>
+            <polygon points="120,110 240,100 200,150 140,145" fill="#3b0764" stroke="#a855f7" strokeWidth="2" />
+            <polygon points="760,100 880,110 860,155 790,145" fill="#3b0764" stroke="#a855f7" strokeWidth="2" />
+            <polygon points="180,50 195,100 165,100" fill="#c084fc" />
+            <polygon points="820,40 835,100 805,100" fill="#c084fc" />
+            <circle cx="500" cy="80" r="60" stroke="#a855f7" strokeWidth="3" strokeDasharray="14 10" opacity="0.75" />
+            <circle cx="500" cy="80" r="38" stroke="#e879f9" strokeWidth="2.5" strokeDasharray="8 6" opacity="0.85" />
+            <circle cx="500" cy="80" r="14" fill="#f43f5e" />
+          </g>
+        )}
       </svg>
 
       {/* 2.5D STADIUM ARENA FLOOR & CENTRAL MAGIC CIRCLE */}

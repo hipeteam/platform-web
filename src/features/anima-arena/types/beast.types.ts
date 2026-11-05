@@ -1,16 +1,67 @@
-// Beast Arena Types & Domain Model v2
+// Beast Arena Types & Domain Model v3 (5 Groups × 9 Elements × 6 Rarities × 6 Roles × 5 Variants)
 
-export type BeastElement = 'fire' | 'water' | 'nature' | 'lightning' | 'earth' | 'dark' | 'light';
+export type CreatureGroup = 'beast' | 'ancient' | 'mythic' | 'arcane' | 'aberrant';
 
-export type BeastRarity = 'R' | 'SR' | 'SSR' | 'UR';
+export type BeastElement =
+  | 'fire'
+  | 'water'
+  | 'nature'
+  | 'wind'
+  | 'earth'
+  | 'ice'
+  | 'lightning'
+  | 'light'
+  | 'dark';
 
-export type BeastRole = 'attacker' | 'tank' | 'assassin' | 'support' | 'control';
+export type BeastRarity =
+  | 'Common'
+  | 'Uncommon'
+  | 'Rare'
+  | 'Epic'
+  | 'Legendary'
+  | 'Mythic'
+  | 'R'
+  | 'SR'
+  | 'SSR'
+  | 'UR';
+
+export type BeastRole =
+  | 'tank'
+  | 'fighter'
+  | 'assassin'
+  | 'ranged'
+  | 'support'
+  | 'controller'
+  | 'attacker'
+  | 'control';
+
+export type BeastVariant =
+  | 'normal'
+  | 'shiny'
+  | 'ancient'
+  | 'corrupted'
+  | 'celestial';
+
+export type BeastArchetype =
+  | 'rabbit'
+  | 'fox'
+  | 'wolf'
+  | 'turtle'
+  | 'raptor'
+  | 'mammoth'
+  | 'dragon'
+  | 'phoenix'
+  | 'slime'
+  | 'golem'
+  | 'aberrant'
+  | 'rodent'
+  | 'titan';
 
 export interface BeastSkill {
   id: string;
   name: string;
   element: BeastElement;
-  power: number; // 0 to 180 (0 for pure buff/shield status)
+  power: number; // 0 to 200 (0 for pure buff/shield/heal status)
   energyCost: number; // 0 (basic generator) to 3 (ultimate)
   category: 'physical' | 'special' | 'status';
   description: string;
@@ -27,9 +78,11 @@ export interface PassiveTrait {
 
 export interface BeastSpeciesDef {
   id: string;
-  pokedexId: number; // mapped to PokeAPI / Showdown
+  pokedexId: number;
   name: string;
   title: string;
+  group: CreatureGroup;
+  archetype: BeastArchetype;
   element: BeastElement;
   role: BeastRole;
   rarity: BeastRarity;
@@ -47,6 +100,7 @@ export interface BeastSpeciesDef {
   };
   skills: BeastSkill[];
   description: string;
+  defaultVariant?: BeastVariant;
 }
 
 export interface PlayerBeast {
@@ -57,6 +111,7 @@ export interface PlayerBeast {
   xp: number;
   stars: number; // 1 to 5
   isShiny: boolean;
+  variant?: BeastVariant;
   bond: number; // 0 to 100
   currentHp: number;
   energy: number; // 0 to 3 for ultimate

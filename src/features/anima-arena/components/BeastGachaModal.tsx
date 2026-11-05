@@ -30,11 +30,17 @@ export interface BeastGachaModalProps {
   onResourcesUpdated: () => void;
 }
 
-const RARITY_COLORS: Record<BeastRarity, { border: string; glow: string; label: string; text: string }> = {
+const RARITY_COLORS: Record<string, { border: string; glow: string; label: string; text: string }> = {
+  Mythic: { border: '#ef4444', glow: 'rgba(239, 68, 68, 0.8)', label: 'THẦN THOẠI (UR)', text: '#fca5a5' },
   UR: { border: '#ef4444', glow: 'rgba(239, 68, 68, 0.8)', label: 'THẦN THOẠI (UR)', text: '#fca5a5' },
+  Legendary: { border: '#eab308', glow: 'rgba(234, 179, 8, 0.8)', label: 'HUYỀN THOẠI (SSR)', text: '#fef08a' },
   SSR: { border: '#eab308', glow: 'rgba(234, 179, 8, 0.8)', label: 'HUYỀN THOẠI (SSR)', text: '#fef08a' },
+  Epic: { border: '#a855f7', glow: 'rgba(168, 85, 247, 0.6)', label: 'SỬ THI (SR)', text: '#e9d5ff' },
   SR: { border: '#a855f7', glow: 'rgba(168, 85, 247, 0.6)', label: 'SỬ THI (SR)', text: '#e9d5ff' },
+  Rare: { border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.4)', label: 'HIẾM (R)', text: '#bae6fd' },
   R: { border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.4)', label: 'HIẾM (R)', text: '#bae6fd' },
+  Uncommon: { border: '#22c55e', glow: 'rgba(34, 197, 94, 0.4)', label: 'CAO CẤP (U)', text: '#bbf7d0' },
+  Common: { border: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)', label: 'THƯỜNG (C)', text: '#cbd5e1' },
 };
 
 export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({

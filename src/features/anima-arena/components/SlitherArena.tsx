@@ -195,6 +195,7 @@ interface Snake {
   kills: number;
   isDead: boolean;
   shieldTimer?: number;
+  botPersonality?: "aggressive" | "smart" | "scavenger" | "balanced";
   targetX?: number;
   targetY?: number;
   targetSegments?: Point[];
@@ -296,12 +297,26 @@ const BOT_NAMES = [
   "Chiến Thần Slither",
   "Huyền Vũ Quy",
   "Thanh Long Quá Hải",
-  "Cụ Rùa Tân Bình",
-  "Gà Con Tập Bò",
   "Sát Thủ Bóng Đêm",
-  "Trùm Ăn Hạt",
-  "Bé Rắn Lạc Đường",
   "Ninja Phản Đòn",
+  "Trùm Bo Vòng",
+  "Thần Rắn Quấn Chặt",
+  "Cá Mập Cắn Đuôi",
+  "Gió Lốc Bứt Tốc",
+  "Thiên Binh Xà Quân",
+  "Bóng Ma Không Gian",
+  "Tử Thần Bọc Đầu",
+  "Xà Vương Lôi Đình",
+  "Đại Bàng Săn Mồi",
+  "Kỳ Lân Lướt Sóng",
+  "Tê Giác Húc Đổ",
+  "Sư Tử Hắc Ám",
+  "Báo Gấm Siêu Tốc",
+  "Cuồng Long Nộ Khí",
+  "Ma Thú Tinh Vân",
+  "Bách Thú Tiên Phong",
+  "Thần Long Hộ Mệnh",
+  "Chiến Xà Thần Phong",
 ];
 
 export function SlitherArena() {
@@ -616,10 +631,16 @@ export function SlitherArena() {
         y: y - Math.sin(angle) * i * SEGMENT_DISTANCE,
       });
     }
+    const personalities: Array<"aggressive" | "smart" | "scavenger" | "balanced"> = [
+      "aggressive", "smart", "scavenger", "balanced"
+    ];
+    const personality = personalities[Math.floor(Math.random() * personalities.length)];
+
     return {
       id,
       name,
       isBot: true,
+      botPersonality: personality,
       skinId: skin.id,
       x,
       y,
@@ -674,10 +695,10 @@ export function SlitherArena() {
     gameStateRef.current.player = player;
     gameStateRef.current.camera = { x: startX, y: startY };
 
-    // Fill bots if empty
+    // Fill bots if empty (Target 14 total snakes in arena)
     if (gameStateRef.current.bots.length === 0) {
       const bots: Snake[] = [];
-      BOT_NAMES.slice(0, 8).forEach((botName, idx) => {
+      BOT_NAMES.slice(0, 13).forEach((botName, idx) => {
         bots.push(spawnBot(`bot_${idx}`, botName));
       });
       gameStateRef.current.bots = bots;
@@ -1078,33 +1099,126 @@ export function SlitherArena() {
         if (!r.isDead) allActiveSnakes.push(r);
       });
 
-      // Update Bot AI
+      // Update Smart Bot AI (Dynamic Interception, Obstacle Avoidance, Tactical Boosting)
       bots.forEach((bot) => {
         if (bot.isDead) return;
 
-        // Simple Bot AI: find closest food or avoid boundary
-        if (bot.x < 150) bot.targetAngle = 0;
-        else if (bot.x > WORLD_SIZE - 150) bot.targetAngle = Math.PI;
-        else if (bot.y < 150) bot.targetAngle = Math.PI / 2;
-        else if (bot.y > WORLD_SIZE - 150) bot.targetAngle = -Math.PI / 2;
-        else if (Math.random() < 0.03) {
-          // Wander or steer toward nearby food
-          let closestFood: FoodPellet | null = null;
-          let minDistSq = 90000; // 300^2
-          for (let i = 0; i < Math.min(foods.length, 40); i++) {
+        // Default no-boost unless executing aggressive maneuver
+        bot.isBoosting = false;
+
+        // 1. Boundary Avoidance (Highest priority)
+        const margin = 200;
+        if (bot.x < margin || bot.x > WORLD_SIZE - margin || bot.y < margin || bot.y > WORLD_SIZE - margin) {
+          bot.targetAngle = Math.atan2(WORLD_SIZE / 2 - bot.y, WORLD_SIZE / 2 - bot.x);
+          return;
+        }
+
+        // 2. Obstacle & Body Collision Avoidance (Raycast 70px in front of bot head)
+        const lookAheadDist = bot.isBoosting ? 85 : 65;
+        const rayX = bot.x + Math.cos(bot.angle) * lookAheadDist;
+        const rayY = bot.y + Math.sin(bot.angle) * lookAheadDist;
+        let imminentThreat = false;
+
+        for (const other of allActiveSnakes) {
+          if (other.id === bot.id || other.isDead) continue;
+          if (other.shieldTimer && other.shieldTimer > 0) continue;
+
+          // Check if ray hits other snake's body segments
+          for (let s = 1; s < other.segments.length; s += 2) {
+            const seg = other.segments[s];
+            const rDx = rayX - seg.x;
+            const rDy = rayY - seg.y;
+            if (rDx * rDx + rDy * rDy < 625) { // within 25px of ray
+              imminentThreat = true;
+              // Swerve sharply left or right away from obstacle
+              const normalAngle = Math.atan2(bot.y - seg.y, bot.x - seg.x);
+              bot.targetAngle = normalAngle + (Math.random() > 0.5 ? 1.4 : -1.4);
+              break;
+            }
+          }
+          if (imminentThreat) break;
+        }
+
+        if (imminentThreat) return;
+
+        // 3. Combat & Hunting AI (Target player or other nearby snakes within 420px)
+        let closestTarget: Snake | null = null;
+        let minTargetDistSq = 176400; // 420px^2
+
+        for (const other of allActiveSnakes) {
+          if (other.id === bot.id || other.isDead) continue;
+          if (other.shieldTimer && other.shieldTimer > 0) continue;
+
+          const dx = other.x - bot.x;
+          const dy = other.y - bot.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < minTargetDistSq) {
+            minTargetDistSq = dSq;
+            closestTarget = other;
+          }
+        }
+
+        // Tactical combat behavior based on personality and relative size
+        if (closestTarget) {
+          const tDist = Math.sqrt(minTargetDistSq);
+          const isTargetSmaller = bot.score >= closestTarget.score * 0.9;
+          const isAggressive = bot.botPersonality === "aggressive" || bot.score > 250;
+
+          if (isTargetSmaller && isAggressive && tDist < 360) {
+            // Predict target future position to cut them off (Chặn đầu đối thủ)
+            const leadTime = (tDist / (BOOST_SPEED * 60)) * 25;
+            const predictX = closestTarget.x + Math.cos(closestTarget.angle) * closestTarget.speed * leadTime;
+            const predictY = closestTarget.y + Math.sin(closestTarget.angle) * closestTarget.speed * leadTime;
+
+            const interceptAngle = Math.atan2(predictY - bot.y, predictX - bot.x);
+            bot.targetAngle = interceptAngle;
+
+            // Activate tactical boost sprint if aligned and long enough
+            let angleDiff = Math.abs(bot.angle - interceptAngle);
+            while (angleDiff > Math.PI) angleDiff = Math.abs(angleDiff - Math.PI * 2);
+            if (angleDiff < 0.65 && bot.segments.length > 14 && tDist < 260) {
+              bot.isBoosting = true;
+            }
+            return;
+          } else if (!isTargetSmaller && tDist < 220) {
+            // Evade bigger predator
+            const fleeAngle = Math.atan2(bot.y - closestTarget.y, bot.x - closestTarget.x);
+            bot.targetAngle = fleeAngle + (Math.random() - 0.5) * 0.5;
+            if (bot.segments.length > 18 && tDist < 160) {
+              bot.isBoosting = true; // panic escape sprint
+            }
+            return;
+          }
+        }
+
+        // 4. Food Seeking & Feast Scavenging
+        if (Math.random() < 0.1) {
+          let bestFood: FoodPellet | null = null;
+          let bestScore = -999999;
+
+          const sampleLimit = Math.min(foods.length, 60);
+          for (let i = 0; i < sampleLimit; i++) {
             const f = foods[i];
             const dx = f.x - bot.x;
             const dy = f.y - bot.y;
             const dSq = dx * dx + dy * dy;
-            if (dSq < minDistSq) {
-              minDistSq = dSq;
-              closestFood = f;
+            if (dSq < 160000) { // within 400px
+              // Large dead snake corpse food has massive attraction weight
+              const score = (f.value * 1500) - dSq;
+              if (score > bestScore) {
+                bestScore = score;
+                bestFood = f;
+              }
             }
           }
-          if (closestFood) {
-            bot.targetAngle = Math.atan2(closestFood.y - bot.y, closestFood.x - bot.x);
+
+          if (bestFood) {
+            bot.targetAngle = Math.atan2(bestFood.y - bot.y, bestFood.x - bot.x);
+            if (bestFood.value >= 4 && bot.segments.length > 16 && bestScore > 0) {
+              bot.isBoosting = true; // sprint to corpse feast!
+            }
           } else {
-            bot.targetAngle += (Math.random() - 0.5) * 1.2;
+            bot.targetAngle += (Math.random() - 0.5) * 0.8;
           }
         }
       });
@@ -1416,9 +1530,10 @@ export function SlitherArena() {
         }
       }
 
-      // Adaptive Bot Balancing: Target 8 total snakes in default-arena
+      // Adaptive Bot Balancing: Target 14 total snakes in default-arena
       const remoteCount = gameStateRef.current.remoteSnakes.size;
-      const desiredBots = Math.max(2, 8 - (1 + remoteCount));
+      const targetTotalSnakes = 14;
+      const desiredBots = Math.max(4, targetTotalSnakes - (1 + remoteCount));
       if (bots.length > desiredBots) {
         bots.splice(desiredBots);
       } else {

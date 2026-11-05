@@ -24,6 +24,7 @@ import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { AmbientAtmosphere } from '@/components/effects/AmbientAtmosphere';
 import { DaylightQuoteCard } from '@/features/daylight/components/DaylightQuoteCard';
+import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -222,8 +223,10 @@ export function Layout({ children }: LayoutProps) {
             <DaylightQuoteCard lang={lang} variant="inline" />
           </Box>
 
-          {/* Right Section: Mobile-only Language Switcher + Theme Toggle (On Desktop moved to Sidebar bottom) */}
-          <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: { xs: 0.8, sm: 1.2 }, flexShrink: 0 }}>
+          {/* Right Section: Mobile Toggles + Global User Account Menu */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.8, sm: 1.2 }, flexShrink: 0 }}>
+            {/* Mobile-only Language Switcher + Theme Toggle (On Desktop moved to Sidebar bottom) */}
+            <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: { xs: 0.8, sm: 1.2 }, flexShrink: 0 }}>
             {/* Unified Global Language Switcher Pill */}
             <Tooltip
               title={lang === 'vi' ? 'Chuyển sang Tiếng Anh (English)' : 'Chuyển sang Tiếng Việt (Vietnamese)'}
@@ -378,8 +381,12 @@ export function Layout({ children }: LayoutProps) {
               </Box>
             </Tooltip>
           </Box>
+
+          {/* User Account Menu (Sign In / Register / Profile) */}
+          <UserAccountMenu />
         </Box>
       </Box>
+    </Box>
 
       {/* 2. Desktop Floating Sidebar (Visible on md and up) */}
       <Box

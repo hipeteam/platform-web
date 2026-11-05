@@ -194,6 +194,7 @@ interface Snake {
   score: number;
   kills: number;
   isDead: boolean;
+  shieldTimer?: number;
   targetX?: number;
   targetY?: number;
   targetSegments?: Point[];
@@ -585,10 +586,26 @@ export function SlitherArena() {
     gameStateRef.current.foods.push(...newFoods);
   }, []);
 
-  // Spawn a Bot
+  // Spawn a Bot (with anti-spawn kill distance check and spawn shield)
   const spawnBot = useCallback((id: string, name: string): Snake => {
-    const x = Math.random() * (WORLD_SIZE - 400) + 200;
-    const y = Math.random() * (WORLD_SIZE - 400) + 200;
+    let x = Math.random() * (WORLD_SIZE - 400) + 200;
+    let y = Math.random() * (WORLD_SIZE - 400) + 200;
+
+    // Avoid spawning directly on top of or in front of the local player
+    const curPlayer = gameStateRef.current.player;
+    if (curPlayer && !curPlayer.isDead) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const dx = x - curPlayer.x;
+        const dy = y - curPlayer.y;
+        if (dx * dx + dy * dy < 202500) { // < 450px safe distance
+          x = Math.random() * (WORLD_SIZE - 400) + 200;
+          y = Math.random() * (WORLD_SIZE - 400) + 200;
+        } else {
+          break;
+        }
+      }
+    }
+
     const angle = Math.random() * Math.PI * 2;
     const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
     const initialLen = Math.floor(Math.random() * 25) + 15;
@@ -614,6 +631,7 @@ export function SlitherArena() {
       score: initialLen * 10,
       kills: 0,
       isDead: false,
+      shieldTimer: 2.5, // 2.5s invulnerability upon spawn
     };
   }, []);
 
@@ -650,6 +668,7 @@ export function SlitherArena() {
       score: INITIAL_LENGTH * 10,
       kills: 0,
       isDead: false,
+      shieldTimer: 2.5, // 2.5s spawn shield protection
     };
 
     gameStateRef.current.player = player;
@@ -1090,8 +1109,11 @@ export function SlitherArena() {
         }
       });
 
-      // Update each snake's motion
+      // Update each snake's motion & shield
       allActiveSnakes.forEach((snake) => {
+        if (snake.shieldTimer && snake.shieldTimer > 0) {
+          snake.shieldTimer = Math.max(0, snake.shieldTimer - dt);
+        }
         // Silky-Smooth Dead-Reckoning & Prediction for Remote Multiplayer Snakes
         if (snake.isRemote) {
           const currentSpeed = snake.isBoosting ? BOOST_SPEED : (snake.speed || BASE_SPEED);
@@ -1264,97 +1286,129 @@ export function SlitherArena() {
         }
       }
 
-      // 3. COLLISION DETECTION (Head hits other snake's body)
+      // 3. COLLISION DETECTION (Fair Hitbox, Head-to-Head & Spawn Shield)
+      const onSnakeDie = (victim: Snake, killer: Snake) => {
+        victim.isDead = true;
+        killer.kills += 1;
+        killer.score += 250;
+        spawnFoodFromCorpse(victim.segments, victim.skinId);
+
+        if (killer === player) {
+          sfx.playKill();
+          triggerKillNotification(`Bạn đã hạ gục ${victim.name}! +250đ`);
+        }
+
+        if (victim === player) {
+          sfx.playDeath();
+          setIsDead(true);
+          setIsPlaying(false);
+          setFinalScore(player.score);
+          setFinalKills(player.kills);
+
+          const currentCareer = gameStateRef.current.careerStats;
+          const board = gameStateRef.current.leaderboard;
+          const wasTop1 = board.length > 0 && board[0].isMe;
+          const result = saveMatchResult(currentCareer, {
+            score: player.score,
+            kills: player.kills,
+            length: player.segments.length,
+            skinId: player.skinId,
+            wasTop1,
+          });
+          setCareerStats(result.updatedStats);
+          setIsRecordMatch(result.isNewRecord);
+          if (result.newAchievements.length > 0) {
+            setNewBadgeUnlocked(result.newAchievements[0].title);
+          }
+
+          const matchSecs = Math.max(1, Math.round((Date.now() - matchStartTimeRef.current) / 1000));
+          submitMatchToBackend({
+            player_name: player.name,
+            score: player.score,
+            kills: player.kills,
+            max_length: player.segments.length,
+            skin_id: player.skinId,
+            match_duration_seconds: matchSecs,
+            was_top1: wasTop1,
+          });
+
+          const deathMsg = {
+            type: "SNAKE_DIED",
+            data: {
+              id: player.id,
+              killerId: killer.id,
+              killerName: killer.name,
+              victimName: player.name,
+              skinId: player.skinId,
+              segments: player.segments.slice(0, 50).map((pt) => ({
+                x: Math.round(pt.x * 10) / 10,
+                y: Math.round(pt.y * 10) / 10,
+              })),
+            },
+          };
+          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+            try { wsRef.current.send(JSON.stringify(deathMsg)); } catch { /* ignore */ }
+          }
+          if (gameStateRef.current.broadcastChannel) {
+            try { gameStateRef.current.broadcastChannel.postMessage(deathMsg); } catch { /* ignore */ }
+          }
+          triggerKillNotification(`${killer.name} đã tiêu diệt bạn!`);
+        }
+      };
+
       for (const snake of allActiveSnakes) {
         if (snake.isDead) continue;
-        // Remote snakes authoritatively detect their own collisions on their local machine
-        // to completely eliminate desync and ghost deaths
-        if (snake.isRemote) continue;
+        if (snake.isRemote) continue; // Remote snakes authoritatively detect their own collisions
 
-        // Check against every other snake's body segments
+        // If snake has active spawn shield, it is invulnerable
+        const isSnakeShielded = Boolean(snake.shieldTimer && snake.shieldTimer > 0);
+
         for (const other of allActiveSnakes) {
           if (snake.id === other.id) continue;
           if (other.isDead) continue;
 
+          const isOtherShielded = Boolean(other.shieldTimer && other.shieldTimer > 0);
+
           // Coarse Distance Culling: Skip if other snake is nowhere near
-          const maxReach = other.segments.length * 11 + 40;
-          if (Math.abs(snake.x - other.x) > maxReach && Math.abs(snake.y - other.y) > maxReach) {
+          const maxReach = other.segments.length * 11 + 50;
+          if (Math.abs(snake.x - other.x) > maxReach || Math.abs(snake.y - other.y) > maxReach) {
             continue;
           }
+
+          // A. Head-to-Head Collision Check (Fair Head Collision)
+          if (!isSnakeShielded && !isOtherShielded) {
+            const headDx = snake.x - other.x;
+            const headDy = snake.y - other.y;
+            if (headDx * headDx + headDy * headDy < 256) { // Heads within 16px
+              if (snake.score < other.score * 0.85) {
+                onSnakeDie(snake, other);
+                break;
+              } else if (other.score < snake.score * 0.85 && !other.isRemote) {
+                onSnakeDie(other, snake);
+                continue;
+              } else {
+                // Similar size head-on crash: smaller or both die fairly
+                onSnakeDie(snake, other);
+                if (!other.isRemote) onSnakeDie(other, snake);
+                break;
+              }
+            }
+          }
+
+          // B. Head-to-Body Collision (Forgiving tight hitbox: actual visual contact)
+          if (isSnakeShielded || isOtherShielded) continue;
 
           for (let sIdx = 3; sIdx < other.segments.length; sIdx++) {
             const seg = other.segments[sIdx];
             const dx = snake.x - seg.x;
             const dy = snake.y - seg.y;
-            if (Math.abs(dx) < 18 && Math.abs(dy) < 18 && (dx * dx + dy * dy < 324)) {
-              // Snake dies!
-              snake.isDead = true;
-              other.kills += 1;
-              other.score += 250;
-              spawnFoodFromCorpse(snake.segments, snake.skinId);
 
-              if (other === player) {
-                sfx.playKill();
-              }
+            // Visual segment radius is ~7-12px. Contact requires actual boundary overlap (dist < 12px)
+            const segRadius = Math.max(6, 12 - (sIdx / other.segments.length) * 4);
+            const contactLimit = segRadius + 1.5; // Strict, fair contact (no invisible wall death)
 
-              if (snake === player) {
-                sfx.playDeath();
-                setIsDead(true);
-                setIsPlaying(false);
-                setFinalScore(player.score);
-                setFinalKills(player.kills);
-
-                // Save Career Progression & Achievements
-                const currentCareer = gameStateRef.current.careerStats;
-                const board = gameStateRef.current.leaderboard;
-                const wasTop1 = board.length > 0 && board[0].isMe;
-                const result = saveMatchResult(currentCareer, {
-                  score: player.score,
-                  kills: player.kills,
-                  length: player.segments.length,
-                  skinId: player.skinId,
-                  wasTop1,
-                });
-                setCareerStats(result.updatedStats);
-                setIsRecordMatch(result.isNewRecord);
-                if (result.newAchievements.length > 0) {
-                  setNewBadgeUnlocked(result.newAchievements[0].title);
-                }
-
-                // Backend Leaderboard & Career Sync
-                const matchSecs = Math.max(1, Math.round((Date.now() - matchStartTimeRef.current) / 1000));
-                submitMatchToBackend({
-                  player_name: player.name,
-                  score: player.score,
-                  kills: player.kills,
-                  max_length: player.segments.length,
-                  skin_id: player.skinId,
-                  match_duration_seconds: matchSecs,
-                  was_top1: wasTop1,
-                });
-
-                // Notify peers across WebSocket and BroadcastChannel with killer & victim info
-                const deathMsg = {
-                  type: "SNAKE_DIED",
-                  data: {
-                    id: player.id,
-                    killerId: other.id,
-                    killerName: other.name,
-                    victimName: player.name,
-                    skinId: player.skinId,
-                    segments: player.segments.slice(0, 50).map((pt) => ({
-                      x: Math.round(pt.x * 10) / 10,
-                      y: Math.round(pt.y * 10) / 10,
-                    })),
-                  },
-                };
-                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-                  try { wsRef.current.send(JSON.stringify(deathMsg)); } catch { /* ignore */ }
-                }
-                if (gameStateRef.current.broadcastChannel) {
-                  try { gameStateRef.current.broadcastChannel.postMessage(deathMsg); } catch { /* ignore */ }
-                }
-              }
+            if (Math.abs(dx) <= contactLimit && Math.abs(dy) <= contactLimit && (dx * dx + dy * dy < contactLimit * contactLimit)) {
+              onSnakeDie(snake, other);
               break;
             }
           }
@@ -1384,7 +1438,7 @@ export function SlitherArena() {
 
       // 5. BROADCAST SYNC TO SERVER & PEERS (high-refresh ~28 FPS tick)
       broadcastTimer += dt;
-      if (broadcastTimer > 0.035 && player && !player.isDead) {
+      if (broadcastTimer > 0.05 && player && !player.isDead) {
         broadcastTimer = 0;
         const eatenList = Array.from(gameStateRef.current.pendingEatenFoods);
         gameStateRef.current.pendingEatenFoods.clear();
@@ -1514,13 +1568,9 @@ export function SlitherArena() {
         (foodBuckets[f.color] ||= []).push(f);
       }
 
-      // Single beginPath & fill per color bucket (90% reduction in GPU draw calls)
+      // Single beginPath & fill per color bucket (Clean zero-shadowBlur for locked 60/120 FPS)
       for (const [color, bucket] of Object.entries(foodBuckets)) {
         ctx.fillStyle = color;
-        if (!isSmooth) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 6;
-        }
         ctx.beginPath();
         for (let i = 0; i < bucket.length; i++) {
           const f = bucket[i];
@@ -1528,9 +1578,6 @@ export function SlitherArena() {
           ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
         }
         ctx.fill();
-      }
-      if (!isSmooth) {
-        ctx.shadowBlur = 0;
       }
 
       // Draw Snakes (with Viewport Culling)

@@ -96,10 +96,13 @@ export interface BeastArenaGameProps {
   resources: UserResources;
   onResourcesUpdated: () => void;
   onOpenGacha: () => void;
+  initialStageIdx?: number;
+  onBackToCampaign?: () => void;
+  onContinueToStage?: (stageIdx: number) => void;
 }
 
 // Smoothly balanced 8-stage PvE Campaign Map (Lv.1 -> Lv.50) spanning the 5 Groups
-const CAMPAIGN_STAGES = [
+export const CAMPAIGN_STAGES = [
   {
     id: 0,
     shortLabel: '🐾 Ải 1 (Lv.1)',
@@ -304,9 +307,12 @@ function computeStatusIcons(u: CombatBeastUnit): string[] {
 export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   team,
   onResourcesUpdated,
+  initialStageIdx = 0,
+  onBackToCampaign,
+  onContinueToStage,
 }) => {
   const [mode, setMode] = useState<'pve' | 'pvp'>('pve');
-  const [stageIdx, setStageIdx] = useState(0);
+  const [stageIdx, setStageIdx] = useState(initialStageIdx);
   const [unlockedStageIdx, setUnlockedStageIdx] = useState<number>(() =>
     beastInventoryService.getUnlockedStageIdx()
   );
@@ -368,6 +374,10 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const [combatLogs, setCombatLogs] = useState<string[]>([]);
   const [isTurnLocked, setIsTurnLocked] = useState(false);
   const [battleOutcome, setBattleOutcome] = useState<'ongoing' | 'victory' | 'defeat'>('ongoing');
+
+  useEffect(() => {
+    setStageIdx(initialStageIdx);
+  }, [initialStageIdx]);
 
   // Team Synergy Bonus Calculation (Group + Element)
   const teamSynergy = useMemo(() => {
@@ -1218,6 +1228,16 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Tabs>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          {mode === 'pve' && onBackToCampaign && (
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={onBackToCampaign}
+              sx={{ borderColor: 'rgba(255,255,255,.2)', color: '#d7e0d3', textTransform: 'none', fontWeight: 800 }}
+            >
+              ← Bản đồ hành trình
+            </Button>
+          )}
           {mode === 'pvp' && (
             <Chip
               label={pvpRankInfo.label}
@@ -1318,68 +1338,30 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Box>
       </Box>
 
-      {/* STAGE OR RANKED PVP RIVAL SELECTOR BAR */}
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 0.8,
-          mb: 1.5,
-          overflowX: 'auto',
-          pb: 0.5,
-        }}
-      >
-        <Typography variant="caption" fontWeight={900} sx={{ color: '#94a3b8', whiteSpace: 'nowrap', mr: 0.5 }}>
-          {mode === 'pvp' ? '🏆 THÁCH ĐẤU ĐỐI THỦ ELO:' : '🗺️ CHỌN ẢI:'}
-        </Typography>
-        {mode === 'pvp'
-          ? PVP_RIVALS.map((riv, idx) => (
-              <Chip
-                key={riv.id}
-                label={riv.shortLabel}
-                onClick={() => setPvpRivalIdx(idx)}
-                sx={{
-                  cursor: 'pointer',
-                  fontWeight: 900,
-                  fontSize: '0.72rem',
-                  height: 28,
-                  bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(15, 23, 42, 0.85)',
-                  color: pvpRivalIdx === idx ? '#000' : '#fde047',
-                  border: `1px solid ${pvpRivalIdx === idx ? '#fde047' : 'rgba(250, 204, 21, 0.25)'}`,
-                  transition: 'all 0.2s ease',
-                  '&:hover': { bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(250, 204, 21, 0.15)' },
-                }}
-              />
-            ))
-          : CAMPAIGN_STAGES.map((st, idx) => {
-              const isUnlocked = idx <= unlockedStageIdx;
-              return (
-                <Chip
-                  key={st.id}
-                  label={isUnlocked ? st.shortLabel : `🔒 ${st.shortLabel} (Khóa)`}
-                  onClick={() => {
-                    if (isUnlocked) {
-                      setStageIdx(idx);
-                    }
-                  }}
-                  sx={{
-                    cursor: isUnlocked ? 'pointer' : 'not-allowed',
-                    opacity: isUnlocked ? 1 : 0.48,
-                    fontWeight: 900,
-                    fontSize: '0.72rem',
-                    height: 28,
-                    bgcolor: stageIdx === idx ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)',
-                    color: stageIdx === idx ? '#000' : isUnlocked ? '#cbd5e1' : '#64748b',
-                    border: `1px solid ${stageIdx === idx ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
-                    transition: 'all 0.2s ease',
-                    '&:hover': {
-                      bgcolor: isUnlocked ? (stageIdx === idx ? '#38bdf8' : 'rgba(56, 189, 248, 0.18)') : 'rgba(15, 23, 42, 0.85)',
-                    },
-                  }}
-                />
-              );
-            })}
-      </Box>
+      {mode === 'pvp' && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 1.5, overflowX: 'auto', pb: 0.5 }}>
+          <Typography variant="caption" fontWeight={900} sx={{ color: '#94a3b8', whiteSpace: 'nowrap', mr: 0.5 }}>
+            🏆 THÁCH ĐẤU ĐỐI THỦ ELO:
+          </Typography>
+          {PVP_RIVALS.map((riv, idx) => (
+            <Chip
+              key={riv.id}
+              label={riv.shortLabel}
+              onClick={() => setPvpRivalIdx(idx)}
+              sx={{
+                cursor: 'pointer',
+                fontWeight: 900,
+                fontSize: '0.72rem',
+                height: 28,
+                bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(15, 23, 42, 0.85)',
+                color: pvpRivalIdx === idx ? '#000' : '#fde047',
+                border: `1px solid ${pvpRivalIdx === idx ? '#fde047' : 'rgba(250, 204, 21, 0.25)'}`,
+                '&:hover': { bgcolor: pvpRivalIdx === idx ? '#f59e0b' : 'rgba(250, 204, 21, 0.15)' },
+              }}
+            />
+          ))}
+        </Box>
+      )}
 
       {/* PRE-MATCH READY BANNER (Chuẩn bị vào trận & Sinh quái ngẫu nhiên) */}
       {matchPhase === 'ready' && battleOutcome === 'ongoing' && (
@@ -1487,7 +1469,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             {battleOutcome === 'victory' && stageIdx < CAMPAIGN_STAGES.length - 1 && (
               <Button
                 variant="contained"
-                onClick={() => setStageIdx((prev) => Math.min(CAMPAIGN_STAGES.length - 1, prev + 1))}
+                onClick={() => {
+                  const nextStageIdx = Math.min(CAMPAIGN_STAGES.length - 1, stageIdx + 1);
+                  setStageIdx(nextStageIdx);
+                  onContinueToStage?.(nextStageIdx);
+                }}
                 sx={{ bgcolor: '#22c55e', color: '#000', fontWeight: 900 }}
               >
                 TIẾN LÊN ẢI TIẾP THEO ➔

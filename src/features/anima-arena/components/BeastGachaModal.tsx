@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -20,7 +20,7 @@ import {
 } from '@mui/icons-material';
 import type { GachaPullResult } from '../types/beast.types';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
-import { GACHA_BANNER, SHARD_SHOP_CATALOG, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
+import { GACHA_BANNER, GACHA_RARITY_RATES, SHARD_SHOP_CATALOG, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface BeastGachaModalProps {
@@ -280,9 +280,30 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                 <Typography variant="h6" fontWeight={800} sx={{ color: '#f8fafc', mb: 1 }}>
                   BANNER ĐẶC BIỆT: HƯ KHÔNG SIÊU THẦN & HẮC HỎA LONG
                 </Typography>
-                <Typography variant="body2" sx={{ color: '#94a3b8', mb: 2, maxWidth: 520, mx: 'auto' }}>
-                  Tỉ lệ triệu hồi Thần Thoại UR (2%), Huyền Thoại SSR (8%), Sử Thi SR (30%). Bảo hiểm nổ SSR/UR chắc chắn mỗi 40 lượt quay!
-                </Typography>
+                <Box sx={{ maxWidth: 560, mx: 'auto', mb: 2 }}>
+                  <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 1 }}>
+                    Tỷ lệ cơ bản cho mỗi lượt quay. Bảo hiểm được tính riêng và thay thế tỷ lệ cơ bản ở lượt kích hoạt.
+                  </Typography>
+                  <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 3 }}>
+                    {GACHA_RARITY_RATES.map((tier) => (
+                      <Box
+                        component="div"
+                        key={tier.rarity}
+                        sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.55, borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+                      >
+                        <Typography component="dt" variant="body2" sx={{ color: '#cbd5e1' }}>
+                          {tier.label}
+                        </Typography>
+                        <Typography component="dd" variant="body2" sx={{ m: 0, color: '#f8fafc', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          {tier.ratePercent}%
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Box>
+                  <Typography variant="caption" sx={{ display: 'block', color: '#94a3b8', mt: 1.2 }}>
+                    Lượt thứ {GACHA_BANNER.PITY_TARGET} đảm bảo SSR hoặc UR. Khi bảo hiểm kích hoạt: UR {GACHA_BANNER.PITY_MYTHIC_CHANCE_PERCENT}% và SSR {100 - GACHA_BANNER.PITY_MYTHIC_CHANCE_PERCENT}%.
+                  </Typography>
+                </Box>
                 <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3, my: 1, flexWrap: 'wrap' }}>
                   <MythicBeastVisual speciesId="void_emperor" element="dark" rarity="UR" isShiny={true} size={105} />
                   <MythicBeastVisual speciesId="inferno_dragon" element="fire" rarity="SSR" size={105} />

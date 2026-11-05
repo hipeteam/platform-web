@@ -202,6 +202,26 @@ const OVIPAROUS_ARCHETYPES: Set<BeastArchetype> = new Set([
   'phoenix',
 ]);
 
+export interface BeastVisualProgression {
+  hasStageX: boolean;
+  hasStageY: boolean;
+  hasStageZ: boolean;
+  orbitingAccents: number;
+}
+
+export function resolveBeastVisualProgression(
+  stage: number,
+  level: number,
+  variant: BeastVariant
+): BeastVisualProgression {
+  return {
+    hasStageX: stage >= 2 || level >= 5,
+    hasStageY: stage >= 2 || level >= 8,
+    hasStageZ: stage >= 3 || level >= 15 || variant === 'celestial',
+    orbitingAccents: stage >= 3 ? 2 : 0,
+  };
+}
+
 export async function createBeast3DInstance(options: CreateBeast3DOptions): Promise<Beast3DInstance> {
   const species = BEAST_CATALOG[options.speciesId];
   const archetype: BeastArchetype = species ? species.archetype : 'dragon';
@@ -210,8 +230,8 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const element: BeastElement = options.element || (species ? species.element : 'fire');
   const level = options.level || 1;
   const stage = options.stage || (level >= 16 ? 3 : level >= 6 ? 2 : species ? species.stage : 1);
-  const rarity = options.rarity || (species ? species.rarity : 'Rare');
   const variant: BeastVariant = options.variant || (options.isShiny ? 'shiny' : 'normal');
+  const visualProgression = resolveBeastVisualProgression(stage, level, variant);
 
   // Biological Growth Curve (Egg/Hatchling 0.72x -> Juvenile 0.98x -> Adult 1.16x -> Titan 1.32x)
   const isHatchlingStage = stage === 1 && level <= 2;
@@ -261,12 +281,8 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const satellites = new THREE.Group();
   rootGroup.add(satellites);
 
-  const orbCount =
-    stage >= 3 || rarity === 'Mythic' || rarity === 'UR'
-      ? 4
-      : stage === 2 || rarity === 'Legendary' || rarity === 'SSR'
-      ? 2
-      : 0;
+  // Evolution stage, not rarity alone, controls extra 3D ornaments.
+  const orbCount = visualProgression.orbitingAccents;
 
   for (let i = 0; i < orbCount; i++) {
     const angle = (i / orbCount) * Math.PI * 2;
@@ -323,7 +339,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   }
 
   // PART X (Stage 2+ or Lv.5+): Crown Horns + Elemental Shoulder Pauldrons (Giáp Vai & Sừng Chiến Đấu)
-  if (stage >= 2 || level >= 5) {
+  if (visualProgression.hasStageX) {
     const crownGroup = new THREE.Group();
     crownGroup.position.set(0, targetHeight * 0.96, 0.08);
     const centerHornGeo = new THREE.ConeGeometry(0.1, 0.36, 5);
@@ -368,7 +384,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   }
 
   // PART Y (Lv.8+ or Epic/Legendary/Mythic): Dorsal Crystal Spines & Multi-Tail Plumes (Gai Lưng Tinh Thể & Đuôi Linh Hồn)
-  if (stage >= 2 || level >= 8 || rarity === 'Epic' || rarity === 'Legendary' || rarity === 'Mythic' || rarity === 'SSR' || rarity === 'UR') {
+  if (visualProgression.hasStageY) {
     const spineGeo = new THREE.OctahedronGeometry(0.11, 0);
     const spineMat = new THREE.MeshStandardMaterial({
       color: elemColors.light,
@@ -407,7 +423,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   }
 
   // PART Z (Stage 3 / Lv.15+ / Legendary / Mythic): 3D Astral Halo, Flapping Wings & Role Signature Weapon
-  if (stage >= 3 || level >= 15 || rarity === 'Mythic' || rarity === 'UR' || rarity === 'Legendary' || rarity === 'SSR' || variant === 'celestial') {
+  if (visualProgression.hasStageZ) {
     const haloGeo = new THREE.TorusGeometry(targetHeight * 0.36, 0.032, 8, 32);
     const haloMat = new THREE.MeshBasicMaterial({
       color: variant === 'corrupted' ? 0xc084fc : 0xfde047,
@@ -730,10 +746,14 @@ interface RegisteredViewport {
   onTick: (dt: number, elapsed: number) => void;
 }
 
-const activeViewports = new Map<string, RegisteredViewport>();
+type ActiveViewport = RegisteredViewport & { isVisible: boolean };
+
+const activeViewports = new Map<string, ActiveViewport>();
+const viewportIdByCanvas = new WeakMap<HTMLCanvasElement, string>();
 let sharedRenderer: THREE.WebGLRenderer | null = null;
 let sharedRafId: number | null = null;
 let lastFrameTime = performance.now();
+let viewportObserver: IntersectionObserver | null = null;
 
 function getSharedRenderer(): THREE.WebGLRenderer | null {
   if (sharedRenderer) return sharedRenderer;
@@ -755,7 +775,9 @@ function getSharedRenderer(): THREE.WebGLRenderer | null {
 }
 
 function tickSharedLoop(now: number) {
-  if (activeViewports.size === 0) {
+  sharedRafId = null;
+  const visibleViewports = Array.from(activeViewports.values()).filter((viewport) => viewport.isVisible);
+  if (visibleViewports.length === 0) {
     sharedRafId = null;
     return;
   }
@@ -766,7 +788,7 @@ function tickSharedLoop(now: number) {
 
   const renderer = getSharedRenderer();
   if (renderer) {
-    activeViewports.forEach((vp) => {
+    visibleViewports.forEach((vp) => {
       const w = vp.canvas.width;
       const h = vp.canvas.height;
       if (w <= 0 || h <= 0) return;
@@ -784,18 +806,58 @@ function tickSharedLoop(now: number) {
     });
   }
 
-  sharedRafId = requestAnimationFrame(tickSharedLoop);
+  if (visibleViewports.length > 0) {
+    sharedRafId = requestAnimationFrame(tickSharedLoop);
+  }
+}
+
+function getViewportObserver(): IntersectionObserver | null {
+  if (typeof IntersectionObserver === 'undefined') return null;
+  if (viewportObserver) return viewportObserver;
+
+  viewportObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const canvas = entry.target as HTMLCanvasElement;
+        const viewportId = viewportIdByCanvas.get(canvas);
+        const viewport = viewportId ? activeViewports.get(viewportId) : undefined;
+        if (viewport) viewport.isVisible = entry.isIntersecting && entry.intersectionRatio > 0;
+      });
+
+      const hasVisibleViewports = Array.from(activeViewports.values()).some((viewport) => viewport.isVisible);
+      if (hasVisibleViewports && sharedRafId === null) {
+        lastFrameTime = performance.now();
+        sharedRafId = requestAnimationFrame(tickSharedLoop);
+      } else if (!hasVisibleViewports && sharedRafId !== null) {
+        cancelAnimationFrame(sharedRafId);
+        sharedRafId = null;
+      }
+    },
+    { threshold: 0.01 }
+  );
+
+  return viewportObserver;
 }
 
 export function registerBeast3DViewport(vp: RegisteredViewport): () => void {
-  activeViewports.set(vp.id, vp);
-  if (sharedRafId === null && typeof requestAnimationFrame !== 'undefined') {
+  const observer = getViewportObserver();
+  const activeViewport: ActiveViewport = { ...vp, isVisible: observer === null };
+  activeViewports.set(vp.id, activeViewport);
+
+  if (observer) {
+    viewportIdByCanvas.set(vp.canvas, vp.id);
+    observer.observe(vp.canvas);
+  } else if (sharedRafId === null && typeof requestAnimationFrame !== 'undefined') {
     lastFrameTime = performance.now();
     sharedRafId = requestAnimationFrame(tickSharedLoop);
   }
+
   return () => {
+    observer?.unobserve(vp.canvas);
     activeViewports.delete(vp.id);
-    if (activeViewports.size === 0 && sharedRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+    viewportIdByCanvas.delete(vp.canvas);
+    const hasVisibleViewports = Array.from(activeViewports.values()).some((viewport) => viewport.isVisible);
+    if (!hasVisibleViewports && sharedRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(sharedRafId);
       sharedRafId = null;
     }

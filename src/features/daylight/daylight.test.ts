@@ -3,6 +3,10 @@ import { calculateSolarTimes } from './services/solarCalculator';
 import { DEFAULT_LOCATION, getStoredLocation } from './services/locationService';
 import { QUOTES_DATA, getDailyQuoteIndex } from './services/quoteData';
 import {
+  MASCOT_THEMES,
+  WorkStage,
+} from './services/mascotData';
+import {
   getTodayKey,
   getStoredWater,
   setStoredWater,
@@ -14,6 +18,38 @@ import {
 } from './services/waterTrackerService';
 
 describe('Daylight Features & Utility Services', () => {
+  it('keeps every mascot and stage animal-only, full-body, and bilingual', () => {
+    const headOnlyEmojis = ['🐭', '🐯', '🐱', '🐲', '🐴', '🐵', '🐔', '🐶', '🐷', '🐰', '🐼', '🐹', '🐻', '🐮', '🦁', '🦊', '🐨', '🐺', '🐗', '🐸'];
+    const allowedAnimals = new Set(['🐁', '🐀', '🐃', '🐂', '🐅', '🐈', '🐉', '🐍', '🐎', '🐐', '🐒', '🐓', '🐕', '🐖', '🐇', '🐿️', '🦔', '🦦', '🐧', '🦉']);
+    const zodiacIds = ['zodiac_rat', 'zodiac_ox', 'zodiac_tiger', 'zodiac_cat', 'zodiac_dragon', 'zodiac_snake', 'zodiac_horse', 'zodiac_goat', 'zodiac_monkey', 'zodiac_rooster', 'zodiac_dog', 'zodiac_pig'];
+    const cuteIds = ['corgi', 'cats_cute', 'panda', 'bunny', 'hamster', 'otter', 'penguin', 'zen_zoo'];
+
+    expect(MASCOT_THEMES.filter((theme) => theme.category === 'zodiac').map((theme) => theme.id)).toEqual(zodiacIds);
+    expect(MASCOT_THEMES.filter((theme) => theme.category === 'cute').map((theme) => theme.id)).toEqual(cuteIds);
+
+    for (const theme of MASCOT_THEMES) {
+      expect(allowedAnimals.has(theme.icon), `${theme.id} icon`).toBe(true);
+      expect(theme.themeNameVi.trim(), `${theme.id} Vietnamese name`).not.toBe('');
+      expect(theme.themeNameEn.trim(), `${theme.id} English name`).not.toBe('');
+      for (const emoji of [theme.icon, ...(theme.runFrames ?? [])]) {
+        expect(headOnlyEmojis, `${theme.id} head-only icon ${emoji}`).not.toContain(emoji);
+        expect(allowedAnimals.has(emoji), `${theme.id} non-approved animal ${emoji}`).toBe(true);
+      }
+      for (const [stage, mascot] of Object.entries(theme.stages)) {
+        expect(allowedAnimals.has(mascot.emoji), `${theme.id}.${stage} icon`).toBe(true);
+        expect(headOnlyEmojis, `${theme.id}.${stage} head-only icon`).not.toContain(mascot.emoji);
+        expect(mascot.nameVi.trim(), `${theme.id}.${stage} Vietnamese name`).not.toBe('');
+        expect(mascot.nameEn.trim(), `${theme.id}.${stage} English name`).not.toBe('');
+        expect(mascot.soundTextVi.trim(), `${theme.id}.${stage} Vietnamese sound`).not.toBe('');
+        expect(mascot.soundTextEn.trim(), `${theme.id}.${stage} English sound`).not.toBe('');
+        for (const emoji of mascot.runFrames ?? []) {
+          expect(headOnlyEmojis, `${theme.id}.${stage} head-only frame ${emoji}`).not.toContain(emoji);
+          expect(allowedAnimals.has(emoji), `${theme.id}.${stage} non-approved animal ${emoji}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('DEFAULT_LOCATION should be Phường Tân Sơn Hòa, Tân Bình with correct coordinates', () => {
     expect(DEFAULT_LOCATION.city).toContain('Tân Sơn Hòa');
     expect(DEFAULT_LOCATION.district).toBe('Tân Bình');
@@ -113,5 +149,126 @@ describe('Daily Hydration Tracker (Nhật Ký Uống Nước)', () => {
     // Other user defaults to standard 250ml cup and 2000ml target
     expect(getStoredCupSize('usr_bob')).toBe(250);
     expect(getStoredTarget('usr_bob')).toBe(2000);
+  });
+});
+
+describe('Daylight Mascot Companions (12 Con Giáp & Thú Cute)', () => {
+  const allStages: WorkStage[] = ['before', 'morning', 'lunch', 'afternoon', 'pre_finish', 'after'];
+
+  it('includes exactly all 12 Vietnamese Zodiac animals and rich cute pets', () => {
+    const zodiacThemes = MASCOT_THEMES.filter((t) => t.category === 'zodiac');
+    const cuteThemes = MASCOT_THEMES.filter((t) => t.category === 'cute');
+
+    expect(zodiacThemes.length).toBe(12);
+    expect(cuteThemes.length).toBeGreaterThanOrEqual(8);
+
+    const zodiacIds = zodiacThemes.map((t) => t.id);
+    expect(zodiacIds).toEqual([
+      'zodiac_rat',     // Tý
+      'zodiac_ox',      // Sửu
+      'zodiac_tiger',   // Dần
+      'zodiac_cat',     // Mão
+      'zodiac_dragon',  // Thìn
+      'zodiac_snake',   // Tỵ
+      'zodiac_horse',   // Ngọ
+      'zodiac_goat',    // Mùi
+      'zodiac_monkey',  // Thân
+      'zodiac_rooster', // Dậu
+      'zodiac_dog',     // Tuất
+      'zodiac_pig',     // Hợi
+    ]);
+  });
+
+  it('ensures all mascot stages use genuine animal emojis and NO non-animal items', () => {
+    // Non-animal emojis that were previously removed or forbidden
+    const forbiddenNonAnimals = ['💻', '🛋️', '☕', '⚡', '🍱', '🚀', '🛵', '🍻', '🍖', '🏃', '🎒', '🎈', '🐾', '🥱'];
+
+    MASCOT_THEMES.forEach((theme) => {
+      expect(theme.id).toBeTruthy();
+      expect(theme.themeNameVi).toBeTruthy();
+      expect(theme.themeNameEn).toBeTruthy();
+      expect(theme.icon).toBeTruthy();
+
+      allStages.forEach((stage) => {
+        const mascot = theme.stages[stage];
+        expect(mascot).toBeDefined();
+        expect(mascot.emoji).toBeTruthy();
+        expect(mascot.nameVi).toBeTruthy();
+        expect(mascot.nameEn).toBeTruthy();
+        expect(mascot.soundTextVi).toBeTruthy();
+        expect(mascot.soundTextEn).toBeTruthy();
+
+        // Must not contain any forbidden non-animal props
+        forbiddenNonAnimals.forEach((forbidden) => {
+          expect(mascot.emoji).not.toBe(forbidden);
+        });
+
+        // Stage runFrames must only contain animals
+        if (mascot.runFrames) {
+          expect(mascot.runFrames.length).toBeGreaterThanOrEqual(2);
+          mascot.runFrames.forEach((frame) => {
+            forbiddenNonAnimals.forEach((forbidden) => {
+              expect(frame).not.toBe(forbidden);
+            });
+          });
+        }
+      });
+
+      // Theme-level runFrames must exist and have at least 2 frames
+      expect(theme.runFrames).toBeDefined();
+      expect(theme.runFrames!.length).toBeGreaterThanOrEqual(2);
+      theme.runFrames!.forEach((frame) => {
+        forbiddenNonAnimals.forEach((forbidden) => {
+          expect(frame).not.toBe(forbidden);
+        });
+      });
+    });
+  });
+
+  it('ensures ZERO head-only emojis are used across all themes and stages (100% full-body animals)', () => {
+    const headOnlyEmojis = [
+      '🐭', '🐯', '🐱', '🐲', '🐴', '🐵', '🐔', '🐶', '🐷', '🐰',
+      '🐼', '🐹', '🐻', '🐮', '🦁', '🦊', '🐨', '🐺', '🐗', '🐸',
+      '😸', '😼', '😻', '😽',
+    ];
+
+    MASCOT_THEMES.forEach((theme) => {
+      headOnlyEmojis.forEach((head) => {
+        expect(theme.icon).not.toBe(head);
+      });
+
+      allStages.forEach((stage) => {
+        const mascot = theme.stages[stage];
+        headOnlyEmojis.forEach((head) => {
+          expect(mascot.emoji).not.toBe(head);
+        });
+
+        if (mascot.runFrames) {
+          mascot.runFrames.forEach((frame) => {
+            headOnlyEmojis.forEach((head) => {
+              expect(frame).not.toBe(head);
+            });
+          });
+        }
+      });
+
+      if (theme.runFrames) {
+        theme.runFrames.forEach((frame) => {
+          headOnlyEmojis.forEach((head) => {
+            expect(frame).not.toBe(head);
+          });
+        });
+      }
+    });
+  });
+
+  it('provides Vietnamese and English localization on all themes and sounds', () => {
+    MASCOT_THEMES.forEach((theme) => {
+      allStages.forEach((stage) => {
+        const mascot = theme.stages[stage];
+        expect(mascot.soundTextVi.length).toBeGreaterThan(5);
+        expect(mascot.soundTextEn.length).toBeGreaterThan(5);
+      });
+    });
   });
 });

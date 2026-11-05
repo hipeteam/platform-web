@@ -1,5 +1,5 @@
 import type { PlayerBeast, GachaPullResult, BeastRarity, BeastVariant, SpiritRuneType } from '../types/beast.types';
-import { BEAST_CATALOG, GACHA_BANNER, SHARD_SHOP_CATALOG } from './beastCatalog';
+import { BEAST_CATALOG, GACHA_BANNER, getGachaRarityForRoll, SHARD_SHOP_CATALOG } from './beastCatalog';
 
 export const SPIRIT_RUNE_CONFIG: Record<
   SpiritRuneType,
@@ -300,7 +300,8 @@ export const beastInventoryService = {
   getUnlockedStageIdx(): number {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_STAGE_PROGRESS);
-      return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+      const parsed = raw ? Number.parseInt(raw, 10) : 0;
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(7, parsed)) : 0;
     } catch {
       return 0;
     }
@@ -308,7 +309,8 @@ export const beastInventoryService = {
 
   unlockStageIdx(stageIdx: number): number {
     const currentMax = this.getUnlockedStageIdx();
-    const nextMax = Math.max(currentMax, stageIdx);
+    const safeStageIdx = Number.isFinite(stageIdx) ? Math.min(7, Math.max(0, stageIdx)) : currentMax;
+    const nextMax = Math.max(currentMax, safeStageIdx);
     try {
       localStorage.setItem(STORAGE_KEY_STAGE_PROGRESS, String(nextMax));
     } catch {
@@ -530,23 +532,11 @@ export const beastInventoryService = {
 
       // Check Hard Pity (Every 40 pulls = Mythic or Legendary guaranteed)
       if (pity >= GACHA_BANNER.PITY_TARGET) {
-        targetRarity = Math.random() < 0.25 ? 'Mythic' : 'Legendary';
+        targetRarity = Math.random() * 100 < GACHA_BANNER.PITY_MYTHIC_CHANCE_PERCENT ? 'Mythic' : 'Legendary';
         pity = 0;
       } else {
-        const roll = Math.random();
-        if (roll < 0.03) {
-          targetRarity = 'Mythic';
-          pity = 0;
-        } else if (roll < 0.12) {
-          targetRarity = 'Legendary';
-          pity = 0;
-        } else if (roll < 0.40) {
-          targetRarity = 'Epic';
-        } else if (roll < 0.75) {
-          targetRarity = 'Rare';
-        } else {
-          targetRarity = 'Common';
-        }
+        targetRarity = getGachaRarityForRoll(Math.random() * 100);
+        if (targetRarity === 'Mythic' || targetRarity === 'Legendary') pity = 0;
       }
 
       let pool = speciesList.filter(

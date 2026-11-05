@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Typography,
@@ -14,19 +14,62 @@ import {
   Diamond as DiamondIcon,
   Paid as GoldIcon,
 } from '@mui/icons-material';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { SlitherArena } from '@/features/anima-arena/components/SlitherArena';
-import { BeastArenaGame } from '@/features/anima-arena/components/BeastArenaGame';
+import { BeastArenaGame, CAMPAIGN_STAGES } from '@/features/anima-arena/components/BeastArenaGame';
 import { BeastSanctuary } from '@/features/anima-arena/components/BeastSanctuary';
+import CampaignIslandMap from '@/features/anima-arena/components/CampaignIslandMap';
 import { BeastGachaModal } from '@/features/anima-arena/components/BeastGachaModal';
 import { beastInventoryService } from '@/features/anima-arena/services/beastInventoryService';
 import type { PlayerBeast } from '@/features/anima-arena/types/beast.types';
 
 export function AnimaArenaPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   // Top-level Arena Game Selector: 'slither' vs 'beast'
   const [selectedGame, setSelectedGame] = useState<'slither' | 'beast'>('beast');
 
-  // Beast Arena Subtabs: 'combat' vs 'sanctuary'
-  const [beastSubTab, setBeastSubTab] = useState<'combat' | 'sanctuary'>('combat');
+  // Keep campaign, combat, and sanctuary as addressable game destinations.
+  const beastSubTab = location.pathname.endsWith('/sanctuary')
+    ? 'sanctuary'
+    : location.pathname.endsWith('/combat') || location.pathname === '/arena'
+      ? 'combat'
+      : 'campaign';
+  const unlockedStageIdx = beastInventoryService.getUnlockedStageIdx();
+  const stageParam = searchParams.get('stage');
+  const requestedStageIdx = stageParam === null ? Number.NaN : Number(stageParam);
+  const initialStageIdx = Number.isInteger(requestedStageIdx) && requestedStageIdx >= 0 && requestedStageIdx <= unlockedStageIdx
+    ? Math.min(requestedStageIdx, CAMPAIGN_STAGES.length - 1)
+    : unlockedStageIdx;
+  const [selectedCampaignStageIdx, setSelectedCampaignStageIdx] = useState(initialStageIdx);
+  const [unlockedThroughIdx, setUnlockedThroughIdx] = useState(unlockedStageIdx);
+
+  useEffect(() => {
+    const unlocked = beastInventoryService.getUnlockedStageIdx();
+    setUnlockedThroughIdx(unlocked);
+    const routeStageParam = new URLSearchParams(location.search).get('stage');
+    const routeStage = routeStageParam === null ? Number.NaN : Number(routeStageParam);
+    if (Number.isInteger(routeStage) && routeStage >= 0 && routeStage <= unlocked) {
+      setSelectedCampaignStageIdx(Math.min(routeStage, CAMPAIGN_STAGES.length - 1));
+    } else {
+      setSelectedCampaignStageIdx((current) => Math.min(current, unlocked));
+    }
+  }, [location.pathname, location.search]);
+
+  const openCombat = (stageIdx: number) => {
+    const unlocked = beastInventoryService.getUnlockedStageIdx();
+    setUnlockedThroughIdx(unlocked);
+    const safeStageIdx = Math.max(0, Math.min(stageIdx, unlocked, CAMPAIGN_STAGES.length - 1));
+    setSelectedCampaignStageIdx(safeStageIdx);
+    navigate(`/anima-arena/combat?stage=${safeStageIdx}`);
+  };
+
+  const goToGameSection = (section: 'campaign' | 'combat' | 'sanctuary') => {
+    if (section === 'campaign') navigate('/anima-arena');
+    if (section === 'combat') openCombat(selectedCampaignStageIdx);
+    if (section === 'sanctuary') navigate('/anima-arena/sanctuary');
+  };
 
   // Inventory, Team & Resources
   const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
@@ -198,18 +241,41 @@ export function AnimaArenaPage() {
       {selectedGame === 'beast' && (
         <Box>
           {/* Sub Navigation: Battle vs Sanctuary vs Gacha */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              justifyContent: 'space-between',
+              alignItems: { xs: 'flex-start', sm: 'center' },
+              gap: 1,
+              mb: 2,
+              borderBottom: '1px solid rgba(255,255,255,0.08)',
+            }}
+          >
             <Tabs
               value={beastSubTab}
-              onChange={(_, val) => setBeastSubTab(val)}
+              onChange={(_, val: 'campaign' | 'combat' | 'sanctuary') => goToGameSection(val)}
+              variant="scrollable"
+              scrollButtons={false}
               sx={{
-                '& .MuiTab-root': { color: '#94a3b8', fontWeight: 800, minHeight: 44 },
+                minWidth: 0,
+                '& .MuiTab-root': {
+                  color: '#94a3b8',
+                  fontWeight: 800,
+                  minHeight: 44,
+                  minWidth: { xs: 0, sm: 90 },
+                  px: { xs: 0.25, sm: 2 },
+                  fontSize: { xs: '0.7rem', sm: '0.875rem' },
+                  whiteSpace: 'nowrap',
+                  '& .MuiTab-icon': { fontSize: { xs: 16, sm: 18 }, mr: { xs: 0.45, sm: 0.75 } },
+                },
                 '& .Mui-selected': { color: '#38bdf8' },
                 '& .MuiTabs-indicator': { bgcolor: '#38bdf8' },
               }}
             >
-              <Tab icon={<GameIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chiến Đấu 3v3 (PvE / PvP)" value="combat" />
-              <Tab icon={<SanctuaryIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chuồng Sinh Thái & Nuôi Thú" value="sanctuary" />
+              <Tab icon={<GameIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Hành Trình" value="campaign" />
+              <Tab icon={<GameIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chiến Đấu" value="combat" />
+              <Tab icon={<SanctuaryIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Chuồng Thú" value="sanctuary" />
             </Tabs>
 
             <Button
@@ -224,11 +290,43 @@ export function AnimaArenaPage() {
                 boxShadow: '0 0 16px rgba(234, 179, 8, 0.4)',
               }}
             >
-              GACHA & ĐỔI MẢNH
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Triệu hồi</Box>
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GACHA & ĐỔI MẢNH</Box>
             </Button>
           </Box>
 
-          {/* Subtab 1: Combat Mode */}
+          {beastSubTab === 'campaign' && (
+            <Box>
+              <CampaignIslandMap
+                nodes={CAMPAIGN_STAGES}
+                selectedNodeId={selectedCampaignStageIdx}
+                unlockedThroughId={unlockedThroughIdx}
+                onSelectNode={setSelectedCampaignStageIdx}
+              />
+              <Box sx={{ display: 'flex', justifyContent: { xs: 'stretch', sm: 'flex-end' }, mt: 2 }}>
+                <Button
+                  variant="contained"
+                  fullWidth
+                  onClick={() => openCombat(selectedCampaignStageIdx)}
+                  disabled={selectedCampaignStageIdx > unlockedThroughIdx}
+                  sx={{
+                    maxWidth: { sm: 320 },
+                    minHeight: 48,
+                    px: 3,
+                    bgcolor: '#6f8b59',
+                    color: '#f6f3e7',
+                    fontWeight: 900,
+                    textTransform: 'none',
+                    '&:hover': { bgcolor: '#7f9b68' },
+                  }}
+                >
+                  {selectedCampaignStageIdx > unlockedThroughIdx ? 'Chặng này đang khóa' : `Vào chặng ${selectedCampaignStageIdx + 1}`}
+                </Button>
+              </Box>
+            </Box>
+          )}
+
+          {/* Campaign and combat are separate browser-history destinations. */}
           {beastSubTab === 'combat' && (
             <BeastArenaGame
               playerBeast={activeBeast}
@@ -237,6 +335,9 @@ export function AnimaArenaPage() {
               resources={resources}
               onResourcesUpdated={refreshData}
               onOpenGacha={() => setIsGachaOpen(true)}
+              initialStageIdx={selectedCampaignStageIdx}
+              onBackToCampaign={() => navigate('/anima-arena')}
+              onContinueToStage={openCombat}
             />
           )}
 

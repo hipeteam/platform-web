@@ -1,4 +1,4 @@
-import type { BeastSpeciesDef, CreatureGroup, BeastRole, BeastElement, BeastRarity } from '../types/beast.types';
+import type { BeastSpeciesDef, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
 
 // Front view: PokeAPI Showdown animated gif (legacy fallback)
 export const getBeastFrontSpriteUrl = (pokedexId: number, isShiny = false): string => {
@@ -700,21 +700,28 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
 };
 
 // Gacha Banner Configuration
+export const GACHA_RARITY_RATES: { rarity: BeastRarity; label: string; ratePercent: number }[] = [
+  { rarity: 'Mythic', label: 'Thần Thoại (UR)', ratePercent: 3 },
+  { rarity: 'Legendary', label: 'Huyền Thoại (SSR)', ratePercent: 9 },
+  { rarity: 'Epic', label: 'Sử Thi (SR)', ratePercent: 28 },
+  { rarity: 'Rare', label: 'Hiếm (R)', ratePercent: 35 },
+  { rarity: 'Common', label: 'Thường (C)', ratePercent: 25 },
+];
+
+export function getGachaRarityForRoll(rollPercent: number): BeastRarity {
+  let upperBound = 0;
+  for (const tier of GACHA_RARITY_RATES) {
+    upperBound += tier.ratePercent;
+    if (rollPercent < upperBound) return tier.rarity;
+  }
+  return GACHA_RARITY_RATES[GACHA_RARITY_RATES.length - 1].rarity;
+}
+
 export const GACHA_BANNER = {
   COST_1X: 100,
   COST_10X: 900,
   PITY_TARGET: 40,
-  RATES: {
-    Mythic: 0.02,
-    UR: 0.02,
-    Legendary: 0.08,
-    SSR: 0.08,
-    Epic: 0.30,
-    SR: 0.30,
-    Rare: 0.35,
-    R: 0.35,
-    Common: 0.25,
-  },
+  PITY_MYTHIC_CHANCE_PERCENT: 25,
 };
 
 // Shard Exchange Shop Items

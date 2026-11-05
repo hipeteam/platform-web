@@ -1,13 +1,45 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Box, Typography, Chip, useTheme, Tooltip, LinearProgress, IconButton, Button, Grid } from '@mui/material';
+import {
+  Box,
+  Typography,
+  Chip,
+  useTheme,
+  Tooltip,
+  LinearProgress,
+  IconButton,
+  Button,
+  Grid,
+  Popover,
+  Tabs,
+  Tab,
+} from '@mui/material';
 import {
   CalendarToday as CalendarIcon,
   Pets as MascotIcon,
   Check as CheckIcon,
+  CheckCircle as CheckCircleIcon,
   Umbrella as RainIcon,
   DirectionsBike as CommuteIcon,
+  Casino as ShuffleIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
+import {
+  MASCOT_THEMES,
+  MascotTheme,
+  WorkStage,
+  StageMascot,
+  MascotCategory,
+} from '../services/mascotData';
+import { ArticulatedRunner } from './ArticulatedRunner';
+
+export {
+  MASCOT_THEMES,
+  type MascotTheme,
+  type WorkStage,
+  type StageMascot,
+  type MascotCategory,
+};
 
 interface DaylightHeroProps {
   lang: Language;
@@ -15,222 +47,6 @@ interface DaylightHeroProps {
   isSkyDark?: boolean;
   weather?: CurrentWeather;
 }
-
-export type WorkStage = 'before' | 'morning' | 'lunch' | 'afternoon' | 'pre_finish' | 'after';
-
-export interface StageMascot {
-  emoji: string;
-  nameVi: string;
-  nameEn: string;
-  soundTextVi: string;
-  soundTextEn: string;
-}
-
-export interface MascotTheme {
-  id: string;
-  themeNameVi: string;
-  themeNameEn: string;
-  stages: Record<WorkStage, StageMascot>;
-}
-
-export const MASCOT_THEMES: MascotTheme[] = [
-  {
-    id: 'cats',
-    themeNameVi: 'Boss Mèo Công Sở',
-    themeNameEn: 'Office Cat',
-    stages: {
-      before: {
-        emoji: '🥱',
-        nameVi: 'Mèo ngái ngủ',
-        nameEn: 'Sleepy Cat',
-        soundTextVi: 'Ngáp một cái, uống ngụm nước ấm!',
-        soundTextEn: 'Big yawn, warm water first!',
-      },
-      morning: {
-        emoji: '💻',
-        nameVi: 'Mèo gõ phím',
-        nameEn: 'Coding Cat',
-        soundTextVi: 'Gõ tanh tách, không sót con bug!',
-        soundTextEn: 'Typing fast, squashing bugs!',
-      },
-      lunch: {
-        emoji: '🐟',
-        nameVi: 'Mèo no bụng',
-        nameEn: 'Lunch Cat',
-        soundTextVi: 'Gặm cá no nê, chợp mắt 15p!',
-        soundTextEn: 'Yummy lunch, 15m catnap time!',
-      },
-      afternoon: {
-        emoji: '😼',
-        nameVi: 'Mèo bứt phá',
-        nameEn: 'Focus Cat',
-        soundTextVi: 'Đeo kính râm, tăng tốc về đích!',
-        soundTextEn: 'Focus mode, sprinting forward!',
-      },
-      pre_finish: {
-        emoji: '🐾',
-        nameVi: 'Mèo chuẩn bị về',
-        nameEn: 'Pre-Shift Cat',
-        soundTextVi: '17:30 rồi, chuẩn bị vù về thôi!',
-        soundTextEn: '5:30 PM, wrap it up and get ready!',
-      },
-      after: {
-        emoji: '🛋️',
-        nameVi: 'Mèo nằm ườn',
-        nameEn: 'Chill Cat',
-        soundTextVi: 'Tự do muôn năm! Nghỉ ngơi nào sen ơi!',
-        soundTextEn: 'Pure freedom! Time to relax!',
-      },
-    },
-  },
-  {
-    id: 'corgi',
-    themeNameVi: 'Corgi Vui Vẻ',
-    themeNameEn: 'Happy Corgi',
-    stages: {
-      before: {
-        emoji: '🐶',
-        nameVi: 'Corgi ngóng ngày mới',
-        nameEn: 'Morning Corgi',
-        soundTextVi: 'Vẫy đuôi đón bình minh tươi tắn!',
-        soundTextEn: 'Wagging tail, bright morning!',
-      },
-      morning: {
-        emoji: '🐾',
-        nameVi: 'Corgi chăm chỉ',
-        nameEn: 'Working Corgi',
-        soundTextVi: 'Hăng hái làm việc cùng đồng đội!',
-        soundTextEn: 'Eagerly collaborating with team!',
-      },
-      lunch: {
-        emoji: '🍖',
-        nameVi: 'Corgi gặm xương',
-        nameEn: 'Lunch Corgi',
-        soundTextVi: 'Nạp đầy năng lượng, ngon miệng ghê!',
-        soundTextEn: 'Recharging tummy with tasty food!',
-      },
-      afternoon: {
-        emoji: '🏃',
-        nameVi: 'Corgi nước rút',
-        nameEn: 'Sprint Corgi',
-        soundTextVi: 'Chân ngắn chạy đua với deadline!',
-        soundTextEn: 'Short legs running past deadlines!',
-      },
-      pre_finish: {
-        emoji: '🎒',
-        nameVi: 'Corgi đeo ba lô',
-        nameEn: 'Packing Corgi',
-        soundTextVi: 'Sắp được ra công viên dạo mát rồi!',
-        soundTextEn: 'Almost time for an evening stroll!',
-      },
-      after: {
-        emoji: '🎈',
-        nameVi: 'Corgi quẩy tung nóc',
-        nameEn: 'Party Corgi',
-        soundTextVi: 'Tung tăng về nhà, tối nay cực chill!',
-        soundTextEn: 'Heading home, sweet evening time!',
-      },
-    },
-  },
-  {
-    id: 'dev_hero',
-    themeNameVi: 'Chiến Thần Công Sở',
-    themeNameEn: 'Office Warrior',
-    stages: {
-      before: {
-        emoji: '☕',
-        nameVi: 'Cà phê khởi động',
-        nameEn: 'Caffeine Fuel',
-        soundTextVi: 'Caffeine đang ngấm, sẵn sàng chiến!',
-        soundTextEn: 'Caffeine loading, ready to rock!',
-      },
-      morning: {
-        emoji: '⚡',
-        nameVi: 'Gõ phím thần tốc',
-        nameEn: 'Speedy Typer',
-        soundTextVi: 'Commit mượt mà, CI/CD xanh lè!',
-        soundTextEn: 'Smooth commit, all green builds!',
-      },
-      lunch: {
-        emoji: '🍱',
-        nameVi: 'Hộp cơm tiếp sức',
-        nameEn: 'Bento Power',
-        soundTextVi: 'Tạm gác bug, ăn no ấm bụng!',
-        soundTextEn: 'Step away from screen, enjoy food!',
-      },
-      afternoon: {
-        emoji: '🚀',
-        nameVi: 'Tên lửa bứt tốc',
-        nameEn: 'Rocket Sprint',
-        soundTextVi: 'Bứt phá tốc độ, giải quyết rốt ráo!',
-        soundTextEn: 'Blasting tickets before sunset!',
-      },
-      pre_finish: {
-        emoji: '🛵',
-        nameVi: 'Nổ máy xe tay ga',
-        nameEn: 'Commute Prep',
-        soundTextVi: 'Gửi report, lưu file, chuẩn bị lướt!',
-        soundTextEn: 'Send report, save files, roll out!',
-      },
-      after: {
-        emoji: '🍻',
-        nameVi: 'Nâng ly tự do',
-        nameEn: 'Evening Cheer',
-        soundTextVi: 'Git push xong, tận hưởng tối trọn vẹn!',
-        soundTextEn: 'Git pushed, enjoy your evening!',
-      },
-    },
-  },
-  {
-    id: 'zen_zoo',
-    themeNameVi: 'Muôn Thú An Yên',
-    themeNameEn: 'Zen Animals',
-    stages: {
-      before: {
-        emoji: '🦉',
-        nameVi: 'Cú mèo sáng sớm',
-        nameEn: 'Wise Owl',
-        soundTextVi: 'Tâm tĩnh lặng đón ngày mới an lành',
-        soundTextEn: 'Calm mind greeting a peaceful day',
-      },
-      morning: {
-        emoji: '🐝',
-        nameVi: 'Chú ong cần mẫn',
-        nameEn: 'Busy Bee',
-        soundTextVi: 'Cần mẫn xây dựng những giá trị đẹp',
-        soundTextEn: 'Diligently crafting great things',
-      },
-      lunch: {
-        emoji: '🐼',
-        nameVi: 'Gấu trúc thảnh thơi',
-        nameEn: 'Zen Panda',
-        soundTextVi: 'Ăn chậm nhai kỹ, thảnh thơi nghỉ trưa',
-        soundTextEn: 'Mindful bites, resting peacefully',
-      },
-      afternoon: {
-        emoji: '🐆',
-        nameVi: 'Báo gấm bứt phá',
-        nameEn: 'Swift Leopard',
-        soundTextVi: 'Nhanh nhẹn và chuẩn xác từng mục tiêu',
-        soundTextEn: 'Swift and precise on every goal',
-      },
-      pre_finish: {
-        emoji: '🦅',
-        nameVi: 'Đại bàng về tổ',
-        nameEn: 'Homeward Eagle',
-        soundTextVi: 'Sải cánh vững vàng hoàn thành ngày dài',
-        soundTextEn: 'Soaring high, wrapping up the day',
-      },
-      after: {
-        emoji: '🦦',
-        nameVi: 'Rái cá thả trôi',
-        nameEn: 'Floating Otter',
-        soundTextVi: 'Thả trôi âu lo, bình an buổi tối',
-        soundTextEn: 'Floating on calm waters of peace',
-      },
-    },
-  },
-];
 
 export const VIRAL_STATUS_PHRASES = {
   before: {
@@ -421,6 +237,42 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     });
   }, []);
 
+  // Mascot Selector Popover state
+  const [mascotAnchorEl, setMascotAnchorEl] = useState<HTMLElement | null>(null);
+  const [mascotTab, setMascotTab] = useState<MascotCategory>('zodiac');
+
+  const handleOpenMascotMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    setMascotAnchorEl(event.currentTarget);
+  }, []);
+
+  const handleCloseMascotMenu = useCallback(() => {
+    setMascotAnchorEl(null);
+  }, []);
+
+  const handleSelectTheme = useCallback((themeId: string) => {
+    const idx = MASCOT_THEMES.findIndex((t) => t.id === themeId);
+    if (idx >= 0) {
+      setThemeIndex(idx);
+      try {
+        localStorage.setItem('daylight-mascot-theme', themeId);
+      } catch {
+        // ignore
+      }
+    }
+    setMascotAnchorEl(null);
+  }, []);
+
+  const handleRandomTheme = useCallback(() => {
+    const randomIdx = Math.floor(Math.random() * MASCOT_THEMES.length);
+    setThemeIndex(randomIdx);
+    try {
+      localStorage.setItem('daylight-mascot-theme', MASCOT_THEMES[randomIdx].id);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Witty capitalism & workday mood phrase index (click-to-shuffle)
   const [wittyIndex, setWittyIndex] = useState(0);
   const cycleWittyMood = useCallback(() => {
@@ -496,6 +348,24 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
 
   const activeTheme = MASCOT_THEMES[themeIndex % MASCOT_THEMES.length] || MASCOT_THEMES[0];
   const activeMascot = activeTheme.stages[currentStage] || activeTheme.stages.morning;
+
+  // Running animation frame alternation
+  const [frameIndex, setFrameIndex] = useState(0);
+
+  const activeRunFrames = useMemo(() => {
+    return activeMascot.runFrames || activeTheme.runFrames || [activeMascot.emoji];
+  }, [activeMascot, activeTheme]);
+
+  useEffect(() => {
+    if (activeRunFrames.length <= 1) return;
+    const interval = setInterval(() => {
+      setFrameIndex((prev) => (prev + 1) % activeRunFrames.length);
+    }, 360);
+    return () => clearInterval(interval);
+  }, [activeRunFrames]);
+
+  const currentMascotEmoji = activeRunFrames[frameIndex % activeRunFrames.length] || activeMascot.emoji;
+  const isMascotRunning = workStatus === 'working';
 
   // 17:30 to 18:30 daily report reminder
   const isReportWindow = (hours === 17 && minutes >= 30) || hours === 18;
@@ -934,14 +804,14 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
             <Tooltip
               title={
                 lang === 'vi'
-                  ? `Bộ linh vật: ${activeTheme.themeNameVi} • Bấm đổi linh vật! 🐾`
-                  : `Mascot theme: ${activeTheme.themeNameEn} • Click to switch! 🐾`
+                  ? `Linh thú: ${activeTheme.themeNameVi} • Bấm để chọn 12 con giáp & thú cute! 🐾`
+                  : `Mascot: ${activeTheme.themeNameEn} • Click to choose 12 Zodiac & cute pets! 🐾`
               }
               arrow
             >
               <IconButton
                 size="small"
-                onClick={handleCycleTheme}
+                onClick={handleOpenMascotMenu}
                 sx={{
                   p: '5px',
                   color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
@@ -952,7 +822,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                     bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.15)',
                   },
                 }}
-                aria-label="cycle mascot"
+                aria-label="choose mascot"
               >
                 <MascotIcon sx={{ fontSize: '1rem' }} />
               </IconButton>
@@ -963,11 +833,12 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         {/* 2. Interactive Progress Track with Animated Running Mascot */}
         <Box sx={{ position: 'relative', width: '100%', pt: 4.2, pb: 0.5 }}>
           <Tooltip
-            title={`${activeTheme.themeNameVi} • ${activeMascot.nameVi}`}
+            title={`${activeTheme.themeNameVi} • ${activeMascot.nameVi} (${lang === 'vi' ? 'Bấm để đổi linh vật' : 'Click to change mascot'})`}
             arrow
             placement="top"
           >
             <Box
+              onClick={handleOpenMascotMenu}
               sx={{
                 position: 'absolute',
                 left: `calc(${mascotPositionPercent}% + ${(1 - (mascotPositionPercent / 50)) * 18}px)`,
@@ -981,6 +852,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                 userSelect: 'none',
                 maxWidth: '180px',
                 pointerEvents: 'auto',
+                cursor: 'pointer',
                 '&:hover': {
                   transform: 'translateX(-50%) scale(1.12)',
                 },
@@ -1013,35 +885,150 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                 {lang === 'vi' ? activeMascot.soundTextVi : activeMascot.soundTextEn}
               </Box>
 
+              {/* Natural Physical Runner with Decoupled Ground Shadow & Dust */}
               <Box
                 sx={{
-                  fontSize: '1.55rem',
-                  lineHeight: 1,
-                  display: 'inline-block',
-                  filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))',
-                  transition: 'all 0.3s ease',
-                  // Flip horizontally so the mascot faces forward (right) along the 0% -> 100% progress track
-                  transform: 'scaleX(-1)',
-                  ...(workStatus === 'working' && {
-                    animation: 'mascotRun 1.2s infinite ease-in-out',
-                    '@keyframes mascotRun': {
-                      '0%, 100%': {
-                        transform: 'scaleX(-1) translateY(0) rotate(0deg)',
-                      },
-                      '25%': {
-                        transform: 'scaleX(-1) translateY(-3px) rotate(-3deg)',
-                      },
-                      '50%': {
-                        transform: 'scaleX(-1) translateY(-1px) rotate(0deg)',
-                      },
-                      '75%': {
-                        transform: 'scaleX(-1) translateY(-4px) rotate(3deg)',
-                      },
-                    },
-                  }),
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                {activeMascot.emoji}
+                {/* 1. Dust Puffs & Wind Streaks behind running paws */}
+                {isMascotRunning && (
+                  <>
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        left: '-16px',
+                        bottom: '4px',
+                        fontSize: '0.82rem',
+                        lineHeight: 1,
+                        pointerEvents: 'none',
+                        userSelect: 'none',
+                        animation: 'mascotDustPuff 0.68s infinite ease-out',
+                        '@keyframes mascotDustPuff': {
+                          '0%': {
+                            opacity: 0.95,
+                            transform: 'translateX(0) scale(0.65) rotate(0deg)',
+                          },
+                          '100%': {
+                            opacity: 0,
+                            transform: 'translateX(-15px) scale(1.3) rotate(-18deg)',
+                          },
+                        },
+                      }}
+                    >
+                      💨
+                    </Box>
+
+                    {/* Wind dash streamline */}
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        left: '-20px',
+                        top: '32%',
+                        width: 14,
+                        height: 2,
+                        borderRadius: 1,
+                        bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.65)' : 'rgba(2, 132, 199, 0.5)',
+                        boxShadow: isAtmosphereDark ? '0 0 6px rgba(56, 189, 248, 0.8)' : 'none',
+                        pointerEvents: 'none',
+                        animation: 'windStream 0.36s infinite linear',
+                        '@keyframes windStream': {
+                          '0%': { opacity: 0, transform: 'translateX(8px) scaleX(0.2)' },
+                          '40%': { opacity: 0.9, transform: 'translateX(0) scaleX(1)' },
+                          '100%': { opacity: 0, transform: 'translateX(-14px) scaleX(1.4)' },
+                        },
+                      }}
+                    />
+                  </>
+                )}
+
+                {/* 2. Articulated Runner (SVG Vector with realistic 4-limb gallop locomotion) */}
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    transition: 'transform 0.2s ease',
+                    '&:hover': {
+                      transform: 'scale(1.08)',
+                    },
+                  }}
+                >
+                  <ArticulatedRunner
+                    themeId={activeTheme.id}
+                    category={activeTheme.category}
+                    isRunning={isMascotRunning}
+                    size={70}
+                    tooltip={`${activeTheme.themeNameVi} - ${activeMascot.nameVi}`}
+                  />
+                  {/* Full-body Animal Identity Badge */}
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: -6,
+                      right: -8,
+                      fontSize: '0.86rem',
+                      lineHeight: 1,
+                      filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))',
+                      bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                      borderRadius: '50%',
+                      p: '2px 3px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: `1.5px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.3)'}`,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {activeTheme.icon}
+                  </Box>
+                </Box>
+
+                {/* 3. Decoupled Ground Shadow Physics on the Progress Track */}
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 5,
+                    borderRadius: '50%',
+                    bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.7)' : 'rgba(15, 23, 42, 0.4)',
+                    mt: '-3px',
+                    pointerEvents: 'none',
+                    animation: isMascotRunning
+                      ? 'shadowPhysics 0.68s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
+                      : 'none',
+                    '@keyframes shadowPhysics': {
+                      '0%, 100%': {
+                        // Ground contact: shadow is wide, dark, sharp
+                        transform: 'scaleX(1.2) scaleY(1)',
+                        opacity: 0.7,
+                        filter: 'blur(0.5px)',
+                      },
+                      '25%': {
+                        // Push-off: shadow begins to shrink
+                        transform: 'scaleX(0.85) scaleY(0.85)',
+                        opacity: 0.45,
+                        filter: 'blur(1.5px)',
+                      },
+                      '50%': {
+                        // Peak air height: shadow shrinks, spreads, and diffuses into distance
+                        transform: 'scaleX(0.5) scaleY(0.6)',
+                        opacity: 0.2,
+                        filter: 'blur(3px)',
+                      },
+                      '75%': {
+                        // Descent: shadow sharpens as distance closes
+                        transform: 'scaleX(0.95) scaleY(0.95)',
+                        opacity: 0.52,
+                        filter: 'blur(1px)',
+                      },
+                    },
+                  }}
+                />
               </Box>
             </Box>
           </Tooltip>
@@ -1289,6 +1276,299 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           </Grid>
         )}
       </Box>
+
+      {/* Mascot Companion Selector Popover */}
+      <Popover
+        open={Boolean(mascotAnchorEl)}
+        anchorEl={mascotAnchorEl}
+        onClose={handleCloseMascotMenu}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+        PaperProps={{
+          sx: {
+            width: 400,
+            maxWidth: 'calc(100vw - 32px)',
+            maxHeight: 520,
+            display: 'flex',
+            flexDirection: 'column',
+            borderRadius: '16px',
+            bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.96)' : '#ffffff',
+            backdropFilter: 'blur(16px)',
+            border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.25)'}`,
+            boxShadow: isAtmosphereDark
+              ? '0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.2)'
+              : '0 16px 40px rgba(0, 0, 0, 0.15), 0 0 20px rgba(2, 132, 199, 0.1)',
+            overflow: 'hidden',
+          },
+        }}
+      >
+        {/* Header */}
+        <Box
+          sx={{
+            p: 1.8,
+            pb: 1.2,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
+          }}
+        >
+          <Box>
+            <Typography
+              variant="subtitle1"
+              sx={{
+                fontWeight: 800,
+                color: isAtmosphereDark ? '#f8fafc' : '#0f172a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.8,
+                fontSize: '0.98rem',
+              }}
+            >
+              🐾 {lang === 'vi' ? 'Chọn Linh Vật Đồng Hành' : 'Choose Companion Mascot'}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+                display: 'block',
+                mt: 0.2,
+              }}
+            >
+              {lang === 'vi'
+                ? 'Đồng hành theo dõi tiến độ ca làm việc hằng ngày'
+                : 'Your daily companion on the workday progress track'}
+            </Typography>
+          </Box>
+          <IconButton
+            size="small"
+            onClick={handleCloseMascotMenu}
+            sx={{ color: isAtmosphereDark ? '#94a3b8' : '#64748b' }}
+            aria-label="close mascot menu"
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Box>
+
+        {/* Category Tabs */}
+        <Tabs
+          value={mascotTab}
+          onChange={(_, val: MascotCategory) => setMascotTab(val)}
+          variant="fullWidth"
+          sx={{
+            minHeight: 40,
+            borderBottom: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}`,
+            '& .MuiTab-root': {
+              minHeight: 40,
+              py: 0.8,
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              textTransform: 'none',
+              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+              '&.Mui-selected': {
+                color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+              },
+            },
+            '& .MuiTabs-indicator': {
+              backgroundColor: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+              height: 3,
+              borderRadius: '3px 3px 0 0',
+            },
+          }}
+        >
+          <Tab value="zodiac" label={lang === 'vi' ? '🌟 12 Con Giáp (12)' : '🌟 12 Zodiac (12)'} />
+          <Tab value="cute" label={lang === 'vi' ? '💖 Thú Cưng Cute (8)' : '💖 Cute Pets (8)'} />
+        </Tabs>
+
+        {/* Scrollable list of themes */}
+        <Box
+          sx={{
+            p: 1.5,
+            flex: 1,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+          }}
+        >
+          {MASCOT_THEMES.filter((theme) => theme.category === mascotTab).map((theme) => {
+            const isSelected = activeTheme.id === theme.id;
+            const currentStageInfo = theme.stages[currentStage] || theme.stages.morning;
+            return (
+              <Box
+                key={theme.id}
+                onClick={() => handleSelectTheme(theme.id)}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.4,
+                  p: 1.2,
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  border: `1.5px solid ${
+                    isSelected
+                      ? isAtmosphereDark
+                        ? '#38bdf8'
+                        : '#0284c7'
+                      : isAtmosphereDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.08)'
+                  }`,
+                  bgcolor: isSelected
+                    ? isAtmosphereDark
+                      ? 'rgba(56, 189, 248, 0.16)'
+                      : 'rgba(2, 132, 199, 0.08)'
+                    : isAtmosphereDark
+                    ? 'rgba(255, 255, 255, 0.03)'
+                    : 'rgba(248, 250, 252, 0.8)',
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    transform: 'translateY(-1px)',
+                    borderColor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(2, 132, 199, 0.4)',
+                    bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.12)',
+                  },
+                }}
+              >
+                {/* Animal Icon with Grounded Animation Preview */}
+                <Box
+                  sx={{
+                    width: 44,
+                    height: 48,
+                    borderRadius: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.3)' : '#ffffff',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                    flexShrink: 0,
+                    pt: 0.4,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      fontSize: '1.5rem',
+                      lineHeight: 1,
+                      transform: 'scaleX(-1)',
+                      transformOrigin: '50% 90%',
+                      animation: isSelected
+                        ? 'cardBiomechanicalRun 0.54s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
+                        : 'cardSubtleFloat 2s infinite ease-in-out',
+                      '@keyframes cardBiomechanicalRun': {
+                        '0%, 100%': { transform: 'scaleX(-1) translateY(0) rotate(3deg) scale(1.10, 0.90)' },
+                        '25%': { transform: 'scaleX(-1) translateY(-4px) rotate(-7deg) scale(0.94, 1.08)' },
+                        '50%': { transform: 'scaleX(-1) translateY(-8px) rotate(-3deg) scale(0.98, 1.02)' },
+                        '75%': { transform: 'scaleX(-1) translateY(-2px) rotate(1deg) scale(1.02, 0.98)' },
+                      },
+                      '@keyframes cardSubtleFloat': {
+                        '0%, 100%': { transform: 'scaleX(-1) translateY(0)' },
+                        '50%': { transform: 'scaleX(-1) translateY(-3px)' },
+                      },
+                    }}
+                  >
+                    {currentStageInfo.emoji}
+                  </Box>
+                  <Box
+                    sx={{
+                      width: 20,
+                      height: 3,
+                      borderRadius: '50%',
+                      bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(15, 23, 42, 0.25)',
+                      mt: '1px',
+                      animation: isSelected
+                        ? 'cardShadowScale 0.54s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
+                        : 'none',
+                      '@keyframes cardShadowScale': {
+                        '0%, 100%': { transform: 'scaleX(1.15)', opacity: 0.65 },
+                        '50%': { transform: 'scaleX(0.55)', opacity: 0.25 },
+                      },
+                    }}
+                  />
+                </Box>
+
+                {/* Details */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.3 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: isSelected ? 800 : 700,
+                        color: isAtmosphereDark ? '#f8fafc' : '#0f172a',
+                        fontSize: '0.88rem',
+                      }}
+                    >
+                      {lang === 'vi' ? theme.themeNameVi : theme.themeNameEn}
+                    </Typography>
+                  </Box>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: 'block',
+                      color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+                      fontSize: '0.74rem',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {lang === 'vi' ? currentStageInfo.soundTextVi : currentStageInfo.soundTextEn}
+                  </Typography>
+                </Box>
+
+                {/* Selection Checkmark */}
+                {isSelected && (
+                  <CheckCircleIcon
+                    sx={{
+                      fontSize: '1.25rem',
+                      color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+              </Box>
+            );
+          })}
+        </Box>
+
+        {/* Footer Actions */}
+        <Box
+          sx={{
+            p: 1.2,
+            px: 1.8,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderTop: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
+            bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.2)' : 'rgba(248, 250, 252, 0.8)',
+          }}
+        >
+          <Button
+            size="small"
+            startIcon={<ShuffleIcon fontSize="small" />}
+            onClick={handleRandomTheme}
+            sx={{
+              textTransform: 'none',
+              fontWeight: 700,
+              fontSize: '0.78rem',
+              color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+            }}
+          >
+            {lang === 'vi' ? 'Đổi ngẫu nhiên' : 'Random Pick'}
+          </Button>
+          <Button
+            size="small"
+            onClick={handleCloseMascotMenu}
+            sx={{
+              textTransform: 'none',
+              fontWeight: 600,
+              fontSize: '0.78rem',
+              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
+            }}
+          >
+            {lang === 'vi' ? 'Đóng' : 'Close'}
+          </Button>
+        </Box>
+      </Popover>
     </Box>
   );
 };

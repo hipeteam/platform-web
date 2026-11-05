@@ -83,9 +83,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
     }
     // Default 3 starter items
     return [
+      { id: 'daily-report', text: lang === 'vi' ? '17:30 rồi! Gửi Daily Report & Cập nhật Task hôm nay' : '5:30 PM! Submit Daily Report & Update Tasks', completed: false },
       { id: '1', text: lang === 'vi' ? 'Nhiệm vụ cốt lõi hôm nay' : 'Core task of the day', completed: false },
       { id: '2', text: lang === 'vi' ? 'Review & đồng bộ cùng team' : 'Review & sync with team', completed: false },
-      { id: '3', text: lang === 'vi' ? '20 phút vận động hoặc đọc sách' : '20 mins workout or reading', completed: false },
     ];
   });
 

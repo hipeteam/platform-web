@@ -95,6 +95,8 @@ export const appRouter = createBrowserRouter([
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
       { path: 'life-guide', element: <LifeGuidePage /> },
       { path: 'anima-arena', element: <AnimaArenaPage /> },
+      { path: 'anima-arena/combat', element: <AnimaArenaPage /> },
+      { path: 'anima-arena/sanctuary', element: <AnimaArenaPage /> },
       { path: 'arena', element: <AnimaArenaPage /> },
       { path: 'love-lab', element: <LoveLabDashboard /> },
       { path: 'love-lab/view/:slug', element: <PublicExperienceView /> },

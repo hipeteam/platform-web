@@ -20,7 +20,10 @@ export function useAnimaRealtime({ guestId, wsUrlOverride }: UseAnimaRealtimeOpt
   const reconnectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activePetRef = useRef<Creature | null>(null);
-  const targetWsUrlRef = useRef<string>(wsUrlOverride || "ws://127.0.0.1:3001/ws");
+  const defaultWsUrl = typeof window !== 'undefined'
+    ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.hostname || '127.0.0.1'}:3001/ws`
+    : 'ws://127.0.0.1:3001/ws';
+  const targetWsUrlRef = useRef<string>(wsUrlOverride || defaultWsUrl);
 
   // Clear timers on unmount
   useEffect(() => {

@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Box,
+  ButtonBase,
   Typography,
   Grid,
   Button,
@@ -124,6 +126,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   resources,
   onRefreshData,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [openTeamModal, setOpenTeamModal] = useState(false);
   const [biome, setBiome] = useState<HabitatBiome>('forest');
@@ -1018,7 +1021,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 return (
                   <Box
                     key={b.instanceId}
-                    onClick={() => onSelectActiveBeast(b)}
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1027,7 +1029,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                       borderRadius: 2,
                       bgcolor: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.03)',
                       border: `1px solid ${isSelected ? '#38bdf8' : 'rgba(255,255,255,0.06)'}`,
-                      cursor: 'pointer',
                       transition: 'all 0.2s',
                       position: 'relative',
                       '&:hover': { bgcolor: 'rgba(56, 189, 248, 0.1)' },
@@ -1069,15 +1070,26 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                         />
                       </Box>
                     </Box>
-
+                    <ButtonBase
+                      onClick={() => onSelectActiveBeast(b)}
+                      aria-label={`Chọn ${b.nickname}, cấp ${b.level}`}
+                      aria-pressed={isSelected}
+                      sx={{
+                        position: 'absolute',
+                        inset: 0,
+                        right: 104,
+                        zIndex: 1,
+                        borderRadius: 2,
+                        '&.Mui-focusVisible': { outline: '2px solid #7dd3fc', outlineOffset: 2 },
+                      }}
+                    />
                     <Button
                       size="small"
                       variant={isInTeam ? 'contained' : 'outlined'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleTeamMember(b.instanceId);
-                      }}
+                      onClick={() => toggleTeamMember(b.instanceId)}
                       sx={{
+                        position: 'relative',
+                        zIndex: 2,
                         minWidth: 0,
                         px: 1,
                         py: 0.3,
@@ -1178,16 +1190,27 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
             {/* Beast Visual Showcase with 3D Biological Life Stages (Egg/Baby -> Juvenile -> Adult/Titan + X/Y/Z Parts) */}
             <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', my: 1.5 }}>
-              <MythicBeastVisual
-                speciesId={activeBeast.speciesId}
-                element={species.element}
-                stage={species.stage}
-                level={activeBeast.level}
-                rarity={species.rarity}
-                isShiny={activeBeast.isShiny}
-                variant={activeBeast.variant}
-                size={180}
-              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeBeast.instanceId}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4, scale: 0.99 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ minHeight: 180, display: 'grid', placeItems: 'center' }}
+                >
+                  <MythicBeastVisual
+                    speciesId={activeBeast.speciesId}
+                    element={species.element}
+                    stage={species.stage}
+                    level={activeBeast.level}
+                    rarity={species.rarity}
+                    isShiny={activeBeast.isShiny}
+                    variant={activeBeast.variant}
+                    size={180}
+                  />
+                </motion.div>
+              </AnimatePresence>
               <Chip
                 label={
                   activeBeast.level <= 2 && species.stage === 1

@@ -52,8 +52,9 @@ export function createCombatantState(beast: PlayerBeast): CombatantState {
   const starMult = 1 + (beast.stars - 1) * 0.15; // +15% per star
   const bondMult = 1 + (beast.bond / 100) * 0.10;
   const shinyMult = beast.isShiny ? 1.15 : 1.0;
+  const runeHpMult = beast.equippedRune === 'vitality' ? 1.25 : 1.0;
 
-  const totalMultiplier = levelMult * starMult * bondMult * shinyMult;
+  const totalMultiplier = levelMult * starMult * bondMult * shinyMult * runeHpMult;
   const scaledMaxHp = Math.round(species.baseStats.hp * totalMultiplier);
 
   return {
@@ -61,7 +62,7 @@ export function createCombatantState(beast: PlayerBeast): CombatantState {
     species,
     maxHp: scaledMaxHp,
     currentHp: scaledMaxHp,
-    energy: 1,
+    energy: species.role === 'controller' ? 2 : 1, // Controller Role starts with 2 Energy
     barrierHp: 0,
     atkMultiplier: 1.0,
     defMultiplier: 1.0,
@@ -111,21 +112,41 @@ export function calculateDamage(
     (1 + (attacker.beast.bond / 100) * 0.10) *
     (attacker.beast.isShiny ? 1.15 : 1.0);
 
-  const effectiveAtk = attacker.species.baseStats.atk * totalMult * attacker.atkMultiplier;
+  // Spirit Rune & Fighter Berserk ATK Bonuses
+  const runeAtkMult =
+    attacker.beast.equippedRune === 'fury'
+      ? 1.25
+      : attacker.beast.equippedRune === 'vampire'
+      ? 1.10
+      : 1.0;
+  const fighterBerserkMult =
+    attacker.species.role === 'fighter' && attacker.currentHp < attacker.maxHp * 0.5 ? 1.15 : 1.0;
 
-  const defMult = (1 + (defender.beast.level - 1) * 0.04) *
-    (1 + (defender.beast.stars - 1) * 0.15);
-  const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier;
+  const effectiveAtk =
+    attacker.species.baseStats.atk * totalMult * attacker.atkMultiplier * runeAtkMult * fighterBerserkMult;
+
+  const defMult =
+    (1 + (defender.beast.level - 1) * 0.04) *
+    (1 + (defender.beast.stars - 1) * 0.15) *
+    (defender.beast.equippedRune === 'vitality' ? 1.15 : 1.0);
+
+  // Ranged Role Passive: Armor Penetration (ignores 25% of target DEF)
+  const armorPenMult = attacker.species.role === 'ranged' ? 0.75 : 1.0;
+  const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier * armorPenMult;
 
   // Elemental Advantage Check
   const { multiplier: elemMult, rating: elemRating } = getElementMultiplier(skill.element, defender.species.element);
 
-  // Critical Hit Calculation
-  const isCrit = Math.random() < attacker.species.baseStats.critRate;
+  // Critical Hit Calculation (+15% for Assassin Role, +10% for Fury Rune)
+  const bonusCritRate =
+    (attacker.species.role === 'assassin' ? 0.15 : 0) +
+    (attacker.beast.equippedRune === 'fury' ? 0.10 : 0);
+  const isCrit = Math.random() < Math.min(0.85, attacker.species.baseStats.critRate + bonusCritRate);
   const critMult = isCrit ? attacker.species.baseStats.critDmg : 1.0;
 
-  // Defense Mitigation: 100 / (100 + Def)
-  const defMitigation = 100 / (100 + Math.max(0, effectiveDef));
+  // Defense Mitigation: 100 / (100 + Def) + Tank Role Passive (-12% incoming damage)
+  const tankReduction = defender.species.role === 'tank' ? 0.88 : 1.0;
+  const defMitigation = (100 / (100 + Math.max(0, effectiveDef))) * tankReduction;
   const defMitigationPercent = Math.round((1 - defMitigation) * 100);
 
   // Base Damage = ATK * (Power / 50)
@@ -135,19 +156,23 @@ export function calculateDamage(
   const rawDmg = Math.round(baseDmg * elemMult * critMult);
   const finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance));
 
-  // Determine status applied
+  // Determine status applied (+20% Effect Hit Rate for Controller Role)
   let statusApplied: DamageCalculationResult['statusApplied'] | undefined = undefined;
-  if (skill.effectType && skill.effectChance && Math.random() < skill.effectChance) {
+  const effectiveStatusChance =
+    (skill.effectChance || 0) + (attacker.species.role === 'controller' ? 0.20 : 0);
+  if (skill.effectType && skill.effectChance && Math.random() < effectiveStatusChance) {
     statusApplied = {
       type: skill.effectType,
       duration: skill.effectDuration || 2,
     };
   }
 
-  let lifestealHealed = 0;
-  if (skill.effectType === 'lifesteal') {
-    lifestealHealed = Math.round(finalDamage * 0.40);
-  }
+  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+12%) + Vampire Rune (+15%)
+  const lifestealRatio =
+    (skill.effectType === 'lifesteal' ? 0.40 : 0) +
+    (attacker.species.role === 'fighter' ? 0.12 : 0) +
+    (attacker.beast.equippedRune === 'vampire' ? 0.15 : 0);
+  const lifestealHealed = lifestealRatio > 0 ? Math.round(finalDamage * lifestealRatio) : 0;
 
   // Generate Combat Log
   let log = `${attacker.beast.nickname} sử dụng [${skill.name}]! Gây ${finalDamage} sát thương.`;

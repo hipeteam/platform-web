@@ -14,13 +14,80 @@ import {
   Refresh as ResetIcon,
   PlayArrow as AutoIcon,
   FastForward as SpeedIcon,
+  VolumeUp as SoundOnIcon,
+  VolumeOff as SoundOffIcon,
 } from '@mui/icons-material';
 import type { PlayerBeast, BeastSkill, BeastElement } from '../types/beast.types';
 import { BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
 import { calculateDamage, createCombatantState } from '../services/combatDamageEngine';
 import { Arena3v3Stage, type CombatBeastUnit, type TurnOrderItem } from './Arena3v3Stage';
 import { MythicBeastVisual } from './MythicBeastVisual';
-import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
+import { beastInventoryService, SPIRIT_RUNE_CONFIG, type UserResources } from '../services/beastInventoryService';
+
+// Zero-dependency Web Audio Synthesizer for 3D Combat Sound Effects (SFX)
+let sharedAudioCtx: AudioContext | null = null;
+function playCombatSfx(type: 'attack' | 'hit' | 'ult' | 'buff' | 'victory', enabled: boolean) {
+  if (!enabled || typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+
+    const now = sharedAudioCtx.currentTime;
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(sharedAudioCtx.destination);
+
+    if (type === 'attack') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === 'hit') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    } else if (type === 'ult') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(480, now + 0.25);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.48);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    } else if (type === 'buff') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.22);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    } else if (type === 'victory') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.12);
+      osc.frequency.setValueAtTime(783.99, now + 0.24);
+      osc.frequency.setValueAtTime(1046.5, now + 0.36);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      osc.start(now);
+      osc.stop(now + 0.66);
+    }
+  } catch {
+    // ignore audio policy restrictions
+  }
+}
 
 export interface BeastArenaGameProps {
   playerBeast: PlayerBeast;
@@ -251,6 +318,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   });
   const [isAuto, setIsAuto] = useState(false);
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
+  const [sfxEnabled, setSfxEnabled] = useState(true);
   const [turnNumber, setTurnNumber] = useState(1);
   const [turnStep, setTurnStep] = useState(0); // Increments every turn transition to drive continuous Auto
 
@@ -344,8 +412,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       const s = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
       const baseState = createCombatantState(b);
       const boostedHp = Math.round(baseState.maxHp * teamSynergy.mult);
-      const startBarrier = idx === 0 ? Math.round(boostedHp * 0.15) : 0; // Frontline Tank gets 15% vanguard shield
-      const spd = s.baseStats.spd + b.level * 2;
+      const startBarrier = idx === 0 || s.role === 'tank' ? Math.round(boostedHp * 0.15) : 0; // Frontline or Tank gets 15% vanguard shield
+      const spd = s.baseStats.spd + b.level * 2 + (b.equippedRune === 'swift' ? 22 : 0);
       const unit: CombatBeastUnit = {
         instanceId: b.instanceId,
         speciesId: b.speciesId,
@@ -362,7 +430,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         currentHp: boostedHp,
         maxHp: boostedHp,
         barrierHp: startBarrier,
-        energy: 1,
+        energy: s.role === 'controller' ? 2 : 1, // Controller Role starts with 2 Energy
         isShiny: b.isShiny,
         isFainted: false,
         burnTurnsLeft: 0,
@@ -371,6 +439,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         atkUpTurnsLeft: 0,
         defBreakTurnsLeft: 0,
         statusIcons: startBarrier > 0 ? ['🛡️'] : [],
+        equippedRune: b.equippedRune,
       };
       return unit;
     });
@@ -520,6 +589,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   ) => {
     const allODead = nextO.every((u) => u.isFainted || u.currentHp <= 0);
     if (allODead) {
+      playCombatSfx('victory', sfxEnabled);
       setBattleOutcome('victory');
       setIsTurnLocked(false);
 
@@ -694,8 +764,35 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     actor.energy = skill.energyCost === 0 ? Math.min(3, actor.energy + 1) : actor.energy - skill.energyCost;
     currentP[pIdx] = actor;
 
+    // Support Role Passive: Heal lowest-HP living ally for 8% Max HP at start of action
+    if (actor.role === 'support') {
+      let lowestAllyIdx = -1;
+      let lowestRatio = 2;
+      currentP.forEach((ally, idx) => {
+        if (!ally.isFainted && ally.currentHp > 0 && ally.currentHp < ally.maxHp) {
+          const ratio = ally.currentHp / ally.maxHp;
+          if (ratio < lowestRatio) {
+            lowestRatio = ratio;
+            lowestAllyIdx = idx;
+          }
+        }
+      });
+      if (lowestAllyIdx !== -1) {
+        const healAmt = Math.round(currentP[lowestAllyIdx].maxHp * 0.08);
+        currentP[lowestAllyIdx] = {
+          ...currentP[lowestAllyIdx],
+          currentHp: Math.min(currentP[lowestAllyIdx].maxHp, currentP[lowestAllyIdx].currentHp + healAmt),
+        };
+        setCombatLogs((prev) => [
+          `💖 Nội tại Hỗ Trợ: [${actor.name}] hồi phục +${healAmt} HP cho [${currentP[lowestAllyIdx].name}]!`,
+          ...prev,
+        ]);
+      }
+    }
+
     const isStatusBuff = skill.power === 0;
     const isAoe = skill.energyCost >= 3;
+    playCombatSfx(isStatusBuff ? 'buff' : isAoe ? 'ult' : 'attack', sfxEnabled);
 
     setAttackingUnit({ side: 'player', index: pIdx });
     setActiveVfx({
@@ -744,6 +841,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       }
 
       // CASE B: Offensive Attack (Single or AoE)
+      playCombatSfx('hit', sfxEnabled);
       const attackerState = createCombatantState({
         instanceId: actor.instanceId,
         speciesId: actor.speciesId,
@@ -756,6 +854,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         currentHp: actor.currentHp,
         energy: actor.energy,
         equippedSkillIds: [],
+        equippedRune: actor.equippedRune,
       });
       attackerState.atkMultiplier = (actor.atkUpTurnsLeft > 0 ? 1.35 : 1.0) * teamSynergy.mult;
 
@@ -1097,6 +1196,24 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           <Button
             variant="outlined"
             size="small"
+            startIcon={sfxEnabled ? <SoundOnIcon /> : <SoundOffIcon />}
+            onClick={() => setSfxEnabled(!sfxEnabled)}
+            sx={{
+              borderColor: sfxEnabled ? '#38bdf8' : 'rgba(255, 255, 255, 0.16)',
+              color: sfxEnabled ? '#38bdf8' : '#94a3b8',
+              fontWeight: 900,
+              fontSize: '0.76rem',
+              textTransform: 'none',
+              borderRadius: 2,
+              bgcolor: sfxEnabled ? 'rgba(56, 189, 248, 0.08)' : 'transparent',
+            }}
+          >
+            {sfxEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
             startIcon={<ResetIcon />}
             onClick={() => initMatch(stageIdx, pvpRivalIdx)}
             sx={{
@@ -1289,6 +1406,19 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                       label={`${ROLE_CONFIG[activePUnit.role]?.icon} ${ROLE_CONFIG[activePUnit.role]?.label}`}
                       size="small"
                       sx={{ height: 18, fontSize: '0.62rem', bgcolor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 800 }}
+                    />
+                  )}
+                  {activePUnit?.equippedRune && (
+                    <Chip
+                      label={`${SPIRIT_RUNE_CONFIG[activePUnit.equippedRune].icon} ${SPIRIT_RUNE_CONFIG[activePUnit.equippedRune].label}`}
+                      size="small"
+                      sx={{
+                        height: 18,
+                        fontSize: '0.6rem',
+                        bgcolor: `${SPIRIT_RUNE_CONFIG[activePUnit.equippedRune].color}25`,
+                        color: SPIRIT_RUNE_CONFIG[activePUnit.equippedRune].color,
+                        fontWeight: 900,
+                      }}
                     />
                   )}
                 </Box>

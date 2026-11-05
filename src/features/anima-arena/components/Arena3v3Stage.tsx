@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip } from '@mui/material';
 import * as THREE from 'three';
-import type { BeastElement, BeastRole, CreatureGroup, BeastRarity } from '../types/beast.types';
+import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
 import { ROLE_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
 import {
   createBeast3DInstance,
@@ -35,6 +35,7 @@ export interface CombatBeastUnit {
   atkUpTurnsLeft: number;
   defBreakTurnsLeft: number;
   statusIcons: string[];
+  equippedRune?: SpiritRuneType;
 }
 
 export interface TurnOrderItem {

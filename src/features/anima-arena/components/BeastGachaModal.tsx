@@ -18,9 +18,9 @@ import {
   Storefront as ShopIcon,
   ShoppingBag as BuyIcon,
 } from '@mui/icons-material';
-import type { GachaPullResult, BeastRarity } from '../types/beast.types';
+import type { GachaPullResult } from '../types/beast.types';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
-import { GACHA_BANNER, SHARD_SHOP_CATALOG, BEAST_CATALOG } from '../services/beastCatalog';
+import { GACHA_BANNER, SHARD_SHOP_CATALOG, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface BeastGachaModalProps {
@@ -178,7 +178,9 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                 </Typography>
                 <Grid container spacing={1.5} justifyContent="center">
                   {pullResults.map((p, idx) => {
-                    const meta = RARITY_COLORS[p.species.rarity];
+                    const meta = RARITY_COLORS[p.species.rarity] || RARITY_COLORS.Rare;
+                    const grp = GROUP_CONFIG[p.species.group] || GROUP_CONFIG.beast;
+                    const role = ROLE_CONFIG[p.species.role] || ROLE_CONFIG.fighter;
                     return (
                       <Grid item xs={6} sm={4} md={2.4} key={idx}>
                         <Box
@@ -202,7 +204,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                               position: 'absolute',
                               top: 6,
                               left: 6,
-                              fontSize: '0.62rem',
+                              fontSize: '0.58rem',
                               height: 18,
                               bgcolor: meta.border,
                               color: '#000',
@@ -210,15 +212,15 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                               zIndex: 5,
                             }}
                           />
-                          {p.beast.isShiny && (
+                          {p.beast.variant && p.beast.variant !== 'normal' && (
                             <Chip
-                              label="SHINY ✨"
+                              label={`${p.beast.variant.toUpperCase()} ✨`}
                               size="small"
                               sx={{
                                 position: 'absolute',
                                 top: 6,
                                 right: 6,
-                                fontSize: '0.62rem',
+                                fontSize: '0.58rem',
                                 height: 18,
                                 bgcolor: '#fde047',
                                 color: '#000',
@@ -233,12 +235,25 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                               element={p.species.element}
                               rarity={p.species.rarity}
                               isShiny={p.beast.isShiny}
+                              variant={p.beast.variant}
                               size={84}
                             />
                           </Box>
-                          <Typography variant="subtitle2" fontWeight={800} sx={{ color: meta.text, fontSize: '0.85rem' }}>
+                          <Typography variant="subtitle2" fontWeight={800} sx={{ color: meta.text, fontSize: '0.84rem' }}>
                             {p.species.name}
                           </Typography>
+                          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.4, my: 0.4, flexWrap: 'wrap' }}>
+                            <Chip
+                              label={`${grp.icon} ${grp.label}`}
+                              size="small"
+                              sx={{ height: 16, fontSize: '0.58rem', bgcolor: `${grp.color}25`, color: grp.color, fontWeight: 800 }}
+                            />
+                            <Chip
+                              label={`${role.icon} ${role.label}`}
+                              size="small"
+                              sx={{ height: 16, fontSize: '0.58rem', bgcolor: `${role.color}25`, color: role.color, fontWeight: 800 }}
+                            />
+                          </Box>
                           <Typography variant="caption" sx={{ color: p.isNew ? '#22c55e' : '#94a3b8', display: 'block', fontWeight: 700 }}>
                             {p.isNew ? 'MỚI 🌟' : `Trùng (+${p.shardsReceived} Mảnh)`}
                           </Typography>

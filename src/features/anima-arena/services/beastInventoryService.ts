@@ -1,5 +1,39 @@
-import type { PlayerBeast, GachaPullResult, BeastRarity, BeastVariant } from '../types/beast.types';
+import type { PlayerBeast, GachaPullResult, BeastRarity, BeastVariant, SpiritRuneType } from '../types/beast.types';
 import { BEAST_CATALOG, GACHA_BANNER, SHARD_SHOP_CATALOG } from './beastCatalog';
+
+export const SPIRIT_RUNE_CONFIG: Record<
+  SpiritRuneType,
+  { id: SpiritRuneType; label: string; icon: string; bonusDesc: string; color: string }
+> = {
+  fury: {
+    id: 'fury',
+    label: 'Cổ Ngữ Cuồng Nộ',
+    icon: '🔥',
+    bonusDesc: '+25% Sức Tấn Công (ATK) & +10% Bạo Kích',
+    color: '#f97316',
+  },
+  swift: {
+    id: 'swift',
+    label: 'Cổ Ngữ Thần Tốc',
+    icon: '⚡',
+    bonusDesc: '+22 Tốc Độ (SPD) giành lượt ATB siêu tốc',
+    color: '#eab308',
+  },
+  vitality: {
+    id: 'vitality',
+    label: 'Cổ Ngữ Bất Diệt',
+    icon: '🛡️',
+    bonusDesc: '+25% Sinh Lực Tối Đa (HP) & +15% Phòng Thủ',
+    color: '#22c55e',
+  },
+  vampire: {
+    id: 'vampire',
+    label: 'Cổ Ngữ Huyết Nguyệt',
+    icon: '🩸',
+    bonusDesc: '+15% Hút Máu toàn bộ đòn đánh & +10% ATK',
+    color: '#ec4899',
+  },
+};
 
 const STORAGE_KEY_BEASTS = 'anima_beasts_inventory_v1';
 const STORAGE_KEY_RESOURCES = 'anima_beasts_resources_v1';
@@ -308,6 +342,23 @@ export const beastInventoryService = {
       success: true,
       beast: currentBeast,
       message: `🎉 Chúc mừng! Thần thú đã tiến hóa thành [${nextSpecies.name}]!`,
+    };
+  },
+
+  // Equip Spirit Rune (Cổ Ngữ Linh Hồn)
+  equipRune(instanceId: string, rune: SpiritRuneType): { success: boolean; beast?: PlayerBeast; message: string } {
+    const beasts = this.getBeasts();
+    const idx = beasts.findIndex((b) => b.instanceId === instanceId);
+    if (idx === -1) return { success: false, message: 'Không tìm thấy thần thú' };
+
+    beasts[idx].equippedRune = rune;
+    this.saveBeasts(beasts);
+    const cfg = SPIRIT_RUNE_CONFIG[rune];
+
+    return {
+      success: true,
+      beast: beasts[idx],
+      message: `${cfg.icon} Đã khắc [${cfg.label}] cho [${beasts[idx].nickname}]: ${cfg.bonusDesc}!`,
     };
   },
 

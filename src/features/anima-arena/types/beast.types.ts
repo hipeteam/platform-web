@@ -42,6 +42,8 @@ export type BeastVariant =
   | 'corrupted'
   | 'celestial';
 
+export type SpiritRuneType = 'fury' | 'swift' | 'vitality' | 'vampire';
+
 export type BeastArchetype =
   | 'rabbit'
   | 'fox'
@@ -116,6 +118,7 @@ export interface PlayerBeast {
   currentHp: number;
   energy: number; // 0 to 3 for ultimate
   equippedSkillIds: string[];
+  equippedRune?: SpiritRuneType;
 }
 
 export interface DamageCalculationResult {

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import * as THREE from 'three';
 import {
   Box,
   Typography,
@@ -19,7 +20,7 @@ import {
   CheckCircle as SelectedIcon,
   Favorite as PetIcon,
 } from '@mui/icons-material';
-import type { PlayerBeast, CreatureGroup } from '../types/beast.types';
+import type { PlayerBeast, CreatureGroup, SpiritRuneType } from '../types/beast.types';
 import {
   BEAST_CATALOG,
   GROUP_CONFIG,
@@ -27,7 +28,8 @@ import {
   ELEMENT_CONFIG,
   RARITY_CONFIG,
 } from '../services/beastCatalog';
-import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
+import { beastInventoryService, SPIRIT_RUNE_CONFIG, type UserResources } from '../services/beastInventoryService';
+import { loadEnvironmentProp3D, registerBeast3DViewport, type PropModelKey } from '../services/threeModelCache';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface BeastSanctuaryProps {
@@ -123,9 +125,130 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
+  const habitatCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const species = BEAST_CATALOG[activeBeast.speciesId] || BEAST_CATALOG.ember_lizard;
   const currentBiome = BIOME_CONFIG[biome];
+
+  // 3D WebGL Habitat Environment Scenery (loads real .glb 3D trees, rocks, totems, plants & glowing crystals)
+  useEffect(() => {
+    const canvas = habitatCanvasRef.current;
+    if (!canvas) return;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 900 / 280, 0.1, 120);
+    camera.position.set(0, 7.2, 14.5);
+    camera.lookAt(0, 0.4, 0);
+
+    const biomePalette: Record<HabitatBiome, { ground: number; rim: number; light: number; props: PropModelKey[] }> = {
+      forest: { ground: 0x064e3b, rim: 0x22c55e, light: 0x4ade80, props: ['tree', 'plant', 'rock', 'totem', 'tree'] },
+      volcano: { ground: 0x450a0a, rim: 0xef4444, light: 0xf97316, props: ['rock', 'pillar', 'totem', 'rock', 'pillar'] },
+      ocean: { ground: 0x0c4a6e, rim: 0x38bdf8, light: 0x7dd3fc, props: ['plant', 'pillar', 'rock', 'totem', 'plant'] },
+      thunder: { ground: 0x3b0764, rim: 0xeab308, light: 0xfde047, props: ['totem', 'pillar', 'rock', 'tree', 'totem'] },
+    };
+    const pal = biomePalette[biome];
+
+    const ambLight = new THREE.AmbientLight(0xffffff, 1.35);
+    scene.add(ambLight);
+    const dirLight = new THREE.DirectionalLight(pal.light, 2.2);
+    dirLight.position.set(6, 12, 8);
+    scene.add(dirLight);
+
+    // 3D Isometric Sanctuary Island Base
+    const islandGeo = new THREE.CylinderGeometry(8.8, 9.4, 0.55, 48);
+    const islandMat = new THREE.MeshStandardMaterial({
+      color: pal.ground,
+      roughness: 0.75,
+      metalness: 0.15,
+    });
+    const islandMesh = new THREE.Mesh(islandGeo, islandMat);
+    islandMesh.scale.set(1.35, 1, 0.72);
+    islandMesh.position.y = -0.35;
+    scene.add(islandMesh);
+
+    const ringGeo = new THREE.RingGeometry(8.4, 8.75, 64);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: pal.rim,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.scale.set(1.35, 1, 0.72);
+    ringMesh.position.y = -0.05;
+    scene.add(ringMesh);
+
+    // Floating 3D Mana Crystals around the Sanctuary perimeter
+    const crystalGroup = new THREE.Group();
+    const crystalGeo = new THREE.OctahedronGeometry(0.38, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: pal.light,
+      emissive: pal.rim,
+      emissiveIntensity: 0.9,
+      roughness: 0.2,
+      metalness: 0.8,
+    });
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Mesh(crystalGeo, crystalMat);
+      const ang = (i / 6) * Math.PI * 2;
+      c.position.set(Math.cos(ang) * 9.5, 0.8 + (i % 2) * 0.4, Math.sin(ang) * 4.8);
+      crystalGroup.add(c);
+    }
+    scene.add(crystalGroup);
+
+    // Load real .glb 3D Props around the Sanctuary perimeter
+    let disposed = false;
+    const propPositions: [number, number, number, number][] = [
+      [-9.2, -0.05, -2.8, 2.3],
+      [9.2, -0.05, -2.6, 2.4],
+      [-7.5, -0.05, -4.4, 2.1],
+      [7.4, -0.05, -4.3, 2.2],
+      [0.0, -0.05, -5.2, 2.5],
+      [-10.2, -0.05, 1.5, 1.9],
+      [10.2, -0.05, 1.5, 1.9],
+    ];
+    propPositions.forEach(([px, py, pz, h], idx) => {
+      const key = pal.props[idx % pal.props.length];
+      loadEnvironmentProp3D(key, h, pal.light)
+        .then((propObj) => {
+          if (disposed) return;
+          propObj.position.set(px, py, pz);
+          propObj.rotation.y = idx * 1.1;
+          scene.add(propObj);
+        })
+        .catch(() => {
+          // ignore
+        });
+    });
+
+    const unregister = registerBeast3DViewport({
+      id: `sanctuary_biome_${biome}`,
+      canvas,
+      ctx2d,
+      scene,
+      camera,
+      onTick: (_dt, elapsed) => {
+        crystalGroup.children.forEach((c, idx) => {
+          c.rotation.y = elapsed * 1.4 + idx;
+          c.position.y = 0.75 + Math.sin(elapsed * 2.2 + idx) * 0.22;
+        });
+      },
+    });
+
+    return () => {
+      disposed = true;
+      unregister();
+      islandGeo.dispose();
+      islandMat.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
+      crystalGeo.dispose();
+      crystalMat.dispose();
+    };
+  }, [biome]);
 
   const groupInfo = GROUP_CONFIG[species.group] || GROUP_CONFIG.beast;
   const roleInfo = ROLE_CONFIG[species.role] || ROLE_CONFIG.fighter;
@@ -306,6 +429,13 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     onRefreshData();
   };
 
+  const handleEquipRune = (rune: SpiritRuneType) => {
+    const res = beastInventoryService.equipRune(activeBeast.instanceId, rune);
+    setActionFeedback(res.message);
+    if (res.success && res.beast) onSelectActiveBeast(res.beast);
+    onRefreshData();
+  };
+
   const canEvolve = !!species.evolvesTo && activeBeast.level >= (species.evolveLevel || 16);
   const starUpCost = activeBeast.stars * 20;
 
@@ -407,7 +537,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           </Box>
         </Box>
 
-        {/* Visual Interactive 2.5D Habitat Field where Beasts Roam & Eat */}
+        {/* Visual Interactive 3D WebGL Habitat Field where Beasts Roam & Eat */}
         <Box
           sx={{
             position: 'relative',
@@ -418,6 +548,21 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             userSelect: 'none',
           }}
         >
+          {/* 3D WebGL Sanctuary Biome Scenery Canvas (Real .glb Trees, Rocks, Pillars, Totems & Crystals) */}
+          <canvas
+            ref={habitatCanvasRef}
+            width={900}
+            height={280}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          />
+
           {/* Isometric Pasture Floor */}
           <Box
             sx={{
@@ -427,6 +572,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               background: currentBiome.groundBg,
               border: `2px dashed ${currentBiome.fenceColor}88`,
               boxShadow: `inset 0 0 40px rgba(0,0,0,0.65), 0 8px 24px rgba(0,0,0,0.5)`,
+              opacity: 0.55,
+              zIndex: 0,
             }}
           />
 
@@ -867,15 +1014,20 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               />
             </Box>
 
-            {/* Stat Bars with Star Multiplier Applied */}
-            <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+            {/* Stat Bars with Star & Spirit Rune Multiplier Applied */}
+            <Grid container spacing={1.5} sx={{ mb: 2 }}>
               <Grid item xs={6} sm={3}>
                 <Box sx={{ p: 1.2, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.06)' }}>
                   <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 700 }}>
                     HP Sinh Lực
                   </Typography>
                   <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(species.baseStats.hp * (1 + (activeBeast.level - 1) * 0.04) * (1 + (activeBeast.stars - 1) * 0.15))}
+                    {Math.round(
+                      species.baseStats.hp *
+                        (1 + (activeBeast.level - 1) * 0.04) *
+                        (1 + (activeBeast.stars - 1) * 0.15) *
+                        (activeBeast.equippedRune === 'vitality' ? 1.25 : 1)
+                    )}
                   </Typography>
                 </Box>
               </Grid>
@@ -886,7 +1038,12 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     ATK Tấn Công
                   </Typography>
                   <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(species.baseStats.atk * (1 + (activeBeast.level - 1) * 0.04) * (1 + (activeBeast.stars - 1) * 0.15))}
+                    {Math.round(
+                      species.baseStats.atk *
+                        (1 + (activeBeast.level - 1) * 0.04) *
+                        (1 + (activeBeast.stars - 1) * 0.15) *
+                        (activeBeast.equippedRune === 'fury' ? 1.25 : activeBeast.equippedRune === 'vampire' ? 1.1 : 1)
+                    )}
                   </Typography>
                 </Box>
               </Grid>
@@ -897,7 +1054,12 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     DEF Phòng Thủ
                   </Typography>
                   <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(species.baseStats.def * (1 + (activeBeast.level - 1) * 0.04) * (1 + (activeBeast.stars - 1) * 0.15))}
+                    {Math.round(
+                      species.baseStats.def *
+                        (1 + (activeBeast.level - 1) * 0.04) *
+                        (1 + (activeBeast.stars - 1) * 0.15) *
+                        (activeBeast.equippedRune === 'vitality' ? 1.15 : 1)
+                    )}
                   </Typography>
                 </Box>
               </Grid>
@@ -908,11 +1070,72 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     SPD Tốc Độ
                   </Typography>
                   <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {species.baseStats.spd}
+                    {species.baseStats.spd + activeBeast.level * 2 + (activeBeast.equippedRune === 'swift' ? 22 : 0)}
                   </Typography>
                 </Box>
               </Grid>
             </Grid>
+
+            {/* SPIRIT RUNE CUSTOMIZATION SYSTEM (CỔ NGỮ LINH HỒN) */}
+            <Box
+              sx={{
+                mb: 2,
+                p: 1.5,
+                borderRadius: 2.5,
+                bgcolor: 'rgba(9, 14, 23, 0.75)',
+                border: '1px solid rgba(250, 204, 21, 0.25)',
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, flexWrap: 'wrap', gap: 0.5 }}>
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#fde047', fontSize: '0.74rem' }}>
+                  🔯 KHẮC CỔ NGỮ LINH HỒN (TRANG BỊ MIỄN PHÍ TÙY CHỈNH LỐI CHƠI):
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.68rem' }}>
+                  {activeBeast.equippedRune
+                    ? `Đang khắc: ${SPIRIT_RUNE_CONFIG[activeBeast.equippedRune].icon} ${SPIRIT_RUNE_CONFIG[activeBeast.equippedRune].label}`
+                    : 'Chưa khắc Cổ Ngữ (Chọn 1 bên dưới)'}
+                </Typography>
+              </Box>
+              <Grid container spacing={1}>
+                {(Object.keys(SPIRIT_RUNE_CONFIG) as SpiritRuneType[]).map((rKey) => {
+                  const rCfg = SPIRIT_RUNE_CONFIG[rKey];
+                  const isEquipped = activeBeast.equippedRune === rKey;
+                  return (
+                    <Grid item xs={6} sm={3} key={rKey}>
+                      <Button
+                        fullWidth
+                        size="small"
+                        variant={isEquipped ? 'contained' : 'outlined'}
+                        onClick={() => handleEquipRune(rKey)}
+                        sx={{
+                          py: 0.7,
+                          px: 1,
+                          borderRadius: 2,
+                          textTransform: 'none',
+                          flexDirection: 'column',
+                          alignItems: 'flex-start',
+                          bgcolor: isEquipped ? `${rCfg.color}28` : 'rgba(255,255,255,0.02)',
+                          borderColor: isEquipped ? rCfg.color : 'rgba(255,255,255,0.1)',
+                          color: isEquipped ? rCfg.color : '#cbd5e1',
+                          boxShadow: isEquipped ? `0 0 12px ${rCfg.color}44` : 'none',
+                          '&:hover': {
+                            bgcolor: `${rCfg.color}22`,
+                            borderColor: rCfg.color,
+                          },
+                        }}
+                      >
+                        <Typography variant="caption" fontWeight={900} sx={{ fontSize: '0.7rem', color: isEquipped ? '#fff' : rCfg.color }}>
+                          {rCfg.icon} {rCfg.label}
+                        </Typography>
+                        <Typography variant="caption" sx={{ fontSize: '0.6rem', color: '#94a3b8', textAlign: 'left', lineHeight: 1.2 }}>
+                          {rCfg.bonusDesc}
+                        </Typography>
+                      </Button>
+                    </Grid>
+                  );
+                })}
+              </Grid>
+            </Box>
 
             {/* Bond Progress */}
             <Box sx={{ mb: 2.5 }}>

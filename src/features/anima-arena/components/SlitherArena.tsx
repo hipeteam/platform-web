@@ -6,6 +6,7 @@ import {
   submitMatchToBackend,
 } from "../services/slitherCareerService";
 import { generateRandomNickname } from "../services/nicknameService";
+import { detectSnakeHit, resolveHeadOnDeath } from "../slitherCollision";
 import { SlitherCareerModal } from "./SlitherCareerModal";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -186,6 +187,8 @@ interface Snake {
   skinId: string;
   x: number;
   y: number;
+  prevX?: number;
+  prevY?: number;
   angle: number;
   targetAngle: number;
   speed: number;
@@ -492,6 +495,7 @@ export function SlitherArena() {
     leaderboard: { name: string; score: number; isMe: boolean }[];
     pendingEatenFoods: Set<number>;
     botRespawnTimers: Map<number, number>;
+    pendingPeerDeath: { killerId?: string; killerName?: string } | null;
   }>({
     player: null,
     bots: [],
@@ -508,6 +512,7 @@ export function SlitherArena() {
     leaderboard: [],
     pendingEatenFoods: new Set<number>(),
     botRespawnTimers: new Map<number, number>(),
+    pendingPeerDeath: null,
   });
 
   useEffect(() => {
@@ -664,6 +669,8 @@ export function SlitherArena() {
       score: initialLen * 10,
       kills: 0,
       isDead: false,
+      prevX: x,
+      prevY: y,
       shieldTimer: 2.5, // 2.5s invulnerability upon spawn
     };
   }, []);
@@ -701,10 +708,13 @@ export function SlitherArena() {
       score: INITIAL_LENGTH * 10,
       kills: 0,
       isDead: false,
+      prevX: startX,
+      prevY: startY,
       shieldTimer: 2.5, // 2.5s spawn shield protection
     };
 
     gameStateRef.current.player = player;
+    gameStateRef.current.pendingPeerDeath = null;
     gameStateRef.current.camera = { x: startX, y: startY };
 
     // Fill bots if empty (Target 14 total snakes in arena)
@@ -760,6 +770,8 @@ export function SlitherArena() {
                 ...data,
                 isRemote: true,
                 isBot: false,
+                prevX: data.x,
+                prevY: data.y,
                 targetX: data.x,
                 targetY: data.y,
                 targetAngle: data.angle,
@@ -808,11 +820,20 @@ export function SlitherArena() {
             }
           }
         } else if (type === "SNAKE_DIED") {
+          if (data.id && data.id === playerIdRef.current) {
+            // Peer detected our head hitting their body — apply locally or snakes phase through.
+            gameStateRef.current.pendingPeerDeath = {
+              killerId: data.killerId,
+              killerName: data.killerName,
+            };
+            return;
+          }
           if (data.id && data.id !== playerIdRef.current) {
             const dead = gameStateRef.current.remoteSnakes.get(data.id);
+            if (!dead) return;
             spawnFoodFromCorpse(
-              data.segments || (dead ? dead.segments : []),
-              data.skinId || (dead ? dead.skinId : "gold")
+              data.segments || dead.segments,
+              data.skinId || dead.skinId || "gold"
             );
             gameStateRef.current.remoteSnakes.delete(data.id);
             setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
@@ -1237,6 +1258,8 @@ export function SlitherArena() {
 
       // Update each snake's motion & shield
       allActiveSnakes.forEach((snake) => {
+        snake.prevX = snake.x;
+        snake.prevY = snake.y;
         if (snake.shieldTimer && snake.shieldTimer > 0) {
           snake.shieldTimer = Math.max(0, snake.shieldTimer - dt);
         }
@@ -1413,13 +1436,42 @@ export function SlitherArena() {
       }
 
       // 3. COLLISION DETECTION (Fair Hitbox, Head-to-Head & Spawn Shield)
+      const broadcastDeath = (victim: Snake, killer: Snake) => {
+        const deathMsg = {
+          type: "SNAKE_DIED",
+          data: {
+            id: victim.id,
+            killerId: killer.id,
+            killerName: killer.name,
+            victimName: victim.name,
+            skinId: victim.skinId,
+            segments: victim.segments.slice(0, 50).map((pt) => ({
+              x: Math.round(pt.x * 10) / 10,
+              y: Math.round(pt.y * 10) / 10,
+            })),
+          },
+        };
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          try { wsRef.current.send(JSON.stringify(deathMsg)); } catch { /* ignore */ }
+        }
+        if (gameStateRef.current.broadcastChannel) {
+          try { gameStateRef.current.broadcastChannel.postMessage(deathMsg); } catch { /* ignore */ }
+        }
+      };
+
       const onSnakeDie = (victim: Snake, killer: Snake) => {
+        if (victim.isDead) return;
         victim.isDead = true;
         killer.kills += 1;
         killer.score += 250;
         spawnFoodFromCorpse(victim.segments, victim.skinId);
 
-        if (killer === player) {
+        if (victim.isRemote) {
+          gameStateRef.current.remoteSnakes.delete(victim.id);
+          setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+        }
+
+        if (killer === player && victim !== player) {
           sfx.playKill();
           triggerKillNotification(`Bạn đã hạ gục ${victim.name}! +250đ`);
         }
@@ -1458,112 +1510,48 @@ export function SlitherArena() {
             was_top1: wasTop1,
           });
 
-          const deathMsg = {
-            type: "SNAKE_DIED",
-            data: {
-              id: player.id,
-              killerId: killer.id,
-              killerName: killer.name,
-              victimName: player.name,
-              skinId: player.skinId,
-              segments: player.segments.slice(0, 50).map((pt) => ({
-                x: Math.round(pt.x * 10) / 10,
-                y: Math.round(pt.y * 10) / 10,
-              })),
-            },
-          };
-          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-            try { wsRef.current.send(JSON.stringify(deathMsg)); } catch { /* ignore */ }
-          }
-          if (gameStateRef.current.broadcastChannel) {
-            try { gameStateRef.current.broadcastChannel.postMessage(deathMsg); } catch { /* ignore */ }
-          }
+          broadcastDeath(player, killer);
           triggerKillNotification(`${killer.name} đã tiêu diệt bạn!`);
+        } else if (victim.isRemote) {
+          broadcastDeath(victim, killer);
         }
       };
 
+      const pendingPeerDeath = gameStateRef.current.pendingPeerDeath;
+      gameStateRef.current.pendingPeerDeath = null;
+      if (pendingPeerDeath && player && !player.isDead) {
+        const killer =
+          allActiveSnakes.find((s) => s.id === pendingPeerDeath.killerId) ||
+          ({
+            id: pendingPeerDeath.killerId || "peer",
+            name: pendingPeerDeath.killerName || "Đối thủ",
+            kills: 0,
+            score: 0,
+          } as Snake);
+        onSnakeDie(player, killer);
+      }
+
       for (const snake of allActiveSnakes) {
         if (snake.isDead) continue;
-        if (snake.isRemote) continue; // Remote snakes authoritatively detect their own collisions
-
-        // If snake has active spawn shield, it is invulnerable
-        const isSnakeShielded = Boolean(snake.shieldTimer && snake.shieldTimer > 0);
 
         for (const other of allActiveSnakes) {
-          if (snake.id === other.id) continue;
-          if (other.isDead) continue;
+          if (snake.id === other.id || other.isDead) continue;
+          // Do not referee two remote players against each other; still test remote heads vs local bodies.
+          if (snake.isRemote && other.isRemote) continue;
 
-          const isOtherShielded = Boolean(other.shieldTimer && other.shieldTimer > 0);
+          const hit = detectSnakeHit(snake, other);
+          if (!hit) continue;
 
-          // Fast & Accurate Bounding Box Pre-Check of other snake's entire body
-          // (Eliminates the ghost-phasing bug where snakes pass through curved bodies and tails)
-          let minX = other.x, maxX = other.x, minY = other.y, maxY = other.y;
-          for (let s = 0; s < other.segments.length; s += 4) {
-            const pt = other.segments[s];
-            if (pt.x < minX) minX = pt.x;
-            if (pt.x > maxX) maxX = pt.x;
-            if (pt.y < minY) minY = pt.y;
-            if (pt.y > maxY) maxY = pt.y;
-          }
-          const lastSeg = other.segments[other.segments.length - 1];
-          if (lastSeg) {
-            if (lastSeg.x < minX) minX = lastSeg.x;
-            if (lastSeg.x > maxX) maxX = lastSeg.x;
-            if (lastSeg.y < minY) minY = lastSeg.y;
-            if (lastSeg.y > maxY) maxY = lastSeg.y;
-          }
-
-          // If snake head is completely outside the other snake's true body bounding box + 32px, skip safely
-          if (
-            snake.x < minX - 32 ||
-            snake.x > maxX + 32 ||
-            snake.y < minY - 32 ||
-            snake.y > maxY + 32
-          ) {
+          if (hit === "head-on") {
+            const verdict = resolveHeadOnDeath(snake.score, other.score);
+            if (verdict.attackerDies) onSnakeDie(snake, other);
+            if (verdict.defenderDies) onSnakeDie(other, snake);
+            if (snake.isDead) break;
             continue;
           }
 
-          // A. Head-to-Head Collision Check (Fair Head Collision)
-          if (!isSnakeShielded && !isOtherShielded) {
-            const headDx = snake.x - other.x;
-            const headDy = snake.y - other.y;
-            if (headDx * headDx + headDy * headDy < 289) { // Heads within 17px
-              if (snake.score < other.score * 0.85) {
-                onSnakeDie(snake, other);
-                break;
-              } else if (other.score < snake.score * 0.85 && !other.isRemote) {
-                onSnakeDie(other, snake);
-                continue;
-              } else {
-                // Similar size head-on crash: smaller or both die fairly
-                onSnakeDie(snake, other);
-                if (!other.isRemote) onSnakeDie(other, snake);
-                break;
-              }
-            }
-          }
-
-          // B. Head-to-Body Collision
-          // Note: Only isSnakeShielded protects this snake's head from dying;
-          // other's shield does not grant invulnerability to someone crashing into its body.
-          if (isSnakeShielded) continue;
-
-          for (let sIdx = 2; sIdx < other.segments.length; sIdx++) {
-            const seg = other.segments[sIdx];
-            const dx = snake.x - seg.x;
-            const dy = snake.y - seg.y;
-
-            // Visual segment radius is ~7-13px. Contact requires actual boundary overlap
-            const segRadius = Math.max(7, 13 - (sIdx / other.segments.length) * 4);
-            // Dynamic contact threshold with anti-tunneling padding during boost
-            const contactLimit = segRadius + (snake.isBoosting ? 3.5 : 2.0);
-
-            if (Math.abs(dx) <= contactLimit && Math.abs(dy) <= contactLimit && (dx * dx + dy * dy < contactLimit * contactLimit)) {
-              onSnakeDie(snake, other);
-              break;
-            }
-          }
-          if (snake.isDead) break;
+          onSnakeDie(snake, other);
+          break;
         }
       }
 

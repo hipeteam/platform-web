@@ -5,41 +5,17 @@ import {
   Chip,
   useTheme,
   Tooltip,
-  LinearProgress,
-  IconButton,
   Button,
   Grid,
-  Popover,
-  Tabs,
-  Tab,
 } from '@mui/material';
 import {
   CalendarToday as CalendarIcon,
-  Pets as MascotIcon,
   Check as CheckIcon,
-  CheckCircle as CheckCircleIcon,
   Umbrella as RainIcon,
   DirectionsBike as CommuteIcon,
-  Casino as ShuffleIcon,
-  Close as CloseIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
-import {
-  MASCOT_THEMES,
-  MascotTheme,
-  WorkStage,
-  StageMascot,
-  MascotCategory,
-} from '../services/mascotData';
-import { ArticulatedRunner } from './ArticulatedRunner';
-
-export {
-  MASCOT_THEMES,
-  type MascotTheme,
-  type WorkStage,
-  type StageMascot,
-  type MascotCategory,
-};
+import { WorkdayChase } from './WorkdayChase';
 
 interface DaylightHeroProps {
   lang: Language;
@@ -107,6 +83,10 @@ export const VIRAL_STATUS_PHRASES = {
       '🥢 Eating well to survive the day',
       '🥗 Office bento therapy session',
     ],
+  },
+  lunch_prepare: {
+    vi: ['🥡 Tạm dừng deploy, đến giờ chuẩn bị cơm!', '🍱 Gom đội hình đi ăn trưa thôi!', '☕ Lưu task, chuẩn bị nạp năng lượng'],
+    en: ['🥡 Pause the deploy, lunch prep starts!', '🍱 Rally the team for lunch!', '☕ Save your work and refuel'],
   },
   lunch_rest: {
     vi: [
@@ -197,7 +177,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const [currentTime, setCurrentTime] = useState(() => new Date());
 
   // Daily Report Reminder (17:30 to 18:00 or after 17:30 if not done yet today)
   const todayReportKey = `daylight_daily_report_${currentTime.toISOString().slice(0, 10)}`;
@@ -209,69 +189,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       return false;
     }
   });
-
-  // Mascot Theme (Persisted in localStorage or daily deterministic)
-  const [themeIndex, setThemeIndex] = useState(() => {
-    try {
-      const saved = localStorage.getItem('daylight-mascot-theme');
-      if (saved) {
-        const found = MASCOT_THEMES.findIndex((t) => t.id === saved);
-        if (found >= 0) return found;
-      }
-    } catch {
-      // ignore
-    }
-    const dayOfYear = Math.floor((new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000);
-    return dayOfYear % MASCOT_THEMES.length;
-  });
-
-  const handleCycleTheme = useCallback(() => {
-    setThemeIndex((prev) => {
-      const next = (prev + 1) % MASCOT_THEMES.length;
-      try {
-        localStorage.setItem('daylight-mascot-theme', MASCOT_THEMES[next].id);
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
-
-  // Mascot Selector Popover state
-  const [mascotAnchorEl, setMascotAnchorEl] = useState<HTMLElement | null>(null);
-  const [mascotTab, setMascotTab] = useState<MascotCategory>('zodiac');
-
-  const handleOpenMascotMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
-    event.stopPropagation();
-    setMascotAnchorEl(event.currentTarget);
-  }, []);
-
-  const handleCloseMascotMenu = useCallback(() => {
-    setMascotAnchorEl(null);
-  }, []);
-
-  const handleSelectTheme = useCallback((themeId: string) => {
-    const idx = MASCOT_THEMES.findIndex((t) => t.id === themeId);
-    if (idx >= 0) {
-      setThemeIndex(idx);
-      try {
-        localStorage.setItem('daylight-mascot-theme', themeId);
-      } catch {
-        // ignore
-      }
-    }
-    setMascotAnchorEl(null);
-  }, []);
-
-  const handleRandomTheme = useCallback(() => {
-    const randomIdx = Math.floor(Math.random() * MASCOT_THEMES.length);
-    setThemeIndex(randomIdx);
-    try {
-      localStorage.setItem('daylight-mascot-theme', MASCOT_THEMES[randomIdx].id);
-    } catch {
-      // ignore
-    }
-  }, []);
 
   // Witty capitalism & workday mood phrase index (click-to-shuffle)
   const [wittyIndex, setWittyIndex] = useState(0);
@@ -295,9 +212,17 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  const hours = currentTime.getHours();
-  const minutes = currentTime.getMinutes();
-  const seconds = currentTime.getSeconds();
+  // Use the user's intended Vietnam workday regardless of the computer's configured timezone.
+  const vietnamTimeParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(currentTime);
+  const hours = Number(vietnamTimeParts.find((part) => part.type === 'hour')?.value ?? 0);
+  const minutes = Number(vietnamTimeParts.find((part) => part.type === 'minute')?.value ?? 0);
+  const seconds = Number(vietnamTimeParts.find((part) => part.type === 'second')?.value ?? 0);
   const minutesPastMidnight = hours * 60 + minutes;
 
   // Atmosphere dark check
@@ -336,36 +261,18 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const remMinutes = Math.floor((countdownSeconds % 3600) / 60);
   const remSeconds = countdownSeconds % 60;
 
-  // Work Stage Detection (6 biological work intervals)
-  const currentStage: WorkStage = useMemo(() => {
-    if (minutesPastMidnight < workStartMinutes) return 'before';
+  // Lunch has three visible phases while work progress keeps its original 09:00–18:00 scale.
+  const currentStage = useMemo<'before' | 'preparation' | 'morning' | 'lunch_prepare' | 'lunch_eat' | 'lunch_nap' | 'afternoon' | 'pre_finish' | 'after'>(() => {
+    if (minutesPastMidnight < 8 * 60) return 'before';
+    if (minutesPastMidnight < workStartMinutes) return 'preparation';
     if (minutesPastMidnight >= workEndMinutes) return 'after';
-    if (hours < 11 || (hours === 11 && minutes < 45)) return 'morning';
-    if (hours < 13) return 'lunch';
+    if (minutesPastMidnight < 11 * 60 + 45) return 'morning';
+    if (minutesPastMidnight < 12 * 60) return 'lunch_prepare';
+    if (minutesPastMidnight < 12 * 60 + 30) return 'lunch_eat';
+    if (minutesPastMidnight < 13 * 60) return 'lunch_nap';
     if (hours < 17 || (hours === 17 && minutes < 0)) return 'afternoon';
     return 'pre_finish';
   }, [minutesPastMidnight, workStartMinutes, workEndMinutes, hours, minutes]);
-
-  const activeTheme = MASCOT_THEMES[themeIndex % MASCOT_THEMES.length] || MASCOT_THEMES[0];
-  const activeMascot = activeTheme.stages[currentStage] || activeTheme.stages.morning;
-
-  // Running animation frame alternation
-  const [frameIndex, setFrameIndex] = useState(0);
-
-  const activeRunFrames = useMemo(() => {
-    return activeMascot.runFrames || activeTheme.runFrames || [activeMascot.emoji];
-  }, [activeMascot, activeTheme]);
-
-  useEffect(() => {
-    if (activeRunFrames.length <= 1) return;
-    const interval = setInterval(() => {
-      setFrameIndex((prev) => (prev + 1) % activeRunFrames.length);
-    }, 360);
-    return () => clearInterval(interval);
-  }, [activeRunFrames]);
-
-  const currentMascotEmoji = activeRunFrames[frameIndex % activeRunFrames.length] || activeMascot.emoji;
-  const isMascotRunning = workStatus === 'working';
 
   // 17:30 to 18:30 daily report reminder
   const isReportWindow = (hours === 17 && minutes >= 30) || hours === 18;
@@ -442,6 +349,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   };
 
   const formattedTime = currentTime.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -449,6 +357,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   });
 
   const formattedDate = currentTime.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -521,8 +430,13 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       badgeColor = '#0284c7';
       badgeBg = isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#e0f2fe';
       badgeBorder = 'rgba(56, 189, 248, 0.35)';
-    } else if (hours < 13) {
-      if (hours === 11 || (hours === 12 && minutes < 30)) {
+    } else if (minutesPastMidnight < 13 * 60) {
+      if (minutesPastMidnight < 12 * 60) {
+        badgeList = VIRAL_STATUS_PHRASES.lunch_prepare[lang === 'vi' ? 'vi' : 'en'];
+        badgeColor = '#ea580c';
+        badgeBg = isAtmosphereDark ? 'rgba(249, 115, 22, 0.2)' : '#ffedd5';
+        badgeBorder = 'rgba(249, 115, 22, 0.35)';
+      } else if (minutesPastMidnight < 12 * 60 + 30) {
         badgeList = VIRAL_STATUS_PHRASES.lunch_eat[lang === 'vi' ? 'vi' : 'en'];
         badgeColor = '#ea580c';
         badgeBg = isAtmosphereDark ? 'rgba(249, 115, 22, 0.2)' : '#ffedd5';
@@ -570,8 +484,11 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     };
   }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark, wittyIndex, badgeIndex]);
 
-  // Clamped percent for mascot positioning (0 to 100%)
+  // Clamp the scene progress so the shared human/dog marker stays on the track.
   const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
+  const chaseSceneSize = 152;
+  // Center the full character scene along the usable track, including exact endpoints.
+  const mascotPosition = `calc(76px + ${mascotPositionPercent}% - ${mascotPositionPercent * 1.52}px)`;
 
   return (
     <Box
@@ -801,282 +718,40 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
               </Typography>
             </Tooltip>
 
-            <Tooltip
-              title={
-                lang === 'vi'
-                  ? `Linh thú: ${activeTheme.themeNameVi} • Bấm để chọn 12 con giáp & thú cute! 🐾`
-                  : `Mascot: ${activeTheme.themeNameEn} • Click to choose 12 Zodiac & cute pets! 🐾`
-              }
-              arrow
-            >
-              <IconButton
-                size="small"
-                onClick={handleOpenMascotMenu}
-                sx={{
-                  p: '5px',
-                  color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
-                  bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)',
-                  border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.2)'}`,
-                  '&:hover': {
-                    transform: 'scale(1.1)',
-                    bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.15)',
-                  },
-                }}
-                aria-label="choose mascot"
-              >
-                <MascotIcon sx={{ fontSize: '1rem' }} />
-              </IconButton>
-            </Tooltip>
           </Box>
         </Box>
 
-        {/* 2. Interactive Progress Track with Animated Running Mascot */}
-        <Box sx={{ position: 'relative', width: '100%', pt: 4.2, pb: 0.5 }}>
-          <Tooltip
-            title={`${activeTheme.themeNameVi} • ${activeMascot.nameVi} (${lang === 'vi' ? 'Bấm để đổi linh vật' : 'Click to change mascot'})`}
-            arrow
-            placement="top"
+        {/* Workday chase scene and clear timeline landmarks */}
+        <Box sx={{ position: 'relative', width: '100%', pt: 7.8, pb: 0.5 }}>
+          <Box
+            aria-label={lang === 'vi' ? 'Chó đuổi theo người chạy trên tiến độ ca làm' : 'Dog chasing a person along the workday progress'}
+            sx={{ position: 'absolute', left: mascotPosition, top: 0, transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', transition: 'left 1s cubic-bezier(.22,1,.36,1)' }}
           >
-            <Box
-              onClick={handleOpenMascotMenu}
-              sx={{
-                position: 'absolute',
-                left: `calc(${mascotPositionPercent}% + ${(1 - (mascotPositionPercent / 50)) * 18}px)`,
-                transform: 'translateX(-50%)',
-                top: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                transition: 'left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.2s ease',
-                zIndex: 3,
-                userSelect: 'none',
-                maxWidth: '180px',
-                pointerEvents: 'auto',
-                cursor: 'pointer',
-                '&:hover': {
-                  transform: 'translateX(-50%) scale(1.12)',
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  fontSize: '0.66rem',
-                  fontWeight: 800,
-                  px: 0.8,
-                  py: 0.2,
-                  borderRadius: '6px',
-                  bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.95)' : '#ffffff',
-                  color: isAtmosphereDark ? '#38bdf8' : '#0369a1',
-                  border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(2, 132, 199, 0.4)'}`,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-                  whiteSpace: 'nowrap',
-                  mb: 0.4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.3,
-                  transform: mascotPositionPercent < 15
-                    ? 'translateX(18%)'
-                    : mascotPositionPercent > 85
-                    ? 'translateX(-18%)'
-                    : 'none',
-                  transition: 'transform 0.3s ease',
-                }}
-              >
-                {lang === 'vi' ? activeMascot.soundTextVi : activeMascot.soundTextEn}
-              </Box>
-
-              {/* Natural Physical Runner with Decoupled Ground Shadow & Dust */}
-              <Box
-                sx={{
-                  position: 'relative',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {/* 1. Dust Puffs & Wind Streaks behind running paws */}
-                {isMascotRunning && (
-                  <>
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        left: '-16px',
-                        bottom: '4px',
-                        fontSize: '0.82rem',
-                        lineHeight: 1,
-                        pointerEvents: 'none',
-                        userSelect: 'none',
-                        animation: 'mascotDustPuff 0.68s infinite ease-out',
-                        '@keyframes mascotDustPuff': {
-                          '0%': {
-                            opacity: 0.95,
-                            transform: 'translateX(0) scale(0.65) rotate(0deg)',
-                          },
-                          '100%': {
-                            opacity: 0,
-                            transform: 'translateX(-15px) scale(1.3) rotate(-18deg)',
-                          },
-                        },
-                      }}
-                    >
-                      💨
-                    </Box>
-
-                    {/* Wind dash streamline */}
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        left: '-20px',
-                        top: '32%',
-                        width: 14,
-                        height: 2,
-                        borderRadius: 1,
-                        bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.65)' : 'rgba(2, 132, 199, 0.5)',
-                        boxShadow: isAtmosphereDark ? '0 0 6px rgba(56, 189, 248, 0.8)' : 'none',
-                        pointerEvents: 'none',
-                        animation: 'windStream 0.36s infinite linear',
-                        '@keyframes windStream': {
-                          '0%': { opacity: 0, transform: 'translateX(8px) scaleX(0.2)' },
-                          '40%': { opacity: 0.9, transform: 'translateX(0) scaleX(1)' },
-                          '100%': { opacity: 0, transform: 'translateX(-14px) scaleX(1.4)' },
-                        },
-                      }}
-                    />
-                  </>
-                )}
-
-                {/* 2. Articulated Runner (SVG Vector with realistic 4-limb gallop locomotion) */}
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    position: 'relative',
-                    transition: 'transform 0.2s ease',
-                    '&:hover': {
-                      transform: 'scale(1.08)',
-                    },
-                  }}
-                >
-                  <ArticulatedRunner
-                    themeId={activeTheme.id}
-                    category={activeTheme.category}
-                    isRunning={isMascotRunning}
-                    size={70}
-                    tooltip={`${activeTheme.themeNameVi} - ${activeMascot.nameVi}`}
-                  />
-                  {/* Full-body Animal Identity Badge */}
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      top: -6,
-                      right: -8,
-                      fontSize: '0.86rem',
-                      lineHeight: 1,
-                      filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))',
-                      bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                      borderRadius: '50%',
-                      p: '2px 3px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: `1.5px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.3)'}`,
-                      pointerEvents: 'none',
-                    }}
-                  >
-                    {activeTheme.icon}
-                  </Box>
-                </Box>
-
-                {/* 3. Decoupled Ground Shadow Physics on the Progress Track */}
-                <Box
-                  sx={{
-                    width: 32,
-                    height: 5,
-                    borderRadius: '50%',
-                    bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.7)' : 'rgba(15, 23, 42, 0.4)',
-                    mt: '-3px',
-                    pointerEvents: 'none',
-                    animation: isMascotRunning
-                      ? 'shadowPhysics 0.68s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
-                      : 'none',
-                    '@keyframes shadowPhysics': {
-                      '0%, 100%': {
-                        // Ground contact: shadow is wide, dark, sharp
-                        transform: 'scaleX(1.2) scaleY(1)',
-                        opacity: 0.7,
-                        filter: 'blur(0.5px)',
-                      },
-                      '25%': {
-                        // Push-off: shadow begins to shrink
-                        transform: 'scaleX(0.85) scaleY(0.85)',
-                        opacity: 0.45,
-                        filter: 'blur(1.5px)',
-                      },
-                      '50%': {
-                        // Peak air height: shadow shrinks, spreads, and diffuses into distance
-                        transform: 'scaleX(0.5) scaleY(0.6)',
-                        opacity: 0.2,
-                        filter: 'blur(3px)',
-                      },
-                      '75%': {
-                        // Descent: shadow sharpens as distance closes
-                        transform: 'scaleX(0.95) scaleY(0.95)',
-                        opacity: 0.52,
-                        filter: 'blur(1px)',
-                      },
-                    },
-                  }}
-                />
-              </Box>
+            <Box sx={{ position: 'absolute', left: '50%', top: -20, transform: 'translateX(-50%)', px: 1, py: 0.25, borderRadius: 2, whiteSpace: 'nowrap', fontSize: '.68rem', fontWeight: 800, color: isAtmosphereDark ? '#bae6fd' : '#075985', bgcolor: isAtmosphereDark ? 'rgba(15,23,42,.95)' : 'white', border: `1px solid ${isAtmosphereDark ? 'rgba(56,189,248,.45)' : 'rgba(2,132,199,.35)'}` }}>
+              {currentStage === 'before' ? (lang === 'vi' ? 'Sắp bắt đầu!' : 'Ready to start!') : currentStage === 'preparation' ? (lang === 'vi' ? 'Khởi động, chuẩn bị đi làm!' : 'Getting ready for work!') : currentStage === 'morning' ? (lang === 'vi' ? 'Vào vạch xuất phát!' : 'The chase begins!') : currentStage === 'lunch_prepare' ? (lang === 'vi' ? 'Chuẩn bị ăn trưa!' : 'Getting ready for lunch!') : currentStage === 'lunch_eat' ? (lang === 'vi' ? 'Nạp năng lượng nào!' : 'Lunch recharge!') : currentStage === 'lunch_nap' ? (lang === 'vi' ? 'Chợp mắt nạp pin!' : 'Power nap recharge!') : currentStage === 'afternoon' ? (lang === 'vi' ? 'Tiếp tục tiến lên!' : 'Keep moving!') : currentStage === 'pre_finish' ? (lang === 'vi' ? 'Sắp về đích!' : 'Almost there!') : (lang === 'vi' ? 'Tan làm thôi!' : 'Workday complete!')}
             </Box>
-          </Tooltip>
-
-          <LinearProgress
-            variant="determinate"
-            value={workProgressPercent}
-            sx={{
-              height: 9,
-              borderRadius: 4.5,
-              backgroundColor: isAtmosphereDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-              '& .MuiLinearProgress-bar': {
-                borderRadius: 4.5,
-                background: workStatus === 'after'
-                  ? 'linear-gradient(90deg, #a855f7 0%, #ec4899 100%)'
-                  : 'linear-gradient(90deg, #10b981 0%, #38bdf8 65%, #f59e0b 100%)',
-                boxShadow: isAtmosphereDark
-                  ? '0 0 12px rgba(56, 189, 248, 0.5)'
-                  : '0 0 8px rgba(16, 185, 129, 0.3)',
-              },
-            }}
-          />
-
-          {/* Clean Start and Finish Landmarks (No duplicate center text) */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.8 }}>
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-              }}
-            >
-              🏢 09:00 {lang === 'vi' ? 'Bắt đầu ca' : 'Start'}
-            </Typography>
-
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-              }}
-            >
-              🏠 18:00 {lang === 'vi' ? 'Tan làm' : 'Finish'}
-            </Typography>
+            <WorkdayChase stage={currentStage} dark={isAtmosphereDark} size={chaseSceneSize} />
           </Box>
 
+          <Box role="progressbar" aria-label={lang === 'vi' ? 'Tiến độ ca làm việc' : 'Workday progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={workProgressPercent} aria-valuetext={`${workProgressPercent}%`} sx={{ height: 18, position: 'relative', borderRadius: 99, overflow: 'hidden', bgcolor: isAtmosphereDark ? 'rgba(255,255,255,.13)' : 'rgba(15,23,42,.09)', boxShadow: 'inset 0 1px 3px rgba(15,23,42,.12)' }}>
+            <Box sx={{ position: 'absolute', inset: 0, width: `${workProgressPercent}%`, borderRadius: 99, background: workStatus === 'after' ? 'linear-gradient(90deg,#a855f7,#ec4899)' : 'linear-gradient(90deg,#10b981,#38bdf8 65%,#f59e0b)', boxShadow: isAtmosphereDark ? '0 0 12px rgba(56,189,248,.42)' : '0 0 8px rgba(16,185,129,.24)', transition: 'width 1s cubic-bezier(.22,1,.36,1)' }} />
+            {[0, 30.6, 44.4, 88.9, 100].map((point) => <Box key={point} sx={{ position: 'absolute', left: `${point}%`, top: '50%', width: 3, height: 14, borderRadius: 2, transform: 'translate(-50%,-50%)', zIndex: 1, bgcolor: point <= workProgressPercent ? 'rgba(255,255,255,.92)' : (isAtmosphereDark ? 'rgba(255,255,255,.42)' : 'rgba(71,85,105,.42)') }} />)}
+          </Box>
+
+          <Box sx={{ position: 'relative', mt: 0.7, height: { xs: 43, sm: 36 } }}>
+            {[
+              { at: 0, vi: 'Cống hiến', en: 'Start', time: '09:00', align: 'left' },
+              { at: 30.6, vi: 'Tập trung', en: 'Focus', time: '11:45', align: 'left' },
+              { at: 44.4, vi: 'Nghỉ trưa', en: 'Lunch', time: '13:00', align: 'right' },
+              { at: 88.9, vi: 'Nước rút', en: 'Final push', time: '17:00', align: 'right' },
+              { at: 100, vi: 'Tan làm', en: 'Finish', time: '18:00', align: 'right' },
+            ].map((mark) => <Box key={mark.time} sx={{ position: 'absolute', left: `${mark.at}%`, top: mark.time === '11:45' || mark.time === '17:00' ? 20 : 0, transform: mark.align === 'left' ? 'none' : mark.align === 'right' ? 'translateX(-100%)' : 'translateX(-50%)', textAlign: mark.align, whiteSpace: 'nowrap' }}>
+              <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, fontSize: { xs: '.58rem', sm: '.68rem' }, lineHeight: 1.25, color: mark.at <= workProgressPercent ? (isAtmosphereDark ? '#e2e8f0' : '#334155') : (isAtmosphereDark ? '#94a3b8' : '#64748b') }}>{lang === 'vi' ? mark.vi : mark.en}</Typography>
+              <Typography variant="caption" sx={{ display: 'block', fontSize: { xs: '.55rem', sm: '.64rem' }, color: isAtmosphereDark ? '#94a3b8' : '#64748b' }}>{mark.time}</Typography>
+            </Box>)}
+          </Box>
+
+        </Box>
           {/* Daily Report Reminder Toast Banner (17:30 to 18:00) */}
           {showReportReminder && (
             <Box
@@ -1277,298 +952,5 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         )}
       </Box>
 
-      {/* Mascot Companion Selector Popover */}
-      <Popover
-        open={Boolean(mascotAnchorEl)}
-        anchorEl={mascotAnchorEl}
-        onClose={handleCloseMascotMenu}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
-        PaperProps={{
-          sx: {
-            width: 400,
-            maxWidth: 'calc(100vw - 32px)',
-            maxHeight: 520,
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: '16px',
-            bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.96)' : '#ffffff',
-            backdropFilter: 'blur(16px)',
-            border: `1px solid ${isAtmosphereDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.25)'}`,
-            boxShadow: isAtmosphereDark
-              ? '0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.2)'
-              : '0 16px 40px rgba(0, 0, 0, 0.15), 0 0 20px rgba(2, 132, 199, 0.1)',
-            overflow: 'hidden',
-          },
-        }}
-      >
-        {/* Header */}
-        <Box
-          sx={{
-            p: 1.8,
-            pb: 1.2,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
-          }}
-        >
-          <Box>
-            <Typography
-              variant="subtitle1"
-              sx={{
-                fontWeight: 800,
-                color: isAtmosphereDark ? '#f8fafc' : '#0f172a',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.8,
-                fontSize: '0.98rem',
-              }}
-            >
-              🐾 {lang === 'vi' ? 'Chọn Linh Vật Đồng Hành' : 'Choose Companion Mascot'}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-                display: 'block',
-                mt: 0.2,
-              }}
-            >
-              {lang === 'vi'
-                ? 'Đồng hành theo dõi tiến độ ca làm việc hằng ngày'
-                : 'Your daily companion on the workday progress track'}
-            </Typography>
-          </Box>
-          <IconButton
-            size="small"
-            onClick={handleCloseMascotMenu}
-            sx={{ color: isAtmosphereDark ? '#94a3b8' : '#64748b' }}
-            aria-label="close mascot menu"
-          >
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
-
-        {/* Category Tabs */}
-        <Tabs
-          value={mascotTab}
-          onChange={(_, val: MascotCategory) => setMascotTab(val)}
-          variant="fullWidth"
-          sx={{
-            minHeight: 40,
-            borderBottom: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}`,
-            '& .MuiTab-root': {
-              minHeight: 40,
-              py: 0.8,
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              textTransform: 'none',
-              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-              '&.Mui-selected': {
-                color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
-              },
-            },
-            '& .MuiTabs-indicator': {
-              backgroundColor: isAtmosphereDark ? '#38bdf8' : '#0284c7',
-              height: 3,
-              borderRadius: '3px 3px 0 0',
-            },
-          }}
-        >
-          <Tab value="zodiac" label={lang === 'vi' ? '🌟 12 Con Giáp (12)' : '🌟 12 Zodiac (12)'} />
-          <Tab value="cute" label={lang === 'vi' ? '💖 Thú Cưng Cute (8)' : '💖 Cute Pets (8)'} />
-        </Tabs>
-
-        {/* Scrollable list of themes */}
-        <Box
-          sx={{
-            p: 1.5,
-            flex: 1,
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1,
-          }}
-        >
-          {MASCOT_THEMES.filter((theme) => theme.category === mascotTab).map((theme) => {
-            const isSelected = activeTheme.id === theme.id;
-            const currentStageInfo = theme.stages[currentStage] || theme.stages.morning;
-            return (
-              <Box
-                key={theme.id}
-                onClick={() => handleSelectTheme(theme.id)}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.4,
-                  p: 1.2,
-                  borderRadius: '12px',
-                  cursor: 'pointer',
-                  border: `1.5px solid ${
-                    isSelected
-                      ? isAtmosphereDark
-                        ? '#38bdf8'
-                        : '#0284c7'
-                      : isAtmosphereDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.08)'
-                  }`,
-                  bgcolor: isSelected
-                    ? isAtmosphereDark
-                      ? 'rgba(56, 189, 248, 0.16)'
-                      : 'rgba(2, 132, 199, 0.08)'
-                    : isAtmosphereDark
-                    ? 'rgba(255, 255, 255, 0.03)'
-                    : 'rgba(248, 250, 252, 0.8)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': {
-                    transform: 'translateY(-1px)',
-                    borderColor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(2, 132, 199, 0.4)',
-                    bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.12)',
-                  },
-                }}
-              >
-                {/* Animal Icon with Grounded Animation Preview */}
-                <Box
-                  sx={{
-                    width: 44,
-                    height: 48,
-                    borderRadius: '10px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.3)' : '#ffffff',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
-                    flexShrink: 0,
-                    pt: 0.4,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      fontSize: '1.5rem',
-                      lineHeight: 1,
-                      transform: 'scaleX(-1)',
-                      transformOrigin: '50% 90%',
-                      animation: isSelected
-                        ? 'cardBiomechanicalRun 0.54s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
-                        : 'cardSubtleFloat 2s infinite ease-in-out',
-                      '@keyframes cardBiomechanicalRun': {
-                        '0%, 100%': { transform: 'scaleX(-1) translateY(0) rotate(3deg) scale(1.10, 0.90)' },
-                        '25%': { transform: 'scaleX(-1) translateY(-4px) rotate(-7deg) scale(0.94, 1.08)' },
-                        '50%': { transform: 'scaleX(-1) translateY(-8px) rotate(-3deg) scale(0.98, 1.02)' },
-                        '75%': { transform: 'scaleX(-1) translateY(-2px) rotate(1deg) scale(1.02, 0.98)' },
-                      },
-                      '@keyframes cardSubtleFloat': {
-                        '0%, 100%': { transform: 'scaleX(-1) translateY(0)' },
-                        '50%': { transform: 'scaleX(-1) translateY(-3px)' },
-                      },
-                    }}
-                  >
-                    {currentStageInfo.emoji}
-                  </Box>
-                  <Box
-                    sx={{
-                      width: 20,
-                      height: 3,
-                      borderRadius: '50%',
-                      bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(15, 23, 42, 0.25)',
-                      mt: '1px',
-                      animation: isSelected
-                        ? 'cardShadowScale 0.54s infinite cubic-bezier(0.38, 0.04, 0.58, 1)'
-                        : 'none',
-                      '@keyframes cardShadowScale': {
-                        '0%, 100%': { transform: 'scaleX(1.15)', opacity: 0.65 },
-                        '50%': { transform: 'scaleX(0.55)', opacity: 0.25 },
-                      },
-                    }}
-                  />
-                </Box>
-
-                {/* Details */}
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.3 }}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: isSelected ? 800 : 700,
-                        color: isAtmosphereDark ? '#f8fafc' : '#0f172a',
-                        fontSize: '0.88rem',
-                      }}
-                    >
-                      {lang === 'vi' ? theme.themeNameVi : theme.themeNameEn}
-                    </Typography>
-                  </Box>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      display: 'block',
-                      color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-                      fontSize: '0.74rem',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {lang === 'vi' ? currentStageInfo.soundTextVi : currentStageInfo.soundTextEn}
-                  </Typography>
-                </Box>
-
-                {/* Selection Checkmark */}
-                {isSelected && (
-                  <CheckCircleIcon
-                    sx={{
-                      fontSize: '1.25rem',
-                      color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
-                      flexShrink: 0,
-                    }}
-                  />
-                )}
-              </Box>
-            );
-          })}
-        </Box>
-
-        {/* Footer Actions */}
-        <Box
-          sx={{
-            p: 1.2,
-            px: 1.8,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderTop: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
-            bgcolor: isAtmosphereDark ? 'rgba(0, 0, 0, 0.2)' : 'rgba(248, 250, 252, 0.8)',
-          }}
-        >
-          <Button
-            size="small"
-            startIcon={<ShuffleIcon fontSize="small" />}
-            onClick={handleRandomTheme}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
-            }}
-          >
-            {lang === 'vi' ? 'Đổi ngẫu nhiên' : 'Random Pick'}
-          </Button>
-          <Button
-            size="small"
-            onClick={handleCloseMascotMenu}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: '0.78rem',
-              color: isAtmosphereDark ? '#94a3b8' : '#64748b',
-            }}
-          >
-            {lang === 'vi' ? 'Đóng' : 'Close'}
-          </Button>
-        </Box>
-      </Popover>
-    </Box>
   );
 };

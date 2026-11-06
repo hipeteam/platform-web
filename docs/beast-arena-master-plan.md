@@ -1,4 +1,4 @@
-﻿# Bản Đánh Giá Toàn Diện & Kế Hoạch Cải Thiện Chi Tiết (Master Plan v4) — Đấu Trường Thần Thú 3v3
+# Bản Đánh Giá Toàn Diện & Kế Hoạch Cải Thiện Chi Tiết (Master Plan v4) — Đấu Trường Thần Thú 3v3
 
 > [!IMPORTANT]
 > Tài liệu này tổng hợp toàn bộ các điểm bất hợp lý về **Gameplay Loop**, **Hình thái Tiến hóa Sinh học 3D**, **Khác biệt Chiêu thức**, **Bố cục Sân đấu Chữ nhật Dọc/Ngang thân thiện**, **Kinh tế Mở khóa Chuồng thú**, **Thao tác Chọn/Bỏ chọn Đội hình**, **Cơ chế Vượt ải tuần tự + Quái ngẫu nhiên**, và **Chu kỳ Bắt đầu / Kết thúc trận đấu (Tự động tắt Auto khi hết 1 trận)** — tham chiếu trực tiếp từ các tựa game hàng đầu (*Dragon City*, *Monster Legends*, *Summoners War*, *Pokémon Stadium*, *Honkai: Star Rail*, *Teamfight Tactics*).
@@ -9,7 +9,7 @@
 
 | # | Hạng mục | Thực trạng chưa hợp lý trước đây | Chuẩn Game Phổ Biến & Giải pháp Triển khai |
 |---|---|---|---|
-| **1** | **Hình thái Thú & Giai đoạn Tiến hóa (Egg / Baby → Juvenile → Titan + Phụ kiện X, Y, Z)** | Thú ở Lv.1 và Lv.30 nhìn gần giống nhau, chưa có giai đoạn **Trứng (đối với loài đẻ trứng)** hay **Ấu thú nhỏ → Thú trưởng thành khổng lồ**, thiếu các bộ phận X/Y/Z phân biệt rõ Cấp độ, Độ hiếm, Tộc hệ. | • **Giai đoạn Trứng & Ấu Thú (`Lv.1 - Lv.4`)**: Các loài đẻ trứng (`dragon`, `raptor`, `turtle`, `phoenix`) có chế độ hiển thị **Trứng Nguyên Tố 3D nứt vỏ tỏa sáng** hoặc **Ấu Thú Baby (`0.65x`)**; thú có vú (`rabbit`, `fox`, `wolf`) là Ấu Thú Sơ Sinh.<br>• **Giai đoạn Trưởng Thành (`Stage 2 / Lv.5 - Lv.15`)**: Kích thước `0.95x`, mọc **X = Sừng Chiến Giáp**, **Y = Gai Lưng / Cầu Vai Nguyên Tố**.<br>• **Giai đoạn Thần Hóa (`Stage 3 / Lv.16+`)**: Kích thước `1.25x`, mọc thêm **Z = Đôi Cánh Vỗ Nhịp + Vũ Khí Tộc Hệ + Pháp Trận Chân Đế 3D theo Độ Hiếm (`Common` → `Mythic`)**. |
+| **1** | **Hình thái Thú & Giai đoạn Tiến hóa (Egg / Baby → Juvenile → Titan + Phụ kiện Tinh Giản Không Đè Lấn)** | Thú ở Lv.1 và Lv.30 nhìn gần giống nhau; các phụ kiện cũ như **Gai lưng tinh thể cắm vào người nhìn như lỗi mô hình/xuyên thấu mesh**, **Pháp trận lục giác 6 cánh xoay dưới chân gây rối mắt**, và **cánh đè lên chim/vũ khí kiếm khiên không hợp thú hoang**. | • **Giai đoạn Trứng & Ấu Thú (`Lv.1 - Lv.4`)**: Loài đẻ trứng (`dragon`, `raptor`, `turtle`, `phoenix`) có **Vỏ Trứng nứt nửa dưới**; thú có vú (`rabbit`, `fox`, `wolf`) là Ấu Thú Chibi (`0.72x`).<br>• **Giai đoạn Trưởng Thành (`Stage 2 / Lv.5 - Lv.15`)**: Kích thước `0.98x`, xuất hiện **Vương Miện / Mào Nguyên Tố Trên Cao (Stage X)** và **Linh Hỏa Quỹ Đạo Bay Quanh Thân (Stage Y)** — hoàn toàn bay ngoài không gian, **loại bỏ 100% gai cắm vào lưng**.<br>• **Giai đoạn Thần Hóa (`Stage 3 / Lv.16+`)**: Kích thước `1.28x`, mở **Vầng Sáng Thiên Giới (Celestial Halo)** + **Cánh Năng Lượng (Chỉ áp dụng cho thú chưa có cánh, chim/phượng hoàng chuyển sang Dải Đuôi Thần Quang)** + **Vòng Nhật Hoa Tiếp Đất Tinh Giản (Bỏ pháp trận lục giác xoay rối mắt)**. |
 | **2** | **Chiêu thức Chiến đấu (Skill Visuals & Choreography)** | Cả 3 kỹ năng của mọi thú đều bắn 1 quả cầu bay theo quỹ đạo giống hệt nhau, không phân biệt đòn Cận chiến, Phun tia, Mưa thiên thạch AoE hay Khiên/Hồi máu. | Xây dựng **5 Kiểu Vũ Đạo & Hiệu Ứng 3D Khác Biệt Hoàn Toàn**:<br>1. 🗡️ **Lao Tới Cận Chiến (`Melee Dash & Slash`)**: Thú phóng vọt tới sát mục tiêu trên sân 3D, chém vệt năng lượng bán nguyệt rồi lùi về.<br>2. 🔥 **Luồng Hơi Thở / Tia Laser (`Breath / Laser Beam`)**: Cột tia năng lượng 3D nối thẳng từ thú tới mục tiêu.<br>3. ☄️ **Mưa Thiên Thạch Từ Trời (`Sky Meteor Barrage AoE`)**: 6 quả cầu năng lượng giáng từ bầu trời xuống toàn bộ đội hình địch kèm sóng xung kích mặt đất.<br>4. 🛡️ **Cột Sáng Thánh Địa & Lồng Khiên Lục Giác (`Sanctuary Pillar & Hex Shield`)**: Chiếu cột sáng từ trời xuống đồng đội kèm lồng khiên 3D.<br>5. ❄️ **Xiềng Xích Băng / Hố Đen Khống Chế (`Frost Prison / Void Vortex`)**: Giam mục tiêu trong khối tinh thể 3D. |
 | **3** | **Sân Đấu 3v3 (Bố cục Chữ Nhật Dọc vs Ngang & Cảnh quan Thân thiện)** | Sân đấu chỉ là các khối trụ cứng nhắc đặt ngang, thiếu thảm cỏ, đường đá, hàng rào thân thiện; bố cục ngang làm khoảng cách 2 đội quá xa. | • Hỗ trợ **Sàn Đấu Chữ Nhật Dọc Chiến Thuật (`📐 Sàn Dọc Chữ Nhật` - Mặc định mới)**: Đội ta ở Tiền Tuyến phía dưới (góc nhìn 3/4 sau lưng gần người chơi), Đội địch ở phía trên đối diện giống *Pokémon Stadium / TFT / Clash Royale*, kèm nút chuyển đổi sang `Sàn Ngang` bất kỳ lúc nào.<br>• Thiết kế **Thung Lũng Chữ Nhật Bo Góc Thân Thiện**: Nền thảm cỏ/đá tự nhiên, đường viền gỗ/đá cổ đại, hoa cỏ `.glb`, cây cối, suối năng lượng hài hòa. |
 | **4** | **Cơ chế Mở Khóa & Nâng Cấp Chuồng Thú (`Habitat Economy`)** | Mới vào game đã mở sẵn miễn phí cả 4 chuồng sinh thái, làm mất động lực cày cuốc và sưu tầm như *Dragon City* / *Monster Legends*. | • **Mới vào chỉ mở 1 Chuồng duy nhất**: `🌿 Chuồng Rừng Linh Mộc (Lv.1)`.<br>• **3 Chuồng còn lại (`🌋 Hỏa Sơn`, `🌊 Thủy Cung`, `⚡ Thiên Lôi`) bị KHÓA (`🔒`)**: Người chơi phải dùng **Vàng + Kim Cương** hoặc **Quay Gacha trúng Giấy Phép Chuồng** để mở khóa!<br>• Mỗi chuồng đã mở có thể **Nâng Cấp Chuồng (`Lv.1 → Lv.5`)** để tăng sức chứa thú đi dạo và tăng `+25% Sản lượng Vàng/Thức ăn AFK` mỗi cấp. |
@@ -21,15 +21,30 @@
 
 ## 2. Kiến Trúc Chi Tiết Từng Hạng Mục Đã Cập Nhật
 
-### Hạng mục A: Hệ thống Hình Thái Sinh Học 3D (`threeModelCache.ts` & `MythicBeastVisual.tsx`)
+### Hạng mục A: Hệ thống Hình Thái Sinh Học 3D & Phụ Kiện Không Xuyên Thấu (`threeModelCache.ts` & `MythicBeastVisual.tsx`)
 - **Phân loại Sinh sản (`OVIPAROUS_ARCHETYPES`)**:
   - **Đẻ Trứng (`oviparous`)**: `dragon`, `raptor`, `turtle`, `phoenix` → Ở `Lv.1 - Lv.2` (Stage 1) khởi đầu trong **Vỏ Trứng Nguyên Tố 3D nứt nửa dưới (`EggShellCradle`)** với hình thái **Hatchling (`scale: 0.72x`)**.
   - **Đẻ Con (`viviparous`)**: `rabbit`, `fox`, `wolf`, `mammoth` → Ấu thú Chibi (`scale: 0.72x`).
   - **Tinh Linh Ma Thuật / Dị Biến (`construct`)**: `slime`, `golem`, `aberrant` → Lõi Tinh Thể Nguyên Thủy (`scale: 0.72x`).
-- **Hệ thống Phụ Kiện X / Y / Z theo Giai đoạn Cấp độ & Độ Hiếm**:
-  - **Phụ kiện X (Cấp 5+ / Stage 2)**: **Sừng Năng Lượng Đôi (`Crown Horns`)** + **Gai Chiến Giáp Vai (`Shoulder Pauldrons`)**.
-  - **Phụ kiện Y (Cấp 8+ / Epic+)**: **Gai Tinh Thể Lưng (`Dorsal Crystal Spines`)** + **Pháp Trận Chân Đế 6 Cánh theo 5 Nhóm (`Hexagram Pedestal Ring`)**.
-  - **Phụ kiện Z (Cấp 15+ / Stage 3 / Legendary & Mythic)**: **Đôi Cánh Thần Thoại Vỗ Nhịp (`Flapping Astral Wings`)** + **Hào Quang Đa Tầng (`Celestial Halo`)** + **Vũ Khí 3D Đặc Trưng Theo Vai Trò (`Khiên Tank / Trượng Support-Controller / Đao DPS`)**.
+- **Cải Tiến Triệt Để Hệ Thống Phụ Kiện (Khắc phục lỗi Gai Lưng & Pháp Trận Chân Đế)**:
+  - **LOẠI BỎ**:
+    1. ❌ **Gai lưng tinh thể cắm vào thân**: Không còn đâm xuyên tùy tiện vào thịt/mai/lông thú gây cảm giác lỗi mô hình.
+    2. ❌ **Pháp trận lục giác 6 góc xoay dưới chân (`Hexagram Pedestal Ring`)**: Loại bỏ các đa giác góc nhọn xoay gây nhấp nháy, rối mắt trên sân đấu 3v3.
+    3. ❌ **Cánh đè lên chim/phượng hoàng**: Không gắn thêm cánh giả vào các loài vốn đã có cánh.
+    4. ❌ **Vũ khí gươm giáo hiệp sĩ**: Thay thế bằng linh khí nguyên tố thuần khiết hợp với linh thú tự nhiên.
+  - **QUY CHUẨN MỚI — 3 TẦNG QUỸ ĐẠO KHÔNG XUYÊN THẤU (`No-Clipping Orbital Zones`)**:
+    - **Tầng Đỉnh Đầu (Crown / Head Zone - Stage X)**:
+      - *Loài Bò Sát / Rồng (`dragon`, `raptor`, `titan`)*: Cặp Sừng Năng Lượng Rồng Vương vươn cao kiêu hãnh.
+      - *Loài Chim (`phoenix`, `bat`, chim săn mồi)*: Mào Linh Vũ Ánh Sáng (`Crown Crest`) mềm mại trên đỉnh đầu.
+      - *Linh Thú 4 Chân (`rabbit`, `fox`, `wolf`)*: Tinh Tú Nguyệt Quang trán lơ lửng, không đè tai.
+      - *Thực Thể / Ma Thuật (`slime`, `golem`, `aberrant`)*: Lõi Tinh Thể Nguyên Tố bay lơ lửng trên đỉnh đầu (`targetHeight * 1.15`).
+    - **Tầng Quỹ Đạo Bay Quanh Thân (Floating Orbit - Stage Y & Epic+)**:
+      - 2–3 **Linh Hỏa / Đốm Sáng Nguyên Tố (Orbiting Will-o'-the-Wisps)** bay dập dềnh cách thân một khoảng an toàn (`radius = targetHeight * 0.55`), tạo cảm giác thần thánh huyền bí mà **hoàn toàn không chạm vào da lông của thú**.
+    - **Tầng Thần Hóa & Cánh Thiên Giới (Celestial Ascension - Stage Z & Legendary / Mythic)**:
+      - **Vầng Sáng Hào Quang (`Celestial Torus Halo`)**: Nằm cao phía sau gáy, không va chạm góc nhìn.
+      - **Cánh Năng Lượng 3D**: Chỉ kích hoạt cho thú mặt đất (`wolf`, `fox`, `dragon đất`, `aberrant`). Đối với chim/phượng hoàng, chuyển sang **Dải Đuôi Thần Quang Lấp Lánh (`Radiant Tail Ribbons`)**.
+    - **Chân Đế Tiếp Đất Tinh Gọn (Soft Ground Corona Aura)**:
+      - 1 vòng hào quang dạng sóng gradient mềm mại, tự động co giãn theo kích thước chân thú, xóa bỏ hoàn toàn hiện tượng răng cưa và rối mắt.
 
 ### Hạng mục B: Sàn Đấu Chữ Nhật Dọc Thân Thiện & 5 Kiểu Chiêu Thức 3D (`Arena3v3Stage.tsx`)
 - **2 Chế độ Bố cục Sân Đấu (`layoutMode: 'vertical' | 'horizontal'`)**:

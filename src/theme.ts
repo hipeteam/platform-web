@@ -3,15 +3,15 @@ import type { PaletteMode } from '@mui/material';
 
 export const getTheme = (mode: PaletteMode = 'dark') => createTheme({
   palette: {
-    mode: 'dark',
+    mode,
     primary: {
-      main: '#38bdf8', // Electric Sky Blue (Signature Platform Accent)
+      main: mode === 'dark' ? '#38bdf8' : '#0369a1', // Electric Sky Blue (Signature Platform Accent)
       light: '#7dd3fc',
       dark: '#0284c7',
       contrastText: '#070b14',
     },
     secondary: {
-      main: '#2dd4bf', // Neon Teal
+      main: mode === 'dark' ? '#2dd4bf' : '#0f766e', // Neon Teal
       light: '#5eead4',
       dark: '#0f766e',
       contrastText: '#070b14',
@@ -35,15 +35,15 @@ export const getTheme = (mode: PaletteMode = 'dark') => createTheme({
       contrastText: '#ffffff',
     },
     background: {
-      default: '#070b14', // Deep Tech Space Canvas
-      paper: 'rgba(15, 23, 42, 0.92)', // Glassmorphic Card Surface
+      default: mode === 'dark' ? '#070b14' : '#f1f5f9',
+      paper: mode === 'dark' ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
     },
     text: {
       // WCAG AAA High Contrast standards for dark mode
-      primary: '#ffffff',
-      secondary: '#94a3b8',
+      primary: mode === 'dark' ? '#ffffff' : '#0f172a',
+      secondary: mode === 'dark' ? '#cbd5e1' : '#475569',
     },
-    divider: 'rgba(255, 255, 255, 0.08)',
+    divider: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.16)',
   },
   typography: {
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',

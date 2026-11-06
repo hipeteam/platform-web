@@ -46,7 +46,7 @@ export const DynamicSkyGradient: React.FC<DynamicSkyGradientProps> = ({ conditio
         inset: 0,
         width: '100vw',
         height: '100vh',
-        background: getSkyBackground(),
+        background: `linear-gradient(180deg, rgba(2, 6, 23, 0.36), rgba(2, 6, 23, 0.22)), ${getSkyBackground()}`,
         transition: 'background 1.5s cubic-bezier(0.16, 1, 0.3, 1)',
         zIndex: -1,
       }}

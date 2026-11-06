@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useMemo, useEffect, useState, ReactNode } from 'react';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -23,21 +23,26 @@ interface ThemeProviderWrapperProps {
 }
 
 export function ThemeProviderWrapper({ children }: ThemeProviderWrapperProps) {
-  // Hard-locked to 'dark' mode as the single unified source of truth for the platform
-  const mode: ThemeMode = 'dark';
-  const toggleTheme = () => {};
-  const setMode = () => {};
+  const [mode, setMode] = useState<ThemeMode>(() => {
+    try {
+      const saved = localStorage.getItem('theme-mode') ?? localStorage.getItem('theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const toggleTheme = () => setMode((current) => current === 'dark' ? 'light' : 'dark');
 
   useEffect(() => {
     try {
-      localStorage.setItem('theme-mode', 'dark');
-      localStorage.setItem('theme', 'dark');
+      localStorage.setItem('theme-mode', mode);
+      localStorage.setItem('theme', mode);
     } catch {
       // ignore
     }
-  }, []);
+  }, [mode]);
 
-  const value = useMemo(() => ({ mode, toggleTheme, setMode }), []);
+  const value = useMemo(() => ({ mode, toggleTheme, setMode }), [mode]);
 
   return (
     <ThemeContext.Provider value={value}>

@@ -13,6 +13,9 @@ import {
   setStoredTarget,
   clearWaterStorage,
 } from './services/waterTrackerService';
+import { remainingWorkLine } from './services/remainingWorkLine';
+import { clearCachedWeather, readCachedWeather, writeCachedWeather } from './services/weatherApi';
+import type { CurrentWeather } from './types/daylight.types';
 
 describe('Daylight Features & Utility Services', () => {
   it('DEFAULT_LOCATION should be Phường Tân Sơn Hòa, Tân Bình with correct coordinates', () => {
@@ -114,6 +117,53 @@ describe('Daily Hydration Tracker (Nhật Ký Uống Nước)', () => {
     // Other user defaults to standard 250ml cup and 2000ml target
     expect(getStoredCupSize('usr_bob')).toBe(250);
     expect(getStoredTarget('usr_bob')).toBe(2000);
+  });
+});
+
+describe('remaining workday line', () => {
+  it('keeps a playful line when about 1h20 remains until 18:00', () => {
+    const line = remainingWorkLine('vi', 'working', 80 * 60);
+    expect(line).toContain('1 giờ 20 phút');
+    expect(line).toMatch(/não xếp balo/i);
+    expect(line).not.toBe('Còn 1 giờ 20 phút nữa tan làm.');
+  });
+
+  it('switches to a last-hour joke under 60 minutes', () => {
+    expect(remainingWorkLine('vi', 'working', 40 * 60)).toMatch(/đừng ai giao task/i);
+  });
+
+  it('celebrates after clock-out without going blunt', () => {
+    expect(remainingWorkLine('vi', 'after', 0)).toMatch(/máy tắt/i);
+  });
+});
+
+describe('Weather snapshot cache', () => {
+  const sample: CurrentWeather = {
+    temperature: 31,
+    feelsLike: 34,
+    conditionCode: 'PARTLY_CLOUDY',
+    conditionText: { vi: 'Ít mây', en: 'Partly Cloudy' },
+    humidity: 70,
+    windSpeed: 8,
+    uvIndex: 6,
+    precipitation: 0,
+    isDay: true,
+    locationName: 'Tân Sơn Hòa',
+    lastUpdated: '17:00',
+  };
+
+  beforeEach(() => {
+    clearCachedWeather();
+  });
+
+  it('returns the last snapshot for the same coordinates after reload', () => {
+    writeCachedWeather(10.7938, 106.6622, sample);
+    expect(readCachedWeather(10.7938, 106.6622)?.temperature).toBe(31);
+  });
+
+  it('ignores a snapshot from a different location', () => {
+    writeCachedWeather(10.7938, 106.6622, sample);
+    expect(readCachedWeather(21.0285, 105.8542)).toBeUndefined();
   });
 });
 

@@ -206,7 +206,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
   ];
 
   return (
-    <Box sx={{ p: { xs: 2.2, sm: 3 }, height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <Box sx={{ p: { xs: 2, sm: 2.2 }, height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* Header with Title and Mode Badges */}
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, flexWrap: 'nowrap', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>

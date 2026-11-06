@@ -55,7 +55,9 @@ const PEN_CX = 50;
 const PEN_CY = 54;
 const PEN_RX = 41;
 const PEN_RY = 33;
-const PEN_CLIP = `ellipse(${PEN_RX}% ${PEN_RY}% at ${PEN_CX}% ${PEN_CY}%)`;
+/** Walk inset leaves room for nameplates so they are not clipped at the fence. */
+const WALK_RX = PEN_RX * 0.62;
+const WALK_RY = PEN_RY * 0.52;
 
 function clampInsidePen(
   x: number,
@@ -63,8 +65,8 @@ function clampInsidePen(
   vx: number,
   vy: number
 ): { x: number; y: number; vx: number; vy: number } {
-  const nx = (x - PEN_CX) / PEN_RX;
-  const ny = (y - PEN_CY) / PEN_RY;
+  const nx = (x - PEN_CX) / WALK_RX;
+  const ny = (y - PEN_CY) / WALK_RY;
   const d2 = nx * nx + ny * ny;
   if (d2 <= 1) return { x, y, vx, vy };
   const len = Math.sqrt(d2) || 1;
@@ -72,11 +74,17 @@ function clampInsidePen(
   const nny = ny / len;
   const dot = vx * nnx + vy * nny;
   return {
-    x: PEN_CX + nnx * PEN_RX * 0.98,
-    y: PEN_CY + nny * PEN_RY * 0.98,
+    x: PEN_CX + nnx * WALK_RX * 0.96,
+    y: PEN_CY + nny * WALK_RY * 0.96,
     vx: dot > 0 ? vx - 2 * dot * nnx : vx,
     vy: dot > 0 ? vy - 2 * dot * nny : vy,
   };
+}
+
+function habitatCardAnchor(x: number, y: number): string {
+  const tx = x < PEN_CX - 14 ? '8%' : x > PEN_CX + 14 ? '-108%' : '-50%';
+  const ty = y < PEN_CY - 10 ? '4%' : y > PEN_CY + 12 ? '-108%' : '-50%';
+  return `translate(${tx}, ${ty})`;
 }
 
 function randomPointInPen(spread = 0.7): { x: number; y: number } {
@@ -713,7 +721,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               position: 'absolute',
               inset: 0,
               zIndex: 10,
-              clipPath: PEN_CLIP,
+              overflow: 'visible',
             }}
           >
           {droppedFoods.map((food) => (
@@ -753,10 +761,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   position: 'absolute',
                   left: `${agent.x}%`,
                   top: `${agent.y}%`,
-                  transform: 'translate(-50%, -50%)',
+                  transform: habitatCardAnchor(agent.x, agent.y),
                   zIndex: Math.round(agent.y),
                   cursor: 'pointer',
-                  transition: 'left 0.08s linear, top 0.08s linear',
+                  transition: 'left 0.08s linear, top 0.08s linear, transform 0.12s linear',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -807,9 +815,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     py: 0.25,
                     borderRadius: 1.2,
                     bgcolor: isSelected ? 'rgba(248, 250, 252, 0.95)' : 'rgba(9, 14, 23, 0.88)',
-                    border: `1px solid ${isSelected ? '#38bdf8' : 'rgba(255,255,255,0.22)'}`,
+                    border: '1px solid rgba(255,255,255,0.38)',
                     textAlign: 'center',
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.35)',
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.55)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   <Typography

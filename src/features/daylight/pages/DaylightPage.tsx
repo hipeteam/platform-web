@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Box, Grid, CircularProgress, useTheme, Card } from '@mui/material';
+import { Box, Grid, useTheme, Card } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/language-context';
-import { fetchLiveWeather } from '../services/weatherApi';
+import { fetchLiveWeather, readCachedWeather, writeCachedWeather } from '../services/weatherApi';
 import { calculateSolarTimes } from '../services/solarCalculator';
 import {
   UserLocation,
@@ -10,7 +10,6 @@ import {
   saveStoredLocation,
 } from '../services/locationService';
 import { DaylightHero } from '../components/DaylightHero';
-import { DaylightQuoteCard } from '../components/DaylightQuoteCard';
 import { WeatherCard } from '../components/WeatherCard';
 import { WaterTrackerView } from '../components/utility/WaterTrackerView';
 import { EyeErgoView } from '../components/utility/EyeErgoView';
@@ -53,14 +52,24 @@ export const DaylightPage: React.FC = () => {
     };
   }, []);
 
-  // Weather query using TanStack Query
+  const weatherLocationLabel = location.ward
+    ? `Phường ${location.ward}, ${location.district || location.city}`
+    : location.district || location.city;
+
+  // Weather query: keep the card mounted while fetching; reuse last snapshot so reload does not drop the tab.
   const {
     data: weather,
     isFetching,
     refetch,
   } = useQuery({
     queryKey: ['weather', location.latitude, location.longitude],
-    queryFn: () => fetchLiveWeather(location.latitude, location.longitude, location.ward ? `Phường ${location.ward}, ${location.district || location.city}` : (location.district || location.city)),
+    queryFn: async () => {
+      const next = await fetchLiveWeather(location.latitude, location.longitude, weatherLocationLabel);
+      writeCachedWeather(location.latitude, location.longitude, next);
+      return next;
+    },
+    placeholderData: (previous) =>
+      previous ?? readCachedWeather(location.latitude, location.longitude),
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   });
@@ -80,8 +89,26 @@ export const DaylightPage: React.FC = () => {
   const conditionCode = weather?.conditionCode || 'CLEAR';
   const isDay = weather?.isDay ?? solar.isDaylight;
 
+  const vnParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(currentDate);
+  const vnMinutes =
+    Number(vnParts.find((part) => part.type === 'hour')?.value ?? 0) * 60 +
+    Number(vnParts.find((part) => part.type === 'minute')?.value ?? 0);
+  const cardFocus: 'water' | 'goals' | 'rest' =
+    vnMinutes < 5 * 60 || vnMinutes >= 18 * 60
+      ? 'rest'
+      : vnMinutes < 9 * 60
+        ? 'water'
+        : vnMinutes >= 11 * 60 + 45 && vnMinutes < 13 * 60
+          ? 'rest'
+          : 'goals';
+
   const cardGlassStyle = {
-    borderRadius: '24px',
+    borderRadius: '16px',
     backgroundColor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
     backdropFilter: 'blur(16px)',
     WebkitBackdropFilter: 'blur(16px)',
@@ -95,6 +122,15 @@ export const DaylightPage: React.FC = () => {
     flexDirection: 'column',
     transition: 'all 0.3s ease',
   };
+
+  const emphasize = (target: 'water' | 'goals' | 'rest') =>
+    cardFocus === target
+      ? {
+          boxShadow: isDark
+            ? '0 0 0 2px rgba(56, 189, 248, 0.85), 0 10px 30px -5px rgba(0, 0, 0, 0.5)'
+            : '0 0 0 2px rgba(2, 132, 199, 0.7), 0 8px 25px -4px rgba(148, 163, 184, 0.15)',
+        }
+      : {};
 
   return (
     <Box sx={{ position: 'relative', minHeight: '100vh', width: '100%', overflow: 'hidden' }}>
@@ -114,12 +150,6 @@ export const DaylightPage: React.FC = () => {
           width: '100%',
         }}
       >
-        {/* Mobile/Tablet Quote Banner (On lg+ desktops, Quote is embedded in the Global Topbar) */}
-        <Box sx={{ display: { xs: 'block', lg: 'none' } }}>
-          <DaylightQuoteCard lang={lang} variant="banner" />
-        </Box>
-
-        {/* Tầng 1: Hero chào ngày mới, đồng hồ lớn, vị trí & thanh tiến độ ca làm việc với mascot */}
         <DaylightHero
           lang={lang}
           isDay={isDay}
@@ -127,48 +157,39 @@ export const DaylightPage: React.FC = () => {
           weather={weather}
         />
 
-        {/* Tầng 2: Core Workspace Dashboard (Thời Tiết Đa Năng 6/12 & Top 3 Ưu Tiên 6/12 - Cân xứng hoàn hảo) */}
-        <Grid container spacing={3} sx={{ mb: 3 }} alignItems="stretch">
+        <Grid container spacing={2} sx={{ mb: 2 }} alignItems="stretch">
           {/* Cột Trái 50%: Thời tiết trực tiếp & Chuỗi dự báo xu hướng 24h & 7 ngày */}
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
             <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', flex: 1 }}>
-              {weather ? (
-                <WeatherCard
-                  weather={weather}
-                  lang={lang}
-                  onRefresh={() => refetch()}
-                  onOpenLocationPicker={() => setLocationModalOpen(true)}
-                  isLoading={isFetching}
-                  goalsCount={goalsCount}
-                />
-              ) : (
-                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: 300 }}>
-                  <CircularProgress size={32} />
-                </Box>
-              )}
+              <WeatherCard
+                weather={weather}
+                lang={lang}
+                onRefresh={() => refetch()}
+                onOpenLocationPicker={() => setLocationModalOpen(true)}
+                isLoading={isFetching}
+                locationLabel={weatherLocationLabel}
+                goalsCount={goalsCount}
+              />
             </Box>
           </Grid>
 
           {/* Cột Phải 50%: Top 3 Ưu Tiên Hôm Nay (Daily Priorities) */}
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('goals'), width: '100%' }}>
               <DailyGoalsView lang={lang} onGoalsCountChange={setGoalsCount} />
             </Card>
           </Grid>
         </Grid>
 
-        {/* Tầng 3: Health & Wellness (Uống Nước 50% & Trạm Phục Hồi Sức Khỏe Công Sở 50% - Cân xứng) */}
-        <Grid container spacing={3} alignItems="stretch">
-          {/* Cột Trái 50%: Nhắc nhở & Theo dõi nước uống (Custom được cỡ ly) */}
+        <Grid container spacing={2} alignItems="stretch">
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('water'), width: '100%' }}>
               <WaterTrackerView lang={lang} />
             </Card>
           </Grid>
 
-          {/* Cột Phải 50%: Trạm phục hồi: Mắt 20-20-20, Hít thở 4-7-8, Giãn cơ 5 bước, Công thái học */}
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('rest'), width: '100%' }}>
               <EyeErgoView lang={lang} />
             </Card>
           </Grid>

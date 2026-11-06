@@ -147,7 +147,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
   return (
     <Box
       sx={{
-        p: { xs: 2.2, sm: 2.8 },
+        p: { xs: 2, sm: 2.2 },
         height: '100%',
         display: 'flex',
         flexDirection: 'column',

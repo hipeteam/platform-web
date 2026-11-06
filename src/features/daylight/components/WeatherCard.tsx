@@ -8,6 +8,7 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Skeleton,
 } from '@mui/material';
 import {
   Air as WindIcon,
@@ -23,11 +24,12 @@ import {
 import { CurrentWeather, Language, WeatherConditionCode } from '../types/daylight.types';
 
 interface WeatherCardProps {
-  weather: CurrentWeather;
+  weather?: CurrentWeather;
   lang: Language;
   onRefresh?: () => void;
   onOpenLocationPicker?: () => void;
   isLoading?: boolean;
+  locationLabel?: string;
   goalsCount?: number;
 }
 
@@ -59,10 +61,11 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   onRefresh,
   onOpenLocationPicker,
   isLoading,
+  locationLabel,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const forecast = weather.forecast;
+  const forecast = weather?.forecast;
   const hourly = forecast?.hourlyItems ?? [];
   const daily = forecast?.dailyItems ?? [];
 
@@ -116,8 +119,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
     >
       <CardContent
         sx={{
-          p: { xs: 2.2, sm: 2.8 },
-          '&:last-child': { pb: { xs: 2.2, sm: 2.8 } },
+          p: { xs: 2, sm: 2.2 },
+          '&:last-child': { pb: { xs: 2, sm: 2.2 } },
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
@@ -170,7 +173,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                   fontSize: { xs: '0.85rem', sm: '0.92rem' },
                 }}
               >
-                {weather.locationName}
+                {weather?.locationName || locationLabel || (lang === 'vi' ? 'Đang xác định vị trí' : 'Locating…')}
               </Typography>
               <ArrowDownIcon
                 sx={{
@@ -181,7 +184,15 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                 }}
               />
               <Chip
-                label={lang === 'vi' ? 'Trực tiếp' : 'Live'}
+                label={
+                  weather
+                    ? lang === 'vi'
+                      ? 'Trực tiếp'
+                      : 'Live'
+                    : lang === 'vi'
+                      ? 'Đang tải'
+                      : 'Loading'
+                }
                 size="small"
                 sx={{
                   fontWeight: 800,
@@ -226,6 +237,16 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
             border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(226, 232, 240, 0.8)'}`,
           }}
         >
+          {!weather ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8, width: '100%' }}>
+              <Skeleton variant="rounded" width={92} height={52} />
+              <Box sx={{ flex: 1 }}>
+                <Skeleton width="48%" height={22} />
+                <Skeleton width="36%" height={16} />
+              </Box>
+            </Box>
+          ) : (
+          <>
           {/* Temperature & Condition */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8 }}>
             <Typography
@@ -296,6 +317,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
               </Box>
             </Box>
           </Box>
+          </>
+          )}
         </Box>
 
         {/* 3. Hourly 24h Strip View (Always visible) */}
@@ -333,7 +356,13 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
               '::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(56, 189, 248, 0.3)', borderRadius: '3px' },
             }}
           >
-            {hourly.length === 0 ? (
+            {!weather ? (
+              <Box sx={{ py: 1.5, display: 'flex', gap: 1, width: '100%' }}>
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <Skeleton key={idx} variant="rounded" width={68} height={88} sx={{ flexShrink: 0 }} />
+                ))}
+              </Box>
+            ) : hourly.length === 0 ? (
               <Box sx={{ py: 1.5, textAlign: 'center', width: '100%', color: '#94a3b8' }}>
                 {lang === 'vi' ? 'Đang cập nhật số liệu giờ...' : 'Loading hourly forecast...'}
               </Box>
@@ -446,7 +475,12 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            {visibleDays.map((day, idx) => {
+            {!weather ? (
+              Array.from({ length: 3 }).map((_, idx) => (
+                <Skeleton key={idx} variant="rounded" height={44} />
+              ))
+            ) : (
+            visibleDays.map((day, idx) => {
               const emoji = CONDITION_EMOJIS[day.conditionCode] || '🌤️';
               const leftOffset = Math.max(0, ((day.tempMin - minTemp) / tempSpan) * 100);
               const barWidth = Math.max(12, ((day.tempMax - day.tempMin) / tempSpan) * 100);
@@ -523,7 +557,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                   </Box>
                 </Box>
               );
-            })}
+            })
+            )}
           </Box>
         </Box>
       </CardContent>

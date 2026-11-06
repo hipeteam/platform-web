@@ -1,21 +1,19 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Box,
   Typography,
-  Chip,
   useTheme,
-  Tooltip,
   Button,
-  Grid,
 } from '@mui/material';
 import {
-  CalendarToday as CalendarIcon,
   Check as CheckIcon,
   Umbrella as RainIcon,
   DirectionsBike as CommuteIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
+import { remainingWorkLine } from '../services/remainingWorkLine';
 import { WorkdayChase } from './WorkdayChase';
+import { DaylightQuoteCard } from './DaylightQuoteCard';
 
 interface DaylightHeroProps {
   lang: Language;
@@ -169,6 +167,93 @@ export const VIRAL_STATUS_PHRASES = {
   },
 };
 
+const STAGE_LINE = {
+  before: { vi: 'Sắp bắt đầu!', en: 'Ready to start!' },
+  preparation: { vi: 'Khởi động, chuẩn bị đi làm!', en: 'Getting ready for work!' },
+  morning: { vi: 'Vào vạch xuất phát!', en: 'The chase begins!' },
+  lunch_prepare: { vi: 'Chuẩn bị ăn trưa!', en: 'Getting ready for lunch!' },
+  lunch_eat: { vi: 'Nạp năng lượng nào!', en: 'Lunch recharge!' },
+  lunch_nap: { vi: 'Chợp mắt nạp pin!', en: 'Power nap recharge!' },
+  afternoon: { vi: 'Hết trưa, vào ca chiều!', en: 'Lunch is over — afternoon shift!' },
+  pre_finish: { vi: 'Sắp về đích!', en: 'Almost there!' },
+  after: { vi: 'Tan làm thôi!', en: 'Workday complete!' },
+} as const;
+
+function stageBarFill(stage: keyof typeof STAGE_LINE, isAfter: boolean, dark: boolean) {
+  if (isAfter || stage === 'after') {
+    return {
+      background: 'linear-gradient(90deg,#a855f7,#ec4899)',
+      boxShadow: dark ? '0 0 10px rgba(168, 85, 247, 0.28)' : '0 0 6px rgba(168, 85, 247, 0.16)',
+    };
+  }
+  if (stage === 'lunch_prepare' || stage === 'lunch_eat' || stage === 'lunch_nap') {
+    return {
+      background: 'linear-gradient(90deg,#fb923c,#f59e0b)',
+      boxShadow: dark ? '0 0 8px rgba(249, 115, 22, 0.28)' : '0 0 5px rgba(249, 115, 22, 0.16)',
+    };
+  }
+  if (stage === 'pre_finish') {
+    return {
+      background: 'linear-gradient(90deg,#f59e0b,#fde047)',
+      boxShadow: dark ? '0 0 8px rgba(245, 158, 11, 0.28)' : '0 0 5px rgba(245, 158, 11, 0.16)',
+    };
+  }
+  if (stage === 'afternoon') {
+    return {
+      background: 'linear-gradient(90deg,#38bdf8,#f59e0b)',
+      boxShadow: dark ? '0 0 8px rgba(56, 189, 248, 0.28)' : '0 0 5px rgba(56, 189, 248, 0.14)',
+    };
+  }
+  if (stage === 'before' || stage === 'preparation') {
+    return {
+      background: 'linear-gradient(90deg,#64748b,#38bdf8)',
+      boxShadow: dark ? '0 0 6px rgba(100, 116, 139, 0.25)' : '0 0 4px rgba(100, 116, 139, 0.12)',
+    };
+  }
+  return {
+    background: 'linear-gradient(90deg,#10b981,#38bdf8)',
+    boxShadow: dark ? '0 0 8px rgba(16, 185, 129, 0.28)' : '0 0 5px rgba(16, 185, 129, 0.14)',
+  };
+}
+
+function compactNearRainLine(lang: Language, rainPct: number, hasRainSoon: boolean): string {
+  if (lang === 'vi') {
+    if (rainPct >= 70) return `Trong 1–2 giờ nữa khả năng mưa rào khá cao (${rainPct}%).`;
+    if (hasRainSoon || rainPct >= 40) return `Trong 1–2 giờ nữa có thể mưa nhẹ rải rác (${rainPct}%).`;
+    return 'Trong 1–2 giờ nữa trời khô, chưa thấy mưa.';
+  }
+  if (rainPct >= 70) return `Rain looks likely over the next 1–2 hours (${rainPct}%).`;
+  if (hasRainSoon || rainPct >= 40) return `A little scattered rain is possible in the next 1–2 hours (${rainPct}%).`;
+  return 'The next 1–2 hours look dry.';
+}
+
+function compactCommuteLine(
+  lang: Language,
+  temperature: number,
+  rainPct: number,
+  adviceVi: string,
+  adviceEn: string,
+): string {
+  const rainy = rainPct >= 40 || /mưa|rain|umbrella|áo mưa/i.test(lang === 'vi' ? adviceVi : adviceEn);
+  const hot = temperature >= 34;
+  if (lang === 'vi') {
+    if (rainy) return `Tan làm lúc 18h: ${temperature}°, khả năng mưa ${rainPct}%. Nên mang theo áo mưa hoặc ô.`;
+    if (hot) return `Tan làm lúc 18h: ${temperature}°. Đường về còn oi, nên chống nắng và uống nước.`;
+    return `Tan làm lúc 18h: ${temperature}°, trời khô dễ chịu trên đường về.`;
+  }
+  if (rainy) return `Heading home at 18:00: ${temperature}°, ${rainPct}% chance of rain. An umbrella or raincoat will help.`;
+  if (hot) return `Heading home at 18:00: ${temperature}°. It will still feel hot — shade and water help.`;
+  return `Heading home at 18:00: ${temperature}°, a dry and easy commute.`;
+}
+
+const WORKDAY_MARKS = [
+  { at: 0, vi: 'Cống hiến', en: 'Start', time: '09:00' },
+  { at: 30.6, vi: 'Nghỉ trưa', en: 'Lunch', time: '11:45' },
+  { at: 44.4, vi: 'Hết trưa', en: 'Lunch ends', time: '13:00' },
+  { at: 88.9, vi: 'Nước rút', en: 'Final push', time: '17:00' },
+  { at: 100, vi: 'Tan làm', en: 'Finish', time: '18:00' },
+] as const;
+
 export const DaylightHero: React.FC<DaylightHeroProps> = ({
   lang,
   isDay,
@@ -189,23 +274,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       return false;
     }
   });
-
-  // Witty capitalism & workday mood phrase index (click-to-shuffle)
-  const [wittyIndex, setWittyIndex] = useState(0);
-  const cycleWittyMood = useCallback(() => {
-    setWittyIndex((prev) => prev + 1);
-  }, []);
-
-  // Click-to-shuffle viral status badge
-  const [badgeIndex, setBadgeIndex] = useState(() => {
-    const dayOfYear = Math.floor(
-      (new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000
-    );
-    return dayOfYear;
-  });
-  const cycleBadgePhrase = useCallback(() => {
-    setBadgeIndex((prev) => prev + 1);
-  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -257,10 +325,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     countdownSeconds = Math.max(0, endSec - currentSec);
   }
 
-  const remHours = Math.floor(countdownSeconds / 3600);
-  const remMinutes = Math.floor((countdownSeconds % 3600) / 60);
-  const remSeconds = countdownSeconds % 60;
-
   // Lunch has three visible phases while work progress keeps its original 09:00–18:00 scale.
   const currentStage = useMemo<'before' | 'preparation' | 'morning' | 'lunch_prepare' | 'lunch_eat' | 'lunch_nap' | 'afternoon' | 'pre_finish' | 'after'>(() => {
     if (minutesPastMidnight < 8 * 60) return 'before';
@@ -310,49 +374,10 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     return '🌙'; // Đêm tĩnh lặng
   };
 
-  const getSubGreeting = () => {
-    if (hours >= 5 && hours < 9) {
-      return lang === 'vi'
-        ? 'Một tách cà phê nồng nàn, tinh thần sảng khoái sẵn sàng đè bẹp mọi deadline.'
-        : 'A warm brew, high spirits, ready to crush every deadline today.';
-    } else if (hours >= 9 && (hours < 11 || (hours === 11 && minutes < 45))) {
-      return lang === 'vi'
-        ? 'Đang trong khung giờ vàng của sự tập trung, code mượt mà không một vết gợn.'
-        : 'Prime focus hours: clean code, smooth commits, zero interruptions.';
-    } else if (hours >= 11 && hours < 13) {
-      if (hours === 11 || (hours === 12 && minutes < 30)) {
-        return lang === 'vi'
-          ? 'Ăn thật no, nạp thật đẫy mana - trời đánh còn tránh bữa cơm trưa cơ mà!'
-          : 'Eat well and recharge your mana - food comes first above all bugs!';
-      } else {
-        return lang === 'vi'
-          ? 'Chợp mắt tí xíu cho não bộ hồi sinh, chiều tỉnh táo combat tiếp.'
-          : 'A quick restful nap to reboot the brain for the afternoon battle.';
-      }
-    } else if (hours >= 13 && hours < 17) {
-      return lang === 'vi'
-        ? 'Một ly trà sữa sương sương, xốc lại tinh thần vượt qua cơn buồn ngủ buổi chiều.'
-        : 'A splash of iced tea to revive the soul and power past the afternoon slump.';
-    } else if (hours >= 17 && hours < 18) {
-      return lang === 'vi'
-        ? 'Gói ghém công việc gọn gàng, chuẩn bị rút lui trong trật tự và danh dự.'
-        : 'Wrapping up tasks, preparing an honorable and graceful departure.';
-    } else if (hours >= 18 && hours < 22) {
-      return lang === 'vi'
-        ? 'Đóng laptop, tắt thông báo, bật chế độ tận hưởng cuộc sống riêng thôi nào!'
-        : 'Close laptops, mute notifications, and enjoy your well-earned freedom!';
-    } else {
-      return lang === 'vi'
-        ? 'Ngủ sớm để bảo tồn nhan sắc và nơ-ron thần kinh, mai còn sức kiếm tiền tiếp.'
-        : 'Sleep early to preserve your sanity and neurons for tomorrow’s adventures.';
-    }
-  };
-
   const formattedTime = currentTime.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: false,
   });
 
@@ -364,138 +389,22 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     day: 'numeric',
   });
 
-  // Stage details for the Unified Workday Hub
-  const stageInfo = useMemo(() => {
-    const timeFormatted = `${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}p ${remSeconds}s`;
-    const timeFormattedEn = `${remHours > 0 ? `${remHours}h ` : ''}${remMinutes}m ${remSeconds}s`;
-
-    if (workStatus === 'before') {
-      const viPhrases = [
-        `⏳ Còn ${timeFormatted} nữa làm nô lệ tư bản`,
-        `⏳ Còn ${timeFormatted} nữa cống hiến cho tư bản`,
-        `⏳ Còn ${timeFormatted} nữa bán mình cho tư bản`,
-        `⏳ Còn ${timeFormatted} tận hưởng tự do trước giờ G`,
-        `⏳ Còn ${timeFormatted} nữa điểm danh chấm công`,
-      ];
-      const enPhrases = [
-        `⏳ ${timeFormattedEn} until corporate servitude`,
-        `⏳ ${timeFormattedEn} to serve capitalism`,
-        `⏳ ${timeFormattedEn} of sweet freedom left`,
-        `⏳ ${timeFormattedEn} until clock-in grind`,
-      ];
-
-      const beforeList = lang === 'vi' ? VIRAL_STATUS_PHRASES.before.vi : VIRAL_STATUS_PHRASES.before.en;
-      return {
-        badge: beforeList[badgeIndex % beforeList.length],
-        progressText: '0%',
-        color: '#d97706',
-        bg: isAtmosphereDark ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
-        border: 'rgba(245, 158, 11, 0.35)',
-        countdownText: lang === 'vi'
-          ? viPhrases[wittyIndex % viPhrases.length]
-          : enPhrases[wittyIndex % enPhrases.length],
-      };
-    }
-    if (workStatus === 'after') {
-      const viAfter = [
-        '🎉 Đã thoát ly tư bản thành công!',
-        '✨ Đã giải cứu bản thân, về nhà thôi!',
-        '🍻 Hết giờ làm, xõa thôi anh em!',
-        '🛵 Phóng nhanh kẻo kẹt xe anh em ơi!',
-      ];
-      const enAfter = [
-        '🎉 Escaped corporate servitude!',
-        '✨ Workday done, sweet freedom unlocked!',
-      ];
-      const afterList = lang === 'vi' ? VIRAL_STATUS_PHRASES.after.vi : VIRAL_STATUS_PHRASES.after.en;
-      return {
-        badge: afterList[badgeIndex % afterList.length],
-        progressText: '100%',
-        color: '#9333ea',
-        bg: isAtmosphereDark ? 'rgba(168, 85, 247, 0.25)' : '#f3e8ff',
-        border: 'rgba(168, 85, 247, 0.4)',
-        countdownText: lang === 'vi'
-          ? viAfter[wittyIndex % viAfter.length]
-          : enAfter[wittyIndex % enAfter.length],
-      };
-    }
-    // In work hours: pick appropriate viral phrase pool based on specific sub-stage
-    let badgeList = VIRAL_STATUS_PHRASES.morning[lang === 'vi' ? 'vi' : 'en'];
-    let badgeColor = '#0284c7';
-    let badgeBg = isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#e0f2fe';
-    let badgeBorder = 'rgba(56, 189, 248, 0.35)';
-
-    if (hours < 11 || (hours === 11 && minutes < 45)) {
-      badgeList = VIRAL_STATUS_PHRASES.morning[lang === 'vi' ? 'vi' : 'en'];
-      badgeColor = '#0284c7';
-      badgeBg = isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#e0f2fe';
-      badgeBorder = 'rgba(56, 189, 248, 0.35)';
-    } else if (minutesPastMidnight < 13 * 60) {
-      if (minutesPastMidnight < 12 * 60) {
-        badgeList = VIRAL_STATUS_PHRASES.lunch_prepare[lang === 'vi' ? 'vi' : 'en'];
-        badgeColor = '#ea580c';
-        badgeBg = isAtmosphereDark ? 'rgba(249, 115, 22, 0.2)' : '#ffedd5';
-        badgeBorder = 'rgba(249, 115, 22, 0.35)';
-      } else if (minutesPastMidnight < 12 * 60 + 30) {
-        badgeList = VIRAL_STATUS_PHRASES.lunch_eat[lang === 'vi' ? 'vi' : 'en'];
-        badgeColor = '#ea580c';
-        badgeBg = isAtmosphereDark ? 'rgba(249, 115, 22, 0.2)' : '#ffedd5';
-        badgeBorder = 'rgba(249, 115, 22, 0.35)';
-      } else {
-        badgeList = VIRAL_STATUS_PHRASES.lunch_rest[lang === 'vi' ? 'vi' : 'en'];
-        badgeColor = '#7c3aed';
-        badgeBg = isAtmosphereDark ? 'rgba(139, 92, 246, 0.2)' : '#f3e8ff';
-        badgeBorder = 'rgba(139, 92, 246, 0.35)';
-      }
-    } else if (hours < 17) {
-      badgeList = VIRAL_STATUS_PHRASES.afternoon[lang === 'vi' ? 'vi' : 'en'];
-      badgeColor = '#db2777';
-      badgeBg = isAtmosphereDark ? 'rgba(236, 72, 153, 0.2)' : '#fce7f3';
-      badgeBorder = 'rgba(236, 72, 153, 0.35)';
-    } else {
-      badgeList = VIRAL_STATUS_PHRASES.pre_finish[lang === 'vi' ? 'vi' : 'en'];
-      badgeColor = '#059669';
-      badgeBg = isAtmosphereDark ? 'rgba(16, 185, 129, 0.22)' : '#dcfce7';
-      badgeBorder = 'rgba(16, 185, 129, 0.35)';
-    }
-
-    const viWork = [
-      `⏳ Còn ${timeFormatted} nữa thoát ly tư bản`,
-      `⏳ Còn ${timeFormatted} nữa được tự do`,
-      `⏳ Còn ${timeFormatted} nữa hoàn lương về nhà`,
-      `⏳ Còn ${timeFormatted} nữa tắt máy sập nguồn`,
-      `⏳ Còn ${timeFormatted} nữa trốn sếp về sớm`,
-    ];
-    const enWork = [
-      `⏳ ${timeFormattedEn} until corporate escape`,
-      `⏳ ${timeFormattedEn} until sweet freedom`,
-      `⏳ ${timeFormattedEn} until clock-out`,
-    ];
-
-    return {
-      badge: badgeList[badgeIndex % badgeList.length],
-      progressText: `${workProgressPercent}%`,
-      color: badgeColor,
-      bg: badgeBg,
-      border: badgeBorder,
-      countdownText: lang === 'vi'
-        ? viWork[wittyIndex % viWork.length]
-        : enWork[wittyIndex % enWork.length],
-    };
-  }, [workStatus, workProgressPercent, remHours, remMinutes, remSeconds, hours, minutes, lang, isAtmosphereDark, wittyIndex, badgeIndex]);
-
   // Clamp the scene progress so the shared human/dog marker stays on the track.
   const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
-  const chaseSceneSize = 152;
-  // Center the full character scene along the usable track, including exact endpoints.
-  const mascotPosition = `calc(76px + ${mascotPositionPercent}% - ${mascotPositionPercent * 1.52}px)`;
+  const chaseSceneSize = 112;
+  const mascotPosition = `calc(${chaseSceneSize / 2}px + ${mascotPositionPercent}% - ${mascotPositionPercent * (chaseSceneSize / 100)}px)`;
+
+  const remainingLine = remainingWorkLine(lang, workStatus, countdownSeconds);
+
+  const mute = isAtmosphereDark ? 'rgba(226, 232, 240, 0.78)' : '#475569';
+  const ink = isAtmosphereDark ? '#f8fafc' : '#0f172a';
 
   return (
     <Box
       sx={{
-        mb: 3,
-        p: { xs: 2.2, sm: 3 },
-        borderRadius: '24px',
+        mb: 2,
+        p: { xs: 1.6, sm: 2 },
+        borderRadius: '16px',
         backgroundColor: isAtmosphereDark
           ? 'rgba(15, 23, 42, 0.65)'
           : 'rgba(255, 255, 255, 0.85)',
@@ -519,8 +428,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           alignItems: { xs: 'flex-start', sm: 'center' },
           justifyContent: 'space-between',
           flexDirection: { xs: 'column-reverse', sm: 'row' },
-          gap: 2,
-          mb: 2.2,
+          gap: 1.5,
+          mb: 0.85,
         }}
       >
         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -528,41 +437,16 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
             variant="h4"
             sx={{
               fontWeight: 800,
-              fontSize: { xs: '1.5rem', sm: '1.85rem', md: '2.1rem' },
-              color: isAtmosphereDark ? '#ffffff' : '#0f172a',
-              letterSpacing: '-0.025em',
-              mb: 0.4,
-              lineHeight: 1.2,
-              textShadow: isAtmosphereDark
-                ? '0 2px 14px rgba(0, 0, 0, 0.9)'
-                : '0 1px 3px rgba(255, 255, 255, 0.9)',
+              fontSize: { xs: '1.4rem', sm: '1.7rem' },
+              color: ink,
+              letterSpacing: '-0.03em',
+              lineHeight: 1.15,
             }}
           >
             {getGreeting()}{' '}
-            <Box
-              component="span"
-              sx={{
-                display: 'inline-block',
-                transition: 'transform 0.3s ease',
-                cursor: 'default',
-                userSelect: 'none',
-                '&:hover': { transform: 'scale(1.2) rotate(8deg)' },
-              }}
-            >
+            <Box component="span" sx={{ display: 'inline-block' }}>
               {getGreetingIcon()}
             </Box>
-          </Typography>
-          <Typography
-            variant="body1"
-            noWrap
-            title={getSubGreeting()}
-            sx={{
-              color: isAtmosphereDark ? 'rgba(255, 255, 255, 0.88)' : '#1e293b',
-              fontSize: { xs: '0.88rem', md: '0.96rem' },
-              fontWeight: isAtmosphereDark ? 500 : 400,
-            }}
-          >
-            {getSubGreeting()}
           </Typography>
         </Box>
 
@@ -572,186 +456,176 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
             flexDirection: 'column',
             alignItems: { xs: 'flex-start', sm: 'flex-end' },
             flexShrink: 0,
-            gap: 0.6,
           }}
         >
           <Typography
             variant="h3"
             sx={{
               fontWeight: 800,
-              fontSize: { xs: '1.8rem', sm: '2.2rem', md: '2.5rem' },
-              fontFamily: 'monospace',
+              fontSize: { xs: '1.55rem', sm: '1.85rem' },
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
               letterSpacing: '-0.03em',
               lineHeight: 1,
-              color: isAtmosphereDark ? '#38bdf8' : '#0284c7',
+              color: ink,
               fontFeatureSettings: '"tnum"',
-              textShadow: isAtmosphereDark
-                ? '0 0 20px rgba(56, 189, 248, 0.4), 0 2px 4px rgba(0, 0, 0, 0.8)'
-                : '0 2px 6px rgba(2, 132, 199, 0.2)',
             }}
           >
             {formattedTime}
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
-            <Chip
-              icon={<CalendarIcon sx={{ fontSize: '0.85rem !important' }} />}
-              label={formattedDate}
-              size="small"
-              sx={{
-                height: '24px',
-                fontWeight: 600,
-                fontSize: '0.75rem',
-                backgroundColor: isAtmosphereDark
-                  ? 'rgba(30, 41, 59, 0.9)'
-                  : 'rgba(255, 255, 255, 0.95)',
-                color: isAtmosphereDark ? '#cbd5e1' : theme.palette.text.primary,
-                border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(203, 213, 225, 0.95)'}`,
-              }}
-            />
-            
-          </Box>
+          <Typography variant="caption" sx={{ mt: 0.35, color: mute, fontWeight: 600 }}>
+            {formattedDate}
+          </Typography>
         </Box>
       </Box>
 
-      {/* =========================================================================
-          STREAMLINED WORKDAY RHYTHM HUB (TIẾN ĐỘ CA LÀM + LINH VẬT + CẢNH BÁO MƯA)
-          ========================================================================= */}
-      <Box
-        sx={{
-          p: { xs: 1.8, sm: 2.2 },
-          borderRadius: '18px',
-          backgroundColor: isAtmosphereDark
-            ? 'rgba(30, 41, 59, 0.72)'
-            : 'rgba(241, 245, 249, 0.85)',
-          backdropFilter: 'blur(16px)',
-          border: `1px solid ${
-            isAtmosphereDark
-              ? 'rgba(255, 255, 255, 0.16)'
-              : 'rgba(203, 213, 225, 0.9)'
-          }`,
-          boxShadow: isAtmosphereDark
-            ? '0 6px 24px -4px rgba(0, 0, 0, 0.45)'
-            : '0 4px 16px -2px rgba(148, 163, 184, 0.2)',
-        }}
-      >
-        {/* 1. Stage Badge & Live Countdown Header + Mascot Switcher */}
+      {forecast && (
         <Box
           sx={{
+            mb: 1,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 1.2,
-            mb: 1.5,
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: { xs: 0.35, sm: 2.5 },
           }}
         >
-          <Tooltip
-            title={lang === 'vi' ? 'Bấm để đổi câu trạng thái viral! 🎲' : 'Click to shuffle viral status! 🎲'}
-            arrow
-          >
-            <Chip
-              label={stageInfo.badge}
-              size="small"
-              onClick={cycleBadgePhrase}
-              sx={{
-                fontWeight: 800,
-                fontSize: '0.8rem',
-                py: 0.4,
-                px: 0.8,
-                backgroundColor: stageInfo.bg,
-                color: stageInfo.color,
-                border: `1px solid ${stageInfo.border}`,
-                borderRadius: '10px',
-                cursor: 'pointer',
-                userSelect: 'none',
-                transition: 'all 0.2s ease',
-                '&:hover': {
-                  transform: 'scale(1.05)',
-                  boxShadow: isAtmosphereDark
-                    ? '0 2px 10px rgba(0, 0, 0, 0.4)'
-                    : '0 2px 10px rgba(0, 0, 0, 0.1)',
-                },
-                '&:active': {
-                  transform: 'scale(0.97)',
-                },
-              }}
-            />
-          </Tooltip>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Tooltip
-              title={lang === 'vi' ? 'Bấm để đổi câu nói hài hước' : 'Click to shuffle funny mood'}
-              arrow
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.8, flex: 1, minWidth: 0 }}>
+            <RainIcon sx={{ fontSize: '1.05rem', color: mute, mt: '2px', flexShrink: 0 }} />
+            <Typography
+              variant="body2"
+              title={forecast.nextHourSummary[lang]}
+              sx={{ fontSize: '0.82rem', fontWeight: 500, color: mute, lineHeight: 1.45 }}
             >
+              {compactNearRainLine(lang, forecast.rainProbabilityNextHour, forecast.hasRainSoon)}
+            </Typography>
+          </Box>
+          {commute && (
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.8, flex: 1, minWidth: 0 }}>
+              <CommuteIcon sx={{ fontSize: '1.05rem', color: mute, mt: '2px', flexShrink: 0 }} />
               <Typography
                 variant="body2"
-                role="button"
-                tabIndex={0}
-                onClick={cycleWittyMood}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && cycleWittyMood()}
+                title={commute.advice[lang]}
                 sx={{
-                  fontWeight: 700,
-                  fontSize: { xs: '0.8rem', sm: '0.86rem' },
-                  color: isAtmosphereDark ? '#f1f5f9' : '#0f172a',
-                  letterSpacing: '-0.01em',
-                  fontFeatureSettings: '"tnum"',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.6,
-                  bgcolor: isAtmosphereDark ? 'rgba(15, 23, 42, 0.5)' : 'rgba(255, 255, 255, 0.8)',
-                  py: 0.45,
-                  px: 1.2,
-                  borderRadius: '10px',
-                  border: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.8)'}`,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.2s ease',
-                  '&:hover': {
-                    transform: 'scale(1.02)',
-                    borderColor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(37, 99, 235, 0.4)',
-                    bgcolor: isAtmosphereDark ? 'rgba(30, 41, 59, 0.8)' : 'rgba(241, 245, 249, 0.95)',
-                  },
+                  fontSize: '0.82rem',
+                  fontWeight: hours >= 16 ? 650 : 500,
+                  color: hours >= 16 ? ink : mute,
+                  lineHeight: 1.45,
                 }}
               >
-                {stageInfo.countdownText}
+                {compactCommuteLine(lang, commute.temperature, commute.rainProbability, commute.advice.vi, commute.advice.en)}
               </Typography>
-            </Tooltip>
-
-          </Box>
-        </Box>
-
-        {/* Workday chase scene and clear timeline landmarks */}
-        <Box sx={{ position: 'relative', width: '100%', pt: 7.8, pb: 0.5 }}>
-          <Box
-            aria-label={lang === 'vi' ? 'Chó đuổi theo người chạy trên tiến độ ca làm' : 'Dog chasing a person along the workday progress'}
-            sx={{ position: 'absolute', left: mascotPosition, top: 0, transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', transition: 'left 1s cubic-bezier(.22,1,.36,1)' }}
-          >
-            <Box sx={{ position: 'absolute', left: '50%', top: -20, transform: 'translateX(-50%)', px: 1, py: 0.25, borderRadius: 2, whiteSpace: 'nowrap', fontSize: '.68rem', fontWeight: 800, color: isAtmosphereDark ? '#bae6fd' : '#075985', bgcolor: isAtmosphereDark ? 'rgba(15,23,42,.95)' : 'white', border: `1px solid ${isAtmosphereDark ? 'rgba(56,189,248,.45)' : 'rgba(2,132,199,.35)'}` }}>
-              {currentStage === 'before' ? (lang === 'vi' ? 'Sắp bắt đầu!' : 'Ready to start!') : currentStage === 'preparation' ? (lang === 'vi' ? 'Khởi động, chuẩn bị đi làm!' : 'Getting ready for work!') : currentStage === 'morning' ? (lang === 'vi' ? 'Vào vạch xuất phát!' : 'The chase begins!') : currentStage === 'lunch_prepare' ? (lang === 'vi' ? 'Chuẩn bị ăn trưa!' : 'Getting ready for lunch!') : currentStage === 'lunch_eat' ? (lang === 'vi' ? 'Nạp năng lượng nào!' : 'Lunch recharge!') : currentStage === 'lunch_nap' ? (lang === 'vi' ? 'Chợp mắt nạp pin!' : 'Power nap recharge!') : currentStage === 'afternoon' ? (lang === 'vi' ? 'Tiếp tục tiến lên!' : 'Keep moving!') : currentStage === 'pre_finish' ? (lang === 'vi' ? 'Sắp về đích!' : 'Almost there!') : (lang === 'vi' ? 'Tan làm thôi!' : 'Workday complete!')}
             </Box>
-            <WorkdayChase stage={currentStage} dark={isAtmosphereDark} size={chaseSceneSize} />
-          </Box>
-
-          <Box role="progressbar" aria-label={lang === 'vi' ? 'Tiến độ ca làm việc' : 'Workday progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={workProgressPercent} aria-valuetext={`${workProgressPercent}%`} sx={{ height: 18, position: 'relative', borderRadius: 99, overflow: 'hidden', bgcolor: isAtmosphereDark ? 'rgba(255,255,255,.13)' : 'rgba(15,23,42,.09)', boxShadow: 'inset 0 1px 3px rgba(15,23,42,.12)' }}>
-            <Box sx={{ position: 'absolute', inset: 0, width: `${workProgressPercent}%`, borderRadius: 99, background: workStatus === 'after' ? 'linear-gradient(90deg,#a855f7,#ec4899)' : 'linear-gradient(90deg,#10b981,#38bdf8 65%,#f59e0b)', boxShadow: isAtmosphereDark ? '0 0 12px rgba(56,189,248,.42)' : '0 0 8px rgba(16,185,129,.24)', transition: 'width 1s cubic-bezier(.22,1,.36,1)' }} />
-            {[0, 30.6, 44.4, 88.9, 100].map((point) => <Box key={point} sx={{ position: 'absolute', left: `${point}%`, top: '50%', width: 3, height: 14, borderRadius: 2, transform: 'translate(-50%,-50%)', zIndex: 1, bgcolor: point <= workProgressPercent ? 'rgba(255,255,255,.92)' : (isAtmosphereDark ? 'rgba(255,255,255,.42)' : 'rgba(71,85,105,.42)') }} />)}
-          </Box>
-
-          <Box sx={{ position: 'relative', mt: 0.7, height: { xs: 43, sm: 36 } }}>
-            {[
-              { at: 0, vi: 'Cống hiến', en: 'Start', time: '09:00', align: 'left' },
-              { at: 30.6, vi: 'Tập trung', en: 'Focus', time: '11:45', align: 'left' },
-              { at: 44.4, vi: 'Nghỉ trưa', en: 'Lunch', time: '13:00', align: 'right' },
-              { at: 88.9, vi: 'Nước rút', en: 'Final push', time: '17:00', align: 'right' },
-              { at: 100, vi: 'Tan làm', en: 'Finish', time: '18:00', align: 'right' },
-            ].map((mark) => <Box key={mark.time} sx={{ position: 'absolute', left: `${mark.at}%`, top: mark.time === '11:45' || mark.time === '17:00' ? 20 : 0, transform: mark.align === 'left' ? 'none' : mark.align === 'right' ? 'translateX(-100%)' : 'translateX(-50%)', textAlign: mark.align, whiteSpace: 'nowrap' }}>
-              <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, fontSize: { xs: '.58rem', sm: '.68rem' }, lineHeight: 1.25, color: mark.at <= workProgressPercent ? (isAtmosphereDark ? '#e2e8f0' : '#334155') : (isAtmosphereDark ? '#94a3b8' : '#64748b') }}>{lang === 'vi' ? mark.vi : mark.en}</Typography>
-              <Typography variant="caption" sx={{ display: 'block', fontSize: { xs: '.55rem', sm: '.64rem' }, color: isAtmosphereDark ? '#94a3b8' : '#64748b' }}>{mark.time}</Typography>
-            </Box>)}
-          </Box>
-
+          )}
         </Box>
+      )}
+
+      <Box sx={{ display: { xs: 'block', lg: 'none' }, mb: 1 }}>
+        <DaylightQuoteCard lang={lang} variant="inline" />
+      </Box>
+
+      <Box sx={{ position: 'relative', width: '100%', pt: 5.4, pb: 0.25 }}>
+        <Box
+          aria-label={lang === 'vi' ? 'Chó đuổi theo người chạy trên tiến độ ca làm' : 'Dog chasing a person along the workday progress'}
+          sx={{ position: 'absolute', left: mascotPosition, top: 0, transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', transition: 'left 1s cubic-bezier(.22,1,.36,1)' }}
+        >
+          <WorkdayChase stage={currentStage} dark={isAtmosphereDark} size={chaseSceneSize} />
+        </Box>
+
+        <Box
+          role="progressbar"
+          aria-label={lang === 'vi' ? 'Tiến độ ca làm việc' : 'Workday progress'}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={workProgressPercent}
+          aria-valuetext={remainingLine}
+          sx={{
+            height: 26,
+            position: 'relative',
+            borderRadius: 99,
+            overflow: 'hidden',
+            bgcolor: isAtmosphereDark ? 'rgba(255,255,255,.13)' : 'rgba(15,23,42,.09)',
+            boxShadow: 'inset 0 1px 3px rgba(15,23,42,.12)',
+          }}
+        >
+          <Box sx={{ position: 'absolute', inset: 0, width: `${workProgressPercent}%`, borderRadius: 99, overflow: 'hidden', transition: 'width 1s cubic-bezier(.22,1,.36,1)', ...stageBarFill(currentStage, workStatus === 'after', isAtmosphereDark) }} />
+          <Typography
+            variant="caption"
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              zIndex: 2,
+              px: 1.2,
+              fontWeight: 800,
+              fontSize: { xs: '0.68rem', sm: '0.74rem' },
+              letterSpacing: '-0.01em',
+              whiteSpace: 'nowrap',
+              pointerEvents: 'none',
+              ...(workProgressPercent >= 86
+                ? { right: `${Math.max(3, 100 - workProgressPercent) + 1}%`, color: '#0f172a', textShadow: '0 1px 0 rgba(255,255,255,0.35)' }
+                : { left: `${workProgressPercent}%`, width: `${100 - workProgressPercent}%`, textAlign: 'center', color: mute }),
+            }}
+          >
+            {remainingLine}
+          </Typography>
+          {WORKDAY_MARKS.map((mark) => (
+            <Box
+              key={mark.time}
+              sx={{
+                position: 'absolute',
+                left: `${mark.at}%`,
+                top: '50%',
+                width: 3,
+                height: 14,
+                borderRadius: 2,
+                transform: 'translate(-50%,-50%)',
+                zIndex: 1,
+                bgcolor: mark.at <= workProgressPercent
+                  ? 'rgba(255,255,255,.92)'
+                  : (isAtmosphereDark ? 'rgba(255,255,255,.42)' : 'rgba(71,85,105,.42)'),
+              }}
+            />
+          ))}
+        </Box>
+
+        <Box sx={{ position: 'relative', mt: 0.7, height: 34 }}>
+          {WORKDAY_MARKS.map((mark) => {
+            const origin = mark.at === 0 ? 'left' : mark.at === 100 ? 'right' : 'center';
+            return (
+              <Box
+                key={mark.time}
+                sx={{
+                  position: 'absolute',
+                  left: `${mark.at}%`,
+                  top: 0,
+                  transform: origin === 'left' ? 'none' : origin === 'right' ? 'translateX(-100%)' : 'translateX(-50%)',
+                  textAlign: origin,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    display: 'block',
+                    fontWeight: 800,
+                    fontSize: { xs: '.58rem', sm: '.68rem' },
+                    lineHeight: 1.25,
+                    color: mark.at <= workProgressPercent
+                      ? (isAtmosphereDark ? '#e2e8f0' : '#334155')
+                      : (isAtmosphereDark ? '#94a3b8' : '#64748b'),
+                  }}
+                >
+                  {lang === 'vi' ? mark.vi : mark.en}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ display: 'block', fontSize: { xs: '.55rem', sm: '.64rem' }, color: isAtmosphereDark ? '#94a3b8' : '#64748b' }}
+                >
+                  {mark.time}
+                </Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
           {/* Daily Report Reminder Toast Banner (17:30 to 18:00) */}
           {showReportReminder && (
             <Box
@@ -825,131 +699,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
               </Box>
             </Box>
           )}
-        </Box>
-
-        {/* 3. High-Visibility Weather & 18:00 Commute Alerts (2 Columns 50% - 50%) */}
-        {forecast && (
-          <Grid container spacing={1.5} sx={{ mt: 0.5, pt: 1.5, borderTop: `1px solid ${isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)'}` }}>
-            {/* Col 1: Quick 1-2 Hours Summary */}
-            <Grid item xs={12} md={commute ? 6 : 12}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.2,
-                  p: 1.2,
-                  height: '100%',
-                  borderRadius: '12px',
-                  bgcolor: forecast.hasRainSoon
-                    ? isAtmosphereDark ? 'rgba(56, 189, 248, 0.12)' : '#e0f2fe'
-                    : isAtmosphereDark ? 'rgba(15, 23, 42, 0.45)' : '#f8fafc',
-                  border: `1px solid ${
-                    forecast.hasRainSoon
-                      ? 'rgba(56, 189, 248, 0.35)'
-                      : isAtmosphereDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)'
-                  }`,
-                }}
-              >
-                <RainIcon sx={{ fontSize: '1.25rem', color: forecast.hasRainSoon ? '#38bdf8' : '#94a3b8', flexShrink: 0 }} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.2 }}>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontWeight: 800,
-                        color: isAtmosphereDark ? '#38bdf8' : '#0369a1',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.03em',
-                      }}
-                    >
-                      {lang === 'vi' ? 'Dự báo ngắn 1-2 giờ tới:' : 'Next 1-2 Hours:'}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      label={lang === 'vi' ? `Mưa ${forecast.rainProbabilityNextHour}%` : `Rain ${forecast.rainProbabilityNextHour}%`}
-                      sx={{
-                        height: 20,
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        bgcolor: isAtmosphereDark ? 'rgba(56, 189, 248, 0.2)' : '#bae6fd',
-                        color: isAtmosphereDark ? '#7dd3fc' : '#0369a1',
-                      }}
-                    />
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    noWrap
-                    title={forecast.nextHourSummary[lang]}
-                    sx={{
-                      fontSize: '0.8rem',
-                      color: isAtmosphereDark ? '#f1f5f9' : '#1e293b',
-                    }}
-                  >
-                    {forecast.nextHourSummary[lang]}
-                  </Typography>
-                </Box>
-              </Box>
-            </Grid>
-
-            {/* Col 2: Commute Forecast (18:00 Off-work) */}
-            {commute && (
-              <Grid item xs={12} md={6}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.2,
-                    p: 1.2,
-                    height: '100%',
-                    borderRadius: '12px',
-                    bgcolor: isAtmosphereDark ? 'rgba(99, 102, 241, 0.14)' : '#eef2ff',
-                    border: `1px solid ${isAtmosphereDark ? 'rgba(99, 102, 241, 0.32)' : 'rgba(199, 210, 254, 0.9)'}`,
-                  }}
-                >
-                  <CommuteIcon sx={{ fontSize: '1.3rem', color: '#818cf8', flexShrink: 0 }} />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.2 }}>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 800,
-                          color: isAtmosphereDark ? '#a5b4fc' : '#4f46e5',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.03em',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {lang === 'vi' ? 'Thời tiết 18h tan làm:' : '18:00 Commute:'}
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={`${commute.temperature}°C • ${commute.conditionText[lang]} (Mưa ${commute.rainProbability}%)`}
-                        sx={{
-                          height: 20,
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          bgcolor: isAtmosphereDark ? 'rgba(99, 102, 241, 0.25)' : '#e0e7ff',
-                          color: isAtmosphereDark ? '#c7d2fe' : '#4338ca',
-                        }}
-                      />
-                    </Box>
-                    <Typography
-                      variant="body2"
-                      noWrap
-                      title={commute.advice[lang]}
-                      sx={{
-                        fontSize: '0.8rem',
-                        color: isAtmosphereDark ? '#e2e8f0' : '#334155',
-                      }}
-                    >
-                      {commute.advice[lang]}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Grid>
-            )}
-          </Grid>
-        )}
       </Box>
 
   );

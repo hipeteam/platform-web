@@ -243,3 +243,77 @@ export async function fetchLiveWeather(
     };
   }
 }
+
+const WEATHER_CACHE_KEY = 'daylight_weather_cache_v1';
+const WEATHER_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const weatherMemoryStore = new Map<string, string>();
+
+function getWeatherStorage() {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.localStorage !== 'undefined' &&
+    typeof window.localStorage.getItem === 'function'
+  ) {
+    return window.localStorage;
+  }
+  return {
+    getItem: (key: string) => weatherMemoryStore.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      weatherMemoryStore.set(key, value);
+    },
+    removeItem: (key: string) => {
+      weatherMemoryStore.delete(key);
+    },
+  };
+}
+
+interface CachedWeatherEntry {
+  lat: number;
+  lon: number;
+  savedAt: number;
+  weather: CurrentWeather;
+}
+
+function coordsMatch(aLat: number, aLon: number, bLat: number, bLon: number): boolean {
+  return Math.abs(aLat - bLat) < 0.01 && Math.abs(aLon - bLon) < 0.01;
+}
+
+export function readCachedWeather(latitude: number, longitude: number): CurrentWeather | undefined {
+  try {
+    const raw = getWeatherStorage().getItem(WEATHER_CACHE_KEY);
+    if (!raw) return undefined;
+    const entry = JSON.parse(raw) as CachedWeatherEntry;
+    if (!entry?.weather || typeof entry.savedAt !== 'number') return undefined;
+    if (!coordsMatch(entry.lat, entry.lon, latitude, longitude)) return undefined;
+    if (Date.now() - entry.savedAt > WEATHER_CACHE_MAX_AGE_MS) return undefined;
+    return entry.weather;
+  } catch {
+    return undefined;
+  }
+}
+
+export function clearCachedWeather(): void {
+  try {
+    getWeatherStorage().removeItem(WEATHER_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function writeCachedWeather(
+  latitude: number,
+  longitude: number,
+  weather: CurrentWeather
+): void {
+  try {
+    const entry: CachedWeatherEntry = {
+      lat: latitude,
+      lon: longitude,
+      savedAt: Date.now(),
+      weather,
+    };
+    getWeatherStorage().setItem(WEATHER_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // ignore quota / private mode
+  }
+}

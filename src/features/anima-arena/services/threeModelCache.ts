@@ -118,6 +118,10 @@ export async function loadEnvironmentProp3D(
   targetHeight: number = 2.5,
   tintHex?: number
 ): Promise<THREE.Group> {
+  if (key === 'tree' || key === 'plant') {
+    const { createNaturalTree } = await import('./organicScenery');
+    return createNaturalTree(targetHeight, key === 'plant' ? 0.62 : 1);
+  }
   const container = new THREE.Group();
   try {
     const gltf = await loadCachedGLTF(PROP_URLS[key]);
@@ -143,23 +147,25 @@ export async function loadEnvironmentProp3D(
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        if (tintHex && mesh.material) {
-          const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).clone() as THREE.MeshStandardMaterial;
-          if (mat.color) {
-            mat.color.lerp(new THREE.Color(tintHex), 0.28);
-          }
-          mesh.material = mat;
+        if (!mesh.material) return;
+        const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const mat = src.clone() as THREE.MeshStandardMaterial;
+        if (tintHex && (key === 'pillar' || key === 'totem') && mat.color) {
+          mat.color.lerp(new THREE.Color(tintHex), 0.1);
         }
+        mesh.material = mat;
       }
     });
 
     container.add(cloned);
   } catch {
-    const geo = key === 'tree' ? new THREE.ConeGeometry(0.8, targetHeight, 6) : new THREE.DodecahedronGeometry(targetHeight * 0.45, 0);
-    const mat = new THREE.MeshStandardMaterial({ color: tintHex || 0x334155, roughness: 0.7 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = targetHeight * 0.5;
-    container.add(mesh);
+    if (key !== 'rock') {
+      try {
+        return loadEnvironmentProp3D('rock', targetHeight);
+      } catch {
+        /* keep empty rather than a cone/dodecahedron placeholder */
+      }
+    }
   }
   return container;
 }
@@ -265,331 +271,28 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const modelRoot = new THREE.Group();
   rootGroup.add(modelRoot);
 
-  // 1. 3D Elemental Rune Ring at Beast's Feet
-  const ringGeo = new THREE.TorusGeometry(targetHeight * 0.42, 0.045, 8, 32);
+  // 1. Clean Flat Elemental Rune Aura on Ground (Flush with battle pedestal, NO floating hoops)
+  const ringGeo = new THREE.RingGeometry(targetHeight * 0.36, targetHeight * 0.44, 32);
   const ringMat = new THREE.MeshBasicMaterial({
     color: tintColor,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.32,
+    side: THREE.DoubleSide,
+    depthWrite: false,
   });
   const auraRing = new THREE.Mesh(ringGeo, ringMat);
-  auraRing.rotation.x = Math.PI / 2;
-  auraRing.position.y = 0.05;
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.02;
   rootGroup.add(auraRing);
 
-  // 2. 3D Orbiting Elemental Satellites & Evolution Accessories
+  // 2. Clean Satellites Group (Kept empty of detached floating geometry to avoid clutter)
   const satellites = new THREE.Group();
   rootGroup.add(satellites);
 
-  // Evolution stage, not rarity alone, controls extra 3D ornaments.
-  const orbCount = visualProgression.orbitingAccents;
-
-  for (let i = 0; i < orbCount; i++) {
-    const angle = (i / orbCount) * Math.PI * 2;
-    const crystalGeo = new THREE.OctahedronGeometry(0.14, 0);
-    const crystalMat = new THREE.MeshStandardMaterial({
-      color: elemColors.light,
-      emissive: tintColor,
-      emissiveIntensity: 0.9,
-      roughness: 0.2,
-      metalness: 0.8,
-    });
-    const crystal = new THREE.Mesh(crystalGeo, crystalMat);
-    crystal.position.set(
-      Math.cos(angle) * (targetHeight * 0.5),
-      targetHeight * 0.55,
-      Math.sin(angle) * (targetHeight * 0.5)
-    );
-    satellites.add(crystal);
-  }
-
-  // 3. 3D Biological Life Stages & X / Y / Z Visual Evolution Parts (Mounted to modelRoot)
-  const wingsGroup = new THREE.Group();
-  const haloMeshRef: { current: THREE.Mesh | null } = { current: null };
-
-  // STAGE 0/1 OVIPAROUS CRACKED EGG SHELL CRADLE (Động vật đẻ trứng mới nở Lv.1-2)
-  if (isOviparousEgg) {
-    const eggGroup = new THREE.Group();
-    const lowerShellGeo = new THREE.SphereGeometry(targetHeight * 0.48, 16, 12, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58);
-    const shellMat = new THREE.MeshStandardMaterial({
-      color: 0xfefce8,
-      emissive: tintColor,
-      emissiveIntensity: 0.35,
-      roughness: 0.4,
-      metalness: 0.2,
-      side: THREE.DoubleSide,
-    });
-    const lowerShell = new THREE.Mesh(lowerShellGeo, shellMat);
-    lowerShell.position.y = targetHeight * 0.35;
-    eggGroup.add(lowerShell);
-
-    // Jagged cracked egg rim teeth
-    const toothGeo = new THREE.ConeGeometry(0.11, 0.22, 4);
-    for (let t = 0; t < 8; t++) {
-      const ang = (t / 8) * Math.PI * 2;
-      const tooth = new THREE.Mesh(toothGeo, shellMat);
-      tooth.position.set(
-        Math.cos(ang) * (targetHeight * 0.44),
-        targetHeight * 0.42,
-        Math.sin(ang) * (targetHeight * 0.44)
-      );
-      eggGroup.add(tooth);
-    }
-    modelRoot.add(eggGroup);
-  }
-
-  // PART X (Stage 2+ or Lv.5+): Archetype-tailored Head Crown / Crest / Star Gem (NO clipping with ears/beaks)
-  if (visualProgression.hasStageX) {
-    const isAvian = archetype === 'phoenix' || archetype === 'raptor' || options.speciesId.includes('bat');
-    const isCuteBeast = archetype === 'rabbit' || archetype === 'fox';
-    const isConstruct = archetype === 'slime' || archetype === 'golem' || archetype === 'aberrant';
-    const isBipedArmor = archetype === 'golem' || archetype === 'titan' || options.speciesId.includes('goblin') || options.speciesId.includes('skeleton');
-
-    if (isCuteBeast) {
-      // Gentle floating lunar star gem, elevated safely in front of forehead without touching long ears
-      const gemGeo = new THREE.OctahedronGeometry(targetHeight * 0.09, 0);
-      const gemMat = new THREE.MeshStandardMaterial({
-        color: 0xfef08a,
-        emissive: tintColor,
-        emissiveIntensity: 0.8,
-        roughness: 0.2,
-      });
-      const gem = new THREE.Mesh(gemGeo, gemMat);
-      gem.position.set(0, targetHeight * 0.92, targetHeight * 0.22);
-      gem.rotation.y = Math.PI / 4;
-      modelRoot.add(gem);
-    } else if (isAvian) {
-      // Majestic Feather Crown Crest (slender curved crest)
-      const crestGeo = new THREE.ConeGeometry(targetHeight * 0.08, targetHeight * 0.38, 4);
-      const crestMat = new THREE.MeshStandardMaterial({
-        color: elemColors.light,
-        emissive: tintColor,
-        emissiveIntensity: 0.8,
-        metalness: 0.5,
-      });
-      const crest = new THREE.Mesh(crestGeo, crestMat);
-      crest.position.set(0, targetHeight * 0.94, -targetHeight * 0.08);
-      crest.rotation.x = -0.55;
-      modelRoot.add(crest);
-    } else if (isConstruct) {
-      // Floating glowing Elemental Core Gem above center
-      const coreGeo = new THREE.DodecahedronGeometry(targetHeight * 0.12, 0);
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: elemColors.light,
-        emissive: tintColor,
-        emissiveIntensity: 0.9,
-        metalness: 0.7,
-      });
-      const core = new THREE.Mesh(coreGeo, coreMat);
-      core.position.set(0, targetHeight * 1.08, 0);
-      modelRoot.add(core);
-    } else {
-      // Noble Crown Horns for Dragons, Wolves, Primordials
-      const crownGroup = new THREE.Group();
-      crownGroup.position.set(0, targetHeight * 0.95, 0.05);
-      const centerHornGeo = new THREE.ConeGeometry(0.08, targetHeight * 0.32, 5);
-      const hornMat = new THREE.MeshStandardMaterial({
-        color: 0xfde047,
-        emissive: tintColor,
-        emissiveIntensity: 0.65,
-        metalness: 0.85,
-        roughness: 0.2,
-      });
-      for (const side of [-1, 1]) {
-        const horn = new THREE.Mesh(centerHornGeo, hornMat);
-        horn.scale.setScalar(stage >= 3 ? 0.85 : 0.65);
-        horn.position.set(side * 0.15, 0, 0);
-        horn.rotation.z = side * -0.35;
-        crownGroup.add(horn);
-      }
-      modelRoot.add(crownGroup);
-    }
-
-    // Shoulder Pauldrons: ONLY for bipedal armored constructs where shoulders physically exist
-    if (isBipedArmor) {
-      const pauldronGeo = new THREE.DodecahedronGeometry(targetHeight * 0.12, 0);
-      const pauldronMat = new THREE.MeshStandardMaterial({
-        color: tintColor,
-        emissive: emissiveColor,
-        emissiveIntensity: 0.55,
-        metalness: 0.8,
-        roughness: 0.25,
-      });
-      for (const side of [-1, 1]) {
-        const pauldron = new THREE.Mesh(pauldronGeo, pauldronMat);
-        pauldron.scale.set(1.1, 0.75, 0.9);
-        pauldron.position.set(side * (targetHeight * 0.35), targetHeight * 0.62, 0);
-        modelRoot.add(pauldron);
-      }
-    }
-  }
-
-  // PART Y (Lv.8+ or Epic/Legendary/Mythic):
-  // REPLACED: NO more clipping dorsal spines poking out of flesh! NO more spinning hexagram floor polygon!
-  // NEW: Orbiting Elemental Spirit Wisps (Linh Hỏa Quỹ Đạo) that float smoothly around the beast in free air!
-  if (visualProgression.hasStageY) {
-    const wispCount = stage >= 3 ? 3 : 2;
-    const wispRadius = targetHeight * 0.58; // Safely clears every beast mesh boundary
-    const wispGeo = new THREE.SphereGeometry(targetHeight * 0.065, 8, 8);
-    const wispMat = new THREE.MeshStandardMaterial({
-      color: elemColors.light,
-      emissive: tintColor,
-      emissiveIntensity: 1.0,
-      roughness: 0.1,
-    });
-    for (let w = 0; w < wispCount; w++) {
-      const angle = (w / wispCount) * Math.PI * 2;
-      const wisp = new THREE.Mesh(wispGeo, wispMat);
-      wisp.position.set(
-        Math.cos(angle) * wispRadius,
-        targetHeight * 0.48 + (w % 2 === 0 ? 0.08 : -0.08),
-        Math.sin(angle) * wispRadius
-      );
-      satellites.add(wisp);
-    }
-  }
-
-  // PART Z (Stage 3 / Lv.15+ / Legendary / Mythic): Astral Halo + Ethereal Wings (Only for non-winged species!) + Trailing Feather Ribbons (for birds)
-  if (visualProgression.hasStageZ) {
-    const isAvian = archetype === 'phoenix' || options.speciesId.includes('bat') || options.speciesId.includes('hawk');
-
-    // 1. Celestial Torus Halo (floating gracefully behind upper head)
-    const haloGeo = new THREE.TorusGeometry(targetHeight * 0.34, 0.028, 8, 32);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: variant === 'corrupted' ? 0xc084fc : 0xfde047,
-      transparent: true,
-      opacity: 0.85,
-    });
-    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-    haloMesh.position.set(0, targetHeight * 0.78, -targetHeight * 0.28);
-    haloMesh.rotation.x = 0.25;
-    modelRoot.add(haloMesh);
-    haloMeshRef.current = haloMesh;
-
-    // 2. Wings or Trailing Feathers: Do NOT add duplicate wings to creatures that already have wings!
-    if (!isAvian) {
-      wingsGroup.position.set(0, targetHeight * 0.65, -targetHeight * 0.22);
-      const wingBladeGeo = new THREE.ConeGeometry(0.12, targetHeight * 0.52, 4);
-      const wingMat = new THREE.MeshStandardMaterial({
-        color: elemColors.light,
-        emissive: tintColor,
-        emissiveIntensity: 0.85,
-        transparent: true,
-        opacity: 0.8,
-      });
-      for (const sideSign of [-1, 1]) {
-        const sideWing = new THREE.Group();
-        for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(wingBladeGeo, wingMat);
-          blade.rotation.z = sideSign * (-0.75 - b * 0.28);
-          blade.position.set(sideSign * (0.32 + b * 0.1), 0.08 - b * 0.1, 0);
-          sideWing.add(blade);
-        }
-        wingsGroup.add(sideWing);
-      }
-      modelRoot.add(wingsGroup);
-    } else {
-      // For naturally winged species (Phoenix / Bat / Hawk), add radiant trailing feather ribbons behind them
-      const ribbonGroup = new THREE.Group();
-      ribbonGroup.position.set(0, targetHeight * 0.45, -targetHeight * 0.35);
-      const featherGeo = new THREE.ConeGeometry(0.06, targetHeight * 0.6, 3);
-      const featherMat = new THREE.MeshStandardMaterial({
-        color: elemColors.light,
-        emissive: tintColor,
-        emissiveIntensity: 0.9,
-        transparent: true,
-        opacity: 0.75,
-      });
-      for (const fSign of [-1, 0, 1]) {
-        const feather = new THREE.Mesh(featherGeo, featherMat);
-        feather.rotation.x = -1.2;
-        feather.rotation.y = fSign * 0.25;
-        feather.position.set(fSign * 0.14, 0, 0);
-        ribbonGroup.add(feather);
-      }
-      modelRoot.add(ribbonGroup);
-    }
-
-    // 3. Ethereal Role Sigils (Instead of clumsy human swords/shields)
-    const sigilMat = new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: tintColor,
-      emissiveIntensity: 0.85,
-      transparent: true,
-      opacity: 0.85,
-      metalness: 0.6,
-      roughness: 0.2,
-    });
-    if (role === 'tank') {
-      // Ethereal hexagonal aegis rune barrier hovering to the side
-      const shieldGeo = new THREE.RingGeometry(targetHeight * 0.18, targetHeight * 0.22, 6);
-      const shieldMesh = new THREE.Mesh(shieldGeo, sigilMat);
-      shieldMesh.position.set(targetHeight * 0.46, targetHeight * 0.52, 0.15);
-      shieldMesh.rotation.y = -0.4;
-      modelRoot.add(shieldMesh);
-    } else if (role === 'controller' || role === 'support') {
-      // Floating spiritual relic orb
-      const orbGeo = new THREE.SphereGeometry(targetHeight * 0.1, 12, 12);
-      const orbMesh = new THREE.Mesh(orbGeo, sigilMat);
-      orbMesh.position.set(targetHeight * 0.42, targetHeight * 0.62, 0.12);
-      modelRoot.add(orbMesh);
-    } else {
-      // Dual ethereal energy fang/claw
-      const clawGeo = new THREE.ConeGeometry(0.05, targetHeight * 0.35, 3);
-      const clawMesh = new THREE.Mesh(clawGeo, sigilMat);
-      clawMesh.position.set(targetHeight * 0.42, targetHeight * 0.52, 0.16);
-      clawMesh.rotation.x = 0.5;
-      modelRoot.add(clawMesh);
-    }
-  }
-
-  // Species-Specific 3D Equipment: Twin Hydraulic Cannons for Tortoise / Leviathan
-  if (archetype === 'turtle' && stage >= 2) {
-    const cannonGeo = new THREE.CylinderGeometry(0.11, 0.14, targetHeight * 0.48, 12);
-    const cannonMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.4,
-      metalness: 0.9,
-      roughness: 0.2,
-    });
-    const leftCannon = new THREE.Mesh(cannonGeo, cannonMat);
-    leftCannon.position.set(-0.38, targetHeight * 0.72, 0.1);
-    leftCannon.rotation.x = Math.PI * 0.28;
-    modelRoot.add(leftCannon);
-
-    const rightCannon = new THREE.Mesh(cannonGeo, cannonMat);
-    rightCannon.position.set(0.38, targetHeight * 0.72, 0.1);
-    rightCannon.rotation.x = Math.PI * 0.28;
-    modelRoot.add(rightCannon);
-  }
-
-  // Species-Specific 3D Moon Orb & Starlight Ears for Moon/Celestial Rabbit
-  if (archetype === 'rabbit') {
-    const moonGeo = new THREE.SphereGeometry(0.18, 16, 16);
-    const moonMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const moonOrb = new THREE.Mesh(moonGeo, moonMat);
-    moonOrb.position.set(0, targetHeight * 1.05, 0);
-    modelRoot.add(moonOrb);
-  }
-
-  // Species-Specific 3D Floating Stone Fists for Stage 1 Golem
-  if (archetype === 'golem' && stage === 1) {
-    const fistGeo = new THREE.DodecahedronGeometry(0.24, 0);
-    const fistMat = new THREE.MeshStandardMaterial({
-      color: tintColor,
-      emissive: emissiveColor,
-      emissiveIntensity: 0.45,
-      roughness: 0.5,
-    });
-    const leftFist = new THREE.Mesh(fistGeo, fistMat);
-    leftFist.position.set(-targetHeight * 0.45, targetHeight * 0.5, 0.2);
-    satellites.add(leftFist);
-
-    const rightFist = new THREE.Mesh(fistGeo, fistMat);
-    rightFist.position.set(targetHeight * 0.45, targetHeight * 0.5, 0.2);
-    satellites.add(rightFist);
-  }
+  // NOTE: All detached floating cones, fake bone wings (xương), floating halos (vòng),
+  // and floating detached horns/crowns (vương miện) in mid-air have been removed.
+  // Evolutionary progress and rarity are expressed cleanly through biological scale
+  // and rich elemental body luminescence (emissive depth) on the creature's own anatomy.
 
   const meshesForFlash: THREE.MeshStandardMaterial[] = [];
   let mixer: THREE.AnimationMixer | null = null;
@@ -631,11 +334,14 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
         if (origMat) {
           const mat = origMat.clone() as THREE.MeshStandardMaterial;
           if (mat.color) {
-            mat.color.lerp(tintColor, variant === 'normal' ? 0.24 : 0.48);
+            mat.color.lerp(tintColor, variant === 'normal' ? 0.22 : 0.45);
           }
           if ('emissive' in mat && mat.emissive) {
             mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = variant === 'normal' ? 0.16 : 0.36;
+            let baseEmissive = variant === 'normal' ? 0.16 : 0.38;
+            if (visualProgression.hasStageX) baseEmissive += 0.12;
+            if (visualProgression.hasStageZ) baseEmissive += 0.20;
+            mat.emissiveIntensity = baseEmissive;
           }
           mesh.material = mat;
           meshesForFlash.push(mat);
@@ -720,20 +426,9 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       mixer.update(dt);
     }
 
-    // Subtle breathing pulse for ground aura ring & smooth orbital rotation
+    // Subtle breathing pulse for ground aura ring
     auraRing.rotation.z = elapsed * 0.8;
     auraRing.scale.setScalar(1.0 + Math.sin(elapsed * 1.8) * 0.04);
-    satellites.rotation.y = elapsed * 1.5;
-    satellites.position.y = Math.sin(elapsed * 2.2) * 0.05;
-
-    if (haloMeshRef.current) {
-      haloMeshRef.current.rotation.z = -elapsed * 1.8;
-    }
-    if (wingsGroup.children.length === 2) {
-      const flap = Math.sin(elapsed * 5.5) * 0.24;
-      wingsGroup.children[0].rotation.y = flap;
-      wingsGroup.children[1].rotation.y = -flap;
-    }
 
     if (currentState === 'death') {
       modelRoot.rotation.z = THREE.MathUtils.lerp(modelRoot.rotation.z, Math.PI * 0.45, dt * 6);

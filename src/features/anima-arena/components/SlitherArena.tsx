@@ -6,7 +6,7 @@ import {
   submitMatchToBackend,
 } from "../services/slitherCareerService";
 import { generateRandomNickname } from "../services/nicknameService";
-import { detectSnakeHit, resolveHeadOnDeath } from "../slitherCollision";
+import { detectSnakeHit, resolveHeadOnDeath, checkWallCollision, getCollisionBounds, getWallProximity, calculateTurnSpeed, calculateBotDifficulty, isHeadNearBodyAabb, type CollisionBounds } from "../slitherCollision";
 import { SlitherCareerModal } from "./SlitherCareerModal";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -37,6 +37,9 @@ import {
 // TYPES & CONSTANTS
 // ==========================================
 const WORLD_SIZE = 3000;
+const meadowFloor = new Image();
+meadowFloor.src = "/assets/textures/ground/moss_diff_1k.jpg";
+let meadowPattern: CanvasPattern | null = null;
 const INITIAL_LENGTH = 16;
 const BASE_SPEED = 3.6;
 const BOOST_SPEED = 7.0;
@@ -201,6 +204,9 @@ interface Snake {
   botPersonality?: "aggressive" | "smart" | "scavenger" | "balanced";
   targetX?: number;
   targetY?: number;
+  snapshotX?: number;
+  snapshotY?: number;
+  snapshotAt?: number;
   targetSegments?: Point[];
 }
 
@@ -439,13 +445,19 @@ export function SlitherArena() {
   const [isRecordMatch, setIsRecordMatch] = useState(false);
   const matchStartTimeRef = useRef<number>(Date.now());
   const [killFeed, setKillFeed] = useState<{ id: number; text: string; time: number }[]>([]);
+  const recentKillMessagesRef = useRef<Map<string, number>>(new Map());
 
   const triggerKillNotification = useCallback((text: string) => {
+    const now = Date.now();
+    const previousTime = recentKillMessagesRef.current.get(text) ?? 0;
+    if (now - previousTime < 1800) return;
+    recentKillMessagesRef.current.set(text, now);
     const id = Date.now() + Math.random();
-    setKillFeed((prev) => [...prev.slice(-3), { id, text, time: Date.now() }]);
+    setKillFeed((prev) => [...prev.filter((item) => item.text !== text).slice(-1), { id, text, time: now }]);
     setTimeout(() => {
       setKillFeed((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
+      if (Date.now() - (recentKillMessagesRef.current.get(text) ?? 0) > 5000) recentKillMessagesRef.current.delete(text);
+    }, 3200);
   }, []);
 
   const handleExitGame = useCallback(() => {
@@ -648,10 +660,12 @@ export function SlitherArena() {
         y: y - Math.sin(angle) * i * SEGMENT_DISTANCE,
       });
     }
-    const personalities: Array<"aggressive" | "smart" | "scavenger" | "balanced"> = [
-      "aggressive", "smart", "scavenger", "balanced"
-    ];
-    const personality = personalities[Math.floor(Math.random() * personalities.length)];
+    const survivalSec = matchStartTimeRef.current ? Math.max(0, (Date.now() - matchStartTimeRef.current) / 1000) : 0;
+    const botDiff = calculateBotDifficulty(survivalSec);
+    const isAggressive = Math.random() < botDiff.aggressiveRatio;
+    const personality: "aggressive" | "smart" | "scavenger" | "balanced" = isAggressive
+      ? "aggressive"
+      : (Math.random() < 0.5 ? "smart" : "balanced");
 
     return {
       id,
@@ -763,6 +777,9 @@ export function SlitherArena() {
               existing.isBoosting = data.isBoosting;
               existing.targetX = data.x;
               existing.targetY = data.y;
+              existing.snapshotX = data.x;
+              existing.snapshotY = data.y;
+              existing.snapshotAt = performance.now();
               existing.targetAngle = data.angle;
               existing.targetSegments = data.segments;
             } else {
@@ -774,6 +791,9 @@ export function SlitherArena() {
                 prevY: data.y,
                 targetX: data.x,
                 targetY: data.y,
+                snapshotX: data.x,
+                snapshotY: data.y,
+                snapshotAt: performance.now(),
                 targetAngle: data.angle,
                 targetSegments: data.segments,
               });
@@ -838,9 +858,11 @@ export function SlitherArena() {
             gameStateRef.current.remoteSnakes.delete(data.id);
             setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
 
-            // Kill Attribution & Esports Celebration Banner
+            // Credit remote eliminations here; the collision loop never owns a
+            // remote snake's death, which prevents duplicate score and notices.
             const localPlayer = gameStateRef.current.player;
-            if (data.killerId === playerIdRef.current && localPlayer && !localPlayer.isDead) {
+            const locallyCredited = Boolean(localPlayer && data.killerId === playerIdRef.current && !localPlayer.isDead);
+            if (locallyCredited && localPlayer) {
               localPlayer.kills += 1;
               localPlayer.score += 250;
               sfx.playKill();
@@ -1131,6 +1153,15 @@ export function SlitherArena() {
       remoteSnakes.forEach((r) => {
         if (!r.isDead) allActiveSnakes.push(r);
       });
+      const bodyBoundsBySnake = new Map<Snake, CollisionBounds>();
+      const refreshBodyBounds = () => {
+        bodyBoundsBySnake.clear();
+        allActiveSnakes.forEach((snake) => {
+          const bounds = getCollisionBounds(snake.segments);
+          if (bounds) bodyBoundsBySnake.set(snake, bounds);
+        });
+      };
+      refreshBodyBounds();
 
       // Update Smart Bot AI (Dynamic Interception, Obstacle Avoidance, Tactical Boosting)
       bots.forEach((bot) => {
@@ -1154,7 +1185,11 @@ export function SlitherArena() {
 
         for (const other of allActiveSnakes) {
           if (other.id === bot.id || other.isDead) continue;
+          const rayDx = rayX - other.x;
+          const rayDy = rayY - other.y;
+          if (rayDx * rayDx + rayDy * rayDy > 160000) continue;
           if (other.shieldTimer && other.shieldTimer > 0) continue;
+          if (!isHeadNearBodyAabb(rayX, rayY, bot.x, bot.y, other.segments, 100, bodyBoundsBySnake.get(other))) continue;
 
           // Check if ray hits other snake's body segments
           for (let s = 1; s < other.segments.length; s += 2) {
@@ -1174,17 +1209,20 @@ export function SlitherArena() {
 
         if (imminentThreat) return;
 
-        // 3. Combat & Hunting AI (Target player or other nearby snakes within 420px)
+        // 3. Combat & Hunting AI (Scales progressively with match survival time)
+        const survivalSec = matchStartTimeRef.current ? Math.max(0, (Date.now() - matchStartTimeRef.current) / 1000) : 0;
+        const botDiff = calculateBotDifficulty(survivalSec);
         let closestTarget: Snake | null = null;
-        let minTargetDistSq = 176400; // 420px^2
+        let minTargetDistSq = botDiff.huntRadius * botDiff.huntRadius;
 
         for (const other of allActiveSnakes) {
           if (other.id === bot.id || other.isDead) continue;
           if (other.shieldTimer && other.shieldTimer > 0) continue;
-
           const dx = other.x - bot.x;
           const dy = other.y - bot.y;
           const dSq = dx * dx + dy * dy;
+          if (dSq >= minTargetDistSq || !isHeadNearBodyAabb(bot.x, bot.y, bot.x, bot.y, other.segments, botDiff.huntRadius, bodyBoundsBySnake.get(other))) continue;
+
           if (dSq < minTargetDistSq) {
             minTargetDistSq = dSq;
             closestTarget = other;
@@ -1199,7 +1237,7 @@ export function SlitherArena() {
 
           if (isTargetSmaller && isAggressive && tDist < 360) {
             // Predict target future position to cut them off (Chặn đầu đối thủ)
-            const leadTime = (tDist / (BOOST_SPEED * 60)) * 25;
+            const leadTime = (tDist / (BOOST_SPEED * 60)) * botDiff.leadFactor;
             const predictX = closestTarget.x + Math.cos(closestTarget.angle) * closestTarget.speed * leadTime;
             const predictY = closestTarget.y + Math.sin(closestTarget.angle) * closestTarget.speed * leadTime;
 
@@ -1209,7 +1247,7 @@ export function SlitherArena() {
             // Activate tactical boost sprint if aligned and long enough
             let angleDiff = Math.abs(bot.angle - interceptAngle);
             while (angleDiff > Math.PI) angleDiff = Math.abs(angleDiff - Math.PI * 2);
-            if (angleDiff < 0.65 && bot.segments.length > 14 && tDist < 260) {
+            if (angleDiff < botDiff.boostThrottle && bot.segments.length > 12 && tDist < (botDiff.huntRadius * 0.65)) {
               bot.isBoosting = true;
             }
             return;
@@ -1269,18 +1307,16 @@ export function SlitherArena() {
           const step = currentSpeed * (dt * 60);
 
           if (snake.targetX !== undefined && snake.targetY !== undefined) {
-            // Project remote target forward along its angle (dead reckoning)
+            // Keep the network snapshot immutable between packets. Extrapolate a
+            // short distance from it so packet jitter doesn't make the snake snap.
             const aimAngle = snake.targetAngle ?? snake.angle;
-            snake.targetX += Math.cos(aimAngle) * step;
-            snake.targetY += Math.sin(aimAngle) * step;
-
-            snake.targetX = Math.max(20, Math.min(WORLD_SIZE - 20, snake.targetX));
-            snake.targetY = Math.max(20, Math.min(WORLD_SIZE - 20, snake.targetY));
-
-            // Smooth linear interpolation to target with exponential decay
-            const lerpFactor = Math.min(1, dt * 14);
-            snake.x += (snake.targetX - snake.x) * lerpFactor;
-            snake.y += (snake.targetY - snake.y) * lerpFactor;
+            const snapshotAge = Math.min(0.12, Math.max(0, (now - (snake.snapshotAt ?? now)) / 1000));
+            const snapshotStep = currentSpeed * snapshotAge * 60;
+            const predictedX = Math.max(20, Math.min(WORLD_SIZE - 20, (snake.snapshotX ?? snake.targetX) + Math.cos(aimAngle) * snapshotStep));
+            const predictedY = Math.max(20, Math.min(WORLD_SIZE - 20, (snake.snapshotY ?? snake.targetY) + Math.sin(aimAngle) * snapshotStep));
+            const lerpFactor = Math.min(1, dt * 12);
+            snake.x += (predictedX - snake.x) * lerpFactor;
+            snake.y += (predictedY - snake.y) * lerpFactor;
           } else {
             snake.x += Math.cos(snake.angle) * step;
             snake.y += Math.sin(snake.angle) * step;
@@ -1303,6 +1339,18 @@ export function SlitherArena() {
             snake.segments.pop();
           }
 
+          // Interpolate the body toward network samples to prevent visible tail
+          // snapping when packets arrive in bursts.
+          if (snake.targetSegments?.length) {
+            const sampledSegments = snake.targetSegments;
+            const bodyLerp = Math.min(1, dt * 10);
+            for (let i = 0; i < sampledSegments.length && i < snake.segments.length; i++) {
+              const current = snake.segments[i];
+              current.x += (sampledSegments[i].x - current.x) * bodyLerp;
+              current.y += (sampledSegments[i].y - current.y) * bodyLerp;
+            }
+          }
+
           // Inverse Kinematics on remote snake segments
           if (snake.segments.length > 0) {
             snake.segments[0] = { x: snake.x, y: snake.y };
@@ -1312,8 +1360,13 @@ export function SlitherArena() {
               const dx = prev.x - curr.x;
               const dy = prev.y - curr.y;
               const distSq = dx * dx + dy * dy;
-              if (distSq > 121) {
+              if (distSq > SEGMENT_DISTANCE * SEGMENT_DISTANCE) {
                 const dist = Math.sqrt(distSq);
+                const ratio = SEGMENT_DISTANCE / dist;
+                curr.x = prev.x - dx * ratio;
+                curr.y = prev.y - dy * ratio;
+              } else if (distSq < (SEGMENT_DISTANCE - 1) * (SEGMENT_DISTANCE - 1)) {
+                const dist = Math.max(0.001, Math.sqrt(distSq));
                 const ratio = SEGMENT_DISTANCE / dist;
                 curr.x = prev.x - dx * ratio;
                 curr.y = prev.y - dy * ratio;
@@ -1327,12 +1380,16 @@ export function SlitherArena() {
         let diff = snake.targetAngle - snake.angle;
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
-        const turnSpeed = 6.2;
+        // Progressive Turn Inertia: heavier, slower steering for larger snakes
+        const turnSpeed = calculateTurnSpeed(snake.segments.length);
         snake.angle += diff * Math.min(turnSpeed * dt, 1);
+
+        // Progressive speed bonus based on score
+        const speedBonus = Math.min(0.85, (snake.score / 5000) * 0.85);
 
         // Boost logic
         if (snake.isBoosting && snake.segments.length > 8) {
-          snake.speed = BOOST_SPEED;
+          snake.speed = BOOST_SPEED + speedBonus;
           // Slowly drop food pellets when boosting
           if (Math.random() < 0.25) {
             const tail = snake.segments[snake.segments.length - 1];
@@ -1350,7 +1407,7 @@ export function SlitherArena() {
             }
           }
         } else {
-          snake.speed = BASE_SPEED;
+          snake.speed = BASE_SPEED + speedBonus;
         }
 
         // Move head
@@ -1371,8 +1428,13 @@ export function SlitherArena() {
             const dx = prev.x - curr.x;
             const dy = prev.y - curr.y;
             const distSq = dx * dx + dy * dy;
-            if (distSq > 121) {
+            if (distSq > SEGMENT_DISTANCE * SEGMENT_DISTANCE) {
               const dist = Math.sqrt(distSq);
+              const ratio = SEGMENT_DISTANCE / dist;
+              curr.x = prev.x - dx * ratio;
+              curr.y = prev.y - dy * ratio;
+            } else if (distSq < (SEGMENT_DISTANCE - 1) * (SEGMENT_DISTANCE - 1)) {
+              const dist = Math.max(0.001, Math.sqrt(distSq));
               const ratio = SEGMENT_DISTANCE / dist;
               curr.x = prev.x - dx * ratio;
               curr.y = prev.y - dy * ratio;
@@ -1382,6 +1444,7 @@ export function SlitherArena() {
       });
 
       // 2. CHECK FOOD EATING (Ultra-fast bounding box + squared distance)
+      refreshBodyBounds();
       const headRadius = 14;
       for (let i = foods.length - 1; i >= 0; i--) {
         const food = foods[i];
@@ -1435,7 +1498,7 @@ export function SlitherArena() {
         }
       }
 
-      // 3. COLLISION DETECTION (Fair Hitbox, Head-to-Head & Spawn Shield)
+      // 3. COLLISION DETECTION (Fair Hitbox, Head-to-Head, Boundary Wall & Spawn Shield)
       const broadcastDeath = (victim: Snake, killer: Snake) => {
         const deathMsg = {
           type: "SNAKE_DIED",
@@ -1471,7 +1534,7 @@ export function SlitherArena() {
           setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
         }
 
-        if (killer === player && victim !== player) {
+        if (killer === player && victim !== player && !victim.isRemote) {
           sfx.playKill();
           triggerKillNotification(`Bạn đã hạ gục ${victim.name}! +250đ`);
         }
@@ -1511,11 +1574,44 @@ export function SlitherArena() {
           });
 
           broadcastDeath(player, killer);
-          triggerKillNotification(`${killer.name} đã tiêu diệt bạn!`);
+          if (killer.id === "barrier_wall") {
+            triggerKillNotification(`💥 Bạn đã húc vào Rào Chắn Năng Lượng!`);
+          } else {
+            triggerKillNotification(`${killer.name} đã tiêu diệt bạn!`);
+          }
         } else if (victim.isRemote) {
           broadcastDeath(victim, killer);
         }
       };
+
+      // 3.0 Check Boundary Energy Wall Collision (Insta-Death like Slither.io)
+      for (const snake of allActiveSnakes) {
+        if (snake.isDead) continue;
+        if (snake.shieldTimer && snake.shieldTimer > 0) continue;
+
+        if (checkWallCollision({ x: snake.x, y: snake.y }, WORLD_SIZE, 14)) {
+          // Clamp inside edge so corpse pellets spawn along the wall border
+          snake.x = Math.max(12, Math.min(WORLD_SIZE - 12, snake.x));
+          snake.y = Math.max(12, Math.min(WORLD_SIZE - 12, snake.y));
+          const wallKiller: Snake = {
+            id: "barrier_wall",
+            name: "Rào Chắn Năng Lượng ⚡",
+            isBot: true,
+            skinId: "neon_red",
+            x: snake.x,
+            y: snake.y,
+            angle: 0,
+            targetAngle: 0,
+            speed: 0,
+            isBoosting: false,
+            segments: [],
+            score: 0,
+            kills: 0,
+            isDead: false,
+          };
+          onSnakeDie(snake, wallKiller);
+        }
+      }
 
       const pendingPeerDeath = gameStateRef.current.pendingPeerDeath;
       gameStateRef.current.pendingPeerDeath = null;
@@ -1536,10 +1632,18 @@ export function SlitherArena() {
 
         for (const other of allActiveSnakes) {
           if (snake.id === other.id || other.isDead) continue;
-          // Do not referee two remote players against each other; still test remote heads vs local bodies.
-          if (snake.isRemote && other.isRemote) continue;
+          // Remote clients and server own their own collision outcomes. Running a
+          // remote head across this client's local snapshots causes duplicate,
+          // order-dependent deaths when network packets arrive out of sync.
+          if (snake.isRemote) continue;
+          if (other.isRemote) continue;
 
-          const hit = detectSnakeHit(snake, other);
+          const prevX = snake.prevX ?? snake.x;
+          const prevY = snake.prevY ?? snake.y;
+          const sweep = Math.hypot(snake.x - prevX, snake.y - prevY);
+          if (!isHeadNearBodyAabb(snake.x, snake.y, prevX, prevY, other.segments, sweep, bodyBoundsBySnake.get(other))) continue;
+
+          const hit = detectSnakeHit(snake, other, bodyBoundsBySnake.get(other));
           if (!hit) continue;
 
           if (hit === "head-on") {
@@ -1587,7 +1691,7 @@ export function SlitherArena() {
 
       // 5. BROADCAST SYNC TO SERVER & PEERS (high-refresh ~28 FPS tick)
       broadcastTimer += dt;
-      if (broadcastTimer > 0.05 && player && !player.isDead) {
+      if (broadcastTimer > 0.083 && player && !player.isDead) {
         broadcastTimer = 0;
         const eatenList = Array.from(gameStateRef.current.pendingEatenFoods);
         gameStateRef.current.pendingEatenFoods.clear();
@@ -1669,6 +1773,14 @@ export function SlitherArena() {
       ctx.scale(zoom, zoom);
       ctx.translate(-cam.x, -cam.y);
 
+      if (!meadowPattern && meadowFloor.complete && meadowFloor.naturalWidth > 0) {
+        meadowPattern = ctx.createPattern(meadowFloor, "repeat");
+      }
+      ctx.fillStyle = meadowPattern || "#16301c";
+      ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+      ctx.fillStyle = "rgba(8, 18, 12, 0.38)";
+      ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
       ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
       ctx.lineWidth = 1;
       const gridSize = isSmooth ? 140 : 80;
@@ -1700,6 +1812,19 @@ export function SlitherArena() {
       ctx.strokeStyle = "rgba(239, 68, 68, 0.2)";
       ctx.lineWidth = 24;
       ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+      // Edge Danger Warning Pulse when player is near boundary
+      if (player && !player.isDead) {
+        const wallProx = getWallProximity({ x: player.x, y: player.y }, WORLD_SIZE, 180);
+        if (wallProx.isNear) {
+          ctx.save();
+          const pulse = (Math.sin(Date.now() / 120) + 1) * 0.5;
+          ctx.strokeStyle = `rgba(239, 68, 68, ${0.4 + wallProx.dangerIntensity * 0.4 * pulse})`;
+          ctx.lineWidth = 14 + wallProx.dangerIntensity * 18 * pulse;
+          ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+          ctx.restore();
+        }
+      }
 
       // Draw Foods (Optimized Batched Rendering by color - Zero shadowBlur lag in smooth mode)
       const foodBuckets: Record<string, FoodPellet[]> = {};
@@ -1748,7 +1873,8 @@ export function SlitherArena() {
         const skin = SKINS.find((sk) => sk.id === s.skinId) || SKINS[0];
 
         // Draw Body Segments (from tail to head)
-        for (let i = s.segments.length - 1; i >= 0; i--) {
+        const segmentStride = s.isRemote && isSmooth ? 2 : 1;
+        for (let i = s.segments.length - 1; i >= 0; i -= segmentStride) {
           const seg = s.segments[i];
           const radius = i === 0 ? 14 : Math.max(7, 13 - (i / s.segments.length) * 4);
 
@@ -1943,45 +2069,6 @@ export function SlitherArena() {
         }}
       />
 
-      {/* Live Multiplayer Kill Feed Banner */}
-      {killFeed.length > 0 && (
-        <Box
-          sx={{
-            position: "absolute",
-            top: 70,
-            left: "50%",
-            transform: "translateX(-50%)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 0.8,
-            zIndex: 15,
-            pointerEvents: "none",
-          }}
-        >
-          {killFeed.map((kf) => (
-            <Paper
-              key={kf.id}
-              elevation={4}
-              sx={{
-                px: 2,
-                py: 0.6,
-                bgcolor: "rgba(15, 23, 42, 0.92)",
-                backdropFilter: "blur(8px)",
-                border: "1px solid rgba(56, 189, 248, 0.5)",
-                borderRadius: 3,
-                color: "#ffffff",
-                fontSize: "0.85rem",
-                fontWeight: 800,
-                boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
-              }}
-            >
-              {kf.text}
-            </Paper>
-          ))}
-        </Box>
-      )}
-
       {/* Top Left: Sound, Fullscreen, Player Info */}
       <Box
         sx={{
@@ -1995,7 +2082,7 @@ export function SlitherArena() {
         }}
       >
         <Chip
-          label="🔴 Đấu Trường Online"
+          label="Online"
           size="small"
           sx={{
             bgcolor: "rgba(239, 68, 68, 0.2)",
@@ -2006,10 +2093,10 @@ export function SlitherArena() {
         />
         <Chip
           icon={<Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: isWsConnected ? "#22c55e" : "#38bdf8", boxShadow: `0 0 8px ${isWsConnected ? "#22c55e" : "#38bdf8"}`, ml: 0.8 }} />}
-          label={isWsConnected ? `Đấu Trường Trực Tuyến • ${onlineCount} người` : `Đấu Trường Nội Bộ • ${onlineCount} người`}
+          label={isWsConnected ? `${onlineCount} người` : `Nội bộ · ${onlineCount}`}
           size="small"
           onClick={handleCopyRoomLink}
-          title="Tất cả mọi người đang chơi chung 1 phòng. Bấm để sao chép link rủ bạn bè!"
+          title="Copy link"
           sx={{
             bgcolor: "rgba(34, 197, 94, 0.18)",
             color: "#4ade80",
@@ -2214,20 +2301,20 @@ export function SlitherArena() {
         </Paper>
       </Box>
 
-      {/* Active Kill Feed Overlay */}
+      {/* Single compact kill feed; deduped messages are stacked below the HUD. */}
       {isPlaying && killFeed.length > 0 && (
         <Box
           sx={{
             position: "absolute",
-            top: 60,
-            left: "50%",
-            transform: "translateX(-50%)",
+            top: { xs: 76, md: 62 },
+            left: 16,
             display: "flex",
             flexDirection: "column",
-            gap: 0.6,
-            alignItems: "center",
+            gap: 0.35,
+            alignItems: "flex-start",
             pointerEvents: "none",
             zIndex: 15,
+            maxWidth: "min(340px, 52vw)",
           }}
         >
           {killFeed.map((item) => (
@@ -2236,12 +2323,15 @@ export function SlitherArena() {
               label={item.text}
               size="small"
               sx={{
-                bgcolor: "rgba(15, 23, 42, 0.85)",
-                color: "#f87171",
-                border: "1px solid rgba(239, 68, 68, 0.4)",
+                maxWidth: "100%",
+                height: 25,
+                bgcolor: "rgba(15, 23, 42, 0.88)",
+                color: item.text.startsWith("⚔️") ? "#86efac" : "#fca5a5",
+                border: "1px solid rgba(148, 163, 184, 0.35)",
                 fontWeight: 800,
-                fontSize: "0.78rem",
-                backdropFilter: "blur(6px)",
+                fontSize: "0.72rem",
+                backdropFilter: "blur(8px)",
+                "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
               }}
             />
           ))}
@@ -2268,16 +2358,7 @@ export function SlitherArena() {
           }}
         >
           <Typography variant="caption" sx={{ color: "#94a3b8" }}>
-            🖱️ <b>Di chuột / Chạm</b> để đổi hướng
-          </Typography>
-          <Typography variant="caption" sx={{ color: "#38bdf8" }}>
-            ⚡ <b>Chuột Trái / Space</b> tăng tốc
-          </Typography>
-          <Typography variant="caption" sx={{ color: "#fbbf24" }}>
-            🔍 <b>Cuộn chuột</b> zoom
-          </Typography>
-          <Typography variant="caption" sx={{ color: "#f87171" }}>
-            ⌨️ <b>Esc</b> thoát sảnh
+            Chuột · Space tăng tốc · Esc
           </Typography>
         </Box>
       )}
@@ -2311,13 +2392,6 @@ export function SlitherArena() {
               boxShadow: "0 0 50px rgba(56, 189, 248, 0.22)",
             }}
           >
-            <Typography variant="h5" fontWeight="900" sx={{ color: "#ffffff", mb: 0.8, letterSpacing: "-0.01em" }}>
-              🐍 Đấu Trường Rắn Săn Mồi
-            </Typography>
-            <Typography variant="body2" sx={{ color: "#e2e8f0", mb: 2, fontSize: "0.92rem", lineHeight: 1.5 }}>
-              Tất cả người chơi tham gia <b>chung 1 đấu trường thời gian thực</b>. Ăn hạt năng lượng, bứt tốc chặn đầu và tranh tài Top 1!
-            </Typography>
-
             {/* High-Contrast Live Arena Status Banner */}
             <Box
               sx={{
@@ -2344,12 +2418,9 @@ export function SlitherArena() {
                     boxShadow: "0 0 10px #22c55e",
                   }}
                 />
-                <Typography variant="subtitle2" sx={{ color: "#ffffff", fontWeight: 800, fontSize: "0.95rem" }}>
-                  Đấu Trường: <span style={{ color: "#38bdf8" }}>Chung Toàn Đội</span>
-                </Typography>
                 <Chip
                   size="small"
-                  label={`🔥 ${onlineCount} người đang chiến`}
+                  label={`${onlineCount} người`}
                   sx={{
                     bgcolor: "rgba(34, 197, 94, 0.2)",
                     color: "#4ade80",
@@ -2382,7 +2453,7 @@ export function SlitherArena() {
                   },
                 }}
               >
-                {copySuccess ? "Đã chép link game! ✅" : "Sao chép link rủ bạn 📋"}
+                {copySuccess ? "Đã copy" : "Copy link"}
               </Button>
             </Box>
 
@@ -2422,7 +2493,7 @@ export function SlitherArena() {
                       "&:hover": { borderColor: "#fbbf24", bgcolor: "rgba(251, 191, 36, 0.1)" },
                     }}
                   >
-                    Kỷ Lục: {careerStats.highestScore} • Thành Tựu ({unlockedCount}/8)
+                    Kỷ lục {careerStats.highestScore} · {unlockedCount}/8
                   </Button>
                 </Box>
               );
@@ -2433,7 +2504,7 @@ export function SlitherArena() {
               <TextField
                 fullWidth
                 size="small"
-                label="Biệt Danh Chiến Xà"
+                label="Tên"
                 inputProps={{ maxLength: 22 }}
                 value={playerName}
                 onChange={(e) => {
@@ -2442,7 +2513,7 @@ export function SlitherArena() {
                     localStorage.setItem("slither_player_name", e.target.value);
                   } catch { /* ignore */ }
                 }}
-                placeholder="Nhập hoặc bấm Đổi Tên..."
+                placeholder="Tên"
                 sx={{
                   "& .MuiOutlinedInput-root": {
                     color: "#ffffff",
@@ -2456,7 +2527,7 @@ export function SlitherArena() {
                   "& .MuiInputLabel-root": { color: "#94a3b8" },
                 }}
               />
-              <Tooltip title="Lắc xúc xắc đổi biệt danh ngẫu nhiên (hoàn toàn tự nhiên, không số #xx)" arrow placement="top">
+              <Tooltip title="Đổi tên ngẫu nhiên" arrow placement="top">
                 <Button
                   variant="outlined"
                   size="small"
@@ -2496,10 +2567,10 @@ export function SlitherArena() {
             {/* Skin Selection with Swatches (16 Skins) */}
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.2 }}>
               <Typography variant="subtitle2" sx={{ color: "#ffffff", fontWeight: 800, fontSize: "0.9rem" }}>
-                🎨 Chọn Skin Chiến Xà ({SKINS.length} Mẫu):
+                Skin
               </Typography>
               <Typography variant="caption" sx={{ color: "#38bdf8", fontWeight: 800, fontSize: "0.85rem" }}>
-                Đang chọn: {SKINS.find((s) => s.id === selectedSkin)?.name}
+                {SKINS.find((s) => s.id === selectedSkin)?.name}
               </Typography>
             </Box>
 
@@ -2610,7 +2681,7 @@ export function SlitherArena() {
                 },
               }}
             >
-              Vào Trận Chiến Ngay 🚀
+              Vào trận
             </Button>
           </Paper>
         </Box>
@@ -2646,10 +2717,10 @@ export function SlitherArena() {
             }}
           >
             <Typography variant="h5" fontWeight="bold" sx={{ color: "#f87171", mb: 0.5 }}>
-              💥 Bạn Đã Bị Tiêu Diệt!
+              Thua
             </Typography>
             <Typography variant="body2" sx={{ color: "#94a3b8", mb: 2.5 }}>
-              Đầu rắn đã va chạm vào thân đối thủ và hóa thành biển hạt năng lượng!
+              Va thân đối thủ.
             </Typography>
 
             <Box
@@ -2665,7 +2736,7 @@ export function SlitherArena() {
             >
               <Box>
                 <Typography variant="caption" sx={{ color: "#94a3b8" }}>
-                  Tổng Điểm Đạt Được
+                  Điểm
                 </Typography>
                 <Typography variant="h6" fontWeight="bold" sx={{ color: "#fbbf24" }}>
                   {finalScore}
@@ -2673,7 +2744,7 @@ export function SlitherArena() {
               </Box>
               <Box>
                 <Typography variant="caption" sx={{ color: "#94a3b8" }}>
-                  Số Lần Hạ Gục
+                  Kill
                 </Typography>
                 <Typography variant="h6" fontWeight="bold" sx={{ color: "#38bdf8" }}>
                   {finalKills}
@@ -2683,7 +2754,7 @@ export function SlitherArena() {
 
             {isRecordMatch && (
               <Chip
-                label="🌟 KỶ LỤC ĐIỂM SỐ MỚI ĐÃ ĐƯỢC THIẾT LẬP!"
+                label="Kỷ lục mới"
                 color="warning"
                 sx={{ mb: 2, fontWeight: 900, fontSize: "0.78rem" }}
               />
@@ -2691,7 +2762,7 @@ export function SlitherArena() {
 
             {newBadgeUnlocked && (
               <Chip
-                label={`🎖️ ĐÃ MỞ KHÓA HUY HIỆU: ${newBadgeUnlocked}`}
+                label={`Huy hiệu: ${newBadgeUnlocked}`}
                 sx={{ mb: 2, fontWeight: 900, bgcolor: "rgba(56, 189, 248, 0.2)", color: "#38bdf8", border: "1px solid #38bdf8" }}
               />
             )}
@@ -2714,7 +2785,7 @@ export function SlitherArena() {
                   "&:hover": { borderColor: "#fbbf24", bgcolor: "rgba(251, 191, 36, 0.1)" },
                 }}
               >
-                Hồ Sơ Kỷ Lục 🏆
+                Hồ sơ
               </Button>
               <Button
                 variant="contained"
@@ -2736,7 +2807,7 @@ export function SlitherArena() {
                   },
                 }}
               >
-                Tái Chiến Ngay 🔄
+                Chơi lại
               </Button>
             </Box>
           </Paper>

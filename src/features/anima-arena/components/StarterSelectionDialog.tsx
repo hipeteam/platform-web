@@ -39,20 +39,20 @@ export function StarterSelectionDialog({ open, starters, onSelect, onClose }: St
   const getElementBadge = (elem: ElementType) => {
     switch (elem.toLowerCase()) {
       case "fire":
-        return <Chip icon={<FireIcon />} label="Hỏa (Fire)" size="small" color="error" />;
+        return <Chip icon={<FireIcon />} label="Hỏa" size="small" color="error" />;
       case "earth":
-        return <Chip icon={<ShieldIcon />} label="Thổ (Earth)" size="small" color="warning" />;
+        return <Chip icon={<ShieldIcon />} label="Thổ" size="small" color="warning" />;
       case "lightning":
-        return <Chip icon={<LightningIcon />} label="Lôi (Lightning)" size="small" color="secondary" />;
+        return <Chip icon={<LightningIcon />} label="Lôi" size="small" color="secondary" />;
       case "ice":
-        return <Chip icon={<IceIcon />} label="Băng (Ice)" size="small" color="info" />;
+        return <Chip icon={<IceIcon />} label="Băng" size="small" color="info" />;
       case "water":
-        return <Chip icon={<WaterIcon />} label="Thủy (Water)" size="small" color="info" />;
+        return <Chip icon={<WaterIcon />} label="Thủy" size="small" color="info" />;
       case "nature":
       case "wood":
-        return <Chip icon={<GrassIcon />} label="Mộc (Nature)" size="small" color="success" />;
+        return <Chip icon={<GrassIcon />} label="Mộc" size="small" color="success" />;
       default:
-        return <Chip icon={<AirIcon />} label="Kim (Metal)" size="small" color="secondary" />;
+        return <Chip icon={<AirIcon />} label="Kim" size="small" color="secondary" />;
     }
   };
 
@@ -71,13 +71,9 @@ export function StarterSelectionDialog({ open, starters, onSelect, onClose }: St
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
-        🌟 Chọn Linh Thú Khởi Đầu Của Bạn
+        Chọn thú
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", mb: 3 }}>
-          Chào mừng tân thủ đến với <b>Anima Arena</b>! Hãy chọn người bạn đồng hành đầu tiên để bước vào đấu trường 1v1.
-        </Typography>
-
         <Grid container spacing={2}>
           {starters.map((s) => {
             const isSelected = selectedId === s.id;
@@ -122,8 +118,8 @@ export function StarterSelectionDialog({ open, starters, onSelect, onClose }: St
 
         <Box sx={{ mt: 3, maxWidth: 400, mx: "auto" }}>
           <TextField
-            label="Đặt tên cho Linh thú của bạn"
-            placeholder="Ví dụ: Hỏa Thần, Sói Lửa..."
+            label="Tên"
+            placeholder="Tên thú"
             fullWidth
             size="small"
             value={nickname}

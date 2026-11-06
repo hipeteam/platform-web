@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRarity, BeastVariant } from '../types/beast.types';
@@ -25,6 +25,7 @@ export interface MythicBeastVisualProps {
   isWalking?: boolean;
   isOpponent?: boolean;
   facingDirection?: 'left' | 'right';
+  undiscovered?: boolean;
 }
 
 let viewportCounter = 0;
@@ -44,9 +45,11 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   isWalking = false,
   isOpponent = false,
   facingDirection,
+  undiscovered = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const beastRef = useRef<Beast3DInstance | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const stateFlagsRef = useRef({
     isHurt,
     isAttacking,
@@ -90,6 +93,13 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setWebglUnavailable(false);
+    const probeCanvas = document.createElement('canvas');
+    const hasWebGL = Boolean(probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl'));
+    if (!hasWebGL) {
+      setWebglUnavailable(true);
+      return;
+    }
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return;
 
@@ -193,15 +203,69 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
         transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
       }}
     >
-      <canvas
-        ref={canvasRef}
-        style={{
-          width: size,
-          height: size,
-          display: 'block',
-          pointerEvents: 'none',
-        }}
-      />
+      {webglUnavailable ? (
+        <Box
+          role="img"
+          aria-label={undiscovered ? 'Bóng dáng linh thú chưa khám phá' : `${species?.name || speciesId} — hình minh họa thay thế 3D`}
+          sx={{
+            width: '82%',
+            height: '82%',
+            display: 'grid',
+            placeItems: 'center',
+            borderRadius: '50%',
+            border: `1px solid ${elemFallbackColor(element)}66`,
+            bgcolor: `${elemFallbackColor(element)}18`,
+            fontSize: Math.max(28, size * 0.48),
+            filter: isFainted ? 'grayscale(1)' : 'none',
+            ...(undiscovered ? { filter: 'brightness(0) opacity(0.78)', textShadow: '0 0 12px rgba(196,181,253,0.65)' } : {}),
+          }}
+        >
+          {archetypeGlyph(species?.archetype)}
+        </Box>
+      ) : (
+        <canvas
+          ref={canvasRef}
+          aria-hidden={!undiscovered}
+          role={undiscovered ? 'img' : undefined}
+          aria-label={undiscovered ? 'Bóng dáng linh thú chưa khám phá' : undefined}
+          style={{
+            width: size,
+            height: size,
+            display: 'block',
+            pointerEvents: 'none',
+            ...(undiscovered ? { filter: 'brightness(0) opacity(0.78)' } : {}),
+          }}
+        />
+      )}
+      {undiscovered && (
+        <Box
+          aria-hidden="true"
+          sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#e9d5ff', fontSize: Math.max(18, size * 0.34), fontWeight: 900, textShadow: '0 0 12px rgba(168,85,247,0.9)', pointerEvents: 'none' }}
+        >
+          ?
+        </Box>
+      )}
     </Box>
   );
 };
+
+function archetypeGlyph(archetype?: string): string {
+  switch (archetype) {
+    case 'dragon': return '🐉';
+    case 'phoenix': return '🦅';
+    case 'wolf': return '🐺';
+    case 'fox': return '🦊';
+    case 'rabbit':
+    case 'rodent': return '🐾';
+    case 'turtle': return '🐢';
+    case 'raptor': return '🦖';
+    case 'slime': return '💧';
+    case 'golem': return '🪨';
+    case 'aberrant': return '🌑';
+    default: return '✨';
+  }
+}
+
+function elemFallbackColor(element: BeastElement): string {
+  return `#${(ELEMENT_3D_COLORS[element]?.light ?? 0xcbd5e1).toString(16).padStart(6, '0')}`;
+}

@@ -15,15 +15,10 @@ export type BeastElement =
 
 export type BeastRarity =
   | 'Common'
-  | 'Uncommon'
   | 'Rare'
   | 'Epic'
   | 'Legendary'
-  | 'Mythic'
-  | 'R'
-  | 'SR'
-  | 'SSR'
-  | 'UR';
+  | 'Mythic';
 
 export type BeastRole =
   | 'tank'
@@ -67,6 +62,10 @@ export interface BeastSkill {
   energyCost: number; // 0 (basic generator) to 3 (ultimate)
   category: 'physical' | 'special' | 'status';
   description: string;
+  targeting?: 'single_enemy' | 'all_enemies';
+  healPercent?: number;
+  healTarget?: 'self' | 'all_allies' | 'lowest_hp_ally';
+  barrierPercent?: number;
   effectType?: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up' | 'lifesteal';
   effectChance?: number; // 0.0 - 1.0
   effectDuration?: number; // turns

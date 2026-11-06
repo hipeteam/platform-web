@@ -8,6 +8,10 @@ import {
   headsOverlap,
   isHeadNearBodyAabb,
   resolveHeadOnDeath,
+  checkWallCollision,
+  getWallProximity,
+  calculateTurnSpeed,
+  calculateBotDifficulty,
 } from "./slitherCollision";
 
 describe("Slither snake-vs-snake collision", () => {
@@ -82,5 +86,50 @@ describe("Slither snake-vs-snake collision", () => {
 
   it("computes closest distance to a segment", () => {
     expect(distSqPointToSegment(5, 10, 0, 0, 10, 0)).toBeCloseTo(100, 5);
+  });
+
+  it('detects boundary wall collisions correctly', () => {
+    const worldSize = 3000;
+    expect(checkWallCollision({ x: 10, y: 1500 }, worldSize)).toBe(true);
+    expect(checkWallCollision({ x: 2990, y: 1500 }, worldSize)).toBe(true);
+    expect(checkWallCollision({ x: 1500, y: 5 }, worldSize)).toBe(true);
+    expect(checkWallCollision({ x: 1500, y: 2995 }, worldSize)).toBe(true);
+    expect(checkWallCollision({ x: 1500, y: 1500 }, worldSize)).toBe(false);
+  });
+
+  it('calculates wall proximity warning intensity properly', () => {
+    const worldSize = 3000;
+    const proxFar = getWallProximity({ x: 1500, y: 1500 }, worldSize);
+    expect(proxFar.isNear).toBe(false);
+    expect(proxFar.dangerIntensity).toBe(0);
+
+    const proxNear = getWallProximity({ x: 90, y: 1500 }, worldSize, 180);
+    expect(proxNear.isNear).toBe(true);
+    expect(proxNear.minDistance).toBe(90);
+    expect(proxNear.dangerIntensity).toBeCloseTo(0.5, 2);
+  });
+
+  it('scales turn inertia progressively with snake segment length', () => {
+    const starterSpeed = calculateTurnSpeed(16);
+    const midSpeed = calculateTurnSpeed(70);
+    const titanSpeed = calculateTurnSpeed(160);
+
+    expect(starterSpeed).toBe(6.4);
+    expect(midSpeed).toBeLessThan(starterSpeed);
+    expect(titanSpeed).toBe(3.6);
+  });
+
+  it('scales bot difficulty phases over survival time', () => {
+    const early = calculateBotDifficulty(20);
+    expect(early.phaseName).toContain('Khởi Động');
+    expect(early.aggressiveRatio).toBe(0.25);
+
+    const mid = calculateBotDifficulty(80);
+    expect(mid.phaseName).toContain('Thợ Săn');
+    expect(mid.aggressiveRatio).toBe(0.65);
+
+    const late = calculateBotDifficulty(150);
+    expect(late.phaseName).toContain('Apex Predators');
+    expect(late.aggressiveRatio).toBe(0.9);
   });
 });

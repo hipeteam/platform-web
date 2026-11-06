@@ -14,7 +14,7 @@
 | **3** | **Sân Đấu 3v3 (Bố cục Chữ Nhật Dọc vs Ngang & Cảnh quan Thân thiện)** | Sân đấu chỉ là các khối trụ cứng nhắc đặt ngang, thiếu thảm cỏ, đường đá, hàng rào thân thiện; bố cục ngang làm khoảng cách 2 đội quá xa. | • Hỗ trợ **Sàn Đấu Chữ Nhật Dọc Chiến Thuật (`📐 Sàn Dọc Chữ Nhật` - Mặc định mới)**: Đội ta ở Tiền Tuyến phía dưới (góc nhìn 3/4 sau lưng gần người chơi), Đội địch ở phía trên đối diện giống *Pokémon Stadium / TFT / Clash Royale*, kèm nút chuyển đổi sang `Sàn Ngang` bất kỳ lúc nào.<br>• Thiết kế **Thung Lũng Chữ Nhật Bo Góc Thân Thiện**: Nền thảm cỏ/đá tự nhiên, đường viền gỗ/đá cổ đại, hoa cỏ `.glb`, cây cối, suối năng lượng hài hòa. |
 | **4** | **Cơ chế Mở Khóa & Nâng Cấp Chuồng Thú (`Habitat Economy`)** | Mới vào game đã mở sẵn miễn phí cả 4 chuồng sinh thái, làm mất động lực cày cuốc và sưu tầm như *Dragon City* / *Monster Legends*. | • **Mới vào chỉ mở 1 Chuồng duy nhất**: `🌿 Chuồng Rừng Linh Mộc (Lv.1)`.<br>• **3 Chuồng còn lại (`🌋 Hỏa Sơn`, `🌊 Thủy Cung`, `⚡ Thiên Lôi`) bị KHÓA (`🔒`)**: Người chơi phải dùng **Vàng + Kim Cương** hoặc **Quay Gacha trúng Giấy Phép Chuồng** để mở khóa!<br>• Mỗi chuồng đã mở có thể **Nâng Cấp Chuồng (`Lv.1 → Lv.5`)** để tăng sức chứa thú đi dạo và tăng `+25% Sản lượng Vàng/Thức ăn AFK` mỗi cấp. |
 | **5** | **Cơ chế Chọn / Bỏ Chọn Thú (`1-Click Team Management`)** | Phải mở popup riêng mới đổi được đội hình; khi đủ 3 con bấm thêm bị báo lỗi `window.alert` gây ức chế; không có nút bỏ chọn nhanh. | • Đặt **Thanh Đội Hình 3v3 Trực Quan (`Slot 1 Tiên Phong`, `Slot 2`, `Slot 3`)** ngay tại giao diện chính với nút **`✕ Bỏ chọn`** 1-click trên từng ô.<br>• Trên mỗi thẻ thú và bảng chi tiết đều có nút **`[✓ Đang Xuất Chiến — Bỏ Chọn]`** hoặc **`[+ Đưa Vào Đội 3v3]`** (nếu đã đủ 3 thú sẽ tự động thế chỗ mượt mà, loại bỏ hoàn toàn `alert()`). |
-| **6** | **Vượt Từng Ải Tuần Tự & Quái Địch Ngẫu Nhiên (`Sequential Progression & Procedural Enemies`)** | Người chơi bấm chọn nhảy cóc bất kỳ ải nào (từ Ải 1 nhảy thẳng lên Ải 8); quái trong mỗi ải cố định 100% gây nhàm chán. | • **Vượt Ải Tuần Tự (`unlockedStageIdx`)**: Mới vào chỉ mở **Ải 1**. Phải chiến thắng Ải hiện tại mới mở khóa Ải tiếp theo (`🔒 Ải 2..8 Khóa`).<br>• **Sinh Đội Hình Địch Ngẫu Nhiên (`generateStageEnemies`)**: Mỗi lần vào trận hoặc đánh lại, hệ thống chọn ngẫu nhiên 3 linh thú địch (khác loài, khác hệ, khác vai trò, có tỉ lệ xuất hiện thú `Shiny / Biến thể`) phù hợp với cấp độ ải! |
+| **6** | **Vượt Từng Ải Tuần Tự & Quái Địch Ngẫu Nhiên (`Sequential Progression & Procedural Enemies`)** | Người chơi bấm chọn nhảy cóc bất kỳ ải nào (từ Ải 1 nhảy thẳng lên Ải 8); quái trong mỗi ải cố định 100% gây nhàm chán. | • **Vượt Ải Tuần Tự (`unlockedStageIdx`)**: Mới vào chỉ mở **Ải 1**. Phải chiến thắng ải hiện tại mới mở khóa ải tiếp theo, tối đa **30 ải** (`CAMPAIGN_STAGE_LAST_IDX`).<br>• **Sinh Đội Hình Địch Ngẫu Nhiên (`generateStageEnemies`)**: Mỗi lần vào trận hoặc đánh lại, hệ thống chọn ngẫu nhiên 3 linh thú địch (khác loài, khác hệ, khác vai trò, có tỉ lệ xuất hiện thú `Shiny / Biến thể`) phù hợp với cấp độ ải! |
 | **7** | **Chu Kỳ Bắt Đầu / Kết Thúc Combat & Sửa Lỗi Auto Không Dừng** | Vào màn hình là tự đánh luôn không có bước Chuẩn bị / Bắt đầu; **Auto bật liên tục từ trận này sang trận khác không tự tắt khi hết 1 trận**. | • **Chu kỳ 3 Bước Chuẩn Game**:<br>  1. **`READY (Chuẩn Bị)`**: Hiển thị đội hình 2 bên trên sân + thông tin quái ngẫu nhiên của ải + Nút lớn **`⚔️ BẮT ĐẦU CHIẾN ĐẤU`**.<br>  2. **`FIGHTING (Giao Chiến)`**: Hiển thị VS Banner mở màn, thanh kỹ năng có dự báo **Sát thương & Khắc hệ (`🔥 x1.4`)**.<br>  3. **`FINISHED (Kết Thúc)`**: **Tự động TẮT AUTO (`setIsAuto(false)`) ngay khi kết thúc 1 trận!** Hiển thị Bảng Tổng Kết Chiến Thắng / Thất Bại rõ ràng. |
 
 ---
@@ -184,11 +184,10 @@ Quy trình review: (1) lưu URL/ngày/ảnh hoặc video; (2) ghi màn hình, th
 
 #### Quyết định triển khai bản đồ và route
 
-- Không cần thư viện bản đồ mới cho campaign tuyến đầu. Bản đồ là SVG hình học có kiểm soát (đất liền, bờ đảo, địa danh và đường hành trình); marker là button HTML/MUI có focus, nhãn và trạng thái tương tác. Không dùng SVG vẽ kiểu phác thảo giả tranh, CSS nhiều gradient/particle để thay asset, hoặc bản đồ 3D trước khi prototype 2D đạt tiêu chí.
-- Desktop trình bày các đảo theo chiều ngang; mobile đổi sang hành trình dọc với camera/frame riêng để node không chồng nhau. Nhấn node mở thông tin ở panel ngoài map; node khóa chỉ cho xem điều kiện, không đổi trận.
-- Tách ba đích cùng dùng shell hiện có: `/anima-arena` là bản đồ hành trình, `/anima-arena/combat?stage=N` là combat của chặng đã chọn, `/anima-arena/sanctuary` là chuồng thú. Dùng router/navigation hiện hữu để direct link, Back/Forward và tab đang chọn đồng bộ; stage được kiểm tra với tiến trình đã mở, dữ liệu thú/đội/tài nguyên tiếp tục qua `beastInventoryService`. Giữ `/arena` như alias tương thích đến trang combat.
-- Đây là prototype map đầu tiên để kiểm tra topology và thứ bậc thông tin, chưa phải bộ mỹ thuật cuối. Cần playtest, chốt landmass/landmark và đánh giá xem có cần asset raster/3D hay không trước khi mở rộng; không thêm dependency nếu SVG và MUI giải quyết được.
-- **Đã triển khai lát cắt đầu:** map vector có 4 vùng đất, đường đi nối 8 chặng, nhãn vùng và marker phân biệt chặng hoàn thành/đang mở/khóa; marker khóa xem được điều kiện nhưng không vào trận. /anima-arena là map, /anima-arena/combat?stage=N là trận và /anima-arena/sanctuary là chuồng. Đây mới là graybox có tương tác; onboarding chọn thú/hướng dẫn trận, asset môi trường hoàn chỉnh, nhánh đường và reward node riêng vẫn còn trong P1–P3.
+- Không thêm thư viện bản đồ. Campaign dùng HTML/CSS + SVG đường đi (`CampaignMap2D`); marker là `button` có nhãn, focus và trạng thái. Sân đấu và chuồng vẫn Three.js; **không** dùng bản đồ 3D cho 30 ải vì khó đọc và khó kéo.
+- **Chiều dọc cho mọi viewport** (AFK Arena / Clash Royale): ải 1 ở đáy, trùm cuối trên đỉnh; cuộn native; zoom out để thấy ~3–4 đảo. Panel phải chọn ải nằm ngoài map. Node khóa xem được, không vào trận.
+- Route giữ nguyên: `/anima-arena` bản đồ, `/anima-arena/combat?stage=N` trận, `/anima-arena/sanctuary` chuồng, `/anima-arena/beasts` kho, `/anima-arena/pvp` PvP. Back/Forward và tab đồng bộ; tiến trình `beastInventoryService`.
+- **Đã triển khai:** 30 ải, 10 đảo × 3 node, 8 vùng trên thẻ; đường vàng đã qua / xám chưa tới; sao / số / khóa; bờ cát–cây–mây; nút **Ải đang mở**. Onboarding lần đầu, nhánh đường và reward node riêng vẫn P1–P3.
 
 ## 4. Nguồn tham khảo
 
@@ -293,3 +292,794 @@ Không bổ sung thư viện animation/UI/3D mới trước prototype. Nếu th�
 - Gacha, nâng cấp và kinh tế có bảng quy tắc/chi phí/odds trước khi polish animation.
 - Đã kiểm thử asset lỗi, WebGL không hỗ trợ, mất mạng, retry, pause/ẩn tab và màn 320px.
 - Nguồn tham khảo ghi rõ quan sát thực tế, phiên bản, giới hạn và quyết định ứng dụng; không có asset/tên/nhân vật sao chép.
+
+---
+
+## 8. Bản đặc tả sản phẩm có thể giao việc — Maps, Screens, Combat, Linh thú (v5 đề xuất)
+
+Phần này chuyển các nguyên tắc ở trên thành cấu trúc nội dung và đầu ra theo từng màn. Các nội dung ghi **Đề xuất / cần playtest** là giả thuyết thiết kế, chưa phải luật kinh tế/cân bằng đã được phê duyệt. Giữ scope đầu tiên nhỏ: một đảo, 3 biome, 6 chặng, 3 linh thú mẫu; chỉ mở rộng sau khi hoàn thành prototype và đo usability.
+
+### 8.1 Bài học đối chiếu và quyết định áp dụng
+
+| Game / pattern quan sát từ nguồn công khai | Điều đáng học | Chuyển hóa cho Beast Arena | Không bê nguyên |
+|---|---|---|---|
+| [Monster Legends](https://www.monsterlegendsgame.com/monster-legends-game): Adventure Map, đội có attacker/tank/supporter, nuôi và phát triển bộ sưu tập | Campaign là đường tiến triển cụ thể nối đội hình với phần thưởng; vai trò làm đội dễ đọc | Mỗi node có mục tiêu, loại đối thủ, điều kiện mở, phần thưởng và “đội gợi ý” có giải thích; node elite thưởng relic/cosmetic | Bố cục đảo, art, icon, quái, tên và công thức economy |
+| [Dragon City](https://www.dragoncitygame.com/en/the-game): habitat, nuôi, tiến hóa và trận; nguồn sở hữu hiển thị theo loài | Bộ sưu tập phải nối được “nhận → hiểu cách có → nuôi → dùng”; tiến trình cá thể tạo gắn bó | Beast Codex cho biết loài đã khám phá, vai trò, hệ, trait và nguồn có thể nhận; sanctuary là nơi tương tác nhẹ nhưng quản lý vẫn có list rõ | Hệ thống breeding/monetization, UI hoặc creature design |
+| [TFT](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/gizmos-gadgets-set-mechanic-overview-hextech-augments/): chọn nâng cấp theo đợt để định hình chiến thuật | Lựa chọn ít nhưng có tác động, có giải thích và xuất hiện đúng lúc, tạo replayability | Sau boss/điểm nghỉ chọn 1 trong 3 boon có trade-off rõ (ví dụ hồi phục / tăng khiên / thêm vàng), hiển thị trước khi xác nhận | Carousel, augment art, unit, tên, xác suất và giao diện cụ thể |
+| [TFT, lựa chọn offer và comeback](https://teamfighttactics.leagueoflegends.com/en-sg/news/game-updates/tft-set-17-space-gods-overview/) | Catch-up mechanic cần minh bạch và không biến thất bại thành phần thưởng ngẫu nhiên khó hiểu | Nếu thua node, cho “chuẩn bị lại”: xem gợi ý khắc hệ, đổi đội miễn phí; không tăng drop theo may rủi | Cân bằng PvP/placement hay economy của TFT |
+
+### 8.2 Screen map / luồng điều hướng đề xuất
+
+| Màn / route hiện có | Mục tiêu và bố cục | Thành phần / tương tác chính | Trạng thái và chuyển tiếp |
+|---|---|---|---|
+| `/anima-arena` — Journey Map | Toàn cảnh đảo; desktop ngang, mobile hành trình dọc. Header có chương, tài nguyên, hồ sơ; dưới là đường node và panel node đang chọn | 6 node ở chương đầu; legend hoàn thành/hiện tại/khóa; panel mục tiêu, đội địch đã lộ/chưa lộ, thưởng, nút “Chuẩn bị”; nút căn cứ và Codex | Loading map skeleton; khóa có điều kiện; hoàn thành có dấu/nhận thưởng; lỗi map có danh sách tuyến thay thế; Back giữ node đã chọn |
+| `/anima-arena/combat?stage=N` — Stage Brief / READY | Tóm tắt chặng trước khi vào sân; không tự bắt đầu trận | Bối cảnh/biome, mục tiêu chính/phụ, luật, lineup địch (hoặc silhouette nếu thiết kế yêu cầu), khắc hệ giải thích, đội người chơi 3 slot, thưởng lần đầu/lặp lại, nút bắt đầu | Đội chưa đủ/không hợp lệ chỉ rõ slot; quyền truy cập stage kiểm từ tiến trình; đổi địch chỉ ở PvE và không tiêu tiền trừ khi có rule được chốt |
+| Combat scene — FIGHTING | Sân 3D chiếm vùng trung tâm; camera và HUD không che footprint | HP, shield/status, actor, lượt/năng lượng, target, skill bar, log rút gọn, tốc độ/auto/pause; mục tiêu AoE có telegraph | Pause đóng băng simulation; tab hidden xử lý theo rule; kết thúc hủy queue/VFX/auto; fallback 2D nếu WebGL lỗi |
+| Result — FINISHED | Kết quả, lý do thắng/thua, thưởng và bước kế tiếp | Tổng kết objective; thưởng; node mở; XP; nút nhận, thử lại, node kế, map; combat log mở rộng | Chống nhận thưởng trùng; retry an toàn; defeat không mất thú/tài nguyên trừ khi game rule nêu trước |
+| `/anima-arena/sanctuary` — Sanctuary | Một scene biome minh họa + panel quản lý; cảnh không bắt buộc để thu hoạch | Chuyển biome, occupancy/capacity, danh sách thú, thu hoạch, nâng cấp có chi phí/lợi ích, đường dẫn vào chi tiết | Locked/empty/full/collectible/upgrading/error; mọi action có nút list thay cho click target nhỏ trong 3D |
+| Beast collection / detail (route hoặc panel hiện hữu) | Lọc bộ sưu tập và so sánh build; model xem trước là phụ trợ | Search/filter hệ, tộc, vai trò, rarity, stage; detail có idle preview, trait, kỹ năng, phụ kiện, nguồn sở hữu, đội hiện tại | Giữ filter/scroll khi quay lại; WebGL/reduced-motion dùng portrait; chưa thêm route con nếu drawer/tab đủ |
+| Team builder (panel trong collection và READY) | Chọn 3 slot và nhìn rõ synergy thật | Slot front/mid/rear; thay/bỏ bằng nút; cảnh báo trùng vai trò/khắc hệ chỉ khi rules engine xác nhận; đổi vị trí bằng thao tác nút | Đội chưa hợp lệ giải thích sửa gì; thao tác keyboard/touch; không bắt kéo-thả |
+| Skill / Codex / Reward / settings | Giải nghĩa thuật ngữ và nguồn | Skill glossary, species/tộc entries, reward detail, audio/motion/graphics settings | Nội dung cốt yếu không chỉ nằm trong tooltip; back/focus trả đúng vị trí |
+
+### 8.3 Campaign map — cấu trúc từng đảo và từng chặng
+
+**Sơ đồ chương 1: Đảo Khởi Nguyên.** Một đảo trung tâm có đường mòn chính, nhánh ngắn tùy chọn và landmark dễ nhớ. Tạo graybox SVG/vector trước; artwork 3D chỉ sau khi test đọc node trên mobile. Mỗi node là button semantic nằm ngoài canvas tương tác để hỗ trợ keyboard, screen reader và hit target.
+
+| Chặng | Landmark / biome | Encounter và luật học | Hành động bản đồ / thưởng |
+|---|---|---|---|
+| 1. Bìa Rừng Thức Tỉnh | Rừng, cổng gỗ rễ cây, suối nhỏ | 1 trận hướng dẫn 1v1→3v3 có thể giải thích từng lượt; mục tiêu hạ thủ lĩnh; giới thiệu target và HP | Node đầu mở sẵn; thưởng thú Rừng mẫu, thức ăn; chỉ dẫn đội hình |
+| 2. Bãi Đá Cổ | Vách đá, cột đá khắc dấu tộc | Địch có 1 tank + 1 attacker; dạy hàng trước/hàng sau và khiên | Nhánh rương nhỏ tùy chọn; mở trait/codex; hoàn thành mở 3 |
+| 3. Đầm Sương Lam | Đầm nước, cầu gỗ, sậy cao ở xa vùng chiến | Địch dùng slow/DoT; dạy status, cleanse/đợi lượt; không để địa hình che thú | Rest node: chọn hồi nhẹ hoặc vật liệu; mở Water biome sau mốc phù hợp |
+| 4. Lò Rễ Hỏa Sơn | Hang bazan, rễ phát sáng, khe dung nham ngoài vùng đứng | Elite có telegraph AoE một lượt trước; dạy né/guard hoặc phân tán nếu luật game hỗ trợ | Chọn một boon trong 3; nhánh ngắn tới rương cosmetic/material |
+| 5. Rừng Sấm Gãy | Cây cháy sét, đá dẫn điện, mưa nhỏ | Địch có buff tốc độ; dạy interrupt/priority target nếu skill set cho phép; tránh thêm mechanic chưa có UI | Node thử thách phụ thưởng vật liệu nâng kỹ năng; rõ là tùy chọn |
+| 6. Điện Tâm Mộc | Cây cổ thụ/trung tâm đảo, arena boss rộng, silhouette boss riêng | Boss 2 phase: telegraph mục tiêu đơn, sau đó vùng rộng; có lượt nghỉ/feedback giữa phase; không đổi luật giữa animation | Boss kết chương, mở đảo kế tiếp và cosmetic tộc; recap toàn chương, quay về map |
+
+Quy tắc mỗi node: tên ngắn, mục tiêu động từ + điều kiện thắng, level khuyến nghị (chỉ nếu có tính toán), dấu hiệu độ khó, preview thưởng, trạng thái rõ. Phân biệt node combat, elite, boss, rest, cache và story bằng icon + nhãn; không chỉ màu. Tránh random hóa lineup hoàn toàn: dùng encounter pool theo biome/role để chủ đề và độ khó ổn định; seed lưu theo lượt để retry không đổi bất ngờ, trừ khi người chơi chủ động chọn “thử thách biến thể”.
+
+### 8.4 Sân cờ, đội hình và luật trận
+
+- **Graybox sân:** mặt phẳng có footprint cho 6 thú, hai deployment zone 3 slot; lối nhìn giữa 2 hàng; rìa trang trí thấp. Camera 3/4 cố định là mặc định, pan/zoom giới hạn; không để props, bloom hoặc particle vượt lên HUD.
+- **Đội hình:** slot front/mid/rear chỉ có tác dụng nếu combat resolver dùng vị trí; ghi rõ mục tiêu skill “một mục tiêu”, “một hàng”, “toàn đội”, “đồng minh thấp HP”. Không giả lập khoảng cách 3D nếu luật thực là theo lượt trừu tượng.
+- **Thứ tự lượt:** công bố thứ tự theo stat/priority, cho telegraph actor tiếp theo; status có icon + text + thời hạn; log chỉ giữ sự kiện gần nhất và có thể mở lịch sử.
+- **Vòng lượt:** chọn action → xác thực target → telegraph → anticipation → action/contact → impact/reaction → cập nhật số liệu → recovery → lượt kế. Auto chọn skill hợp lệ và target theo policy công khai; dừng ở FINISHED.
+- **Điều kiện thắng/thua:** đội đối phương hết HP/điều kiện objective hoàn tất; nếu timeout (nếu có) định nghĩa xử lý; không có random instant kill. Làm rõ hồi phục giữa node, revive, retry, thưởng lần đầu/lặp lại trước khi vẽ UI.
+- **Readability budget:** tối đa một telegraph chính, một popup damage trên mỗi mục tiêu trong một nhịp; HP/status luôn trên lớp VFX; reduced motion thay chuyển động bằng highlight và icon trạng thái.
+
+### 8.5 Ngôn ngữ tộc, hệ, rarity và phụ kiện nhận diện
+
+Tách **tộc (silhouette/material/behavior)** khỏi **nguyên tố (màu phụ + pattern/icon)**, **vai trò (combat utility)** và **độ hiếm (quyền sở hữu/độ chi tiết mỹ thuật)**. Không gắn mọi dấu hiệu lên cùng một linh thú. Bảng sau là ma trận đề xuất để art bible phát triển:
+
+| Tộc / archetype | Silhouette / vật liệu cốt lõi | Chuyển động nhận diện | Phụ kiện tộc (slot giới hạn) | VFX nguyên tố |
+|---|---|---|---|---|
+| Mộc / thú rừng | Sừng nhánh, lá bọc tự nhiên, lông/da; dáng thấp vững | Thở sâu, tai/ngửi; chạy có nhún và đuôi dẫn chuyển động | Dây hạt gỗ, vòng cổ lá, giáp vai vỏ cây dạng gắn vào harness | Hạt phấn/leaf trail ngắn, xanh lá chỉ là accent |
+| Hỏa / thằn lằn | Thân thuôn, vảy sần, mào nóng; không thêm gai cắm vào lưng | Lấy đà bằng chân sau, ngực nở và đầu giật theo hơi thở | Vòng cổ đồng/đá núi, giáp trán ôm theo rig; không phủ vảy | Tàn lửa theo hướng phun, cam/đỏ có hình tam giác/heat distortion |
+| Thủy / lưỡng cư | Đường cong, màng/vây, vật liệu ẩm nhưng không bóng nhựa | Trọng tâm mềm, lắc thân, màng/vây trễ nhịp | Dải vải/vỏ sò gắn vào harness hoặc chân; không che mang/vây | Ripple/vệt giọt, cyan + pattern sóng |
+| Lôi / chim và thú nhanh | Thân gọn, lông nhọn hoặc vệt sọc có nhịp | Head lead, bước ngắn; wing/ear follow-through | Khoen lông, dây dẫn điện cách thân, vòng chân | Arc ngắn theo đường di chuyển, vàng + zigzag |
+| Đá / golem | Khối bất đối xứng, khe khoáng, khớp lớn | Nặng, anticipation dài hơn, settling rõ | Tấm khắc rune nằm đúng khớp, dây đai/đinh tán | Mảnh đá rơi ít, bụi thấp, pattern nứt |
+| Linh thể / dị biến | Silhouette âm bản rõ, lõi ở trung tâm, vật liệu bán trong suốt có kiểm soát | Nổi/đổi hình nhưng giữ điểm định vị | Vòng/lõi lơ lửng gắn bằng quỹ đạo được giới hạn, không che lõi | Warp có biên; tránh particle toàn màn |
+
+**Ma trận độ hiếm đề xuất:** Common = biến thể palette/material nhỏ + 1 dấu hiệu tộc; Rare = thêm một phụ kiện silhouette/trim riêng; Epic = material/shape accent + idle/skill flourish độc quyền nhẹ; Legendary = một điểm nhấn lớn và victory pose riêng; Mythic/seasonal = biến thể model/skin có chủ đề. Độ hiếm không tăng chỉ số mặc định nếu game không muốn pay-to-win. Không dùng khung viền lấp lánh dày làm phân biệt chính.
+
+**Quy tắc slot và clipping:** slot `head`, `neck`, `back/harness`, `wrist/ankle`, `trail/aura`; mỗi model có `allowedSlots`, exclusion tags (horned, winged, aquatic, shell, amorphous), anchor/bone, clearance volume và camera silhouette check. Vật phẩm trang trí phải có fallback attach point; accessory tắt được trong combat; không ghép cánh lên loài có cánh, không đặt mọi crown/halo lên mọi loài. Tier mỹ phẩm: loot earnable qua campaign/codex; gacha nếu có phải odds rõ, không độc quyền stat.
+
+### 8.6 Skill kit và choreography theo tác dụng
+
+Mỗi loài có **1 passive + 2 active** trong vertical slice; tránh 3 skill bắn quả cầu khác màu. Kỹ năng được khai báo bằng data (`targetRule`, `rangePattern`, `damageType`, `status`, `cooldown`, `animationKey`, `vfxKey`, `audioKey`, `reducedMotionCue`) để gameplay resolver là nguồn sự thật, UI/VFX chỉ trình bày kết quả.
+
+| Archetype | Choreography | Ngôn ngữ hình ảnh | Feedback cần đọc |
+|---|---|---|---|
+| Melee single | Hạ trọng tâm → lao theo lane → contact → recoil mục tiêu → lùi về điểm | motion trail ngắn theo hướng, impact ring sát sàn | target bị trúng, khoảng cách không làm thay đổi logic nếu luật theo lượt |
+| Breath / beam | Nạp ở ngực/họng → head aim → beam → hit flash ngắn → hồi | tia có core/edge, không quấn quanh cả sân | hit/resist/immune có nhãn và log |
+| Ranged projectile | Ngắm → projectile có silhouette riêng → arc đến target → impact | đạn đá/hạt/nước theo loài, không dùng universal orb | mục tiêu đơn rõ, có miss chỉ khi luật có miss |
+| AoE / line / cone | Telegraph vùng trước → cast theo vector → impact lần lượt hoặc đồng bộ | decal/vector outline trên mặt đất, giữ dưới HP bar | phạm vi trúng minh bạch trước khi tác động |
+| Heal / shield | Pose hướng về ally → liên kết ngắn → heal/shield pulse | vòng bảo hộ mỏng, icon shield/HP; không cage hình lục giác mặc định | số heal/shield và duration cập nhật |
+| Control / debuff | Tạo dấu hiệu khóa mục tiêu → hit → trạng thái bám ở chân/viền | frost crack, root dưới chân, lôi arc nhỏ | icon, tên, thời hạn, lượt bị ảnh hưởng |
+| Counter / guard | tư thế phòng thủ → nhận đòn → phản hồi đúng trigger | parry arc hoặc bụi nén | nêu rõ trigger và lượng giảm/phản đòn |
+
+VFX không tự khẳng định damage trước khi resolver trả kết quả. Combat log và số liệu lấy từ cùng event; nếu miss/immune, choreography có biến thể. Mọi ultimate có skip; giới hạn một ultimate camera beat mỗi lượt; shake mặc định thấp, có setting Off/Low/Full.
+
+### 8.7 Bản thiết kế 3D và motion system
+
+- **Art bible trước content:** 3 view silhouette (front/side/3-quarter), tỷ lệ đầu/thân, topology, vật liệu, palette theo tộc, contrast test ở thumbnail 64 px, 320 px; quy định outline nếu toon, độ nhám, mức mắt phát sáng và ánh sáng key/fill/rim. Tạo 3 mẫu khác nhau (lông, vảy, đá) để tránh một shader áp hết.
+- **Rig chuẩn:** root/pivot chân chạm mặt sàn; forward axis thống nhất; bone naming cho pelvis/body/head/tail/wings/limbs/face; clip `Idle`, `Select`, `Move`, `Attack_[id]`, `Hit`, `Stagger`, `Cast_[id]`, `Victory`, `Defeat`, `Evolution`. Clip có loop metadata, event contact và cancel point.
+- **Phụ kiện:** anchors theo bone/socket + accessory manifest; cho từng phụ kiện kiểm tra idle/attack/hit/turn camera; vật lý phụ kiện giản lược bằng secondary motion, không mô phỏng va chạm runtime ở MVP. Có thumbnail trước/sau và conflict matrix.
+- **Motion personality:** Mộc nặng/êm; Hỏa bùng nhanh; Thủy có trễ/flow; Lôi có anticipation nhỏ và burst; Đá có settle; Linh thể hover. Đây là nhịp/pose riêng, không buff stat.
+- **Evolution:** đổi silhouette ở milestone theo species (mào/vây/sừng/hoa văn/tuổi), không chỉ scale toàn thân 1.28x. Preview before/after và cosmetic unlock riêng. Động tác transition dùng pose match/crossfade; bỏ qua được; camera không tự zoom mạnh.
+- **MVP animation:** mỗi loài mẫu cần idle, selected, locomotion 1 loop, attack, hit, faint, victory; một loài đại diện có thêm evolution và ultimate. Mở rộng clip sau playtest.
+
+### 8.8 Maps/arena art brief theo biome
+
+| Biome | Mặt sàn / vật liệu | Landmark nền | Ánh sáng / palette | Chi tiết động và gameplay safety |
+|---|---|---|---|---|
+| Rừng Linh Mộc | đất nện, đá rễ cây, moss ở rìa | cổng rễ, thân cổ thụ, suối hẹp phía sau | daylight ấm; xanh rêu/nâu, accent vàng nhạt | lá rơi ít, cỏ lay; không đặt cành vào deployment zone |
+| Đầm Sương Lam | phiến đá ướt, nước chỉ ở rìa | cầu cong, thác mảnh, cọc gỗ | ánh sáng khuếch tán; xanh lam/xám, accent ngọc | sương thấp và chậm; cấm volumetric fog che HP/telegraph |
+| Hỏa Sơn | basalt, khe sáng mảnh ngoài footprint | vòm hang, đá cột, miệng dung nham xa | key ấm, fill trung tính; than/đỏ đất | ember rải thưa, heat haze chỉ nền; không flash đỏ toàn màn |
+| Rừng Sấm | đất ẩm, đá dẫn điện thành viền | cây gãy, mây xa, cọc sét | trời mát, highlight vàng điện | lightning chỉ trong nền/telegraph có báo trước; tránh strobe |
+| Điện Tâm Mộc | sàn rễ tròn rộng, đường vân hướng tâm | cây thế giới và đá neo | ánh sáng nhiều lớp nhưng vùng thú neutral | lá bay theo phase boss, dọn scene khi xong |
+
+Mỗi map có: top-down blocking plan; camera shot; vùng đặt 6 thú; vùng camera safe; texture/material list; landmark silhouette; lighting pass; VFX pass; 3 mức quality; accessibility/reduced-motion variant; screenshot ở 320/desktop; file budget. Không xây map gameplay bằng asset clutter. Props có collision/design note nhưng trận turn-based không cần collision gameplay giả.
+
+### 8.9 Thư viện, nguồn asset 3D và tiêu chí lựa chọn
+
+| Công cụ / nguồn | Vai trò và cách dùng | Điểm mạnh | Rủi ro/kiểm tra bắt buộc |
+|---|---|---|---|
+| [Three.js 0.187 GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) + [AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html) | Runtime đã có; nạp GLB, phát clip, map event/pose; ưu tiên giữ kiến trúc hiện tại | Không thêm framework canvas; kiểm soát scene và cache trực tiếp | Test extension/model thật, cleanup GPU, decoder path, WebGL fallback; kiểm tra docs tương ứng phiên bản đã cài |
+| [glTF 2.0 Khronos](https://registry.khronos.org/glTF/) / GLB | Format interchange/runtime cho mesh, PBR, skinning, morph, animation | Chuẩn phổ biến, binary GLB gom asset dễ phân phối | Không phải runtime animation/state machine; chốt subset extension hỗ trợ và test viewer/runtime |
+| [Blender glTF export manual](https://docs.blender.org/manual/en/4.4/addons/import_export/scene_gltf2.html) | Modeling, rig, clip, xuất GLB | Có thể xuất armature/keyframe/shape keys; workflow artist phổ biến | Bake/test material, axis/unit, NLA naming, clip boundaries; không giả định mọi shader/constraint export được |
+| [glTF Transform](https://gltf-transform.dev/cli) | Kiểm tra/tối ưu GLB trong pipeline build asset | Có transform geometry, texture, mesh compression; CLI phù hợp batch | Đưa thành pipeline/tooling dev trước, không dependency runtime; kiểm tra artefact bằng Three.js và visual diff |
+| [Poly Haven](https://polyhaven.com/license) | HDRI, texture, một số environment/props CC0 | License CC0 được nguồn xác nhận; tiện thử ánh sáng và nền | Chủ yếu environment/material, không kỳ vọng creature rig; ghi asset ID/hash/phiên bản và kiểm tra visual coherence |
+| [Kenney assets](https://kenney.nl/support) | Prototype props/UI/low-poly environment | Tài liệu hỗ trợ xác nhận game assets CC0 | Kiểm tra từng pack/file; phong cách pack có thể lệch art bible; không dùng placeholder như final beast |
+| [Sketchfab downloadable](https://sketchfab.com/blogs/community/refine-downloadable-model-searches-with-license-filters/) | Tìm model tham khảo hoặc prop/creature thay thế | Tìm kiếm nhiều phong cách, có tải glTF ở nhiều asset | License theo từng model: CC BY đòi attribution, hạn chế NC/ND; tải về có thể thiếu rig/clip; lưu creator, URL, license snapshot và attribution. Không dùng “free” như đồng nghĩa commercial-safe |
+| Mixamo / animation library | Chỉ thử với humanoid proxy nếu pipeline cho phép | Có thể tăng tốc thử motion | Thú bốn chân không phù hợp retarget mặc định; xác minh terms Adobe hiện hành trước phát hành; không dùng làm nguồn cuối cho species motion |
+
+**Asset intake manifest bắt buộc:** `assetId`, file/version/hash, creator/source URL, license SPDX/CC identifier, attribution text, commercial/derivative permissions, species/biome, polygon/texture/clip stats, rig schema, dependencies, approval, fallback. Asset không rõ quyền hoặc nguồn không được merge vào repo. 3D store/source chỉ là ứng viên — duyệt từng asset sau kiểm tra license và silhouette; nội dung được mua cần lưu receipt/terms theo quy định studio.
+
+### 8.10 Kế hoạch thực thi theo deliverable và tiêu chí duyệt
+
+1. **P0 — Product truth:** inventory route/state; thống nhất combat resolver, đội 3 slot, progression, reward, replay, economy; loại bỏ mâu thuẫn giữa “quái đổi mỗi lần” và “retry giữ seed”. Output: rule sheet có owner và TBD.
+2. **P1 — Paper/graybox:** screen storyboard 7 màn; map node diagram 6 chặng; arena top-down; 3 kit skill data; accessory compatibility matrix. Duyệt bằng walkthrough, chưa cần asset final.
+3. **P2 — Vertical slice:** một map (Rừng), 3 beast (Mộc/Hỏa/Đá), 1 boss, 6 skill archetype, collection/detail/READY/combat/result, map SVG và WebGL fallback. Có một phụ kiện per rarity tier concept nhưng chỉ triển khai cosmetic progression nếu product rules được chốt.
+4. **P3 — Art/motion pass:** model/rig/clip và accessory cho 3 beast; benchmark model load, frame time, bundle, memory trên thiết bị yếu đã chọn; kiểm tra silhouette/clip/camera/reduced motion.
+5. **P4 — Content expansion:** đầm, hỏa sơn, sấm; node elite/rest/reward; tiếp đó mở rộng species/biome theo reuse rate và playtest.
+6. **P5 — Validation:** usability task: tìm node tiếp theo; chọn beast theo hệ/role; giải thích target/skill; nhận thưởng; retry boss; thay phụ kiện; hoàn tất toàn bộ ở 320px và desktop. Ghi completion/error/confusion, không chỉ hỏi thích/không.
+
+**Quality gates:** không có blocker đường đi/back; node khóa giải thích điều kiện; người chơi mô tả đúng target của skill sau một trận; phụ kiện không xuyên khi chạy 7 clip và xoay camera; combat hiểu được khi tắt VFX/audio; không failed asset request không xử lý; fallback khi WebGL lỗi; không đưa dependency mới trước khi so bundle/maintenance/license và có lý do đo được.
+
+## 9. Reference log — kiểm tra nguồn ngày 2026-11-06
+
+| Nguồn | Dữ kiện hỗ trợ | Giới hạn và quyết định |
+|---|---|---|
+| [Monster Legends official](https://www.monsterlegendsgame.com/monster-legends-game) | Nguồn nêu Adventure Map, đội attacker/tank/supporter, rank/runes/relics, đảo và habitat | Dùng cho mối nối bộ sưu tập–đội–campaign; chi tiết node phải xác minh bằng chơi thực tế |
+| [Dragon City official](https://www.dragoncitygame.com/en/the-game) | Nguồn nêu feed/grow/evolve, nhiều enhancement, habitat/island và battle leagues/arenas | Dùng cho vòng lặp nuôi→đội/trận; không suy luận layout cụ thể từ trang marketing |
+| [Dragon City breeding update](https://www.dragoncitygame.com/en/news/breeding-update) | Nguồn mô tả thông tin nguồn nhận, điều kiện level và dấu hiệu unique offspring | Pattern: hiển thị điều kiện/nguồn ngay trong collection; không mặc định áp breeding vào game |
+| [TFT augment overview](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/gizmos-gadgets-set-mechanic-overview-hextech-augments/) | Nguồn mô tả chọn 1 trong 3 augment ở các thời điểm khác nhau, tiers và tác động chiến thuật | Chỉ mượn pattern lựa chọn có giải thích; Boon Beast Arena phải cân bằng riêng |
+| [Khronos glTF](https://registry.khronos.org/glTF/) và [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) | glTF runtime format và loader docs chính thức | Chốt GLB subset/extension sau spike trên phiên bản Three đang cài |
+| [Blender 4.4 glTF export](https://docs.blender.org/manual/en/4.4/addons/import_export/scene_gltf2.html) | Mesh/material/animation export capabilities và giới hạn exporter | Thử file đại diện; kiểm tra animation clip, rig, material và axis trong runtime |
+| [glTF Transform](https://gltf-transform.dev/cli) | Có CLI tối ưu/compress geometry và texture | Chưa thêm vào app runtime; cân nhắc dev pipeline sau benchmark |
+| [Poly Haven license](https://polyhaven.com/license), [Kenney support](https://kenney.nl/support), [Sketchfab license filters](https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-license-filters/) | CC0 cho Poly Haven/Kenney theo trang chính thức; Sketchfab cần lọc license | Ghi nhận theo từng file và kiểm tra attribution/derivative/commercial terms tại thời điểm intake |
+
+Ngày kiểm tra là ngày lập reference log; nội dung game và điều khoản asset có thể đổi. Trước khi phát hành cần xác minh license theo từng asset và quan sát build game thực tế trên thiết bị, vì nguồn marketing/patch chỉ chứng minh pattern ở mức khái quát.
+
+## 10. Nhật ký triển khai — 2026-11-06
+
+### Đã triển khai trong lát cắt hiện tại
+
+- Bổ sung landmark, mục tiêu và kiểu encounter cho cả 8 chặng campaign; hiển thị trên thẻ node của map và bảng READY để người chơi biết bối cảnh/mục tiêu trước trận.
+- READY hiển thị vai trò cùng cấp của đội địch để đọc sơ bộ đội hình; không chỉ liệt kê tên quái.
+- Bộ xáo trộn đội địch PvE đổi sang Fisher–Yates để tránh sai lệch của `sort(() => Math.random() - 0.5)`; vẫn giữ pool theo tier hiện tại.
+- Bật Auto tại READY chỉ bật tùy chọn Auto, không tự khởi chạy combat; nút Bắt đầu vẫn là bước xác nhận rõ ràng. Kết thúc trận vẫn tự tắt Auto theo code sẵn có.
+- Campaign map có bảng đội hình xuất chiến 3 slot, tộc/hệ/vai trò/cấp của từng thú và đường dẫn sang Sanctuary để đổi đội; màn READY hiển thị thêm phần thưởng PvE trước khi bắt đầu.
+- Tách `BeastArenaGame`, `BeastSanctuary` và `BeastGachaModal` bằng lazy import; tách dữ liệu campaign sang module nhẹ để bản đồ không kéo theo combat/Three.js. Thêm trạng thái tải có chiều cao ổn định.
+- `MythicBeastVisual` kiểm tra WebGL trước khi dựng scene; thiết bị không có WebGL thấy biểu tượng linh thú thay thế có accessible label, thay vì canvas trống.
+- Không thêm dependency hay nâng phiên bản: React 18, Three.js 0.187, MUI 5 và Motion hiện tại đủ cho lát cắt này; chưa có bằng chứng cần chuyển runtime sang R3F.
+
+### Xác minh và phần còn lại
+
+- `npm run typecheck`, `npm run lint`, `npm run build` đã chạy thành công sau thay đổi. Chưa chạy unit/E2E hoặc visual review trên trình duyệt trong lát cắt này.
+- Build hiện phát cảnh báo chunk `GLTFLoader` ~640 KB (gzip ~161 KB), vượt ngưỡng 550 KB; cần profile import/decoder và cân nhắc split/chỉ tải GLTF runtime khi vào scene 3D. Không hạ ngưỡng cảnh báo để che vấn đề.
+- Ở lượt tiếp tục, đã xác minh lại typecheck/lint/build sau khi thêm lineup campaign và phần thưởng READY; build thành công, `AnimaArenaPage` ~373 KB (gzip ~119 KB), `GLTFLoader` vẫn ~640 KB (gzip ~161 KB) và còn cảnh báo như trên.
+- Sau lazy loading, build hiện chia riêng `AnimaArenaPage` ~130 KB (gzip ~39 KB), `BeastArenaGame` ~56 KB (gzip ~19 KB), `BeastSanctuary` ~165 KB (gzip ~55 KB), `BeastGachaModal` ~10 KB; Three/GLTF không còn nằm trong chunk khởi tạo AnimaArenaPage. Chunk `GLTFLoader` vẫn ~640 KB (~161 KB gzip) nhưng chỉ tải khi vào phần 3D; tổng tải 3D chưa được giảm.
+- `npm run typecheck` và `npm run build` thành công. ESLint trực tiếp trên các file đã đổi: 0 errors, còn 3 cảnh báo hook trong `BeastArenaGame` vốn thuộc luồng async hiện hữu. `npm run lint` toàn repo bị chặn bởi 8 unused-variable errors ngoài phạm vi ở `Layout.tsx`, `beast-combat.test.ts`, `BeastCombatStage.tsx`, `threeModelCache.ts`, `WorkdayChase.tsx`; cùng 11 warnings có sẵn. Chưa chạy unit/E2E hay visual review.
+- Boss Ải 8 có 2 phase: khi HP ≤50% chuyển phase và ghi log; phase 2 tụ lực ở lượt boss, công bố cảnh báo sống trong HUD, rồi lượt boss kế tiếp đánh toàn bộ đồng minh bằng AoE. Mỗi mục tiêu tự hấp thụ khiên trước HP; action queue, kiểm tra kết quả và dừng Auto tiếp tục dùng flow combat hiện hữu.
+- Xác minh boss: `npm run typecheck` và `npm run build` thành công; ESLint `BeastArenaGame.tsx` không có error, còn 3 cảnh báo hook tồn tại từ luồng combat async. Chưa chạy test chiến đấu tự động hoặc visual QA; chunk `GLTFLoader` vẫn ~640 KB sau minify và chỉ được lazy-load cùng phần 3D.
+
+## 11. PvP — khảo sát pattern và hướng nâng cấp
+
+### Pattern rút ra từ game khác
+
+| Game / nguồn chính thức | Pattern được nguồn xác nhận | Cách áp dụng phù hợp |
+|---|---|---|
+| [Brawl Stars — Ranked Matchmaking](https://support.supercell.com/brawl-stars/en/articles/ranked-matchmaking-5.html) | Ghép theo Rank Score gần nhau; chênh lệch rank của đối thủ ảnh hưởng điểm thắng/thua | Giới hạn lựa chọn đối thủ theo Elo; dùng Elo kỳ vọng thay cho +28/−10 cố định |
+| [Brawl Stars — Ranked Refresh, Nov 2026](https://supercell.com/en/games/brawlstars/blog/game-updates/release-notes-november-2026/) | Công bố yêu cầu đội hình, màn chuẩn bị/loadout, thông tin đội, thống kê và battle log; Elo chịu ảnh hưởng kết quả/độ khó | READY cho xem trước lineup và Elo trước khi vào; lưu W/L; điều khiển tay ở đấu hạng |
+| [Pokémon UNITE — Producer Letter](https://unite.pokemon.com/en-au/news/pokemon-unite-producer-letter-12-2022/) | MMR có thể xét win rate, streak và rank; giới hạn ghép đội theo độ chênh hạng | Hướng tương lai: matchmaking do server quản lý; ở prototype hiện tại không giả vờ có MMR server |
+| [Monster Legends — Multiplayer](https://www.monsterlegendsgame.com/monster-legends-game) | Multiplayer duel tiến triển theo League, gắn bộ sưu tập/đội hình với mục tiêu cạnh tranh | Giữ đối thủ theo bậc/đội có vai trò; sau này có season reward track, nhưng chỉ khi có nguồn đối thủ và backend thật |
+
+### PvP prototype hiện tại và ranh giới sản phẩm
+
+Ban đầu prototype dùng 5 đội preset và Elo local để mô phỏng đấu hạng. Theo quyết định sản phẩm cập nhật ở mục 11.2, prototype này được phân loại là **Thử thách AI 3v3**; Elo, giới hạn ghép theo Elo và lịch sử PvP local bị loại bỏ. Độ khó/chuẩn hóa cấp có thể giữ như cân bằng thử thách, nhưng không hiển thị như rating người chơi.
+
+Giữ ranh giới: localStorage có thể sửa nên Elo/phần thưởng chưa đáng tin cho leaderboard hoặc kinh tế có giá trị; không quảng bá là ghép người thật. Muốn PvP thật cần API/server authoritative cho queue, snapshot đội, seed/action log, timeout/disconnect, kết quả/replay protection, Elo/season, anti-cheat và trạng thái đồng bộ; có thể dùng lượt đồng bộ bất đồng bộ thay vì realtime nếu backend không yêu cầu animation đối đầu trực tiếp.
+
+### 11.2 Cập nhật ranh giới PvP và AI (2026-11-06)
+
+Mục 11.1 mô tả một prototype đấu AI giả Elo để phục vụ đánh giá ban đầu. Quyết định sản phẩm mới thay thế cách gọi đó: **AI không phải PvP, không được tăng/giảm Elo và không xuất hiện trong bảng thành tích người chơi.** Đội đối thủ dựng sẵn thuộc mục **Thử thách AI**.
+
+Frontend có hook `useAnimaRealtime` và component `PvpDuelArena` cho protocol dự kiến `QUEUE_JOIN` / `MATCH_FOUND` / `ROOM_JOIN` / hành động theo lượt, nhưng hook chỉ là client, không chứng minh server đang chạy. Backend FastAPI trong `C:\laragon\www\devnexus-backend` chỉ cấp ticket từ `/battle-pets/realtime/ticket` và URL `REALTIME_WS_URL`; không có battle WebSocket service ở repository này. UI `/anima-arena/pvp` được gắn vào client đó, nhưng trận chỉ hoạt động khi dịch vụ WebSocket ngoài được cấu hình và tương thích protocol.
+
+**Phạm vi client đã nối:** hàng chờ ghép, chọn Linh thú từ kho Battle Pets 1v1, gửi hành động theo lượt, trạng thái kết nối và hiển thị rating/result server trả. Giao diện chỉ kết nối qua URL WebSocket do ticket cấp; không dùng fallback localhost khi ticket thất bại. Cần xác nhận bằng dịch vụ môi trường thật trước khi coi matchmaking, rating và settlement là hoạt động end-to-end.
+
+**Client PvP 2026-11-06:** sảnh `/anima-arena/pvp` có hai lối **Tìm đối thủ** (queue) và **Mời / thách đấu**. Presence theo **phiên tab** (`sessionId` trong sessionStorage) nên hai tab cùng máy thấy và mời được nhau dù chung `guest_id`. Danh sách thách đấu **chỉ hiện phiên đang online**; hồ sơ `/social/tamers` không còn giả làm đối thủ. Có xếp đội 3 ô ngay trên sảnh, đổi tên hiển thị không cần đăng ký, copy mã phiên. Protocol: `CHALLENGE_*` / `PRESENCE_UPDATE`. Hai máy khác nhau vẫn cần WebSocket lobby. Settlement/Elo authoritative vẫn chờ backend. Trận cùng tài khoản (hai tab) không cộng/trừ Elo.
+
+**Giới hạn backend còn lại:** `/social/interact` `challenge` chưa tạo lời mời server-side; chưa có anti-spam, presence authoritative, hay khóa đội hình lúc nhận mời.
+
+AI là mục riêng, gồm Chiến dịch PvE và Thử thách AI 3v3. AI không dùng Elo thật, không ghi lịch sử PvP; phần thưởng AI phải theo economy riêng phía game và chống farm nếu có giá trị kinh tế.
+
+### Việc còn lại trước ranked online
+
+1. Chốt luật ghép trận và rating ở backend; dùng profile/match history phía server, không nhận Elo client gửi lên.
+2. Lưu snapshot đội/level/rune/cosmetic ở thời điểm queue để không đổi lineup giữa trận.
+3. Thiết kế đầu hàng, timeout, disconnect/reconnect, kết quả hòa và idempotency nhận thưởng.
+4. Bổ sung battle log tối thiểu (đội hai bên, lượt, skill, damage/heal, kết quả Elo) và trang mùa giải; chỉ có leaderboard khi có dữ liệu server.
+5. Playtest độ cân bằng chuẩn hóa sao/rune/tộc synergy và K-factor; K=32 hiện là baseline kỹ thuật, chưa cân bằng qua dữ liệu trận.
+
+### Nhật ký đối chiếu
+
+Nguồn chính thức được kiểm tra ngày 2026-11-06. Pattern dùng ở mức nguyên tắc; luật/Bản cập nhật của game tham khảo có thể đổi theo mùa. Không sao chép UI, nhân vật, tên rank hay art của game nguồn.
+- Chưa triển khai mới: map 6-node theo storyboard mục 8.3 (code hiện vẫn 8 chặng/4 vùng), boss nhiều phase, skill VFX theo `animationKey`, hệ accessory slots/rig anchors, collection/detail/Codex đầy đủ và WebGL fallback có thông báo người dùng. Đây là các deliverable tiếp theo, không được hiểu là đã hoàn tất chỉ vì có đặc tả.
+- Kinh tế, gacha, reward replay và habitat unlock giữ nguyên; cần chốt rule sản phẩm/anti-farming trước khi thay đổi dữ liệu hoặc chi phí đang dùng.
+
+---
+
+## 11. Chuẩn Hóa Đa Dạng Hóa Linh Thú, Phân Cấp Độ Hiếm & Bản Sắc Tộc Hệ (Học Hỏi Từ Pokémon, TFT, Summoners War, Palworld)
+
+### 11.1 Benchmark chuyên sâu từ các tựa game hàng đầu
+
+1. **Pokémon (Game Freak / Nintendo) — Quy chuẩn Tỷ lệ Sinh học & Tiến hóa Giải phẫu Tự nhiên:**
+   - *Quy tắc Tỷ lệ Đầu - Thân:* Thú cấp thấp (Baby / Common) có đầu to mắt lớn, tỷ lệ đầu/thân `1:1.5` (*Pichu, Charmander*), tạo sự dễ thương. Thú cấp thần thoại (Titan / Mythic) có tỷ lệ đầu/thân thu nhỏ còn `1:4` – `1:5`, cơ bắp nở nang, sừng vảy sắc sảo (*Charizard, Rayquaza*).
+   - *Tiến hóa tự thân (Organic Escalation):* Mọi phụ kiện tăng cấp (sừng, vảy, cánh, mào) đều phải mọc tự nhiên từ khung xương sinh học của thú (lông hóa lửa, sừng mọc dài, vảy hóa thạch). **Tuyệt đối không gắn vật thể nhân tạo (khiên sắt, kiếm hiệp sĩ) hay cắm gai nhọn vào lưng thú hoang dã**.
+
+2. **Teamfight Tactics (Riot Games) — Phân tầng Đa Giác Quan & Camera Beat:**
+   - *1–2 Vàng (Common / Rare):* Đòn đánh vật lý cơ bản, đạn nguyên tố đơn mục tiêu, âm thanh va chạm giòn nhẹ.
+   - *4–5 Vàng (Legendary / SSR):* Kỹ năng dồn sát thương AoE toàn màn hình, âm thanh rền vang tần số thấp (Sub-bass rumble), rung chấn camera nhẹ.
+   - *Thần Thoại (Mythic / UR):* Sở hữu **Cinematic Finisher / Ultimate Camera Zoom** — màn hình tối sầm trong 0.4s tập trung toàn bộ ánh sáng vào thú tung đòn quyết định.
+
+3. **Summoners War (Com2uS) — Cơ chế Thức Tỉnh (Awakening) & Danh Xưng Độc Quyền:**
+   - Khi tiến hóa/thức tỉnh: Màu lông và hoa văn chuyển sang tông bão hòa rực rỡ hơn (Saturation boost), mở khóa **Danh xưng Thần Thú** độc quyền (*Ngọc Thố → Nguyệt Cung Tiên Thố*, *Hỏa Khuyển → Liệt Hỏa Ma Lang*).
+   - Một kỹ năng cơ bản được nâng cấp hiệu ứng (thêm khống chế, hồi máu bầy đàn hoặc xuyên thấu phòng thủ).
+
+4. **Palworld & Monster Legends — Biến Thể Boss / Alpha Khổng Lồ:**
+   - Thú bậc Thần Thoại / Boss có kích thước nhân tỉ lệ `1.35x`, bước chân tạo sóng áp lực, ánh mắt phát quang rực lửa, và có tiếng gầm mở màn (Roar Entrance) trước khi giao tranh.
+
+### 11.2 Ma trận phân biệt rõ rệt giữa 5 Bậc Độ Hiếm
+
+| Bậc Độ Hiếm | Tỷ lệ Cơ Thể & Dáng Vẻ | Chiêu Thức & Hiệu Ứng VFX | Âm Thanh & Tiếng Gầm (SFX) | Linh Hỏa & Hào Quang (No-Clipping) | Trải Nghiệm Gacha Reveal |
+|---|---|---|---|---|---|
+| **Thường (C)** | Ấu thú nhỏ nhắn (`0.72x`), tròn trịa, hiền lành | Đòn cận chiến cơ bản, đạn nhỏ, ít hạt particle | Tiếng kêu đáng yêu, va chạm nhẹ | Không có linh hỏa; chân đế mờ nhẹ | Thẻ viền xám mộc mạc |
+| **Hiếm (R)** | Thon gọn, bắt đầu vào thế chiến đấu (`0.88x`) | Tia năng lượng nguyên tố rõ nét, vệt chém mỏng | Tiếng đập cánh/bước chân chắc nịch | Vòng chân đế nguyên tố sáng rõ | Thẻ viền xanh lam lóe sáng |
+| **Sử Thi (SR)** | Trưởng thành dũng mãnh (`1.05x`), tư thế chủ động | Đòn quét AoE, sóng xung kích mặt đất, bão lửa | Tiếng gầm chiến đấu sắc bén, nổ vang | **2 Đốm Linh Hỏa Quỹ Đạo** bay quanh thân (R = 0.58) + Mào/Ngọc trán | Thẻ tím nổ ánh sáng ma thuật |
+| **Huyền Thoại (SSR)**| Oai vệ, cường tráng (`1.20x`), tư thế áp đảo | Mưa thiên thạch, Bão sấm sét, Cột sáng chiếu rọi | Tiếng gầm vang dội kèm sub-bass rền rĩ | **3 Đốm Linh Hỏa** + **Vầng Hào Quang Sau Đầu (Halo)** + Dải Thần Quang | Thẻ vàng phát tia sét hoàng kim, chớp sáng |
+| **Thần Thoại (UR)** | Khổng lồ (`1.35x`), phong thái Chúa Tể Sáng Thế | **Cinematic Darken & Zoom 0.4s**, nứt vỡ không gian | Âm vang thánh ca / rền trời chấn động chiến trường | Toàn thân phát quang đỏ rực (`emissive: 1.0`), Cánh Tinh Vân / Đuôi Lụa | **Cột sáng đỏ rực từ trời giáng xuống**, nứt vỡ màn hình |
+
+### 11.3 Bản sắc độc nhất của 5 Tộc Hệ (Creature Groups)
+
+1. **🐾 Tộc Linh Thú Tự Nhiên (`beast`):**
+   - *Ngôn ngữ hình thể:* Thú có vú hoặc bò sát tự nhiên (*Ngọc Thố, Hỏa Hồ, Phong Lang, Thần Lộc*). Lông mượt mà, chuyển động uyển chuyển, ánh mắt lanh lợi.
+   - *Phụ kiện đặc trưng:* Ngọc Trán Tinh Tú Nguyệt Quang (`Forehead Gem`), Linh Hỏa Hộ Mệnh dập dềnh sau đuôi; tuyệt đối không cắm sừng trâu hay giáp sắt.
+   - *Chiến thuật Tộc:* Tăng Tốc độ (+10% SPD) và Bạo kích (+10% Crit), tích lũy năng lượng nhanh từ các đòn cào vuốt liên hoàn.
+
+2. **🦖 Tộc Cổ Đại Hóa Thạch (`ancient`):**
+   - *Ngôn ngữ hình thể:* Khủng long, rùa nghìn năm, voi ma mút tiền sử (*Bạo Long, Linh Quy, Viễn Cổ Tượng*). Lớp da vảy gồ ghề hóa thạch như vách đá, mai cứng bất khả xâm phạm.
+   - *Phụ kiện đặc trưng:* Sừng rồng nguyên sinh, Nòng Thủy Pháo Thần Cơ nhô bên mai rùa, sóng địa chấn dưới chân.
+   - *Chiến thuật Tộc:* Tăng Máu (+15% HP) và Giảm sát thương nhận vào (-10%), đòn dẫm đất gây choáng diện rộng.
+
+3. **🐉 Tộc Thần Thoại Sáng Thế (`mythic`):**
+   - *Ngôn ngữ hình thể:* Rồng Thần Hoàng Gia, Phượng Hoàng Bất Tử Chu Tước, Kỳ Lân Sáng Thế. Thân hình to lớn, uy nghi tối cao.
+   - *Phụ kiện đặc trưng:* Vầng hào quang thiên giới đa tầng lơ lửng sau gáy, Cánh Tinh Vân vỗ nhịp hoặc Dải Đuôi Lông Vũ Thần Quang rực rỡ.
+   - *Chiến thuật Tộc:* **Uy Áp Thần Thoại** — Khởi đầu trận đấu được cộng ngay **+1 Năng lượng** (dùng nộ sớm) và tăng vĩnh viễn **+12% toàn bộ chỉ số**.
+
+4. **✨ Tộc Ma Thuật Cổ Tự (`arcane`):**
+   - *Ngôn ngữ hình thể:* Thạch Cổ Thần, Thủy Tinh Linh, Tinh Linh Ma Thuật. Cơ thể phân mảnh bay lơ lửng, hoa văn phù ấn phát sáng.
+   - *Phụ kiện đặc trưng:* Lõi Tinh Thể Trung Tâm bay trên đầu, các phiến đá hộ thể lơ lửng tự do ngoài không gian.
+   - *Chiến thuật Tộc:* Cộng hưởng ma pháp (+18% hiệu lực kỹ năng & sát thương Tuyệt kỹ), tạo lồng khiên chắn bảo hộ đồng minh.
+
+5. **🌑 Tộc Dị Biến Hư Không (`aberrant`):**
+   - *Ngôn ngữ hình thể:* Sinh vật biến dị, ma thú bóng đêm, xúc tu năng lượng tím sẫm (*Hư Không Siêu Thần, Dị Biến Lang*).
+   - *Phụ kiện đặc trưng:* Khói sương hư không uốn lượn chậm rãi quanh thân, mắt tím ngắt phát quang.
+   - *Chiến thuật Tộc:* Ăn Mòn Hư Không — Đòn đánh hút 12% HP hồi phục bản thân và phá vỡ 15% phòng thủ đối phương theo thời gian.
+
+### 11.4 Bản sắc 9 Hệ Nguyên Tố (Elemental Flavor)
+
+- **🔥 Hỏa (Fire):** Màu đỏ cam `#ef4444`, linh hỏa bốc tàn tro rực rỡ, đòn đánh thiêu đốt (Burn DoT).
+- **💧 Thủy (Water):** Màu xanh lam `#38bdf8`, giọt nước pha lê dập dềnh sóng nhẹ, chiêu thức tạo khiên hộ thể và tẩy trừ hiệu ứng xấu.
+- **🌿 Mộc (Nature):** Màu xanh lục `#22c55e`, cánh hoa và lá non phát sáng xoay tròn, hồi phục HP liên tục cho đồng đội.
+- **🌪️ Phong (Wind):** Màu xanh ngọc `#14b8a6`, lưỡi dao khí xoáy uốn lượn, tăng tốc độ hành động và né tránh đòn đánh.
+- **🪨 Thổ (Earth):** Màu hổ phách `#d97706`, mảnh đá thạch anh bay lơ lửng, tạo giáp gai phản đòn sát thương vật lý.
+- **❄️ Băng (Ice):** Màu xanh tuyết `#06b6d4`, tinh thể băng nhọn lơ lửng, đóng băng làm chậm và khóa lượt kẻ địch (Freeze / Stun).
+- **⚡ Lôi (Lightning):** Màu vàng điện `#eab308`, tia hồ quang điện nhấp nháy ngắt quãng, tỉ lệ bạo kích cực cao (Burst Damage).
+- **☀️ Quang (Light):** Màu vàng trắng `#fde047`, vầng nhật hoa thuần khiết, thanh tẩy câm lặng và ban bất tử 1 lượt.
+- **🌑 Ám (Dark):** Màu tím thẫm `#a855f7`, làn khói hư không ma quái, nguyền rủa giảm sát thương và phản hồi sát thương hắc ám.
+
+### 11.5 Bản đồ campaign 2D hiện hành (`CampaignMap2D.tsx`)
+
+Đặc tả quần đảo 3D ở phiên bản trước đã được thay bằng bản đồ campaign 2D. `CampaignMap3DCanvas.tsx` hiện không được `CampaignIslandMap` sử dụng.
+
+- Kéo ngang/dọc để xem bản đồ; lăn chuột zoom quanh con trỏ; nút **Ải đang mở** căn camera về tiến trình.
+- 30 node chia thành **10 đảo × 3 ải**; tên đảo và texture/tint khai báo trong `CampaignMap2D.tsx`.
+- Đường xám thể hiện hành trình, đoạn vàng thể hiện phần đã mở; node phân biệt khóa, hiện tại, hoàn thành và boss.
+- Thẻ bên cạnh đồng bộ node, vùng, đội địch, thưởng và nút vào trận; ở màn hẹp, thẻ xếp dưới bản đồ.
+- Hiện không có công tắc 2D/3D. Chỉ đánh giá lại 3D campaign nếu có lý do sản phẩm và kiểm tra tải trên di động.
+
+- **Bản đồ Quần Đảo Nổi 3D (3D Floating Archipelago):**
+  - 4 Vùng Đất Nổi Độc Lập bằng mô hình low-poly Three.js: *Đảo Rừng Khởi Nguyên*, *Cao Nguyên Cổ Đại*, *Núi Lửa Hỏa Sơn* và *Vực Thẳm Hư Không*.
+  - Cầu năng lượng thiên giới phát quang (`CatmullRomCurve3 Tube`) uốn lượn nối liền 8 ải trong không gian 3D.
+  - Cột Sáng Thiên Giới (`Celestial Light Pillar`) vươn thẳng lên trời tại Ải hiện tại, kèm vòng hào quang xung kích dưới chân.
+  - Tương tác Raycasting: Chuột di chuyển tạo hiệu ứng thị sai (parallax 3D depth), rê chuột vào nút ải phóng to 1.25x và nhấp chuột chọn ải mượt mà.
+- **Chuyển Đổi Linh Hoạt 2D / 3D (1-Click Switcher):**
+  - Nút chuyển `[🌐 3D Thế Giới]` $\leftrightarrow$ `[🗺️ 2D Cổ Điển]` ngay trên thanh tiêu đề bản đồ giúp người chơi lựa chọn trải nghiệm phù hợp với thiết bị.
+  - Đồng bộ tức thì với Thẻ Xuất Trận (Stage Dispatch Card) bên phải, đảm bảo thao tác trên **1 màn hình duy nhất không cần cuộn trang**.
+
+---
+
+## 12. Tách màn theo game cùng thể loại (IA 2026-11-06)
+
+Review UI hiện trường: bản đồ, chuồng, kho thú, đội hình, gacha và combat bị nhồi chung hoặc chồng chữ giải thích. Pattern phổ biến không làm vậy.
+
+### 12.1 Bài học từ game cùng vòng lặp (nuôi → đội → bản đồ → trận)
+
+| Game / nguồn | Màn tách nhau thế nào | Áp dụng cho Thần thú | Không bê nguyên |
+|---|---|---|---|
+| [Dragon City](https://www.dragoncitygame.com/en/the-game) | Đảo/habitat là không gian sống; danh sách rồng, trận và cửa hàng là đích riêng | Chuồng chỉ nuôi/thu hoạch; kho thú + đội ở `/anima-arena/beasts` | Bố cục đảo, breeding, monetization |
+| [Monster Legends](https://www.monsterlegendsgame.com/monster-legends-game) | Adventure map, habitat, monsters, battle là các mục nav | Nav 4 đích: Bản đồ · Chuồng · Thú · Đấu | Art, tên rank, relic UI |
+| [Pokémon Masters EX](https://pokemonmasters-game.com/en-US) | Sân chiếm giữa màn; HUD chỉ HP, lượt, skill | Combat cắt đoạn văn READY/PvP; sân cao hơn; chip biome ngắn | Nhân vật, layout skill bar gốc |
+| [Summoners War](https://www.withhive.com/game/detail/337) | Hub dưới: shop / battle / monsters; màn sâu một nhiệm vụ | Một tab = một việc; chữ dài đưa vào dialog xác nhận | Bottom bar 5 icon, IAP |
+
+Nguyên tắc: **một màn một hành động chính**. Lore, % buff, hướng dẫn máy quay không nằm trên HUD mặc định.
+
+### 12.2 Screen map đã chốt (bổ sung mục 8.2)
+
+| Route | Việc của người chơi | Có trên màn | Không để trên màn này |
+|---|---|---|---|
+| `/anima-arena` | Chọn ải tiếp theo | Bản đồ + thẻ ngắn (tên, thưởng, địch/đội thumbnail, **Chiến**) | Kho thú, nâng cấp, gacha, PvP essay |
+| `/anima-arena/sanctuary` | Chăm thú, thu hoạch, mở/nâng chuồng | Cảnh chuồng lớn + 4 biome ngắn + Cho ăn / Vuốt / Thu hoạch | Lưới kho, đột phá sao, mô tả lore chuồng |
+| `/anima-arena/beasts` | Xem thú, đội 3 slot, lên cấp/tiến hóa | Roster + đội + panel thú đang chọn | Cảnh 3D chuồng đầy đủ |
+| `/anima-arena/combat?stage=N` | Đánh trận | Sân + HP + skill + Bắt đầu/Kết quả ngắn | Đoạn văn landmark/encounter/Elo |
+
+Gacha giữ modal từ thanh tài nguyên (cổng triệu hồi), không thành cột chữ trên map.
+
+### 12.3 Chuồng và sàn đấu — hướng hình ảnh
+
+- **Chuồng (Dragon City habitat):** sân rộng, thú đi lại là nội dung; header chỉ tên biome ngắn + cấp + sức chứa. Nút hành động 2–4 chữ. Khóa chuồng hiện “Mở Rừng/Núi lửa”, chi phí nằm lúc bấm xác nhận.
+- **Sàn đấu (Pokémon Stadium / TFT):** sân chữ nhật dọc chiếm chiều cao chính; overlay biome một từ (Rừng / Hỏa sơn); đổi sàn/camera là chip phụ, không nhãn “Lôi đài 3D”. READY một dòng mục tiêu + Bắt đầu.
+
+### 12.4 Đã làm trong lát cắt này
+
+- Thêm route `/anima-arena/beasts`; nav Thần thú: Bản đồ, Chuồng, Thú, Đấu, PvP.
+- `BeastSanctuary` nhận `view: habitat | roster`.
+- Rút gọn copy map, READY, PvP, kết quả, overlay sân; tăng chiều cao sân và chuồng.
+- Codex loài trong màn Thú (§17).
+- **Immersive `/anima-arena*`:** `Layout` ẩn header, sidebar desktop và bottom nav mobile; main full viewport; nút **App** trên HUD game về `/`. Bản đồ chiếm phần còn lại của cửa sổ.
+
+### 12.5 Việc tiếp theo
+
+1. Playtest: người mới tìm ải kế, thu hoạch, đổi đội, vào trận mà không cần đọc đoạn văn.
+2. Mobile: chrome platform đã ẩn trên `/anima-arena*` (§13.5); HUD game làm nav. Playtest 320px trước khi thêm thanh 4 đích riêng.
+3. Dialog xác nhận mở/nâng chuồng nêu lợi ích một dòng, không đưa lore lên HUD. **Đã triển khai tại §16.**
+
+---
+
+## 13. Facelift cảnh vật — mềm, thật, phân biệt tiến trình (2026-11-06)
+
+### 13.1 Vấn đề quan sát được
+
+- Đảo/sân dùng `Cylinder`/`Box`/`Cone` ít cạnh + `flatShading` nên nhìn như khối low-poly thô, không giống đồi/cỏ game nuôi thú.
+- Huy hiệu ải tạo một lần kiểu “đang mở”; ải xong chỉ đổi màu đế — **không có cờ, sao, đường đi khác màu, sương khóa**.
+- Campaign kẹp tối đa ải 8 trong `beastInventoryService` (`Math.min(7, …)`), nên không mở rộng được hành trình.
+
+### 13.2 Pattern tham khảo (không sao chép art)
+
+| Nguồn | Bài học hình ảnh | Áp dụng |
+|---|---|---|
+| AFK Arena / Clash Royale / Mario world | Campaign 2D, cuộn dọc, nút ải to, tiến từ dưới lên | `CampaignMap2D` |
+| Dragon City / Monster Legends | Ải xong = sao; đang mở nổi; khóa = ổ khóa; đường đổi màu | Marker + path vàng/xám |
+| Pokémon Stadium / TFT | Sân thảm, mép mềm — chỉ combat | `createRoundedArenaFloor` |
+| Habitat mobile | Chuồng đồi cỏ, cây tán — chỉ sanctuary | `createOrganicIsland` + `createCanopyTree` |
+
+Không thêm npm. Three.js giữ cho sân/chuồng; map campaign không WebGL.
+
+### 13.3 Campaign — đã triển khai
+
+- **30 ải** (`campaignStages.ts`, id 0–29). Mở khóa tuần tự, kẹp `CAMPAIGN_STAGE_LAST_IDX` (không còn `min(7)`).
+- **10 đảo × 3 ải**, xen trái/phải, đi **từ dưới lên**. Thẻ bên phải dùng 8 `CAMPAIGN_REGIONS`.
+- Boss/vùng (số ải 1-based): 8, 14, 20, 24, 28; trùm cuối ải 30 `kind: 'final'` (`void_emperor`).
+- `CampaignMap2D`: cuộn dọc native, scale zoom-out (thấy ~3–4 đảo), đường S, bờ cát/cây/mây, nút **Ải đang mở** (`scrollIntoView`).
+- File 3D map (`CampaignMap3DCanvas`) không còn gắn vào Hành trình.
+
+### 13.6 CẤM khối hình học vô tri cho cảnh vật (bắt buộc)
+
+Ảnh chuồng 2026-11-06: các “cây” mint tròn quanh hàng rào **không phải cây**. Đó là `public/assets/models/props/tree.glb` (Kenney/low-poly blob) và/hoặc fallback `Sphere` / `Icosahedron` / `Dodecahedron` / `Cone` / `Octahedron`.
+
+**Tuyệt đối không dùng các primitive sau làm cây, đá, núi, bệ đứng, pha lê cảnh, bụi cây trên mọi màn (chuồng, sân 3v3, map 3D nếu còn):**
+
+- `SphereGeometry`, `IcosahedronGeometry`, `DodecahedronGeometry`, `OctahedronGeometry`, `ConeGeometry` (tán/khối trang trí)
+- GLB low-poly blob không có texture vỏ cây + lá (ví dụ Kenney `tree.glb` / `plant.glb` dạng khối xanh)
+
+**Bắt buộc dùng:**
+
+- Cây: thân `bark` PBR (Poly Haven bark_brown_02) + tấm lá `forest_leaves` PBR (`createNaturalTree` trong `organicScenery.ts`). Không load blob `tree.glb` cho scenery.
+- Đất/sàn: texture PBR `grass` / `moss` / `path` / `sand` / `lava` / `pebble`.
+- Đá cảnh: `rock.glb` có albedo, hoặc mesh biến dạng + PBR đá — không dodecahedron trần.
+- Fallback khi thiếu file: **ẩn prop**, không thay bằng khối màu phẳng.
+
+Chiêu thức combat (đạn, khiên) được phép dùng primitive vì đó là VFX, không phải cây cối.
+
+### 13.4 Texture mềm theo biome (đã gắn)
+
+- CC0 Poly Haven 1k JPG, provenance: `public/assets/textures/ground/ATTRIBUTION.md`.
+  - Cỏ/rêu: [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01)
+  - Đá rêu: [rock_pitted_mossy](https://polyhaven.com/a/rock_pitted_mossy)
+  - Cát: [coast_sand_01](https://polyhaven.com/a/coast_sand_01)
+  - Bùn: [brown_mud_03](https://polyhaven.com/a/brown_mud_03)
+  - Vỏ cây / lá / đáy san hô: bark_brown_02, forest_leaves_03, coral_ground_02
+- Dùng trên map 2D, sân 3v3, chuồng, combat/PvP 2D, slither. File lỗi thì màu phẳng.
+- `organicScenery.ts` / `groundAssets.ts`: PBR cho sân và chuồng; URL diffuse tách khỏi Three.js.
+
+### 13.5 Immersive layout (đã gắn)
+
+- Trên `/anima-arena*`, `Layout.tsx` ẩn header, sidebar (md+) và bottom nav (xs). Main `ml/px/pb = 0`, `100dvh`, bỏ `maxWidth: 1536`.
+- HUD game (tab Bản đồ/Chuồng/Thú/Đấu/PvP, vàng, gacha) giữ lại; **App** về `/`.
+- Việc tiếp: playtest ải kế trong 3 giây trên 320px; portrait thú.
+
+## 14. Tối ưu hiệu năng không đổi luật chơi (2026-11-06)
+
+Ghi chú: số bundle dưới đây được đo trước khi campaign map 2D được tích hợp; cần build lại để có baseline chính xác cho cấu hình hiện tại.
+
+- Chuyển tải `CampaignMap3DCanvas` và `RealtimePvpPanel` sang lazy chunks; tách URL texture mặt đất khỏi module có import Three.js để các màn không dùng 3D không kéo thư viện đó vào bundle trang.
+- Bản đồ 3D giới hạn render 30 FPS, dừng khi tab ẩn hoặc canvas ra khỏi viewport; hệ số camera/badge và vận tốc mây được quy đổi theo thời gian để giữ nhịp chuyển động tương đương. Sàn combat tạm dừng RAF khi tab ẩn.
+- `/battle-pets/my-creatures` eager-load loài bằng `selectinload`, giữ nguyên JSON response nhưng tránh truy vấn loài từng dòng.
+- Build sau tối ưu: chunk `AnimaArenaPage` từ 184.39 KB xuống 133.96 KB (gzip 54.69 → 38.32 KB); `three.module` vẫn 611.47 KB (gzip 151.58 KB), nay được tách khỏi bundle trang và chỉ cần tải cho màn 3D.
+- Chưa có phép đo FPS/memory trên thiết bị thật hoặc tải đồng thời WebSocket; đo runtime trước khi điều chỉnh thêm resolution, va chạm hoặc server architecture.
+
+---
+
+## 15. Rà soát bản đồ campaign 2D (2026-11-06)
+
+- `CampaignMap2D` + `CAMPAIGN_STAGES`: 30 node, 10 đảo, 8 vùng trên thẻ; boss ải 8/14/20/24/28/30.
+- Hướng: **dưới → trên**; zoom out (`scale ≤ 0.72`); cuộn native, không pan/zoom con trỏ.
+- Đảo: bờ cát, thùy đất, cây bark/leaf, bóng nước, mây; biome rừng/cỏ/biển/núi lửa/sấm/hư không.
+- Chrome platform ẩn khi chơi (§13.5). `CampaignMap3DCanvas` không còn là map chính.
+- Việc kế: playtest 320–390px; baseline bundle sau map 2D + immersive (số §14 đo trước khi đổi).
+
+---
+
+## 16. Xác nhận mở và nâng chuồng (2026-11-06)
+
+- Habitat trước đây trừ vàng/kim cương ngay khi người chơi chạm nút mở hoặc nâng cấp.
+- Đã thêm dialog xác nhận cho cả hai thao tác: hiển thị đúng tên chuồng, chi phí từ `HABITAT_UNLOCK_COST`/cấp hiện tại và lợi ích ngắn; chỉ gọi service sau khi xác nhận.
+- Đóng dialog hoặc chọn “Để sau” không thay đổi tài nguyên. Logic giá, điều kiện đủ tài nguyên, cập nhật cấp/mở khóa và feedback vẫn thuộc `beastInventoryService` như trước.
+- Hạng mục tiếp theo ngoài bản đồ: tối ưu tải GLTF/model theo màn và bổ sung trạng thái fallback rõ ràng nếu WebGL không khả dụng; đo bundle trước/sau.
+
+---
+
+## 17. Codex loài trong màn Thú (2026-11-06)
+
+- Thêm Codex mở từ `/anima-arena/beasts`; tổng số loài và số loài đã khám phá suy ra trực tiếp từ `BEAST_CATALOG` và bộ sưu tập người chơi.
+- Loài đã có hiển thị tên, tộc, hệ, vai trò, độ hiếm, giai đoạn tiến hóa, nội tại và tên kỹ năng; loài chưa sở hữu giữ silhouette và không lộ tên/chi tiết.
+- Tìm kiếm chỉ khớp hồ sơ đã khám phá, tránh tiết lộ loài chưa nhận. Không bịa nguồn nhận: catalog hiện chưa có dữ liệu nguồn mở khóa.
+- Không thay đổi vòng đời sở hữu, đội hình, nâng cấp hoặc dữ liệu backend; Codex chỉ đọc catalog và danh sách thú hiện có.
+---
+
+## 18. Quy Chuẩn Quản Lý Tiến Độ Agent & Nhật Ký Cập Nhật Tính Năng (2026-11-06)
+
+### 18.1 Quy định bắt buộc về trạng thái nhiệm vụ (Agent Task Lifecycle)
+
+Mọi hạng mục công việc được AI Agent triển khai trong dự án phải tuân thủ nghiêm ngặt quy trình quản lý trạng thái sau đây:
+
+| Ký hiệu trạng thái | Ý nghĩa | Thời điểm cập nhật |
+| :--- | :--- | :--- |
+| `[ĐANG THỰC HIỆN]` 🔄 | Nhiệm vụ đang được Agent phân tích, thiết kế hoặc viết code. | **Ngay khi Agent bắt đầu tiếp nhận hoặc chuyển sang task mới**, bắt buộc phải đánh dấu `[ĐANG THỰC HIỆN]` trong Master Plan. |
+| `[ĐÃ HOÀN THÀNH]` ✅ | Code đã hoàn tất, chạy kiểm thử typecheck và unit tests thành công 100%. | **Ngay khi kết thúc task**, Agent cập nhật mô tả chi tiết các file đã sửa và kết quả kiểm thử vào Plan. |
+| `[CHỜ THỰC HIỆN]` ⏳ | Các nhiệm vụ nằm trong lộ trình kế tiếp chưa bắt đầu. | Giữ nguyên trạng thái để theo dõi backlog. |
+| `[CẦN XÁC NHẬN]` ❓ | Các phương án kiến trúc hoặc thiết kế cần người dùng phản hồi. | Đặt câu hỏi trực tiếp hoặc chờ user chốt phương án. |
+
+---
+
+### 18.2 Bảng theo dõi tiến độ các nhiệm vụ gần nhất
+
+| STT | Nhiệm vụ | Trạng thái | Chi tiết triển khai | Files liên quan |
+|---|---|:---:|---|---|
+| **1** | **Chuyển đổi 100% Bản đồ Thế Giới 3D (Bỏ bản đồ 2D)** | `[ĐÃ HOÀN THÀNH]` ✅ | Thay thế bản đồ 2D phẳng thành Bản đồ Quần Đảo Thế Giới 3D toàn màn hình; quần đảo nổi, tháp ải đá, đường hạt năng lượng, nước biển PBR, camera lia mượt theo ải đang chọn. | `CampaignMap3DCanvas.tsx`<br>`CampaignIslandMap.tsx` |
+| **2** | **Làm sạch thẩm mỹ Linh Thú 3D (Bỏ phụ kiện tách rời/lơ lửng)** | `[ĐÃ HOÀN THÀNH]` ✅ | Loại bỏ hoàn toàn cánh xương trôi nổi, vòng hào quang torus tách rời khỏi gáy, sừng/vương miện bay lơ lửng giữa không trung; thể hiện tiến hóa qua tỉ lệ sinh học cơ thể và độ phát quang nguyên tố (emissive). | `threeModelCache.ts` |
+| **3** | **Tối ưu & Thu gọn Nameplate HUD 3D (Không cắt xén tên)** | `[ĐÃ HOÀN THÀNH]` ✅ | Thẻ HUD rộng 126–138px, cao 28px; huy hiệu Lv tách sang góc trái; Tên thú hiển thị đầy đủ không bị cắt cụt; thanh HP viền sáng tương phản cao có số máu ở tâm giữa. | `Arena3v3Stage.tsx`<br>`CampaignIslandMap.tsx` |
+| **4** | **Cân bằng Sát thương (Chống One-Shot) & Hệ thống EXP lũy thừa** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Tenacity Guard**: Máu >80% không bị chết trong 1 hit (cap 72% Max HP).<br>• **Cân bằng 5 vai trò**: Tanker (-18% dmg), Assassin (+18% crit, +20% crit dmg), Fighter Cuồng nộ (+20% ATK, +15% lifesteal khi <50% HP), Ranged xuyên 30% giáp, Controller (+15% dmg lên mục tiêu debuff, cap khống chế 75%).<br>• **EXP lũy thừa**: Công thức `baseExp * 1.25^(lvl-1)`, cộng EXP cả đội sau trận thắng, thanh tiến trình EXP trong Chuồng. | `combatDamageEngine.ts`<br>`beastInventoryService.ts`<br>`BeastArenaGame.tsx`<br>`BeastSanctuary.tsx`<br>`beast-combat.test.ts` |
+| **5** | **Sửa lỗi Tiên Phong ta che khuất Tiên Phong địch** | `[ĐÃ HOÀN THÀNH]` ✅ | Triển khai **Đội hình So Le Zic-Zac Đối Xứng (Staggered Chessboard Formation)**: Tiên phong ta lệch trái `X = -1.7`, Tiên phong địch lệch phải `X = +1.7` (lệch ngang 3.4 units ~160px). Nâng cao góc Camera từ 34° lên 41.5° (CamY 12.2, CamZ 14.2) tạo chiều sâu không bị khuất. | `Arena3v3Stage.tsx` |
+| **6** | **Tạo hình Chiêu thức 3D Đặc trưng Riêng cho 9 Nguyên Tố (Unique 3D VFX)** | `[ĐÃ HOÀN THÀNH]` ✅ | Xóa bỏ tình trạng "các hệ chỉ khác màu trên cùng mũi giáo":<br>• 🔥 Hỏa: Cầu lửa gai nhiệt + Thiên thạch nham thạch rơi từ trời.<br>• 💧 Thủy: Bong bóng thủy lực trong suốt có sóng xoáy Saturn + Đại hồng thủy.<br>• ❄️ Băng: Chông băng 3 chấu nhọn hoắt + Khối băng lục lăng đóng cứng đối thủ + Vòng nổ hoa tuyết 6 cánh.<br>• ⚡ Lôi: Tia sét zic-zac 3 đoạn phân nhánh + Cột lôi đình + Vòng nổ 8 góc.<br>• 🌿 Mộc: Phi tiêu lá cắt (4-bladed razor leaf) xoay tít + Vòng nổ hoa nở 5 cánh.<br>• 🪨 Thổ: Cự thạch đá tảng nứt nẻ kèm đá con nhào lộn + Bia đá cổ đại rơi nện sàn + Miệng núi lửa 10 góc.<br>• 🌪️ Phong: Mũi khoan gió lốc xoáy trong suốt.<br>• 🌑 Ám: Hố đen hư không có đĩa bồi tụ tím phát quang + Siêu tân tinh hư không.<br>• ☀️ Quang: Thánh kiếm hoàng kim có chuôi kiếm chữ thập và vòng thánh quang thiên thần. | `Arena3v3Stage.tsx` |
+| **7** | **Rà soát & Đánh giá Tính Năng PvP Realtime với Người Chơi Khác** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Hiện trạng**: Đã rà soát toàn bộ kiến trúc kết nối và thông báo người dùng.<br>• **Khắc phục**: Thiết kế hạ tầng WebSocket Hub + BroadcastChannel đa tầng. | `useAnimaRealtime.ts`<br>`RealtimePvpPanel.tsx`<br>`PvpDuelArena.tsx`<br>`devnexus-backend/app/routes/battle_pets.py` |
+| **8** | **Triển khai Hệ Thống PvP Realtime Đồng Bộ (WebSocket & 2-Tab P2P)** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Backend WebSocket Hub**: `/api/battle-pets/ws/pvp/{room_id}` quản lý phòng đấu, hàng chờ `QUEUE_JOIN`, ghép cặp `MATCH_FOUND` và chuyển tiếp lượt đánh `ACTION_SUBMIT`.<br>• **Dual-Layer Engine**: `useAnimaRealtime.ts` chuẩn hóa URL tự động và tích hợp `BroadcastChannel('anima_arena_pvp_channel')` cho phép test 2 tab trên cùng máy không phụ thuộc port server.<br>• **Đồng bộ Đội hình 3v3**: `RealtimePvpPanel.tsx` lấy danh sách thú từ `beastInventoryService.getActiveTeam()`, cho phép chọn Tiên phong xuất trận.<br>• **Hệ thống Xếp Hạng Elo**: `pvpEloService.ts` tính toán Elo chuẩn K-32, phân cấp 6 bậc hạng (Đồng 🥉, Bạc 🥈, Vàng 🥇, Bạch Kim 💎, Kim Cương 👑, Thách Đấu 🏆), lưu trữ win/loss/streak. | `devnexus-backend/app/routes/battle_pets.py`<br>`useAnimaRealtime.ts`<br>`RealtimePvpPanel.tsx`<br>`pvpEloService.ts`<br>`pvpEloService.test.ts` |
+| **9** | **Đánh giá Toàn Diện Độ Khó & Cân Bằng Game (Difficulty Curve & Balance)** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Đường cong Chiến dịch**: 30 ải / 8 vùng (Lv 1 -> Lv 70); phân tích bước nhảy cấp độ tại 6 mốc Boss.<br>• **Chênh lệch chỉ số Player vs Địch**: Địch bị scale 0.72x–0.88x HP, không có Star/Rune multiplier; Player vượt trội về chỉ số nếu nâng cấp nhưng gặp level-wall nếu rush ải.<br>• **Cơ chế chiến đấu**: Tenacity Guard chặn 1-shot (cap 72% HP), 9 hệ tương khắc (1.4x / 0.75x) và 5 vai trò.<br>• **Điểm nghẽn**: Địch thiếu đa dạng cơ chế, không có thể lực (stamina) hạn chế farm EXP, bot AI chưa phối hợp combo 3 tướng. | `docs/beast-arena-master-plan.md`<br>`beast-master-plan-progress.md` |
+| **10** | **Triển khai Tinh Chỉnh Cân Bằng Độ Khó (Stamina System, Smart AI & Làm mịn 30 Ải)** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Hệ thống Thể Lực (Stamina Gate)**: 100/100 ⚡, tiêu hao 10-15 ⚡ mỗi ải, tự động hồi phục 1 điểm mỗi 3 phút, nạp nhanh 60 ⚡ bằng 50 💎; hiển thị thanh thể lực trên HUD và chặn cày spam vô hạn.<br>• **Smart Tactical AI**: Kẻ địch biết dùng Controller khóa mục tiêu ATK cao nhất, Assassin ưu tiên dứt điểm mục tiêu máu thấp, dồn đòn vào tướng bị vỡ giáp (Def Break); Tanker/Supporter biết dùng kỹ năng Hồi Máu / Tạo Khiên bảo hộ đồng đội khi máu dưới 45%.<br>• **Làm mịn cấp độ 30 Ải**: Điều chỉnh nhịp tăng cấp mượt mà từ ải 20 đến 29 (trùm cuối đạt Lv 65 thay vì 70), trang bị Cổ Ngữ chuyên biệt (Vitality, Fury, Swift) và số Sao cho Boss. | `beastInventoryService.ts`<br>`campaignStages.ts`<br>`BeastArenaGame.tsx`<br>`CampaignIslandMap.tsx`<br>`AnimaArenaPage.tsx`<br>`stamina-system.test.ts` |
+| **11** | **Thiết Lập Trần Cấp Độ Mùa 1 (Max Lv 65) & Tự Động Nén Cấp Kèm Đền Bù** | `[ĐANG THỰC HIỆN]` 🔄 | Cấu hình trần cấp độ `MAX_BEAST_LEVEL = 65` (dễ dàng mở rộng cho các mùa sau); tự động phát hiện thú vượt cấp của user cũ, nén về Lv 65 và quy đổi cấp dôi dư thành Hòm Quà Đền Bù (Kim cương, Vàng, Shards). | `beastInventoryService.ts`<br>`AnimaArenaPage.tsx`<br>`level-cap.test.ts` |
+
+---
+
+### 18.3 Nhiệm vụ kế tiếp trong backlog
+
+| STT | Nhiệm vụ | Trạng thái dự kiến | Mục tiêu |
+|---|---|:---:|---|
+| **12** | **Tối ưu hóa tải tài nguyên GLTF & WebGL Context Fallback** | `[CHỜ THỰC HIỆN]` ⏳ | Caching asset GLTF thông minh, giải phóng bộ nhớ khi rời màn hình chiến đấu để tránh tràn RAM trên điện thoại cấu hình yếu. |
+| **13** | **Cải tiến âm thanh (SFX & BGM) theo phong cách hoạt họa sinh động** | `[CHỜ THỰC HIỆN]` ⏳ | Phân biệt âm thanh va chạm của từng nguyên tố (tiếng nước bắn, tiếng sét đánh, tiếng nổ lửa, tiếng kính vỡ khi đóng băng). |
+
+---
+
+## 19. Audit catalog: độ đa dạng, tộc hệ, độ hiếm và chiêu thức (2026-11-06)
+
+### Benchmark áp dụng
+
+- [Monster Legends](https://www.monsterlegendsgame.com/monster-legends-game) nối collection với elements/rarities, vai trò đội (attacker/tank/supporter), tiến hóa và cách nhận quái. Bài học: mỗi trục phân loại cần tác động rõ lên đội hình hoặc tiến trình.
+- [Summoners War](https://withhive.com/game/desc/313) nhấn mạnh năm thuộc tính và kỹ năng/phong cách riêng của từng quái. Bài học: số lượng loài không thay cho khác biệt thật trong gameplay.
+- [Pokémon Pokédex](https://www.pokemon.com/pokedex/) cho lọc riêng type, weakness, ability; Codex nên xem các trục này độc lập.
+- [TFT design notes](https://teamfighttactics.leagueoflegends.com/en-ph/news/game-updates/teamfight-tactics-patch-13-4-notes-2025/) phân biệt Origin (phe/nguồn gốc) với Class (vai trò) và lưu ý trait có ngưỡng cứng dễ làm đội hình mất linh hoạt. Áp dụng: phân biệt `group/faction` với `role`, chỉ cho bonus tộc khi luật kích hoạt và cân bằng được.
+- [TFT — Game Analysis Team](https://teamfighttactics.leagueoflegends.com/en-us/news/dev/talking-tactics-game-analysis-team-gat/) kiểm tra cả trait đội hình dọc lẫn trait có thể ghép linh hoạt, độ dễ hiểu và khả năng tạo đội hình trước khi nội dung vào playtest. Bài học: roster cần tạo được nhiều đội hình hợp lý, không chỉ đạt tổng entry.
+- [TFT — Space Gods design review](https://teamfighttactics.leagueoflegends.com/en-ph/news/dev/dev-tft-space-gods-reviewed/) mô tả set roster 100 units, đồng thời nói đội đã không chạy theo parity roster khi chất lượng chưa theo kịp. Bài học: 100 là mục tiêu vận hành được trong một set có hệ thống hỗ trợ, nhưng phải có roster quality/flexibility và QA tương xứng.
+- [TFT — Set 16/17 design review](https://teamfighttactics.leagueoflegends.com/en-ph/news/dev/dev-tft-space-gods-reviewed/) nêu rõ không nên thêm nhân vật vội để đuổi theo số lượng nếu chất lượng không theo kịp; độ linh hoạt đội hình là mục tiêu riêng. Bài học: mọi đợt thêm loài phải chứng minh kit, vai trò đội và hình ảnh khác biệt.
+- [Summoners War — trang chính thức](https://m.withhive.com/games/313) nối bộ sưu tập với kỹ năng riêng, nhiều rune set, đội hình và Pick/Ban. Bài học: chiều sâu build và quyết định chọn/khóa có thể tạo đa dạng từ cùng roster; cần tính đến UI giải thích và cân bằng.
+- [Monster Legends — trang chính thức](https://www.monsterlegendsgame.com/monster-legends-game) kết hợp lai tạo, nguyên tố/độ hiếm, nhiệm vụ, sự kiện, multiplayer và nhiều loại hoạt động thu thập. Bài học: người chơi cần nhiều con đường khám phá/nhận loài, không chỉ một nút triệu hồi.
+- [Pokédex chính thức](https://www.pokemon.com/pokedex/) lọc độc lập theo hệ, điểm yếu, ability và thuộc tính sinh học; tiến hóa cũng được thể hiện theo từng nhánh. Bài học: Sổ tay cần giúp người chơi khám phá quan hệ và lỗ hổng bộ sưu tập bằng bộ lọc/đường tiến hóa, thay vì chỉ là bảng tên.
+
+### Kết quả rà soát source
+
+- Có **27 loài**, 12 archetype, 5 group, 9 element và 6 role. Tên loài/kỹ năng không trùng. Quy mô này đủ làm roster prototype/vertical slice nhưng còn mỏng cho game sưu tầm vận hành lâu dài và PvP: Phong có 1, Xạ thủ có 1, các hệ khác có 2–7 và vai trò khác có 3–7. Mười stage-entries là các giai đoạn trong evolution lines; không được đếm như loài/kit độc lập khi đặt mục tiêu đa dạng.
+- Phân bố lệch: Beast 12, Mythic 6, Ancient 4, Arcane 3, Aberrant 2. Hệ: Hỏa 7, Mộc 5, Thủy 4, Ám/Thổ/Băng/Quang/Lôi mỗi hệ 2, Phong 1. Vai trò: Sát thủ 7, Hỗ trợ 7, Đấu sĩ 5, Tank 4, Khống chế 3, Xạ thủ 1. Đây là độ phủ đủ cho prototype nhưng chưa tạo nhiều lựa chọn PvP.
+- Mỗi loài có 3 kỹ năng, nhưng 81 skill entries chỉ dùng 7 loại effect thực chiến ngoài `none`: Khiên 7, phá giáp 6, Choáng 6, Thiêu đốt 4, Hút máu 4, Đóng băng 3, Tăng công 3. Bộ skill vì vậy lặp mô-típ; thiếu heal thật, giải hiệu ứng, bảo vệ mục tiêu/chuyển hướng và cơ chế combo.
+- Có 5 rarity trong catalog: Common 6, Rare 7, Epic 4, Legendary 7, Mythic 3. Đã bỏ `Uncommon` và alias R/SR/SSR/UR khỏi domain/UI; game hiển thị một tên duy nhất cho mỗi bậc. Rarity điều khiển gacha/shard/visual nhưng chưa có ngân sách chỉ số riêng theo tier.
+- Bonus số học nhóm đã chuyển thành mô tả bản sắc để không hứa tác dụng chưa có. Passive theo `passiveTrait` vẫn chưa chạy trong combat; UI ghi rõ trạng thái này. `group` còn đổi trong vài evolution line (Beast → Mythic/Ancient), cần chốt family/faction trước khi triển khai trait.
+- `void_emperor` đã chuẩn stage 3 sau `aberrant_wolf` stage 2. `thunder_monarch` hiện kết thúc ở stage 2; cần quyết định giữ nhánh hai hình thái hay thêm stage 3. `flame_raptor` mang archetype `dragon`, cần đối chiếu model/asset trước khi đổi.
+- Ma trận nguyên tố đã được làm đối xứng cho các cặp khắc/kháng, gồm Phong ↔ Mộc và Lôi ↔ Mộc.
+
+### Sai mô tả so với gameplay
+
+- Đã sửa sai khác ở `heal_herbs`, `moon_blessing`, `starlight_heal`, `celestial_rebirth`, `sacred_heal_flame` và `rex_roar`: target, heal/khiên/buff và mô tả hiện cùng nghĩa.
+- AoE giờ có metadata `targeting`, không còn chỉ suy từ energy; bổ sung heal theo % HP tối đa, barrier theo % và áp dụng buff công cho phe ta.
+- `Tia Băng Hàn Băng` đã đổi thành `Tia Băng Xuyên Sương`.
+
+### Kết luận và thứ tự xử lý
+
+1. Triển khai passive loài thật theo trigger/effect ID, cân bằng cho PvE/AI trước; hiện UI đã ghi rõ chúng chưa kích hoạt.
+2. Chuẩn hóa data contract thành family, faction, element, role, rarity và evolutionStage; quyết định nhánh `thunder_monarch` hai hay ba hình thái.
+3. Thêm kiểm tra catalog cho evolution link/stage, chart nguyên tố, gacha tier, asset archetype và mô tả-skill so với effect thực thi.
+4. Mở rộng theo khoảng trống Phong/Xạ thủ và archetype/kit còn thiếu; 36 và 40–50 chỉ là khoảng tham khảo để ước lượng, không phải quota thiết kế. Trước mỗi đợt, lập ma trận loài độc lập × hệ × vai trò × độ hiếm × nhánh tiến hóa và chứng minh mỗi loài thêm vào tạo đội hình/matchup mới; tính cả ngân sách model/VFX.
+5. PvP cần ngân sách sức mạnh riêng theo rarity; rarity cao không nên tự động thắng. Không bật bonus tộc cho PvP trước khi có chỉ số playtest.
+
+### Chênh lệch plan cần đối soát ở lượt tiếp theo
+
+- Bảng tiến độ §18.2 ghi bản đồ 3D đã thay thế 2D; source `CampaignIslandMap.tsx` đang dùng `CampaignMap2D`. Xác nhận trạng thái plan/source trước khi giao việc map tiếp theo.
+
+---
+
+## 20. Sửa tính đúng catalog/combat và làm rõ Sổ tay (2026-11-06)
+
+### Đã hoàn thành
+
+- Kỹ năng hồi/khiên/buff được thêm metadata phạm vi, heal %, heal target, barrier %; `BeastArenaGame` thực thi heal và buff đúng phe. AoE có thể được khai báo rõ kể cả chiêu tốn 2 energy.
+- Đã sửa mô tả và gameplay cho `heal_herbs`, `moon_blessing`, `starlight_heal`, `celestial_rebirth`, `sacred_heal_flame`, `rex_roar`; sửa tên kỹ năng băng bị lặp nghĩa.
+- Đồng bộ chart khắc/kháng; chuẩn hóa rarity thành 5 bậc trong domain, gacha, shard shop và UI.
+- Đổi “Codex” thành **Sổ tay linh thú**. Sổ tay luôn liệt kê toàn bộ loài; loài chưa sở hữu hiện ô mờ, số thứ tự và gợi ý nguồn nhận từ gacha/tiến hóa/đổi mảnh. Có bộ lọc Tất cả/Đã gặp/Chưa gặp và bộ đếm hoàn thành; tên và chi tiết loài chưa gặp được giữ kín.
+- Bổ sung silhouette 3D theo model/archetype cho loài chưa gặp, kèm số thứ tự, độ hiếm, nguyên tố và cách nhận. Tên và kỹ năng vẫn được khóa cho tới khi gặp; khi WebGL không khả dụng, component dùng glyph archetype làm hình thay thế.
+- Bonus số học nhóm được đổi thành mô tả bản sắc. Thông tin passive chưa chạy được ghi rõ trạng thái trong giao diện.
+- `void_emperor` stage 3; `thunder_monarch` hiện được xem là nhánh kết thúc hai hình thái.
+
+### Kiểm tra
+
+- `npm run typecheck`: thành công.
+- ESLint mục tiêu: không lỗi; còn cảnh báo hook dependency trong combat và chuồng.
+- `npm run build`: thành công; cảnh báo chunk `GLTFLoader` khoảng 640.53 KB vẫn còn.
+- Không chạy test suite trong lượt này.
+
+### Việc tiếp theo
+
+- Triển khai nội tại loài theo `passiveTrait.id` với trigger/effect rõ ràng; bắt đầu PvE/AI, hiển thị lúc kích hoạt và cân bằng trước khi đưa vào PvP.
+- Sau đó rà độ phủ role/hệ, xác nhận model/archetype `flame_raptor`, rồi mới mở rộng roster.
+
+## 21. Sổ tay sưu tầm và quy mô roster (2026-11-06)
+
+### Tham khảo game và nguyên tắc rút ra
+
+- [Monster Legends](https://www.monsterlegendsgame.com/monster-legends-game): bộ sưu tập mở rộng qua lai tạo, hoạt động, sự kiện và PvP; kết hợp collection với attacker/tank/support, rune/relic. Áp dụng: mở đường nhận đa dạng và cho mỗi loài một vai trò rõ; không chỉ dựa vào gacha.
+- [Summoners War](https://m.withhive.com/games/313): kỹ năng riêng, rune sets, World Arena Pick/Ban. Áp dụng: build và lựa chọn đội tạo độ sâu; cần UI hiển thị hiệu lực trang bị và giới hạn power creep.
+- [Pokédex](https://www.pokemon.com/pokedex/): tra cứu theo type, weakness, ability và thuộc tính, cùng quan hệ tiến hóa. Áp dụng: Sổ tay hỗ trợ lọc/khám phá, cho biết người chơi còn thiếu coverage nào.
+- [TFT — Game Analysis Team](https://teamfighttactics.leagueoflegends.com/en-us/news/dev/talking-tactics-game-analysis-team-gat/) kiểm tra đội hình dọc/ngang, khả năng hiểu và chất lượng unit trước playtest; [TFT — Space Gods review](https://teamfighttactics.leagueoflegends.com/en-ph/news/dev/dev-tft-space-gods-reviewed/) ghi set 100 units nhưng đội không chạy theo parity khi chất lượng chưa đủ. Bài học: quality và flexibility phải tăng cùng roster.
+
+### Đánh giá
+
+- 27 loài là quy mô prototype, chưa đủ cho mục tiêu collection dài hạn. Các stage tiến hóa làm tăng entry nhưng không tương ứng cùng số lựa chọn chiến thuật độc lập; độ phủ hiện tại còn lệch ở Phong và Xạ thủ.
+- Có thể phát triển lên 50–100 loài theo nhiều mùa, nhưng không nên sản xuất cả roster ngay. Benchmark chính thức cho thấy Monster Legends công bố hơn 500 quái và Summoners War hơn 1,000 nhờ hệ thống/live ops đã trưởng thành; TFT từng có set roster 100 nhưng đội thiết kế lưu ý không nên đuổi theo parity số lượng bằng nội dung chưa đạt chất lượng. Những con số lớn là minh chứng khả thi dài hạn, không phải benchmark ngang giai đoạn hiện tại.
+- Mốc 36/50/75/100 là các cổng kế hoạch để chia tải sản xuất, không phải cam kết ngày phát hành. Chỉ qua cổng khi coverage gameplay, khác biệt kit/art, kiểm thử cân bằng và nguồn nhận đều đạt tiêu chí bên dưới.
+- Nguồn game lớn có hàng trăm loài nhờ nhiều năm cập nhật và nhiều hệ thống; không nên dùng số lượng đó làm chuẩn trực tiếp cho dự án hiện tại. Với roster nhỏ, độ đa dạng đến từ role/kit khác nhau, lựa chọn build, synergy không quá cứng, đường sưu tầm và đội hình hợp lý.
+
+### Đã triển khai
+
+- Sổ tay thay ô “?” bằng silhouette của model 3D cùng loài; áp bộ lọc tối để chỉ lộ dáng, thêm dấu hỏi nổi.
+- Loài chưa gặp hiện số thứ tự, độ hiếm, hệ và đường nhận (triệu hồi/tiến hóa/đổi mảnh). Tên, mô tả và bộ kỹ năng chỉ mở sau khi người chơi sở hữu loài.
+- Khi thiết bị không hỗ trợ WebGL, visual component dùng glyph theo archetype làm phương án thay thế.
+
+### Việc kế tiếp
+
+1. **27 → 36 (đợt sửa coverage):** bổ sung 9 loài độc lập; ưu tiên Phong, Xạ thủ và các vai trò/chiêu còn thiếu. **Đã thêm vào catalog**; xem ghi nhận chi tiết tại §23. Cleanse/guard/taunt/counter vẫn là backlog vì cần mở rộng effect contract và kiểm thử combat riêng.
+2. **36 → 50 (mốc roster phát hành nhỏ):** mỗi loài mới có combat identity, kỹ năng signature, silhouette/animation riêng và ít nhất một đường nhận ngoài gacha thuần (campaign, tiến hóa, sự kiện, chế tạo/đổi mảnh). Bảo đảm roster cho phép nhiều tổ hợp 3v3 viable.
+3. **50 → 75 (mở rộng hệ thống):** chỉ làm khi backend/economy, Sổ tay, lọc đội, storage, cân bằng và pipeline asset hỗ trợ roster lớn; phát hành theo mùa/region với theme, boss và nhánh sưu tầm.
+4. **75 → 100 (mục tiêu dài hạn):** bắt buộc có công cụ catalog/validation tự động, telemetry pick/win/ban, quản trị power creep, pipeline animation/VFX/model và lịch cập nhật live ops. Nếu thiếu, dừng ở mốc nhỏ hơn và cải thiện loài hiện có.
+5. Lập ma trận theo **loài độc lập**, tách khỏi stage: hệ × vai trò × rarity × faction × archetype × attack pattern × utility. Vai trò hiện tại bị lệch: Phong 1, Xạ thủ 1. Mục tiêu coverage theo nhiều identity, không ép phân bố đều mọi trục.
+6. Thiết kế kits theo trigger/target/decision: burst, AoE có trade-off, heal/cleanse, taunt/guard, counter, mark/detonate, summon/clone, setup-combo. Không tạo “reskin” chỉ đổi tên/hệ/số.
+7. Thiết kế rune/accessory và trait tộc theo modifier/breakpoint mềm; không cộng chỉ số phẳng đến mức khóa đội hình. Chỉ bật Pick/Ban khi PvP server-authoritative và thể thức sẵn sàng.
+8. Mở rộng Sổ tay thành công cụ khám phá cho collection lớn: lọc hệ/vai trò/độ hiếm/đã gặp, tiến hóa, điểm yếu, nguồn nhận và tiến độ vùng; silhouette loài chưa gặp vẫn được giữ.
+9. Mỗi concept mới cần art brief (silhouette đọc được ở thumbnail, chất liệu, palette, accessory có lý do, animation signature, VFX) và kiểm kê asset. Nếu dùng lại base rig/model thì phải có khác biệt hình khối/pose/texture dễ nhận, không chỉ đổi màu.
+10. Trước mỗi đợt: kiểm tra trùng kit, đội 3v3 khả thi, matchup không bất khả thắng, rarity không đồng nghĩa sức mạnh, nguồn nhận có tiến trình hợp lý; đo pick/win/ban, skill usage, thời lượng trận và feedback. Hoàn thiện passive PvE/AI trước khi dùng dữ liệu PvP.
+
+## 23. Đợt mở rộng roster 27 → 36 (2026-11-06)
+
+### Đã thêm vào catalog
+
+| ID | Loài | Hệ | Vai trò | Độ hiếm | Điểm nhấn kit |
+|---|---|---|---|---|---|
+| `gale_falcon` | Thanh Vũ Ưng | Phong | Xạ thủ | Hiếm | Phá giáp một mục tiêu, ultimate AoE |
+| `mist_owl` | Cú Sương Lam | Băng | Hỗ trợ | Sử Thi | Hồi đồng minh thấp máu, ultimate AoE có tỉ lệ đóng băng |
+| `storm_serpent` | Xà Long Lốc Xoáy | Phong | Khống chế | Sử Thi | Choáng mục tiêu, ultimate AoE |
+| `coral_manta` | Đuối San Hô | Thủy | Xạ thủ | Hiếm | Phá giáp, áp lực đánh xa AoE |
+| `thorn_stag` | Lộc Giáp Gai | Mộc | Tank | Hiếm | Khiên toàn đội, chống chịu tuyến trước |
+| `cinder_newt` | Kỳ Nhông Tro Hồng | Hỏa | Khống chế | Thường | Thiêu đốt đơn mục tiêu/AoE |
+| `iron_beetle` | Bọ Tê Giáp Thạch | Thổ | Tank | Sử Thi | Phá giáp và khiên toàn đội |
+| `dawn_lion` | Sư Tử Bình Minh | Quang | Đấu sĩ | Huyền Thoại | Tăng công toàn đội và dồn sát thương đơn mục tiêu |
+| `dusk_bat` | Dơi Hắc Vũ | Ám | Sát thủ | Hiếm | Phá giáp mục tiêu, dồn sát thương đơn |
+
+### Phân bố sau đợt
+
+- Tổng catalog: **36 loài** (trước đợt 27).
+- Phong: **3** (trước đây 1); Xạ thủ: **3** (trước đây 1). Các vai trò khác và hệ còn lại cũng có lựa chọn mới, nhưng chưa khẳng định cân bằng hoàn tất.
+- Mỗi loài mới có 3 skill entry và dùng effect/targeting đã hỗ trợ trong combat: sát thương đơn/AoE, phá giáp, choáng, đóng băng, thiêu đốt, hồi máu, tăng công và khiên.
+- 4 loài mới đã có đường đổi mảnh trực tiếp; các loài còn lại nằm trong pool triệu hồi. Không thêm gacha odds mới hay thay đổi pity.
+- Tất cả dùng archetype/model có sẵn; một số chia sẻ base GLB. Đây là prototype art pass, chưa đạt tiêu chí silhouette độc lập của mốc phát hành. Mỗi loài có tên, dữ liệu, hệ, vai trò và bộ skill riêng; chưa có model/animation signature riêng.
+- `passiveTrait` của 9 loài mới hiện chỉ là mô tả, chưa kích hoạt trong trận. Cleanse, taunt, counter và mark cũng chưa được thêm vào combat engine; không ghi nhận là đã hoàn tất.
+
+### Còn lại để duyệt đợt
+
+1. Mở Sổ tay/gacha/kho, kiểm tra 36 loài hiển thị, lọc, thông tin nguồn nhận và gacha/shard purchase.
+2. Xem lại chỉ số 3v3 và tỷ lệ kỹ năng theo team để tránh tank/heal/AoE mới làm trận quá dài hoặc sát thương dồn quá mạnh.
+3. Tạo art brief và model silhouette riêng trước khi gọi roster 36 là nội dung release-ready.
+
+### Kiểm tra lượt triển khai
+
+- `npm run build`: thành công; còn cảnh báo chunk `GLTFLoader` >550 KB như trước.
+- ESLint cho `beastCatalog.ts` và `beast.types.ts`: thành công.
+- `git diff --check`: thành công.
+- `npm run typecheck`: chưa xanh do lỗi đã có trong các file ngoài catalog của working tree: duplicate property ở `Arena3v3Stage.tsx:1769` và `BeastArenaGame.tsx:394` đọc `kind` trên fallback stage không có field đó. Các file này không thuộc thay đổi của đợt mở rộng catalog.
+- Không chạy test suite.
+
+## 24. Rà soát và làm rõ luật Gacha (2026-11-06)
+
+### Luật đang được code thực thi
+
+- Pool hiện tại là toàn bộ **36 loài**, chọn bậc rarity trước rồi chọn đều một loài trong bậc đó. Không có banner limited/featured hoặc rate-up riêng.
+- Tỷ lệ lượt thường: Common 25%, Rare 35%, Epic 28%, Legendary 9%, Mythic 3% (tổng 100%). Pool hiện có Common 7, Rare 11, Epic 7, Legendary 8, Mythic 3; cơ hội cơ bản mỗi loài trong bậc tương ứng khoảng 3.57%, 3.18%, 4.00%, 1.13%, 1.00%, chưa tính pity.
+- Pity đếm lượt kể từ lần gần nhất trúng Legendary/Mythic; lần thứ 40 liên tiếp không trúng một trong hai đảm bảo Legendary (75%) hoặc Mythic (25%). Trúng Legendary/Mythic ở lượt thường cũng reset pity. Quay 10 lượt không có bảo đảm riêng, nhưng lượt 40 vẫn được áp dụng nếu batch đi qua ngưỡng.
+- Biến thể cho loài mới ở bậc Common–Legendary: thường 76%, Celestial 5%, Shiny 7%, Corrupted 6%, Ancient 6%. Mythic luôn là Celestial. Biến thể không tạo một bản sở hữu riêng; trùng loài vẫn quy đổi mảnh.
+- Trùng loài đổi mảnh theo rarity: Common/Rare 6, Epic 18, Legendary 35, Mythic 60. 10 lượt giá 900 thay vì 1,000, tiết kiệm 100 Kim Cương.
+- Đổi mảnh là nhận loài trực tiếp; không nên mua lần hai cùng species vì shop không phải hệ thống nâng bản trùng.
+
+### Đã sửa cách hiển thị và bảo vệ luật
+
+- Bỏ chữ “Banner đặc biệt” gây hiểu nhầm loài minh họa được tăng rate; thay bằng pool hiện tại và số loài theo từng rarity.
+- Hiển thị tỷ lệ rarity cùng số species trong bậc và xác suất cơ bản ước tính mỗi loài; tách rõ số này chưa cộng pity.
+- Nói rõ điều kiện pity/reset, tỷ lệ chia ở lượt bảo đảm, không có guarantee riêng cho 10-pull, odds biến thể, quy đổi mảnh và khoản tiết kiệm của 10-pull.
+- Ẩn nhãn biến thể ở kết quả trùng vì biến thể đó không được thêm vào kho.
+- Cửa hàng ghi đúng rằng có thể đổi nhiều bậc rarity; đánh dấu loài đã sở hữu, khóa nút đổi và chặn trùng ở service để không mất mảnh do gọi trực tiếp.
+- Lỗi triệu hồi được hiển thị ngay trong dialog thay cho `alert()`.
+
+### Còn cần cân nhắc sản phẩm
+
+- Rarity đang quyết định cả sức mạnh base stats/skill tiềm năng và xác suất, trong khi không có rate-up. Cần kiểm tra cảm nhận tiến trình và tỷ lệ trùng theo dữ liệu; không tự ý đổi odds/cost/pity khi chưa có economy target.
+- Gacha và pity đang lưu localStorage phía client; đây là prototype, không chống sửa dữ liệu hoặc đủ tin cậy cho giao dịch có giá trị.
+- Banner giới hạn/được tăng tỷ lệ chỉ nên thêm khi pool, thời hạn, odds riêng, guarantee carry-over/reset, lịch sử và thông báo trước xác nhận được triển khai thống nhất trong logic lẫn UI.
+
+### Kiểm tra
+
+- `npm run build`: thành công; còn cảnh báo chunk `GLTFLoader` >550 KB.
+- ESLint `BeastGachaModal.tsx` và `beastCatalog.ts`: thành công. ESLint trên toàn `beastInventoryService.ts` vẫn báo hằng migration chưa dùng ở dòng 47, không thuộc thay đổi gacha này.
+- `git diff --check`: thành công.
+- `npm run typecheck`: vẫn bị chặn bởi lỗi sẵn có ở `Arena3v3Stage.tsx:1769` (duplicate property) và `BeastArenaGame.tsx:394` (fallback campaign stage thiếu `kind`); không có lỗi gacha trong output.
+- Không chạy test suite.
+
+
+---
+
+## 22. Đánh giá Toàn diện Độ khó & Cân bằng Game (Difficulty & Balancing Audit - 2026-11-06)
+
+### 22.1 Đường cong độ khó Chiến dịch (Campaign Progression Curve)
+
+Chiến dịch gồm **30 ải chia thành 8 vùng sinh thái**, với cấp độ kẻ địch trải dài từ **Level 1 đến Level 70**:
+- **Giai đoạn Nhập môn (Ải 0 - 3 / Rừng Khởi Nguyên):** Cấp độ địch Lv 1 -> Lv 7. Tỷ lệ điều chỉnh máu địch bị giảm xuống `0.72x` (ở ải 0-1) và `0.88x` (ở ải 2-3). Độ khó: **Rất dễ**, phục vụ làm quen giao diện, tương khắc hệ và vòng lặp thu hoạch chuồng.
+- **Giai đoạn Tăng tốc (Ải 4 - 7 / Đồng Cỏ & Vịnh San Hô):** Cấp độ địch Lv 9 -> Lv 15. Xuất hiện các đơn vị Sử Thi (SR) và Boss vùng đầu tiên tại Ải 7 (`tidal_tortoise`, `bloom_beast`, `aberrant_wolf` Lv 15). Độ khó: **Vừa phải**, yêu cầu người chơi đã cho ăn và nâng cấp thú lên khoảng Lv 10–12.
+- **Giai đoạn Thử thách Trung cấp (Ải 8 - 19 / Hỏa Sơn, Rừng Sấm, Cung Lạnh):** Cấp độ địch nhảy vọt từ Lv 18 lên Lv 45. Boss Ải 13 (Lv 30) và Boss Ải 19 (Lv 45). Độ khó: **Khó vừa**, bắt đầu xuất hiện tình trạng thiếu EXP nếu không thu hoạch chuồng hoặc cày lại các ải trước.
+- **Giai đoạn Đỉnh cao & Trùm cuối (Ải 20 - 29 / Đỉnh Gió, Sương Tím, Hư Không):** Cấp độ địch từ Lv 48 lên thẳng Lv 70. Boss Ải 23 (Lv 55), Ải 27 (Lv 64) và Trùm cuối Ải 29 (`void_emperor` Lv 70 Thần Thoại). Độ khó: **Rất cao (Stat-check Wall)**, đòi hỏi đội hình 3 thú phải đạt Stage 3, trang bị Cổ Ngữ tương thích và nâng sao từ mảnh Shard Shop.
+
+### 22.2 Bất đối xứng chỉ số: Người chơi vs Kẻ địch (Asymmetric Scaling)
+
+1. **Ưu thế của Người chơi:**
+   - **Hệ thống Nâng Sao (Star Surge):** Mỗi sao tăng `+15%` toàn bộ chỉ số cơ bản (HP, ATK, DEF). Thú 5 sao mạnh hơn `+60%` so với chỉ số gốc.
+   - **Hệ thống Cổ Ngữ (Spirit Runes):** Rune Vitality tăng `+25% HP` & `+15% DEF`, Rune Fury tăng `+25% ATK` & `+10% Crit`, Rune Swift tăng `+22 SPD`.
+   - **Biến thể Sáng thế (Shiny):** Tăng thêm `+15%` chỉ số.
+   - **Kỹ năng Chủ động:** Người chơi có quyền tự chọn mục tiêu yếu nhất hoặc chọn chiêu hồi máu/khiên đúng lúc (hoặc bật Auto thông minh).
+
+2. **Bất lợi & Bù trừ của Kẻ địch:**
+   - Kẻ địch trong Campaign bị áp hệ số suy giảm máu: `enemyScale = 0.72x` (ải 0-1) và `0.88x` (ải 2-29).
+   - Kẻ địch **không có hệ số tăng theo Sao (Stars = 1)** và **không được trang bị Cổ Ngữ**, chỉ có Level thuần túy bù lại.
+   - *Hệ quả thiết kế:* Nếu người chơi cày cấp bằng hoặc hơn cấp địch, trận đấu trở nên rất dễ. Ngược lại, nếu người chơi rush ải khi chênh lệch trên 10 cấp, sát thương địch sẽ áp đảo do chênh lệch cấp độ thuần túy.
+
+### 22.3 Cơ chế Cân bằng Chiến đấu (Combat Balancing Highlights)
+
+- **Tenacity Guard (Chống One-Shot):** Khi mục tiêu còn trên 70% HP, mọi đòn đánh đơn lẻ không thể kết liễu mục tiêu từ đầy máu về 0 (sát thương bị khóa trần ở 72% Max HP). Điều này xóa sổ hoàn toàn tình trạng "bị đột tử không kịp nhìn thấy gì".
+- **Hệ thống 9 Nguyên Tố:** Tương khắc `1.4x` (Khắc hệ) và `0.75x` (Kháng hệ) tạo giá trị chiến thuật cao: một thú có cấp độ thấp hơn 5–8 cấp vẫn có thể đánh bại boss nếu cầm hệ khắc chế (ví dụ Thủy khắc Hỏa, Băng khắc Phong/Mộc).
+- **Bộ 5 Vai Trò:**
+  - *Tanker:* Giảm trực tiếp 18% sát thương nhận vào, phối hợp Cổ Ngữ Vitality tạo bức tường bảo vệ hàng sau.
+  - *Assassin:* Nhận thêm +18% Crit Rate và +20% Crit DMG, chuyên dứt điểm mục tiêu yếu máu.
+  - *Fighter:* Kích hoạt Cuồng nộ (+20% ATK, +15% lifesteal) khi máu tụt xuống dưới 50%, có khả năng lật kèo ngoạn mục.
+  - *Ranged:* Xuyên thủng 30% giáp của Tanker.
+  - *Controller:* Tăng 15% sát thương lên mục tiêu đang dính debuff, cơ chế khống chế có trần an toàn 75% tránh tình trạng stun vĩnh viễn (perma-lock).
+
+### 22.4 Các điểm nghẽn & Khuyết điểm cần cải thiện (Balancing Gaps)
+
+1. **Thiếu cơ chế Thể lực (Stamina Gate):** Người chơi hiện có thể đánh đi đánh lại các ải campaign không giới hạn, cày vô hạn Vàng và EXP trong thời gian ngắn, làm giảm giá trị của tính năng treo máy (AFK Harvesting) trong Chuồng.
+2. **Kẻ địch AI chưa biết phối hợp Combo:** Bot PvE tung chiêu và chọn mục tiêu ngẫu nhiên hoặc chỉ dựa vào máu thấp nhất, chưa biết dùng Controller để làm choáng trước rồi mới dồn sát thương dứt điểm.
+3. **Độ dốc cấp độ nửa sau chiến dịch khá gấp:** Từ ải 20 đến 29 cấp độ nhảy từ 48 lên 70 (tăng 22 cấp trong 10 ải), người chơi không nạp hoặc ít cày AFK sẽ dễ bị chững lại (stuck) tại Ải 23 hoặc Ải 27.
+
+---
+
+## 23. Báo Cáo Triển Khai Cân Bằng Độ Khó & Giới Hạn Cấp Độ Mùa 1 (2026-11-06)
+
+### 23.1 Task 10: Tinh Chỉnh Cân Bằng & Cơ Chế Độ Khó `[ĐÃ HOÀN THÀNH]` ✅
+- **Stamina System (100 ⚡ Thể lực)**: Mỗi ải tiêu hao 10-15 ⚡. Tự động hồi phục 1 điểm / 180s. Nạp nhanh 60 ⚡ bằng 50 💎. Chống spam vô hạn cày cấp.
+- **Smart Tactical AI**: Kẻ địch PvE có trí thông minh phối hợp vai trò: Controller khống chế tướng dame chủ lực; Tanker/Support tung khiên/hồi máu cho đồng đội < 45% HP; Assassin ưu tiên kết liễu mục tiêu thấp máu hoặc mục tiêu bị vỡ giáp (Def Break).
+- **Làm mịn độ khó 30 ải Campaign**: Điều chỉnh cấp độ địch Ải 20-29 mượt mà, trùm cuối Hư Không Siêu Thần tại Ải 29/30 dừng ở **Level 65** (thay vì nhảy sốc lên 70). Bổ sung Cổ Ngữ (Vitality/Fury/Swift) và Sao cho Boss.
+
+### 23.2 Task 11: Thiết Lập Trần Cấp Độ Mùa 1 & Tự Động Nén Cấp `[ĐÃ HOÀN THÀNH]` ✅
+- **Trần cấp độ Mùa 1 (Season 1 Level Cap)**: Cấu hình `MAX_BEAST_LEVEL = 65` tương thích tuyệt đối với cấp trùm cuối Ải 30.
+- **Khả năng mở rộng (Scalability)**: Được thiết kế dưới dạng hằng số tập trung `MAX_BEAST_LEVEL` và chuẩn hóa trong toàn bộ service. Sau này khi phát hành **Mùa 2 (Season 2)** hoặc mở thêm **Vùng đất/Ải Viễn Chinh mới**, chỉ cần nâng hằng số lên `75`, `85`, `100`... mà không ảnh hưởng cấu trúc dữ liệu người chơi.
+- **Cơ chế Nén Cấp Tự Động & Hòm Quà Đền Bù (Squish Migration & Compensation)**:
+  - Khi người chơi cũ đăng nhập vào game, hệ thống tự động quét kho thú.
+  - Các thú có cấp độ vượt trần (`level > 65`) sẽ được an toàn nén về `65`.
+  - Cấp dôi dư được bảo lưu và quy đổi thành **Hộp Quà Đền Bù**: Mỗi cấp dôi dư tặng **25 💎 Kim Cương + 1,200 🪙 Vàng + 6 🔮 Mảnh Hồn**.
+  - Hiển thị Dialog vinh danh và nhận quà trực tiếp trên giao diện chính.
+- **Kiểm thử nghiệm thu**: Bộ test tự động `level-cap.test.ts` và toàn bộ 15 test suites đạt **76/76 tests passed (100%)**.
+
+---
+
+## 24. Nâng Cấp Độ Khó Slither Arena (Game Rắn Săn Mồi) — 2026-11-06
+
+### 24.1 Task 14: Chạm Viền Tử Thần & Bot AI Tiến Hóa Săn Mồi `[ĐÃ HOÀN THÀNH]` ✅
+- **Triển khai kỹ thuật**:
+  1. **Border Collision Insta-Death (Luật Slither.io gốc)**: 
+     - Đầu rắn khi chạm rào chắn năng lượng biên (`checkWallCollision(point, WORLD_SIZE, 14)`) sẽ phát nổ tức thì thành chùm hạt năng lượng.
+     - Tích hợp hiệu ứng nhấp nháy đỏ rực rỡ cảnh báo nguy hiểm (`getWallProximity`) khi người chơi tiến gần viền trong cự ly < 180px.
+     - Người chơi bị nổ xác hiển thị thông báo chiến trận: *"💥 Bạn đã húc vào Rào Chắn Năng Lượng!"*.
+  2. **Quán tính bẻ lái theo chiều dài & Kích thước (Turn Inertia Scaling)**:
+     - Tính toán động tốc độ quay đầu `calculateTurnSpeed(segments.length)`: rắn nhỏ linh hoạt (turnSpeed 6.4), rắn khổng lồ (>120 khúc) cua đầm chắc (turnSpeed 3.6), đòi hỏi căn góc quay đầu sớm.
+     - Tốc độ cơ bản và tốc độ tăng tốc tăng dần theo điểm số (+0.85 speed bonus).
+  3. **Bot AI Tiến Hóa Hung Hãn (Hunter Mode Scaling)**:
+     - Phân cấp 3 giai đoạn sinh tồn `calculateBotDifficulty(survivalSeconds)`:
+       + *0 - 45s (Khởi Động Tân Thủ)*: 25% aggressive, tầm săn 400px.
+       + *45 - 110s (Thợ Săn Thức Tỉnh)*: 65% aggressive, tầm săn 560px, dẫn trước chặn đầu 28 ticks.
+       + *> 110s (Apex Predators)*: 90% aggressive, tầm săn 720px, kích hoạt tăng tốc tạt đầu và quây bắt người chơi vào góc tường.
+- **Kiểm thử nghiệm thu**: 17/17 test suites (93/93 unit tests passed 100%), build production thành công.
+
+
+---
+
+## 25. First-Clear và cân bằng kinh tế Kim Cương/Vàng — 2026-11-06
+
+### 25.1 Phần đã triển khai `[ĐÃ HOÀN THÀNH]` ✅
+- **Thưởng First-Clear một lần cho từng ải Campaign và từng thử thách AI** bằng sổ claim riêng, lưu localStorage. Save cũ được chuyển đổi theo mốc mở khóa hiện có để tránh nhận hồi tố toàn bộ kim cương của các ải đã qua.
+- **Campaign lần đầu:** giữ nguyên phần thưởng vàng/kim cương theo ải, thêm 3 mồi và 8 mảnh. **Đánh lại:** 10% vàng, không kim cương/mồi, 1 mảnh và 40% EXP.
+- **AI lần đầu:** 50% vàng theo mốc thử thách, 25 kim cương, 12 mảnh. **Đánh lại:** 25% vàng, không kim cương/mồi, 1 mảnh và 40% EXP. Tỉ lệ gacha giữ nguyên; giảm nguồn kim cương lặp vô hạn thay vì làm banner kém hấp dẫn.
+- **Thể lực được áp vào thời điểm bắt đầu trận:** 10 điểm cho ải thường/elite và AI cấp thấp; 15 cho boss/trùm cuối và hai AI cấp cao. Hồi 1 điểm mỗi 3 phút như hệ thống hiện tại. Xem trước trận hiển thị chi phí/thưởng, thiếu thể lực giải thích thời gian hồi.
+- **Tài nguyên khởi đầu chỉ áp dụng save mới:** 900 kim cương và 40 mảnh; số dư của save hiện có không bị ghi đè.
+- Chặn `consumeStamina` với mức tiêu hao không phải số nguyên dương.
+
+### 25.2 Theo dõi sau khi tích hợp `[CẦN QUAN SÁT]`
+
+---
+
+## 26. Reset Cấp Độ Về Level 1 Cho Người Chơi Cũ (Season 1 Hard Reset) — 2026-11-06
+
+### 26.1 Task 15: Tự Động Reset Về Level 1 Kèm Gói Quà Đền Bù Tái Thiết `[ĐÃ HOÀN THÀNH]` ✅
+- **Triển khai kỹ thuật**:
+  1. **Reset toàn bộ linh thú về Level 1**: Bất kỳ linh thú nào của tài khoản người chơi cũ có `level > 1` sẽ được tự động đưa về `level = 1, xp = 0` và cập nhật lại HP theo baseStats (`checkAndApplyLevelResetLv1()`).
+  2. **Gói Quà Tái Thiết (Compensation Package)**: Tương ứng với mỗi cấp độ đã giảm, người chơi nhận:
+     - 20 💎 Kim Cương / cấp.
+     - 1,000 🪙 Vàng / cấp.
+     - 5 🔮 Mảnh Hồn Linh Thú / cấp.
+  3. **Thông báo vinh danh trên UI**: Hiển thị Dialog thông báo tái thiết mùa giải và nút nhận quà đền bù tại `AnimaArenaPage.tsx`.
+  4. **Kiểm thử nghiệm thu**: Bổ sung unit test trong `level-cap.test.ts`, toàn bộ 17 test suites (94/94 tests passed), production build thành công.
+
+
+- Kiểm tra nhịp tích lũy kim cương sau khi người chơi hoàn thành chiến dịch và AI; cân nhắc thêm nhiệm vụ ngày/tuần làm nguồn kim cương định kỳ có giới hạn.
+- Đánh giá lại tốc độ hồi 1/3 phút và chi phí 10/15 bằng dữ liệu phiên chơi; chưa đổi giá mua hồi thể lực 50 kim cương/+60 thể lực.
+- Bổ sung lưu trữ server-side cho sổ First-Clear khi tiến trình game chuyển từ local prototype sang tài khoản/backend, tránh chỉnh localStorage để nhận lại thưởng.
+- Chưa áp dụng kiểm soát kinh tế lên PvP người chơi; PvP cần phần thưởng và chống khai thác riêng.

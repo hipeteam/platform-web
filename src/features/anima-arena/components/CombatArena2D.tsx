@@ -11,11 +11,11 @@ import {
   VolumeUp as SoundOnIcon,
   VolumeOff as SoundMuteIcon,
   Timer as TimerIcon,
-  FlashOn as CritIcon,
 } from '@mui/icons-material';
 import type { Creature, PetSkill, ElementType } from '../types';
 import { CreatureBattleSprite } from './CreatureBattleSprite';
 import { combatAudio } from '../services/combatAudio';
+import { GROUND_DIFF_URL } from '../services/groundAssets';
 
 export interface CombatArena2DProps {
   playerPet: Creature;
@@ -207,7 +207,9 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           position: 'relative',
           height: { xs: 340, sm: 380, md: 420 },
           width: '100%',
-          background: 'linear-gradient(180deg, #091224 0%, #0d1e3a 50%, #152238 100%)',
+          backgroundImage: `linear-gradient(180deg, rgba(186, 214, 168, 0.28) 0%, rgba(120, 150, 96, 0.18) 100%), url(${GROUND_DIFF_URL.moss})`,
+          backgroundSize: 'cover, 320px 320px',
+          backgroundPosition: 'center, center 70%',
           overflow: 'hidden',
         }}
       >
@@ -216,11 +218,9 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           sx={{
             position: 'absolute',
             inset: 0,
-            backgroundImage: `radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.15) 0%, transparent 60%),
-                              radial-gradient(circle at 80% 20%, rgba(239, 68, 68, 0.1) 0%, transparent 50%),
-                              linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                              linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px)`,
-            backgroundSize: '100% 100%, 100% 100%, 40px 40px, 40px 40px',
+            backgroundImage: `radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.12) 0%, transparent 60%),
+                              radial-gradient(circle at 80% 20%, rgba(239, 68, 68, 0.08) 0%, transparent 50%)`,
+            backgroundSize: '100% 100%, 100% 100%',
             opacity: 0.8,
           }}
         />
@@ -285,7 +285,7 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
 
         {/* Audio Mute & Arena Controls Overlay */}
         <Box sx={{ position: 'absolute', top: 14, right: 14, zIndex: 12 }}>
-          <Tooltip title={isMuted ? 'Bật âm thanh chiến đấu' : 'Tắt âm thanh chiến đấu'}>
+          <Tooltip title={isMuted ? 'Bật tiếng' : 'Tắt tiếng'}>
             <IconButton
               size="small"
               onClick={toggleMute}
@@ -321,7 +321,7 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           }}
         >
           <Typography variant="caption" sx={{ fontWeight: 900, color: '#38bdf8', letterSpacing: '0.05em' }}>
-            ⚔️ HIỆP {currentTurn}
+            Hiệp {currentTurn}
           </Typography>
           <Box sx={{ width: 1, height: 12, bgcolor: 'rgba(255,255,255,0.2)' }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4 }}>
@@ -481,20 +481,20 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           borderTop: '1px solid rgba(255, 255, 255, 0.1)',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-          <Typography variant="caption" sx={{ fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {isActionSubmitted
-              ? '⏳ ĐÃ CHỌN CHIÊU THỨC! ĐANG ĐỢI ĐỐI THỦ RA ĐÒN...'
-              : 'CHỌN CHIÊU THỨC CHIẾN ĐẤU (CLICK ĐỂ TUNG CHIÊU & KÍCH HOẠT ANIMATION):'}
-          </Typography>
-        </Box>
+        {isActionSubmitted && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 0.8 }}>
+            <Typography variant="caption" sx={{ fontWeight: 800, color: '#38bdf8' }}>
+              Chờ đối thủ…
+            </Typography>
+          </Box>
+        )}
 
-        {/* 3 Action Skill Buttons */}
         <Box
           sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-            gap: 1.5,
+            display: 'flex',
+            justifyContent: 'center',
+            gap: 0.7,
+            flexWrap: 'wrap',
           }}
         >
           {playerPet.skills.map((skill, idx) => {
@@ -506,50 +506,30 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
                 disabled={isActionSubmitted}
                 onClick={() => handleCastSkill(skill)}
                 sx={{
-                  py: 1.4,
-                  px: 2,
-                  borderRadius: '14px',
+                  minWidth: 88,
+                  maxWidth: 110,
+                  minHeight: 36,
+                  py: 0.4,
+                  px: 1,
+                  borderRadius: 1.5,
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
                   textTransform: 'none',
                   background: isUlti
                     ? 'linear-gradient(135deg, #7c3aed 0%, #d946ef 100%)'
                     : idx === 0
                     ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
                     : 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
-                  boxShadow: isUlti
-                    ? '0 4px 18px rgba(168, 85, 247, 0.4)'
-                    : '0 4px 14px rgba(0, 0, 0, 0.3)',
                   border: isUlti ? '1px solid #d946ef' : '1px solid rgba(255, 255, 255, 0.15)',
-                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  '&:hover': {
-                    transform: 'translateY(-2px) scale(1.02)',
-                    boxShadow: '0 6px 22px rgba(56, 189, 248, 0.4)',
-                  },
                 }}
               >
-                <Box sx={{ textAlign: 'left' }}>
-                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.9rem' }}>
-                    {skill.name}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.72rem' }}>
-                    {isUlti ? 'Tuyệt kỹ Tối thượng' : skill.type === 'skill' ? 'Kỹ năng đặc biệt' : 'Đòn đánh cơ bản'}
-                  </Typography>
-                </Box>
-
-                <Chip
-                  icon={<CritIcon sx={{ fontSize: '0.75rem !important', color: '#ffffff !important' }} />}
-                  label={`${skill.power || 50} PWR`}
-                  size="small"
-                  sx={{
-                    fontWeight: 900,
-                    fontSize: '0.7rem',
-                    bgcolor: 'rgba(0, 0, 0, 0.3)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                  }}
-                />
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.68rem', lineHeight: 1.2 }} noWrap>
+                  {skill.name}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.58rem' }}>
+                  {skill.power || 50}
+                </Typography>
               </Button>
             );
           })}

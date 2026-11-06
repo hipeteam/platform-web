@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import {
   Box,
   Card,
@@ -35,6 +35,8 @@ interface PvpDuelArenaProps {
   onLeaveQueue: () => void;
   onSubmitAction: (skillId: string, targetId: string) => void;
   onResetMatch: () => void;
+  onOpenAiChallenges?: () => void;
+  inviteSlot?: ReactNode;
 }
 
 export function PvpDuelArena({
@@ -47,6 +49,8 @@ export function PvpDuelArena({
   onLeaveQueue,
   onSubmitAction,
   onResetMatch,
+  onOpenAiChallenges,
+  inviteSlot,
 }: PvpDuelArenaProps) {
   const logContainerRef = useRef<HTMLDivElement>(null);
 
@@ -110,7 +114,7 @@ export function PvpDuelArena({
       setTimeout(() => {
         setPracticeFinished("WIN");
         combatAudio.playVictory();
-        setPracticeLogs((prev) => [...prev, "🏆 Moss Golem đã gục ngã! Bạn giành chiến thắng vang dội!"]);
+        setPracticeLogs((prev) => [...prev, "Thắng."]);
       }, 700);
       return;
     }
@@ -128,7 +132,7 @@ export function PvpDuelArena({
 
       if (nextPlayerHp <= 0) {
         setPracticeFinished("LOSE");
-        setPracticeLogs((prev) => [...prev, "💀 Bạn đã cạn kiệt HP trong trận đấu tập!"]);
+        setPracticeLogs((prev) => [...prev, "Thua."]);
       } else {
         setPracticeTurn((prev) => prev + 1);
         setPracticeTimeLeft(15);
@@ -147,7 +151,7 @@ export function PvpDuelArena({
   if (!myPet) {
     return (
       <Alert severity="info" sx={{ mt: 2 }}>
-        Vui lòng chọn hoặc nhận một Linh thú để tham gia đấu trường PvP 1v1!
+        Chọn thú trước.
       </Alert>
     );
   }
@@ -175,10 +179,7 @@ export function PvpDuelArena({
         {/* Practice Banner Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Chip label="Chế Độ Tập Luyện 2D Combat" color="warning" sx={{ fontWeight: 800 }} />
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Trải nghiệm đồ họa chuyển động, hiệu ứng phép thuật & va chạm nảy số!
-            </Typography>
+            <Chip label="Tập" color="warning" sx={{ fontWeight: 800 }} />
           </Box>
           <Button
             size="small"
@@ -187,7 +188,7 @@ export function PvpDuelArena({
             onClick={() => setIsPracticeMode(false)}
             sx={{ textTransform: "none", fontWeight: 700 }}
           >
-            Trở Về Sảnh Chờ
+            Sảnh
           </Button>
         </Box>
 
@@ -205,9 +206,6 @@ export function PvpDuelArena({
         {/* Combat Log Terminal */}
         <Card variant="outlined" sx={{ borderRadius: 2 }}>
           <CardContent sx={{ p: 2 }}>
-            <Typography variant="caption" fontWeight="bold" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-              NHẬT KÝ CHIẾN ĐẤU THỜI GIAN THỰC (LIVE COMBAT LOG):
-            </Typography>
             <Box
               ref={logContainerRef}
               sx={{
@@ -246,22 +244,15 @@ export function PvpDuelArena({
           <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
             <TrophyIcon color={practiceFinished === "WIN" ? "warning" : "error"} sx={{ fontSize: 52, mb: 1 }} />
             <Typography variant="h5" fontWeight="bold">
-              {practiceFinished === "WIN" ? "🏆 CHIẾN THẮNG THUYẾT PHỤC!" : "💀 KẾT THÚC LUYỆN TẬP"}
+              {practiceFinished === "WIN" ? "Thắng" : "Thua"}
             </Typography>
           </DialogTitle>
-          <DialogContent sx={{ textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
-              {practiceFinished === "WIN"
-                ? "Bạn đã hạ gục Moss Golem bằng chuỗi chiêu thức phối hợp hoàn hảo!"
-                : "Linh thú cần rèn luyện thêm chỉ số để vượt qua các đối thủ giáp dày!"}
-            </Typography>
-          </DialogContent>
           <DialogActions sx={{ justifyContent: "center", pb: 3 }}>
             <Button variant="contained" onClick={startPractice} sx={{ px: 3, mr: 1 }}>
-              Đấu Lại Trận Mới
+              Đấu lại
             </Button>
             <Button variant="outlined" onClick={() => setIsPracticeMode(false)}>
-              Về Sảnh 1v1
+              Sảnh
             </Button>
           </DialogActions>
         </Dialog>
@@ -274,88 +265,67 @@ export function PvpDuelArena({
   // --------------------------------------------------------------------------
   if (!pvpState) {
     return (
-      <Card variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-        <Typography variant="h5" fontWeight="bold" gutterBottom>
-          ⚔️ Đấu Trường Xếp Hạng 1v1 (Realtime Elo)
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640, mx: "auto", mb: 3 }}>
-          Thách đấu với các Tamer khác trong các trận đấu theo lượt tốc độ cao có hoạt ảnh 2D Combat sống động.
-          Mỗi lượt có <b>15 giây</b> suy nghĩ, sát thương chuẩn xác và nảy số chân thực!
-        </Typography>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: inviteSlot ? "minmax(260px, 340px) 1fr" : "1fr" },
+          gap: 1.5,
+          alignItems: "stretch",
+        }}
+      >
+        <Card
+          variant="outlined"
+          sx={{
+            p: 2,
+            borderRadius: 2.5,
+            textAlign: "left",
+            background: "linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(8,12,24,0.96) 100%)",
+            borderColor: "rgba(56,189,248,0.28)",
+          }}
+        >
+          <Typography variant="subtitle1" fontWeight={900} sx={{ mb: 1.2 }}>
+            Ghép trận
+          </Typography>
 
-        {isQueueing ? (
-          <Box sx={{ py: 3 }}>
-            <CircularProgress size={48} sx={{ mb: 2 }} />
-            <Typography variant="h6" fontWeight="bold">
-              Đang tìm đối thủ tương đương Elo...
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 3 }}>
-              Cửa sổ tìm trận sẽ tự động mở rộng theo thời gian chờ.
-            </Typography>
-            <Button variant="outlined" color="error" onClick={onLeaveQueue}>
-              Hủy tìm trận
-            </Button>
-          </Box>
-        ) : (
-          <Box>
-            <Box
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 1.5,
-                p: 2,
-                borderRadius: 2,
-                bgcolor: "action.hover",
-                mb: 3,
-              }}
-            >
-              <Typography variant="body2">Linh thú xuất trận:</Typography>
-              <Chip label={myPet.nickname || myPet.name} color="primary" sx={{ fontWeight: 800 }} />
-              <Typography variant="caption" color="text.secondary">
-                (ATK: {myPet.attack} • DEF: {myPet.defense} • SPD: {myPet.speed})
+          {isQueueing ? (
+            <Box sx={{ py: 2, textAlign: "center" }}>
+              <CircularProgress size={36} sx={{ mb: 1.2 }} />
+              <Typography variant="body2" fontWeight={800}>
+                Đang tìm đối thủ…
               </Typography>
+              <Button variant="outlined" color="error" size="small" onClick={onLeaveQueue} sx={{ mt: 1.5, textTransform: "none" }}>
+                Hủy tìm trận
+              </Button>
             </Box>
-
-            <Box sx={{ display: "flex", justifyContent: "center", gap: 2, flexWrap: "wrap" }}>
+          ) : (
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+                <Chip size="small" label={myPet.nickname || myPet.name} color="primary" sx={{ fontWeight: 800 }} />
+              </Box>
               <Button
+                fullWidth
                 variant="contained"
-                size="large"
                 startIcon={<FightIcon />}
                 onClick={() => onJoinQueue(myPet)}
-                sx={{
-                  px: 4,
-                  py: 1.4,
-                  fontSize: "1rem",
-                  fontWeight: 800,
-                  borderRadius: 2,
-                  boxShadow: "0 4px 15px rgba(2, 132, 199, 0.35)",
-                }}
+                sx={{ fontWeight: 800, textTransform: "none", py: 1, mb: 1 }}
               >
-                Tìm Trận Đấu 1v1 (Xếp Hạng)
+                Tìm trận
               </Button>
-
               <Button
+                fullWidth
                 variant="outlined"
                 color="warning"
-                size="large"
                 startIcon={<PracticeIcon />}
-                onClick={startPractice}
-                sx={{
-                  px: 4,
-                  py: 1.4,
-                  fontSize: "1rem",
-                  fontWeight: 800,
-                  borderRadius: 2,
-                  borderWidth: 2,
-                  "&:hover": { borderWidth: 2 },
-                }}
+                onClick={onOpenAiChallenges || startPractice}
+                sx={{ fontWeight: 800, textTransform: "none" }}
               >
-                🎮 Thử Chiêu 2D Ngay (Đấu với AI)
+                Thử thách AI
               </Button>
             </Box>
-          </Box>
-        )}
-      </Card>
+          )}
+        </Card>
+        {inviteSlot}
+      </Box>
     );
   }
 
@@ -370,7 +340,7 @@ export function PvpDuelArena({
       {/* Disconnect Alert Banner */}
       {pvpState.opponentDisconnected && !pvpState.isFinished && (
         <Alert severity="warning" icon={<WarningIcon />}>
-          <b>Đối thủ mất kết nối!</b> Thời gian chờ kết nối lại: <b>{reconnectCountdown} giây</b>. Nếu đối thủ không quay lại, trận đấu sẽ được hủy hòa (0 Elo).
+          Mất kết nối · {reconnectCountdown}s · hòa nếu không về.
         </Alert>
       )}
 
@@ -394,9 +364,6 @@ export function PvpDuelArena({
       {/* Live Combat Log Terminal */}
       <Card variant="outlined" sx={{ borderRadius: 2 }}>
         <CardContent sx={{ p: 2 }}>
-          <Typography variant="caption" fontWeight="bold" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-            NHẬT KÝ TRẬN ĐẤU THỜI GIAN THỰC (COMBAT LOG):
-          </Typography>
           <Box
             ref={logContainerRef}
             sx={{
@@ -425,10 +392,10 @@ export function PvpDuelArena({
           <TrophyIcon color="warning" sx={{ fontSize: 48, mb: 1 }} />
           <Typography variant="h5" fontWeight="bold">
             {pvpState.result?.winnerId === pvpState.myPlayerId
-              ? "🏆 CHIẾN THẮNG!"
+              ? "Thắng"
               : pvpState.result?.status === "ANNULLED"
-              ? "⚠️ TRẬN ĐẤU BỊ HỦY"
-              : "💀 THẤT BẠI"}
+              ? "Hủy"
+              : "Thua"}
           </Typography>
         </DialogTitle>
         <DialogContent sx={{ textAlign: "center" }}>
@@ -438,7 +405,7 @@ export function PvpDuelArena({
               return (
                 <Box key={change.playerId} sx={{ py: 2 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Điểm Elo mới:
+                    Elo
                   </Typography>
                   <Typography variant="h4" fontWeight="bold" color="primary.main">
                     {change.newRating}
@@ -470,7 +437,7 @@ export function PvpDuelArena({
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", pb: 3 }}>
           <Button variant="contained" startIcon={<RefreshIcon />} onClick={onResetMatch} sx={{ px: 4 }}>
-            Tiếp Tục / Trở Về Sảnh
+            Sảnh
           </Button>
         </DialogActions>
       </Dialog>

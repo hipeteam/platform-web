@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import type { BeastElement } from '../types/beast.types';
 import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl, getBeastArtworkUrl } from '../services/beastCatalog';
+import { GROUND_DIFF_URL, type GroundKind } from '../services/groundAssets';
 
 export interface BeastCombatStageProps {
   playerSpeciesId: number;
@@ -58,15 +59,27 @@ const ELEMENT_COLOR_MAP: Record<BeastElement, string> = {
 
 // Background Environment Gradients based on Opponent Element
 const ARENA_ENV_BACKGROUNDS: Record<BeastElement, string> = {
-  fire: 'radial-gradient(circle at 75% 25%, rgba(239, 68, 68, 0.35) 0%, #090e17 65%)',
-  water: 'radial-gradient(circle at 75% 25%, rgba(56, 189, 248, 0.35) 0%, #090e17 65%)',
-  nature: 'radial-gradient(circle at 75% 25%, rgba(34, 197, 94, 0.30) 0%, #090e17 65%)',
-  wind: 'radial-gradient(circle at 75% 25%, rgba(20, 184, 166, 0.35) 0%, #090e17 65%)',
-  earth: 'radial-gradient(circle at 75% 25%, rgba(217, 119, 6, 0.35) 0%, #090e17 65%)',
-  ice: 'radial-gradient(circle at 75% 25%, rgba(6, 182, 212, 0.35) 0%, #090e17 65%)',
-  lightning: 'radial-gradient(circle at 75% 25%, rgba(234, 179, 8, 0.35) 0%, #090e17 65%)',
-  dark: 'radial-gradient(circle at 75% 25%, rgba(168, 85, 247, 0.40) 0%, #090e17 65%)',
-  light: 'radial-gradient(circle at 75% 25%, rgba(253, 224, 71, 0.35) 0%, #090e17 65%)',
+  fire: 'radial-gradient(circle at 75% 25%, rgba(239, 68, 68, 0.22) 0%, rgba(196, 120, 72, 0.18) 65%)',
+  water: 'radial-gradient(circle at 75% 25%, rgba(56, 189, 248, 0.22) 0%, rgba(176, 196, 168, 0.16) 65%)',
+  nature: 'radial-gradient(circle at 75% 25%, rgba(34, 197, 94, 0.2) 0%, rgba(168, 196, 140, 0.14) 65%)',
+  wind: 'radial-gradient(circle at 75% 25%, rgba(20, 184, 166, 0.2) 0%, rgba(176, 210, 168, 0.14) 65%)',
+  earth: 'radial-gradient(circle at 75% 25%, rgba(217, 119, 6, 0.22) 0%, rgba(180, 150, 96, 0.16) 65%)',
+  ice: 'radial-gradient(circle at 75% 25%, rgba(6, 182, 212, 0.2) 0%, rgba(186, 214, 220, 0.16) 65%)',
+  lightning: 'radial-gradient(circle at 75% 25%, rgba(234, 179, 8, 0.2) 0%, rgba(196, 186, 150, 0.16) 65%)',
+  dark: 'radial-gradient(circle at 75% 25%, rgba(168, 85, 247, 0.2) 0%, rgba(140, 130, 150, 0.16) 65%)',
+  light: 'radial-gradient(circle at 75% 25%, rgba(253, 224, 71, 0.22) 0%, rgba(220, 210, 170, 0.16) 65%)',
+};
+
+const ELEMENT_GROUND: Record<BeastElement, GroundKind> = {
+  fire: 'lava',
+  water: 'sand',
+  nature: 'moss',
+  wind: 'path',
+  earth: 'pebble',
+  ice: 'water',
+  lightning: 'pebble',
+  dark: 'pebble',
+  light: 'path',
 };
 
 export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
@@ -226,9 +239,11 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         height: { xs: 350, md: 440 },
         borderRadius: 3,
         overflow: 'hidden',
-        background: `${ARENA_ENV_BACKGROUNDS[oppElement]}, #090e17`,
+        backgroundImage: `${ARENA_ENV_BACKGROUNDS[oppElement]}, url(${GROUND_DIFF_URL[ELEMENT_GROUND[oppElement]]})`,
+        backgroundSize: 'cover, 280px 280px',
+        backgroundColor: '#090e17',
         border: `1px solid ${ELEMENT_COLOR_MAP[oppElement]}44`,
-        boxShadow: '0 12px 40px rgba(0, 0, 0, 0.7), inset 0 0 50px rgba(0, 0, 0, 0.8)',
+        boxShadow: '0 12px 40px rgba(0, 0, 0, 0.35), inset 0 0 28px rgba(40, 28, 12, 0.18)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -240,13 +255,12 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         sx={{
           position: 'absolute',
           inset: 0,
-          opacity: 0.22,
+          opacity: 0.55,
           backgroundImage: `
-            radial-gradient(circle at 50% 50%, ${ELEMENT_COLOR_MAP[oppElement]}55 0%, transparent 65%),
-            linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px)
+            radial-gradient(circle at 50% 50%, ${ELEMENT_COLOR_MAP[oppElement]}40 0%, transparent 65%),
+            url(${GROUND_DIFF_URL[ELEMENT_GROUND[oppElement]]})
           `,
-          backgroundSize: '100% 100%, 40px 40px, 40px 40px',
+          backgroundSize: '100% 100%, 220px 220px',
           perspective: 600,
           transform: 'rotateX(42deg) translateY(45px)',
           pointerEvents: 'none',

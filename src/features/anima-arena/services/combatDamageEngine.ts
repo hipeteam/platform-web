@@ -5,7 +5,7 @@ import { BEAST_CATALOG } from './beastCatalog';
 export const ELEMENT_CHART: Record<BeastElement, { strongAgainst: BeastElement[]; weakAgainst: BeastElement[] }> = {
   fire: { strongAgainst: ['nature', 'ice'], weakAgainst: ['water', 'earth'] },
   water: { strongAgainst: ['fire', 'earth'], weakAgainst: ['lightning', 'nature'] },
-  nature: { strongAgainst: ['water', 'earth'], weakAgainst: ['fire', 'ice'] },
+  nature: { strongAgainst: ['water', 'earth'], weakAgainst: ['fire', 'ice', 'wind', 'lightning'] },
   wind: { strongAgainst: ['earth', 'nature'], weakAgainst: ['ice', 'lightning'] },
   earth: { strongAgainst: ['fire', 'lightning'], weakAgainst: ['nature', 'water', 'wind'] },
   ice: { strongAgainst: ['nature', 'wind'], weakAgainst: ['fire', 'earth'] },
@@ -119,34 +119,50 @@ export function calculateDamage(
       : attacker.beast.equippedRune === 'vampire'
       ? 1.10
       : 1.0;
+  // Fighter Role Passive: +20% ATK Berserk surge when below 50% HP
   const fighterBerserkMult =
-    attacker.species.role === 'fighter' && attacker.currentHp < attacker.maxHp * 0.5 ? 1.15 : 1.0;
+    attacker.species.role === 'fighter' && attacker.currentHp < attacker.maxHp * 0.5 ? 1.20 : 1.0;
+
+  // Controller Role Passive: Opportunist (+15% damage against debuffed targets)
+  const isTargetDebuffed =
+    defender.burnTurnsLeft > 0 ||
+    defender.freezeTurnsLeft > 0 ||
+    defender.defBreakTurnsLeft > 0 ||
+    defender.isStunned;
+  const controllerBonusMult =
+    attacker.species.role === 'controller' && isTargetDebuffed ? 1.15 : 1.0;
 
   const effectiveAtk =
-    attacker.species.baseStats.atk * totalMult * attacker.atkMultiplier * runeAtkMult * fighterBerserkMult;
+    attacker.species.baseStats.atk *
+    totalMult *
+    attacker.atkMultiplier *
+    runeAtkMult *
+    fighterBerserkMult *
+    controllerBonusMult;
 
   const defMult =
     (1 + (defender.beast.level - 1) * 0.04) *
     (1 + (defender.beast.stars - 1) * 0.15) *
     (defender.beast.equippedRune === 'vitality' ? 1.15 : 1.0);
 
-  // Ranged Role Passive: Armor Penetration (ignores 25% of target DEF)
-  const armorPenMult = attacker.species.role === 'ranged' ? 0.75 : 1.0;
+  // Ranged Role Passive: Heavy Armor Penetration (ignores 30% of target DEF)
+  const armorPenMult = attacker.species.role === 'ranged' ? 0.70 : 1.0;
   const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier * armorPenMult;
 
   // Elemental Advantage Check
   const { multiplier: elemMult, rating: elemRating } = getElementMultiplier(skill.element, defender.species.element);
 
-  // Critical Hit Calculation (+15% for Assassin Role, +10% for Fury Rune)
+  // Critical Hit Calculation (+18% Crit Rate & +20% Crit DMG for Assassin Role, +10% for Fury Rune)
   const bonusCritRate =
-    (attacker.species.role === 'assassin' ? 0.15 : 0) +
+    (attacker.species.role === 'assassin' ? 0.18 : 0) +
     (attacker.beast.equippedRune === 'fury' ? 0.10 : 0);
   const isCrit = Math.random() < Math.min(0.85, attacker.species.baseStats.critRate + bonusCritRate);
-  const critMult = isCrit ? attacker.species.baseStats.critDmg : 1.0;
+  const assassinCritDmgBonus = attacker.species.role === 'assassin' ? 1.20 : 1.0;
+  const critMult = isCrit ? attacker.species.baseStats.critDmg * assassinCritDmgBonus : 1.0;
 
-  // Defense Mitigation: 100 / (100 + Def) + Tank Role Passive (-12% incoming damage)
-  const tankReduction = defender.species.role === 'tank' ? 0.88 : 1.0;
-  const defMitigation = (100 / (100 + Math.max(0, effectiveDef))) * tankReduction;
+  // Defense Mitigation: 110 / (110 + Def) + Tank Role Passive (-18% incoming damage)
+  const tankReduction = defender.species.role === 'tank' ? 0.82 : 1.0;
+  const defMitigation = (110 / (110 + Math.max(0, effectiveDef))) * tankReduction;
   const defMitigationPercent = Math.round((1 - defMitigation) * 100);
 
   // Base Damage = ATK * (Power / 50)
@@ -154,12 +170,21 @@ export function calculateDamage(
   const variance = 0.95 + Math.random() * 0.10;
 
   const rawDmg = Math.round(baseDmg * elemMult * critMult);
-  const finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance));
+  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance));
 
-  // Determine status applied (+20% Effect Hit Rate for Controller Role)
+  // Anti-One-Shot Protection (Tenacity Guard):
+  // A healthy unit (HP >= 70%) cannot be completely deleted in 1 hit from full to 0.
+  // Damage is capped at 72% of maxHp to ensure tactical turn retaliation.
+  let oneShotSaved = false;
+  if (defender.currentHp >= defender.maxHp * 0.70 && finalDamage >= defender.currentHp) {
+    finalDamage = Math.max(15, Math.round(defender.maxHp * 0.72));
+    oneShotSaved = true;
+  }
+
+  // Determine status applied (Controller Role has +25% hit chance, smoothly capped at 75% max)
   let statusApplied: DamageCalculationResult['statusApplied'] | undefined = undefined;
-  const effectiveStatusChance =
-    (skill.effectChance || 0) + (attacker.species.role === 'controller' ? 0.20 : 0);
+  const controllerBonusChance = attacker.species.role === 'controller' ? 0.25 : 0;
+  const effectiveStatusChance = Math.min(0.75, (skill.effectChance || 0) + controllerBonusChance);
   if (skill.effectType && skill.effectChance && Math.random() < effectiveStatusChance) {
     statusApplied = {
       type: skill.effectType,
@@ -167,10 +192,10 @@ export function calculateDamage(
     };
   }
 
-  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+12%) + Vampire Rune (+15%)
+  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+15%) + Vampire Rune (+15%)
   const lifestealRatio =
     (skill.effectType === 'lifesteal' ? 0.40 : 0) +
-    (attacker.species.role === 'fighter' ? 0.12 : 0) +
+    (attacker.species.role === 'fighter' ? 0.15 : 0) +
     (attacker.beast.equippedRune === 'vampire' ? 0.15 : 0);
   const lifestealHealed = lifestealRatio > 0 ? Math.round(finalDamage * lifestealRatio) : 0;
 
@@ -183,6 +208,9 @@ export function calculateDamage(
   }
   if (isCrit) {
     log += ' 💥 BẠO KÍCH!';
+  }
+  if (oneShotSaved) {
+    log += ' 🛡️ [HỘ MỆNH] Chống 1-Shot sống sót!';
   }
   if (lifestealHealed > 0) {
     log += ` Hút ${lifestealHealed} HP sinh lực! 💚`;

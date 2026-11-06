@@ -56,14 +56,14 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
           <Box>
             <Typography variant="h5" fontWeight="bold">
-              🐉 Đại Boss Thế Giới: Cự Thạch Hộ Vệ (Gargoyle Titan)
+              Cự Thạch Hộ Vệ
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Sự kiện Raid nhiều người chơi • Hệ: Thổ (Earth) • Tự động thức tỉnh lúc 20:00 hàng ngày
+              Raid · Thổ · 20:00
             </Typography>
           </Box>
           <Chip
-            label={phase === "PHASE_1_ARMOR" ? "GIAI ĐOẠN 1: GIÁP HỘ THỂ" : phase}
+            label={phase === "PHASE_1_ARMOR" ? "Pha 1 · Giáp" : phase}
             color="warning"
           />
         </Box>
@@ -73,7 +73,7 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               <ShieldIcon fontSize="small" color="primary" />
-              <Typography variant="caption" fontWeight="bold">Lớp Giáp Hộ Thể (Armor)</Typography>
+              <Typography variant="caption" fontWeight="bold">Giáp</Typography>
             </Box>
             <Typography variant="caption" fontWeight="bold">{bossArmor} / {maxBossArmor}</Typography>
           </Box>
@@ -83,7 +83,7 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
         {/* Boss HP Bar */}
         <Box sx={{ mb: 3 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-            <Typography variant="caption" fontWeight="bold">Máu Boss (HP)</Typography>
+            <Typography variant="caption" fontWeight="bold">HP</Typography>
             <Typography variant="caption" fontWeight="bold">{bossHp.toLocaleString()} / {maxBossHp.toLocaleString()}</Typography>
           </Box>
           <LinearProgress variant="determinate" value={hpPct} color="error" sx={{ height: 12, borderRadius: 6 }} />
@@ -91,7 +91,7 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
 
         {/* Telegraph Warning */}
         <Alert severity="warning" icon={<WarningIcon />} sx={{ mb: 3 }}>
-          <b>Cảnh báo kỹ năng Boss:</b> Cự Thạch Hộ Vệ đang tích tụ năng lượng cho đòn quét AOE! Hãy nhanh chóng phá hủy lớp giáp!
+          AOE — phá giáp.
         </Alert>
 
         {combatNotice && (
@@ -103,7 +103,7 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
         {/* Action Controls */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
           <Box>
-            <Typography variant="caption" color="text.secondary" display="block">Điểm cống hiến của bạn:</Typography>
+            <Typography variant="caption" color="text.secondary" display="block">Điểm</Typography>
             <Typography variant="h6" fontWeight="bold" color="primary.main">{myDamage.toLocaleString()} PTS (Top 12%)</Typography>
           </Box>
 
@@ -116,7 +116,7 @@ export function WorldBossRaid({ myPet }: WorldBossRaidProps) {
             onClick={handleAttack}
             sx={{ px: 4, py: 1.2 }}
           >
-            {isAttacking ? "Đang tấn công..." : "Đột Kích Sát Thương"}
+            {isAttacking ? "Đánh…" : "Đánh"}
           </Button>
         </Box>
       </Card>

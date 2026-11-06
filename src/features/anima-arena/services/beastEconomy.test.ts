@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { resolveBattlePayout, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
+import { beastInventoryService } from './beastInventoryService';
+import { GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
+
+describe('beastEconomy battle payouts', () => {
+  it('gives no currency on PvE or AI repeats', () => {
+    const replay = resolveBattlePayout({
+      mode: 'pve',
+      firstClear: false,
+      kind: 'boss',
+      listedGold: 8000,
+      listedGems: 480,
+    });
+    expect(replay).toEqual({ gold: 0, gems: 0, shards: 0, food: 0, exp: 8 });
+    expect(
+      resolveBattlePayout({
+        mode: 'ai',
+        firstClear: false,
+        listedGold: 3000,
+        listedGems: 260,
+      }).gems,
+    ).toBe(0);
+  });
+
+  it('withholds gems and shards from normal first-clears', () => {
+    const payout = resolveBattlePayout({
+      mode: 'pve',
+      firstClear: true,
+      kind: 'normal',
+      listedGold: 280,
+      listedGems: 40,
+    });
+    expect(payout.gold).toBe(280);
+    expect(payout.gems).toBe(0);
+    expect(payout.shards).toBe(0);
+  });
+
+  it('pays gems only on elite/boss/final first-clears and never on AI', () => {
+    expect(
+      resolveBattlePayout({
+        mode: 'pve',
+        firstClear: true,
+        kind: 'boss',
+        listedGold: 2200,
+        listedGems: 190,
+      }).gems,
+    ).toBe(20);
+    expect(
+      resolveBattlePayout({
+        mode: 'ai',
+        firstClear: true,
+        listedGold: 3000,
+        listedGems: 260,
+      }).gems,
+    ).toBe(0);
+  });
+
+  it('keeps evolve and star-up as sinks, not sources', () => {
+    expect(evolveGoldCost(16)).toBe(2880);
+    expect(starUpShardCost(3)).toBe(84);
+  });
+
+  it('does not change gacha rates or pity', () => {
+    expect(GACHA_BANNER.PITY_TARGET).toBe(40);
+    expect(GACHA_RARITY_RATES.map((tier) => [tier.rarity, tier.ratePercent])).toEqual([
+      ['Mythic', 3],
+      ['Legendary', 9],
+      ['Epic', 28],
+      ['Rare', 35],
+      ['Common', 25],
+    ]);
+  });
+});
+
+describe('beastInventoryService economy locks', () => {
+  beforeEach(() => {
+    beastInventoryService.resetForTests();
+  });
+
+  it('claims first-clear payout once and grants 0 gems on AI', () => {
+    expect(beastInventoryService.claimFirstClearReward('pve', 0)).toBe(true);
+    expect(beastInventoryService.claimFirstClearReward('pve', 0)).toBe(false);
+    const first = resolveBattlePayout({
+      mode: 'ai',
+      firstClear: beastInventoryService.claimFirstClearReward('ai', 0),
+      listedGold: 3000,
+      listedGems: 260,
+    });
+    beastInventoryService.applyBattlePayout(first);
+    expect(first.gems).toBe(0);
+    expect(beastInventoryService.getResources().gems).toBe(400);
+    expect(beastInventoryService.claimFirstClearReward('ai', 0)).toBe(false);
+  });
+
+  it('does not grant fake AFK hours on first collect', () => {
+    const first = beastInventoryService.collectAfkHabitatRewards();
+    expect(first).toEqual({ gold: 0, food: 0, hours: 0 });
+  });
+
+  it('pets without gold farm and respects cooldown', () => {
+    const beast = beastInventoryService.getBeasts()[0];
+    const goldBefore = beastInventoryService.getResources().gold;
+    const pet = beastInventoryService.petBeast(beast.instanceId);
+    expect(pet.success).toBe(true);
+    expect(pet.gold).toBe(PET_GOLD_REWARD);
+    expect(beastInventoryService.getResources().gold).toBe(goldBefore);
+    const again = beastInventoryService.petBeast(beast.instanceId);
+    expect(again.success).toBe(false);
+  });
+
+  it('charges evolve gold/shards and star-up via starUpShardCost', () => {
+    const beast = beastInventoryService.getBeasts()[0];
+    beast.level = 99;
+    const evolve = beastInventoryService.evolveBeast(beast.instanceId);
+    expect(evolve.success).toBe(false);
+    expect(evolve.message).toMatch(/vàng|mảnh/i);
+    expect(starUpShardCost(beast.stars)).toBe(beast.stars * 28);
+  });
+});

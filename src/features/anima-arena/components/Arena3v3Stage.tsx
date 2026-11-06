@@ -2,13 +2,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
-import { ROLE_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
+import { ELEMENT_CONFIG } from '../services/beastCatalog';
 import {
   createBeast3DInstance,
   loadEnvironmentProp3D,
   ELEMENT_3D_COLORS,
   type Beast3DInstance,
 } from '../services/threeModelCache';
+import {
+  applyGroundPbr,
+  biomeGroundKind,
+  createNaturalTree,
+  createRoundedArenaFloor,
+  createSoftPedestal,
+  createSkyDome,
+} from '../services/organicScenery';
 
 export interface CombatBeastUnit {
   instanceId: string;
@@ -81,88 +89,88 @@ export interface Arena3v3StageProps {
     id: number;
   } | null;
   hoveredSkillType?: 'single' | 'aoe' | 'buff' | null;
+  showTurnHud?: boolean;
 }
 
 const STADIUM_3D_CONFIG = {
   volcano: {
     bgHex: 0x160505,
     fogHex: 0x2a0808,
-    floorHex: 0x3b1212,
+    floorHex: 0xc47a52,
     rimHex: 0xef4444,
     liquidHex: 0xf97316,
     ambientHex: 0xffedd5,
     ringCss: '#ef4444',
-    label: '🌋 LÔI ĐÀI 3D: HỎA SƠN CỐC',
+    label: 'Hỏa sơn',
   },
   forest: {
     bgHex: 0x041a10,
     fogHex: 0x062e1b,
-    floorHex: 0x133824,
+    floorHex: 0xb7d48a,
     rimHex: 0x22c55e,
     liquidHex: 0x10b981,
     ambientHex: 0xdcfce7,
     ringCss: '#22c55e',
-    label: '🌲 LÔI ĐÀI 3D: RỪNG CỔ THỤ',
+    label: 'Rừng',
   },
   ocean: {
     bgHex: 0x041428,
     fogHex: 0x082848,
-    floorHex: 0x0f3558,
+    floorHex: 0xe2d2a8,
     rimHex: 0x38bdf8,
     liquidHex: 0x0284c7,
     ambientHex: 0xe0f2fe,
     ringCss: '#38bdf8',
-    label: '🌊 LÔI ĐÀI 3D: ĐẦM LẦY SÓNG NGẦM',
+    label: 'Đầm',
   },
   void: {
     bgHex: 0x0c051d,
     fogHex: 0x190936,
-    floorHex: 0x241046,
+    floorHex: 0xb8a8c9,
     rimHex: 0xa855f7,
     liquidHex: 0x7e22ce,
     ambientHex: 0xf3e8ff,
     ringCss: '#a855f7',
-    label: '🌌 LÔI ĐÀI 3D: HƯ KHÔNG TẬN CÙNG',
+    label: 'Hư không',
   },
 };
 
 // 3D World Coordinates for Horizontal (Side-by-Side) vs Vertical Rectangular (Tactical Front-Back) Stadium
 const PLAYER_SLOTS_HORIZONTAL: [number, number, number][] = [
-  [-3.4, 0, 0.5],   // Index 0: Frontline Tank
-  [-6.5, 0, -2.5],  // Index 1: Backline Top
-  [-6.5, 0, 2.9],   // Index 2: Backline Bottom
+  [-4.8, 0, 0],
+  [-7.6, 0, -3.6],
+  [-7.6, 0, 3.6],
 ];
 
 const OPP_SLOTS_HORIZONTAL: [number, number, number][] = [
-  [3.4, 0, 0.5],    // Index 0: Frontline Tank
-  [6.5, 0, -2.5],   // Index 1: Backline Top
-  [6.5, 0, 2.9],    // Index 2: Backline Bottom
+  [4.8, 0, 0],
+  [7.6, 0, -3.6],
+  [7.6, 0, 3.6],
 ];
 
-// Vertical Rectangular Tactical Layout (Player in Bottom Foreground facing North, Opponent in Top Background facing South)
 const PLAYER_SLOTS_VERTICAL: [number, number, number][] = [
-  [0.0, 0, 2.4],    // Index 0: Vanguard Center
-  [-3.9, 0, 4.3],   // Index 1: Flank Left
-  [3.9, 0, 4.3],    // Index 2: Flank Right
+  [0, 0, 4.4],
+  [-3.8, 0, 6.9],
+  [3.8, 0, 6.9],
 ];
 
 const OPP_SLOTS_VERTICAL: [number, number, number][] = [
-  [0.0, 0, -2.2],   // Index 0: Enemy Vanguard Center
-  [-3.9, 0, -4.2],  // Index 1: Enemy Flank Left
-  [3.9, 0, -4.2],   // Index 2: Enemy Flank Right
+  [0, 0, -4.4],
+  [3.8, 0, -6.9],
+  [-3.8, 0, -6.9],
 ];
 
 // Fallback initial screen percentages before first 3D projection frame
 const INITIAL_PLAYER_HUD = [
-  { left: '50%', top: '66%' },
-  { left: '26%', top: '76%' },
-  { left: '74%', top: '76%' },
+  { left: '42%', top: '64%' },
+  { left: '18%', top: '78%' },
+  { left: '66%', top: '76%' },
 ];
 
 const INITIAL_OPP_HUD = [
-  { left: '50%', top: '34%' },
-  { left: '26%', top: '22%' },
-  { left: '74%', top: '22%' },
+  { left: '58%', top: '34%' },
+  { left: '34%', top: '22%' },
+  { left: '82%', top: '20%' },
 ];
 
 interface PedestalRig {
@@ -171,6 +179,448 @@ interface PedestalRig {
   beamMesh: THREE.Mesh;
   beamMat: THREE.MeshBasicMaterial;
   basePos: THREE.Vector3;
+}
+
+// ============================================================================
+// DISTINCT 3D ELEMENTAL SKILL GEOMETRY GENERATORS (9 Elements x Unique Meshes)
+// ============================================================================
+
+function createRangedProjectile3D(element: BeastElement, vfxColor: number): THREE.Group {
+  const g = new THREE.Group();
+
+  switch (element) {
+    case 'fire': {
+      // Roaring Flame Meteor Core with 4 outward flame spikes
+      const coreGeo = new THREE.IcosahedronGeometry(0.36, 1);
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      g.add(new THREE.Mesh(coreGeo, coreMat));
+
+      const auraGeo = new THREE.SphereGeometry(0.48, 12, 12);
+      const auraMat = new THREE.MeshBasicMaterial({ color: vfxColor, transparent: true, opacity: 0.85 });
+      g.add(new THREE.Mesh(auraGeo, auraMat));
+
+      const spikeGeo = new THREE.ConeGeometry(0.16, 0.55, 4);
+      const spikeMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+      for (let i = 0; i < 4; i++) {
+        const spike = new THREE.Mesh(spikeGeo, spikeMat);
+        const ang = (i / 4) * Math.PI * 2;
+        spike.position.set(Math.cos(ang) * 0.35, Math.sin(ang) * 0.35, 0);
+        spike.rotation.z = ang - Math.PI / 2;
+        g.add(spike);
+      }
+      break;
+    }
+    case 'water': {
+      // Aqua Bubble Orb: Translucent glass water sphere + twin swirling wave rings
+      const bubbleGeo = new THREE.SphereGeometry(0.46, 16, 16);
+      const bubbleMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.78,
+        roughness: 0.1,
+        metalness: 0.2,
+      });
+      g.add(new THREE.Mesh(bubbleGeo, bubbleMat));
+
+      const ring1Geo = new THREE.TorusGeometry(0.64, 0.05, 8, 24);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 });
+      const ring1 = new THREE.Mesh(ring1Geo, ringMat);
+      ring1.rotation.x = Math.PI * 0.25;
+      g.add(ring1);
+
+      const ring2 = new THREE.Mesh(ring1Geo, ringMat);
+      ring2.rotation.y = Math.PI * 0.35;
+      g.add(ring2);
+
+      const pearlGeo = new THREE.SphereGeometry(0.18, 10, 10);
+      const pearlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      g.add(new THREE.Mesh(pearlGeo, pearlMat));
+      break;
+    }
+    case 'ice': {
+      // Glacial 3-Pronged Icicle Javelin: Diamond crystal cone + orbiting frost shards
+      const javelinGeo = new THREE.ConeGeometry(0.24, 1.85, 5);
+      javelinGeo.rotateX(Math.PI / 2);
+      const iceMat = new THREE.MeshStandardMaterial({
+        color: 0xcffafe,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.6,
+        roughness: 0.2,
+        metalness: 0.4,
+      });
+      g.add(new THREE.Mesh(javelinGeo, iceMat));
+
+      const shardGeo = new THREE.ConeGeometry(0.12, 0.85, 4);
+      shardGeo.rotateX(Math.PI / 2);
+      const leftShard = new THREE.Mesh(shardGeo, iceMat);
+      leftShard.position.set(-0.35, 0.15, -0.3);
+      g.add(leftShard);
+
+      const rightShard = new THREE.Mesh(shardGeo, iceMat);
+      rightShard.position.set(0.35, 0.15, -0.3);
+      g.add(rightShard);
+
+      const hexRingGeo = new THREE.TorusGeometry(0.48, 0.04, 6, 6);
+      const hexMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      g.add(new THREE.Mesh(hexRingGeo, hexMat));
+      break;
+    }
+    case 'lightning': {
+      // True Segmented Zig-Zag Lightning Bolt with plasma core
+      const boltGroup = new THREE.Group();
+      const segGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.65, 5);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      const seg1 = new THREE.Mesh(segGeo, boltMat);
+      seg1.rotation.z = 0.55;
+      seg1.position.set(-0.16, 0, -0.55);
+      boltGroup.add(seg1);
+
+      const seg2 = new THREE.Mesh(segGeo, boltMat);
+      seg2.rotation.z = -0.55;
+      seg2.position.set(0.16, 0, 0);
+      boltGroup.add(seg2);
+
+      const seg3 = new THREE.Mesh(segGeo, boltMat);
+      seg3.rotation.z = 0.55;
+      seg3.position.set(-0.12, 0, 0.55);
+      boltGroup.add(seg3);
+
+      const tipGeo = new THREE.ConeGeometry(0.18, 0.48, 4);
+      tipGeo.rotateX(Math.PI / 2);
+      const tipMesh = new THREE.Mesh(tipGeo, boltMat);
+      tipMesh.position.set(0, 0, 0.95);
+      boltGroup.add(tipMesh);
+
+      const plasmaCoreGeo = new THREE.DodecahedronGeometry(0.24, 0);
+      const plasmaMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      boltGroup.add(new THREE.Mesh(plasmaCoreGeo, plasmaMat));
+
+      g.add(boltGroup);
+      break;
+    }
+    case 'nature': {
+      // 4-Bladed Razor Leaf Shuriken (Phi Tiêu Lá Cắt)
+      const leafGroup = new THREE.Group();
+      const leafGeo = new THREE.ConeGeometry(0.18, 0.82, 3);
+      const leafMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+      for (let i = 0; i < 4; i++) {
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        const ang = (i / 4) * Math.PI * 2;
+        leaf.position.set(Math.cos(ang) * 0.42, Math.sin(ang) * 0.42, 0);
+        leaf.rotation.z = ang - Math.PI / 2;
+        leaf.scale.set(1, 1, 0.25);
+        leafGroup.add(leaf);
+      }
+
+      const seedGeo = new THREE.SphereGeometry(0.2, 10, 10);
+      const seedMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      leafGroup.add(new THREE.Mesh(seedGeo, seedMat));
+
+      g.add(leafGroup);
+      break;
+    }
+    case 'earth': {
+      // Craggy Faceted Boulder with tumbling debris
+      const rockGeo = new THREE.DodecahedronGeometry(0.52, 0);
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        roughness: 0.85,
+        metalness: 0.1,
+      });
+      g.add(new THREE.Mesh(rockGeo, rockMat));
+
+      const miniRockGeo = new THREE.DodecahedronGeometry(0.15, 0);
+      const mini1 = new THREE.Mesh(miniRockGeo, rockMat);
+      mini1.position.set(-0.48, 0.35, 0.2);
+      g.add(mini1);
+
+      const mini2 = new THREE.Mesh(miniRockGeo, rockMat);
+      mini2.position.set(0.48, -0.25, -0.2);
+      g.add(mini2);
+      break;
+    }
+    case 'wind': {
+      // Spiral Gale Drill (Mũi Khoan Gió Lốc)
+      const drillGeo = new THREE.ConeGeometry(0.48, 1.85, 12, 1, true);
+      drillGeo.rotateX(-Math.PI / 2);
+      const drillMat = new THREE.MeshBasicMaterial({
+        color: 0x14b8a6,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.7,
+      });
+      g.add(new THREE.Mesh(drillGeo, drillMat));
+
+      const ringSpiralGeo = new THREE.TorusGeometry(0.56, 0.05, 6, 20, Math.PI * 1.5);
+      const spiralMat = new THREE.MeshBasicMaterial({ color: 0x99f6e4 });
+      const spiralMesh = new THREE.Mesh(ringSpiralGeo, spiralMat);
+      spiralMesh.rotation.x = Math.PI * 0.4;
+      g.add(spiralMesh);
+      break;
+    }
+    case 'dark': {
+      // Void Singularity (Hố Đen Hư Không)
+      const voidCoreGeo = new THREE.SphereGeometry(0.38, 16, 16);
+      const voidCoreMat = new THREE.MeshStandardMaterial({
+        color: 0x0f0b1e,
+        roughness: 0.2,
+      });
+      g.add(new THREE.Mesh(voidCoreGeo, voidCoreMat));
+
+      const diskGeo = new THREE.RingGeometry(0.46, 0.88, 24);
+      const diskMat = new THREE.MeshBasicMaterial({
+        color: 0xa855f7,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const diskMesh = new THREE.Mesh(diskGeo, diskMat);
+      diskMesh.rotation.x = Math.PI * 0.3;
+      g.add(diskMesh);
+      break;
+    }
+    case 'light':
+    default: {
+      // Holy Saint Greatsword (Thánh Kiếm Hoàng Kim)
+      const bladeGeo = new THREE.BoxGeometry(0.1, 1.75, 0.26);
+      bladeGeo.rotateX(Math.PI / 2);
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xfde047,
+        emissiveIntensity: 0.7,
+        metalness: 0.8,
+        roughness: 0.2,
+      });
+      g.add(new THREE.Mesh(bladeGeo, bladeMat));
+
+      const guardGeo = new THREE.BoxGeometry(0.52, 0.08, 0.12);
+      const guardMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const guardMesh = new THREE.Mesh(guardGeo, guardMat);
+      guardMesh.position.z = -0.45;
+      g.add(guardMesh);
+
+      const haloGeo = new THREE.TorusGeometry(0.42, 0.04, 8, 24);
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      haloMesh.position.z = -0.45;
+      g.add(haloMesh);
+      break;
+    }
+  }
+
+  return g;
+}
+
+function createAoeMesh3D(element: BeastElement, vfxColor: number): THREE.Group {
+  const g = new THREE.Group();
+
+  switch (element) {
+    case 'water': {
+      // Giant Tidal Hydro Sphere crashing down with wave rings
+      const sphereGeo = new THREE.SphereGeometry(0.85, 16, 16);
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.8,
+        roughness: 0.1,
+      });
+      g.add(new THREE.Mesh(sphereGeo, sphereMat));
+
+      const waveRingGeo = new THREE.TorusGeometry(1.2, 0.09, 8, 24);
+      const waveMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+      g.add(new THREE.Mesh(waveRingGeo, waveMat));
+      break;
+    }
+    case 'ice': {
+      // Glacial Comet Cluster (Giant ice octahedron with frost spikes)
+      const cometGeo = new THREE.OctahedronGeometry(0.85, 0);
+      const cometMat = new THREE.MeshStandardMaterial({
+        color: 0xcffafe,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.9,
+      });
+      g.add(new THREE.Mesh(cometGeo, cometMat));
+      break;
+    }
+    case 'lightning': {
+      // Sky Thunder Pillar crashing down
+      const boltGeo = new THREE.CylinderGeometry(0.18, 0.35, 3.2, 6);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      g.add(new THREE.Mesh(boltGeo, boltMat));
+
+      const sparkGeo = new THREE.DodecahedronGeometry(0.7, 0);
+      const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true });
+      g.add(new THREE.Mesh(sparkGeo, sparkMat));
+      break;
+    }
+    case 'nature': {
+      // Solar Seed Blossom crashing down with orbiting leaf ring
+      const coreGeo = new THREE.DodecahedronGeometry(0.72, 0);
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d });
+      g.add(new THREE.Mesh(coreGeo, coreMat));
+
+      const leafRingGeo = new THREE.TorusGeometry(1.05, 0.08, 6, 12);
+      const leafMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      g.add(new THREE.Mesh(leafRingGeo, leafMat));
+      break;
+    }
+    case 'earth': {
+      // Ancient Monolith Megalith Slab
+      const slabGeo = new THREE.BoxGeometry(0.85, 1.8, 0.85);
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 });
+      g.add(new THREE.Mesh(slabGeo, slabMat));
+      break;
+    }
+    case 'dark': {
+      // Oblivion Void Supernova Sphere
+      const voidGeo = new THREE.SphereGeometry(0.8, 16, 16);
+      const voidMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.2 });
+      g.add(new THREE.Mesh(voidGeo, voidMat));
+
+      const haloGeo = new THREE.RingGeometry(0.9, 1.45, 24);
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, side: THREE.DoubleSide });
+      g.add(new THREE.Mesh(haloGeo, haloMat));
+      break;
+    }
+    case 'light': {
+      // Giant Holy Excalibur Greatsword plunging from heavens
+      const swordGeo = new THREE.BoxGeometry(0.2, 2.8, 0.45);
+      const swordMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xfde047,
+        emissiveIntensity: 0.9,
+      });
+      g.add(new THREE.Mesh(swordGeo, swordMat));
+      break;
+    }
+    case 'fire':
+    default: {
+      // Craggy Molten Lava Meteor with Flaming Cone Tail
+      const meteorGeo = new THREE.DodecahedronGeometry(0.78, 1);
+      const meteorMat = new THREE.MeshStandardMaterial({
+        color: vfxColor,
+        emissive: vfxColor,
+        emissiveIntensity: 1.2,
+        roughness: 0.3,
+      });
+      g.add(new THREE.Mesh(meteorGeo, meteorMat));
+
+      const tailGeo = new THREE.ConeGeometry(0.55, 2.2, 8);
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.75 });
+      const tailMesh = new THREE.Mesh(tailGeo, tailMat);
+      tailMesh.position.y = 1.1;
+      g.add(tailMesh);
+      break;
+    }
+  }
+
+  return g;
+}
+
+function createMeleeMesh3D(element: BeastElement, vfxColor: number): THREE.Group {
+  const g = new THREE.Group();
+
+  const crescentGeo = new THREE.TorusGeometry(0.95, 0.12, 8, 24, Math.PI * 1.15);
+  const crescentMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  g.add(new THREE.Mesh(crescentGeo, crescentMat));
+
+  if (element === 'ice') {
+    const iceEdgeGeo = new THREE.TorusGeometry(1.15, 0.08, 6, 6, Math.PI * 1.25);
+    const iceMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.9 });
+    g.add(new THREE.Mesh(iceEdgeGeo, iceMat));
+  } else if (element === 'lightning') {
+    const boltGeo = new THREE.TorusGeometry(1.12, 0.08, 4, 16, Math.PI * 1.3);
+    const boltMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+    g.add(new THREE.Mesh(boltGeo, boltMat));
+  } else if (element === 'nature') {
+    const leafWaveGeo = new THREE.TorusGeometry(1.12, 0.1, 5, 18, Math.PI * 1.25);
+    const leafMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85 });
+    g.add(new THREE.Mesh(leafWaveGeo, leafMat));
+  } else {
+    const outerBladeGeo = new THREE.TorusGeometry(1.12, 0.08, 8, 24, Math.PI * 1.25);
+    const outerBladeMat = new THREE.MeshBasicMaterial({ color: vfxColor, transparent: true, opacity: 0.85 });
+    g.add(new THREE.Mesh(outerBladeGeo, outerBladeMat));
+  }
+
+  return g;
+}
+
+function createControlPrisonMesh3D(element: BeastElement, vfxColor: number): THREE.Group {
+  const g = new THREE.Group();
+
+  if (element === 'ice') {
+    const bergGeo = new THREE.CylinderGeometry(1.2, 1.28, 2.7, 6);
+    const bergMat = new THREE.MeshStandardMaterial({
+      color: 0xcffafe,
+      transparent: true,
+      opacity: 0.65,
+      roughness: 0.15,
+      metalness: 0.3,
+    });
+    g.add(new THREE.Mesh(bergGeo, bergMat));
+
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true });
+    g.add(new THREE.Mesh(bergGeo, wireMat));
+  } else if (element === 'lightning') {
+    const ringGeo = new THREE.TorusGeometry(1.18, 0.05, 8, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const r1 = new THREE.Mesh(ringGeo, ringMat);
+    const r2 = new THREE.Mesh(ringGeo, ringMat);
+    r2.rotation.x = Math.PI * 0.5;
+    const r3 = new THREE.Mesh(ringGeo, ringMat);
+    r3.rotation.y = Math.PI * 0.5;
+    g.add(r1, r2, r3);
+  } else if (element === 'dark') {
+    const spireGeo = new THREE.OctahedronGeometry(1.25, 0);
+    const spireMat = new THREE.MeshBasicMaterial({
+      color: 0xa855f7,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.9,
+    });
+    g.add(new THREE.Mesh(spireGeo, spireMat));
+
+    const innerGeo = new THREE.SphereGeometry(0.85, 12, 12);
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b, transparent: true, opacity: 0.7 });
+    g.add(new THREE.Mesh(innerGeo, innerMat));
+  } else {
+    const prisonGeo = new THREE.OctahedronGeometry(1.15, 0);
+    const prisonMat = new THREE.MeshBasicMaterial({
+      color: vfxColor,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.9,
+    });
+    g.add(new THREE.Mesh(prisonGeo, prisonMat));
+  }
+
+  return g;
+}
+
+function createShieldPillarMesh3D(_element: BeastElement, vfxColor: number): THREE.Group {
+  const g = new THREE.Group();
+
+  const pillarGeo = new THREE.CylinderGeometry(1.15, 1.15, 3.8, 16, 1, true);
+  const pillarMat = new THREE.MeshBasicMaterial({
+    color: vfxColor,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+  });
+  g.add(new THREE.Mesh(pillarGeo, pillarMat));
+
+  const domeGeo = new THREE.IcosahedronGeometry(1.25, 1);
+  const domeMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.75,
+  });
+  g.add(new THREE.Mesh(domeGeo, domeMat));
+
+  return g;
 }
 
 interface Active3DVfx {
@@ -201,10 +651,11 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   floatingText,
   activeVfx,
   hoveredSkillType,
+  showTurnHud = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical' | 'orbit'>('cinematic');
+  const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical' | 'orbit'>('tactical');
   const [layoutMode, setLayoutMode] = useState<'vertical' | 'horizontal'>('vertical');
   const themeCfg = STADIUM_3D_CONFIG[stageTheme] || STADIUM_3D_CONFIG.volcano;
 
@@ -271,19 +722,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     renderer.toneMappingExposure = 1.18;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(themeCfg.bgHex);
-    scene.fog = new THREE.FogExp2(themeCfg.fogHex, 0.024);
+    scene.background = new THREE.Color(stageTheme === 'void' ? 0x2a2448 : 0xc5dff0);
+    scene.fog = new THREE.FogExp2(stageTheme === 'void' ? 0x2a2448 : 0xc5dff0, 0.014);
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(38, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 160);
-    const defaultCamPos = new THREE.Vector3(0, 9.6, 16.0);
+    const defaultCamPos = new THREE.Vector3(0, 13.4, 19.2);
     const currentCamPos = defaultCamPos.clone();
     const currentLookAt = new THREE.Vector3(0, 0.7, 0);
     camera.position.copy(currentCamPos);
     camera.lookAt(currentLookAt);
 
     // 1. 3D Volumetric Lighting & Shadows
-    const hemiLight = new THREE.HemisphereLight(themeCfg.ambientHex, themeCfg.floorHex, 1.45);
+    const hemiLight = new THREE.HemisphereLight(themeCfg.ambientHex, 0x8a7a62, 1.55);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 2.25);
@@ -314,57 +765,29 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     scene.add(impactLight);
     impactFlashLightRef.current = impactLight;
 
-    // 2. Friendly Natural Rectangular Meadow / Valley Floor & Energy Stream
-    const seaGeo = new THREE.PlaneGeometry(120, 120);
-    const seaMat = new THREE.MeshStandardMaterial({
-      color: themeCfg.liquidHex,
-      emissive: themeCfg.liquidHex,
-      emissiveIntensity: stageTheme === 'volcano' ? 0.55 : 0.22,
-      roughness: 0.3,
-      metalness: 0.5,
-    });
-    const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-    seaMesh.rotation.x = -Math.PI / 2;
-    seaMesh.position.y = -0.85;
-    scene.add(seaMesh);
-
-    // Friendly Rectangular Tactical Valley Platform (Chữ nhật bo viền thân thiện)
-    const rectWidth = layoutMode === 'vertical' ? 14.8 : 19.5;
-    const rectDepth = layoutMode === 'vertical' ? 14.2 : 12.6;
-    const stadiumGeo = new THREE.BoxGeometry(rectWidth, 0.9, rectDepth);
-    const stadiumMat = new THREE.MeshStandardMaterial({
+    scene.add(createSkyDome());
+    const fieldGeo = new THREE.PlaneGeometry(120, 120, 16, 16);
+    const fieldMat = new THREE.MeshStandardMaterial({
       color: themeCfg.floorHex,
-      roughness: 0.68,
-      metalness: 0.15,
+      roughness: 0.86,
+      metalness: 0.02,
     });
-    const stadiumMesh = new THREE.Mesh(stadiumGeo, stadiumMat);
-    stadiumMesh.position.y = -0.45;
-    stadiumMesh.receiveShadow = true;
-    scene.add(stadiumMesh);
+    applyGroundPbr(fieldMat, biomeGroundKind(stageTheme), 10);
+    const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
+    fieldMesh.rotation.x = -Math.PI / 2;
+    fieldMesh.position.y = -0.28;
+    scene.add(fieldMesh);
 
-    // Natural Border Curb Stones & Wooden/Crystal Rails around the Rectangular Arena
-    const borderMat = new THREE.MeshStandardMaterial({
-      color: themeCfg.rimHex,
-      emissive: themeCfg.rimHex,
-      emissiveIntensity: 0.28,
-      roughness: 0.45,
-      metalness: 0.4,
-    });
-    const topRail = new THREE.Mesh(new THREE.BoxGeometry(rectWidth + 0.4, 0.32, 0.35), borderMat);
-    topRail.position.set(0, 0.12, -rectDepth / 2);
-    scene.add(topRail);
-
-    const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(rectWidth + 0.4, 0.24, 0.32), borderMat);
-    bottomRail.position.set(0, 0.08, rectDepth / 2);
-    scene.add(bottomRail);
-
-    const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, rectDepth + 0.4), borderMat);
-    leftRail.position.set(-rectWidth / 2, 0.1, 0);
-    scene.add(leftRail);
-
-    const rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, rectDepth + 0.4), borderMat);
-    rightRail.position.set(rectWidth / 2, 0.1, 0);
-    scene.add(rightRail);
+    const rectWidth = layoutMode === 'vertical' ? 22.4 : 24.6;
+    const rectDepth = layoutMode === 'vertical' ? 21.2 : 16.8;
+    const meadow = createRoundedArenaFloor(
+      rectWidth,
+      rectDepth,
+      themeCfg.floorHex,
+      biomeGroundKind(stageTheme)
+    );
+    meadow.position.y = 0;
+    scene.add(meadow);
 
     // Central Dividing Stream / Tactical Midline & Center Emblem
     const midLineGeo = new THREE.PlaneGeometry(
@@ -394,70 +817,60 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     scene.add(envGroup);
 
     const perimeterSpots: [number, number, number][] = [
-      [-9.2, 0, -5.8],
-      [-5.2, 0, -7.8],
-      [0, 0, -8.5],
-      [5.2, 0, -7.8],
-      [9.2, 0, -5.8],
-      [-10.2, 0, -1.5],
-      [10.2, 0, -1.5],
+      [-12.4, 0, -8.2],
+      [-6.8, 0, -10.4],
+      [0, 0, -11.2],
+      [6.8, 0, -10.4],
+      [12.4, 0, -8.2],
+      [-13.2, 0, -1.2],
+      [13.2, 0, -1.2],
     ];
 
     perimeterSpots.forEach(([px, py, pz], idx) => {
       const propKey =
         stageTheme === 'forest'
-          ? idx % 2 === 0
-            ? 'tree'
-            : idx % 3 === 0
-            ? 'totem'
-            : 'plant'
+          ? idx % 3 === 0
+            ? 'rock'
+            : 'tree'
           : stageTheme === 'ocean'
-          ? idx % 2 === 0
-            ? 'pillar'
-            : 'rock'
-          : stageTheme === 'void'
-          ? idx % 2 === 0
-            ? 'totem'
-            : 'rock'
-          : idx % 2 === 0
-          ? 'pillar'
-          : 'rock';
+            ? idx % 2 === 0
+              ? 'pillar'
+              : 'rock'
+            : stageTheme === 'void'
+              ? idx % 2 === 0
+                ? 'totem'
+                : 'rock'
+              : idx % 2 === 0
+                ? 'pillar'
+                : 'rock';
 
-      const targetH = propKey === 'tree' ? 4.2 : propKey === 'pillar' ? 3.8 : propKey === 'totem' ? 3.4 : 2.2;
-      loadEnvironmentProp3D(propKey, targetH, themeCfg.rimHex).then((propObj) => {
+      const targetH = propKey === 'tree' ? 3.6 : propKey === 'pillar' ? 3.3 : propKey === 'totem' ? 3.0 : 1.9;
+      if (propKey === 'tree') {
+        const tree = createNaturalTree(targetH, 1);
+        tree.position.set(px, py, pz);
+        tree.rotation.y = idx * 1.1;
+        envGroup.add(tree);
+        return;
+      }
+      loadEnvironmentProp3D(propKey, targetH).then((propObj) => {
         if (isCancelled) return;
         propObj.position.set(px, py, pz);
         propObj.rotation.y = idx * 1.1;
         envGroup.add(propObj);
-
-        if (propKey === 'pillar' || propKey === 'totem') {
-          const orbGeo = new THREE.SphereGeometry(0.28, 12, 12);
-          const orbMat = new THREE.MeshBasicMaterial({ color: themeCfg.rimHex });
-          const orb = new THREE.Mesh(orbGeo, orbMat);
-          orb.position.set(px, py + targetH + 0.25, pz);
-          envGroup.add(orb);
-        }
       });
     });
 
-    // Distant 3D Mountains / Floating Void Rings in Background
-    for (let i = 0; i < 7; i++) {
-      const angle = Math.PI + (i / 6) * Math.PI;
-      const dist = 22 + (i % 2) * 5;
-      const mHeight = 9 + (i % 3) * 4;
-      const mGeo =
-        stageTheme === 'void'
-          ? new THREE.OctahedronGeometry(mHeight * 0.35, 0)
-          : new THREE.ConeGeometry(mHeight * 0.55, mHeight, 6);
-      const mMat = new THREE.MeshStandardMaterial({
-        color: themeCfg.floorHex,
-        emissive: themeCfg.rimHex,
-        emissiveIntensity: 0.08,
-        roughness: 0.8,
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI + (i / 5) * Math.PI;
+      const dist = 20 + (i % 2) * 4;
+      const mHeight = 6.5 + (i % 3) * 1.8;
+      loadEnvironmentProp3D('rock', mHeight).then((mountain) => {
+        if (isCancelled) return;
+        mountain.scale.set(2.4, 1.55, 2.1);
+        mountain.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist - 3);
+        mountain.rotation.y = i * 0.6;
+        envGroup.add(mountain);
       });
-      const mountain = new THREE.Mesh(mGeo, mMat);
-      mountain.position.set(Math.cos(angle) * dist, stageTheme === 'void' ? 4 + (i % 3) : mHeight * 0.4 - 1, Math.sin(angle) * dist - 4);
-      envGroup.add(mountain);
     }
 
     // 4. 3D Ambient Particles (Embers, Fireflies, Bubbles, Void Dust)
@@ -485,17 +898,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       const basePos = new THREE.Vector3(coords[0], coords[1], coords[2]);
       group.position.copy(basePos);
 
-      const pedGeo = new THREE.CylinderGeometry(1.15, 1.35, 0.36, 24);
-      const pedMat = new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
-        roughness: 0.5,
-        metalness: 0.4,
-      });
-      const pedMesh = new THREE.Mesh(pedGeo, pedMat);
-      pedMesh.position.y = 0.18;
-      pedMesh.receiveShadow = true;
-      pedMesh.castShadow = true;
-      group.add(pedMesh);
+      const stone = createSoftPedestal(0x5b6570);
+      group.add(stone);
 
       const ringGeo = new THREE.TorusGeometry(1.22, 0.06, 8, 32);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
@@ -504,16 +908,17 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       ringMesh.position.y = 0.37;
       group.add(ringMesh);
 
-      const beamGeo = new THREE.CylinderGeometry(1.1, 1.2, 4.5, 24, 1, true);
+      const beamGeo = new THREE.CylinderGeometry(1.05, 1.15, 2.2, 24, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       });
       const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-      beamMesh.position.y = 2.4;
+      beamMesh.position.y = 1.3;
       group.add(beamMesh);
 
       scene.add(group);
@@ -553,8 +958,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       const state = combatStateRef.current;
       const pSlots = state.layoutMode === 'vertical' ? PLAYER_SLOTS_VERTICAL : PLAYER_SLOTS_HORIZONTAL;
       const oSlots = state.layoutMode === 'vertical' ? OPP_SLOTS_VERTICAL : OPP_SLOTS_HORIZONTAL;
-      const baseCamZ = state.layoutMode === 'vertical' ? 14.8 : 16.0;
-      const baseCamY = state.layoutMode === 'vertical' ? 10.6 : 9.6;
+      const baseCamZ = state.layoutMode === 'vertical' ? 19.4 : 20.2;
+      const baseCamY = state.layoutMode === 'vertical' ? 14.6 : 12.4;
 
       // Dynamic Camera Target Calculation (Cinematic Zoom on Attack/Ultimate vs Tactical vs Orbit)
       if (state.cameraMode === 'orbit') {
@@ -567,11 +972,11 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         const activeVfxHasAoe = vfxQueueRef.current.some((v) => v.isAoe);
 
         if (activeVfxHasAoe) {
-          targetCamPos.set(atkCoords[0] * 0.45, 5.8, 10.4);
-          targetLookAt.set(atkCoords[0] * 0.3, 1.3, atkCoords[2] * 0.4);
+          targetCamPos.set(atkCoords[0] * 0.45, 6.2, 10.4);
+          targetLookAt.set(atkCoords[0] * 0.3, 1.2, atkCoords[2] * 0.4);
         } else {
-          targetCamPos.set(atkCoords[0] * 0.22, 8.6, 13.5);
-          targetLookAt.set(atkCoords[0] * 0.15, 0.9, 0);
+          targetCamPos.set(atkCoords[0] * 0.22, 9.4, 13.5);
+          targetLookAt.set(atkCoords[0] * 0.15, 0.8, 0);
         }
       } else {
         targetCamPos.set(
@@ -579,7 +984,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           baseCamY + Math.cos(elapsed * 0.35) * 0.14,
           baseCamZ
         );
-        targetLookAt.set(0, 0.5, 0);
+        targetLookAt.set(0, 0.4, 0);
       }
 
       currentCamPos.lerp(targetCamPos, dt * 5.5);
@@ -633,19 +1038,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           if (isCurrent) {
             ped.ringMat.color.setHex(0x38bdf8);
             ped.beamMat.color.setHex(0x38bdf8);
-            ped.beamMat.opacity = 0.22 + Math.sin(elapsed * 5) * 0.06;
+            ped.beamMat.opacity = 0.15 + Math.sin(elapsed * 4) * 0.04;
           } else if (isHoverAoe) {
             ped.ringMat.color.setHex(0xe879f9);
             ped.beamMat.color.setHex(0xe879f9);
-            ped.beamMat.opacity = 0.25;
+            ped.beamMat.opacity = 0.16;
           } else if (isHoverBuff) {
             ped.ringMat.color.setHex(0x4ade80);
             ped.beamMat.color.setHex(0x4ade80);
-            ped.beamMat.opacity = 0.22;
+            ped.beamMat.opacity = 0.15;
           } else if (isTarget) {
             ped.ringMat.color.setHex(0xf97316);
             ped.beamMat.color.setHex(0xf97316);
-            ped.beamMat.opacity = 0.16;
+            ped.beamMat.opacity = 0.14;
           } else {
             const elemHex = (ELEMENT_3D_COLORS[unit.element] || ELEMENT_3D_COLORS.fire).main;
             ped.ringMat.color.setHex(elemHex);
@@ -698,8 +1103,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                   ? Math.PI
                   : 0
                 : side === 'player'
-                ? Math.PI * 0.45
-                : -Math.PI * 0.45;
+                ? -Math.PI / 2
+                : Math.PI / 2;
 
             inst.update(dt, elapsed);
 
@@ -797,11 +1202,24 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       rafId = requestAnimationFrame(animate);
     };
 
+    const handleDocumentVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        return;
+      }
+      if (rafId === 0) {
+        prevTime = performance.now();
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+    document.addEventListener('visibilitychange', handleDocumentVisibility);
     rafId = requestAnimationFrame(animate);
 
     return () => {
       isCancelled = true;
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleDocumentVisibility);
       window.removeEventListener('resize', updateSize);
       beastInstancesRef.current.forEach((entry) => entry.inst.dispose());
       beastInstancesRef.current.clear();
@@ -855,7 +1273,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           level: unit.level,
           rarity: unit.rarity,
           isShiny: unit.isShiny,
-          targetHeight: idx === 0 ? 2.35 : 2.0,
+          targetHeight: idx === 0 ? 1.62 : 1.42,
         }).then((inst) => {
           if (isEffectCancelled || !sceneRef.current) {
             inst.dispose();
@@ -868,8 +1286,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 ? Math.PI
                 : 0
               : side === 'player'
-              ? Math.PI * 0.45
-              : -Math.PI * 0.45;
+              ? -Math.PI / 2
+              : Math.PI / 2;
           sceneRef.current.add(inst.group);
           beastInstancesRef.current.set(slotKey, { key: unitSignature, inst });
         });
@@ -921,73 +1339,18 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
 
     targetPositions.forEach(() => {
-      const orbGroup = new THREE.Group();
+      let orbGroup: THREE.Group;
 
       if (skillStyle === 'melee_dash') {
-        // Glowing 3D Crescent Blade Slash Wave
-        const crescentGeo = new THREE.TorusGeometry(0.95, 0.12, 8, 24, Math.PI * 1.15);
-        const crescentMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-        const crescentMesh = new THREE.Mesh(crescentGeo, crescentMat);
-        orbGroup.add(crescentMesh);
-
-        const outerBladeGeo = new THREE.TorusGeometry(1.12, 0.08, 8, 24, Math.PI * 1.25);
-        const outerBladeMat = new THREE.MeshBasicMaterial({ color: vfxColor, transparent: true, opacity: 0.85 });
-        orbGroup.add(new THREE.Mesh(outerBladeGeo, outerBladeMat));
+        orbGroup = createMeleeMesh3D(activeVfx.type, vfxColor);
       } else if (skillStyle === 'meteor_aoe') {
-        // Giant Craggy Elemental Meteor with Flame Tail
-        const meteorGeo = new THREE.DodecahedronGeometry(0.78, 1);
-        const meteorMat = new THREE.MeshStandardMaterial({
-          color: vfxColor,
-          emissive: vfxColor,
-          emissiveIntensity: 1.2,
-          roughness: 0.3,
-        });
-        orbGroup.add(new THREE.Mesh(meteorGeo, meteorMat));
-
-        const tailGeo = new THREE.ConeGeometry(0.55, 2.2, 8);
-        const tailMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.75 });
-        const tailMesh = new THREE.Mesh(tailGeo, tailMat);
-        tailMesh.position.y = 1.1;
-        orbGroup.add(tailMesh);
+        orbGroup = createAoeMesh3D(activeVfx.type, vfxColor);
       } else if (skillStyle === 'shield_pillar') {
-        // Vertical Sanctuary Light Pillar + Hexagonal Shield Dome
-        const pillarGeo = new THREE.CylinderGeometry(1.15, 1.15, 3.8, 16, 1, true);
-        const pillarMat = new THREE.MeshBasicMaterial({
-          color: vfxColor,
-          transparent: true,
-          opacity: 0.45,
-          side: THREE.DoubleSide,
-        });
-        orbGroup.add(new THREE.Mesh(pillarGeo, pillarMat));
-
-        const domeGeo = new THREE.IcosahedronGeometry(1.25, 1);
-        const domeMat = new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.75,
-        });
-        orbGroup.add(new THREE.Mesh(domeGeo, domeMat));
+        orbGroup = createShieldPillarMesh3D(activeVfx.type, vfxColor);
       } else if (skillStyle === 'control_prison') {
-        // 3D Crystal Prison Cage
-        const prisonGeo = new THREE.OctahedronGeometry(1.15, 0);
-        const prisonMat = new THREE.MeshBasicMaterial({
-          color: vfxColor,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.9,
-        });
-        orbGroup.add(new THREE.Mesh(prisonGeo, prisonMat));
+        orbGroup = createControlPrisonMesh3D(activeVfx.type, vfxColor);
       } else {
-        // Multi-Ring Energy Laser Spear (beam_stream)
-        const spearGeo = new THREE.ConeGeometry(0.32, 1.65, 8);
-        spearGeo.rotateX(Math.PI / 2);
-        const spearMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        orbGroup.add(new THREE.Mesh(spearGeo, spearMat));
-
-        const ringGeo = new THREE.TorusGeometry(0.52, 0.06, 8, 20);
-        const ringMat = new THREE.MeshBasicMaterial({ color: vfxColor });
-        orbGroup.add(new THREE.Mesh(ringGeo, ringMat));
+        orbGroup = createRangedProjectile3D(activeVfx.type, vfxColor);
       }
 
       orbGroup.position.copy(startPos);
@@ -995,7 +1358,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     });
 
     targetPositions.forEach((tPos) => {
-      const swGeo = new THREE.RingGeometry(0.4, 0.78, 32);
+      // Element-specific impact shockwave geometry (Hexagonal frost nova, Octagonal electric shock, etc.)
+      const swGeo =
+        activeVfx.type === 'ice'
+          ? new THREE.RingGeometry(0.35, 0.85, 6)
+          : activeVfx.type === 'lightning'
+          ? new THREE.RingGeometry(0.38, 0.88, 8)
+          : activeVfx.type === 'earth'
+          ? new THREE.RingGeometry(0.42, 0.95, 10)
+          : activeVfx.type === 'nature'
+          ? new THREE.RingGeometry(0.4, 0.82, 5)
+          : activeVfx.type === 'dark'
+          ? new THREE.RingGeometry(0.45, 0.85, 24)
+          : new THREE.RingGeometry(0.4, 0.78, 32);
       const swMat = new THREE.MeshBasicMaterial({
         color: vfxColor,
         side: THREE.DoubleSide,
@@ -1066,13 +1441,16 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       >
         <Box
           sx={{
-            minWidth: { xs: 106, sm: 132 },
-            px: 1,
-            py: 0.45,
-            borderRadius: 2,
-            bgcolor: 'rgba(9, 13, 22, 0.88)',
+            position: 'relative',
+            minWidth: { xs: 128, sm: 156 },
+            maxWidth: 168,
+            px: 0.8,
+            pt: 0.35,
+            pb: 0.35,
+            borderRadius: 1.5,
+            bgcolor: 'rgba(9, 13, 22, 0.90)',
             backdropFilter: 'blur(6px)',
-            border: `1.5px solid ${
+            border: `1.4px solid ${
               isCurrentTurn
                 ? '#38bdf8'
                 : isHoveredAoe
@@ -1081,116 +1459,89 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 ? '#4ade80'
                 : isSelectedTarget
                 ? '#f97316'
-                : 'rgba(255,255,255,0.16)'
+                : 'rgba(255,255,255,0.18)'
             }`,
             boxShadow: isCurrentTurn
-              ? '0 0 16px rgba(56, 189, 248, 0.55)'
-              : isHoveredAoe
-              ? '0 0 18px rgba(232, 121, 249, 0.65)'
-              : isHoveredBuff
-              ? '0 0 16px rgba(74, 222, 128, 0.55)'
+              ? '0 0 12px rgba(56, 189, 248, 0.6)'
               : isSelectedTarget
-              ? '0 0 14px rgba(249, 115, 22, 0.5)'
-              : '0 4px 12px rgba(0,0,0,0.65)',
+              ? '0 0 10px rgba(249, 115, 22, 0.5)'
+              : '0 3px 10px rgba(0,0,0,0.65)',
+            transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
         >
-          {isCurrentTurn && (
-            <Typography
-              variant="caption"
-              sx={{
-                display: 'block',
-                textAlign: 'center',
-                color: '#38bdf8',
-                fontWeight: 900,
-                fontSize: '0.58rem',
-                letterSpacing: '0.04em',
-              }}
-            >
-              ⚡ ĐANG HÀNH ĐỘNG
-            </Typography>
-          )}
-          {isHoveredAoe && (
-            <Typography
-              variant="caption"
-              sx={{
-                display: 'block',
-                textAlign: 'center',
-                color: '#e879f9',
-                fontWeight: 900,
-                fontSize: '0.58rem',
-              }}
-            >
-              💥 TOÀN THỂ AOE
-            </Typography>
-          )}
-          {isHoveredBuff && (
-            <Typography
-              variant="caption"
-              sx={{
-                display: 'block',
-                textAlign: 'center',
-                color: '#4ade80',
-                fontWeight: 900,
-                fontSize: '0.58rem',
-              }}
-            >
-              🛡️ BUFF ĐỒNG ĐỘI
-            </Typography>
-          )}
-          {!isHoveredAoe && isSelectedTarget && (
-            <Typography
-              variant="caption"
-              sx={{
-                display: 'block',
-                textAlign: 'center',
-                color: '#f97316',
-                fontWeight: 900,
-                fontSize: '0.58rem',
-              }}
-            >
-              🎯 MỤC TIÊU KHÓA
-            </Typography>
-          )}
-
-          {/* Unit Name & Level */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.5 }}>
-            <Typography
-              variant="caption"
-              fontWeight={800}
-              sx={{
-                color: '#f8fafc',
-                fontSize: '0.67rem',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: 92,
-              }}
-            >
-              {unit.group ? GROUP_CONFIG[unit.group]?.icon : ''}{ROLE_CONFIG[unit.role]?.icon || ''} {unit.name}
-            </Typography>
-            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.63rem' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.4, mb: 0.15 }}>
+            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem' }}>
               Lv.{unit.level}
             </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: ELEMENT_CONFIG[unit.element]?.color || '#f8fafc',
+                fontWeight: 900,
+                fontSize: '0.58rem',
+                lineHeight: 1,
+              }}
+            >
+              {ELEMENT_CONFIG[unit.element]?.icon} {ELEMENT_CONFIG[unit.element]?.label}
+            </Typography>
+            {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) && (
+              <Box
+                sx={{
+                  bgcolor: isCurrentTurn ? '#0284c7' : isSelectedTarget ? '#ea580c' : isHoveredAoe ? '#9333ea' : '#16a34a',
+                  color: '#fff',
+                  fontSize: '0.48rem',
+                  fontWeight: 900,
+                  px: 0.45,
+                  py: 0.05,
+                  borderRadius: 0.8,
+                }}
+              >
+                {isCurrentTurn ? 'Lượt' : isSelectedTarget ? 'Đích' : isHoveredAoe ? 'AoE' : 'Buff'}
+              </Box>
+            )}
           </Box>
+          <Typography
+            variant="caption"
+            fontWeight={900}
+            title={unit.name}
+            sx={{
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              textAlign: 'center',
+              color: '#f8fafc',
+              fontSize: '0.68rem',
+              lineHeight: 1.2,
+              mb: 0.3,
+              wordBreak: 'break-word',
+            }}
+          >
+            {unit.name}
+          </Typography>
 
-          {/* HP + Shield Bar */}
+          {/* HP Bar with High-Contrast Centered HP Number */}
           <Box
             sx={{
-              width: '100%',
-              height: 6,
-              bgcolor: 'rgba(255,255,255,0.12)',
-              borderRadius: 1,
-              overflow: 'hidden',
               position: 'relative',
-              mt: 0.25,
+              width: '100%',
+              height: 10,
+              bgcolor: 'rgba(255,255,255,0.12)',
+              borderRadius: 0.8,
+              overflow: 'hidden',
             }}
           >
             <Box
               sx={{
                 width: `${hpPct}%`,
                 height: '100%',
-                bgcolor: hpPct > 50 ? '#22c55e' : hpPct > 25 ? '#eab308' : '#ef4444',
-                transition: 'width 0.35s ease',
+                background:
+                  hpPct > 50
+                    ? 'linear-gradient(90deg, #16a34a, #22c55e)'
+                    : hpPct > 25
+                    ? 'linear-gradient(90deg, #ca8a04, #eab308)'
+                    : 'linear-gradient(90deg, #b91c1c, #ef4444)',
+                transition: 'width 0.3s ease',
               }}
             />
             {shieldPct > 0 && (
@@ -1205,48 +1556,55 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 }}
               />
             )}
+            <Typography
+              variant="caption"
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.58rem',
+                fontWeight: 900,
+                color: '#ffffff',
+                textShadow: '0 1px 2px rgba(0,0,0,0.95), 0 0 4px rgba(0,0,0,0.85)',
+                lineHeight: 1,
+                letterSpacing: '0.02em',
+              }}
+            >
+              {unit.currentHp}{unit.barrierHp > 0 ? `+${unit.barrierHp}🛡️` : ''}
+            </Typography>
           </Box>
 
-          {/* SPD Action Bar (ATB Gauge) */}
-          <Box
-            sx={{
-              width: '100%',
-              height: 3,
-              bgcolor: 'rgba(255,255,255,0.08)',
-              borderRadius: 1,
-              overflow: 'hidden',
-              my: 0.25,
-            }}
-          >
+          {/* Slim Speed ATB Gauge + 3 Energy Pips */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
             <Box
               sx={{
-                width: `${atbPct}%`,
-                height: '100%',
-                bgcolor: '#38bdf8',
-                transition: 'width 0.25s ease',
+                flex: 1,
+                height: 2.5,
+                bgcolor: 'rgba(255,255,255,0.1)',
+                borderRadius: 0.5,
+                overflow: 'hidden',
               }}
-            />
-          </Box>
+            >
+              <Box
+                sx={{
+                  width: `${atbPct}%`,
+                  height: '100%',
+                  bgcolor: '#38bdf8',
+                  boxShadow: '0 0 4px #38bdf8',
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </Box>
 
-          {/* HP Numbers, Status Icons & Energy Pips */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Typography variant="caption" sx={{ color: '#cbd5e1', fontSize: '0.58rem', fontWeight: 700 }}>
-              {unit.currentHp}
-              {unit.barrierHp > 0 ? `+${unit.barrierHp}🛡️` : ''}
-            </Typography>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
-              {unit.statusIcons.map((ic, i) => (
-                <span key={i} style={{ fontSize: '0.64rem' }}>
-                  {ic}
-                </span>
-              ))}
+            <Box sx={{ display: 'flex', gap: 0.3, alignItems: 'center' }}>
               {[1, 2, 3].map((pip) => (
                 <Box
                   key={pip}
                   sx={{
-                    width: 5,
-                    height: 5,
+                    width: 4,
+                    height: 4,
                     borderRadius: '50%',
                     bgcolor: unit.energy >= pip ? '#fde047' : 'rgba(255,255,255,0.18)',
                     boxShadow: unit.energy >= pip ? '0 0 4px #fde047' : 'none',
@@ -1312,8 +1670,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       sx={{
         position: 'relative',
         width: '100%',
-        height: { xs: 440, sm: 520 },
-        borderRadius: 3,
+        flex: 1,
+        minHeight: 0,
+        height: '100%',
+        borderRadius: 0,
         overflow: 'hidden',
         bgcolor: '#090d16',
         border: `1.5px solid ${themeCfg.ringCss}66`,
@@ -1335,54 +1695,42 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         }}
       />
 
-      {/* TOP BAR OVERLAY: Stage Title + Camera Mode Switcher + SPD/ATB Turn Order Timeline */}
       <Box
         sx={{
-          position: 'relative',
+          position: 'absolute',
+          left: 12,
+          right: 12,
+          bottom: 56,
           zIndex: 20,
-          px: 2,
-          py: 1,
-          background: 'linear-gradient(180deg, rgba(9, 14, 23, 0.9) 0%, rgba(9, 14, 23, 0) 100%)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
+          alignItems: 'flex-end',
           gap: 1,
+          pointerEvents: 'none',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap', pointerEvents: 'auto' }}>
           <Chip
-            label={themeCfg.label}
-            size="small"
-            sx={{
-              bgcolor: 'rgba(15, 23, 42, 0.92)',
-              color: '#f8fafc',
-              border: `1px solid ${themeCfg.ringCss}`,
-              fontWeight: 900,
-              fontSize: '0.68rem',
-            }}
-          />
-          <Chip
-            label={layoutMode === 'vertical' ? '📐 Sàn Dọc Chữ Nhật' : '↔️ Sàn Ngang Cổ Điển'}
+            label={layoutMode === 'vertical' ? 'Dọc' : 'Ngang'}
             size="small"
             onClick={() => setLayoutMode((prev) => (prev === 'vertical' ? 'horizontal' : 'vertical'))}
             sx={{
               cursor: 'pointer',
-              bgcolor: 'rgba(34, 197, 94, 0.18)',
-              color: '#4ade80',
-              border: '1px solid rgba(34, 197, 94, 0.45)',
-              fontWeight: 900,
-              fontSize: '0.66rem',
-              '&:hover': { bgcolor: 'rgba(34, 197, 94, 0.3)' },
+              height: 22,
+              bgcolor: 'rgba(15, 23, 42, 0.72)',
+              color: '#bbf7d0',
+              border: '1px solid rgba(255,255,255,0.16)',
+              fontWeight: 800,
+              fontSize: '0.62rem',
             }}
           />
           <Chip
             label={
               cameraMode === 'cinematic'
-                ? '🎥 Góc máy: Điện Ảnh'
+                ? 'Gần'
                 : cameraMode === 'tactical'
-                ? '🎥 Góc máy: Toàn Cảnh'
-                : '🎥 Góc máy: Xoay 360°'
+                ? 'Xa'
+                : 'Xoay'
             }
             size="small"
             onClick={() =>
@@ -1392,16 +1740,16 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             }
             sx={{
               cursor: 'pointer',
-              bgcolor: 'rgba(56, 189, 248, 0.16)',
-              color: '#38bdf8',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              height: 22,
+              bgcolor: 'rgba(15, 23, 42, 0.72)',
+              color: '#7dd3fc',
+              border: '1px solid rgba(255,255,255,0.16)',
               fontWeight: 800,
-              fontSize: '0.66rem',
-              '&:hover': { bgcolor: 'rgba(56, 189, 248, 0.28)' },
+              fontSize: '0.62rem',
             }}
           />
-          <Typography variant="caption" fontWeight={800} sx={{ color: '#e2e8f0', textShadow: '0 1px 4px #000' }}>
-            {stageTitle} • Hiệp {turnNumber}
+          <Typography variant="caption" fontWeight={800} sx={{ color: '#f8fafc', textShadow: '0 1px 4px #000' }}>
+            Hiệp {turnNumber}
           </Typography>
         </Box>
 
@@ -1415,11 +1763,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             py: 0.4,
             borderRadius: 2,
             border: '1px solid rgba(255,255,255,0.14)',
+            pointerEvents: 'auto',
+            maxWidth: '58%',
+            overflowX: 'auto',
+            display: showTurnHud ? 'flex' : 'none',
           }}
         >
-          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800, fontSize: '0.65rem', mr: 0.5 }}>
-            THANH TỐC ĐỘ (ATB):
-          </Typography>
           {turnOrderQueue.map((item, qIdx) => (
             <Box
               key={`${item.side}_${item.index}_${qIdx}`}

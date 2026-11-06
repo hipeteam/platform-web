@@ -18,7 +18,6 @@ import {
   MenuBookOutlined as MenuBookIcon,
   SportsEsportsOutlined as GameIcon,
   WbTwilightOutlined as DaylightIcon,
-  FavoriteBorderOutlined as LoveLabIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
@@ -82,12 +81,7 @@ export function Layout({ children }: LayoutProps) {
       shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
       icon: <MenuBookIcon />,
     },
-    {
-      path: '/love-lab',
-      label: lang === 'vi' ? 'Xưởng tình yêu' : 'Love Lab',
-      shortLabel: 'Love Lab',
-      icon: <LoveLabIcon />,
-    },
+
   ], [lang]);
 
   const isActive = (path: string) => {
@@ -105,6 +99,7 @@ export function Layout({ children }: LayoutProps) {
 
   const activeItem = menuItems.find((item) => isActive(item.path)) || menuItems[0];
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
+  const isArenaImmersive = location.pathname.startsWith('/anima-arena');
 
   // Shared glass surface styling tokens
   const glassSurface = {
@@ -130,6 +125,7 @@ export function Layout({ children }: LayoutProps) {
       {/* 1. Global Floating Glass Topbar (Synchronized width with Main Content) */}
       <Box
         sx={{
+          display: isArenaImmersive ? 'none' : 'block',
           position: 'sticky',
           top: { xs: 8, md: 16 },
           zIndex: 90,
@@ -292,7 +288,7 @@ export function Layout({ children }: LayoutProps) {
         data-testid="global-platform-sidebar"
         sx={{
           ...glassSurface,
-          display: { xs: 'none', md: 'flex' },
+          display: isArenaImmersive ? 'none' : { xs: 'none', md: 'flex' },
           position: 'fixed',
           left: '16px',
           top: '16px',
@@ -501,7 +497,7 @@ export function Layout({ children }: LayoutProps) {
       <Box
         component="nav"
         sx={{
-          display: { xs: 'flex', md: 'none' },
+          display: isArenaImmersive ? 'none' : { xs: 'flex', md: 'none' },
           position: 'fixed',
           bottom: 0,
           left: 0,
@@ -589,15 +585,16 @@ export function Layout({ children }: LayoutProps) {
         component="main"
         sx={{
           flex: 1,
-          ml: { xs: 0, md: '96px' },
-          px: { xs: 1.5, sm: 2.5, md: 3 },
+          ml: isArenaImmersive ? 0 : { xs: 0, md: '96px' },
+          px: isArenaImmersive ? 0 : { xs: 1.5, sm: 2.5, md: 3 },
           pt: 0,
-          pb: { xs: '84px', md: '36px' },
+          pb: isArenaImmersive ? 0 : { xs: '84px', md: '36px' },
           minWidth: 0,
+          minHeight: isArenaImmersive ? '100dvh' : undefined,
           position: 'relative',
         }}
       >
-        <Box sx={{ width: '100%', maxWidth: 1536, mx: 'auto' }}>
+        <Box sx={{ width: '100%', maxWidth: isArenaImmersive ? 'none' : 1536, mx: 'auto', height: isArenaImmersive ? '100%' : undefined }}>
           {children}
         </Box>
       </Box>

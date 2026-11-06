@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { getOrCreateGuestId, getGuestProfile, linkGuestAccount, clearGuestSession } from "./guest-auth";
+import { getOrCreateGuestId, getGuestProfile, linkGuestAccount, clearGuestSession, setGuestDisplayName } from "./guest-auth";
 
 describe("Anima Arena Guest Auth Unit Tests", () => {
   beforeEach(() => {
@@ -32,6 +32,12 @@ describe("Anima Arena Guest Auth Unit Tests", () => {
     expect(profile.isLinked).toBe(true);
     expect(profile.linkedEmail).toBe("tamer_hero@example.com");
     expect(profile.guestId).toBe(guestId); // Preserved!
+  });
+
+  it("saves a custom display name without requiring registration", () => {
+    const result = setGuestDisplayName("  Hiệp  ");
+    expect(result.success).toBe(true);
+    expect(getGuestProfile().displayName).toBe("Hiệp");
   });
 
   it("rejects invalid email formats during account linking", () => {

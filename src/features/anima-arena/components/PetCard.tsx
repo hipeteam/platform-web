@@ -70,7 +70,7 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
         {/* EXP Bar */}
         <Box sx={{ mb: 2 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-            <Typography variant="caption" color="text.secondary">Kinh nghiệm (XP)</Typography>
+            <Typography variant="caption" color="text.secondary">XP</Typography>
             <Typography variant="caption" fontWeight="bold">{pet.xp} / {xpRequired}</Typography>
           </Box>
           <LinearProgress
@@ -85,26 +85,26 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
         {/* Combat Stats */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5, mb: 2 }}>
           <Box>
-            <Typography variant="caption" color="text.secondary">Sinh lực (HP)</Typography>
+            <Typography variant="caption" color="text.secondary">HP</Typography>
             <Typography variant="body2" fontWeight="bold">{pet.current_hp} / {pet.max_hp}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Tấn công (ATK)</Typography>
+            <Typography variant="caption" color="text.secondary">ATK</Typography>
             <Typography variant="body2" fontWeight="bold" color="error.main">{pet.attack}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Phòng thủ (DEF)</Typography>
+            <Typography variant="caption" color="text.secondary">DEF</Typography>
             <Typography variant="body2" fontWeight="bold" color="primary.main">{pet.defense}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Tốc độ (SPD)</Typography>
+            <Typography variant="caption" color="text.secondary">SPD</Typography>
             <Typography variant="body2" fontWeight="bold" color="success.main">{pet.speed}</Typography>
           </Box>
         </Box>
 
         {/* Skills Preview */}
         <Typography variant="caption" color="text.secondary" fontWeight="bold" sx={{ display: "block", mb: 1 }}>
-          KỸ NĂNG CHIẾN ĐẤU:
+          Chiêu
         </Typography>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, mb: 2 }}>
           {pet.skills.map((skill) => (
@@ -122,7 +122,7 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
                 {skill.name}
               </Typography>
               <Typography variant="caption" color="primary.main">
-                {skill.power ? `${skill.power} Uy lực` : "Kỹ năng đặc biệt"}
+                {skill.power ? `${skill.power}` : "Buff"}
               </Typography>
             </Box>
           ))}

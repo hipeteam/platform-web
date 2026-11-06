@@ -111,7 +111,8 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     expect(starRes.success).toBe(true);
     expect(starRes.beast?.stars).toBe(2);
 
-    // AFK harvest
+    // AFK harvest (simulate 2 hours of elapsed time)
+    beastInventoryService.setLastAfkTimeForTests(Date.now() - 7200 * 1000);
     const afkRes = beastInventoryService.collectAfkHabitatRewards();
     expect(afkRes.gold).toBeGreaterThan(0);
 
@@ -119,5 +120,43 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     const team = beastInventoryService.getActiveTeam();
     expect(team.length).toBeGreaterThanOrEqual(1);
     expect(team.length).toBeLessThanOrEqual(3);
+  });
+
+  it('guarantees Anti-One-Shot protection for healthy units', () => {
+    const attackerBeast = createStarterBeast('ember_lizard', 'Dragon');
+    const defenderBeast = createStarterBeast('rabbit_moon', 'Bunny');
+    attackerBeast.level = 50; // Super high level
+    defenderBeast.level = 1;
+
+    const attackerState = createCombatantState(attackerBeast);
+    const defenderState = createCombatantState(defenderBeast);
+
+    // Super devastating ultimate skill
+    const nukeSkill = {
+      id: 'super_nuke',
+      name: 'Super Nuke',
+      element: 'fire' as const,
+      power: 200,
+      energyCost: 3,
+      category: 'special' as const,
+      description: 'Massive blast',
+    };
+
+    const result = calculateDamage(attackerState, defenderState, nukeSkill);
+    // Even against an overwhelming attack, a healthy unit does not die in 1 hit (damage <= 72% maxHp)
+    expect(result.finalDamage).toBeLessThanOrEqual(Math.round(defenderState.maxHp * 0.72));
+    expect(result.log).toContain('Chống 1-Shot sống sót');
+  });
+
+  it('handles progressive EXP accumulation and automatic leveling curve', () => {
+    const beasts = beastInventoryService.getBeasts();
+    const testBeast = beasts[0];
+    const initialLevel = testBeast.level;
+
+    // Grant a big chunk of EXP
+    const expResult = beastInventoryService.addExpToBeast(testBeast.instanceId, 300);
+    expect(expResult.success).toBe(true);
+    expect(expResult.levelsGained).toBeGreaterThan(0);
+    expect(expResult.beast?.level).toBeGreaterThan(initialLevel);
   });
 });

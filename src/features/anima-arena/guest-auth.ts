@@ -1,5 +1,6 @@
 const GUEST_ID_KEY = "anima_arena_guest_id";
 const GUEST_LINKED_ACCOUNT_KEY = "anima_arena_linked_account";
+const DISPLAY_NAME_KEY = "anima_arena_display_name";
 
 const memoryStore = new Map<string, string>();
 
@@ -52,13 +53,24 @@ export function getGuestProfile(): GuestProfile {
     }
   }
 
+  const storedName = storage.getItem(DISPLAY_NAME_KEY)?.trim();
+
   return {
     guestId,
-    displayName: `Tamer ${guestId.slice(-4).toUpperCase()}`,
+    displayName: storedName && storedName.length >= 2 ? storedName : `Tamer ${guestId.slice(-4).toUpperCase()}`,
     linkedEmail,
     isLinked: Boolean(linkedEmail),
     createdAt: new Date().toISOString(),
   };
+}
+
+export function setGuestDisplayName(name: string): { success: boolean; message: string; displayName: string } {
+  const cleaned = name.trim().replace(/\s+/g, " ").slice(0, 24);
+  if (cleaned.length < 2) {
+    return { success: false, message: "Tên 2–24 ký tự.", displayName: getGuestProfile().displayName };
+  }
+  getStorage().setItem(DISPLAY_NAME_KEY, cleaned);
+  return { success: true, message: "Đã lưu tên.", displayName: cleaned };
 }
 
 export function linkGuestAccount(email: string): { success: boolean; message: string } {
@@ -79,7 +91,7 @@ export function linkGuestAccount(email: string): { success: boolean; message: st
 
   return {
     success: true,
-    message: `Đã liên kết an toàn tài khoản với email ${email}. Toàn bộ Linh thú và điểm đấu trường được bảo lưu!`,
+    message: `Đã liên kết ${email}.`,
   };
 }
 

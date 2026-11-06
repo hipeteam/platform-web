@@ -77,7 +77,7 @@ export function ConnectionStatusBar({ status, guestId, onReconnect }: Connection
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
         <Chip
           icon={status === "CONNECTED" ? <WifiIcon fontSize="small" /> : <WifiOffIcon fontSize="small" />}
-          label={`Máy chủ Realtime: ${status}`}
+          label={status}
           color={getStatusColor()}
           variant="outlined"
           size="small"
@@ -105,7 +105,7 @@ export function ConnectionStatusBar({ status, guestId, onReconnect }: Connection
             onClick={() => setOpenLinkModal(true)}
             sx={{ textTransform: "none", py: 0 }}
           >
-            Liên kết tài khoản
+            Liên kết
           </Button>
         )}
       </Box>
@@ -118,11 +118,10 @@ export function ConnectionStatusBar({ status, guestId, onReconnect }: Connection
 
       {/* Account Linking Modal */}
       <Dialog open={openLinkModal} onClose={() => setOpenLinkModal(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Liên kết tài khoản Tamer</DialogTitle>
+        <DialogTitle>Liên kết</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Liên kết email để bảo vệ tiến trình, Linh thú và điểm Elo của bạn khi đổi trình duyệt hoặc thiết bị.
-            Dữ liệu Linh thú hiện tại sẽ được bảo lưu nguyên vẹn.
+            Email giữ tiến trình khi đổi máy.
           </Typography>
 
           {linkMsg && (
@@ -133,7 +132,7 @@ export function ConnectionStatusBar({ status, guestId, onReconnect }: Connection
 
           <TextField
             autoFocus
-            label="Email của bạn"
+            label="Email"
             type="email"
             fullWidth
             size="small"
@@ -145,7 +144,7 @@ export function ConnectionStatusBar({ status, guestId, onReconnect }: Connection
         <DialogActions>
           <Button onClick={() => setOpenLinkModal(false)}>Hủy</Button>
           <Button variant="contained" onClick={handleLink} disabled={!emailInput.trim()}>
-            Lưu liên kết
+            Lưu
           </Button>
         </DialogActions>
       </Dialog>

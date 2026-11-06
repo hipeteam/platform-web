@@ -86,7 +86,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <TrophyIcon sx={{ color: "#fbbf24", fontSize: "1.8rem" }} />
           <Typography variant="h6" fontWeight={900} sx={{ color: "#f8fafc" }}>
-            Hồ Sơ Danh Vọng & Kỷ Lục Đấu Trường
+            Hồ sơ
           </Typography>
         </Box>
         <IconButton size="small" onClick={onClose} sx={{ color: "#94a3b8", "&:hover": { color: "#fff" } }}>
@@ -113,7 +113,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
             "&:hover": { bgcolor: "rgba(56, 189, 248, 0.25)" },
           }}
         >
-          👤 Kỷ Lục & Huy Hiệu Cá Nhân
+          Cá nhân
         </Button>
         <Button
           size="small"
@@ -132,7 +132,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
             "&:hover": { bgcolor: "rgba(251, 191, 36, 0.25)" },
           }}
         >
-          👥 Bảng Xếp Hạng Đồng Đội (Toàn Server)
+          Bảng xếp hạng
         </Button>
       </Box>
 
@@ -176,7 +176,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
                   </Typography>
                 </Box>
                 <Typography variant="caption" sx={{ color: "#94a3b8" }}>
-                  Điểm kinh nghiệm: <b>{rank.exp} EXP</b> • Tiến độ lên cấp bậc kế tiếp:
+                  {rank.exp} EXP
                 </Typography>
                 <Box sx={{ mt: 1, width: { xs: "100%", sm: 280 } }}>
                   <LinearProgress
@@ -196,7 +196,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
 
               <Box sx={{ textAlign: { xs: "left", sm: "right" } }}>
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block" }}>
-                  Huy Hiệu Đã Mở Khóa:
+                  Huy hiệu
                 </Typography>
                 <Typography variant="h5" fontWeight={900} sx={{ color: "#38bdf8" }}>
                   {unlockedCount} / {ACHIEVEMENTS.length}
@@ -205,9 +205,6 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
             </Paper>
 
             {/* 4 Core Career High-Score Cards */}
-            <Typography variant="caption" fontWeight={800} sx={{ color: "#cbd5e1", mb: 1, display: "block" }}>
-              KỶ LỤC CÁ NHÂN ĐỈNH CAO:
-            </Typography>
 
             <Box
               sx={{
@@ -229,7 +226,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               >
                 <StreakIcon sx={{ color: "#fbbf24", fontSize: "1.4rem", mb: 0.3 }} />
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block" }}>
-                  Điểm Kỷ Lục
+                  Điểm
                 </Typography>
                 <Typography variant="h6" fontWeight={900} sx={{ color: "#fbbf24" }}>
                   {careerStats.highestScore}
@@ -248,7 +245,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               >
                 <MedalIcon sx={{ color: "#f87171", fontSize: "1.4rem", mb: 0.3 }} />
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block" }}>
-                  Hạ Gục Kỷ Lục
+                  Kill
                 </Typography>
                 <Typography variant="h6" fontWeight={900} sx={{ color: "#f87171" }}>
                   {careerStats.highestKills} mạng
@@ -267,7 +264,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               >
                 <Typography sx={{ fontSize: "1.4rem", mb: 0.3 }}>🐍</Typography>
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block" }}>
-                  Độ Dài Tối Đa
+                  Dài
                 </Typography>
                 <Typography variant="h6" fontWeight={900} sx={{ color: "#38bdf8" }}>
                   {careerStats.maxLength} đốt
@@ -286,7 +283,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               >
                 <GamepadIcon sx={{ color: "#4ade80", fontSize: "1.4rem", mb: 0.3 }} />
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block" }}>
-                  Tổng Trận Đấu
+                  Trận
                 </Typography>
                 <Typography variant="h6" fontWeight={900} sx={{ color: "#4ade80" }}>
                   {careerStats.totalMatches} trận
@@ -295,9 +292,6 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
             </Box>
 
             {/* Achievements Grid */}
-            <Typography variant="caption" fontWeight={800} sx={{ color: "#cbd5e1", mb: 1.2, display: "block" }}>
-              HUY HIỆU DANH DỰ ĐẤU TRƯỜNG ({unlockedCount}/{ACHIEVEMENTS.length}):
-            </Typography>
 
             <Box
               sx={{
@@ -391,7 +385,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
           <Box sx={{ minHeight: 340 }}>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
               <Typography variant="caption" fontWeight={800} sx={{ color: "#cbd5e1" }}>
-                TOP CAO THỦ ĐỒNG ĐỘI (GHI NHẬN TẬP TRUNG TỪ BACKEND):
+                Top
               </Typography>
               <Button
                 size="small"
@@ -407,7 +401,7 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               <Box sx={{ textAlign: "center", py: 8 }}>
                 <CircularProgress size={32} />
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block", mt: 1 }}>
-                  Đang tải bảng xếp hạng đồng đội từ máy chủ...
+                  Đang tải…
                 </Typography>
               </Box>
             ) : teamList.length === 0 ? (
@@ -423,10 +417,10 @@ export const SlitherCareerModal: React.FC<SlitherCareerModalProps> = ({
               >
                 <Typography sx={{ fontSize: "2rem", mb: 1 }}>🏆</Typography>
                 <Typography variant="subtitle1" fontWeight={800} sx={{ color: "#f8fafc" }}>
-                  Chưa Có Bản Ghi Kỷ Lục Nào Trên Máy Chủ!
+                  Trống
                 </Typography>
                 <Typography variant="caption" sx={{ color: "#94a3b8", display: "block", mt: 0.5 }}>
-                  Hãy vào trận, ghi thật nhiều điểm và trở thành người đầu tiên bước lên ngôi đầu Bảng Vàng Đồng Đội!
+                  Vào trận để lên bảng.
                 </Typography>
               </Paper>
             ) : (

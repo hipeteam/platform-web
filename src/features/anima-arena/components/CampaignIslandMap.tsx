@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Box,
-  Chip,
   Typography,
   Button,
   Dialog,
@@ -10,7 +9,6 @@ import {
   DialogActions,
 } from '@mui/material';
 import {
-  Star as StarIcon,
   Paid as GoldIcon,
   Diamond as DiamondIcon,
   Edit as EditIcon,
@@ -21,9 +19,10 @@ import { BEAST_CATALOG, ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCat
 import { CAMPAIGN_REGIONS } from '../data/campaignStages';
 import { GROUND_DIFF_URL } from '../services/groundAssets';
 import { CampaignMap2D } from './CampaignMap2D';
+import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastInventoryService } from '../services/beastInventoryService';
 import { CampaignOnboarding } from './CampaignOnboarding';
-import { resolveBattlePayout, STAMINA_GEM_PACK } from '../services/beastEconomy';
+import { resolveBattlePayout, resolveStaminaCost, STAMINA_GEM_PACK } from '../services/beastEconomy';
 
 export interface CampaignMapNode {
   id: number;
@@ -95,51 +94,6 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
 
   return (
     <Box component="section" sx={{ color: '#e2e8f0', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Top Map Header Bar */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 1.2,
-          px: 0.5,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Chip
-            label={selectedRegion.name}
-            size="small"
-            sx={{
-              height: 22,
-              bgcolor: 'rgba(255,255,255,0.08)',
-              color: selectedRegion.color,
-              fontWeight: 900,
-              fontSize: '0.68rem',
-            }}
-          />
-        </Box>
-
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.4,
-              bgcolor: 'rgba(234, 179, 8, 0.15)',
-              px: 1,
-              py: 0.25,
-              borderRadius: 2,
-              border: '1px solid rgba(234, 179, 8, 0.3)',
-            }}
-          >
-            <StarIcon sx={{ color: '#facc15', fontSize: 16 }} />
-            <Typography variant="caption" fontWeight={900} sx={{ color: '#fef08a' }}>
-              {totalStars} / {nodes.length * 3}
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-
       {/* Campaign map (left) + quick dispatch card (right) */}
       <Box
         sx={{
@@ -159,8 +113,8 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
             borderRadius: 2.5,
             border: '1.5px solid rgba(56, 189, 248, 0.25)',
             bgcolor: '#0a111a',
-            minHeight: { xs: 420, sm: 0 },
-            height: { xs: '52vh', md: '100%' },
+            minHeight: { xs: 480, sm: 0 },
+            height: { xs: '58vh', md: '100%' },
             boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
           }}
         >
@@ -209,33 +163,11 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
           <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
               <Typography variant="caption" fontWeight={900} sx={{ color: selectedRegion.color }}>
-                {selectedRegion.name.toUpperCase()}
+                {selectedRegion.name}
               </Typography>
-              <Chip
-                label={
-                  isCompleted
-                    ? '★ Đã xong'
-                    : selected.kind === 'final' || selected.kind === 'boss'
-                      ? isUnlocked
-                        ? 'Trùm'
-                        : 'Khóa'
-                      : isUnlocked
-                        ? 'Đang mở'
-                        : 'Chưa tới'
-                }
-                size="small"
-                sx={{
-                  height: 20,
-                  fontSize: '0.62rem',
-                  fontWeight: 900,
-                  bgcolor: isCompleted
-                    ? 'rgba(34, 197, 94, 0.2)'
-                    : isUnlocked
-                    ? 'rgba(234, 179, 8, 0.2)'
-                    : 'rgba(148, 163, 184, 0.15)',
-                  color: isCompleted ? '#4ade80' : isUnlocked ? '#fde047' : '#94a3b8',
-                }}
-              />
+              <Typography variant="caption" fontWeight={900} sx={{ color: '#fef08a' }}>
+                {totalStars}/{nodes.length * 3}
+              </Typography>
             </Box>
 
             <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', lineHeight: 1.25 }}>
@@ -282,15 +214,25 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
                       key={idx}
                       sx={{
                         flex: 1,
-                        p: 0.6,
+                        p: 0.5,
                         borderRadius: 1.5,
                         bgcolor: 'rgba(255,255,255,0.04)',
                         border: '1px solid rgba(255,255,255,0.08)',
                         textAlign: 'center',
+                        minWidth: 0,
                       }}
                     >
-                      <Typography variant="caption" fontWeight={900} sx={{ color: elem?.color || '#cbd5e1', fontSize: '0.62rem', display: 'block' }}>
-                        {elem?.badge.split(' ')[1] || '🔥'} Lv.{enemy.level}
+                      <Box sx={{ height: 52, display: 'grid', placeItems: 'center' }}>
+                        <MythicBeastVisual
+                          speciesId={enemy.speciesId}
+                          element={sp?.element || 'fire'}
+                          stage={(sp?.stage || 1) as 1 | 2 | 3}
+                          rarity={sp?.rarity}
+                          size={52}
+                        />
+                      </Box>
+                      <Typography variant="caption" fontWeight={800} sx={{ color: elem?.color || '#cbd5e1', fontSize: '0.58rem', display: 'block' }}>
+                        {elem?.label || 'Hỏa'} · {enemy.level}
                       </Typography>
                       <Typography variant="caption" noWrap sx={{ color: '#f8fafc', fontSize: '0.62rem', fontWeight: 800, display: 'block' }}>
                         {enemy.name}
@@ -327,15 +269,28 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
                       key={beast.instanceId || idx}
                       sx={{
                         flex: 1,
-                        p: 0.6,
+                        p: 0.5,
                         borderRadius: 1.5,
                         bgcolor: 'rgba(56, 189, 248, 0.08)',
                         border: '1px solid rgba(56, 189, 248, 0.25)',
                         textAlign: 'center',
+                        minWidth: 0,
                       }}
                     >
-                      <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8', fontSize: '0.62rem', display: 'block' }}>
-                        {role?.icon || '⚔️'} Lv.{beast.level}
+                      <Box sx={{ height: 52, display: 'grid', placeItems: 'center' }}>
+                        <MythicBeastVisual
+                          speciesId={beast.speciesId}
+                          element={sp?.element || 'fire'}
+                          stage={(sp?.stage || 1) as 1 | 2 | 3}
+                          level={beast.level}
+                          rarity={sp?.rarity}
+                          isShiny={beast.isShiny}
+                          variant={beast.variant}
+                          size={52}
+                        />
+                      </Box>
+                      <Typography variant="caption" fontWeight={800} sx={{ color: '#38bdf8', fontSize: '0.58rem', display: 'block' }}>
+                        {role?.label || 'Chiến'} · {beast.level}
                       </Typography>
                       <Typography variant="caption" noWrap sx={{ color: '#f8fafc', fontSize: '0.62rem', fontWeight: 800, display: 'block' }}>
                         {beast.nickname}
@@ -349,15 +304,14 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
 
           {/* Primary CTA: Launch Combat with Stamina check */}
           {(() => {
-            const staminaCost = selected.kind === 'final' || selected.kind === 'boss' ? 15 : selected.kind === 'elite' ? 12 : 10;
+            const staminaCost = resolveStaminaCost('pve', selected.kind);
             const handleLaunchBattle = () => {
-              const res = beastInventoryService.consumeStamina(staminaCost);
-              if (!res.success) {
-                setStaminaError(res.message || 'Không đủ thể lực!');
+              const current = beastInventoryService.getResources().stamina ?? 100;
+              if (current < staminaCost) {
+                setStaminaError(`Không đủ thể lực! Cần ${staminaCost}⚡ (còn ${current}).`);
                 setStaminaDialogOpen(true);
                 return;
               }
-              setUserResources(beastInventoryService.getResources());
               onStartStage?.(selected.id);
             };
 

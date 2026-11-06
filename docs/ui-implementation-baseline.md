@@ -27,6 +27,7 @@ Versions from `package.json` and `package-lock.json`: React/React DOM 18.3.1, Vi
     - `/anima-arena/team`: **Đội Hình 3v3 (Squad Formation & Matchup Planner)** — frontline/backline slot assignment, group/element synergy preview, elemental counter matrix, and direct launch to the active campaign stage.
     - `/anima-arena/combat` (`?stage=N&node=ID` or `?mode=pvp`): **Chuẩn Bị & Giao Chiến 3v3 (Combat Arena)** — `READY`, `FIGHTING`, and `FINISHED` phases, randomized or boss encounters, first-clear vs repeat reward accounting, and context-preserving return to the campaign map.
     - `/anima-arena/summon`: **Triệu Hồi & Đổi Mảnh (Summon Altar & Shard Shop)** — transparent odds, 40-pull pity counter, 1x/10x summon, and guaranteed shard exchange.
+    - `/anima-arena/slither`: **Rắn (Slither Arena)** — separate addressable mode from Beast Arena; toggling Thú ↔ Rắn uses this route, lazy-loads the snake canvas, and restores the last beast subpath on return.
     - `/arena`: retained compatibility alias into the Arena space.
 - **State and persistence (`src/features/anima-arena/services/beastInventoryService.ts`):**
   - Preserves all existing `localStorage` keys (`anima_beasts_inventory_v1`, `anima_beasts_resources_v1`, `anima_beasts_pity_count_v1`, `anima_beasts_active_team_v1`, `anima_beasts_last_afk_time_v1`, `anima_beasts_unlocked_biomes_v1`, `anima_beasts_biome_levels_v1`, `anima_beasts_stage_progress_v1`).

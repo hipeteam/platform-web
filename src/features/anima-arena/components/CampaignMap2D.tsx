@@ -35,9 +35,20 @@ interface IslandSpec {
 }
 
 const WORLD = { w: 760, h: 3180 };
-const ZOOM_MIN = 0.45;
+const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 1.7;
-const ZOOM_DEFAULT = 0.78;
+const ZOOM_DEFAULT = 1;
+const MIN_READABLE_SCALE = 0.9;
+const NODE_SIZE = 64;
+
+const BIOME_CAPTION: Record<Biome, string> = {
+  forest: 'Rừng',
+  meadow: 'Đồng',
+  ocean: 'Biển',
+  volcano: 'Núi lửa',
+  thunder: 'Sấm',
+  void: 'Hư không',
+};
 
 const ISLAND_META: Omit<IslandSpec, 'id' | 'from' | 'to' | 'x' | 'y' | 'w' | 'h'>[] = [
   { name: 'Bìa rừng', side: 'left', tex: 'moss', tint: '#86efac', biome: 'forest' },
@@ -165,6 +176,16 @@ function IslandArt({ isle }: { isle: IslandSpec }) {
   const showReef = isle.biome === 'ocean' || isle.biome === 'meadow' || isle.biome === 'forest';
   return (
     <Box sx={{ position: 'absolute', left: isle.x, top: isle.y, width: isle.w, height: isle.h, pointerEvents: 'none' }}>
+      <Box
+        sx={{
+          position: 'absolute',
+          inset: '-6% -8% -4% -8%',
+          borderRadius: '46%',
+          bgcolor: isle.tint,
+          opacity: 0.18,
+          filter: 'blur(18px)',
+        }}
+      />
       <Box
         sx={{
           position: 'absolute',
@@ -311,25 +332,27 @@ function IslandArt({ isle }: { isle: IslandSpec }) {
           />
         </>
       )}
-      <Typography
-        component="span"
+      <Box
         sx={{
           position: 'absolute',
-          left: isle.side === 'left' ? 12 : 'auto',
-          right: isle.side === 'right' ? 12 : 'auto',
+          left: isle.side === 'left' ? 10 : 'auto',
+          right: isle.side === 'right' ? 10 : 'auto',
           top: 8,
           px: 1.1,
-          py: 0.35,
+          py: 0.4,
           borderRadius: 2,
-          bgcolor: 'rgba(255,252,245,0.92)',
-          color: '#334155',
-          fontWeight: 800,
-          fontSize: 13,
+          bgcolor: 'rgba(255,252,245,0.94)',
           boxShadow: '0 4px 10px rgba(0,0,0,0.12)',
+          borderLeft: `4px solid ${isle.tint}`,
         }}
       >
-        {isle.name}
-      </Typography>
+        <Typography component="span" sx={{ display: 'block', color: '#0f172a', fontWeight: 900, fontSize: 15, lineHeight: 1.15 }}>
+          {isle.name}
+        </Typography>
+        <Typography component="span" sx={{ display: 'block', color: '#475569', fontWeight: 800, fontSize: 11 }}>
+          {BIOME_CAPTION[isle.biome]} · ải {isle.from + 1}–{isle.to + 1}
+        </Typography>
+      </Box>
     </Box>
   );
 }
@@ -343,13 +366,13 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
-  const scale = Math.min(1.35, Math.max(0.36, fitScale * zoom));
+  const scale = Math.min(1.35, Math.max(MIN_READABLE_SCALE, fitScale * zoom));
   const scaleRef = useRef(scale);
   const zoomRef = useRef(zoom);
   scaleRef.current = scale;
   zoomRef.current = zoom;
   const pendingScroll = useRef<{ worldY: number; originY: number } | null>(null);
-  const dragRef = useRef({ active: false, moved: false, lastY: 0 });
+  const dragRef = useRef({ active: false, moved: false, lastY: 0, lastX: 0 });
 
   const points = useMemo(
     () => nodes.map((node) => ({ id: node.id, ...nodeWorldPos(node.id), kind: node.kind })),
@@ -380,7 +403,10 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
-    const fit = () => setFitScale(el.clientWidth / WORLD.w);
+    const fit = () => {
+      const fill = el.clientWidth / WORLD.w;
+      setFitScale(el.clientWidth < 480 ? Math.max(fill, MIN_READABLE_SCALE) : fill);
+    };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -420,15 +446,18 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
       ref={viewportRef}
       onPointerDown={(event) => {
         if ((event.target as HTMLElement).closest('button')) return;
-        dragRef.current = { active: true, moved: false, lastY: event.clientY };
+        dragRef.current = { active: true, moved: false, lastY: event.clientY, lastX: event.clientX };
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
         if (!dragRef.current.active) return;
         const dy = event.clientY - dragRef.current.lastY;
-        if (Math.abs(dy) > 4) dragRef.current.moved = true;
+        const dx = event.clientX - dragRef.current.lastX;
+        if (Math.abs(dy) > 4 || Math.abs(dx) > 4) dragRef.current.moved = true;
         dragRef.current.lastY = event.clientY;
+        dragRef.current.lastX = event.clientX;
         event.currentTarget.scrollTop -= dy;
+        event.currentTarget.scrollLeft -= dx;
       }}
       onPointerUp={() => {
         dragRef.current.active = false;
@@ -437,7 +466,7 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
-        overflowX: 'hidden',
+        overflowX: 'auto',
         overflowY: 'auto',
         overscrollBehavior: 'contain',
         cursor: 'grab',
@@ -514,10 +543,10 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
                 onClick={() => onSelectNode(point.id)}
                 sx={{
                   position: 'absolute',
-                  left: point.x - 26,
-                  top: point.y - 26,
-                  width: 52,
-                  height: 52,
+                  left: point.x - NODE_SIZE / 2,
+                  top: point.y - NODE_SIZE / 2,
+                  width: NODE_SIZE,
+                  height: NODE_SIZE,
                   borderRadius: '50%',
                   border: `4px solid ${ring}`,
                   p: 0,
@@ -549,22 +578,22 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
                   component="span"
                   sx={{
                     position: 'absolute',
-                    left: point.side === 'left' ? 'calc(100% + 8px)' : 'auto',
-                    right: point.side === 'right' ? 'calc(100% + 8px)' : 'auto',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
+                    left: '50%',
+                    top: '108%',
+                    transform: 'translateX(-50%)',
                     whiteSpace: 'nowrap',
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: 800,
                     color: '#0f172a',
                     bgcolor: 'rgba(255,252,245,0.94)',
                     px: 0.8,
-                    py: 0.15,
+                    py: 0.2,
                     borderRadius: 1,
                     pointerEvents: 'none',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.16)',
                   }}
                 >
-                  {node?.title || node?.shortLabel || `Ải ${point.id + 1}`}
+                  {node?.shortLabel || `Ải ${point.id + 1}`}
                   {completed ? '' : current ? ' · mới' : ''}
                 </Box>
               </Box>

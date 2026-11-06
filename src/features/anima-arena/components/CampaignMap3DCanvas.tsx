@@ -3,6 +3,12 @@ import { Box } from '@mui/material';
 import * as THREE from 'three';
 import type { CampaignMapNode } from './CampaignIslandMap';
 import {
+  disposeScene,
+  disposeRenderer,
+  isWebGLAvailable,
+  setupWebGLContextLossHandlers,
+} from '../services/threeDisposeUtils';
+import {
   ISLAND_LAYOUT,
   applyGroundPbr,
   biomeGroundKind,
@@ -136,6 +142,23 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
     let lastElapsed = 0;
     const frameInterval = 1000 / 30;
     const positions = layoutCampaignWaypoints(Math.max(nodes.length, 1));
+
+    if (!isWebGLAvailable()) {
+      return;
+    }
+
+    const unbindLoss = setupWebGLContextLossHandlers(
+      canvas,
+      () => {
+        if (animFrameId !== 0) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = 0;
+        }
+      },
+      () => {
+        updateRenderState();
+      }
+    );
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0xb9d4ea, 0.012);
@@ -554,6 +577,7 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
 
     return () => {
       isDisposed = true;
+      unbindLoss?.();
       cancelAnimationFrame(animFrameId);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', updateRenderState);
@@ -565,8 +589,8 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
       canvas.removeEventListener('touchstart', handleTouchStart);
       canvas.removeEventListener('touchmove', handleTouchMove);
       canvas.removeEventListener('touchend', handleTouchEnd);
-      renderer.dispose();
-      scene.clear();
+      disposeScene(scene);
+      disposeRenderer(renderer, true);
     };
   }, [nodes.length]);
 

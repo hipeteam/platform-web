@@ -9,6 +9,11 @@ import {
   ELEMENT_3D_COLORS,
   type Beast3DInstance,
 } from '../services/threeModelCache';
+import {
+  disposeScene,
+  isWebGLAvailable,
+  setupWebGLContextLossHandlers,
+} from '../services/threeDisposeUtils';
 
 export interface MythicBeastVisualProps {
   speciesId: string;
@@ -26,6 +31,8 @@ export interface MythicBeastVisualProps {
   isOpponent?: boolean;
   facingDirection?: 'left' | 'right';
   undiscovered?: boolean;
+  /** Skip per-unit WebGL when the parent arena already fell back to 2D. */
+  force2D?: boolean;
 }
 
 let viewportCounter = 0;
@@ -46,10 +53,11 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   isOpponent = false,
   facingDirection,
   undiscovered = false,
+  force2D = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const beastRef = useRef<Beast3DInstance | null>(null);
-  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(() => force2D || !isWebGLAvailable());
   const stateFlagsRef = useRef({
     isHurt,
     isAttacking,
@@ -91,17 +99,25 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   }, [isHurt, isAttacking, isFainted, isWalking]);
 
   useEffect(() => {
+    if (force2D) {
+      setWebglUnavailable(true);
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     setWebglUnavailable(false);
-    const probeCanvas = document.createElement('canvas');
-    const hasWebGL = Boolean(probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl'));
-    if (!hasWebGL) {
+    if (!isWebGLAvailable()) {
       setWebglUnavailable(true);
       return;
     }
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return;
+
+    const unbindLoss = setupWebGLContextLossHandlers(
+      canvas,
+      () => setWebglUnavailable(true),
+      () => setWebglUnavailable(false)
+    );
 
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     canvas.width = Math.round(size * dpr);
@@ -174,13 +190,15 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
 
     return () => {
       isDisposed = true;
+      unbindLoss();
       unregister();
       if (beastRef.current) {
         beastRef.current.dispose();
         beastRef.current = null;
       }
+      disposeScene(scene);
     };
-  }, [speciesId, element, stage, level, rarity, isShiny, variant, size]);
+  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D]);
 
   return (
     <Box

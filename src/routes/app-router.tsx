@@ -99,6 +99,7 @@ export const appRouter = createBrowserRouter([
       { path: 'anima-arena/sanctuary', element: <AnimaArenaPage /> },
       { path: 'anima-arena/beasts', element: <AnimaArenaPage /> },
       { path: 'anima-arena/pvp', element: <AnimaArenaPage /> },
+      { path: 'anima-arena/slither', element: <AnimaArenaPage /> },
       { path: 'arena', element: <AnimaArenaPage /> },
       { path: 'love-lab', element: <LoveLabDashboard /> },
       { path: 'love-lab/view/:slug', element: <PublicExperienceView /> },

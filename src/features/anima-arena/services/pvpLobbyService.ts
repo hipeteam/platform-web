@@ -10,7 +10,13 @@ export interface PvpLobbyPeer {
 
 export interface PvpChallengePet {
   petId: string;
+  speciesId?: string;
   name: string;
+  level?: number;
+  stars?: number;
+  bond?: number;
+  isShiny?: boolean;
+  equippedRune?: string;
   element: string;
   maxHp: number;
   currentHp: number;

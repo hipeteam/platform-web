@@ -38,6 +38,26 @@ export function getRankTierInfo(rating: number): { label: string; icon: string; 
 }
 
 export const pvpEloService = {
+  syncFromServer(guestId: string, source: { rating: number; wins: number; losses: number; streak: number }): PvpEloProfile {
+    const rating = Math.max(800, Math.min(5000, Math.trunc(source.rating || 1000)));
+    const tier = getRankTierInfo(rating);
+    const profile: PvpEloProfile = {
+      guestId,
+      rating,
+      wins: Math.max(0, Math.trunc(source.wins || 0)),
+      losses: Math.max(0, Math.trunc(source.losses || 0)),
+      streak: Math.max(0, Math.trunc(source.streak || 0)),
+      rankTier: tier.label,
+      rankTierIcon: tier.icon,
+    };
+    try {
+      getStorage().setItem(`${STORAGE_KEY}_${guestId}`, JSON.stringify(profile));
+    } catch {
+      // Server state remains authoritative when local storage is unavailable.
+    }
+    return profile;
+  },
+
   getProfile(guestId: string): PvpEloProfile {
     try {
       const storage = getStorage();

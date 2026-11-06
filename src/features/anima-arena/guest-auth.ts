@@ -64,6 +64,15 @@ export function getGuestProfile(): GuestProfile {
   };
 }
 
+export function resolveTrainerName(accountDisplayName?: string | null): string {
+  const fromAccount = accountDisplayName?.trim();
+  if (fromAccount && fromAccount.length >= 2) {
+    const saved = setGuestDisplayName(fromAccount);
+    return saved.displayName;
+  }
+  return getGuestProfile().displayName;
+}
+
 export function setGuestDisplayName(name: string): { success: boolean; message: string; displayName: string } {
   const cleaned = name.trim().replace(/\s+/g, " ").slice(0, 24);
   if (cleaned.length < 2) {

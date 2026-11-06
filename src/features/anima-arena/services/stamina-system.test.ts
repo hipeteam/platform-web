@@ -13,21 +13,21 @@ describe('Stamina & Energy Balancing System', () => {
   });
 
   it('consumes stamina correctly when player launches battles', () => {
-    const stageCost = 10;
+    const stageCost = 20;
     const consumeRes = beastInventoryService.consumeStamina(stageCost);
     expect(consumeRes.success).toBe(true);
-    expect(consumeRes.currentStamina).toBe(90);
+    expect(consumeRes.currentStamina).toBe(80);
 
     const updatedRes = beastInventoryService.getResources();
-    expect(updatedRes.stamina).toBe(90);
+    expect(updatedRes.stamina).toBe(80);
   });
 
   it('rejects battle launch when stamina is insufficient', () => {
     // Consume down to 5
     beastInventoryService.consumeStamina(95);
 
-    // Try to enter boss stage requiring 15 stamina
-    const failRes = beastInventoryService.consumeStamina(15);
+    // Try to enter boss stage requiring 30 stamina
+    const failRes = beastInventoryService.consumeStamina(30);
     expect(failRes.success).toBe(false);
     expect(failRes.currentStamina).toBe(5);
     expect(failRes.message).toContain('Không đủ thể lực');

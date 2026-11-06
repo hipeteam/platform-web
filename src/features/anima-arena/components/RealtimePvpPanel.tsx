@@ -22,7 +22,8 @@ import {
   PersonSearch as InviteIcon,
   CheckCircle as SelectedIcon,
 } from '@mui/icons-material';
-import { getGuestProfile, getOrCreateGuestId, setGuestDisplayName } from '../guest-auth';
+import { getGuestProfile, getOrCreateGuestId, resolveTrainerName, setGuestDisplayName } from '../guest-auth';
+import { useAuth } from '@/lib/auth-context';
 import type { Creature, ElementType, CombatRole } from '../types';
 import type { PlayerBeast } from '../types/beast.types';
 import { useAnimaRealtime } from '../useAnimaRealtime';
@@ -53,6 +54,9 @@ export function playerBeastToCreature(beast: PlayerBeast): Creature {
     defense: Math.round(species.baseStats.def * (1 + (beast.level - 1) * 0.04) * (1 + (beast.stars - 1) * 0.15)),
     speed: Math.round(species.baseStats.spd + beast.level * 2),
     bond: beast.bond,
+    stars: beast.stars,
+    is_shiny: beast.isShiny,
+    equipped_rune: beast.equippedRune,
     is_in_team: true,
     skills: species.skills.map((s) => ({
       id: s.id,
@@ -76,9 +80,10 @@ export function RealtimePvpPanel({
   team?: PlayerBeast[];
   onUpdateTeam?: (teamIds: string[]) => void;
 }) {
+  const { user } = useAuth();
   const [guestId] = useState(getOrCreateGuestId);
-  const [displayName, setDisplayName] = useState(() => getGuestProfile().displayName);
-  const [nameDraft, setNameDraft] = useState(() => getGuestProfile().displayName);
+  const [displayName, setDisplayName] = useState(() => resolveTrainerName(user?.displayName));
+  const [nameDraft, setNameDraft] = useState(() => resolveTrainerName(user?.displayName));
   const [localTeam, setLocalTeam] = useState<PlayerBeast[]>([]);
   const [allBeasts, setAllBeasts] = useState<PlayerBeast[]>([]);
   const [selectedBeastId, setSelectedBeastId] = useState<string>('');
@@ -87,17 +92,17 @@ export function RealtimePvpPanel({
   const [inviteCode, setInviteCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [inviteHint, setInviteHint] = useState('');
-  const [pickingSlot, setPickingSlot] = useState<number | null>(null);
 
   const activeTeam = teamProp && teamProp.length > 0 ? teamProp : localTeam;
   const roster = beastsProp && beastsProp.length > 0 ? beastsProp : allBeasts;
 
   const selectedPetName = useMemo(() => {
-    const beast = activeTeam.find((item) => item.instanceId === selectedBeastId) || activeTeam[0];
+    const beast =
+      roster.find((item) => item.instanceId === selectedBeastId) || roster[0] || activeTeam[0];
     if (!beast) return '';
     const species = BEAST_CATALOG[beast.speciesId];
     return beast.nickname || species?.name || '';
-  }, [activeTeam, selectedBeastId]);
+  }, [activeTeam, roster, selectedBeastId]);
 
   const realtime = useAnimaRealtime({
     guestId,
@@ -124,44 +129,25 @@ export function RealtimePvpPanel({
     }
   }, [realtime.pvpState?.isFinished, guestId]);
 
-  const teamCreatures: Creature[] = useMemo(() => activeTeam.map(playerBeastToCreature), [activeTeam]);
+  useEffect(() => {
+    if (realtime.serverProfile) setEloProfile(realtime.serverProfile);
+  }, [realtime.serverProfile]);
 
-  const selectedCreature = useMemo(() => {
-    if (!teamCreatures.length) return null;
-    return teamCreatures.find((creature) => creature.id === selectedBeastId) || teamCreatures[0];
-  }, [teamCreatures, selectedBeastId]);
+  useEffect(() => {
+    if (!user?.displayName) return;
+    const next = resolveTrainerName(user.displayName);
+    setDisplayName(next);
+    setNameDraft(next);
+  }, [user?.displayName]);
+
+  const selectedBeast =
+    roster.find((beast) => beast.instanceId === selectedBeastId) || roster[0] || activeTeam[0];
+  const selectedCreature = selectedBeast ? playerBeastToCreature(selectedBeast) : null;
+  const teamCreatures: Creature[] = selectedCreature ? [selectedCreature] : [];
 
   const livePeers = realtime.lobbyPeers;
 
-  const applyTeam = (ids: string[]) => {
-    if (onUpdateTeam) {
-      onUpdateTeam(ids);
-      return;
-    }
-    beastInventoryService.saveActiveTeam(ids);
-    setLocalTeam(beastInventoryService.getActiveTeam());
-  };
-
-  const placeBeastInSlot = (slotIdx: number, instanceId: string) => {
-    const ids = [0, 1, 2].map((idx) => activeTeam[idx]?.instanceId).filter(Boolean) as string[];
-    while (ids.length < 3) ids.push('');
-    const fromIdx = ids.indexOf(instanceId);
-    if (fromIdx === slotIdx) {
-      setSelectedBeastId(instanceId);
-      setPickingSlot(null);
-      return;
-    }
-    if (fromIdx >= 0) {
-      const swapped = ids[slotIdx];
-      ids[slotIdx] = instanceId;
-      ids[fromIdx] = swapped;
-    } else {
-      ids[slotIdx] = instanceId;
-    }
-    applyTeam(ids.filter(Boolean).slice(0, 3));
-    setSelectedBeastId(instanceId);
-    setPickingSlot(null);
-  };
+  void onUpdateTeam;
 
   const handleJoinQueue = useCallback(
     (pet: Creature) => {
@@ -209,11 +195,6 @@ export function RealtimePvpPanel({
       </Box>
     );
   }
-
-  const winRate =
-    eloProfile.wins + eloProfile.losses > 0
-      ? Math.round((eloProfile.wins / (eloProfile.wins + eloProfile.losses)) * 100)
-      : 0;
 
   const inviteSlot =
     realtime.pvpState || realtime.isQueueing ? null : (
@@ -335,54 +316,31 @@ export function RealtimePvpPanel({
             background: 'rgba(15,23,42,0.88)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
-              <Typography sx={{ fontSize: 28, lineHeight: 1 }}>{eloProfile.rankTierIcon}</Typography>
-              <Box>
-                <Typography variant="caption" color="text.secondary" fontWeight={800}>
-                  {eloProfile.rankTier} · {eloProfile.rating} Elo
-                </Typography>
-                <Typography variant="body2" fontWeight={800}>
-                  {eloProfile.wins} thắng / {eloProfile.losses} thua
-                  {winRate > 0 ? ` · ${winRate}%` : ''}
-                  {eloProfile.streak > 1 ? ` · chuỗi ${eloProfile.streak}` : ''}
-                </Typography>
-              </Box>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-              <Chip
-                size="small"
-                icon={realtime.connectionStatus === 'CONNECTED' ? <WifiIcon /> : <WifiOffIcon />}
-                label={
-                  realtime.connectionStatus === 'CONNECTED'
-                    ? 'Realtime'
-                    : realtime.connectionStatus === 'OFFLINE'
-                      ? 'Nội bộ / 2 tab'
-                      : 'Đang nối…'
-                }
-                color={realtime.connectionStatus === 'CONNECTED' ? 'success' : 'default'}
-                variant="outlined"
-                sx={{ fontWeight: 700 }}
-              />
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'nowrap' }}>
+            <Typography variant="body2" fontWeight={800} noWrap>
+              {eloProfile.rankTierIcon} {eloProfile.rating}
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              {realtime.connectionStatus === 'CONNECTED' ? (
+                <WifiIcon sx={{ fontSize: 16, color: '#4ade80' }} />
+              ) : (
+                <WifiOffIcon sx={{ fontSize: 16, color: '#94a3b8' }} />
+              )}
               <TextField
                 size="small"
                 value={nameDraft}
+                disabled={Boolean(user?.displayName)}
                 onChange={(event) => setNameDraft(event.target.value)}
                 onBlur={saveName}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') saveName();
                 }}
                 inputProps={{ 'aria-label': 'Tên huấn luyện viên', maxLength: 24 }}
-                sx={{ width: 140, '& .MuiInputBase-input': { fontWeight: 800, py: 0.6 } }}
+                sx={{ width: 120, '& .MuiInputBase-input': { fontWeight: 800, py: 0.4, fontSize: '0.8rem' } }}
               />
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <Typography variant="caption" color="text.secondary" sx={{ mr: 0.3 }}>
-                  {realtime.sessionId.slice(0, 14)}
-                </Typography>
-                <IconButton size="small" aria-label="Sao chép mã phiên PvP" onClick={() => void copyId()}>
-                  <CopyIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Box>
+              <IconButton size="small" aria-label="Sao chép mã phiên PvP" onClick={() => void copyId()}>
+                <CopyIcon sx={{ fontSize: 16 }} />
+              </IconButton>
             </Box>
           </Box>
         </Card>
@@ -393,66 +351,29 @@ export function RealtimePvpPanel({
           {activeTeam.length === 0 && (
             <Alert severity="info" sx={{ mb: 1 }}>Chưa có thú. Mở tab Thú.</Alert>
           )}
-          <Box sx={{ display: 'flex', gap: 0.8, flexWrap: 'wrap' }}>
-            {[0, 1, 2].map((idx) => {
-              const beast = activeTeam[idx];
-              const species = beast ? BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard : null;
-              const isSelected = Boolean(beast && (selectedCreature?.id || activeTeam[0]?.instanceId) === beast.instanceId);
+          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800, display: 'block', mb: 0.8 }}>
+            1v1 — chọn 1 thú
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 0.6, overflowX: 'auto', pb: 0.3, flexWrap: 'wrap' }}>
+            {roster.map((beast) => {
+              const species = BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard;
+              const isSelected =
+                selectedBeastId === beast.instanceId ||
+                (!selectedBeastId && activeTeam[0]?.instanceId === beast.instanceId);
               return (
-                <Card
-                  key={beast?.instanceId || `empty-${idx}`}
-                  onClick={() => {
-                    if (beast) setSelectedBeastId(beast.instanceId);
-                    setPickingSlot(pickingSlot === idx ? null : idx);
-                  }}
-                  variant="outlined"
-                  sx={{
-                    cursor: 'pointer',
-                    px: 1.2,
-                    py: 0.9,
-                    minWidth: 150,
-                    flex: '1 1 150px',
-                    borderRadius: 2,
-                    borderColor: pickingSlot === idx ? 'warning.main' : isSelected ? 'primary.main' : 'divider',
-                    borderWidth: isSelected || pickingSlot === idx ? 2 : 1,
-                    bgcolor: isSelected ? 'rgba(56,189,248,0.1)' : 'rgba(15,23,42,0.7)',
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-                    <Typography variant="caption" fontWeight={800} color="text.secondary">
-                      {idx + 1}
-                    </Typography>
-                    {isSelected && <SelectedIcon color="primary" sx={{ fontSize: 16 }} />}
-                  </Box>
-                  <Typography variant="body2" fontWeight={800} noWrap>
-                    {beast ? beast.nickname || species?.name : 'Trống — chọn thú'}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {beast ? `Lv.${beast.level} · ${species?.element}` : 'Bấm để xếp'}
-                  </Typography>
-                </Card>
+                <Chip
+                  key={beast.instanceId}
+                  clickable
+                  color={isSelected ? 'primary' : 'default'}
+                  variant={isSelected ? 'filled' : 'outlined'}
+                  icon={isSelected ? <SelectedIcon /> : undefined}
+                  label={`${beast.nickname || species.name} Lv.${beast.level}`}
+                  onClick={() => setSelectedBeastId(beast.instanceId)}
+                  sx={{ fontWeight: 800 }}
+                />
               );
             })}
           </Box>
-          {pickingSlot !== null && (
-            <Box sx={{ display: 'flex', gap: 0.6, overflowX: 'auto', mt: 1, pb: 0.3 }}>
-              {roster.map((beast) => {
-                const species = BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard;
-                const inTeam = activeTeam.some((member) => member.instanceId === beast.instanceId);
-                return (
-                  <Chip
-                    key={beast.instanceId}
-                    clickable
-                    color={inTeam ? 'primary' : 'default'}
-                    variant={inTeam ? 'filled' : 'outlined'}
-                    label={`${beast.nickname || species.name} Lv.${beast.level}`}
-                    onClick={() => placeBeastInSlot(pickingSlot, beast.instanceId)}
-                    sx={{ fontWeight: 800 }}
-                  />
-                );
-              })}
-            </Box>
-          )}
         </Card>
       )}
 
@@ -503,6 +424,12 @@ export function RealtimePvpPanel({
 
       <Snackbar open={copied} autoHideDuration={1600} onClose={() => setCopied(false)} message="Đã copy" />
       <Snackbar open={Boolean(inviteHint)} autoHideDuration={2800} onClose={() => setInviteHint('')} message={inviteHint} />
+      <Snackbar
+        open={Boolean(realtime.realtimeError)}
+        autoHideDuration={5000}
+        onClose={realtime.dismissRealtimeError}
+        message={realtime.realtimeError}
+      />
     </Box>
   );
 }

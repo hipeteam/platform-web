@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { ConnectionStatus, Creature, PvpDuelState, TurnCombatEvent, PvpMatchResult, ElementType } from "./types";
 import { fetchRealtimeTicket } from "./api";
-import { pvpEloService } from "./services/pvpEloService";
+import { pvpEloService, type PvpEloProfile } from "./services/pvpEloService";
 import { getGuestProfile } from "./guest-auth";
 import {
   createChallengeId,
@@ -30,7 +30,13 @@ interface UseAnimaRealtimeOptions {
 function creatureToChallengePet(pet: Creature): PvpChallengePet {
   return {
     petId: pet.id,
+    speciesId: pet.species_id,
     name: pet.nickname || pet.name,
+    level: pet.level,
+    stars: pet.stars || 1,
+    bond: pet.bond,
+    isShiny: Boolean(pet.is_shiny),
+    equippedRune: pet.equipped_rune,
     element: pet.element,
     maxHp: pet.max_hp,
     currentHp: pet.current_hp,
@@ -82,6 +88,8 @@ export function useAnimaRealtime({
   const [lobbyPeers, setLobbyPeers] = useState<PvpLobbyPeer[]>([]);
   const [incomingChallenge, setIncomingChallenge] = useState<PvpChallenge | null>(null);
   const [outgoingChallenge, setOutgoingChallenge] = useState<PvpChallenge | null>(null);
+  const [serverProfile, setServerProfile] = useState<PvpEloProfile | null>(null);
+  const [realtimeError, setRealtimeError] = useState("");
 
   const socketRef = useRef<WebSocket | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
@@ -92,10 +100,8 @@ export function useAnimaRealtime({
 
   const activePetRef = useRef<Creature | null>(null);
   const activeRatingRef = useRef<number>(rating);
-  const isQueueingRef = useRef<boolean>(false);
   const pvpStateRef = useRef<PvpDuelState | null>(null);
   const targetWsUrlRef = useRef<string | null>(wsUrlOverride || null);
-  const pendingActionsRef = useRef<{ [guestId: string]: { skillId: string; targetId: string } }>({});
   const displayNameRef = useRef(displayName || getGuestProfile().displayName);
   const petNameRef = useRef(petName);
   const opponentGuestIdRef = useRef<string | null>(null);
@@ -105,10 +111,6 @@ export function useAnimaRealtime({
     activeRatingRef.current = rating;
     petNameRef.current = petName;
   }, [displayName, rating, petName]);
-
-  useEffect(() => {
-    isQueueingRef.current = isQueueing;
-  }, [isQueueing]);
 
   useEffect(() => {
     pvpStateRef.current = pvpState;
@@ -152,6 +154,12 @@ export function useAnimaRealtime({
         setIsQueueing(false);
         break;
 
+      case "QUEUE_REJECTED":
+      case "CHALLENGE_REJECTED":
+        setIsQueueing(false);
+        setRealtimeError("Máy chủ chưa thể tạo trận với linh thú này. Hãy kết nối lại rồi thử lại.");
+        break;
+
       case "PRESENCE_LIST": {
         const players = (data.players || data.peers || envelope.players) as PvpLobbyPeer[] | undefined;
         if (Array.isArray(players)) {
@@ -190,6 +198,32 @@ export function useAnimaRealtime({
         break;
       }
 
+      case "PRESENCE_LEFT": {
+        const peerId = String(data.sessionId || "");
+        if (peerId) removePresence(peerId);
+        setLobbyPeers(listLivePeers(Date.now(), sessionId));
+        break;
+      }
+
+      case "PVP_PROFILE": {
+        const profile = pvpEloService.syncFromServer(guestId, {
+          rating: Number(data.rating || 1000),
+          wins: Number(data.wins || 0),
+          losses: Number(data.losses || 0),
+          streak: Number(data.streak || 0),
+        });
+        setServerProfile(profile);
+        break;
+      }
+
+      case "CHALLENGE_TARGET_OFFLINE": {
+        const challengeId = String(data.challengeId || "");
+        if (challengeId) updateChallengeStatus(challengeId, "cancelled");
+        setOutgoingChallenge((previous) => (previous?.id === challengeId ? null : previous));
+        setIncomingChallenge((previous) => (previous?.id === challengeId ? null : previous));
+        break;
+      }
+
       case "CHALLENGE_RECEIVED": {
         const challenge = (data.challenge || data) as PvpChallenge;
         if (challenge?.toSessionId === sessionId || challenge?.toGuestId === guestId) {
@@ -224,6 +258,8 @@ export function useAnimaRealtime({
       }
 
       case "MATCH_FOUND": {
+        setRealtimeError("");
+        if (pvpStateRef.current && !pvpStateRef.current.isFinished) break;
         setIsQueueing(false);
         const roomId = (data.roomId as string) || `pvp_${Date.now()}`;
         const ticket = (data.ticket as string) || "live_ticket";
@@ -234,13 +270,20 @@ export function useAnimaRealtime({
           nickname?: string;
           pet?: {
             petId?: string;
+            speciesId?: string;
             name?: string;
+            level?: number;
+            stars?: number;
+            bond?: number;
+            isShiny?: boolean;
+            equippedRune?: string;
             element?: ElementType;
             maxHp?: number;
             currentHp?: number;
             atk?: number;
             def?: number;
             spd?: number;
+            skills?: Array<{ id: string; name?: string; power?: number }>;
           };
         };
 
@@ -250,14 +293,41 @@ export function useAnimaRealtime({
 
         const opponentPet = {
           petId: oppPetRaw?.petId || `pet_${oppId}`,
+          speciesId: oppPetRaw?.speciesId || "",
           name: oppPetRaw?.name || oppData?.nickname || "Linh thú đối thủ",
+          level: oppPetRaw?.level || 1,
+          stars: oppPetRaw?.stars || 1,
+          bond: oppPetRaw?.bond || 0,
+          isShiny: Boolean(oppPetRaw?.isShiny),
+          equippedRune: oppPetRaw?.equippedRune,
           element: oppPetRaw?.element || ("fire" as ElementType),
           maxHp: oppPetRaw?.maxHp || 1000,
           currentHp: oppPetRaw?.currentHp || 1000,
           atk: oppPetRaw?.atk || 120,
           def: oppPetRaw?.def || 60,
           spd: oppPetRaw?.spd || 100,
+          skills: oppPetRaw?.skills,
         };
+        const myPetRaw = data.yourPet as typeof oppPetRaw | undefined;
+        const localMyPet = activePetRef.current;
+        const authoritativeMyPet = localMyPet && myPetRaw ? {
+          ...localMyPet,
+          species_id: myPetRaw.speciesId || localMyPet.species_id,
+          name: myPetRaw.name || localMyPet.name,
+          element: (myPetRaw.element || localMyPet.element) as ElementType,
+          max_hp: myPetRaw.maxHp || localMyPet.max_hp,
+          current_hp: myPetRaw.currentHp || myPetRaw.maxHp || localMyPet.current_hp,
+          attack: myPetRaw.atk || localMyPet.attack,
+          defense: myPetRaw.def || localMyPet.defense,
+          speed: myPetRaw.spd || localMyPet.speed,
+          skills: myPetRaw.skills?.map((skill) => ({
+            id: skill.id,
+            name: skill.name || skill.id,
+            type: "physical",
+            power: skill.power || 0,
+            energyCost: 0,
+          })) || localMyPet.skills,
+        } : localMyPet;
 
         if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
           socketRef.current.send(
@@ -270,7 +340,6 @@ export function useAnimaRealtime({
           );
         }
 
-        pendingActionsRef.current = {};
         opponentGuestIdRef.current = String(oppData?.guestId || "");
 
         setPvpState({
@@ -281,7 +350,7 @@ export function useAnimaRealtime({
           myPlayerId: sessionId,
           opponentPlayerId: oppId,
           opponentRating: oppRating,
-          myPet: activePetRef.current!,
+          myPet: authoritativeMyPet!,
           opponentPet,
           myActionSubmitted: false,
           recentEvents: [],
@@ -293,8 +362,21 @@ export function useAnimaRealtime({
         break;
       }
 
+      case "PVP_ACTION_SUBMITTED": {
+        // The server resolves complete turns and never broadcasts private action payloads.
+        break;
+      }
+
       case "ACTION_ACCEPTED":
         setPvpState((prev) => (prev ? { ...prev, myActionSubmitted: true } : null));
+        break;
+
+      case "ACTION_REJECTED":
+        setPvpState((prev) => prev ? {
+          ...prev,
+          myActionSubmitted: false,
+          combatLogs: [...prev.combatLogs, "Lượt đánh chưa được máy chủ nhận; hãy chọn lại chiêu."],
+        } : null);
         break;
 
       case "PVP_TURN_RESOLVED": {
@@ -329,7 +411,7 @@ export function useAnimaRealtime({
 
           return {
             ...prev,
-            currentTurn: turn + 1,
+            currentTurn: Math.max(prev.currentTurn + (isFinished ? 0 : 1), turn + 1),
             myActionSubmitted: false,
             myPet: { ...prev.myPet, current_hp: Math.max(0, updatedMyHp) },
             opponentPet: { ...prev.opponentPet, currentHp: Math.max(0, updatedOppHp) },
@@ -347,38 +429,29 @@ export function useAnimaRealtime({
         const result = (envelope.data || envelope) as unknown as PvpMatchResult;
         const winnerId = result.winnerId || (result as unknown as Record<string, unknown>).winner;
         const isWinner = winnerId === sessionId || winnerId === guestId;
-        const oppRating = pvpStateRef.current?.opponentRating || 1000;
-        const skipElo = opponentGuestIdRef.current === guestId;
-        const eloRecord = skipElo
-          ? { delta: 0, newRating: pvpEloService.getProfile(guestId).rating, profile: pvpEloService.getProfile(guestId) }
-          : pvpEloService.recordMatch(guestId, Boolean(isWinner), oppRating);
+        const myRatingChange = result.ratingChanges?.find((change) => change.playerId === sessionId || change.playerId === guestId);
+        const settlementProfile = result.ratingChanges?.find((change) => change.guestId === guestId);
+        if (settlementProfile) {
+          setServerProfile(pvpEloService.syncFromServer(guestId, {
+            rating: settlementProfile.newRating,
+            wins: settlementProfile.wins || 0,
+            losses: settlementProfile.losses || 0,
+            streak: settlementProfile.streak || 0,
+          }));
+        }
 
         setPvpState((prev) => {
           if (!prev) return null;
-          const winText = isWinner
-            ? `Thắng · ${eloRecord.delta >= 0 ? '+' : ''}${eloRecord.delta} Elo`
-            : `Thua · ${eloRecord.delta} Elo`;
+          const winText = result.status === "ANNULLED"
+            ? "Trận bị hủy · Elo không thay đổi"
+            : myRatingChange
+            ? `${isWinner ? "Thắng" : "Thua"} · ${myRatingChange.delta >= 0 ? "+" : ""}${myRatingChange.delta} Elo`
+            : (isWinner ? "Thắng" : "Thua");
 
           return {
             ...prev,
             isFinished: true,
-            result: result || {
-              matchId: `match_${Date.now()}`,
-              roomId: prev.roomId,
-              status: "FINISHED",
-              winnerId: typeof winnerId === "string" ? winnerId : undefined,
-              turnsTotal: prev.currentTurn,
-              ratingChanges: [
-                {
-                  playerId: guestId,
-                  previousRating: eloRecord.newRating - eloRecord.delta,
-                  newRating: eloRecord.newRating,
-                  delta: eloRecord.delta,
-                },
-              ],
-              rewards: [{ playerId: guestId, gold: isWinner ? 200 : 50, exp: isWinner ? 80 : 25 }],
-              settledAt: new Date().toISOString(),
-            },
+            result,
             combatLogs: [...prev.combatLogs, winText],
           };
         });
@@ -434,84 +507,6 @@ export function useAnimaRealtime({
           lastSeen: Date.now(),
         });
         setLobbyPeers(listLivePeers(Date.now(), sessionId));
-      } else if (msg.type === "BC_CHALLENGE" && msg.challenge?.toSessionId === sessionId) {
-        saveChallenge(msg.challenge);
-        setIncomingChallenge(msg.challenge);
-      } else if (msg.type === "BC_CHALLENGE_DECLINE" && msg.challengeId) {
-        updateChallengeStatus(msg.challengeId, "declined");
-        setOutgoingChallenge((prev) => (prev?.id === msg.challengeId ? null : prev));
-        setIncomingChallenge((prev) => (prev?.id === msg.challengeId ? null : prev));
-      } else if (msg.type === "BC_CHALLENGE_CANCEL" && msg.challengeId) {
-        updateChallengeStatus(msg.challengeId, "cancelled");
-        setIncomingChallenge((prev) => (prev?.id === msg.challengeId ? null : prev));
-        setOutgoingChallenge((prev) => (prev?.id === msg.challengeId ? null : prev));
-      } else if (msg.type === "BC_CHALLENGE_ACCEPT" && msg.challenge && msg.challenge.fromSessionId === sessionId) {
-        updateChallengeStatus(msg.challenge.id, "accepted");
-        setOutgoingChallenge(null);
-        setIsQueueing(false);
-        handleServerMessageRef.current({
-          type: "MATCH_FOUND",
-          data: {
-            roomId: msg.roomId,
-            ticket: "invite_p2p",
-            opponent: {
-              playerId: msg.accepterSessionId,
-              guestId: msg.accepterGuestId,
-              rating: msg.accepterRating,
-              nickname: msg.accepterName,
-              pet: msg.accepterPet,
-            },
-          },
-        });
-      } else if (msg.type === "BC_QUEUE_JOIN") {
-        if (isQueueingRef.current && msg.sessionId !== sessionId && activePetRef.current) {
-          if (sessionId < msg.sessionId) {
-            const roomId = `local_pvp_${Date.now()}`;
-            bc.postMessage({
-              type: "BC_MATCH_FOUND",
-              roomId,
-              host: { sessionId, guestId, rating: activeRatingRef.current, pet: activePetRef.current },
-              challenger: { sessionId: msg.sessionId, guestId: msg.guestId, rating: msg.rating, pet: msg.pet },
-            });
-            handleServerMessageRef.current({
-              type: "MATCH_FOUND",
-              data: {
-                roomId,
-                ticket: "local_p2p",
-                opponent: {
-                  playerId: msg.sessionId,
-                  guestId: msg.guestId,
-                  rating: msg.rating,
-                  pet: msg.pet,
-                },
-              },
-            });
-          }
-        }
-      } else if (msg.type === "BC_MATCH_FOUND") {
-        if (isQueueingRef.current && msg.challenger.sessionId === sessionId && activePetRef.current) {
-          handleServerMessageRef.current({
-            type: "MATCH_FOUND",
-            data: {
-              roomId: msg.roomId,
-              ticket: "local_p2p",
-              opponent: {
-                playerId: msg.host.sessionId,
-                guestId: msg.host.guestId,
-                rating: msg.host.rating,
-                pet: msg.host.pet,
-              },
-            },
-          });
-        }
-      } else if (msg.type === "BC_ACTION") {
-        if (pvpStateRef.current && pvpStateRef.current.roomId === msg.roomId && msg.sessionId !== sessionId) {
-          pendingActionsRef.current[msg.sessionId] = { skillId: msg.skillId, targetId: msg.targetId };
-          const myAction = pendingActionsRef.current[sessionId];
-          if (myAction) {
-            resolveLocalTurn(myAction, pendingActionsRef.current[msg.sessionId]);
-          }
-        }
       }
     };
 
@@ -519,86 +514,6 @@ export function useAnimaRealtime({
       bc.close();
     };
   }, [guestId, sessionId]);
-
-  // Local turn resolution helper
-  const resolveLocalTurn = (
-    myAction: { skillId: string; targetId: string },
-    oppAction: { skillId: string; targetId: string }
-  ) => {
-    const state = pvpStateRef.current;
-    if (!state || state.isFinished) return;
-
-    const myPet = state.myPet;
-    const oppPet = state.opponentPet;
-
-    // Calculate damage
-    const mySkill = myPet.skills.find((s) => s.id === myAction.skillId) || myPet.skills[0];
-    const myPower = mySkill?.power || 50;
-    const myDmg = Math.round(myPower * (myPet.attack / 50) * (0.9 + Math.random() * 0.25));
-    const nextOppHp = Math.max(0, oppPet.currentHp - myDmg);
-
-    const oppDmg = Math.round(55 * (oppPet.atk / 50) * (0.85 + Math.random() * 0.3));
-    const nextMyHp = Math.max(0, myPet.current_hp - oppDmg);
-
-    const events: TurnCombatEvent[] = [
-      {
-        actorId: sessionId,
-        skillId: myAction.skillId,
-        damageDealt: myDmg,
-        targetHpRemaining: nextOppHp,
-        isCrit: Math.random() < 0.2,
-      },
-      {
-        actorId: state.opponentPlayerId,
-        skillId: oppAction.skillId,
-        damageDealt: oppDmg,
-        targetHpRemaining: nextMyHp,
-        isCrit: Math.random() < 0.15,
-      },
-    ];
-
-    const isFinished = nextOppHp <= 0 || nextMyHp <= 0;
-    const winnerId = nextOppHp <= 0 ? sessionId : nextMyHp <= 0 ? state.opponentPlayerId : undefined;
-
-    pendingActionsRef.current = {};
-
-    handleServerMessageRef.current({
-      type: "PVP_TURN_RESOLVED",
-      data: {
-        turn: state.currentTurn,
-        events,
-        isFinished,
-        result: isFinished
-          ? {
-              matchId: `local_match_${Date.now()}`,
-              roomId: state.roomId,
-              status: "FINISHED",
-              winnerId,
-              turnsTotal: state.currentTurn,
-              ratingChanges: [],
-              rewards: [],
-              settledAt: new Date().toISOString(),
-            }
-          : undefined,
-      },
-    });
-
-    if (isFinished && winnerId) {
-      handleServerMessageRef.current({
-        type: "PVP_MATCH_FINISHED",
-        data: {
-          matchId: `local_match_${Date.now()}`,
-          roomId: state.roomId,
-          status: "FINISHED",
-          winnerId,
-          turnsTotal: state.currentTurn,
-          ratingChanges: [],
-          rewards: [],
-          settledAt: new Date().toISOString(),
-        },
-      });
-    }
-  };
 
   // Connect to realtime server
   const connect = useCallback(async () => {
@@ -633,6 +548,15 @@ export function useAnimaRealtime({
 
       ws.onopen = () => {
         setConnectionStatus("CONNECTED");
+        ws.send(JSON.stringify({
+          protocol: "v1",
+          type: "PRESENCE_UPDATE",
+          sessionId,
+          guestId,
+          displayName: displayNameRef.current,
+          rating: activeRatingRef.current,
+          petName: petNameRef.current,
+        }));
         if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
         pingIntervalRef.current = setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
@@ -662,11 +586,11 @@ export function useAnimaRealtime({
     } catch {
       setConnectionStatus("OFFLINE");
     }
-  }, [guestId]);
+  }, [guestId, sessionId]);
 
   const publishPresence = useCallback(() => {
     const snapshot = {
-      sessionId,
+            sessionId,
       guestId,
       displayName: displayNameRef.current,
       rating: activeRatingRef.current,
@@ -700,7 +624,7 @@ export function useAnimaRealtime({
   useEffect(() => {
     void connect();
     publishPresence();
-    presenceTimerRef.current = setInterval(publishPresence, 2500);
+    presenceTimerRef.current = setInterval(publishPresence, 5000);
     const onStorage = (event: StorageEvent) => {
       if (event.key === "anima_arena_pvp_lobby_v1" || event.key === "anima_arena_pvp_challenges_v1") {
         publishPresence();
@@ -734,28 +658,7 @@ export function useAnimaRealtime({
       activeRatingRef.current = rating;
       setIsQueueing(true);
 
-      // 1. Post to local BroadcastChannel for zero-latency multi-tab matching
-      if (bcRef.current) {
-        bcRef.current.postMessage({
-          type: "BC_QUEUE_JOIN",
-          sessionId,
-          guestId,
-          rating,
-          pet: {
-            petId: myPet.id,
-            name: myPet.nickname || myPet.name,
-            element: myPet.element,
-            maxHp: myPet.max_hp,
-            currentHp: myPet.current_hp,
-            atk: myPet.attack,
-            def: myPet.defense,
-            spd: myPet.speed,
-            skills: myPet.skills,
-          },
-        });
-      }
-
-      // 2. Connect to WebSocket if not already connected
+      // Matchmaking must be performed by the backend.
       if (!socketRef.current || socketRef.current.readyState >= WebSocket.CLOSING) {
         await connect();
       }
@@ -767,11 +670,20 @@ export function useAnimaRealtime({
           JSON.stringify({
             protocol: "v1",
             type: "QUEUE_JOIN",
-            playerId: guestId,
+            playerId: sessionId,
+            sessionId,
+            guestId,
+            nickname: displayNameRef.current,
             rating,
             pet: {
               petId: myPet.id,
+              speciesId: myPet.species_id,
               name: myPet.nickname || myPet.name,
+              level: myPet.level,
+              stars: myPet.stars || 1,
+              bond: myPet.bond,
+              isShiny: Boolean(myPet.is_shiny),
+              equippedRune: myPet.equipped_rune,
               element: myPet.element.toUpperCase(),
               maxHp: myPet.max_hp,
               currentHp: myPet.current_hp,
@@ -781,6 +693,7 @@ export function useAnimaRealtime({
               skills: myPet.skills.map((s) => ({
                 id: s.id,
                 name: s.name,
+                power: s.power,
                 multiplier: s.multiplier || (s.power ? s.power / 50 : 1.2),
                 energyCost: s.energyCost || 15,
               })),
@@ -804,12 +717,13 @@ export function useAnimaRealtime({
         JSON.stringify({
           protocol: "v1",
           type: "QUEUE_LEAVE",
-          playerId: guestId,
+          playerId: sessionId,
+          sessionId,
         })
       );
     }
     setIsQueueing(false);
-  }, [guestId]);
+  }, [sessionId]);
 
   const sendChallenge = useCallback(
     async (targetCode: string, myPet: Creature, myRating = 1000, team: Creature[] = []) => {
@@ -835,9 +749,6 @@ export function useAnimaRealtime({
       };
       saveChallenge(challenge);
       setOutgoingChallenge(challenge);
-      if (bcRef.current) {
-        bcRef.current.postMessage({ type: "BC_CHALLENGE", challenge });
-      }
       if (!socketRef.current || socketRef.current.readyState >= WebSocket.CLOSING) {
         await connect();
       }
@@ -862,30 +773,24 @@ export function useAnimaRealtime({
     (challengeId: string) => {
       updateChallengeStatus(challengeId, "declined");
       setIncomingChallenge(null);
-      if (bcRef.current) {
-        bcRef.current.postMessage({ type: "BC_CHALLENGE_DECLINE", challengeId });
-      }
       const socket = socketRef.current;
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ protocol: "v1", type: "CHALLENGE_DECLINE", challengeId, playerId: guestId }));
+        socket.send(JSON.stringify({ protocol: "v1", type: "CHALLENGE_DECLINE", challengeId, playerId: guestId, sessionId }));
       }
     },
-    [guestId]
+    [guestId, sessionId]
   );
 
   const cancelChallenge = useCallback(
     (challengeId: string) => {
       updateChallengeStatus(challengeId, "cancelled");
       setOutgoingChallenge(null);
-      if (bcRef.current) {
-        bcRef.current.postMessage({ type: "BC_CHALLENGE_CANCEL", challengeId });
-      }
       const socket = socketRef.current;
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ protocol: "v1", type: "CHALLENGE_CANCEL", challengeId, playerId: guestId }));
+        socket.send(JSON.stringify({ protocol: "v1", type: "CHALLENGE_CANCEL", challengeId, playerId: guestId, sessionId }));
       }
     },
-    [guestId]
+    [guestId, sessionId]
   );
 
   const acceptChallenge = useCallback(
@@ -895,21 +800,7 @@ export function useAnimaRealtime({
       activeRatingRef.current = myRating;
       updateChallengeStatus(challenge.id, "accepted");
       setIncomingChallenge(null);
-      const roomId = `invite_${challenge.id}`;
       const accepterPet = creatureToChallengePet(myPet);
-      if (bcRef.current) {
-        bcRef.current.postMessage({
-          type: "BC_CHALLENGE_ACCEPT",
-          challenge,
-          roomId,
-          accepterGuestId: guestId,
-          accepterSessionId: sessionId,
-          accepterName: displayNameRef.current,
-          accepterRating: myRating,
-          accepterPet,
-          accepterTeam: teamPets,
-        });
-      }
       const socket = socketRef.current;
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(
@@ -918,26 +809,13 @@ export function useAnimaRealtime({
             type: "CHALLENGE_ACCEPT",
             challengeId: challenge.id,
             playerId: guestId,
+            sessionId,
             pet: accepterPet,
             team: teamPets,
             rating: myRating,
           })
         );
       }
-      handleServerMessageRef.current({
-        type: "MATCH_FOUND",
-        data: {
-          roomId,
-          ticket: "invite_p2p",
-          opponent: {
-            playerId: challenge.fromSessionId,
-            guestId: challenge.fromGuestId,
-            rating: challenge.fromRating,
-            nickname: challenge.fromName,
-            pet: challenge.pet,
-          },
-        },
-      });
     },
     [guestId, sessionId]
   );
@@ -946,22 +824,7 @@ export function useAnimaRealtime({
     (skillId: string, targetId: string) => {
       if (!pvpState || pvpState.isFinished || pvpState.myActionSubmitted) return;
 
-      const actionId = crypto.randomUUID();
-      pendingActionsRef.current[sessionId] = { skillId, targetId };
-
-      // 1. Broadcast to local channel
-      if (bcRef.current) {
-        bcRef.current.postMessage({
-          type: "BC_ACTION",
-          roomId: pvpState.roomId,
-          sessionId,
-          actionId,
-          skillId,
-          targetId,
-        });
-      }
-
-      // 2. Send to WebSocket
+      // Send the action only to the authoritative match server.
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
         socketRef.current.send(
           JSON.stringify({
@@ -969,7 +832,7 @@ export function useAnimaRealtime({
             type: "ACTION_SUBMIT",
             roomId: pvpState.roomId,
             turnId: pvpState.currentTurn,
-            actionId,
+            sessionId,
             petInstanceId: pvpState.myPet.id,
             skillId,
             targetId,
@@ -979,11 +842,6 @@ export function useAnimaRealtime({
 
       setPvpState((prev) => (prev ? { ...prev, myActionSubmitted: true } : null));
 
-      // If opponent's action is already waiting, resolve local turn
-      const oppAction = pendingActionsRef.current[pvpState.opponentPlayerId];
-      if (oppAction) {
-        resolveLocalTurn({ skillId, targetId }, oppAction);
-      }
     },
     [pvpState, sessionId]
   );
@@ -991,7 +849,6 @@ export function useAnimaRealtime({
   const resetMatch = useCallback(() => {
     setPvpState(null);
     setIsQueueing(false);
-    pendingActionsRef.current = {};
   }, []);
 
   return {
@@ -1004,6 +861,9 @@ export function useAnimaRealtime({
     lobbyPeers,
     incomingChallenge,
     outgoingChallenge,
+    serverProfile,
+    realtimeError,
+    dismissRealtimeError: () => setRealtimeError(""),
     connect,
     joinQueue,
     leaveQueue,

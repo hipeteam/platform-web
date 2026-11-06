@@ -1,14 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Typography, Chip } from '@mui/material';
+import { Box, Typography, Chip, Button } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
 import { ELEMENT_CONFIG } from '../services/beastCatalog';
+import { MythicBeastVisual } from './MythicBeastVisual';
 import {
   createBeast3DInstance,
   loadEnvironmentProp3D,
   ELEMENT_3D_COLORS,
   type Beast3DInstance,
 } from '../services/threeModelCache';
+import {
+  disposeObject3D,
+  disposeScene,
+  disposeRenderer,
+  resetWebGLAvailabilityCache,
+  setupWebGLContextLossHandlers,
+} from '../services/threeDisposeUtils';
 import {
   applyGroundPbr,
   biomeGroundKind,
@@ -42,8 +50,15 @@ export interface CombatBeastUnit {
   isStunned: boolean;
   atkUpTurnsLeft: number;
   defBreakTurnsLeft: number;
+  tauntTurnsLeft: number;
+  markTurnsLeft: number;
+  counterTurnsLeft: number;
   statusIcons: string[];
   equippedRune?: SpiritRuneType;
+  passiveId?: string;
+  passiveUsedOnce?: Record<string, boolean>;
+  passiveStacks?: number;
+  firstHitTaken?: boolean;
 }
 
 export interface TurnOrderItem {
@@ -657,6 +672,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical' | 'orbit'>('tactical');
   const [layoutMode, setLayoutMode] = useState<'vertical' | 'horizontal'>('vertical');
+  const [webglGeneration, setWebglGeneration] = useState(0);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const webglLiveRef = useRef(true);
   const themeCfg = STADIUM_3D_CONFIG[stageTheme] || STADIUM_3D_CONFIG.volcano;
 
   const currentPlayerSlots = layoutMode === 'vertical' ? PLAYER_SLOTS_VERTICAL : PLAYER_SLOTS_HORIZONTAL;
@@ -697,11 +715,32 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   const beastInstancesRef = useRef<Map<string, { key: string; inst: Beast3DInstance }>>(new Map());
   const pedestalsRef = useRef<{ player: PedestalRig[]; opp: PedestalRig[] }>({ player: [], opp: [] });
 
+  const retryWebGL = () => {
+    resetWebGLAvailabilityCache();
+    webglLiveRef.current = true;
+    setWebglUnavailable(false);
+    setWebglGeneration((generation) => generation + 1);
+  };
+
   // Build & Run the Full 3D WebGL Colosseum Scene
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
+
+    webglLiveRef.current = true;
+
+    const unbindLoss = setupWebGLContextLossHandlers(
+      canvas,
+      () => {
+        webglLiveRef.current = false;
+        setWebglUnavailable(true);
+      },
+      () => {
+        webglLiveRef.current = true;
+        setWebglUnavailable(false);
+      }
+    );
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -709,13 +748,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         canvas,
         antialias: true,
         powerPreference: 'high-performance',
+        failIfMajorPerformanceCaveat: false,
       });
     } catch {
+      webglLiveRef.current = false;
+      setWebglUnavailable(true);
+      unbindLoss();
       return;
     }
+    setWebglUnavailable(false);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
+    const lowPowerDevice = window.matchMedia('(max-width: 768px)').matches || (navigator.hardwareConcurrency || 4) <= 4;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPowerDevice ? 1.35 : 1.75));
+    renderer.shadowMap.enabled = !lowPowerDevice;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -739,9 +784,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 2.25);
     dirLight.position.set(8, 16, 10);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
+    dirLight.castShadow = !lowPowerDevice;
+    dirLight.shadow.mapSize.width = lowPowerDevice ? 512 : 1024;
+    dirLight.shadow.mapSize.height = lowPowerDevice ? 512 : 1024;
     dirLight.shadow.camera.near = 1;
     dirLight.shadow.camera.far = 40;
     const d = 12;
@@ -951,6 +996,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const targetLookAt = new THREE.Vector3();
 
     const animate = (now: number) => {
+      if (!webglLiveRef.current) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.1, (now - prevTime) / 1000);
       const elapsed = now / 1000;
       prevTime = now;
@@ -1193,6 +1242,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 
           if (progress >= 1.65) {
             scene.remove(vfx.mesh);
+            disposeObject3D(vfx.mesh);
             vfxQueueRef.current.splice(i, 1);
           }
         }
@@ -1208,7 +1258,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         rafId = 0;
         return;
       }
-      if (rafId === 0) {
+      if (rafId === 0 && webglLiveRef.current) {
         prevTime = performance.now();
         rafId = requestAnimationFrame(animate);
       }
@@ -1218,15 +1268,22 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
 
     return () => {
       isCancelled = true;
+      unbindLoss();
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleDocumentVisibility);
       window.removeEventListener('resize', updateSize);
       beastInstancesRef.current.forEach((entry) => entry.inst.dispose());
       beastInstancesRef.current.clear();
-      renderer.dispose();
+      for (const vfx of vfxQueueRef.current) {
+        scene.remove(vfx.mesh);
+        disposeObject3D(vfx.mesh);
+      }
+      vfxQueueRef.current = [];
+      disposeScene(scene);
+      disposeRenderer(renderer, true);
       sceneRef.current = null;
     };
-  }, [stageTheme, layoutMode]);
+  }, [stageTheme, layoutMode, webglGeneration]);
 
   // Synchronize 6 3D .glb Beast Models with playerTeam & oppTeam
   const teamSignature = [
@@ -1401,21 +1458,23 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   }, [activeVfx]);
 
   // Render Floating Tactical HUD Card anchored over each 3D Beast via 3D->2D Screen Projection
-  const renderUnitHudOverlay = (unit: CombatBeastUnit, idx: number, side: 'player' | 'opp') => {
+  const renderUnitHudOverlay = (unit: CombatBeastUnit, idx: number, side: 'player' | 'opp', anchored = false) => {
     const slotKey = `${side}_${idx}`;
     const initPos = side === 'player' ? INITIAL_PLAYER_HUD[idx] : INITIAL_OPP_HUD[idx];
+    if (!anchored && !initPos) return null;
     const isCurrentTurn = activeUnit.side === side && activeUnit.index === idx && !unit.isFainted;
     const isSelectedTarget = side === 'opp' && selectedTargetIdx === idx && !unit.isFainted;
     const isHoveredAoe = side === 'opp' && hoveredSkillType === 'aoe' && !unit.isFainted;
     const isHoveredBuff = side === 'player' && hoveredSkillType === 'buff' && !unit.isFainted;
-    const hpPct = Math.max(0, Math.min(100, (unit.currentHp / unit.maxHp) * 100));
-    const shieldPct = Math.max(0, Math.min(100, (unit.barrierHp / unit.maxHp) * 100));
+    const hpPct = Math.max(0, Math.min(100, unit.maxHp > 0 ? (unit.currentHp / unit.maxHp) * 100 : 0));
+    const shieldPct = Math.max(0, Math.min(100, unit.maxHp > 0 ? (unit.barrierHp / unit.maxHp) * 100 : 0));
     const atbPct = Math.max(0, Math.min(100, unit.atb ?? (isCurrentTurn ? 100 : 50)));
 
     return (
       <Box
         key={unit.instanceId}
         ref={(el: HTMLDivElement | null) => {
+          if (anchored) return;
           if (el) hudDomRefs.current.set(slotKey, el);
           else hudDomRefs.current.delete(slotKey);
         }}
@@ -1425,10 +1484,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           }
         }}
         sx={{
-          position: 'absolute',
-          left: initPos.left,
-          top: initPos.top,
-          transform: 'translate(-50%, -100%)',
+          position: anchored ? 'relative' : 'absolute',
+          left: anchored ? 'auto' : initPos.left,
+          top: anchored ? 'auto' : initPos.top,
+          transform: anchored ? 'none' : 'translate(-50%, -100%)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -1442,8 +1501,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         <Box
           sx={{
             position: 'relative',
-            minWidth: { xs: 128, sm: 156 },
-            maxWidth: 168,
+            width: anchored ? '100%' : 'auto',
+            minWidth: anchored ? { xs: 88, sm: 132 } : { xs: 128, sm: 156 },
+            maxWidth: anchored ? 148 : 168,
             px: 0.8,
             pt: 0.35,
             pb: 0.35,
@@ -1681,8 +1741,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         userSelect: 'none',
       }}
     >
-      {/* FULL-STAGE THREE.JS 3D WEBGL COLOSSEUM CANVAS */}
+      {/* FULL-STAGE THREE.JS 3D WEBGL COLOSSEUM CANVAS — always mounted so retry can rebuild */}
       <canvas
+        key={webglGeneration}
         ref={canvasRef}
         style={{
           position: 'absolute',
@@ -1690,10 +1751,137 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           left: 0,
           width: '100%',
           height: '100%',
-          display: 'block',
+          display: webglUnavailable ? 'none' : 'block',
           zIndex: 1,
         }}
       />
+      {webglUnavailable ? (
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 2,
+            background: `radial-gradient(ellipse at center, ${themeCfg.floorHex}22 0%, #090d16 85%)`,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            p: 2,
+          }}
+        >
+          {/* Top banner notifying user */}
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 10,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 30,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              bgcolor: 'rgba(15, 23, 42, 0.92)',
+              border: '1px solid rgba(234, 179, 8, 0.5)',
+              borderRadius: 3,
+              px: 1.5,
+              py: 0.5,
+              boxShadow: '0 4px 12px rgba(0,0,0,0.6)',
+            }}
+          >
+            <Typography variant="caption" sx={{ color: '#fef08a', fontWeight: 700, fontSize: '0.72rem' }}>
+              ⚡ Đang chạy Chế độ 2D Siêu Nhẹ (Bảo vệ VRAM / Chống crash)
+            </Typography>
+            <Button
+              size="small"
+              variant="text"
+              onClick={retryWebGL}
+              sx={{ color: '#38bdf8', fontSize: '0.68rem', py: 0, minWidth: 'auto', fontWeight: 800 }}
+            >
+              🔄 Bật lại 3D
+            </Button>
+          </Box>
+
+          {/* Opponent 3 Slots — same visual order as 3D: left / lead / right */}
+          <Box sx={{ width: '100%', display: 'flex', justifyContent: 'space-around', alignItems: 'flex-start', mt: { xs: 5, sm: 7 }, px: 1, gap: 1 }}>
+            {[2, 0, 1].map((idx) => {
+              const unit = oppTeam[idx];
+              if (!unit) return <Box key={`opp-empty-${idx}`} sx={{ flex: 1 }} />;
+              return (
+              <Box
+                key={`opp-${unit.instanceId}`}
+                onClick={() => !unit.isFainted && onSelectTarget(idx)}
+                sx={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  cursor: !unit.isFainted ? 'pointer' : 'default',
+                  opacity: unit.isFainted ? 0.35 : 1,
+                  transform: selectedTargetIdx === idx ? 'scale(1.06)' : 'scale(1)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <MythicBeastVisual
+                  speciesId={unit.speciesId}
+                  element={unit.element}
+                  stage={unit.stage}
+                  level={unit.level}
+                  rarity={unit.rarity}
+                  isShiny={unit.isShiny}
+                  size={88}
+                  isHurt={hurtUnit?.side === 'opp' && hurtUnit?.index === idx}
+                  isAttacking={attackingUnit?.side === 'opp' && attackingUnit?.index === idx}
+                  isFainted={unit.isFainted}
+                  isOpponent={true}
+                  force2D
+                />
+                {renderUnitHudOverlay(unit, idx, 'opp', true)}
+              </Box>
+              );
+            })}
+          </Box>
+
+          {/* Player 3 Slots */}
+          <Box sx={{ width: '100%', display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end', mb: { xs: 9, sm: 11 }, px: 1, gap: 1 }}>
+            {[1, 0, 2].map((idx) => {
+              const unit = playerTeam[idx];
+              if (!unit) return <Box key={`player-empty-${idx}`} sx={{ flex: 1 }} />;
+              return (
+              <Box
+                key={`player-${unit.instanceId}`}
+                sx={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  opacity: unit.isFainted ? 0.35 : 1,
+                  transform: activeUnit.side === 'player' && activeUnit.index === idx ? 'scale(1.06)' : 'scale(1)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <MythicBeastVisual
+                  speciesId={unit.speciesId}
+                  element={unit.element}
+                  stage={unit.stage}
+                  level={unit.level}
+                  rarity={unit.rarity}
+                  isShiny={unit.isShiny}
+                  size={88}
+                  isHurt={hurtUnit?.side === 'player' && hurtUnit?.index === idx}
+                  isAttacking={attackingUnit?.side === 'player' && attackingUnit?.index === idx}
+                  isFainted={unit.isFainted}
+                  isOpponent={false}
+                  force2D
+                />
+                {renderUnitHudOverlay(unit, idx, 'player', true)}
+              </Box>
+              );
+            })}
+          </Box>
+        </Box>
+      ) : null}
 
       <Box
         sx={{
@@ -1766,7 +1954,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             pointerEvents: 'auto',
             maxWidth: '58%',
             overflowX: 'auto',
-            display: showTurnHud ? 'flex' : 'none',
           }}
         >
           {turnOrderQueue.map((item, qIdx) => (
@@ -1795,9 +1982,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         </Box>
       </Box>
 
-      {/* HUD OVERLAYS PROJECTED ABOVE 3D BEAST HEADS */}
-      {playerTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'player'))}
-      {oppTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'opp'))}
+      {/* HUD OVERLAYS PROJECTED ABOVE 3D BEAST HEADS — 2D mode attaches cards on the sprites instead */}
+      {!webglUnavailable && playerTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'player'))}
+      {!webglUnavailable && oppTeam.map((unit, idx) => renderUnitHudOverlay(unit, idx, 'opp'))}
 
       <style>
         {`

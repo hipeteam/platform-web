@@ -269,6 +269,8 @@ export async function fetchTeamLeaderboard(limit: number = 10): Promise<{
 }
 
 export async function submitMatchToBackend(payload: {
+  player_id: string;
+  match_receipt: string;
   player_name: string;
   score: number;
   kills: number;

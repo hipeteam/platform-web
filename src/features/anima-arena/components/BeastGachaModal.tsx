@@ -20,7 +20,9 @@ import {
 } from '@mui/icons-material';
 import type { GachaPullResult } from '../types/beast.types';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
-import { GACHA_BANNER, GACHA_RARITY_RATES, SHARD_SHOP_CATALOG, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
+import { GACHA_BANNER, GACHA_RARITY_RATES, SHARD_SHOP_CATALOG, SHARD_SHOP_COST_BY_RARITY, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG, RARITY_CONFIG } from '../services/beastCatalog';
+import { getLiveOpsFeature } from '../services/liveOpsCalendar';
+import { getTopWinSpecies } from '../services/beastTelemetry';
 import { MythicBeastVisual } from './MythicBeastVisual';
 
 export interface BeastGachaModalProps {
@@ -30,13 +32,12 @@ export interface BeastGachaModalProps {
   onResourcesUpdated: () => void;
 }
 
-const RARITY_COLORS: Record<string, { border: string; glow: string; label: string; text: string }> = {
-  Mythic: { border: '#ef4444', glow: 'rgba(239, 68, 68, 0.8)', label: 'THẦN THOẠI', text: '#fca5a5' },
-  Legendary: { border: '#eab308', glow: 'rgba(234, 179, 8, 0.8)', label: 'HUYỀN THOẠI', text: '#fef08a' },
-  Epic: { border: '#a855f7', glow: 'rgba(168, 85, 247, 0.6)', label: 'SỬ THI', text: '#e9d5ff' },
-  Rare: { border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.4)', label: 'HIẾM', text: '#bae6fd' },
-  Common: { border: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)', label: 'THƯỜNG', text: '#cbd5e1' },
-};
+const RARITY_COLORS: Record<string, { border: string; glow: string; label: string; text: string }> = Object.fromEntries(
+  Object.entries(RARITY_CONFIG).map(([key, cfg]) => [
+    key,
+    { border: cfg.color, glow: cfg.glow, label: cfg.label.toUpperCase(), text: cfg.text },
+  ]),
+);
 
 export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
   open,
@@ -50,6 +51,8 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
   const [shopFeedback, setShopFeedback] = useState<string | null>(null);
   const [pullFeedback, setPullFeedback] = useState<string | null>(null);
   const pityCount = beastInventoryService.getPity();
+  const liveOps = getLiveOpsFeature();
+  const topWins = getTopWinSpecies(3);
   const ownedSpeciesIds = new Set(beastInventoryService.getBeasts().map((beast) => beast.speciesId));
   const rarityPools = GACHA_RARITY_RATES.map((tier) => ({
     ...tier,
@@ -113,8 +116,8 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
               '& .MuiTabs-indicator': { bgcolor: '#38bdf8' },
             }}
           >
-            <Tab icon={<SparkleIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Triệu hồi" value="summon" />
-            <Tab icon={<ShopIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Đổi thú" value="shop" />
+            <Tab icon={<SparkleIcon sx={{ fontSize: 18 }} />} aria-label="Triệu hồi" value="summon" />
+            <Tab icon={<ShopIcon sx={{ fontSize: 18 }} />} aria-label="Đổi thú" value="shop" />
           </Tabs>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -126,7 +129,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, bgcolor: 'rgba(255,255,255,0.06)', px: 1.2, py: 0.4, borderRadius: 2 }}>
               <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 900 }}>
-                {resources.shards} 💎 Mảnh
+                {resources.shards}
               </Typography>
             </Box>
             <IconButton onClick={onClose} size="small" sx={{ color: '#94a3b8' }}>
@@ -138,6 +141,25 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
         {/* TAB 1: GACHA SUMMON */}
         {activeTab === 'summon' && (
           <Box>
+            <Box sx={{ mb: 1.5, p: 1.25, bgcolor: 'rgba(15, 23, 42, 0.7)', borderRadius: 2, border: '1px solid rgba(250,204,21,0.25)' }}>
+              <Typography variant="caption" sx={{ color: '#fde68a', fontWeight: 800, display: 'block', mb: 0.5 }}>
+                {liveOps.title} · x{GACHA_BANNER.FEATURED_WEIGHT} trong bậc · {GACHA_RARITY_RATES.map((tier) => `${tier.label} ${tier.ratePercent}%`).join(' / ')}
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                {liveOps.speciesIds.map((speciesId) => {
+                  const species = BEAST_CATALOG[speciesId];
+                  if (!species) return null;
+                  return (
+                    <Chip key={speciesId} size="small" label={species.name} sx={{ height: 22, fontWeight: 800, fontSize: '0.68rem', bgcolor: 'rgba(250,204,21,0.12)', color: '#fef9c3' }} />
+                  );
+                })}
+              </Box>
+              {topWins.length > 0 && (
+                <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.6 }}>
+                  Hay thắng: {topWins.map((row) => BEAST_CATALOG[row.speciesId]?.name || row.speciesId).join(' · ')}
+                </Typography>
+              )}
+            </Box>
             {/* Pity Progress Bar */}
             <Box sx={{ mb: 3, p: 1.5, bgcolor: 'rgba(15, 23, 42, 0.7)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.08)' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6 }}>
@@ -345,6 +367,9 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
         {/* TAB 2: SHARD EXCHANGE SHOP */}
         {activeTab === 'shop' && (
           <Box>
+            <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mb: 1.5, fontWeight: 700 }}>
+              Thần thoại không đổi mảnh. Huyền thoại {SHARD_SHOP_COST_BY_RARITY.Legendary} mảnh · Sử thi {SHARD_SHOP_COST_BY_RARITY.Epic} mảnh.
+            </Typography>
             <Grid container spacing={2}>
               {SHARD_SHOP_CATALOG.map((item) => {
                 const s = BEAST_CATALOG[item.speciesId];

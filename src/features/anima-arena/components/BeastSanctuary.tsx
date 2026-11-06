@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import {
   Box,
   ButtonBase,
@@ -8,7 +8,6 @@ import {
   Grid,
   Button,
   Chip,
-  LinearProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -16,16 +15,13 @@ import {
   TextField,
 } from '@mui/material';
 import {
-  Upgrade as UpgradeIcon,
   Restaurant as FeedIcon,
-  AutoMode as EvolveIcon,
-  Star as StarIcon,
   Savings as AfkIcon,
   Group as TeamIcon,
   CheckCircle as SelectedIcon,
   Favorite as PetIcon,
 } from '@mui/icons-material';
-import type { PlayerBeast, CreatureGroup, SpiritRuneType } from '../types/beast.types';
+import type { PlayerBeast, CreatureGroup, SpiritRuneType, BeastElement, BeastRarity, BeastSeason } from '../types/beast.types';
 import {
   BEAST_CATALOG,
   SHARD_SHOP_CATALOG,
@@ -33,12 +29,12 @@ import {
   ROLE_CONFIG,
   ELEMENT_CONFIG,
   RARITY_CONFIG,
+  getSpeciesObtainPaths,
+  SEASON_CONFIG,
 } from '../services/beastCatalog';
-import { evolveGoldCost, evolveShardCost, starUpShardCost } from '../services/beastEconomy';
+import { CAMPAIGN_SPECIES_IDS } from '../data/campaignStages';
 import {
   beastInventoryService,
-  getExpNeededForLevel,
-  SPIRIT_RUNE_CONFIG,
   HABITAT_UNLOCK_COST,
   type UserResources,
 } from '../services/beastInventoryService';
@@ -52,6 +48,7 @@ import {
   placeNaturalProp,
 } from '../services/organicScenery';
 import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastDetailPanel } from './BeastDetailPanel';
 
 /** Overlay ellipse matching the 3D yard so sprites stay inside the fence. */
 const PEN_CX = 50;
@@ -191,9 +188,15 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [openTeamModal, setOpenTeamModal] = useState(false);
+  const [selectedTeamSlot, setSelectedTeamSlot] = useState(0);
   const [openCodex, setOpenCodex] = useState(false);
   const [codexSearch, setCodexSearch] = useState('');
   const [codexFilter, setCodexFilter] = useState<'all' | 'owned' | 'undiscovered'>('all');
+  const [codexGroup, setCodexGroup] = useState<CreatureGroup | 'all'>('all');
+  const [codexElement, setCodexElement] = useState<BeastElement | 'all'>('all');
+  const [codexRarity, setCodexRarity] = useState<BeastRarity | 'all'>('all');
+  const [codexObtain, setCodexObtain] = useState<'all' | 'shard' | 'campaign'>('all');
+  const [codexSeason, setCodexSeason] = useState<BeastSeason | 'all'>('all');
   const [habitatConfirm, setHabitatConfirm] = useState<HabitatConfirmAction | null>(null);
   const [biome, setBiome] = useState<HabitatBiome>('forest');
   const [unlockedBiomes, setUnlockedBiomes] = useState<HabitatBiome[]>(() =>
@@ -205,9 +208,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
+  const [afkPeek, setAfkPeek] = useState(() => beastInventoryService.peekAfkHabitatRewards());
   const habitatCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const species = BEAST_CATALOG[activeBeast.speciesId] || BEAST_CATALOG.ember_lizard;
   const currentBiome = BIOME_CONFIG[biome];
   const currentBiomeLevel = biomeLevels[biome] || 1;
   const maxRoamingCapacity = 3 + currentBiomeLevel; // Lv.1 = 4 beasts, Lv.5 = 8 beasts
@@ -322,11 +325,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     };
   }, [biome]);
 
-  const groupInfo = GROUP_CONFIG[species.group] || GROUP_CONFIG.beast;
-  const roleInfo = ROLE_CONFIG[species.role] || ROLE_CONFIG.fighter;
-  const elemInfo = ELEMENT_CONFIG[species.element] || ELEMENT_CONFIG.fire;
-  const rarityInfo = RARITY_CONFIG[species.rarity] || RARITY_CONFIG.Rare;
-
   // Filtered beasts by Group
   const filteredBeasts = beasts.filter((b) => {
     if (selectedGroup === 'all') return true;
@@ -342,6 +340,11 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       const isOwned = ownedSpeciesIds.has(entry.id);
       if (codexFilter === 'owned' && !isOwned) return false;
       if (codexFilter === 'undiscovered' && isOwned) return false;
+      if (codexGroup !== 'all' && entry.group !== codexGroup) return false;
+      if (codexElement !== 'all' && entry.element !== codexElement) return false;
+      if (codexRarity !== 'all' && entry.rarity !== codexRarity) return false;
+      if (codexSeason !== 'all' && entry.season !== codexSeason) return false;
+      if (codexObtain !== 'all' && !getSpeciesObtainPaths(entry.id, CAMPAIGN_SPECIES_IDS).includes(codexObtain)) return false;
       const query = codexSearch.trim().toLocaleLowerCase('vi');
       return !query || (isOwned && `${entry.name} ${entry.title} ${entry.id}`.toLocaleLowerCase('vi').includes(query));
     })
@@ -458,9 +461,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     onRefreshData();
   };
 
-  // Habitat AFK Harvest
   const handleCollectAfk = () => {
     const res = beastInventoryService.collectAfkHabitatRewards();
+    setAfkPeek({ gold: 0, food: 0, hours: 0 });
     setActionFeedback(
       res.hours <= 0
         ? 'Chưa có gì để thu.'
@@ -468,6 +471,13 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     );
     onRefreshData();
   };
+
+  useEffect(() => {
+    const tick = () => setAfkPeek(beastInventoryService.peekAfkHabitatRewards());
+    tick();
+    const id = window.setInterval(tick, 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const handleTrain = () => {
     const res = beastInventoryService.trainBeast(activeBeast.instanceId);
@@ -500,16 +510,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     if (res.success && res.beast) onSelectActiveBeast(res.beast);
     onRefreshData();
   };
-
-  const evolveReqLevel = species.evolveLevel || 16;
-  const evolveGold = evolveGoldCost(evolveReqLevel);
-  const evolveShards = evolveShardCost(activeBeast.rarity);
-  const canEvolve =
-    !!species.evolvesTo &&
-    activeBeast.level >= evolveReqLevel &&
-    resources.gold >= evolveGold &&
-    resources.shards >= evolveShards;
-  const starUpCost = starUpShardCost(activeBeast.stars);
 
   // Habitat Unlock & Upgrade Handlers
   const handleSelectOrUnlockBiome = (bKey: HabitatBiome) => {
@@ -545,31 +545,40 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     setHabitatConfirm({ type: 'upgrade', biome });
   };
 
-  // Smooth 1-Click Select / Deselect Beast in 3v3 Team (No blocking browser alerts!)
-  const toggleTeamMember = (instanceId: string) => {
-    let currentTeamIds = team.map((b) => b.instanceId);
+  const toggleTeamMember = (instanceId: string, slotIdx = selectedTeamSlot) => {
+    const currentTeamIds = team.map((b) => b.instanceId);
     const targetBeast = beasts.find((b) => b.instanceId === instanceId);
+    const slot = Math.max(0, Math.min(2, slotIdx));
+
     if (currentTeamIds.includes(instanceId)) {
       if (currentTeamIds.length <= 1) {
         setActionFeedback('Giữ ít nhất 1 thú trong đội.');
         return;
       }
-      currentTeamIds = currentTeamIds.filter((id) => id !== instanceId);
-      setActionFeedback(`Bỏ ${targetBeast?.nickname || 'thú'} khỏi đội.`);
-    } else {
-      if (currentTeamIds.length >= 3) {
-        // Automatically replace the 3rd slot so 1-click selection always works smoothly
-        const replacedId = currentTeamIds[2];
-        const replacedBeast = beasts.find((b) => b.instanceId === replacedId);
-        currentTeamIds = [currentTeamIds[0], currentTeamIds[1], instanceId];
-        setActionFeedback(`${targetBeast?.nickname} thay ${replacedBeast?.nickname}.`);
-      } else {
-        currentTeamIds.push(instanceId);
-        setActionFeedback(`${targetBeast?.nickname} vào đội (${currentTeamIds.length}/3).`);
-      }
+      const nextIds = currentTeamIds.filter((id) => id !== instanceId);
+      setActionFeedback(`Bỏ ${targetBeast?.nickname || 'thú'} khỏi đội (${nextIds.length}/3).`);
+      onUpdateTeam(nextIds);
+      return;
     }
-    beastInventoryService.saveActiveTeam(currentTeamIds);
-    onUpdateTeam(currentTeamIds);
+
+    let nextIds = [...currentTeamIds];
+    if (slot < nextIds.length) {
+      const replaced = beasts.find((b) => b.instanceId === nextIds[slot]);
+      nextIds[slot] = instanceId;
+      setActionFeedback(
+        replaced
+          ? `${targetBeast?.nickname} vào ô ${slot + 1}, thay ${replaced.nickname}.`
+          : `${targetBeast?.nickname} vào ô ${slot + 1}.`,
+      );
+    } else if (nextIds.length < 3) {
+      nextIds.push(instanceId);
+      setActionFeedback(`${targetBeast?.nickname} vào đội (${nextIds.length}/3).`);
+    } else {
+      const replaced = beasts.find((b) => b.instanceId === nextIds[2]);
+      nextIds[2] = instanceId;
+      setActionFeedback(`${targetBeast?.nickname} thay ${replaced?.nickname || 'ô 3'}.`);
+    }
+    onUpdateTeam(nextIds);
   };
 
   return (
@@ -710,19 +719,22 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           {droppedFoods.map((food) => (
             <Box
               key={food.id}
+              aria-hidden
               sx={{
                 position: 'absolute',
                 left: `${food.x}%`,
                 top: `${food.y}%`,
                 transform: 'translate(-50%, -50%)',
                 zIndex: 15,
-                fontSize: '1.6rem',
-                filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.8))',
+                width: 16,
+                height: 16,
+                borderRadius: '50% 46% 48% 52%',
+                background: 'radial-gradient(circle at 32% 28%, #fde68a 0%, #ea580c 58%, #7c2d12 100%)',
+                boxShadow: '0 3px 6px rgba(0,0,0,0.55)',
                 animation: 'foodBounce 0.8s ease-in-out infinite alternate',
+                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
               }}
-            >
-              🍖
-            </Box>
+            />
           ))}
 
           {/* Roaming Owned Beasts inside the Habitat */}
@@ -786,36 +798,46 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   facingDirection={agent.facing}
                 />
 
-                {/* Ground Shadow & Nameplate */}
                 <Box
                   sx={{
-                    mt: -0.8,
-                    px: 0.9,
-                    py: 0.15,
-                    borderRadius: 1.5,
-                    bgcolor: isSelected ? 'rgba(56, 189, 248, 0.9)' : 'rgba(9, 14, 23, 0.82)',
-                    border: `1px solid ${isSelected ? '#fff' : 'rgba(255,255,255,0.2)'}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.4,
+                    mt: -0.6,
+                    minWidth: 72,
+                    maxWidth: 108,
+                    px: 0.7,
+                    py: 0.25,
+                    borderRadius: 1.2,
+                    bgcolor: isSelected ? 'rgba(248, 250, 252, 0.95)' : 'rgba(9, 14, 23, 0.88)',
+                    border: `1px solid ${isSelected ? '#38bdf8' : 'rgba(255,255,255,0.22)'}`,
+                    textAlign: 'center',
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.35)',
                   }}
                 >
                   <Typography
                     variant="caption"
+                    noWrap
                     sx={{
-                      fontSize: '0.62rem',
+                      display: 'block',
+                      fontSize: '0.7rem',
                       fontWeight: 900,
-                      color: isSelected ? '#000' : '#f8fafc',
+                      color: isSelected ? '#0f172a' : '#f8fafc',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    {b.nickname}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: 'block',
+                      fontSize: '0.58rem',
+                      fontWeight: 800,
+                      color: isSelected ? '#0369a1' : '#cbd5e1',
                       lineHeight: 1.1,
                     }}
                   >
-                    {b.nickname} (Lv.{b.level})
+                    Lv.{b.level}
+                    {isInTeam ? ' · Đội' : ''}
                   </Typography>
-                  {isInTeam && (
-                    <Box component="span" sx={{ fontSize: '0.6rem' }}>
-                      ⚔️
-                    </Box>
-                  )}
                 </Box>
               </Box>
             );
@@ -893,14 +915,22 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 variant="contained"
                 startIcon={<AfkIcon />}
                 onClick={handleCollectAfk}
+                aria-label={
+                  afkPeek.gold > 0
+                    ? `Thu hoạch ${afkPeek.gold} vàng và ${afkPeek.food} thức ăn`
+                    : 'Thu hoạch, chưa có phần thưởng'
+                }
                 sx={{
-                  background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+                  background: afkPeek.gold > 0
+                    ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                    : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
                   color: '#000',
                   fontWeight: 900,
                   borderRadius: 2,
+                  textTransform: 'none',
                 }}
               >
-                Thu hoạch
+                {afkPeek.gold > 0 ? `Thu hoạch · ${afkPeek.gold} vàng` : 'Thu hoạch · trống'}
               </Button>
 
               <Button
@@ -963,23 +993,28 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               }}
             >
               <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8', display: 'block', mb: 0.6, fontSize: '0.66rem' }}>
-                Đội {team.length}/3
+                Đội {team.length}/3 · bấm ô rồi chọn thú
               </Typography>
               <Grid container spacing={0.8}>
                 {[0, 1, 2].map((slotIdx) => {
                   const member = team[slotIdx];
+                  const isSlotSelected = selectedTeamSlot === slotIdx;
                   return (
                     <Grid item xs={4} key={slotIdx}>
                       <Box
-                        onClick={() => member && onSelectActiveBeast(member)}
+                        onClick={() => {
+                          setSelectedTeamSlot(slotIdx);
+                          if (member) onSelectActiveBeast(member);
+                        }}
                         sx={{
                           p: 0.6,
                           borderRadius: 1.5,
                           bgcolor: member ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255,255,255,0.03)',
-                          border: `1px dashed ${member ? '#38bdf8' : 'rgba(255,255,255,0.15)'}`,
+                          border: `1px ${isSlotSelected ? 'solid' : 'dashed'} ${isSlotSelected ? '#fde047' : member ? '#38bdf8' : 'rgba(255,255,255,0.15)'}`,
+                          boxShadow: isSlotSelected ? '0 0 0 1px #fde047' : 'none',
                           textAlign: 'center',
                           position: 'relative',
-                          cursor: member ? 'pointer' : 'default',
+                          cursor: 'pointer',
                           minHeight: 54,
                           display: 'flex',
                           flexDirection: 'column',
@@ -989,8 +1024,24 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                         <Typography variant="caption" sx={{ fontSize: '0.56rem', color: '#94a3b8', fontWeight: 800 }}>
                           {slotIdx === 0 ? 'Ô 1' : `Ô ${slotIdx + 1}`}
                         </Typography>
-                        {member ? (
+                        {!member ? (
+                          <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.58rem', fontWeight: 700 }}>
+                            Trống
+                          </Typography>
+                        ) : (
                           <>
+                            <Box sx={{ height: 40, display: 'grid', placeItems: 'center' }}>
+                              <MythicBeastVisual
+                                speciesId={member.speciesId}
+                                element={(BEAST_CATALOG[member.speciesId] || BEAST_CATALOG.ember_lizard).element}
+                                stage={(BEAST_CATALOG[member.speciesId] || BEAST_CATALOG.ember_lizard).stage}
+                                level={member.level}
+                                rarity={(BEAST_CATALOG[member.speciesId] || BEAST_CATALOG.ember_lizard).rarity}
+                                isShiny={member.isShiny}
+                                variant={member.variant}
+                                size={40}
+                              />
+                            </Box>
                             <Typography
                               variant="caption"
                               fontWeight={900}
@@ -1030,7 +1081,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                               </Box>
                             )}
                           </>
-                        ) : null}
+                        )}
                       </Box>
                     </Grid>
                   );
@@ -1189,327 +1240,24 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           </Box>
         </Grid>
 
-        {/* RIGHT: Active Beast Detail, Training, Star-Up & Evolution */}
         <Grid item xs={12} md={8}>
-          <Box
-            sx={{
-              p: { xs: 2, sm: 3 },
-              borderRadius: 3,
-              bgcolor: 'rgba(15, 23, 42, 0.85)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              position: 'relative',
-              overflow: 'hidden',
+          <BeastDetailPanel
+            beast={activeBeast}
+            resources={resources}
+            actionFeedback={actionFeedback}
+            prefersReducedMotion={!!prefersReducedMotion}
+            onTrain={handleTrain}
+            onStarUp={handleStarUp}
+            onFeed={handleFeed}
+            onPet={() => handleClickHabitatBeast(activeBeast)}
+            onEvolve={handleEvolve}
+            onEquipRune={handleEquipRune}
+            onForgeRune={(rune) => {
+              const res = beastInventoryService.forgeRune(rune);
+              setActionFeedback(res.message);
+              onRefreshData();
             }}
-          >
-            {/* Header info */}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
-              <Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.5, flexWrap: 'wrap' }}>
-                  <Typography variant="h5" fontWeight={900} sx={{ color: '#f8fafc' }}>
-                    {activeBeast.nickname}
-                  </Typography>
-                  {/* Group Badge */}
-                  <Chip
-                    label={`${groupInfo.icon} ${groupInfo.label}`}
-                    size="small"
-                    sx={{ bgcolor: `${groupInfo.color}22`, color: groupInfo.color, border: `1px solid ${groupInfo.color}`, fontWeight: 900, fontSize: '0.68rem' }}
-                  />
-                  {/* Role Badge */}
-                  <Chip
-                    label={`${roleInfo.icon} ${roleInfo.label}`}
-                    size="small"
-                    sx={{ bgcolor: `${roleInfo.color}22`, color: roleInfo.color, border: `1px solid ${roleInfo.color}`, fontWeight: 900, fontSize: '0.68rem' }}
-                  />
-                  {/* Element Badge */}
-                  <Chip
-                    label={elemInfo.badge}
-                    size="small"
-                    sx={{ bgcolor: elemInfo.color, color: '#000', fontWeight: 900, fontSize: '0.68rem' }}
-                  />
-                  {/* Rarity Badge */}
-                  <Chip
-                    label={rarityInfo.label}
-                    size="small"
-                    sx={{ bgcolor: 'rgba(255,255,255,0.08)', color: rarityInfo.color, fontWeight: 900, fontSize: '0.68rem' }}
-                  />
-                  {activeBeast.variant && activeBeast.variant !== 'normal' && (
-                    <Chip label={activeBeast.variant} size="small" sx={{ bgcolor: '#fde047', color: '#000', fontWeight: 900 }} />
-                  )}
-                </Box>
-              </Box>
-
-              <Box sx={{ textAlign: 'right', minWidth: 110 }}>
-                <Typography variant="h6" fontWeight={900} sx={{ color: '#38bdf8', lineHeight: 1.1 }}>
-                  Lv.{activeBeast.level}
-                </Typography>
-                <Box sx={{ mt: 0.35 }}>
-                  <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.62rem', fontWeight: 800, display: 'block' }}>
-                    {activeBeast.xp || 0} / {getExpNeededForLevel(activeBeast.level)} EXP
-                  </Typography>
-                  <Box sx={{ width: 104, height: 4, bgcolor: 'rgba(255,255,255,0.1)', borderRadius: 1, overflow: 'hidden', mt: 0.2, ml: 'auto' }}>
-                    <Box
-                      sx={{
-                        width: `${Math.min(100, Math.round(((activeBeast.xp || 0) / getExpNeededForLevel(activeBeast.level)) * 100))}%`,
-                        height: '100%',
-                        bgcolor: '#38bdf8',
-                        transition: 'width 0.3s ease',
-                      }}
-                    />
-                  </Box>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 0.2, justifyContent: 'flex-end', mt: 0.35 }}>
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <StarIcon
-                      key={s}
-                      sx={{
-                        fontSize: 16,
-                        color: s <= activeBeast.stars ? '#eab308' : 'rgba(255,255,255,0.15)',
-                      }}
-                    />
-                  ))}
-                </Box>
-              </Box>
-            </Box>
-
-            {/* Beast Visual Showcase with 3D Biological Life Stages (Egg/Baby -> Juvenile -> Adult/Titan + X/Y/Z Parts) */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', my: 1.5 }}>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={activeBeast.instanceId}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4, scale: 0.99 }}
-                  transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  style={{ minHeight: 180, display: 'grid', placeItems: 'center' }}
-                >
-                  <MythicBeastVisual
-                    speciesId={activeBeast.speciesId}
-                    element={species.element}
-                    stage={species.stage}
-                    level={activeBeast.level}
-                    rarity={species.rarity}
-                    isShiny={activeBeast.isShiny}
-                    variant={activeBeast.variant}
-                    size={180}
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </Box>
-
-            {/* Stat Bars with Star & Spirit Rune Multiplier Applied */}
-            <Grid container spacing={1.5} sx={{ mb: 2 }}>
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 1.2, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 700 }}>
-                    HP
-                  </Typography>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(
-                      species.baseStats.hp *
-                        (1 + (activeBeast.level - 1) * 0.04) *
-                        (1 + (activeBeast.stars - 1) * 0.15) *
-                        (activeBeast.equippedRune === 'vitality' ? 1.25 : 1)
-                    )}
-                  </Typography>
-                </Box>
-              </Grid>
-
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 1.2, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <Typography variant="caption" sx={{ color: '#f97316', fontWeight: 700 }}>
-                    ATK
-                  </Typography>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(
-                      species.baseStats.atk *
-                        (1 + (activeBeast.level - 1) * 0.04) *
-                        (1 + (activeBeast.stars - 1) * 0.15) *
-                        (activeBeast.equippedRune === 'fury' ? 1.25 : activeBeast.equippedRune === 'vampire' ? 1.1 : 1)
-                    )}
-                  </Typography>
-                </Box>
-              </Grid>
-
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 1.2, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 700 }}>
-                    DEF
-                  </Typography>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {Math.round(
-                      species.baseStats.def *
-                        (1 + (activeBeast.level - 1) * 0.04) *
-                        (1 + (activeBeast.stars - 1) * 0.15) *
-                        (activeBeast.equippedRune === 'vitality' ? 1.15 : 1)
-                    )}
-                  </Typography>
-                </Box>
-              </Grid>
-
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 1.2, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <Typography variant="caption" sx={{ color: '#a855f7', fontWeight: 700 }}>
-                    SPD
-                  </Typography>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#f8fafc', mt: 0.2 }}>
-                    {species.baseStats.spd + activeBeast.level * 2 + (activeBeast.equippedRune === 'swift' ? 22 : 0)}
-                  </Typography>
-                </Box>
-              </Grid>
-            </Grid>
-
-            {/* SPIRIT RUNE CUSTOMIZATION SYSTEM (CỔ NGỮ LINH HỒN) */}
-            <Box
-              sx={{
-                mb: 2,
-                p: 1.5,
-                borderRadius: 2.5,
-                bgcolor: 'rgba(9, 14, 23, 0.75)',
-                border: '1px solid rgba(250, 204, 21, 0.25)',
-              }}
-            >
-              <Grid container spacing={1}>
-                {(Object.keys(SPIRIT_RUNE_CONFIG) as SpiritRuneType[]).map((rKey) => {
-                  const rCfg = SPIRIT_RUNE_CONFIG[rKey];
-                  const isEquipped = activeBeast.equippedRune === rKey;
-                  return (
-                    <Grid item xs={6} sm={3} key={rKey}>
-                      <Button
-                        fullWidth
-                        size="small"
-                        variant={isEquipped ? 'contained' : 'outlined'}
-                        onClick={() => handleEquipRune(rKey)}
-                        sx={{
-                          py: 0.7,
-                          px: 1,
-                          borderRadius: 2,
-                          textTransform: 'none',
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
-                          bgcolor: isEquipped ? `${rCfg.color}28` : 'rgba(255,255,255,0.02)',
-                          borderColor: isEquipped ? rCfg.color : 'rgba(255,255,255,0.1)',
-                          color: isEquipped ? rCfg.color : '#cbd5e1',
-                          boxShadow: isEquipped ? `0 0 12px ${rCfg.color}44` : 'none',
-                          '&:hover': {
-                            bgcolor: `${rCfg.color}22`,
-                            borderColor: rCfg.color,
-                          },
-                        }}
-                      >
-                        <Typography variant="caption" fontWeight={900} sx={{ fontSize: '0.7rem', color: isEquipped ? '#fff' : rCfg.color }}>
-                          {rCfg.icon} {rCfg.label}
-                        </Typography>
-                      </Button>
-                    </Grid>
-                  );
-                })}
-              </Grid>
-            </Box>
-
-            {/* Bond Progress */}
-            <Box sx={{ mb: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 0.4 }}>
-                <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800 }}>
-                  {activeBeast.bond}/100
-                </Typography>
-              </Box>
-              <LinearProgress
-                variant="determinate"
-                value={activeBeast.bond}
-                sx={{
-                  height: 6,
-                  borderRadius: 1,
-                  bgcolor: 'rgba(255,255,255,0.08)',
-                  '& .MuiLinearProgress-bar': { bgcolor: '#ef4444' },
-                }}
-              />
-            </Box>
-
-            {/* Action Buttons: Train, Star-Up, Feed, Evolve */}
-            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-              <Button
-                variant="contained"
-                startIcon={<UpgradeIcon />}
-                onClick={handleTrain}
-                sx={{
-                  bgcolor: '#38bdf8',
-                  color: '#000',
-                  fontWeight: 900,
-                  borderRadius: 2,
-                  '&:hover': { bgcolor: '#0284c7' },
-                }}
-              >
-                Cấp +1 · {activeBeast.level * 150} 🪙
-              </Button>
-
-              <Button
-                variant="contained"
-                startIcon={<StarIcon />}
-                onClick={handleStarUp}
-                disabled={activeBeast.stars >= 5 || resources.shards < starUpCost}
-                sx={{
-                  background: activeBeast.stars < 5 ? 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)' : 'rgba(255,255,255,0.1)',
-                  color: '#000',
-                  fontWeight: 900,
-                  borderRadius: 2,
-                }}
-              >
-                {activeBeast.stars + 1}⭐ · {starUpCost} mảnh
-              </Button>
-
-              <Button
-                variant="outlined"
-                startIcon={<PetIcon />}
-                onClick={() => handleClickHabitatBeast(activeBeast)}
-                sx={{
-                  borderColor: '#f472b6',
-                  color: '#f472b6',
-                  fontWeight: 800,
-                  borderRadius: 2,
-                  '&:hover': { bgcolor: 'rgba(244, 114, 182, 0.1)', borderColor: '#f472b6' },
-                }}
-              >
-                Vuốt ve
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<FeedIcon />}
-                onClick={handleFeed}
-                sx={{
-                  borderColor: '#ef4444',
-                  color: '#ef4444',
-                  fontWeight: 800,
-                  borderRadius: 2,
-                  '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.1)', borderColor: '#ef4444' },
-                }}
-              >
-                Cho ăn · {resources.foodBait}
-              </Button>
-
-              {species.evolvesTo && (
-                <Button
-                  variant="contained"
-                  startIcon={<EvolveIcon />}
-                  onClick={handleEvolve}
-                  disabled={!canEvolve}
-                  sx={{
-                    background: canEvolve ? 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)' : 'rgba(255,255,255,0.1)',
-                    color: canEvolve ? '#000' : '#64748b',
-                    fontWeight: 900,
-                    borderRadius: 2,
-                  }}
-                >
-                  Tiến hóa {canEvolve ? `· ${evolveGold}🪙` : `· Lv.${evolveReqLevel}`}
-                </Button>
-              )}
-            </Box>
-
-            {actionFeedback && (
-              <Typography variant="body2" sx={{ mt: 1.5, color: '#38bdf8', fontWeight: 700 }}>
-                {actionFeedback}
-              </Typography>
-            )}
-          </Box>
+          />
         </Grid>
       </Grid>
       )}
@@ -1539,6 +1287,63 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 onClick={() => setCodexFilter(filter)}
                 aria-pressed={codexFilter === filter}
                 sx={{ textTransform: 'none', fontWeight: 800, color: codexFilter === filter ? '#0b1020' : '#c4b5fd', borderColor: '#8b5cf6' }}
+              >
+                {label}
+              </Button>
+            ))}
+          </Box>
+          <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
+            {([['all', 'Hiếm'], ...Object.entries(RARITY_CONFIG).map(([id, cfg]) => [id, cfg.label] as const)] as const).map(([id, label]) => (
+              <Button
+                key={id}
+                size="small"
+                variant={codexRarity === id ? 'contained' : 'outlined'}
+                onClick={() => setCodexRarity(id as BeastRarity | 'all')}
+                sx={{ textTransform: 'none', fontWeight: 800, minWidth: 0 }}
+              >
+                {label}
+              </Button>
+            ))}
+            {([['all', 'Nguồn/mùa'], ['shard', 'Đổi mảnh'], ['campaign', 'Ải']] as const).map(([id, label]) => (
+              <Button
+                key={id}
+                size="small"
+                variant={codexObtain === id ? 'contained' : 'outlined'}
+                onClick={() => setCodexObtain(id)}
+                sx={{ textTransform: 'none', fontWeight: 800, minWidth: 0 }}
+              >
+                {label}
+              </Button>
+            ))}
+            {([['all', 'Mùa'], ...Object.entries(SEASON_CONFIG).map(([id, cfg]) => [id, cfg.label] as const)] as const).map(([id, label]) => (
+              <Button
+                key={`season-${id}`}
+                size="small"
+                variant={codexSeason === id ? 'contained' : 'outlined'}
+                onClick={() => setCodexSeason(id as BeastSeason | 'all')}
+                sx={{ textTransform: 'none', fontWeight: 800, minWidth: 0 }}
+              >
+                {label}
+              </Button>
+            ))}
+            {([['all', 'Tộc'], ...Object.entries(GROUP_CONFIG).map(([id, cfg]) => [id, cfg.label] as const)] as const).map(([id, label]) => (
+              <Button
+                key={`group-${id}`}
+                size="small"
+                variant={codexGroup === id ? 'contained' : 'outlined'}
+                onClick={() => setCodexGroup(id as CreatureGroup | 'all')}
+                sx={{ textTransform: 'none', fontWeight: 800, minWidth: 0 }}
+              >
+                {label}
+              </Button>
+            ))}
+            {([['all', 'Hệ'], ...Object.entries(ELEMENT_CONFIG).map(([id, cfg]) => [id, cfg.label] as const)] as const).map(([id, label]) => (
+              <Button
+                key={`elem-${id}`}
+                size="small"
+                variant={codexElement === id ? 'contained' : 'outlined'}
+                onClick={() => setCodexElement(id as BeastElement | 'all')}
+                sx={{ textTransform: 'none', fontWeight: 800, minWidth: 0 }}
               >
                 {label}
               </Button>

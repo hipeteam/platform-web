@@ -97,6 +97,13 @@ describe("Slither snake-vs-snake collision", () => {
     expect(checkWallCollision({ x: 1500, y: 1500 }, worldSize)).toBe(false);
   });
 
+  it('still dies if the head sits on the kill margin after a 20px inner clamp', () => {
+    const worldSize = 3000;
+    const clamped = { x: 20, y: 1500 };
+    expect(checkWallCollision(clamped, worldSize, 14)).toBe(false);
+    expect(checkWallCollision({ x: 14, y: 1500 }, worldSize, 14)).toBe(true);
+  });
+
   it('calculates wall proximity warning intensity properly', () => {
     const worldSize = 3000;
     const proxFar = getWallProximity({ x: 1500, y: 1500 }, worldSize);

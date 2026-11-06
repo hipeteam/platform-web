@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resolveBattlePayout, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
+import { resolveBattlePayout, resolveStaminaCost, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
 import { beastInventoryService } from './beastInventoryService';
 import { GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
 
@@ -56,19 +56,27 @@ describe('beastEconomy battle payouts', () => {
     ).toBe(0);
   });
 
+  it('charges more stamina than a 10-fight full bar', () => {
+    expect(resolveStaminaCost('pve', 'normal')).toBe(20);
+    expect(resolveStaminaCost('pve', 'elite')).toBe(24);
+    expect(resolveStaminaCost('pve', 'boss')).toBe(30);
+    expect(resolveStaminaCost('ai', undefined, 0)).toBe(20);
+    expect(resolveStaminaCost('ai', undefined, 3)).toBe(30);
+  });
+
   it('keeps evolve and star-up as sinks, not sources', () => {
     expect(evolveGoldCost(16)).toBe(2880);
     expect(starUpShardCost(3)).toBe(84);
   });
 
-  it('does not change gacha rates or pity', () => {
-    expect(GACHA_BANNER.PITY_TARGET).toBe(40);
+  it('keeps scarce gacha rates and a long pity', () => {
+    expect(GACHA_BANNER.PITY_TARGET).toBe(90);
     expect(GACHA_RARITY_RATES.map((tier) => [tier.rarity, tier.ratePercent])).toEqual([
-      ['Mythic', 3],
-      ['Legendary', 9],
-      ['Epic', 28],
-      ['Rare', 35],
-      ['Common', 25],
+      ['Mythic', 1],
+      ['Legendary', 4],
+      ['Epic', 15],
+      ['Rare', 40],
+      ['Common', 40],
     ]);
   });
 });
@@ -116,5 +124,18 @@ describe('beastInventoryService economy locks', () => {
     expect(evolve.success).toBe(false);
     expect(evolve.message).toMatch(/vàng|mảnh/i);
     expect(starUpShardCost(beast.stars)).toBe(beast.stars * 28);
+  });
+
+  it('forges a rune into stock and consumes it on equip', () => {
+    const goldBefore = beastInventoryService.getResources().gold;
+    const forge = beastInventoryService.forgeRune('swift');
+    expect(forge.success).toBe(true);
+    expect(beastInventoryService.getResources().runeStock?.swift).toBe(1);
+    expect(beastInventoryService.getResources().gold).toBeLessThan(goldBefore);
+    const beast = beastInventoryService.getBeasts()[0];
+    const equipped = beastInventoryService.equipRune(beast.instanceId, 'swift');
+    expect(equipped.success).toBe(true);
+    expect(equipped.beast?.equippedRune).toBe('swift');
+    expect(beastInventoryService.getResources().runeStock?.swift).toBe(0);
   });
 });

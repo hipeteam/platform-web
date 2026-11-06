@@ -1,4 +1,8 @@
 import type { BeastSpeciesDef, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
+import { P3_CATALOG } from './beastCatalogP3';
+import { P4_CATALOG } from './beastCatalogP4';
+export { P3_SPECIES_IDS, SEASON_CONFIG } from './beastCatalogP3';
+export { P4_SPECIES_IDS } from './beastCatalogP4';
 
 // Front view: PokeAPI Showdown animated gif (legacy fallback)
 export const getBeastFrontSpriteUrl = (pokedexId: number, isShiny = false): string => {
@@ -23,66 +27,66 @@ export const getBeastArtworkUrl = (pokedexId: number): string => {
 
 export const GROUP_CONFIG: Record<CreatureGroup, { label: string; icon: string; color: string; identity: string }> = {
   beast: {
-    label: 'Beast (Linh Thú)',
+    label: 'Linh thú',
     icon: '🐾',
-    color: '#22c55e',
+    color: '#4d7c0f',
     identity: 'Linh thú tự nhiên',
   },
   ancient: {
-    label: 'Ancient (Cổ Đại)',
+    label: 'Cổ đại',
     icon: '🦖',
-    color: '#f97316',
+    color: '#9a3412',
     identity: 'Sinh vật cổ đại',
   },
   mythic: {
-    label: 'Mythic (Thần Thoại)',
+    label: 'Thần tộc',
     icon: '🐉',
-    color: '#eab308',
-    identity: 'Thần thú huyền thoại',
+    color: '#4f46e5',
+    identity: 'Thần thú truyền thuyết',
   },
   arcane: {
-    label: 'Arcane (Ma Thuật)',
+    label: 'Ma thuật',
     icon: '✨',
-    color: '#38bdf8',
+    color: '#0e7490',
     identity: 'Sinh vật ma thuật',
   },
   aberrant: {
-    label: 'Aberrant (Dị Biến)',
+    label: 'Dị biến',
     icon: '🌑',
-    color: '#a855f7',
+    color: '#9f1239',
     identity: 'Sinh vật dị biến hư không',
   },
 };
 
 export const ROLE_CONFIG: Record<string, { label: string; icon: string; color: string }> = {
-  tank: { label: 'Chống Chịu', icon: '🛡️', color: '#38bdf8' },
-  fighter: { label: 'Đấu Sĩ', icon: '⚔️', color: '#f97316' },
-  attacker: { label: 'Tấn Công', icon: '⚔️', color: '#f97316' },
-  assassin: { label: 'Sát Thủ', icon: '🗡️', color: '#ef4444' },
-  ranged: { label: 'Xạ Thủ', icon: '🏹', color: '#eab308' },
-  support: { label: 'Hỗ Trợ', icon: '💚', color: '#22c55e' },
-  controller: { label: 'Khống Chế', icon: '🌀', color: '#a855f7' },
-  control: { label: 'Khống Chế', icon: '🌀', color: '#a855f7' },
+  tank: { label: 'Chống Chịu', icon: '🛡️', color: '#64748b' },
+  fighter: { label: 'Đấu Sĩ', icon: '⚔️', color: '#fb7185' },
+  attacker: { label: 'Tấn Công', icon: '⚔️', color: '#fb7185' },
+  assassin: { label: 'Sát Thủ', icon: '🗡️', color: '#be123c' },
+  ranged: { label: 'Xạ Thủ', icon: '🏹', color: '#818cf8' },
+  support: { label: 'Hỗ Trợ', icon: '💚', color: '#34d399' },
+  controller: { label: 'Khống Chế', icon: '🌀', color: '#c084fc' },
+  control: { label: 'Khống Chế', icon: '🌀', color: '#c084fc' },
 };
 
 export const ELEMENT_CONFIG: Record<BeastElement, { label: string; icon: string; color: string; badge: string }> = {
-  fire: { label: 'Hỏa', icon: '🔥', color: '#ef4444', badge: 'HỎA 🔥' },
-  water: { label: 'Thủy', icon: '💧', color: '#38bdf8', badge: 'THỦY 💧' },
-  nature: { label: 'Mộc', icon: '🌿', color: '#22c55e', badge: 'MỘC 🌿' },
+  fire: { label: 'Hỏa', icon: '🔥', color: '#f43f5e', badge: 'HỎA 🔥' },
+  water: { label: 'Thủy', icon: '💧', color: '#0284c7', badge: 'THỦY 💧' },
+  nature: { label: 'Mộc', icon: '🌿', color: '#16a34a', badge: 'MỘC 🌿' },
   wind: { label: 'Phong', icon: '🌪️', color: '#14b8a6', badge: 'PHONG 🌪️' },
-  earth: { label: 'Thổ', icon: '🪨', color: '#d97706', badge: 'THỔ 🪨' },
-  ice: { label: 'Băng', icon: '❄️', color: '#06b6d4', badge: 'BĂNG ❄️' },
-  lightning: { label: 'Lôi', icon: '⚡', color: '#eab308', badge: 'LÔI ⚡' },
-  light: { label: 'Quang', icon: '☀️', color: '#fde047', badge: 'QUANG ☀️' },
-  dark: { label: 'Ám', icon: '🌑', color: '#a855f7', badge: 'ÁM 🌑' },
+  earth: { label: 'Thổ', icon: '🪨', color: '#b45309', badge: 'THỔ 🪨' },
+  ice: { label: 'Băng', icon: '❄️', color: '#22d3ee', badge: 'BĂNG ❄️' },
+  lightning: { label: 'Lôi', icon: '⚡', color: '#facc15', badge: 'LÔI ⚡' },
+  light: { label: 'Quang', icon: '☀️', color: '#fef9c3', badge: 'QUANG ☀️' },
+  dark: { label: 'Ám', icon: '🌑', color: '#6d28d9', badge: 'ÁM 🌑' },
 };
 
 export const RARITY_CONFIG: Record<string, { label: string; color: string; glow: string; text: string }> = {
   Common: { label: 'Thường', color: '#94a3b8', glow: 'rgba(148, 163, 184, 0.4)', text: '#cbd5e1' },
-  Rare: { label: 'Hiếm', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.6)', text: '#bae6fd' },
-  Epic: { label: 'Sử Thi', color: '#a855f7', glow: 'rgba(168, 85, 247, 0.7)', text: '#e9d5ff' },
-  Legendary: { label: 'Huyền Thoại', color: '#eab308', glow: 'rgba(234, 179, 8, 0.8)', text: '#fef08a' },
-  Mythic: { label: 'Thần Thoại', color: '#ef4444', glow: 'rgba(239, 68, 68, 0.85)', text: '#fca5a5' },
+  Rare: { label: 'Hiếm', color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.55)', text: '#dbeafe' },
+  Epic: { label: 'Sử Thi', color: '#d8b4fe', glow: 'rgba(216, 180, 254, 0.65)', text: '#f3e8ff' },
+  Legendary: { label: 'Huyền Thoại', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.8)', text: '#fef3c7' },
+  Mythic: { label: 'Thần Thoại', color: '#e11d48', glow: 'rgba(225, 29, 72, 0.85)', text: '#fecdd3' },
 };
 
 // Comprehensive Species Catalog across 5 Groups × 9 Elements × 6 Roles × 6 Rarities
@@ -276,17 +280,17 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     group: 'mythic',
     archetype: 'turtle',
     element: 'water',
-    role: 'tank',
+    role: 'ranged',
     rarity: 'Legendary',
     stage: 3,
-    passiveTrait: { id: 'black_tortoise_aegis', name: 'Huyền Vũ Thần Giáp', description: 'Miễn sát thương chí mạng và phản lại 25% sát thương nhận vào.' },
-    baseStats: { hp: 1050, atk: 98, def: 135, spd: 78, critRate: 0.15, critDmg: 1.6 },
+    passiveTrait: { id: 'black_tortoise_aegis', name: 'Huyền Vũ Thần Giáp', description: 'Mai chịu đòn, họng pháo bắn từ hàng sau — không phải tank tuyến đầu.' },
+    baseStats: { hp: 820, atk: 118, def: 98, spd: 84, critRate: 0.18, critDmg: 1.7 },
     skills: [
       { id: 'water_pulse', name: 'Mạch Nước Xung Kích', element: 'water', power: 65, energyCost: 0, category: 'special', description: 'Bắn xung lực nước hồi 1 Năng lượng' },
       { id: 'ice_beam', name: 'Tia Băng Xuyên Sương', element: 'ice', power: 90, energyCost: 2, category: 'special', description: 'Có 45% đóng băng đối thủ 1 lượt', effectType: 'freeze', effectChance: 0.45, effectDuration: 1 },
       { id: 'hydro_cannon', name: 'Huyền Vũ Thần Uy Đại Pháo', element: 'water', power: 175, energyCost: 3, category: 'special', description: 'Thần pháo phóng luồng nước xuyên thủng toàn bộ phòng ngự' },
     ],
-    description: 'Linh thú Tứ Tượng trấn thủ phương Bắc, chiếc mai bất hoại cùng hai họng pháo nước hủy diệt.',
+    description: 'Tứ Tượng phương Bắc: họng pháo thủy lực từ hàng sau, khác Thủy Tể Đầm tank tuyến đầu.',
   },
 
   // --- FIRE REPTILE/BEAST LINE (Fighter: Tiểu Hỏa Tích -> Hỏa Khủng Long -> Hắc Hỏa Thần Long) ---
@@ -876,15 +880,318 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     ],
     description: 'Dơi dị biến lần theo vọng âm trong bóng tối, bổ nhào nhanh để kết liễu mục tiêu sơ hở.',
   },
+
+  // =========================================================================
+  // P2b — 36 → 50: lỗ Phong/Lôi/Xạ thủ, cleanse, taunt, mark, counter
+  // =========================================================================
+  zephyr_lynx: {
+    id: 'zephyr_lynx',
+    pokedexId: 1024,
+    name: 'Phong Ly Nanh',
+    title: 'Móng Gió Trong Tán',
+    group: 'beast',
+    archetype: 'fox',
+    element: 'wind',
+    role: 'assassin',
+    rarity: 'Rare',
+    stage: 1,
+    passiveTrait: { id: 'wind_sight', name: 'Tầm Nhìn Gió Lùa', description: 'Lẻn đánh dấu rồi kết liễu — khác Ưng xạ thủ.' },
+    baseStats: { hp: 430, atk: 98, def: 40, spd: 124, critRate: 0.26, critDmg: 1.8 },
+    skills: [
+      { id: 'lynx_gust', name: 'Vuốt Gió Lướt', element: 'wind', power: 46, energyCost: 0, category: 'physical', description: 'Quẹt móng, hồi 1 Năng lượng.' },
+      { id: 'quill_mark', name: 'Lông Gió Định Vị', element: 'wind', power: 82, energyCost: 1, category: 'physical', description: 'Gắn dấu ấn, mục tiêu nhận thêm 20% sát thương trong 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
+      { id: 'gale_volley', name: 'Liên Hoàn Phong Trảo', element: 'wind', power: 156, energyCost: 3, category: 'physical', description: 'Dồn móng một mục tiêu đã đánh dấu.' },
+    ],
+    description: 'Linh miêu lẻn trong tán, đánh dấu rồi kết liễu — sát thủ Phong, khác Thanh Vũ Ưng xạ thủ.',
+  },
+  volt_osprey: {
+    id: 'volt_osprey',
+    pokedexId: 1025,
+    name: 'Lôi Ưng Dương',
+    title: 'Móng Sét Trên Sóng',
+    group: 'mythic',
+    archetype: 'phoenix',
+    element: 'lightning',
+    role: 'ranged',
+    rarity: 'Epic',
+    stage: 1,
+    passiveTrait: { id: 'storm_dive', name: 'Bổ Nhào Tĩnh Điện', description: 'Đòn đánh xa xuyên giáp và đánh dấu mục tiêu ướt.' },
+    baseStats: { hp: 560, atk: 108, def: 52, spd: 116, critRate: 0.22, critDmg: 1.7 },
+    skills: [
+      { id: 'osprey_spark', name: 'Móng Tia', element: 'lightning', power: 48, energyCost: 0, category: 'special', description: 'Móng điện châm, hồi 1 Năng lượng.' },
+      { id: 'ion_mark', name: 'Dấu Tĩnh Điện', element: 'lightning', power: 88, energyCost: 1, category: 'special', description: 'Gắn dấu sét, mục tiêu nhận thêm sát thương.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
+      { id: 'thunder_plunge', name: 'Bổ Nhào Sấm', element: 'lightning', power: 168, energyCost: 3, category: 'special', description: 'Lao xuống một mục tiêu đã đánh dấu.' },
+    ],
+    description: 'Ưng thần thoại lượn trên mây sét, bổ nhào như tia chớp vào mục tiêu đã bị đánh dấu.',
+  },
+  halo_bison: {
+    id: 'halo_bison',
+    pokedexId: 1026,
+    name: 'Quang Ngưu Khiên',
+    title: 'Sừng Hào Quang',
+    group: 'ancient',
+    archetype: 'golem',
+    element: 'light',
+    role: 'tank',
+    rarity: 'Epic',
+    stage: 1,
+    passiveTrait: { id: 'halo_wall', name: 'Vành Sáng Chắn', description: 'Khiêu khích để kéo hỏa lực khỏi hàng sau.' },
+    baseStats: { hp: 980, atk: 62, def: 118, spd: 48, critRate: 0.08, critDmg: 1.4 },
+    skills: [
+      { id: 'bison_shoulder', name: 'Húc Vai Thánh', element: 'light', power: 40, energyCost: 0, category: 'physical', description: 'Húc nhẹ, hồi 1 Năng lượng.' },
+      { id: 'halo_taunt', name: 'Hống Hào Quang', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Khiêu khích toàn địch trong 2 lượt.', effectType: 'taunt', effectChance: 1, effectDuration: 2 },
+      { id: 'aegis_share', name: 'Khiên Chia Sừng', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Tạo khiên 18% HP cho toàn đội.', effectType: 'barrier', barrierPercent: 0.18, effectDuration: 2 },
+    ],
+    description: 'Bò rừng cổ đại mang vành sáng trên sừng, đứng chắn và kéo đòn về phía mình.',
+  },
+  dew_moth: {
+    id: 'dew_moth',
+    pokedexId: 1027,
+    name: 'Sương Nga',
+    title: 'Cánh Sương Ban Mai',
+    group: 'arcane',
+    archetype: 'slime',
+    element: 'nature',
+    role: 'support',
+    rarity: 'Common',
+    stage: 1,
+    passiveTrait: { id: 'dew_wash', name: 'Sương Gột Rửa', description: 'Phủi bỏng, choáng và dấu ấn khỏi đồng đội.' },
+    baseStats: { hp: 430, atk: 42, def: 44, spd: 90, critRate: 0.1, critDmg: 1.45 },
+    skills: [
+      { id: 'dew_dust', name: 'Phấn Sương', element: 'nature', power: 32, energyCost: 0, category: 'special', description: 'Phủ phấn nhẹ, hồi 1 Năng lượng.' },
+      { id: 'mist_cleanse', name: 'Sương Tẩy', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
+      { id: 'canopy_mist', name: 'Màn Sương Tán Lá', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 18% HP đồng minh thấp máu nhất.', healPercent: 18, healTarget: 'lowest_hp_ally' },
+    ],
+    description: 'Bướm sương nhỏ phất cánh là đồng đội hết bỏng, hết choáng — hỗ trợ cleanse tuyến sau.',
+  },
+  shade_naga: {
+    id: 'shade_naga',
+    pokedexId: 1028,
+    name: 'Ám Xà Ảnh',
+    title: 'Vảy Đêm Khắc Dấu',
+    group: 'aberrant',
+    archetype: 'dragon',
+    element: 'dark',
+    role: 'controller',
+    rarity: 'Epic',
+    stage: 1,
+    passiveTrait: { id: 'shadow_brand', name: 'Thương Ấn Bóng', description: 'Đánh dấu rồi siết sát thương lên mục tiêu đó.' },
+    baseStats: { hp: 610, atk: 90, def: 70, spd: 96, critRate: 0.16, critDmg: 1.6 },
+    skills: [
+      { id: 'naga_coil', name: 'Quấn Bóng', element: 'dark', power: 42, energyCost: 0, category: 'special', description: 'Quấn nhẹ, hồi 1 Năng lượng.' },
+      { id: 'void_brand', name: 'Ấn Hư Ảnh', element: 'dark', power: 70, energyCost: 1, category: 'special', description: 'Gắn dấu ấn bóng tối trong 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
+      { id: 'eclipse_bind', name: 'Trói Nhật Thực', element: 'dark', power: 96, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Siết toàn đội địch, có 40% choáng mục tiêu đã dấu.', effectType: 'stun', effectChance: 0.4, effectDuration: 1 },
+    ],
+    description: 'Xà dị biến khắc ấn lên kẻ địch rồi siết cổ từ bóng tối — khống chế bằng dấu ấn, không spam choáng.',
+  },
+  granite_boar: {
+    id: 'granite_boar',
+    pokedexId: 1029,
+    name: 'Thạch Trư',
+    title: 'Nanh Đá Phản Đòn',
+    group: 'ancient',
+    archetype: 'raptor',
+    element: 'earth',
+    role: 'fighter',
+    rarity: 'Rare',
+    stage: 1,
+    passiveTrait: { id: 'stone_hide', name: 'Da Đá Phản Lực', description: 'Nhận đòn rồi trả 25% sát thương đã xuyên khiên.' },
+    baseStats: { hp: 720, atk: 88, def: 92, spd: 62, critRate: 0.14, critDmg: 1.55 },
+    skills: [
+      { id: 'boar_tusk', name: 'Nanh Đá', element: 'earth', power: 46, energyCost: 0, category: 'physical', description: 'Húc nanh, hồi 1 Năng lượng.' },
+      { id: 'rubble_guard', name: 'Thế Nanh Gằm', element: 'earth', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn trong 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
+      { id: 'quarry_charge', name: 'Húc Mỏ Đá', element: 'earth', power: 150, energyCost: 3, category: 'physical', description: 'Lao tới một mục tiêu, hút 15% sát thương.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
+    ],
+    description: 'Heo đá cổ đại gằm nanh chờ đòn, trả lực vào kẻ dám đánh mình.',
+  },
+  rime_weasel: {
+    id: 'rime_weasel',
+    pokedexId: 1030,
+    name: 'Băng Điêu',
+    title: 'Lưỡi Sương Lẻn',
+    group: 'beast',
+    archetype: 'fox',
+    element: 'ice',
+    role: 'assassin',
+    rarity: 'Common',
+    stage: 1,
+    passiveTrait: { id: 'rime_cut', name: 'Vết Sương', description: 'Cắt nhanh rồi đánh dấu mạch máu lạnh.' },
+    baseStats: { hp: 400, atk: 92, def: 38, spd: 122, critRate: 0.26, critDmg: 1.8 },
+    skills: [
+      { id: 'weasel_nick', name: 'Cắn Sương', element: 'ice', power: 44, energyCost: 0, category: 'physical', description: 'Cắn lẹ, hồi 1 Năng lượng.' },
+      { id: 'frost_brand', name: 'Dấu Băng', element: 'ice', power: 80, energyCost: 1, category: 'physical', description: 'Gắn dấu ấn lạnh trong 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
+      { id: 'whiteout_stab', name: 'Đâm Xóa Trắng', element: 'ice', power: 158, energyCost: 3, category: 'physical', description: 'Đâm một mục tiêu đã đánh dấu.' },
+    ],
+    description: 'Chồn băng lẻn sau lưng, đánh dấu rồi kết liễu — sát thủ băng không dựa vào đóng băng spam.',
+  },
+  static_finch: {
+    id: 'static_finch',
+    pokedexId: 1031,
+    name: 'Tước Tĩnh Điện',
+    title: 'Tiếng Hót Có Tia',
+    group: 'beast',
+    archetype: 'rodent',
+    element: 'lightning',
+    role: 'ranged',
+    rarity: 'Common',
+    stage: 1,
+    passiveTrait: { id: 'static_chirp', name: 'Hót Tĩnh Điện', description: 'Đòn đánh xa nhỏ, xuyên một phần giáp xạ thủ.' },
+    baseStats: { hp: 390, atk: 78, def: 36, spd: 118, critRate: 0.18, critDmg: 1.6 },
+    skills: [
+      { id: 'finch_peck', name: 'Mổ Tia', element: 'lightning', power: 40, energyCost: 0, category: 'special', description: 'Mổ điện, hồi 1 Năng lượng.' },
+      { id: 'zip_spark', name: 'Tia Nảy', element: 'lightning', power: 74, energyCost: 1, category: 'special', description: 'Tia nảy phá 20% giáp trong 2 lượt.', effectType: 'def_break', effectChance: 0.55, effectDuration: 2 },
+      { id: 'nest_burst', name: 'Tổ Sét Nổ', element: 'lightning', power: 118, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Nổ tĩnh điện diện hẹp.' },
+    ],
+    description: 'Chim sẻ nhỏ mang lông tĩnh điện, xạ thủ Lôi cửa ải sớm.',
+  },
+  quill_porcupine: {
+    id: 'quill_porcupine',
+    pokedexId: 1032,
+    name: 'Trư Tiên Gai',
+    title: 'Lưng Rừng Gai',
+    group: 'beast',
+    archetype: 'titan',
+    element: 'nature',
+    role: 'fighter',
+    rarity: 'Rare',
+    stage: 1,
+    passiveTrait: { id: 'bristle_wall', name: 'Da Gai Phản', description: 'Đỡ rồi bắn gai — đấu sĩ Mộc, khác Lộc khiên.' },
+    baseStats: { hp: 720, atk: 92, def: 88, spd: 58, critRate: 0.14, critDmg: 1.55 },
+    skills: [
+      { id: 'quill_nudge', name: 'Chạm Gai', element: 'nature', power: 44, energyCost: 0, category: 'physical', description: 'Chạm gai, hồi 1 Năng lượng.' },
+      { id: 'bristle_taunt', name: 'Thế Gai Gằm', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
+      { id: 'needle_rain', name: 'Mưa Gai Tán', element: 'nature', power: 128, energyCost: 3, category: 'physical', targeting: 'all_enemies', description: 'Bắn gai toàn địch.' },
+    ],
+    description: 'Nhím xù gai phản đòn — đấu sĩ Mộc, khác Lộc Giáp Gai tank khiên.',
+  },
+  mirror_carp: {
+    id: 'mirror_carp',
+    pokedexId: 1033,
+    name: 'Kính Lý',
+    title: 'Vảy Soi Trăng',
+    group: 'arcane',
+    archetype: 'turtle',
+    element: 'water',
+    role: 'support',
+    rarity: 'Rare',
+    stage: 1,
+    passiveTrait: { id: 'mirror_wash', name: 'Vảy Gột', description: 'Phản chiếu sương, gột rửa đồng đội.' },
+    baseStats: { hp: 580, atk: 50, def: 72, spd: 70, critRate: 0.1, critDmg: 1.45 },
+    skills: [
+      { id: 'carp_ripple', name: 'Gợn Kính', element: 'water', power: 34, energyCost: 0, category: 'special', description: 'Gợn nước, hồi 1 Năng lượng.' },
+      { id: 'scale_cleanse', name: 'Vảy Tẩy Trần', element: 'water', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
+      { id: 'moon_pool', name: 'Hồ Trăng', element: 'water', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP toàn đội.', healPercent: 14, healTarget: 'all_allies' },
+    ],
+    description: 'Cá chép vảy kính gột bỏng và choáng, hỗ trợ Thủy không trùng khiên rùa.',
+  },
+  basalt_ape: {
+    id: 'basalt_ape',
+    pokedexId: 1034,
+    name: 'Hắc Nham Viên',
+    title: 'Nắm Đấm Bazan',
+    group: 'ancient',
+    archetype: 'golem',
+    element: 'earth',
+    role: 'fighter',
+    rarity: 'Epic',
+    stage: 1,
+    passiveTrait: { id: 'basalt_guard', name: 'Bao Cát Đá', description: 'Đỡ đòn rồi đấm trả.' },
+    baseStats: { hp: 780, atk: 102, def: 88, spd: 68, critRate: 0.16, critDmg: 1.6 },
+    skills: [
+      { id: 'ape_jab', name: 'Đấm Tro', element: 'earth', power: 50, energyCost: 0, category: 'physical', description: 'Đấm ngắn, hồi 1 Năng lượng.' },
+      { id: 'lava_guard', name: 'Thế Bao Đá', element: 'earth', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
+      { id: 'caldera_slam', name: 'Đập Caldera', element: 'earth', power: 162, energyCost: 3, category: 'physical', description: 'Đập một mục tiêu, hút máu nhẹ.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
+    ],
+    description: 'Vượn bazan đứng cửa lò, đỡ rồi đấm — đấu sĩ Thổ khác heo đá (nanh) và nham ma (khiên).',
+  },
+  prism_moth: {
+    id: 'prism_moth',
+    pokedexId: 1035,
+    name: 'Lăng Kính Nga',
+    title: 'Cánh Tách Sáng',
+    group: 'arcane',
+    archetype: 'phoenix',
+    element: 'light',
+    role: 'support',
+    rarity: 'Rare',
+    stage: 1,
+    passiveTrait: { id: 'prism_veil', name: 'Màn Lăng Kính', description: 'Tách ánh sáng để gột rửa và hồi nhẹ.' },
+    baseStats: { hp: 500, atk: 54, def: 50, spd: 100, critRate: 0.12, critDmg: 1.5 },
+    skills: [
+      { id: 'prism_dust', name: 'Bụi Quang', element: 'light', power: 36, energyCost: 0, category: 'special', description: 'Bụi sáng, hồi 1 Năng lượng.' },
+      { id: 'spectrum_cleanse', name: 'Phổ Sáng Tẩy', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
+      { id: 'halo_dust', name: 'Mưa Bụi Hào Quang', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 12% HP toàn đội và tăng công 2 lượt.', healPercent: 12, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
+    ],
+    description: 'Bướm lăng kính gột rửa bằng ánh sáng, hỗ trợ Quang khác thỏ trăng (khiên).',
+  },
+  gale_hare: {
+    id: 'gale_hare',
+    pokedexId: 1036,
+    name: 'Phong Thố',
+    title: 'Tai Gió Lướt',
+    group: 'beast',
+    archetype: 'rabbit',
+    element: 'wind',
+    role: 'assassin',
+    rarity: 'Common',
+    stage: 1,
+    passiveTrait: { id: 'gale_hop', name: 'Nhảy Gió', description: 'Sát thủ Phong cửa ải, khác Ngọc Thố hỗ trợ.' },
+    baseStats: { hp: 410, atk: 90, def: 40, spd: 126, critRate: 0.24, critDmg: 1.75 },
+    skills: [
+      { id: 'hare_kick', name: 'Đạp Gió', element: 'wind', power: 42, energyCost: 0, category: 'physical', description: 'Đạp lẹ, hồi 1 Năng lượng.' },
+      { id: 'slipstream', name: 'Luồng Lướt', element: 'wind', power: 82, energyCost: 1, category: 'physical', description: 'Lướt cắt, gắn dấu ấn 2 lượt.', effectType: 'mark', effectChance: 0.8, effectDuration: 2 },
+      { id: 'cyclone_kick', name: 'Liên Hoàn Phong Cước', element: 'wind', power: 154, energyCost: 3, category: 'physical', description: 'Dồn cước một mục tiêu.' },
+    ],
+    description: 'Thỏ gió sát thủ — cùng tai Ngọc Thố nhưng kit hoàn toàn khác: đánh dấu rồi kết liễu.',
+  },
+  obsidian_lynx: {
+    id: 'obsidian_lynx',
+    pokedexId: 1037,
+    name: 'Huyền Ly',
+    title: 'Móng Núi Lửa Tắt',
+    group: 'mythic',
+    archetype: 'wolf',
+    element: 'dark',
+    role: 'fighter',
+    rarity: 'Legendary',
+    stage: 1,
+    passiveTrait: { id: 'obsidian_guard', name: 'Da Núi Tắt', description: 'Đấu sĩ Ám phản đòn, không trùng Dơi Hắc Vũ sát thủ.' },
+    baseStats: { hp: 820, atk: 110, def: 86, spd: 92, critRate: 0.2, critDmg: 1.7 },
+    skills: [
+      { id: 'lynx_claw', name: 'Vuốt Huyền', element: 'dark', power: 52, energyCost: 0, category: 'physical', description: 'Quẹt móng, hồi 1 Năng lượng.' },
+      { id: 'glass_guard', name: 'Thế Núi Kính', element: 'dark', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
+      { id: 'eclipse_maul', name: 'Vồ Nhật Thực', element: 'dark', power: 175, energyCost: 3, category: 'physical', description: 'Vồ một mục tiêu, hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
+    ],
+    description: 'Linh miêu huyền thoại da núi lửa tắt, đỡ đòn rồi vồ — Legendary không buff stat phẳng hơn Epic cùng vai.',
+  },
+  ...P3_CATALOG,
+  ...P4_CATALOG,
 };
+
+export const P2B_SPECIES_IDS = [
+  'zephyr_lynx',
+  'volt_osprey',
+  'halo_bison',
+  'dew_moth',
+  'shade_naga',
+  'granite_boar',
+  'rime_weasel',
+  'static_finch',
+  'quill_porcupine',
+  'mirror_carp',
+  'basalt_ape',
+  'prism_moth',
+  'gale_hare',
+  'obsidian_lynx',
+] as const;
 
 // Gacha Banner Configuration
 export const GACHA_RARITY_RATES: { rarity: BeastRarity; label: string; ratePercent: number }[] = [
-  { rarity: 'Mythic', label: 'Thần Thoại', ratePercent: 3 },
-  { rarity: 'Legendary', label: 'Huyền Thoại', ratePercent: 9 },
-  { rarity: 'Epic', label: 'Sử Thi', ratePercent: 28 },
-  { rarity: 'Rare', label: 'Hiếm', ratePercent: 35 },
-  { rarity: 'Common', label: 'Thường', ratePercent: 25 },
+  { rarity: 'Mythic', label: 'Thần Thoại', ratePercent: 1 },
+  { rarity: 'Legendary', label: 'Huyền Thoại', ratePercent: 4 },
+  { rarity: 'Epic', label: 'Sử Thi', ratePercent: 15 },
+  { rarity: 'Rare', label: 'Hiếm', ratePercent: 40 },
+  { rarity: 'Common', label: 'Thường', ratePercent: 40 },
 ];
 
 export function getGachaRarityForRoll(rollPercent: number): BeastRarity {
@@ -899,23 +1206,115 @@ export function getGachaRarityForRoll(rollPercent: number): BeastRarity {
 export const GACHA_BANNER = {
   COST_1X: 100,
   COST_10X: 900,
-  PITY_TARGET: 40,
-  PITY_MYTHIC_CHANCE_PERCENT: 25,
+  PITY_TARGET: 90,
+  PITY_MYTHIC_CHANCE_PERCENT: 10,
+  FEATURED_WEIGHT: 3,
 };
 
-// Shard Exchange Shop Items
-export const SHARD_SHOP_CATALOG = [
-  { speciesId: 'void_emperor', shardsCost: 100, label: 'Hư Không Siêu Thần (Thần Thoại)' },
-  { speciesId: 'phoenix_solar', shardsCost: 100, label: 'Chu Tước Bất Tử Điểu (Thần Thoại)' },
-  { speciesId: 'rex_primordial', shardsCost: 100, label: 'Viễn Cổ Bạo Long (Thần Thoại)' },
-  { speciesId: 'fox_kitsune', shardsCost: 75, label: 'Cửu Vĩ Thiên Hồ (Huyền Thoại)' },
-  { speciesId: 'rabbit_celestial', shardsCost: 75, label: 'Nguyệt Cung Tiên Thố (Huyền Thoại)' },
-  { speciesId: 'inferno_dragon', shardsCost: 50, label: 'Hắc Hỏa Thần Long (Huyền Thoại)' },
-  { speciesId: 'leviathan_cannon', shardsCost: 50, label: 'Huyền Vũ Thần Pháo (Huyền Thoại)' },
-  { speciesId: 'golem_rune', shardsCost: 35, label: 'Phù Văn Nham Ma (Sử Thi)' },
-  { speciesId: 'raptor_frost', shardsCost: 35, label: 'Băng Phong Raptor (Sử Thi)' },
-  { speciesId: 'gale_falcon', shardsCost: 25, label: 'Thanh Vũ Ưng (Hiếm)' },
-  { speciesId: 'coral_manta', shardsCost: 25, label: 'Đuối San Hô (Hiếm)' },
-  { speciesId: 'thorn_stag', shardsCost: 25, label: 'Lộc Giáp Gai (Hiếm)' },
-  { speciesId: 'dusk_bat', shardsCost: 25, label: 'Dơi Hắc Vũ (Hiếm)' },
-];
+export const DUPLICATE_SHARD_BY_RARITY: Record<BeastRarity, number> = {
+  Mythic: 60,
+  Legendary: 35,
+  Epic: 18,
+  Rare: 12,
+  Common: 6,
+};
+
+export function getEvolvedSpeciesIds(catalog = BEAST_CATALOG): Set<string> {
+  return new Set(
+    Object.values(catalog)
+      .map((species) => species.evolvesTo)
+      .filter((id): id is string => Boolean(id)),
+  );
+}
+
+export function getGachaEligibleSpecies(rarity: BeastRarity, catalog = BEAST_CATALOG) {
+  const evolvedIds = getEvolvedSpeciesIds(catalog);
+  const eligible = Object.values(catalog).filter((species) => species.rarity === rarity && !evolvedIds.has(species.id));
+  return eligible.length > 0 ? eligible : Object.values(catalog).filter((species) => species.rarity === rarity);
+}
+
+export function pickGachaSpecies(
+  rarity: BeastRarity,
+  featuredIds: string[],
+  roll: () => number = Math.random,
+  catalog = BEAST_CATALOG,
+): BeastSpeciesDef {
+  const pool = getGachaEligibleSpecies(rarity, catalog);
+  const fallback = Object.values(catalog)[0] || BEAST_CATALOG.ember_lizard;
+  if (pool.length === 0) return fallback;
+  const featured = new Set(featuredIds);
+  const weights = pool.map((species) => (featured.has(species.id) ? GACHA_BANNER.FEATURED_WEIGHT : 1));
+  let cursor = roll() * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let i = 0; i < pool.length; i += 1) {
+    cursor -= weights[i];
+    if (cursor < 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+export const SHARD_SHOP_COST_BY_RARITY: Record<BeastRarity, number | null> = {
+  Common: 36,
+  Rare: 96,
+  Epic: 240,
+  Legendary: 720,
+  Mythic: null,
+};
+
+const SHARD_SHOP_SPECIES_IDS = [
+  'void_emperor',
+  'phoenix_solar',
+  'rex_primordial',
+  'fox_kitsune',
+  'rabbit_celestial',
+  'inferno_dragon',
+  'leviathan_cannon',
+  'golem_rune',
+  'raptor_frost',
+  'gale_falcon',
+  'coral_manta',
+  'thorn_stag',
+  'dusk_bat',
+  'dew_moth',
+  'static_finch',
+  'zephyr_lynx',
+  'granite_boar',
+  'mirror_carp',
+  'volt_osprey',
+  'halo_bison',
+  'obsidian_lynx',
+  'peat_toad',
+  'moss_slug',
+  'marsh_leviathan',
+  'slag_crab',
+  'caldera_tyrant',
+  'nimbus_fox',
+  'tempest_hydra',
+  'aurora_wyrm',
+  'eclipse_empress',
+  'aurora_elk',
+  'eclipse_stag',
+  'quartz_golem',
+] as const;
+
+export const SHARD_SHOP_CATALOG = SHARD_SHOP_SPECIES_IDS.flatMap((speciesId) => {
+  const species = BEAST_CATALOG[speciesId];
+  if (!species) return [];
+  const shardsCost = SHARD_SHOP_COST_BY_RARITY[species.rarity];
+  if (shardsCost == null) return [];
+  return [
+    {
+      speciesId,
+      shardsCost,
+      label: `${species.name} (${RARITY_CONFIG[species.rarity].label})`,
+    },
+  ];
+});
+
+export type ObtainPath = 'gacha' | 'shard' | 'campaign';
+
+export function getSpeciesObtainPaths(speciesId: string, campaignSpeciesIds: Set<string>): ObtainPath[] {
+  const paths: ObtainPath[] = ['gacha'];
+  if (SHARD_SHOP_CATALOG.some((item) => item.speciesId === speciesId)) paths.push('shard');
+  if (campaignSpeciesIds.has(speciesId)) paths.push('campaign');
+  return paths;
+}

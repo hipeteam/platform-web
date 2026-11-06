@@ -70,9 +70,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Cánh đồng', objective: 'Ưu tiên sát thủ tốc độ.', encounterType: 'Giao tranh',
     rewardGold: 500, rewardGems: 62,
     team: [
-      { speciesId: 'spark_rodent', name: 'Tinh Nhoáng', level: 7, stage: 1, rarity: 'Rare' },
-      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 6, stage: 1, rarity: 'Common' },
-      { speciesId: 'seed_sprout', name: 'Mầm Xanh', level: 6, stage: 1, rarity: 'Common' },
+      { speciesId: 'static_finch', name: 'Tước Tĩnh Điện', level: 7, stage: 1, rarity: 'Common' },
+      { speciesId: 'gale_hare', name: 'Phong Thố', level: 6, stage: 1, rarity: 'Common' },
+      { speciesId: 'dew_moth', name: 'Sương Nga', level: 6, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -100,9 +100,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Bãi san hô', objective: 'Giữ hồi máu cho hàng trước.', encounterType: 'Giao tranh',
     rewardGold: 760, rewardGems: 88,
     team: [
-      { speciesId: 'tidal_tortoise', name: 'Hải Quy', level: 13, stage: 2, rarity: 'Rare' },
-      { speciesId: 'slime_hydro', name: 'Lam Slime', level: 12, stage: 1, rarity: 'Common' },
-      { speciesId: 'fox_spirit', name: 'Linh Hồ', level: 12, stage: 1, rarity: 'Common' },
+      { speciesId: 'marsh_leviathan', name: 'Thủy Tể Đầm', level: 13, stage: 1, rarity: 'Legendary' },
+      { speciesId: 'peat_toad', name: 'Thiềm Thán', level: 12, stage: 1, rarity: 'Rare' },
+      { speciesId: 'bog_newt', name: 'Kỳ Nhông Bùn', level: 12, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -130,8 +130,8 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Vách đá', objective: 'Dồn sát thương ổn định.', encounterType: 'Giao tranh',
     rewardGold: 1250, rewardGems: 128,
     team: [
-      { speciesId: 'raptor_ancient', name: 'Raptor', level: 21, stage: 1, rarity: 'Rare' },
-      { speciesId: 'flame_raptor', name: 'Hỏa Long', level: 20, stage: 2, rarity: 'Rare' },
+      { speciesId: 'granite_boar', name: 'Thạch Trư', level: 21, stage: 1, rarity: 'Rare' },
+      { speciesId: 'halo_bison', name: 'Quang Ngưu Khiên', level: 20, stage: 1, rarity: 'Epic' },
       { speciesId: 'golem_rune', name: 'Nham Ma', level: 20, stage: 2, rarity: 'Epic' },
     ],
   }),
@@ -140,9 +140,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Caldera', objective: 'Ưu tiên thú gây bỏng.', encounterType: 'Tinh anh',
     rewardGold: 1420, rewardGems: 140,
     team: [
-      { speciesId: 'inferno_dragon', name: 'Hỏa Long', level: 24, stage: 2, rarity: 'Legendary' },
-      { speciesId: 'fox_flame', name: 'Tam Vĩ', level: 23, stage: 2, rarity: 'Rare' },
-      { speciesId: 'raptor_ancient', name: 'Raptor', level: 23, stage: 1, rarity: 'Rare' },
+      { speciesId: 'caldera_tyrant', name: 'Bạo Chúa Caldera', level: 24, stage: 1, rarity: 'Legendary' },
+      { speciesId: 'magma_boar', name: 'Trư Nham', level: 23, stage: 1, rarity: 'Rare' },
+      { speciesId: 'ash_hopper', name: 'Nhảy Tro', level: 23, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -150,9 +150,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Cây gãy sét', objective: 'Ngắt buff tốc nếu có.', encounterType: 'Giao tranh',
     rewardGold: 1600, rewardGems: 150,
     team: [
-      { speciesId: 'thunder_monarch', name: 'Lôi Thú', level: 28, stage: 2, rarity: 'Legendary' },
-      { speciesId: 'spark_rodent', name: 'Tinh Nhoáng', level: 26, stage: 1, rarity: 'Rare' },
-      { speciesId: 'raptor_frost', name: 'Băng Raptor', level: 26, stage: 2, rarity: 'Epic' },
+      { speciesId: 'volt_osprey', name: 'Lôi Ưng Dương', level: 28, stage: 1, rarity: 'Epic' },
+      { speciesId: 'zephyr_lynx', name: 'Phong Ly Xạ', level: 26, stage: 1, rarity: 'Rare' },
+      { speciesId: 'rime_weasel', name: 'Băng Điêu', level: 26, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -160,9 +160,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Đảo mây', objective: 'Giữ khiên trước burst.', encounterType: 'Tinh anh',
     rewardGold: 1850, rewardGems: 165,
     team: [
-      { speciesId: 'thunder_monarch', name: 'Lôi Thú', level: 32, stage: 2, rarity: 'Legendary' },
-      { speciesId: 'sky_dragon', name: 'Long Thần', level: 31, stage: 3, rarity: 'Legendary' },
-      { speciesId: 'aberrant_wolf', name: 'Ma Lang', level: 30, stage: 2, rarity: 'Epic' },
+      { speciesId: 'tempest_hydra', name: 'Hydra Phong Lôi', level: 32, stage: 1, rarity: 'Legendary' },
+      { speciesId: 'thunder_stag', name: 'Lộc Sấm', level: 31, stage: 1, rarity: 'Epic' },
+      { speciesId: 'nimbus_fox', name: 'Hồ Mây', level: 30, stage: 1, rarity: 'Rare' },
     ],
   }),
   stage({
@@ -230,9 +230,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Cung băng', objective: 'Hạ thủ lĩnh băng.', encounterType: 'Trùm vùng',
     rewardGold: 3200, rewardGems: 245,
     team: [
-      { speciesId: 'raptor_frost', name: 'Băng Raptor', level: 48, stage: 2, rarity: 'Epic' },
-      { speciesId: 'slime_crystal', name: 'Băng Slime', level: 47, stage: 2, rarity: 'Epic' },
-      { speciesId: 'fox_kitsune', name: 'Cửu Vĩ', level: 47, stage: 3, rarity: 'Legendary' },
+      { speciesId: 'aurora_wyrm', name: 'Long Cực Quang', level: 48, stage: 1, rarity: 'Legendary' },
+      { speciesId: 'polar_bear', name: 'Bạch Hùng', level: 47, stage: 1, rarity: 'Epic' },
+      { speciesId: 'rime_priest', name: 'Sương Tế', level: 47, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -250,9 +250,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Đỉnh đá', objective: 'Giữ hàng trước.', encounterType: 'Giao tranh',
     rewardGold: 3600, rewardGems: 265,
     team: [
-      { speciesId: 'sky_dragon', name: 'Long Thần', level: 51, stage: 3, rarity: 'Legendary' },
-      { speciesId: 'rabbit_battle', name: 'Chiến Thố', level: 49, stage: 2, rarity: 'Rare' },
-      { speciesId: 'bloom_beast', name: 'Cự Thảo', level: 49, stage: 2, rarity: 'Rare' },
+      { speciesId: 'eclipse_stag', name: 'Lộc Nguyệt Thực', level: 51, stage: 1, rarity: 'Rare' },
+      { speciesId: 'gale_tortoise', name: 'Phong Quy', level: 49, stage: 1, rarity: 'Epic' },
+      { speciesId: 'quartz_golem', name: 'Thạch Anh Ma', level: 49, stage: 1, rarity: 'Epic' },
     ],
   }),
   stage({
@@ -300,9 +300,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     landmark: 'Đài đá', objective: 'Chuẩn bị năng lượng cho trùm.', encounterType: 'Tinh anh',
     rewardGold: 5200, rewardGems: 345,
     team: [
-      { speciesId: 'sky_dragon', name: 'Long Thần', level: 60, stage: 3, rarity: 'Legendary' },
-      { speciesId: 'gaia_titan', name: 'Gaia', level: 59, stage: 3, rarity: 'Legendary' },
-      { speciesId: 'thunder_monarch', name: 'Lôi Thú', level: 58, stage: 2, rarity: 'Legendary' },
+      { speciesId: 'eclipse_empress', name: 'Nữ Hoàng Nhật Thực', level: 60, stage: 1, rarity: 'Legendary' },
+      { speciesId: 'umbral_ox', name: 'Ám Ngưu', level: 59, stage: 1, rarity: 'Epic' },
+      { speciesId: 'void_moth', name: 'Nga Hư', level: 58, stage: 1, rarity: 'Rare' },
     ],
   }),
   stage({
@@ -336,6 +336,10 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     ],
   }),
 ];
+
+export const CAMPAIGN_SPECIES_IDS = new Set(
+  CAMPAIGN_STAGES.flatMap((stage) => stage.team.map((unit) => unit.speciesId)),
+);
 
 export const CAMPAIGN_STAGE_LAST_IDX = CAMPAIGN_STAGES.length - 1;
 export const CAMPAIGN_FINAL_BOSS_IDX = CAMPAIGN_STAGES.findIndex((s) => s.kind === 'final');

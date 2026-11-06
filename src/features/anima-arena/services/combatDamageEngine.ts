@@ -1,5 +1,13 @@
 import type { BeastElement, BeastSkill, PlayerBeast, DamageCalculationResult, BeastSpeciesDef } from '../types/beast.types';
 import { BEAST_CATALOG } from './beastCatalog';
+import {
+  computePassiveAttackMultiplier,
+  computePassiveCritRate,
+  computePassiveCritDmgMultiplier,
+  computePassiveDefPenetration,
+  computePassiveDefenseMitigation,
+  isCrowdControlImmune,
+} from './passiveTraitEngine';
 
 // 9 Elements Advantage Multipliers (1.4x Super Effective, 0.75x Resisted)
 export const ELEMENT_CHART: Record<BeastElement, { strongAgainst: BeastElement[]; weakAgainst: BeastElement[] }> = {
@@ -10,9 +18,21 @@ export const ELEMENT_CHART: Record<BeastElement, { strongAgainst: BeastElement[]
   earth: { strongAgainst: ['fire', 'lightning'], weakAgainst: ['nature', 'water', 'wind'] },
   ice: { strongAgainst: ['nature', 'wind'], weakAgainst: ['fire', 'earth'] },
   lightning: { strongAgainst: ['water', 'wind'], weakAgainst: ['earth', 'nature'] },
-  dark: { strongAgainst: ['light'], weakAgainst: ['light'] },
-  light: { strongAgainst: ['dark'], weakAgainst: ['dark'] },
+  dark: { strongAgainst: ['light'], weakAgainst: [] },
+  light: { strongAgainst: ['dark'], weakAgainst: [] },
 };
+
+export function resolveBarrierFraction(skill: Pick<BeastSkill, 'barrierPercent'>): number {
+  const raw = skill.barrierPercent ?? 0;
+  if (raw <= 0) return 0;
+  return raw > 1 ? raw / 100 : raw;
+}
+
+export function resolveStatusProcChance(skill: BeastSkill, isController: boolean): number {
+  if (!skill.effectType || !skill.effectChance) return 0;
+  const raw = skill.effectChance + (isController ? 0.25 : 0);
+  return skill.power > 0 ? Math.min(0.75, raw) : Math.min(1, raw);
+}
 
 export function getElementMultiplier(
   attackElem: BeastElement,
@@ -44,6 +64,45 @@ export interface CombatantState {
   freezeTurnsLeft: number;
   defBreakTurnsLeft: number;
   atkUpTurnsLeft: number;
+  markTurnsLeft: number;
+  tauntTurnsLeft: number;
+  counterTurnsLeft: number;
+  hasAncientAlly?: boolean;
+  hasLunarAuraAlly?: boolean;
+  hasPressureGodEnemy?: boolean;
+  firstHitTaken?: boolean;
+}
+
+export function bindCombatantRuntime(
+  state: CombatantState,
+  runtime: { currentHp: number; maxHp: number; energy: number; barrierHp?: number },
+): CombatantState {
+  state.maxHp = runtime.maxHp;
+  state.currentHp = runtime.currentHp;
+  state.energy = runtime.energy;
+  if (typeof runtime.barrierHp === 'number') state.barrierHp = runtime.barrierHp;
+  return state;
+}
+
+export function isBossRageStage(kind?: string): boolean {
+  return kind === 'elite' || kind === 'boss' || kind === 'final';
+}
+
+export function shouldEnterBossRage(hpRatio: number, phase: number): boolean {
+  return phase === 1 && hpRatio > 0 && hpRatio <= 0.5;
+}
+
+export function applyBossRageStats<T extends { spd: number; maxHp: number; barrierHp: number; atkUpTurnsLeft: number; statusIcons: string[] }>(
+  unit: T,
+): T {
+  const icons = unit.statusIcons.includes('💢') ? unit.statusIcons : [...unit.statusIcons, '💢'];
+  return {
+    ...unit,
+    spd: Math.round(unit.spd * 1.22),
+    barrierHp: unit.barrierHp + Math.round(unit.maxHp * 0.18),
+    atkUpTurnsLeft: Math.max(unit.atkUpTurnsLeft, 3),
+    statusIcons: icons,
+  };
 }
 
 export function createCombatantState(beast: PlayerBeast): CombatantState {
@@ -71,6 +130,9 @@ export function createCombatantState(beast: PlayerBeast): CombatantState {
     freezeTurnsLeft: 0,
     defBreakTurnsLeft: 0,
     atkUpTurnsLeft: 0,
+    markTurnsLeft: 0,
+    tauntTurnsLeft: 0,
+    counterTurnsLeft: 0,
   };
 }
 
@@ -85,10 +147,17 @@ export function calculateDamage(
     let log = `${attacker.beast.nickname} sử dụng [${skill.name}]!`;
 
     if (skill.effectType === 'barrier') {
-      barrierGranted = Math.round(attacker.maxHp * 0.25);
+      const fraction = resolveBarrierFraction(skill) || 0.25;
+      barrierGranted = Math.round(attacker.maxHp * fraction);
       log += ` Nhận Khiên Hộ Thể hấp thụ ${barrierGranted} sát thương! 🛡️`;
     } else if (skill.effectType === 'atk_up') {
       log += ` Tăng 35% Sức Mạnh Tấn Công! ⚔️`;
+    } else if (skill.effectType === 'cleanse') {
+      log += ` Gột rửa hiệu ứng xấu cho đồng minh! 💧`;
+    } else if (skill.effectType === 'taunt') {
+      log += ` Khiêu khích, kéo hỏa lực về phía mình! 🪧`;
+    } else if (skill.effectType === 'counter') {
+      log += ` Thế phản đòn sẵn sàng! ↩️`;
     }
 
     return {
@@ -132,33 +201,67 @@ export function calculateDamage(
   const controllerBonusMult =
     attacker.species.role === 'controller' && isTargetDebuffed ? 1.15 : 1.0;
 
+  // Passive Trait Offensive Modifiers
+  const passiveAtk = computePassiveAttackMultiplier(attacker.species.id, {
+    attackerHpPercent: attacker.maxHp > 0 ? attacker.currentHp / attacker.maxHp : 1,
+    defenderHpPercent: defender.maxHp > 0 ? defender.currentHp / defender.maxHp : 1,
+    skillElement: skill.element,
+    hasAncientAlly: attacker.hasAncientAlly,
+  });
+
   const effectiveAtk =
     attacker.species.baseStats.atk *
     totalMult *
     attacker.atkMultiplier *
     runeAtkMult *
     fighterBerserkMult *
-    controllerBonusMult;
+    controllerBonusMult *
+    passiveAtk.multiplier;
 
   const defMult =
     (1 + (defender.beast.level - 1) * 0.04) *
     (1 + (defender.beast.stars - 1) * 0.15) *
     (defender.beast.equippedRune === 'vitality' ? 1.15 : 1.0);
 
-  // Ranged Role Passive: Heavy Armor Penetration (ignores 30% of target DEF)
-  const armorPenMult = attacker.species.role === 'ranged' ? 0.70 : 1.0;
+  // Ranged Role Passive: Heavy Armor Penetration (ignores 30% of target DEF) + Apex Predator Passive
+  const passiveDefPen = computePassiveDefPenetration(attacker.species.id);
+  const armorPenMult = (attacker.species.role === 'ranged' ? 0.70 : 1.0) * passiveDefPen;
   const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier * armorPenMult;
 
   // Elemental Advantage Check
   const { multiplier: elemMult, rating: elemRating } = getElementMultiplier(skill.element, defender.species.element);
 
-  // Critical Hit Calculation (+18% Crit Rate & +20% Crit DMG for Assassin Role, +10% for Fury Rune)
+  // Critical Hit Calculation (+18% Crit Rate & +20% Crit DMG for Assassin Role, +10% for Fury Rune, Passive bonuses)
+  const passiveCrit = computePassiveCritRate(attacker.species.id, {
+    attackerHpPercent: attacker.maxHp > 0 ? attacker.currentHp / attacker.maxHp : 1,
+    defenderHpPercent: defender.maxHp > 0 ? defender.currentHp / defender.maxHp : 1,
+    skillElement: skill.element,
+    hasAncientAlly: attacker.hasAncientAlly,
+  });
+
   const bonusCritRate =
     (attacker.species.role === 'assassin' ? 0.18 : 0) +
-    (attacker.beast.equippedRune === 'fury' ? 0.10 : 0);
-  const isCrit = Math.random() < Math.min(0.85, attacker.species.baseStats.critRate + bonusCritRate);
+    (attacker.beast.equippedRune === 'fury' ? 0.10 : 0) +
+    passiveCrit.bonusCritRate;
+  let isCrit = Math.random() < Math.min(0.85, attacker.species.baseStats.critRate + bonusCritRate);
+
+  // Passive Defensive Mitigation & Black Tortoise Crit Negation
+  const passiveDefense = computePassiveDefenseMitigation(defender.species.id, {
+    defenderHp: defender.currentHp,
+    defenderMaxHp: defender.maxHp,
+    isFirstHit: !defender.firstHitTaken,
+    isCrit,
+    hasLunarAuraAlly: defender.hasLunarAuraAlly,
+    hasPressureGodEnemy: attacker.hasPressureGodEnemy,
+  });
+
+  if (passiveDefense.cancelCrit) {
+    isCrit = false;
+  }
+
+  const passiveCritDmgMult = computePassiveCritDmgMultiplier(attacker.species.id);
   const assassinCritDmgBonus = attacker.species.role === 'assassin' ? 1.20 : 1.0;
-  const critMult = isCrit ? attacker.species.baseStats.critDmg * assassinCritDmgBonus : 1.0;
+  const critMult = isCrit ? attacker.species.baseStats.critDmg * assassinCritDmgBonus * passiveCritDmgMult : 1.0;
 
   // Defense Mitigation: 110 / (110 + Def) + Tank Role Passive (-18% incoming damage)
   const tankReduction = defender.species.role === 'tank' ? 0.82 : 1.0;
@@ -169,8 +272,9 @@ export function calculateDamage(
   const baseDmg = effectiveAtk * (skill.power / 50.0);
   const variance = 0.95 + Math.random() * 0.10;
 
-  const rawDmg = Math.round(baseDmg * elemMult * critMult);
-  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance));
+  const markMult = defender.markTurnsLeft > 0 ? 1.2 : 1.0;
+  const rawDmg = Math.round(baseDmg * elemMult * critMult * markMult);
+  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance * markMult * passiveDefense.mitigationMultiplier));
 
   // Anti-One-Shot Protection (Tenacity Guard):
   // A healthy unit (HP >= 70%) cannot be completely deleted in 1 hit from full to 0.
@@ -181,22 +285,27 @@ export function calculateDamage(
     oneShotSaved = true;
   }
 
-  // Determine status applied (Controller Role has +25% hit chance, smoothly capped at 75% max)
   let statusApplied: DamageCalculationResult['statusApplied'] | undefined = undefined;
-  const controllerBonusChance = attacker.species.role === 'controller' ? 0.25 : 0;
-  const effectiveStatusChance = Math.min(0.75, (skill.effectChance || 0) + controllerBonusChance);
+  const effectiveStatusChance = resolveStatusProcChance(skill, attacker.species.role === 'controller');
   if (skill.effectType && skill.effectChance && Math.random() < effectiveStatusChance) {
-    statusApplied = {
-      type: skill.effectType,
-      duration: skill.effectDuration || 2,
-    };
+    // Crowd Control Immunity Check
+    if ((skill.effectType === 'stun' || skill.effectType === 'freeze') && isCrowdControlImmune(defender.species.id)) {
+      statusApplied = undefined;
+    } else {
+      statusApplied = {
+        type: skill.effectType,
+        duration: skill.effectDuration || 2,
+      };
+    }
   }
 
-  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+15%) + Vampire Rune (+15%)
+  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+15%) + Vampire Rune (+15%) + Overgrow Passive (+15%)
+  const overgrowBonus = attacker.species.passiveTrait?.id === 'overgrow_1' ? 0.15 : 0;
   const lifestealRatio =
     (skill.effectType === 'lifesteal' ? 0.40 : 0) +
     (attacker.species.role === 'fighter' ? 0.15 : 0) +
-    (attacker.beast.equippedRune === 'vampire' ? 0.15 : 0);
+    (attacker.beast.equippedRune === 'vampire' ? 0.15 : 0) +
+    overgrowBonus;
   const lifestealHealed = lifestealRatio > 0 ? Math.round(finalDamage * lifestealRatio) : 0;
 
   // Generate Combat Log
@@ -208,6 +317,12 @@ export function calculateDamage(
   }
   if (isCrit) {
     log += ' 💥 BẠO KÍCH!';
+  }
+  if (passiveDefense.reason) {
+    log += ` [${passiveDefense.reason}]`;
+  }
+  if (passiveAtk.reason) {
+    log += ` [${passiveAtk.reason}]`;
   }
   if (oneShotSaved) {
     log += ' 🛡️ [HỘ MỆNH] Chống 1-Shot sống sót!';
@@ -224,6 +339,10 @@ export function calculateDamage(
       def_break: 'Phá Giáp 💔',
       atk_up: 'Tăng Công ⚔️',
       lifesteal: 'Hút Máu 💚',
+      cleanse: 'Gột Rửa 💧',
+      taunt: 'Khiêu Khích 🪧',
+      mark: 'Dấu Ấn 🎯',
+      counter: 'Phản Đòn ↩️',
     };
     log += ` Kích hoạt trạng thái: ${vnNames[statusApplied.type] || statusApplied.type}!`;
   }
@@ -239,5 +358,33 @@ export function calculateDamage(
     lifestealHealed,
     statusApplied,
     log,
+  };
+}
+
+export function counterReflectDamage(incomingHpDamage: number): number {
+  if (incomingHpDamage <= 0) return 0;
+  return Math.max(1, Math.round(incomingHpDamage * 0.25));
+}
+
+export function pickTauntedLivingIndex<T extends { isFainted: boolean; currentHp: number; tauntTurnsLeft: number }>(
+  units: T[],
+): number {
+  return units.findIndex((unit) => !unit.isFainted && unit.currentHp > 0 && unit.tauntTurnsLeft > 0);
+}
+
+export function applyCleansableStatuses<T extends {
+  isStunned: boolean;
+  freezeTurnsLeft: number;
+  burnTurnsLeft: number;
+  defBreakTurnsLeft: number;
+  markTurnsLeft: number;
+}>(unit: T): T {
+  return {
+    ...unit,
+    isStunned: false,
+    freezeTurnsLeft: 0,
+    burnTurnsLeft: 0,
+    defBreakTurnsLeft: 0,
+    markTurnsLeft: 0,
   };
 }

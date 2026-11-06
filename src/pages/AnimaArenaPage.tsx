@@ -5,27 +5,38 @@ import {
   Tabs,
   Tab,
   Button,
+  IconButton,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
+  Tooltip,
+  useMediaQuery,
 } from '@mui/material';
 import {
   SportsEsports as GameIcon,
   AutoAwesome as SparkleIcon,
   Shield as SanctuaryIcon,
-  Diamond as DiamondIcon,
-  Paid as GoldIcon,
   Pets as BeastsIcon,
   Map as MapIcon,
   Home as HomeIcon,
-  Bolt as BoltIcon,
+  Whatshot as PvpIcon,
+  SportsKabaddi as FightIcon,
+  Bolt as StaminaIcon,
+  Paid as GoldIcon,
+  Diamond as GemIcon,
 } from '@mui/icons-material';
+import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
+import { useAuth } from '@/lib/auth-context';
+import { resolveTrainerName } from '@/features/anima-arena/guest-auth';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { SlitherArena } from '@/features/anima-arena/components/SlitherArena';
 import { CAMPAIGN_STAGES } from '@/features/anima-arena/data/campaignStages';
 import CampaignIslandMap from '@/features/anima-arena/components/CampaignIslandMap';
-import { beastInventoryService, type LevelSquishResult } from '@/features/anima-arena/services/beastInventoryService';
+import {
+  beastInventoryService,
+  type LevelSquishResult,
+  type FullDeployResetResult,
+} from '@/features/anima-arena/services/beastInventoryService';
 import type { PlayerBeast } from '@/features/anima-arena/types/beast.types';
 import { GROUND_DIFF_URL } from '@/features/anima-arena/services/groundAssets';
 
@@ -33,6 +44,13 @@ const BeastArenaGame = lazy(() => import('@/features/anima-arena/components/Beas
 const BeastSanctuary = lazy(() => import('@/features/anima-arena/components/BeastSanctuary').then((module) => ({ default: module.BeastSanctuary })));
 const BeastGachaModal = lazy(() => import('@/features/anima-arena/components/BeastGachaModal').then((module) => ({ default: module.BeastGachaModal })));
 const RealtimePvpPanel = lazy(() => import('@/features/anima-arena/components/RealtimePvpPanel').then((module) => ({ default: module.RealtimePvpPanel })));
+const SlitherArena = lazy(() => import('@/features/anima-arena/components/SlitherArena').then((module) => ({ default: module.SlitherArena })));
+
+const LAST_BEAST_PATH_KEY = 'anima_arena_last_beast_path';
+
+function isBeastArenaPath(path: string) {
+  return (path.startsWith('/anima-arena') || path.startsWith('/arena')) && !path.includes('/slither');
+}
 
 function GameSectionLoading() {
   return (
@@ -43,11 +61,12 @@ function GameSectionLoading() {
 }
 
 export function AnimaArenaPage() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // Top-level Arena Game Selector: 'slither' vs 'beast'
-  const [selectedGame, setSelectedGame] = useState<'slither' | 'beast'>('beast');
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isSlither = location.pathname.replace(/\/$/, '').endsWith('/slither');
 
   // Keep campaign, combat, and sanctuary as addressable game destinations.
   const beastSubTab = location.pathname.endsWith('/beasts')
@@ -80,42 +99,76 @@ export function AnimaArenaPage() {
     }
   }, [location.pathname, location.search]);
 
-  const openCombat = (stageIdx: number, mode: 'pve' | 'ai' = 'pve') => {
+  const combatMode: 'pve' | 'ai' = searchParams.get('mode') === 'ai' ? 'ai' : 'pve';
+  const requestedAiIdx = Number(searchParams.get('ai'));
+  const combatAiChallengeIdx =
+    Number.isInteger(requestedAiIdx) && requestedAiIdx >= 0 ? requestedAiIdx : 0;
+
+  const openCombat = (stageIdx: number, mode: 'pve' | 'ai' = 'pve', aiChallengeIdx = 0) => {
     const unlocked = beastInventoryService.getUnlockedStageIdx();
     setUnlockedThroughIdx(unlocked);
     const safeStageIdx = Math.max(0, Math.min(stageIdx, unlocked, CAMPAIGN_STAGES.length - 1));
+    const safeAiIdx = Math.max(0, aiChallengeIdx);
     setSelectedCampaignStageIdx(safeStageIdx);
-    navigate(`/anima-arena/combat?stage=${safeStageIdx}${mode === 'ai' ? '&mode=ai' : ''}`);
+    const query =
+      mode === 'ai'
+        ? `stage=${safeStageIdx}&mode=ai&ai=${safeAiIdx}`
+        : `stage=${safeStageIdx}`;
+    navigate(`/anima-arena/combat?${query}`);
   };
 
   const goToGameSection = (section: 'campaign' | 'combat' | 'sanctuary' | 'beasts' | 'pvp') => {
     if (section === 'campaign') navigate('/anima-arena');
-    if (section === 'combat') openCombat(selectedCampaignStageIdx);
+    if (section === 'combat') openCombat(selectedCampaignStageIdx, combatMode, combatAiChallengeIdx);
     if (section === 'sanctuary') navigate('/anima-arena/sanctuary');
     if (section === 'beasts') navigate('/anima-arena/beasts');
     if (section === 'pvp') navigate('/anima-arena/pvp');
   };
 
-  // Inventory, Team & Resources
-  const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
-  const [team, setTeam] = useState<PlayerBeast[]>(() => {
-    let t = beastInventoryService.getActiveTeam();
-    const all = beastInventoryService.getBeasts();
-    if (t.length < 3) {
-      for (const b of all) {
-        if (!t.some((item) => item.instanceId === b.instanceId)) {
-          t.push(b);
-          if (t.length >= 3) break;
-        }
-      }
-      beastInventoryService.saveActiveTeam(t.map((b) => b.instanceId));
+  const goToSlither = () => {
+    if (isSlither) return;
+    try {
+      sessionStorage.setItem(LAST_BEAST_PATH_KEY, `${location.pathname}${location.search}`);
+    } catch {
+      // ignore
     }
-    return t;
+    navigate('/anima-arena/slither');
+  };
+
+  const goToBeast = () => {
+    if (!isSlither) return;
+    let last = '/anima-arena';
+    try {
+      last = sessionStorage.getItem(LAST_BEAST_PATH_KEY) || '/anima-arena';
+    } catch {
+      // ignore
+    }
+    navigate(isBeastArenaPath(last) ? last : '/anima-arena');
+  };
+
+  const paneMotion = {
+    '@keyframes arenaModeIn': {
+      from: { opacity: 0 },
+      to: { opacity: 1 },
+    },
+    animation: reduceMotion ? 'none' : 'arenaModeIn 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+  };
+
+  // Inventory, Team & Resources — season wipe must run before reading beasts
+  const [fullResetResult, setFullResetResult] = useState<FullDeployResetResult | null>(() => {
+    const result = beastInventoryService.checkAndApplyFullDeployReset();
+    return result.migrated ? result : null;
   });
+  const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
+  const [team, setTeam] = useState<PlayerBeast[]>(() => beastInventoryService.getActiveTeam());
   const [activeBeast, setActiveBeast] = useState<PlayerBeast>(() => team[0] || beasts[0]);
   const [resources, setResources] = useState(() => beastInventoryService.getResources());
   const [isGachaOpen, setIsGachaOpen] = useState(false);
   const [squishResult, setSquishResult] = useState<LevelSquishResult | null>(null);
+
+  useEffect(() => {
+    resolveTrainerName(user?.displayName);
+  }, [user?.id, user?.displayName]);
 
   useEffect(() => {
     const resetRes = beastInventoryService.checkAndApplyLevelResetLv1();
@@ -138,16 +191,7 @@ export function AnimaArenaPage() {
   const refreshData = () => {
     const nextBeasts = beastInventoryService.getBeasts();
     setBeasts(nextBeasts);
-    let nextTeam = beastInventoryService.getActiveTeam();
-    if (nextTeam.length < 3) {
-      for (const b of nextBeasts) {
-        if (!nextTeam.some((t) => t.instanceId === b.instanceId)) {
-          nextTeam.push(b);
-          if (nextTeam.length >= 3) break;
-        }
-      }
-      beastInventoryService.saveActiveTeam(nextTeam.map((b) => b.instanceId));
-    }
+    const nextTeam = beastInventoryService.getActiveTeam();
     setTeam(nextTeam);
     const updatedActive = nextBeasts.find((b) => b.instanceId === activeBeast.instanceId) || nextTeam[0] || nextBeasts[0];
     setActiveBeast(updatedActive);
@@ -155,20 +199,13 @@ export function AnimaArenaPage() {
   };
 
   const handleUpdateTeam = (teamIds: string[]) => {
-    const nextBeasts = beastInventoryService.getBeasts();
-    let newTeam = nextBeasts.filter((b) => teamIds.includes(b.instanceId));
-    if (newTeam.length < 3) {
-      for (const b of nextBeasts) {
-        if (!newTeam.some((t) => t.instanceId === b.instanceId)) {
-          newTeam.push(b);
-          if (newTeam.length >= 3) break;
-        }
-      }
-    }
-    beastInventoryService.saveActiveTeam(newTeam.map((b) => b.instanceId));
+    beastInventoryService.saveActiveTeam(teamIds);
+    const newTeam = beastInventoryService.getActiveTeam();
     setTeam(newTeam);
     if (!teamIds.includes(activeBeast.instanceId) && newTeam.length > 0) {
       setActiveBeast(newTeam[0]);
+    } else if (newTeam.length === 0 && beasts[0]) {
+      setActiveBeast(beasts[0]);
     }
   };
 
@@ -191,70 +228,78 @@ export function AnimaArenaPage() {
         sx={{
         flexShrink: 0,
         mb: 0,
-        p: { xs: 0.8, sm: 1 },
+        px: 0.6,
+        py: 0.35,
         borderRadius: 0,
           bgcolor: 'rgba(15, 23, 42, 0.92)',
-          border: '1.5px solid rgba(56, 189, 248, 0.25)',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.45)',
+          borderBottom: '1px solid rgba(56, 189, 248, 0.22)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 1,
+          flexWrap: 'nowrap',
+          gap: 0.6,
+          minHeight: 44,
         }}
       >
-        {/* Game Title & Quick Mode Switcher */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Button
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, flexShrink: 0 }}>
+          <IconButton
             component={RouterLink}
             to="/"
             size="small"
-            startIcon={<HomeIcon sx={{ fontSize: 16 }} />}
             aria-label="Về trang chủ"
+            sx={{ color: '#cbd5e1' }}
+          >
+            <HomeIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+          <Box
             sx={{
-              minWidth: 0,
-              color: '#cbd5e1',
-              fontWeight: 800,
-              fontSize: '0.68rem',
-              textTransform: 'none',
-              px: 0.8,
+              display: 'inline-flex',
+              alignItems: 'center',
+              ml: 0.3,
+              p: '2px',
+              borderRadius: '10px',
+              border: '1px solid rgba(148, 163, 184, 0.28)',
+              bgcolor: 'rgba(15, 23, 42, 0.55)',
             }}
           >
-            App
-          </Button>
-          <Typography
-            variant="subtitle1"
-            fontWeight={900}
-            sx={{
-              letterSpacing: '-0.01em',
-              background: 'linear-gradient(135deg, #f8fafc 0%, #38bdf8 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-            }}
-          >
-            {selectedGame === 'beast' ? 'Thần thú' : 'Rắn săn mồi'}
-          </Typography>
-          <Button
-            size="small"
-            onClick={() => setSelectedGame(selectedGame === 'beast' ? 'slither' : 'beast')}
-            sx={{
-              fontSize: '0.68rem',
-              py: 0.2,
-              px: 0.8,
-              borderRadius: 1.5,
-              bgcolor: 'rgba(255,255,255,0.08)',
-              color: '#cbd5e1',
-              fontWeight: 800,
-              textTransform: 'none',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.15)' },
-            }}
-          >
-            {selectedGame === 'beast' ? 'Rắn' : 'Thú'}
-          </Button>
+            <Tooltip title="Thần thú" arrow>
+              <IconButton
+                size="small"
+                aria-label="Thần thú"
+                aria-pressed={!isSlither}
+                onClick={goToBeast}
+                sx={{
+                  color: isSlither ? '#94a3b8' : '#38bdf8',
+                  bgcolor: isSlither ? 'transparent' : 'rgba(56, 189, 248, 0.16)',
+                  borderRadius: '8px',
+                  width: 32,
+                  height: 32,
+                }}
+              >
+                <BeastsIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Rắn" arrow>
+              <IconButton
+                size="small"
+                aria-label="Rắn"
+                aria-pressed={isSlither}
+                onClick={goToSlither}
+                sx={{
+                  color: isSlither ? '#4ade80' : '#94a3b8',
+                  bgcolor: isSlither ? 'rgba(74, 222, 128, 0.16)' : 'transparent',
+                  borderRadius: '8px',
+                  width: 32,
+                  height: 32,
+                }}
+              >
+                <GameIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+          </Box>
         </Box>
 
-        {/* Central Game Subtabs */}
-        {selectedGame === 'beast' && (
+        {!isSlither && (
           <Tabs
             value={beastSubTab}
             variant="scrollable"
@@ -262,75 +307,87 @@ export function AnimaArenaPage() {
             onChange={(_, val: 'campaign' | 'combat' | 'sanctuary' | 'beasts' | 'pvp') => goToGameSection(val)}
             sx={{
               minHeight: 36,
+              flex: 1,
               '& .MuiTab-root': {
                 minHeight: 36,
-                py: 0.4,
-                px: { xs: 1, sm: 1.8 },
-                fontSize: { xs: '0.74rem', sm: '0.82rem' },
-                fontWeight: 800,
+                minWidth: 44,
+                py: 0.2,
+                px: { xs: 0.7, sm: 1 },
                 color: '#94a3b8',
+                fontSize: '0.68rem',
+                fontWeight: 800,
                 textTransform: 'none',
-                '& .MuiTab-icon': { fontSize: 16, mr: 0.5 },
+                gap: 0.4,
+                '& .MuiTab-iconWrapper': { mb: '0 !important', mr: { xs: 0, sm: 0.4 } },
+                '& .MuiTab-iconWrapper + *': { display: { xs: 'none', sm: 'inline' } },
               },
               '& .Mui-selected': { color: '#38bdf8' },
               '& .MuiTabs-indicator': { bgcolor: '#38bdf8', height: 2 },
             }}
           >
-            <Tab icon={<MapIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Bản đồ" value="campaign" />
-            <Tab icon={<SanctuaryIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Chuồng" value="sanctuary" />
-            <Tab icon={<BeastsIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Thú" value="beasts" />
-            <Tab icon={<GameIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Đấu" value="combat" />
-            <Tab icon={<GameIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="PvP" value="pvp" />
+            <Tab icon={<MapIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="Bản đồ" label="Bản đồ" value="campaign" />
+            <Tab icon={<SanctuaryIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="Chuồng" label="Chuồng" value="sanctuary" />
+            <Tab icon={<BeastsIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="Thú" label="Thú" value="beasts" />
+            <Tab icon={<FightIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="Đấu" label="Đấu" value="combat" />
+            <Tab icon={<PvpIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="PvP" label="PvP" value="pvp" />
           </Tabs>
         )}
 
-        {/* Resources & Gacha Shortcut */}
-        {selectedGame === 'beast' && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: 'rgba(255,255,255,0.06)', px: 0.9, py: 0.3, borderRadius: 1.5 }}>
-              <BoltIcon sx={{ color: '#22c55e', fontSize: 16 }} />
-              <Typography variant="caption" fontWeight={900} sx={{ color: '#4ade80' }}>
-                {resources.stamina ?? 100}/{resources.maxStamina ?? 100}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: 'rgba(255,255,255,0.06)', px: 0.9, py: 0.3, borderRadius: 1.5 }}>
-              <GoldIcon sx={{ color: '#eab308', fontSize: 16 }} />
-              <Typography variant="caption" fontWeight={900} sx={{ color: '#fde047' }}>
-                {resources.gold.toLocaleString()}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: 'rgba(255,255,255,0.06)', px: 0.9, py: 0.3, borderRadius: 1.5 }}>
-              <DiamondIcon sx={{ color: '#38bdf8', fontSize: 16 }} />
-              <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8' }}>
-                {resources.gems.toLocaleString()}
-              </Typography>
-            </Box>
-            <Button
-              variant="contained"
+        {!isSlither && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7, flexShrink: 0 }}>
+            <Tooltip title="Thể lực" arrow>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }} aria-label={`Thể lực ${resources.stamina ?? 100}`}>
+                <StaminaIcon sx={{ fontSize: 14, color: '#4ade80' }} />
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+                  {resources.stamina ?? 100}
+                </Typography>
+              </Box>
+            </Tooltip>
+            <Tooltip title="Vàng" arrow>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }} aria-label={`Vàng ${resources.gold}`}>
+                <GoldIcon sx={{ fontSize: 14, color: '#fde047' }} />
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#fde047', fontVariantNumeric: 'tabular-nums' }}>
+                  {resources.gold.toLocaleString()}
+                </Typography>
+              </Box>
+            </Tooltip>
+            <Tooltip title="Kim cương" arrow>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }} aria-label={`Kim cương ${resources.gems}`}>
+                <GemIcon sx={{ fontSize: 14, color: '#38bdf8' }} />
+                <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8', fontVariantNumeric: 'tabular-nums' }}>
+                  {resources.gems.toLocaleString()}
+                </Typography>
+              </Box>
+            </Tooltip>
+            <Tooltip title="Gacha" arrow>
+            <IconButton
               size="small"
-              startIcon={<SparkleIcon sx={{ fontSize: 14 }} />}
+              aria-label="Gacha"
               onClick={() => setIsGachaOpen(true)}
-              sx={{
-                background: 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
-                color: '#000',
-                fontWeight: 900,
-                fontSize: '0.74rem',
-                py: 0.4,
-                px: 1.2,
-                borderRadius: 1.5,
-                textTransform: 'none',
-                boxShadow: '0 0 12px rgba(234, 179, 8, 0.4)',
-              }}
+              sx={{ color: '#eab308' }}
             >
-              Gacha
-            </Button>
+              <SparkleIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+            </Tooltip>
+            <UserAccountMenu />
           </Box>
         )}
       </Box>
 
-      {/* RENDER BEAST ARENA GAME */}
-      {selectedGame === 'beast' && (
-        <Box sx={{ flex: 1, minHeight: 0, overflow: beastSubTab === 'campaign' || beastSubTab === 'combat' || beastSubTab === 'sanctuary' ? 'hidden' : 'auto', px: beastSubTab === 'combat' || beastSubTab === 'sanctuary' || beastSubTab === 'pvp' ? 0 : { xs: 1, md: 1.5 }, py: beastSubTab === 'combat' || beastSubTab === 'sanctuary' ? 0 : beastSubTab === 'pvp' ? 1 : 1, display: 'flex', flexDirection: 'column' }}>
+      {!isSlither && (
+        <Box
+          key="beast-mode"
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflow: beastSubTab === 'campaign' || beastSubTab === 'combat' || beastSubTab === 'sanctuary' ? 'hidden' : 'auto',
+            px: beastSubTab === 'combat' || beastSubTab === 'sanctuary' || beastSubTab === 'pvp' ? 0 : { xs: 1, md: 1.5 },
+            py: beastSubTab === 'combat' || beastSubTab === 'sanctuary' ? 0 : beastSubTab === 'pvp' ? 1 : 1,
+            display: 'flex',
+            flexDirection: 'column',
+            ...paneMotion,
+          }}
+        >
           {beastSubTab === 'campaign' && (
             <Box sx={{ flex: 1, minHeight: 0 }}>
             <CampaignIslandMap
@@ -350,6 +407,7 @@ export function AnimaArenaPage() {
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Suspense fallback={<GameSectionLoading />}>
             <BeastArenaGame
+              key={`${combatMode}-${selectedCampaignStageIdx}-${combatAiChallengeIdx}`}
               playerBeast={activeBeast}
               team={team}
               onSwitchActiveBeast={setActiveBeast}
@@ -357,9 +415,13 @@ export function AnimaArenaPage() {
               onResourcesUpdated={refreshData}
               onOpenGacha={() => setIsGachaOpen(true)}
               initialStageIdx={selectedCampaignStageIdx}
-              initialMode={searchParams.get('mode') === 'ai' ? 'ai' : 'pve'}
+              initialAiChallengeIdx={combatAiChallengeIdx}
+              initialMode={combatMode}
               onBackToCampaign={() => navigate('/anima-arena')}
-              onContinueToStage={openCombat}
+              onContinueToStage={(stageIdx, mode = 'pve') => openCombat(stageIdx, mode, combatAiChallengeIdx)}
+              onCombatRouteChange={({ mode, stageIdx, aiChallengeIdx }) =>
+                openCombat(stageIdx, mode, aiChallengeIdx)
+              }
             />
             </Suspense>
             </Box>
@@ -462,13 +524,58 @@ export function AnimaArenaPage() {
               </Button>
             </DialogActions>
           </Dialog>
+
+          {/* Season Full Wipe & Welcome Modal */}
+          <Dialog open={Boolean(fullResetResult)} onClose={() => setFullResetResult(null)} maxWidth="xs" fullWidth>
+            <DialogTitle sx={{ textAlign: 'center', pb: 1, fontWeight: 900, fontSize: '1.15rem' }}>
+              🌟 Mùa Giải Mới — Khởi Đầu Bình Đẳng Tuyệt Đối
+            </DialogTitle>
+            <DialogContent sx={{ textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Đợt deploy này đưa mọi tài khoản về gói tân thủ: cùng 3 thú cấp 1, cùng kim cương / vàng / mảnh.
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.2, mb: 2, p: 1.5, bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 2 }}>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Kim Cương</Typography>
+                  <Typography variant="body1" fontWeight={800} sx={{ color: '#38bdf8' }}>
+                    {fullResetResult?.resources.gems ?? 400} 💎
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Vàng</Typography>
+                  <Typography variant="body1" fontWeight={800} sx={{ color: '#facc15' }}>
+                    {(fullResetResult?.resources.gold ?? 2500).toLocaleString('vi-VN')} 🪙
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Mảnh Hồn</Typography>
+                  <Typography variant="body1" fontWeight={800} sx={{ color: '#c084fc' }}>
+                    {fullResetResult?.resources.shards ?? 24} 🔮
+                  </Typography>
+                </Box>
+              </Box>
+              <Typography variant="caption" sx={{ color: '#4ade80', fontWeight: 700, display: 'block' }}>
+                🛡️ 3 Linh Thú Khởi Đầu (Cấp 1) + 100 ⚡ Thể Lực sẵn sàng xuất trận!
+              </Typography>
+            </DialogContent>
+            <DialogActions sx={{ justifyContent: 'center', pb: 2 }}>
+              <Button
+                variant="contained"
+                onClick={() => setFullResetResult(null)}
+                sx={{ px: 4, fontWeight: 800, textTransform: 'none', background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
+              >
+                ⚔️ Bắt Đầu Khám Phá
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Box>
       )}
 
-      {/* RENDER SLITHER ARENA GAME */}
-      {selectedGame === 'slither' && (
-        <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-          <SlitherArena />
+      {isSlither && (
+        <Box key="slither-mode" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...paneMotion }}>
+          <Suspense fallback={<GameSectionLoading />}>
+            <SlitherArena />
+          </Suspense>
         </Box>
       )}
     </Box>

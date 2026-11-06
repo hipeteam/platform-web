@@ -1,5 +1,14 @@
 import type { PlayerBeast, GachaPullResult, BeastRarity, BeastVariant, SpiritRuneType } from '../types/beast.types';
-import { BEAST_CATALOG, GACHA_BANNER, getGachaRarityForRoll, SHARD_SHOP_CATALOG } from './beastCatalog';
+import {
+  BEAST_CATALOG,
+  DUPLICATE_SHARD_BY_RARITY,
+  GACHA_BANNER,
+  getGachaRarityForRoll,
+  pickGachaSpecies,
+  SHARD_SHOP_CATALOG,
+  SHARD_SHOP_COST_BY_RARITY,
+} from './beastCatalog';
+import { getLiveOpsFeature } from './liveOpsCalendar';
 import { CAMPAIGN_STAGE_LAST_IDX } from '../data/campaignStages';
 import {
   AFK_FOOD_PER_HOUR,
@@ -7,12 +16,22 @@ import {
   AFK_MAX_HOURS,
   PET_COOLDOWN_MS,
   PET_GOLD_REWARD,
+  MAX_STAMINA,
   STAMINA_GEM_PACK,
+  STAMINA_REGEN_INTERVAL_MS,
   evolveGoldCost,
   evolveShardCost,
   starUpShardCost,
+  FORGE_RUNE_COST,
   type BattlePayout,
 } from './beastEconomy';
+
+export const DEFAULT_RUNE_STOCK: Record<SpiritRuneType, number> = {
+  fury: 1,
+  swift: 0,
+  vitality: 1,
+  vampire: 0,
+};
 
 export const SPIRIT_RUNE_CONFIG: Record<
   SpiritRuneType,
@@ -64,10 +83,61 @@ let memoryClearedStages: number[] | null = null;
 let memoryOnboardingDone: boolean | null = null;
 let memoryFirstClearKeys: string[] | null = null;
 let memoryPetCooldown: Record<string, number> = {};
+let memoryFullDeployResetDone = false;
 const STORAGE_KEY_LEVEL_CAP_MIGRATED = 'anima_beasts_level_cap_v1_migrated';
 const STORAGE_KEY_RESET_LV1_MIGRATED = 'anima_beasts_reset_lv1_v1_migrated';
+export const STORAGE_KEY_FULL_DEPLOY_RESET_V2 = 'anima_beasts_full_deploy_reset_v2_migrated';
+export const STORAGE_KEY_FULL_DEPLOY_RESET_V3 = 'anima_beasts_full_deploy_reset_v3_migrated';
+export const STORAGE_KEY_FULL_DEPLOY_RESET_V4 = 'anima_beasts_full_deploy_reset_v4_migrated';
+
+const RELATED_PROGRESS_KEY_PREFIXES = [
+  'anima_pvp_elo_profile_v1',
+  'anima_arena_local_creatures_',
+  'slither_career_stats_v1',
+  'anima_beasts_pick_win_v1',
+];
+
+function readStorageFlag(key: string): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeStorageFlag(key: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, 'true');
+  } catch {
+    // ignore
+  }
+}
+
+function wipeRelatedSeasonKeys(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const toRemove: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key) continue;
+      if (RELATED_PROGRESS_KEY_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}_`) || key.startsWith(prefix))) {
+        toRemove.push(key);
+      }
+    }
+    toRemove.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // ignore
+  }
+}
 
 export const MAX_BEAST_LEVEL = 65; // Season 1 Level Cap (Scalable for future updates)
+
+export interface FullDeployResetResult {
+  migrated: boolean;
+  previousBeastsCount: number;
+  starterBeasts: PlayerBeast[];
+  resources: UserResources;
+}
 
 export interface LevelSquishResult {
   migrated: boolean;
@@ -99,6 +169,7 @@ export interface UserResources {
   stamina?: number;
   maxStamina?: number;
   lastStaminaRegen?: number;
+  runeStock?: Record<SpiritRuneType, number>;
 }
 
 // Progressive Exponential EXP Formula: ExpNeeded = 50 * Level^1.55 + 30
@@ -114,6 +185,7 @@ const DEFAULT_RESOURCES: UserResources = {
   stamina: 100,
   maxStamina: 100,
   lastStaminaRegen: Date.now(),
+  runeStock: { ...DEFAULT_RUNE_STOCK },
 };
 
 let memoryBeasts: PlayerBeast[] | null = null;
@@ -192,19 +264,17 @@ export const beastInventoryService = {
       // ignore
     }
 
-    // Stamina calculation & real-time regeneration (1 stamina every 3 minutes / 180s)
-    const MAX_STAMINA = 100;
-    const REGEN_INTERVAL_MS = 180 * 1000;
+    // Stamina regen: 1 point per STAMINA_REGEN_INTERVAL_MS while below cap
     const now = Date.now();
-    const curStamina = typeof res.stamina === 'number' ? res.stamina : 100;
+    const curStamina = typeof res.stamina === 'number' ? res.stamina : MAX_STAMINA;
     const lastRegen = res.lastStaminaRegen || now;
 
     if (curStamina < MAX_STAMINA) {
       const elapsed = Math.max(0, now - lastRegen);
-      const regenCount = Math.floor(elapsed / REGEN_INTERVAL_MS);
+      const regenCount = Math.floor(elapsed / STAMINA_REGEN_INTERVAL_MS);
       if (regenCount > 0) {
         res.stamina = Math.min(MAX_STAMINA, curStamina + regenCount);
-        res.lastStaminaRegen = now - (elapsed % REGEN_INTERVAL_MS);
+        res.lastStaminaRegen = now - (elapsed % STAMINA_REGEN_INTERVAL_MS);
       } else {
         res.stamina = curStamina;
         res.lastStaminaRegen = lastRegen;
@@ -214,6 +284,7 @@ export const beastInventoryService = {
       res.lastStaminaRegen = now;
     }
     res.maxStamina = MAX_STAMINA;
+    res.runeStock = { ...DEFAULT_RUNE_STOCK, ...(res.runeStock || {}) };
     memoryResources = { ...res };
     return { ...res };
   },
@@ -228,7 +299,7 @@ export const beastInventoryService = {
       return {
         success: false,
         currentStamina: current,
-        message: `Cần ${amount}⚡ (còn ${current}).`,
+        message: `Không đủ thể lực! Cần ${amount}⚡ (còn ${current}).`,
       };
     }
     res.stamina = current - amount;
@@ -283,6 +354,7 @@ export const beastInventoryService = {
     memoryOnboardingDone = null;
     memoryFirstClearKeys = null;
     memoryPetCooldown = {};
+    memoryFullDeployResetDone = false;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.clear();
@@ -292,41 +364,54 @@ export const beastInventoryService = {
     }
   },
 
-  // Active 3v3 Team (Array of 3 instanceIds)
+  // Active team: 0–3 slots in saved order. Never auto-fills leftover beasts.
   getActiveTeam(): PlayerBeast[] {
     const beasts = this.getBeasts();
-    let teamIds: string[] = [];
-    if (memoryTeamIds && memoryTeamIds.length > 0) {
-      teamIds = memoryTeamIds;
-    } else {
+    let teamIds: string[] | null = memoryTeamIds;
+    if (teamIds === null) {
       try {
         if (typeof localStorage !== 'undefined') {
           const data = localStorage.getItem(STORAGE_KEY_TEAM);
-          if (data) teamIds = JSON.parse(data);
+          if (data) {
+            const parsed = JSON.parse(data);
+            if (Array.isArray(parsed)) teamIds = parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
+          }
         }
       } catch {
         // ignore
       }
     }
 
-    let team = beasts.filter((b) => teamIds.includes(b.instanceId));
-    if (team.length < 3) {
-      for (const b of beasts) {
-        if (!team.some((t) => t.instanceId === b.instanceId)) {
-          team.push(b);
-          if (team.length >= 3) break;
-        }
-      }
-      this.saveActiveTeam(team.map((b) => b.instanceId));
+    if (teamIds === null) {
+      const fallback = beasts.slice(0, 3);
+      this.saveActiveTeam(fallback.map((beast) => beast.instanceId));
+      return fallback;
     }
-    return team;
+
+    return teamIds
+      .map((id) => beasts.find((beast) => beast.instanceId === id))
+      .filter((beast): beast is PlayerBeast => Boolean(beast))
+      .slice(0, 3);
+  },
+
+  fillTeamForBattle(preferred?: PlayerBeast[]): PlayerBeast[] {
+    const roster = this.getBeasts();
+    const filled = (preferred ?? this.getActiveTeam())
+      .map((beast) => roster.find((item) => item.instanceId === beast.instanceId))
+      .filter((beast): beast is PlayerBeast => Boolean(beast))
+      .slice(0, 3);
+    for (const beast of roster) {
+      if (filled.length >= 3) break;
+      if (!filled.some((item) => item.instanceId === beast.instanceId)) filled.push(beast);
+    }
+    return filled;
   },
 
   saveActiveTeam(instanceIds: string[]): void {
-    memoryTeamIds = [...instanceIds];
+    memoryTeamIds = instanceIds.filter((id) => typeof id === 'string' && id.length > 0).slice(0, 3);
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(instanceIds));
+        localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(memoryTeamIds));
       }
     } catch {
       // ignore
@@ -564,8 +649,7 @@ export const beastInventoryService = {
     }
   },
 
-  // AFK Habitat Rewards (Collect Gold & Food while away, scaled by unlocked habitats & levels)
-  collectAfkHabitatRewards(): { gold: number; food: number; hours: number } {
+  peekAfkHabitatRewards(): { gold: number; food: number; hours: number } {
     const now = Date.now();
     let lastTime = 0;
     try {
@@ -576,9 +660,37 @@ export const beastInventoryService = {
     } catch {
       // ignore
     }
-    if (!lastTime && memoryLastAfkTime) {
-      lastTime = memoryLastAfkTime;
+    if (!lastTime && memoryLastAfkTime) lastTime = memoryLastAfkTime;
+    if (!lastTime) return { gold: 0, food: 0, hours: 0 };
+
+    const unlocked = this.getUnlockedBiomes();
+    const levels = this.getBiomeLevels();
+    const totalBiomeMultiplier = Math.max(
+      1,
+      unlocked.reduce((acc, bKey) => acc + (1 + ((levels[bKey] || 1) - 1) * 0.25), 0),
+    );
+    const elapsedHours = Math.min(AFK_MAX_HOURS, Math.max(0, (now - lastTime) / (3600 * 1000)));
+    return {
+      gold: Math.round(elapsedHours * AFK_GOLD_PER_HOUR * totalBiomeMultiplier),
+      food: Math.round(elapsedHours * AFK_FOOD_PER_HOUR * totalBiomeMultiplier),
+      hours: parseFloat(elapsedHours.toFixed(1)),
+    };
+  },
+
+  // AFK Habitat Rewards (Collect Gold & Food while away, scaled by unlocked habitats & levels)
+  collectAfkHabitatRewards(): { gold: number; food: number; hours: number } {
+    const now = Date.now();
+    const pending = this.peekAfkHabitatRewards();
+    let lastTime = 0;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(STORAGE_KEY_AFK_TIME);
+        if (stored) lastTime = parseInt(stored, 10);
+      }
+    } catch {
+      // ignore
     }
+    if (!lastTime && memoryLastAfkTime) lastTime = memoryLastAfkTime;
     if (!lastTime) {
       try {
         if (typeof localStorage !== 'undefined') {
@@ -591,20 +703,9 @@ export const beastInventoryService = {
       return { gold: 0, food: 0, hours: 0 };
     }
 
-    const unlocked = this.getUnlockedBiomes();
-    const levels = this.getBiomeLevels();
-    const totalBiomeMultiplier = Math.max(
-      1,
-      unlocked.reduce((acc, bKey) => acc + (1 + ((levels[bKey] || 1) - 1) * 0.25), 0),
-    );
-
-    const elapsedHours = Math.min(AFK_MAX_HOURS, Math.max(0, (now - lastTime) / (3600 * 1000)));
-    const goldEarned = Math.round(elapsedHours * AFK_GOLD_PER_HOUR * totalBiomeMultiplier);
-    const foodEarned = Math.round(elapsedHours * AFK_FOOD_PER_HOUR * totalBiomeMultiplier);
-
     const res = this.getResources();
-    res.gold += goldEarned;
-    res.foodBait += foodEarned;
+    res.gold += pending.gold;
+    res.foodBait += pending.food;
     this.saveResources(res);
 
     try {
@@ -612,8 +713,9 @@ export const beastInventoryService = {
     } catch {
       // ignore
     }
+    memoryLastAfkTime = now;
 
-    return { gold: goldEarned, food: foodEarned, hours: parseFloat(elapsedHours.toFixed(1)) };
+    return pending;
   },
 
   // Add EXP & Handle Level-Up Progression (Capped at MAX_BEAST_LEVEL)
@@ -677,7 +779,7 @@ export const beastInventoryService = {
 
     const currentBeast = beasts[idx];
     if (currentBeast.level >= MAX_BEAST_LEVEL) {
-      return { success: false, message: `Đã cấp ${MAX_BEAST_LEVEL}.` };
+      return { success: false, message: `Thần thú đã đạt trần cấp độ tối đa (Đã cấp ${MAX_BEAST_LEVEL}).` };
     }
 
     const resources = this.getResources();
@@ -838,6 +940,137 @@ export const beastInventoryService = {
     };
   },
 
+  // One-time Safe Full Account Wipe (Beasts, Levels, Campaign & Resources) for New Season Deploy
+  checkAndApplyFullDeployReset(): FullDeployResetResult {
+    if (memoryFullDeployResetDone || readStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V4)) {
+      memoryFullDeployResetDone = true;
+      return {
+        migrated: false,
+        previousBeastsCount: 0,
+        starterBeasts: [],
+        resources: this.getResources(),
+      };
+    }
+
+    // Mùa V2/V3 vẫn wipe: kim cương, thú, cấp về gói tân thủ.
+    let hasExistingData =
+      readStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V2) || readStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V3);
+    let prevBeastsCount = 0;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const storedBeasts = localStorage.getItem(STORAGE_KEY_BEASTS);
+        const storedProg = localStorage.getItem(STORAGE_KEY_STAGE_PROGRESS);
+        const storedRes = localStorage.getItem(STORAGE_KEY_RESOURCES);
+        const storedPity = localStorage.getItem(STORAGE_KEY_PITY);
+        if (storedBeasts) {
+          try {
+            const parsed = JSON.parse(storedBeasts);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              hasExistingData = true;
+              prevBeastsCount = parsed.length;
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (storedProg || storedRes || (storedPity && storedPity !== '0')) {
+          hasExistingData = true;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    if (memoryBeasts && memoryBeasts.length > 0) {
+      hasExistingData = true;
+      if (prevBeastsCount === 0) prevBeastsCount = memoryBeasts.length;
+    }
+
+    writeStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V4);
+    writeStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V3);
+    writeStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V2);
+    writeStorageFlag(STORAGE_KEY_RESET_LV1_MIGRATED);
+    writeStorageFlag(STORAGE_KEY_LEVEL_CAP_MIGRATED);
+
+    // If brand new user with no previous data, initialize starter and return
+    if (!hasExistingData) {
+      memoryFullDeployResetDone = true;
+      return {
+        migrated: false,
+        previousBeastsCount: 0,
+        starterBeasts: this.getBeasts(),
+        resources: this.getResources(),
+      };
+    }
+
+    memoryFullDeployResetDone = true;
+    memoryOnboardingDone = false;
+    wipeRelatedSeasonKeys();
+
+    // Perform clean, safe full wipe
+    // 1. Reset Starter Beasts (Lv 1, 0 XP, 1 Star, full base HP)
+    const starter1 = createStarterBeast('ember_lizard', 'Tiểu Hỏa Tích');
+    const starter2 = createStarterBeast('aqua_turtle', 'Tiểu Thủy Quy');
+    const starter3 = createStarterBeast('rabbit_moon', 'Tiểu Ngọc Thố');
+    const freshStarters = [starter1, starter2, starter3];
+    this.saveBeasts(freshStarters);
+
+    // 2. Reset Active Team
+    this.saveActiveTeam(freshStarters.map((b) => b.instanceId));
+
+    // 3. Reset Resources to Season Starter Balance (Đồng nhất 100% như tân thủ mới chơi)
+    const freshResources: UserResources = {
+      ...DEFAULT_RESOURCES,
+      lastStaminaRegen: Date.now(),
+      runeStock: { ...DEFAULT_RUNE_STOCK },
+    };
+    this.saveResources(freshResources);
+
+    // 4. Reset Campaign & Clear Records
+    memoryClearedStages = [];
+    memoryFirstClearKeys = [];
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_STAGE_PROGRESS, '0');
+        localStorage.setItem(STORAGE_KEY_CLEARED_STAGES, JSON.stringify([]));
+        localStorage.setItem(STORAGE_KEY_FIRST_CLEAR_REWARDS, JSON.stringify([]));
+      }
+    } catch {
+      // ignore
+    }
+
+    // 5. Reset Habitat Biomes & Levels
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_BIOMES, JSON.stringify(['forest']));
+        localStorage.setItem(STORAGE_KEY_BIOME_LV, JSON.stringify({ forest: 1 }));
+      }
+    } catch {
+      // ignore
+    }
+
+    // 6. Reset Pity & AFK Time & Pet Cooldown
+    memoryLastAfkTime = null;
+    memoryPetCooldown = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_PITY, '0');
+        localStorage.removeItem(STORAGE_KEY_AFK_TIME);
+        localStorage.removeItem(STORAGE_KEY_PET_COOLDOWN);
+        localStorage.removeItem(STORAGE_KEY_ONBOARDING);
+      }
+    } catch {
+      // ignore
+    }
+
+    return {
+      migrated: true,
+      previousBeastsCount: prevBeastsCount,
+      starterBeasts: freshStarters,
+      resources: freshResources,
+    };
+  },
+
   // Star-Up Breakthrough (1 to 5 Stars using Soul Shards)
   starUpBeast(instanceId: string): { success: boolean; beast?: PlayerBeast; message: string } {
     const beasts = this.getBeasts();
@@ -972,7 +1205,7 @@ export const beastInventoryService = {
     if (!nextSpecies) return { success: false, message: 'Không tìm thấy dữ liệu tiến hóa' };
 
     const goldCost = evolveGoldCost(reqLevel);
-    const shardCost = evolveShardCost(currentBeast.rarity);
+    const shardCost = evolveShardCost(species.rarity);
     const resources = this.getResources();
     if (resources.gold < goldCost) {
       return { success: false, message: `Cần ${goldCost} vàng.` };
@@ -997,25 +1230,61 @@ export const beastInventoryService = {
     };
   },
 
-  // Equip Spirit Rune (Cổ Ngữ Linh Hồn)
+  forgeRune(rune: SpiritRuneType): { success: boolean; message: string; resources?: UserResources } {
+    const cfg = SPIRIT_RUNE_CONFIG[rune];
+    if (!cfg) return { success: false, message: 'Không rèn được.' };
+    const res = this.getResources();
+    if (res.gold < FORGE_RUNE_COST.gold || res.shards < FORGE_RUNE_COST.shards) {
+      return { success: false, message: `Cần ${FORGE_RUNE_COST.gold} vàng · ${FORGE_RUNE_COST.shards} mảnh.` };
+    }
+    res.gold -= FORGE_RUNE_COST.gold;
+    res.shards -= FORGE_RUNE_COST.shards;
+    const stock = { ...DEFAULT_RUNE_STOCK, ...(res.runeStock || {}) };
+    stock[rune] += 1;
+    res.runeStock = stock;
+    this.saveResources(res);
+    return { success: true, message: `Rèn ${cfg.label}`, resources: res };
+  },
+
   equipRune(instanceId: string, rune: SpiritRuneType): { success: boolean; beast?: PlayerBeast; message: string } {
     const beasts = this.getBeasts();
     const idx = beasts.findIndex((b) => b.instanceId === instanceId);
     if (idx === -1) return { success: false, message: 'Không tìm thấy thần thú' };
 
+    const res = this.getResources();
+    const stock = { ...DEFAULT_RUNE_STOCK, ...(res.runeStock || {}) };
+    const current = beasts[idx].equippedRune;
+    if (current === rune) {
+      beasts[idx].equippedRune = undefined;
+      stock[rune] += 1;
+      res.runeStock = stock;
+      this.saveBeasts(beasts);
+      this.saveResources(res);
+      return { success: true, beast: beasts[idx], message: `Tháo ${SPIRIT_RUNE_CONFIG[rune].label}` };
+    }
+    if (stock[rune] < 1) {
+      return { success: false, message: `Hết ${SPIRIT_RUNE_CONFIG[rune].label}. Rèn thêm.` };
+    }
+    if (current) stock[current] += 1;
+    stock[rune] -= 1;
     beasts[idx].equippedRune = rune;
+    res.runeStock = stock;
     this.saveBeasts(beasts);
-    const cfg = SPIRIT_RUNE_CONFIG[rune];
+    this.saveResources(res);
 
     return {
       success: true,
       beast: beasts[idx],
-      message: `${cfg.label}`,
+      message: SPIRIT_RUNE_CONFIG[rune].label,
     };
   },
 
   // Buy from Shard Shop
   buyFromShardShop(speciesId: string): { success: boolean; message: string } {
+    const species = BEAST_CATALOG[speciesId];
+    if (species && SHARD_SHOP_COST_BY_RARITY[species.rarity] == null) {
+      return { success: false, message: 'Thần thoại không đổi mảnh.' };
+    }
     const item = SHARD_SHOP_CATALOG.find((i) => i.speciesId === speciesId);
     if (!item) return { success: false, message: 'Vật phẩm không tồn tại' };
 
@@ -1059,7 +1328,7 @@ export const beastInventoryService = {
     const existingBeasts = this.getBeasts();
     const results: GachaPullResult[] = [];
 
-    const speciesList = Object.values(BEAST_CATALOG);
+    const featuredIds = getLiveOpsFeature().speciesIds;
 
     for (let i = 0; i < pullCount; i++) {
       pity += 1;
@@ -1074,12 +1343,7 @@ export const beastInventoryService = {
         if (targetRarity === 'Mythic' || targetRarity === 'Legendary') pity = 0;
       }
 
-      let pool = speciesList.filter(
-        (s) => s.rarity === targetRarity
-      );
-      if (pool.length === 0) pool = speciesList;
-
-      const chosenSpecies = pool[Math.floor(Math.random() * pool.length)];
+      const chosenSpecies = pickGachaSpecies(targetRarity, featuredIds);
 
       // Variant Roll
       let variant: BeastVariant = 'normal';
@@ -1098,14 +1362,7 @@ export const beastInventoryService = {
       const hasDuplicate = existingBeasts.some((b) => b.speciesId === chosenSpecies.id);
 
       if (hasDuplicate) {
-        const shardsAmt =
-          chosenSpecies.rarity === 'Mythic'
-            ? 60
-            : chosenSpecies.rarity === 'Legendary'
-              ? 35
-              : chosenSpecies.rarity === 'Epic'
-                ? 18
-                : 6;
+        const shardsAmt = DUPLICATE_SHARD_BY_RARITY[chosenSpecies.rarity];
         resources.shards += shardsAmt;
 
         const dummyBeast = createStarterBeast(chosenSpecies.id, undefined, variant);

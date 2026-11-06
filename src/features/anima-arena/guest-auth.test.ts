@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { getOrCreateGuestId, getGuestProfile, linkGuestAccount, clearGuestSession, setGuestDisplayName } from "./guest-auth";
+import { getOrCreateGuestId, getGuestProfile, linkGuestAccount, clearGuestSession, setGuestDisplayName, resolveTrainerName } from "./guest-auth";
 
 describe("Anima Arena Guest Auth Unit Tests", () => {
   beforeEach(() => {
@@ -43,5 +43,10 @@ describe("Anima Arena Guest Auth Unit Tests", () => {
   it("rejects invalid email formats during account linking", () => {
     const result = linkGuestAccount("not-an-email");
     expect(result.success).toBe(false);
+  });
+
+  it("prefers the logged-in account display name", () => {
+    expect(resolveTrainerName("HiepNC")).toBe("HiepNC");
+    expect(getGuestProfile().displayName).toBe("HiepNC");
   });
 });

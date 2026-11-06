@@ -37,6 +37,9 @@ import {
 // TYPES & CONSTANTS
 // ==========================================
 const WORLD_SIZE = 3000;
+const MAX_FOOD_PELLETS = 1800;
+const MAX_REMOTE_SEGMENTS = 48;
+const MAX_SNAKES_PER_ROOM = 16;
 const meadowFloor = new Image();
 meadowFloor.src = "/assets/textures/ground/moss_diff_1k.jpg";
 let meadowPattern: CanvasPattern | null = null;
@@ -208,6 +211,7 @@ interface Snake {
   snapshotY?: number;
   snapshotAt?: number;
   targetSegments?: Point[];
+  serverVerified?: boolean;
 }
 
 // Procedural sound synthesizer using Web Audio API
@@ -373,6 +377,8 @@ export function SlitherArena() {
   const [onlineCount, setOnlineCount] = useState<number>(1);
   const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const matchReceiptRef = useRef<string | null>(null);
+  const pendingMatchRecordRef = useRef<Omit<Parameters<typeof submitMatchToBackend>[0], "player_id" | "match_receipt"> | null>(null);
 
   // Synchronous refs to prevent WebSocket flapping on keystrokes
   const playerNameRef = useRef(playerName);
@@ -434,6 +440,7 @@ export function SlitherArena() {
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isDead, setIsDead] = useState(false);
+  const [deathReason, setDeathReason] = useState("Va thân đối thủ.");
   const [finalScore, setFinalScore] = useState(0);
   const [finalKills, setFinalKills] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -446,6 +453,7 @@ export function SlitherArena() {
   const matchStartTimeRef = useRef<number>(Date.now());
   const [killFeed, setKillFeed] = useState<{ id: number; text: string; time: number }[]>([]);
   const recentKillMessagesRef = useRef<Map<string, number>>(new Map());
+  const pendingRespawnRef = useRef(true);
 
   const triggerKillNotification = useCallback((text: string) => {
     const now = Date.now();
@@ -464,6 +472,7 @@ export function SlitherArena() {
     setOpenCareerModal(false);
     setIsPlaying(false);
     setIsDead(false);
+    setDeathReason("Va thân đối thủ.");
   }, []);
 
   // Global Escape key listener to exit game or modals
@@ -605,7 +614,9 @@ export function SlitherArena() {
   const spawnFoodFromCorpse = useCallback((segments: Point[], skinId: string) => {
     const skin = SKINS.find((s) => s.id === skinId) || SKINS[0];
     const newFoods: FoodPellet[] = [];
-    for (let i = 0; i < segments.length; i += 2) {
+    const availableFood = Math.max(0, MAX_FOOD_PELLETS - gameStateRef.current.foods.length);
+    const sampleStride = Math.max(2, Math.ceil(segments.length / Math.max(1, availableFood)));
+    for (let i = 0; i < segments.length && newFoods.length < availableFood; i += sampleStride) {
       const seg = segments[i];
       const offset = (Math.random() - 0.5) * 16;
       newFoods.push({
@@ -692,7 +703,11 @@ export function SlitherArena() {
   // Start / Respawn Game
   const startGame = () => {
     const trimmedName = playerName.trim() || "Tân Thủ Chiến Xà";
+    matchReceiptRef.current = null;
+    pendingMatchRecordRef.current = null;
     matchStartTimeRef.current = Date.now();
+    pendingRespawnRef.current = true;
+    setDeathReason("Va thân đối thủ.");
     localStorage.setItem("slither_player_name", trimmedName);
 
     const startX = Math.random() * (WORLD_SIZE - 600) + 300;
@@ -765,7 +780,21 @@ export function SlitherArena() {
     const handlePeerMessage = (type: string, data: any) => {
         if (!data) return;
 
-        if (type === "SYNC_POSITION") {
+        if (type === "MATCH_RECEIPT") {
+          const receipt = typeof data.receipt === "string" ? data.receipt : "";
+          if (receipt) {
+            matchReceiptRef.current = receipt;
+            if (pendingMatchRecordRef.current) {
+              void submitMatchToBackend({
+                ...pendingMatchRecordRef.current,
+                player_id: playerIdRef.current,
+                match_receipt: receipt,
+              });
+              pendingMatchRecordRef.current = null;
+              matchReceiptRef.current = null;
+            }
+          }
+        } else if (type === "SYNC_POSITION") {
           if (data.id && data.id !== playerIdRef.current) {
             const existing = gameStateRef.current.remoteSnakes.get(data.id);
             if (existing) {
@@ -840,6 +869,7 @@ export function SlitherArena() {
             }
           }
         } else if (type === "SNAKE_DIED") {
+          if (!data.serverVerified) return;
           if (data.id && data.id === playerIdRef.current) {
             // Peer detected our head hitting their body — apply locally or snakes phase through.
             gameStateRef.current.pendingPeerDeath = {
@@ -1118,31 +1148,43 @@ export function SlitherArena() {
     let lastTime = performance.now();
     let broadcastTimer = 0;
     let leaderboardTimer = 0;
+    let botAiTimer = 0;
 
-    spawnInitialFood(450);
+    if (gameStateRef.current.foods.length === 0) spawnInitialFood(450);
 
     const renderLoop = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
+      if (document.hidden) {
+        if (isPlaying) animId = requestAnimationFrame(renderLoop);
+        return;
+      }
 
       const canvas = canvasRef.current;
       if (!canvas) {
-        animId = requestAnimationFrame(renderLoop);
+        if (isPlaying) animId = requestAnimationFrame(renderLoop);
         return;
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        animId = requestAnimationFrame(renderLoop);
+        if (isPlaying) animId = requestAnimationFrame(renderLoop);
         return;
       }
 
       // Render dimensions from canvas buffer (Zero layout reflow)
       if (canvas.width === 0 || canvas.height === 0) {
-        animId = requestAnimationFrame(renderLoop);
+        if (isPlaying) animId = requestAnimationFrame(renderLoop);
         return;
       }
 
       const { player, bots, remoteSnakes, foods } = gameStateRef.current;
+
+      if (!player || player.isDead) {
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (isPlaying) animId = requestAnimationFrame(renderLoop);
+        return;
+      }
 
       // 1. UPDATE ALL SNAKES
       const allActiveSnakes: Snake[] = [];
@@ -1164,7 +1206,10 @@ export function SlitherArena() {
       refreshBodyBounds();
 
       // Update Smart Bot AI (Dynamic Interception, Obstacle Avoidance, Tactical Boosting)
-      bots.forEach((bot) => {
+      botAiTimer += dt;
+      if (botAiTimer >= 0.05) {
+        botAiTimer %= 0.05;
+        bots.forEach((bot) => {
         if (bot.isDead) return;
 
         // Default no-boost unless executing aggressive maneuver
@@ -1263,7 +1308,7 @@ export function SlitherArena() {
         }
 
         // 4. Food Seeking & Feast Scavenging
-        if (Math.random() < 0.1) {
+        if (Math.random() < 0.3) {
           let bestFood: FoodPellet | null = null;
           let bestScore = -999999;
 
@@ -1292,7 +1337,8 @@ export function SlitherArena() {
             bot.targetAngle += (Math.random() - 0.5) * 0.8;
           }
         }
-      });
+        });
+      }
 
       // Update each snake's motion & shield
       allActiveSnakes.forEach((snake) => {
@@ -1391,7 +1437,7 @@ export function SlitherArena() {
         if (snake.isBoosting && snake.segments.length > 8) {
           snake.speed = BOOST_SPEED + speedBonus;
           // Slowly drop food pellets when boosting
-          if (Math.random() < 0.25) {
+          if (gameStateRef.current.foods.length < MAX_FOOD_PELLETS && Math.random() < 0.25) {
             const tail = snake.segments[snake.segments.length - 1];
             gameStateRef.current.foods.push({
               id: gameStateRef.current.nextFoodId++,
@@ -1410,14 +1456,11 @@ export function SlitherArena() {
           snake.speed = BASE_SPEED + speedBonus;
         }
 
-        // Move head
+        // Move head — do not clamp here. Clamping to 20px kept the center
+        // inside the 14px wall kill zone, so hitting the border never died.
         const step = snake.speed * (dt * 60);
         snake.x += Math.cos(snake.angle) * step;
         snake.y += Math.sin(snake.angle) * step;
-
-        // Boundary clamp
-        snake.x = Math.max(20, Math.min(WORLD_SIZE - 20, snake.x));
-        snake.y = Math.max(20, Math.min(WORLD_SIZE - 20, snake.y));
 
         // Update segments using Inverse Kinematics constraint
         if (snake.segments.length > 0) {
@@ -1483,10 +1526,10 @@ export function SlitherArena() {
         }
       }
 
-      // Replenish food if depleted
-      if (foods.length < 240) {
+      // Replenish food if depleted, with a hard ceiling to prevent long-session growth.
+      if (foods.length < 240 && foods.length < MAX_FOOD_PELLETS) {
         const colors = ["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa", "#38bdf8"];
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < Math.min(20, MAX_FOOD_PELLETS - foods.length); i++) {
           foods.push({
             id: gameStateRef.current.nextFoodId++,
             x: Math.random() * (WORLD_SIZE - 200) + 100,
@@ -1499,29 +1542,6 @@ export function SlitherArena() {
       }
 
       // 3. COLLISION DETECTION (Fair Hitbox, Head-to-Head, Boundary Wall & Spawn Shield)
-      const broadcastDeath = (victim: Snake, killer: Snake) => {
-        const deathMsg = {
-          type: "SNAKE_DIED",
-          data: {
-            id: victim.id,
-            killerId: killer.id,
-            killerName: killer.name,
-            victimName: victim.name,
-            skinId: victim.skinId,
-            segments: victim.segments.slice(0, 50).map((pt) => ({
-              x: Math.round(pt.x * 10) / 10,
-              y: Math.round(pt.y * 10) / 10,
-            })),
-          },
-        };
-        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-          try { wsRef.current.send(JSON.stringify(deathMsg)); } catch { /* ignore */ }
-        }
-        if (gameStateRef.current.broadcastChannel) {
-          try { gameStateRef.current.broadcastChannel.postMessage(deathMsg); } catch { /* ignore */ }
-        }
-      };
-
       const onSnakeDie = (victim: Snake, killer: Snake) => {
         if (victim.isDead) return;
         victim.isDead = true;
@@ -1540,7 +1560,25 @@ export function SlitherArena() {
         }
 
         if (victim === player) {
+          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+            const isWallDeath = killer.id === "barrier_wall";
+            try {
+              wsRef.current.send(JSON.stringify({
+                type: "SNAKE_DIED",
+                data: {
+                  reason: isWallDeath ? "wall" : "self_collision",
+                  x: player.x,
+                  y: player.y,
+                },
+              }));
+            } catch { /* ignore disconnected socket */ }
+          }
           sfx.playDeath();
+          setDeathReason(
+            killer.id === "barrier_wall"
+              ? "💥 Bạn đã húc vào Rào Chắn Năng Lượng!"
+              : `Bạn đã va vào ${killer.name || "thân đối thủ"}.`
+          );
           setIsDead(true);
           setIsPlaying(false);
           setFinalScore(player.score);
@@ -1563,7 +1601,7 @@ export function SlitherArena() {
           }
 
           const matchSecs = Math.max(1, Math.round((Date.now() - matchStartTimeRef.current) / 1000));
-          submitMatchToBackend({
+          pendingMatchRecordRef.current = {
             player_name: player.name,
             score: player.score,
             kills: player.kills,
@@ -1571,16 +1609,22 @@ export function SlitherArena() {
             skin_id: player.skinId,
             match_duration_seconds: matchSecs,
             was_top1: wasTop1,
-          });
+          };
+          if (matchReceiptRef.current) {
+            void submitMatchToBackend({
+              ...pendingMatchRecordRef.current,
+              player_id: playerIdRef.current,
+              match_receipt: matchReceiptRef.current,
+            });
+            pendingMatchRecordRef.current = null;
+            matchReceiptRef.current = null;
+          }
 
-          broadcastDeath(player, killer);
           if (killer.id === "barrier_wall") {
             triggerKillNotification(`💥 Bạn đã húc vào Rào Chắn Năng Lượng!`);
           } else {
             triggerKillNotification(`${killer.name} đã tiêu diệt bạn!`);
           }
-        } else if (victim.isRemote) {
-          broadcastDeath(victim, killer);
         }
       };
 
@@ -1632,9 +1676,8 @@ export function SlitherArena() {
 
         for (const other of allActiveSnakes) {
           if (snake.id === other.id || other.isDead) continue;
-          // Remote clients and server own their own collision outcomes. Running a
-          // remote head across this client's local snapshots causes duplicate,
-          // order-dependent deaths when network packets arrive out of sync.
+          // The server validates player-vs-player deaths. Clients only resolve
+          // local bot collisions to avoid order-dependent remote kills.
           if (snake.isRemote) continue;
           if (other.isRemote) continue;
 
@@ -1662,7 +1705,7 @@ export function SlitherArena() {
       // Adaptive Bot Balancing: Target 14 total snakes in default-arena
       const remoteCount = gameStateRef.current.remoteSnakes.size;
       const targetTotalSnakes = 14;
-      const desiredBots = Math.max(4, targetTotalSnakes - (1 + remoteCount));
+      const desiredBots = Math.max(0, Math.min(targetTotalSnakes - (1 + remoteCount), MAX_SNAKES_PER_ROOM - (1 + remoteCount)));
       const currentTimeMs = Date.now();
       if (bots.length > desiredBots) {
         bots.splice(desiredBots);
@@ -1691,7 +1734,7 @@ export function SlitherArena() {
 
       // 5. BROADCAST SYNC TO SERVER & PEERS (high-refresh ~28 FPS tick)
       broadcastTimer += dt;
-      if (broadcastTimer > 0.083 && player && !player.isDead) {
+      if (broadcastTimer > 0.12 && player && !player.isDead) {
         broadcastTimer = 0;
         const eatenList = Array.from(gameStateRef.current.pendingEatenFoods);
         gameStateRef.current.pendingEatenFoods.clear();
@@ -1709,7 +1752,8 @@ export function SlitherArena() {
             isBoosting: player.isBoosting,
             score: player.score,
             kills: player.kills,
-            segments: player.segments.slice(0, 60).map((pt) => ({
+            respawn: pendingRespawnRef.current,
+            segments: player.segments.slice(0, MAX_REMOTE_SEGMENTS).map((pt) => ({
               x: Math.round(pt.x * 10) / 10,
               y: Math.round(pt.y * 10) / 10,
             })),
@@ -1717,7 +1761,10 @@ export function SlitherArena() {
           },
         };
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-          try { wsRef.current.send(JSON.stringify(syncMsg)); } catch { /* ignore */ }
+          try {
+            wsRef.current.send(JSON.stringify(syncMsg));
+            pendingRespawnRef.current = false;
+          } catch { /* ignore */ }
         }
         if (gameStateRef.current.broadcastChannel) {
           try { gameStateRef.current.broadcastChannel.postMessage(syncMsg); } catch { /* ignore */ }
@@ -1874,8 +1921,13 @@ export function SlitherArena() {
 
         // Draw Body Segments (from tail to head)
         const segmentStride = s.isRemote && isSmooth ? 2 : 1;
+        const minX = cam.x - halfW - 24;
+        const maxX = cam.x + halfW + 24;
+        const minY = cam.y - halfH - 24;
+        const maxY = cam.y + halfH + 24;
         for (let i = s.segments.length - 1; i >= 0; i -= segmentStride) {
           const seg = s.segments[i];
+          if (seg.x < minX || seg.x > maxX || seg.y < minY || seg.y > maxY) continue;
           const radius = i === 0 ? 14 : Math.max(7, 13 - (i / s.segments.length) * 4);
 
           ctx.beginPath();
@@ -2027,15 +2079,23 @@ export function SlitherArena() {
         ctx.fill();
       });
 
-      animId = requestAnimationFrame(renderLoop);
+      if (isPlaying) animId = requestAnimationFrame(renderLoop);
     };
 
-    animId = requestAnimationFrame(renderLoop);
+    if (isPlaying) animId = requestAnimationFrame(renderLoop);
+    else {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (canvas && ctx) {
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
 
     return () => {
       cancelAnimationFrame(animId);
     };
-  }, [spawnInitialFood, spawnBot, spawnFoodFromCorpse]);
+  }, [isPlaying, spawnInitialFood, spawnBot, spawnFoodFromCorpse]);
 
   return (
     <Box
@@ -2081,16 +2141,6 @@ export function SlitherArena() {
           zIndex: 10,
         }}
       >
-        <Chip
-          label="Online"
-          size="small"
-          sx={{
-            bgcolor: "rgba(239, 68, 68, 0.2)",
-            color: "#f87171",
-            fontWeight: "bold",
-            border: "1px solid rgba(239, 68, 68, 0.4)",
-          }}
-        />
         <Chip
           icon={<Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: isWsConnected ? "#22c55e" : "#38bdf8", boxShadow: `0 0 8px ${isWsConnected ? "#22c55e" : "#38bdf8"}`, ml: 0.8 }} />}
           label={isWsConnected ? `${onlineCount} người` : `Nội bộ · ${onlineCount}`}
@@ -2720,7 +2770,7 @@ export function SlitherArena() {
               Thua
             </Typography>
             <Typography variant="body2" sx={{ color: "#94a3b8", mb: 2.5 }}>
-              Va thân đối thủ.
+              {deathReason}
             </Typography>
 
             <Box

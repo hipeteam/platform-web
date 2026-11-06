@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { BeastArchetype, BeastElement, BeastRarity, BeastVariant } from '../types/beast.types';
 import { BEAST_CATALOG } from './beastCatalog';
+import { disposeObject3D } from './threeDisposeUtils';
 
 export type BeastAnimState = 'idle' | 'walk' | 'attack' | 'hurt' | 'death';
 
@@ -24,20 +25,49 @@ export const ELEMENT_3D_COLORS: Record<
   BeastElement,
   { main: number; emissive: number; light: number }
 > = {
-  fire: { main: 0xf97316, emissive: 0xef4444, light: 0xfde047 },
-  water: { main: 0x38bdf8, emissive: 0x0284c7, light: 0xbae6fd },
-  nature: { main: 0x22c55e, emissive: 0x16a34a, light: 0x86efac },
+  fire: { main: 0xf43f5e, emissive: 0xe11d48, light: 0xfda4af },
+  water: { main: 0x0284c7, emissive: 0x0369a1, light: 0xbae6fd },
+  nature: { main: 0x16a34a, emissive: 0x15803d, light: 0x86efac },
   wind: { main: 0x14b8a6, emissive: 0x0d9488, light: 0x99f6e4 },
-  earth: { main: 0xd97706, emissive: 0xb45309, light: 0xfde68a },
-  ice: { main: 0x06b6d4, emissive: 0x0891b2, light: 0xcffafe },
-  lightning: { main: 0xeab308, emissive: 0xca8a04, light: 0xfef08a },
-  light: { main: 0xfde047, emissive: 0xf59e0b, light: 0xffffff },
-  dark: { main: 0xa855f7, emissive: 0x7e22ce, light: 0xe9d5ff },
+  earth: { main: 0xb45309, emissive: 0x9a3412, light: 0xfde68a },
+  ice: { main: 0x22d3ee, emissive: 0x0891b2, light: 0xcffafe },
+  lightning: { main: 0xfacc15, emissive: 0xeab308, light: 0xfef08a },
+  light: { main: 0xfef9c3, emissive: 0xfde68a, light: 0xffffff },
+  dark: { main: 0x6d28d9, emissive: 0x5b21b6, light: 0xe9d5ff },
 };
+
+const ABERRANT_RIFT_HEX = 0x9f1239;
 
 // Map species / archetype to real downloaded .glb 3D models in public/assets/models/beasts/
 export function resolveBeastGlbUrl(speciesId: string, archetype: BeastArchetype, stage: number = 1): string {
   if (speciesId.includes('bat')) return '/assets/models/beasts/bat.glb';
+  if (speciesId.includes('moth')) return '/assets/models/beasts/bat.glb';
+  if (speciesId.includes('crane') || speciesId.includes('heron') || speciesId.includes('ibis')) {
+    return '/assets/models/beasts/phoenix.glb';
+  }
+  if (speciesId.includes('osprey') || speciesId.includes('finch') || speciesId.includes('hawk') || speciesId.includes('owl')) {
+    return '/assets/models/beasts/parrot.glb';
+  }
+  if (speciesId.includes('crab')) return '/assets/models/beasts/turtle.glb';
+  if (speciesId.includes('bison') || speciesId.includes('ox') || speciesId.includes('bear')) {
+    return '/assets/models/beasts/wolf.glb';
+  }
+  if (speciesId.includes('boar') || speciesId.includes('ape') || speciesId.includes('golem')) {
+    return '/assets/models/beasts/golem.glb';
+  }
+  if (speciesId.includes('naga') || speciesId.includes('hydra') || speciesId.includes('tyrant') || speciesId.includes('serpent') || speciesId.includes('crocodile') || speciesId.includes('wyrm')) {
+    return '/assets/models/beasts/dragon.glb';
+  }
+  if (speciesId.includes('elk') || speciesId.includes('stag') || speciesId.includes('lynx')) {
+    return '/assets/models/beasts/fox.glb';
+  }
+  if (speciesId.includes('empress')) {
+    return '/assets/models/beasts/aberrant.glb';
+  }
+  if (speciesId.includes('porcupine')) return '/assets/models/beasts/goblin.glb';
+  if (speciesId.includes('carp') || speciesId.includes('toad') || speciesId.includes('leviathan') || speciesId.includes('ray')) {
+    return '/assets/models/beasts/turtle.glb';
+  }
   if (speciesId.includes('demon')) return '/assets/models/beasts/demon.glb';
   if (speciesId.includes('skeleton')) return '/assets/models/beasts/skeleton.glb';
   if (speciesId === 'rabbit_battle') return '/assets/models/beasts/goblin.glb';
@@ -111,6 +141,10 @@ export function loadCachedGLTF(url: string): Promise<GLTF> {
 
   gltfCache.set(url, promise);
   return promise;
+}
+
+export function clearGltfCache(): void {
+  gltfCache.clear();
 }
 
 export async function loadEnvironmentProp3D(
@@ -265,6 +299,9 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   } else if (variant === 'celestial') {
     tintColor = new THREE.Color(0x38bdf8);
     emissiveColor = new THREE.Color(0x818cf8);
+  } else if (group === 'aberrant') {
+    tintColor.lerp(new THREE.Color(ABERRANT_RIFT_HEX), 0.32);
+    emissiveColor.lerp(new THREE.Color(ABERRANT_RIFT_HEX), 0.4);
   }
 
   const rootGroup = new THREE.Group();
@@ -285,6 +322,22 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   auraRing.position.y = 0.02;
   rootGroup.add(auraRing);
 
+  let riftRing: THREE.Mesh | null = null;
+  if (group === 'aberrant') {
+    const riftGeo = new THREE.RingGeometry(targetHeight * 0.22, targetHeight * 0.3, 6);
+    const riftMat = new THREE.MeshBasicMaterial({
+      color: ABERRANT_RIFT_HEX,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    riftRing = new THREE.Mesh(riftGeo, riftMat);
+    riftRing.rotation.x = -Math.PI / 2;
+    riftRing.position.y = 0.04;
+    rootGroup.add(riftRing);
+  }
+
   // 2. Clean Satellites Group (Kept empty of detached floating geometry to avoid clutter)
   const satellites = new THREE.Group();
   rootGroup.add(satellites);
@@ -299,12 +352,14 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   let clips: THREE.AnimationClip[] = [];
   let activeAction: THREE.AnimationAction | null = null;
   let hasSkeletalAnims = false;
+  let clonedSceneRef: THREE.Group | null = null;
 
   const url = resolveBeastGlbUrl(options.speciesId, archetype, stage);
 
   try {
     const gltf = await loadCachedGLTF(url);
     const clonedScene = SkeletonUtils.clone(gltf.scene) as THREE.Group;
+    clonedSceneRef = clonedScene;
 
     // Normalize bounding box
     clonedScene.updateMatrixWorld(true);
@@ -429,6 +484,10 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     // Subtle breathing pulse for ground aura ring
     auraRing.rotation.z = elapsed * 0.8;
     auraRing.scale.setScalar(1.0 + Math.sin(elapsed * 1.8) * 0.04);
+    if (riftRing) {
+      riftRing.rotation.z = -elapsed * 1.6;
+      riftRing.scale.setScalar(1.0 + Math.sin(elapsed * 3.2) * 0.08);
+    }
 
     if (currentState === 'death') {
       modelRoot.rotation.z = THREE.MathUtils.lerp(modelRoot.rotation.z, Math.PI * 0.45, dt * 6);
@@ -463,12 +522,17 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const dispose = () => {
     if (mixer) {
       mixer.stopAllAction();
+      if (clonedSceneRef) {
+        mixer.uncacheRoot(clonedSceneRef);
+      }
     }
     ringGeo.dispose();
     ringMat.dispose();
     for (const mat of meshesForFlash) {
       mat.dispose();
     }
+    meshesForFlash.length = 0;
+    disposeObject3D(rootGroup);
   };
 
   return {
@@ -508,12 +572,30 @@ let sharedRenderer: THREE.WebGLRenderer | null = null;
 let sharedRafId: number | null = null;
 let lastFrameTime = performance.now();
 let viewportObserver: IntersectionObserver | null = null;
+let isSharedContextLost = false;
 
 function getSharedRenderer(): THREE.WebGLRenderer | null {
-  if (sharedRenderer) return sharedRenderer;
+  if (sharedRenderer && !isSharedContextLost) return sharedRenderer;
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   try {
     const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      isSharedContextLost = true;
+      if (sharedRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(sharedRafId);
+        sharedRafId = null;
+      }
+    }, false);
+    offscreenCanvas.addEventListener('webglcontextrestored', () => {
+      isSharedContextLost = false;
+      const hasVisibleViewports = Array.from(activeViewports.values()).some((vp) => vp.isVisible);
+      if (hasVisibleViewports && sharedRafId === null && typeof requestAnimationFrame !== 'undefined') {
+        lastFrameTime = performance.now();
+        sharedRafId = requestAnimationFrame(tickSharedLoop);
+      }
+    }, false);
+
     sharedRenderer = new THREE.WebGLRenderer({
       canvas: offscreenCanvas,
       alpha: true,
@@ -522,6 +604,7 @@ function getSharedRenderer(): THREE.WebGLRenderer | null {
     });
     sharedRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     sharedRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    isSharedContextLost = false;
     return sharedRenderer;
   } catch {
     return null;

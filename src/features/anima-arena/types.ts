@@ -47,6 +47,9 @@ export interface Creature {
   defense: number;
   speed: number;
   bond: number;
+  stars?: number;
+  is_shiny?: boolean;
+  equipped_rune?: string;
   is_in_team: boolean;
   skills: PetSkill[];
 }
@@ -61,9 +64,13 @@ export type ConnectionStatus =
 
 export interface PvpRatingChange {
   playerId: string;
+  guestId?: string;
   previousRating: number;
   newRating: number;
   delta: number;
+  wins?: number;
+  losses?: number;
+  streak?: number;
 }
 
 export interface PvpMatchResult {
@@ -105,6 +112,7 @@ export interface PvpDuelState {
     atk: number;
     def: number;
     spd: number;
+    skills?: Array<{ id: string; name?: string; power?: number }>;
   };
   myActionSubmitted: boolean;
   recentEvents: TurnCombatEvent[];

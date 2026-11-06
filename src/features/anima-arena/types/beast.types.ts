@@ -54,6 +54,19 @@ export type BeastArchetype =
   | 'rodent'
   | 'titan';
 
+export type SkillEffectType =
+  | 'burn'
+  | 'freeze'
+  | 'stun'
+  | 'barrier'
+  | 'def_break'
+  | 'atk_up'
+  | 'lifesteal'
+  | 'cleanse'
+  | 'taunt'
+  | 'mark'
+  | 'counter';
+
 export interface BeastSkill {
   id: string;
   name: string;
@@ -66,7 +79,7 @@ export interface BeastSkill {
   healPercent?: number;
   healTarget?: 'self' | 'all_allies' | 'lowest_hp_ally';
   barrierPercent?: number;
-  effectType?: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up' | 'lifesteal';
+  effectType?: SkillEffectType;
   effectChance?: number; // 0.0 - 1.0
   effectDuration?: number; // turns
 }
@@ -102,7 +115,10 @@ export interface BeastSpeciesDef {
   skills: BeastSkill[];
   description: string;
   defaultVariant?: BeastVariant;
+  season?: BeastSeason;
 }
+
+export type BeastSeason = 'marsh' | 'caldera' | 'storm' | 'aurora' | 'eclipse';
 
 export interface PlayerBeast {
   instanceId: string;
@@ -131,7 +147,7 @@ export interface DamageCalculationResult {
   barrierGranted?: number;
   lifestealHealed?: number;
   statusApplied?: {
-    type: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up' | 'lifesteal';
+    type: SkillEffectType;
     duration: number;
   };
   log: string;
@@ -145,7 +161,7 @@ export interface GachaPullResult {
 }
 
 export interface CombatStatusEffect {
-  type: 'burn' | 'freeze' | 'stun' | 'barrier' | 'def_break' | 'atk_up';
+  type: SkillEffectType;
   duration: number;
   value?: number;
 }

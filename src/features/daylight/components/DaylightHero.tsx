@@ -180,7 +180,9 @@ const STAGE_LINE = {
   after: { vi: 'Tan làm thôi!', en: 'Workday complete!' },
 } as const;
 
-function stageBarFill(stage: keyof typeof STAGE_LINE, isAfter: boolean, dark: boolean) {
+type DaylightStage = 'before' | 'preparation' | 'morning' | 'lunch_prepare' | 'lunch_eat' | 'lunch_nap' | 'afternoon' | 'pre_finish' | 'after';
+
+function stageBarFill(stage: DaylightStage, isAfter: boolean, dark: boolean) {
   if (isAfter || stage === 'after') {
     return {
       background: 'linear-gradient(90deg,#a855f7,#ec4899)',

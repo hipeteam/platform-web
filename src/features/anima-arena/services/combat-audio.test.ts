@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { CombatAudioEngine, type AudioSettings } from './combatAudio';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { CombatAudioEngine } from './combatAudio';
 import type { BeastElement } from '../types/beast.types';
 
 describe('CombatAudioEngine (Procedural Web Audio System)', () => {

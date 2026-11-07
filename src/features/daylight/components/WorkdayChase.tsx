@@ -458,7 +458,6 @@ export function WorkdayChase({ stage, dark = false, size = 152 }: WorkdayChasePr
 }
 
 function FallbackChase({ dark, size, stage }: { dark: boolean; size: number; stage: WorkdayChaseStage }) {
-  const resting = stage === 'before' || stage === 'lunch_eat' || stage === 'lunch_nap';
   const running = ['morning', 'afternoon', 'pre_finish'].includes(stage);
   const preparing = stage === 'preparation' || stage === 'lunch_prepare';
   const napping = stage === 'lunch_nap';

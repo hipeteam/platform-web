@@ -30,7 +30,8 @@ export interface CampaignStage {
 function stage(
   partial: Omit<CampaignStage, 'shortLabel' | 'title' | 'rewardGems'> & { name: string; lv: number }
 ): CampaignStage {
-  const { name, lv: _lv, ...rest } = partial;
+  const { name, lv, ...rest } = partial;
+  void lv;
   return {
     ...rest,
     rewardGems: FIRST_CLEAR_GEMS[rest.kind],

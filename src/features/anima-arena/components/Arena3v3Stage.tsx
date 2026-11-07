@@ -665,7 +665,7 @@ interface Active3DVfx {
 
 export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   stageTheme,
-  stageTitle,
+  stageTitle: _stageTitle,
   turnNumber,
   turnOrderQueue,
   playerTeam,
@@ -678,7 +678,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   floatingText,
   activeVfx,
   hoveredSkillType,
-  showTurnHud = true,
+  showTurnHud: _showTurnHud = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

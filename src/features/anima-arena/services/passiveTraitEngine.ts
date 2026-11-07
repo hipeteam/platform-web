@@ -1,4 +1,4 @@
-import type { BeastElement, PlayerBeast, BeastSpeciesDef } from '../types/beast.types';
+import type { BeastElement } from '../types/beast.types';
 import type { CombatBeastUnit } from '../components/Arena3v3Stage';
 import { BEAST_CATALOG } from './beastCatalog';
 
@@ -116,7 +116,7 @@ export function applyBattleStartPassives(
 } {
   const logs: string[] = [];
 
-  const processTeam = (units: CombatBeastUnit[], isPlayerTeam: boolean): CombatBeastUnit[] => {
+  const processTeam = (units: CombatBeastUnit[], _isPlayerTeam: boolean): CombatBeastUnit[] => {
     return units.map((u) => {
       const passive = getBeastPassive(u.speciesId);
       if (!passive) return u;

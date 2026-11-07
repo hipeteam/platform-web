@@ -20,7 +20,7 @@ import {
   isBossRageStage,
 } from './services/combatDamageEngine';
 import { createStarterBeast, beastInventoryService } from './services/beastInventoryService';
-import { BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG, ELEMENT_CONFIG, RARITY_CONFIG, P2B_SPECIES_IDS, P3_SPECIES_IDS, P4_SPECIES_IDS, GACHA_RARITY_RATES } from './services/beastCatalog';
+import { BEAST_CATALOG, GROUP_CONFIG, RARITY_CONFIG, P2B_SPECIES_IDS, P3_SPECIES_IDS, P4_SPECIES_IDS, GACHA_RARITY_RATES } from './services/beastCatalog';
 import { resolveTeamSynergy } from './services/factionTraits';
 
 describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () => {

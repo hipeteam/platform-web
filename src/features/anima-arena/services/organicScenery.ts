@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUND_DIFF_URL, GROUND_TEXTURE_ROOT, type GroundKind } from './groundAssets';
+import { GROUND_TEXTURE_ROOT, type GroundKind } from './groundAssets';
 import { loadEnvironmentProp3D, type PropModelKey } from './threeModelCache';
 
 export { GROUND_DIFF_URL } from './groundAssets';

@@ -81,7 +81,7 @@ export interface BeastArenaGameProps {
 }
 
 // Smoothly balanced 8-stage PvE Campaign Map (Lv.1 -> Lv.50) spanning the 5 Groups
-import { CAMPAIGN_FINAL_BOSS_IDX, CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
+import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 export { CAMPAIGN_STAGES } from '../data/campaignStages';
 
@@ -285,12 +285,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     id: number;
   } | null>(null);
 
-  const [combatLogs, setCombatLogs] = useState<string[]>([]);
+  const [, setCombatLogs] = useState<string[]>([]);
   const [isTurnLocked, setIsTurnLocked] = useState(false);
   const [battleOutcome, setBattleOutcome] = useState<'ongoing' | 'victory' | 'defeat'>('ongoing');
   const [lastBattleReward, setLastBattleReward] = useState<{ gold: number; gems: number; firstClear: boolean } | null>(null);
   const [staminaMessage, setStaminaMessage] = useState('');
-  const [currentStamina, setCurrentStamina] = useState(() => beastInventoryService.getResources().stamina ?? MAX_STAMINA);
+  const [, setCurrentStamina] = useState(() => beastInventoryService.getResources().stamina ?? MAX_STAMINA);
   const [bossPhase, setBossPhase] = useState<1 | 2>(1);
   const [bossAoeCharging, setBossAoeCharging] = useState(false);
 
@@ -1520,13 +1520,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     aiChallengeIdx,
   );
   const hasFirstClearReward = !beastInventoryService.hasClaimedFirstClearReward(mode, mode === 'ai' ? aiChallengeIdx : stageIdx);
-  const estimatedBattleReward = resolveBattlePayout({
-    mode,
-    firstClear: hasFirstClearReward,
-    kind: 'kind' in currentStageDef ? currentStageDef.kind : 'normal',
-    listedGold: currentStageDef.rewardGold,
-    listedGems: currentStageDef.rewardGems,
-  });
   const startBattle = () => {
     const result = beastInventoryService.consumeStamina(battleStaminaCost);
     setCurrentStamina(result.currentStamina);
@@ -1540,7 +1533,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     onResourcesUpdated();
   };
   const campaignBrief = 'landmark' in currentStageDef ? currentStageDef : null;
-  const selectedAiChallenge = AI_CHALLENGES[Math.min(aiChallengeIdx, AI_CHALLENGES.length - 1)];
   const activePUnit =
     playerUnits[activeUnit.side === 'player' ? activeUnit.index : 0] ||
     playerUnits.find((u) => !u.isFainted) ||

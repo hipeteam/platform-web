@@ -250,7 +250,7 @@ export function BeastDetailPanel({
   onEvolve,
   onEquipRune,
   onForgeRune,
-  unowned = false,
+  unowned: _unowned = false,
 }: BeastDetailPanelProps) {
   const [forgeRune, setForgeRune] = useState<SpiritRuneType>(beast.equippedRune || 'fury');
   const slides = useMemo(() => formSlides(beast.speciesId), [beast.speciesId]);

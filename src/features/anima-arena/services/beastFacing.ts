@@ -15,7 +15,7 @@ const FILE_YAW: Record<string, number> = {
   'rex-primordial.glb': -Math.PI / 2,
 };
 
-export function beastFacingYaw(speciesId: string, stage?: 1 | 2 | 3): number {
+export function beastFacingYaw(speciesId: string, _stage?: 1 | 2 | 3): number {
   const url = resolveBeastModelUrl(speciesId);
   if (!url) return 0;
   const file = url.slice(url.lastIndexOf('/') + 1);

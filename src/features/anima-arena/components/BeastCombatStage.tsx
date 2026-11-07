@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import type { BeastElement } from '../types/beast.types';
-import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl, getBeastArtworkUrl } from '../services/beastCatalog';
+import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl } from '../services/beastCatalog';
 import { GROUND_DIFF_URL, type GroundKind } from '../services/groundAssets';
 
 export interface BeastCombatStageProps {
@@ -100,7 +100,7 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   oppLevel,
   oppCurrentHp,
   oppMaxHp,
-  oppEnergy,
+  oppEnergy: _oppEnergy,
   oppBarrierHp = 0,
   oppIsShiny = false,
   oppStatusIcons = [],

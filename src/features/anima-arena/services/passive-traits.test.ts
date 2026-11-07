@@ -88,15 +88,7 @@ describe('Passive Trait Combat Engine', () => {
 
   describe('Turn Start Hook', () => {
     it('heals 6% maxHp for rain_dish when injured', () => {
-      const injuredTurtle = createDummyUnit({
-        speciesId: 'turtle_water_stage2' in {} ? 'turtle_water' : 'moss_slug', // fallback or catalog check
-      });
       // We test specifically with a rain_dish species or mock species
-      const unit = createDummyUnit({
-        speciesId: 'turtle_water_stage2',
-        currentHp: 800,
-        maxHp: 1000,
-      });
       // Test direct with mock if species id is different, or check catalog
       const rainUnit = createDummyUnit({
         currentHp: 700,
@@ -204,12 +196,6 @@ describe('Passive Trait Combat Engine', () => {
     });
 
     it('cancels crit damage multiplier for black_tortoise_aegis', () => {
-      const res = computePassiveDefenseMitigation('turtle_water_stage3' in {} ? 'turtle_water_stage3' : 'sky_dragon', {
-        defenderHp: 1000,
-        defenderMaxHp: 1000,
-        isFirstHit: false,
-        isCrit: true,
-      });
       // Check turtle
       const turtleP = getBeastPassive('turtle_water_stage3');
       if (turtleP?.id === 'black_tortoise_aegis') {

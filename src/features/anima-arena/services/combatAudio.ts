@@ -178,7 +178,7 @@ export class CombatAudioEngine {
    */
   public playElementSkill(
     element: BeastElement,
-    category: 'physical' | 'special' | 'status' = 'special',
+    _category: 'physical' | 'special' | 'status' = 'special',
     isAoe: boolean = false
   ) {
     if (this.isMuted) return;

@@ -1519,7 +1519,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     'kind' in currentStageDef ? currentStageDef.kind : undefined,
     aiChallengeIdx,
   );
-  const hasFirstClearReward = !beastInventoryService.hasClaimedFirstClearReward(mode, mode === 'ai' ? aiChallengeIdx : stageIdx);
   const startBattle = () => {
     const result = beastInventoryService.consumeStamina(battleStaminaCost);
     setCurrentStamina(result.currentStamina);

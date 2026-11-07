@@ -21,7 +21,7 @@ import {
   ContentCopy as CopyIcon,
   PersonSearch as InviteIcon,
 } from '@mui/icons-material';
-import { getGuestProfile, getOrCreateGuestId, resolveTrainerName, setGuestDisplayName } from '../guest-auth';
+import { getOrCreateGuestId, resolveTrainerName, setGuestDisplayName } from '../guest-auth';
 import { useAuth } from '@/lib/auth-context';
 import type { Creature, ElementType, CombatRole } from '../types';
 import type { PlayerBeast } from '../types/beast.types';

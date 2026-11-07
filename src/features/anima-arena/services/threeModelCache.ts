@@ -294,7 +294,6 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   const species = BEAST_CATALOG[options.speciesId];
   const archetype: BeastArchetype = species ? species.archetype : 'dragon';
   const group = species ? species.group : 'beast';
-  const role = species ? species.role : 'fighter';
   const element: BeastElement = options.element || (species ? species.element : 'fire');
   const level = options.level || 1;
   const stage = options.stage || (level >= 16 ? 3 : level >= 6 ? 2 : species ? species.stage : 1);

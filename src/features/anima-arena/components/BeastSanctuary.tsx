@@ -30,7 +30,6 @@ import {
 import type { PlayerBeast, CreatureGroup, SpiritRuneType, BeastElement, BeastRarity, BeastSeason } from '../types/beast.types';
 import {
   BEAST_CATALOG,
-  SHARD_SHOP_CATALOG,
   GROUP_CONFIG,
   ROLE_CONFIG,
   ELEMENT_CONFIG,

@@ -168,18 +168,6 @@ export const VIRAL_STATUS_PHRASES = {
   },
 };
 
-const STAGE_LINE = {
-  before: { vi: 'Sắp bắt đầu!', en: 'Ready to start!' },
-  preparation: { vi: 'Khởi động, chuẩn bị đi làm!', en: 'Getting ready for work!' },
-  morning: { vi: 'Vào vạch xuất phát!', en: 'The chase begins!' },
-  lunch_prepare: { vi: 'Chuẩn bị ăn trưa!', en: 'Getting ready for lunch!' },
-  lunch_eat: { vi: 'Nạp năng lượng nào!', en: 'Lunch recharge!' },
-  lunch_nap: { vi: 'Chợp mắt nạp pin!', en: 'Power nap recharge!' },
-  afternoon: { vi: 'Dậy cống hiến, vào ca chiều!', en: 'Lunch is over — afternoon shift!' },
-  pre_finish: { vi: 'Sắp về đích!', en: 'Almost there!' },
-  after: { vi: 'Tan làm thôi!', en: 'Workday complete!' },
-} as const;
-
 type DaylightStage = 'before' | 'preparation' | 'morning' | 'lunch_prepare' | 'lunch_eat' | 'lunch_nap' | 'afternoon' | 'pre_finish' | 'after';
 
 function stageBarFill(stage: DaylightStage, isAfter: boolean, dark: boolean) {

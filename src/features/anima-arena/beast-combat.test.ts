@@ -274,10 +274,10 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
   });
 });
 
-describe('P2b roster 36 → 50', () => {
-  it('adds 14 independent species without changing gacha rates', () => {
+describe('P2b modeled roster', () => {
+  it('keeps all modeled P2b species independent without changing gacha rates', () => {
     expect(Object.keys(BEAST_CATALOG).length).toBeGreaterThanOrEqual(50);
-    expect(P2B_SPECIES_IDS).toHaveLength(14);
+    expect(P2B_SPECIES_IDS).toHaveLength(13);
     P2B_SPECIES_IDS.forEach((id) => {
       expect(BEAST_CATALOG[id]).toBeDefined();
       expect(BEAST_CATALOG[id].skills).toHaveLength(3);

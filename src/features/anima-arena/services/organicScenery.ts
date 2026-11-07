@@ -258,7 +258,7 @@ export function createOrganicIsland(options: {
     pos.setXYZ(i, x, y, z);
     const t = THREE.MathUtils.clamp((y + height * 0.4) / (height * 0.7), 0, 1);
     mix.copy(rockC).lerp(turfC, t * t);
-    mix.lerp(new THREE.Color(0xf4f0e6), 0.58);
+    mix.lerp(new THREE.Color(0xf4f0e6), groundKind === 'grass' ? 0.22 : 0.08);
     colors[i * 3] = mix.r;
     colors[i * 3 + 1] = mix.g;
     colors[i * 3 + 2] = mix.b;
@@ -271,7 +271,7 @@ export function createOrganicIsland(options: {
     roughness: 0.68,
     metalness: 0.02,
   });
-  applyGroundPbr(mat, groundKind, Math.max(2, Math.round(radius * 0.7)));
+  applyGroundPbr(mat, groundKind, Math.max(2, Math.round(radius * 0.7)), groundKind === 'grass');
   return new THREE.Mesh(geo, mat);
 }
 
@@ -321,7 +321,7 @@ export function createWavySea(color = 0x3d7ea6): { mesh: THREE.Mesh; update: (t:
   };
 }
 
-/** Oval habitat yard + bark rail so overlay sprites stay on a visible meadow. */
+/** Rectangular habitat yard so beasts can reach the corners, not only the middle oval. */
 export function createHabitatPen(
   radiusX: number,
   radiusZ: number,
@@ -329,7 +329,22 @@ export function createHabitatPen(
   groundKind: GroundKind = 'moss'
 ): THREE.Group {
   const group = new THREE.Group();
-  const yardGeo = new THREE.CircleGeometry(1, 56);
+  const shape = new THREE.Shape();
+  const w = 2;
+  const h = 2;
+  const r = 0.18;
+  const x0 = -1;
+  const y0 = -1;
+  shape.moveTo(x0 + r, y0);
+  shape.lineTo(x0 + w - r, y0);
+  shape.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+  shape.lineTo(x0 + w, y0 + h - r);
+  shape.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h);
+  shape.lineTo(x0 + r, y0 + h);
+  shape.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r);
+  shape.lineTo(x0, y0 + r);
+  shape.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const yardGeo = new THREE.ShapeGeometry(shape, 8);
   const yardPos = yardGeo.attributes.position;
   for (let i = 0; i < yardPos.count; i++) {
     const x = yardPos.getX(i);
@@ -350,22 +365,19 @@ export function createHabitatPen(
   yard.receiveShadow = true;
   group.add(yard);
 
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x6b4f32, roughness: 0.82 });
-  applyGroundPbr(railMat, 'bark', 3);
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 8, 56), railMat);
-  rail.rotation.x = Math.PI / 2;
-  rail.position.y = 0.22;
-  rail.scale.set(radiusX, radiusZ, 1);
-  group.add(rail);
-
   const postMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.84 });
   applyGroundPbr(postMat, 'bark', 1);
-  for (let i = 0; i < 14; i++) {
-    const ang = (i / 14) * Math.PI * 2;
+  const corners: [number, number][] = [
+    [-0.9, -0.9],
+    [0.9, -0.9],
+    [-0.9, 0.9],
+    [0.9, 0.9],
+  ];
+  corners.forEach(([cx, cz]) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.55, 6), postMat);
-    post.position.set(Math.cos(ang) * radiusX * 0.98, 0.28, Math.sin(ang) * radiusZ * 0.98);
+    post.position.set(cx * radiusX, 0.28, cz * radiusZ);
     group.add(post);
-  }
+  });
   return group;
 }
 
@@ -400,7 +412,7 @@ export function createRoundedArenaFloor(
 
   const pathMat = new THREE.MeshStandardMaterial({ color: 0xdcc9a4, roughness: 0.82 });
   applyGroundPbr(pathMat, 'path', 2);
-  const path = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 48), pathMat);
+  const path = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.9, 64), pathMat);
   path.rotation.x = -Math.PI / 2;
   path.position.y = 0.012;
   path.scale.set(width * 0.52, depth * 0.52, 1);
@@ -432,42 +444,190 @@ export function createSoftPedestal(_color = 0x4a5560): THREE.Group {
   return group;
 }
 
+function stdMat(color: number, roughness = 0.8): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04 });
+}
+
+/** Landmarks that tell the islands apart. Props sit on the inner half so stage badges keep the outer arc. */
+export function createIslandDressing(biome: string, seed: number, radius: number): THREE.Group {
+  const group = new THREE.Group();
+  const inner = seed % 2 === 0 ? 1 : -1;
+  const place = (obj: THREE.Object3D, x: number, y: number, z: number) => {
+    obj.position.set(x, y, z);
+    group.add(obj);
+  };
+
+  if (biome === 'forest' && seed < 40) {
+    for (let i = 0; i < 4; i++) {
+      const tree = createNaturalTree(1.15 + (i % 3) * 0.35, i === 0 ? 1.15 : 0.85);
+      const ang = -0.8 + i * 0.55;
+      place(tree, Math.cos(ang) * radius * 0.34 * inner, 0, Math.sin(ang) * radius * 0.28);
+    }
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, radius * 0.55, 7), stdMat(0x6b4423));
+    log.rotation.z = Math.PI / 2;
+    place(log, inner * radius * 0.15, 0.1, radius * 0.08);
+  } else if (biome === 'forest') {
+    const elder = createNaturalTree(2.15, 1.25);
+    place(elder, inner * radius * 0.08, 0, 0);
+    const stoneMat = stdMat(0x9a8f80);
+    for (let i = 0; i < 5; i++) {
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 + (i % 2) * 0.06, 0), stoneMat);
+      const ang = (i / 5) * Math.PI * 2;
+      place(stone, Math.cos(ang) * radius * 0.42, 0.12, Math.sin(ang) * radius * 0.32);
+    }
+  } else if (biome === 'meadow') {
+    const flowerMat = [stdMat(0xf472b6), stdMat(0xfacc15), stdMat(0xf8fafc)];
+    for (let i = 0; i < 8; i++) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 5), stdMat(0x4d7c0f));
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), flowerMat[i % 3]);
+      bloom.position.y = 0.18;
+      stem.add(bloom);
+      const ang = (i / 8) * Math.PI * 2;
+      place(stem, Math.cos(ang) * radius * 0.36, 0.14, Math.sin(ang) * radius * 0.28);
+    }
+    place(createNaturalTree(1.05, 0.8), inner * radius * 0.22, 0, radius * 0.05);
+  } else if (biome === 'atoll' && seed < 50) {
+    const trunkMat = stdMat(0x8d6a43);
+    const frondMat = stdMat(0x3f9d4a);
+    for (let p = 0; p < 3; p++) {
+      const palm = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 1.15, 6), trunkMat);
+      trunk.position.y = 0.55;
+      trunk.rotation.z = 0.28 * (p - 1);
+      palm.add(trunk);
+      for (let f = 0; f < 5; f++) {
+        const frond = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.14), frondMat);
+        const ang = (f / 5) * Math.PI * 2;
+        frond.position.set(Math.cos(ang) * 0.18, 1.05, Math.sin(ang) * 0.18);
+        frond.rotation.set(0.9, ang, 0);
+        palm.add(frond);
+      }
+      place(palm, inner * (0.35 + p * 0.45), 0, (p - 1) * 0.55);
+    }
+    const coralMat = stdMat(0xfb7185);
+    for (let c = 0; c < 4; c++) {
+      const coral = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28 + (c % 2) * 0.1, 5), coralMat);
+      place(coral, -inner * radius * 0.2 + c * 0.18, 0.14, 0.35 - c * 0.16);
+    }
+  } else if (biome === 'atoll') {
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 0.16, 18),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.85 })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    place(pool, inner * radius * 0.12, 0.08, 0);
+    const shellMat = stdMat(0xf5e6c8);
+    for (let s = 0; s < 5; s++) {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), shellMat);
+      shell.scale.set(1.4, 0.45, 1);
+      place(shell, -inner * 0.3 + s * 0.22, 0.08, 0.55);
+    }
+    place(createNaturalTree(0.9, 0.55), inner * radius * 0.34, 0, -0.4);
+  } else if (biome === 'volcano' && seed > 43) {
+    const caldera = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.3, 0.45, 8), stdMat(0x44403c, 0.88));
+    place(caldera, inner * 0.2, 0.22, 0);
+    const mouth = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 0.1, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xea580c, emissiveIntensity: 0.75, roughness: 0.35 })
+    );
+    mouth.rotation.x = -Math.PI / 2;
+    place(mouth, inner * 0.2, 0.46, 0);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 6), stdMat(0x78716c, 0.5));
+    place(stack, -inner * 0.55, 0.55, 0.2);
+  } else if (biome === 'volcano') {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.28, radius * 0.62, 8), stdMat(0x3f2a2a, 0.9));
+    place(cone, inner * radius * 0.08, radius * 0.22, 0);
+    const lava = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 0.09, 14),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.8, roughness: 0.4 })
+    );
+    lava.rotation.x = -Math.PI / 2;
+    place(lava, inner * radius * 0.08, radius * 0.5, 0);
+    const pillarMat = stdMat(0x292524);
+    for (let i = 0; i < 3; i++) {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.7 + i * 0.15, 6), pillarMat);
+      place(pillar, -inner * (0.4 + i * 0.28), 0.35, (i - 1) * 0.35);
+    }
+  } else if (biome === 'thunder') {
+    place(createNaturalTree(1.35, 0.7), inner * radius * 0.28, 0, 0.45);
+    place(createNaturalTree(1.1, 0.65), inner * radius * 0.22, 0, -0.5);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 1.5, 6), stdMat(0x64748b, 0.35));
+    place(rod, -inner * radius * 0.1, 0.75, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 0.7, roughness: 0.3 });
+    for (let i = 0; i < 3; i++) {
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), crystalMat);
+      place(crystal, -inner * 0.15 + i * 0.22, 0.2, 0.4);
+    }
+  } else {
+    const pillarMat = stdMat(0x4c1d95, 0.55);
+    const left = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.35, 6), pillarMat);
+    const right = left.clone();
+    place(left, inner * 0.15, 0.68, -0.38);
+    place(right, inner * 0.15, 0.68, 0.38);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.95), pillarMat);
+    place(lintel, inner * 0.15, 1.4, 0);
+    const shardMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0x7c3aed, emissiveIntensity: 0.35, roughness: 0.4 });
+    for (let i = 0; i < 4; i++) {
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), shardMat);
+      place(shard, -inner * (0.25 + (i % 2) * 0.3), 0.55 + i * 0.18, (i - 1.5) * 0.28);
+    }
+  }
+  return group;
+}
+
 export function layoutCampaignWaypoints(count: number): THREE.Vector3[] {
-  const islands = [
-    { x: -16.5, y: 0.12, z: 2.6 },
-    { x: -11.2, y: 0.22, z: -2.8 },
-    { x: -5.8, y: 0.32, z: 2.9 },
-    { x: -0.4, y: 0.48, z: -2.4 },
-    { x: 5.0, y: 0.62, z: 2.5 },
-    { x: 10.4, y: 0.78, z: -2.6 },
-    { x: 15.6, y: 0.95, z: 2.2 },
-    { x: 21.0, y: 1.18, z: -2.5 },
-  ];
-  const perIsland = [4, 4, 4, 4, 4, 4, 3, 3];
   const points: THREE.Vector3[] = [];
   let idx = 0;
-  islands.forEach((isle, isleIdx) => {
-    const n = perIsland[isleIdx] ?? 3;
+  ISLAND_LAYOUT.forEach((isle) => {
+    const n = isle.stages;
+    const side = isle.pos.z >= 0 ? 1 : -1;
     for (let k = 0; k < n && idx < count; k++) {
-      const a = (k / Math.max(1, n - 1) - 0.5) * 2.8;
-      points.push(new THREE.Vector3(isle.x + a * 0.9, isle.y + 0.88 + k * 0.06, isle.z + Math.sin(k * 1.1) * 0.75));
+      const t = n === 1 ? 0.5 : k / (n - 1);
+      const x = (t - 0.5) * isle.radius * 1.35;
+      const z = side * Math.sin(t * Math.PI) * isle.radius * 0.42;
+      points.push(new THREE.Vector3(
+        isle.pos.x + x,
+        isle.pos.y + isle.height * 0.2 + 0.35,
+        isle.pos.z + z
+      ));
       idx += 1;
     }
   });
   while (points.length < count) {
     const last = points[points.length - 1] || new THREE.Vector3();
-    points.push(new THREE.Vector3(last.x + 1.35, last.y, last.z - 0.35));
+    points.push(new THREE.Vector3(last.x + 1.8, last.y, last.z));
   }
   return points;
 }
 
+/** Stage knots plus a bowed midpoint on every long hop, so the trail arcs instead of cutting a chord. */
+export function curveCampaignPath(stages: THREE.Vector3[]): THREE.Vector3[] {
+  if (stages.length < 2) return stages.map((point) => point.clone());
+  const knots: THREE.Vector3[] = [];
+  stages.forEach((point, index) => {
+    knots.push(point.clone());
+    const next = stages[index + 1];
+    if (!next) return;
+    const span = next.clone().sub(point);
+    const len = span.length();
+    if (len < 2.4) return;
+    const perp = new THREE.Vector3(-span.z, 0, span.x).normalize();
+    const bow = Math.min(4.2, len * 0.34) * (index % 2 === 0 ? 1 : -1);
+    const mid = point.clone().lerp(next, 0.5);
+    mid.addScaledVector(perp, bow);
+    mid.y = (point.y + next.y) * 0.5 + 0.18;
+    knots.push(mid);
+  });
+  return knots;
+}
+
 export const ISLAND_LAYOUT = [
-  { pos: new THREE.Vector3(-16.5, 0.02, 2.6), radius: 3.35, height: 2.05, turf: 0x4a9a4a, rock: 0x6b5344, seed: 11, biome: 'forest' as const },
-  { pos: new THREE.Vector3(-11.2, 0.12, -2.8), radius: 3.15, height: 1.95, turf: 0x7cb342, rock: 0x8d6e63, seed: 21, biome: 'meadow' as const },
-  { pos: new THREE.Vector3(-5.8, 0.22, 2.9), radius: 3.2, height: 2.0, turf: 0xc2b280, rock: 0x7a6a55, seed: 31, biome: 'atoll' as const },
-  { pos: new THREE.Vector3(-0.4, 0.38, -2.4), radius: 3.1, height: 2.2, turf: 0x8d6e4a, rock: 0x3e2723, seed: 41, biome: 'volcano' as const },
-  { pos: new THREE.Vector3(5.0, 0.52, 2.5), radius: 3.05, height: 2.05, turf: 0x5d8a66, rock: 0x37474f, seed: 51, biome: 'thunder' as const },
-  { pos: new THREE.Vector3(10.4, 0.68, -2.6), radius: 3.15, height: 2.15, turf: 0x4d7c8a, rock: 0x455a64, seed: 61, biome: 'atoll' as const },
-  { pos: new THREE.Vector3(15.6, 0.85, 2.2), radius: 3.0, height: 2.1, turf: 0x689f38, rock: 0x5d4037, seed: 71, biome: 'forest' as const },
-  { pos: new THREE.Vector3(21.0, 1.08, -2.5), radius: 3.2, height: 2.45, turf: 0x5e548e, rock: 0x2d2438, seed: 81, biome: 'void' as const },
+  { pos: new THREE.Vector3(-30, 0.04, 6.4), radius: 3.7, height: 1.7, turf: 0x3f8f45, rock: 0x6b5344, seed: 11, biome: 'forest' as const, stages: 4 },
+  { pos: new THREE.Vector3(-21, 0.06, -6.2), radius: 3.45, height: 1.35, turf: 0xe7d3a1, rock: 0xc4a574, seed: 31, biome: 'atoll' as const, stages: 4 },
+  { pos: new THREE.Vector3(-12, 0.1, 6.8), radius: 3.55, height: 1.9, turf: 0x7c4a32, rock: 0x3f2a2a, seed: 41, biome: 'volcano' as const, stages: 4 },
+  { pos: new THREE.Vector3(-3, 0.14, -6.4), radius: 3.4, height: 1.6, turf: 0x4d6b3a, rock: 0x334155, seed: 51, biome: 'thunder' as const, stages: 4 },
+  { pos: new THREE.Vector3(6, 0.18, 6.2), radius: 3.5, height: 1.3, turf: 0xf3e6c4, rock: 0xd6c4a8, seed: 61, biome: 'atoll' as const, stages: 4 },
+  { pos: new THREE.Vector3(15, 0.22, -5.8), radius: 3.6, height: 1.75, turf: 0x2f6b32, rock: 0x78716c, seed: 71, biome: 'forest' as const, stages: 4 },
+  { pos: new THREE.Vector3(24, 0.26, 6.0), radius: 3.35, height: 1.85, turf: 0x57534e, rock: 0x292524, seed: 45, biome: 'volcano' as const, stages: 3 },
+  { pos: new THREE.Vector3(33, 0.32, -5.6), radius: 3.5, height: 1.7, turf: 0x5b4478, rock: 0x2e1065, seed: 81, biome: 'void' as const, stages: 3 },
 ];

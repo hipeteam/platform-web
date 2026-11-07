@@ -9,6 +9,7 @@ import {
   ELEMENT_3D_COLORS,
   type Beast3DInstance,
 } from '../services/threeModelCache';
+import { beastFacingYaw } from '../services/beastFacing';
 import {
   disposeScene,
   isWebGLAvailable,
@@ -33,6 +34,12 @@ export interface MythicBeastVisualProps {
   undiscovered?: boolean;
   /** Skip per-unit WebGL when the parent arena already fell back to 2D. */
   force2D?: boolean;
+  /** Fill the parent box and frame the beast close, for the detail stage. */
+  fill?: boolean;
+  /** Extra yaw in radians, added to the portrait angle. */
+  yawOffset?: number;
+  /** Keep the chosen yaw still. The idle sway stays off. */
+  holdFacing?: boolean;
 }
 
 let viewportCounter = 0;
@@ -54,7 +61,11 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   facingDirection,
   undiscovered = false,
   force2D = false,
+  fill = false,
+  yawOffset = 0,
+  holdFacing = false,
 }) => {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const beastRef = useRef<Beast3DInstance | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(() => force2D || !isWebGLAvailable());
@@ -64,6 +75,8 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
     isFainted,
     isWalking,
     shouldFaceLeft: facingDirection ? facingDirection === 'left' : isOpponent,
+    yawOffset,
+    holdFacing,
   });
 
   stateFlagsRef.current = {
@@ -72,6 +85,8 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
     isFainted,
     isWalking,
     shouldFaceLeft: facingDirection ? facingDirection === 'left' : isOpponent,
+    yawOffset,
+    holdFacing,
   };
 
   const species = BEAST_CATALOG[speciesId];
@@ -120,24 +135,96 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
     );
 
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    canvas.width = Math.round(size * dpr);
-    canvas.height = Math.round(size * dpr);
-
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
-    camera.position.set(0, 1.85, 4.35);
-    camera.lookAt(0, 1.0, 0);
+    const camera = new THREE.PerspectiveCamera(fill ? 26 : 36, 1, 0.1, 50);
+    camera.position.set(0, fill ? 0.55 : 1.85, fill ? 2.2 : 4.35);
+    camera.lookAt(0, fill ? 0.42 : 1.0, 0);
+
+    const subject = {
+      ready: false,
+      center: new THREE.Vector3(),
+      size: new THREE.Vector3(1, 1, 1),
+    };
+    const sample = new THREE.Vector3();
+    const measureSubject = () => {
+      const inst = beastRef.current;
+      if (!inst) return false;
+      const savedYaw = inst.group.rotation.y;
+      inst.group.rotation.y = 0;
+      inst.group.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      inst.group.traverse((obj) => {
+        if (obj instanceof THREE.SkinnedMesh) {
+          const count = obj.geometry.getAttribute('position')?.count ?? 0;
+          const step = Math.max(1, Math.floor(count / 180));
+          for (let index = 0; index < count; index += step) {
+            obj.getVertexPosition(index, sample);
+            sample.applyMatrix4(obj.matrixWorld);
+            box.expandByPoint(sample);
+          }
+        } else if (obj instanceof THREE.Mesh && !(obj.geometry instanceof THREE.RingGeometry)) {
+          box.expandByObject(obj);
+        }
+      });
+      inst.group.rotation.y = savedYaw;
+      inst.group.updateMatrixWorld(true);
+      if (box.isEmpty()) return false;
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      if (size.x < 0.05 && size.y < 0.05) return false;
+      const pad = Math.max(size.x, size.y, size.z) * 0.08;
+      size.x += pad * 2;
+      size.y += pad * 2;
+      subject.size.copy(size);
+      subject.center.set(0, center.y, 0);
+      subject.ready = true;
+      return true;
+    };
+    const frameBeast = () => {
+      const inst = beastRef.current;
+      if (!inst) return;
+      const body = Math.max(inst.headHeight - 0.35, 1.2);
+      const fitted = subject.ready ? subject.size : new THREE.Vector3(body * 0.9, body, body * 0.9);
+      const center = subject.ready ? subject.center : inst.group.localToWorld(new THREE.Vector3(0, body * 0.5, 0));
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const aspect = Math.max(camera.aspect, 0.35);
+      const half = Math.tan(fov / 2);
+      const heightDistance = (fitted.y * 0.78) / half;
+      const widthDistance = (fitted.x * 0.78) / (half * aspect);
+      const distance = Math.max(heightDistance, widthDistance, 1.2);
+      camera.position.set(center.x, center.y, center.z + distance);
+      camera.lookAt(center.x, center.y, center.z);
+      camera.updateProjectionMatrix();
+    };
+    const fitCanvas = () => {
+      const host = frameRef.current;
+      const rect = host?.getBoundingClientRect();
+      const cssW = fill && rect && rect.width > 0 ? rect.width : size;
+      const cssH = fill && rect && rect.height > 0 ? rect.height : size;
+      canvas.width = Math.max(1, Math.round(cssW * dpr));
+      canvas.height = Math.max(1, Math.round(cssH * dpr));
+      camera.aspect = cssW / Math.max(1, cssH);
+      camera.updateProjectionMatrix();
+      frameBeast();
+    };
+    fitCanvas();
+    const resizeObserver = typeof ResizeObserver !== 'undefined' && frameRef.current
+      ? new ResizeObserver(fitCanvas)
+      : null;
+    if (resizeObserver && frameRef.current) resizeObserver.observe(frameRef.current);
 
     // 3D Studio Lighting for the GLB Model
     const elemCol = ELEMENT_3D_COLORS[element] || ELEMENT_3D_COLORS.fire;
-    const hemiLight = new THREE.HemisphereLight(0xffffff, elemCol.emissive, 1.65);
+    const hemiLight = new THREE.HemisphereLight(0xfff6ea, 0x6e6256, 0.9);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.45);
     keyLight.position.set(3, 6, 5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(elemCol.light, 2.5, 8);
+    const rimLight = new THREE.PointLight(elemCol.light, 0.55, 9);
     rimLight.position.set(-2.5, 2.5, -2.0);
     scene.add(rimLight);
 
@@ -160,6 +247,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       }
       beastRef.current = inst;
       scene.add(inst.group);
+      frameBeast();
 
       // Apply current animation state immediately
       const flags = stateFlagsRef.current;
@@ -171,6 +259,15 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       else inst.setState('idle');
     });
 
+    const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    let reduceMotion = motionQuery?.matches ?? false;
+    const onMotionChange = () => {
+      reduceMotion = motionQuery?.matches ?? false;
+    };
+    motionQuery?.addEventListener('change', onMotionChange);
+
     const unregister = registerBeast3DViewport({
       id: vpId,
       canvas,
@@ -181,16 +278,19 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
         const inst = beastRef.current;
         if (!inst) return;
         const flags = stateFlagsRef.current;
-        const baseYaw = flags.shouldFaceLeft ? -0.58 : 0.58;
-        const idleTurntable = Math.sin(elapsed * 1.3) * 0.22;
+        const baseYaw = (flags.shouldFaceLeft ? -0.58 : 0.58) + beastFacingYaw(speciesId, stage) + flags.yawOffset;
+        const idleTurntable = reduceMotion || flags.holdFacing ? 0 : Math.sin(elapsed * 1.3) * 0.22;
         inst.group.rotation.y = baseYaw + idleTurntable;
         inst.update(dt, elapsed);
+        if (!subject.ready && measureSubject()) frameBeast();
       },
     });
 
     return () => {
       isDisposed = true;
+      motionQuery?.removeEventListener('change', onMotionChange);
       unbindLoss();
+      resizeObserver?.disconnect();
       unregister();
       if (beastRef.current) {
         beastRef.current.dispose();
@@ -198,13 +298,14 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       }
       disposeScene(scene);
     };
-  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D]);
+  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D, fill]);
 
   return (
     <Box
+      ref={frameRef}
       sx={{
-        width: size,
-        height: size,
+        width: fill ? '100%' : size,
+        height: fill ? '100%' : size,
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
@@ -247,8 +348,8 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
           role={undiscovered ? 'img' : undefined}
           aria-label={undiscovered ? 'Bóng dáng linh thú chưa khám phá' : undefined}
           style={{
-            width: size,
-            height: size,
+            width: fill ? '100%' : size,
+            height: fill ? '100%' : size,
             display: 'block',
             pointerEvents: 'none',
             ...(undiscovered ? { filter: 'brightness(0) opacity(0.78)' } : {}),

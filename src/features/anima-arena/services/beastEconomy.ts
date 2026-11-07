@@ -17,7 +17,7 @@ export interface BattlePayout {
   exp: number;
 }
 
-const FIRST_CLEAR_GEMS: Record<CampaignStageKind, number> = {
+export const FIRST_CLEAR_GEMS: Record<CampaignStageKind, number> = {
   normal: 0,
   elite: 8,
   boss: 20,
@@ -44,15 +44,15 @@ export const PET_COOLDOWN_MS = 15 * 60 * 1000;
 export const AFK_GOLD_PER_HOUR = 90;
 export const AFK_FOOD_PER_HOUR = 1;
 export const AFK_MAX_HOURS = 8;
-export const MAX_STAMINA = 100;
+export const MAX_STAMINA = 10;
 export const STAMINA_REGEN_INTERVAL_MS = 180 * 1000;
 export const STAMINA_COST = {
-  normal: 20,
-  elite: 24,
-  boss: 30,
-  final: 30,
+  normal: 1,
+  elite: 2,
+  boss: 3,
+  final: 3,
 } as const;
-export const STAMINA_GEM_PACK = { gems: 80, stamina: 30 };
+export const STAMINA_GEM_PACK = { gems: 80, stamina: 3 };
 export const FORGE_RUNE_COST = { gold: 480, shards: 6 };
 
 export function resolveStaminaCost(
@@ -85,7 +85,7 @@ export function resolveBattlePayout(input: BattlePayoutInput): BattlePayout {
   }
   return {
     gold: input.listedGold,
-    gems: FIRST_CLEAR_GEMS[kind],
+    gems: input.listedGems,
     shards: FIRST_CLEAR_SHARDS[kind],
     food: 2,
     exp: Math.round(input.listedGold * 0.35 + 30),

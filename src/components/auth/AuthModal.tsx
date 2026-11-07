@@ -11,7 +11,6 @@ import {
   Alert,
   IconButton,
   InputAdornment,
-  Chip,
   useTheme,
 } from '@mui/material';
 import {
@@ -22,10 +21,10 @@ import {
   PersonOutline as PersonIcon,
   EmailOutlined as EmailIcon,
   BadgeOutlined as BadgeIcon,
-  AutoAwesomeOutlined as SparklesIcon,
 } from '@mui/icons-material';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
+import { validateRegistration } from '@/lib/account-policy';
 
 interface AuthModalProps {
   open: boolean;
@@ -53,6 +52,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [regDisplayName, setRegDisplayName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
   const handleTabChange = (_: React.SyntheticEvent, newValue: 'login' | 'register') => {
     setTab(newValue);
@@ -85,12 +85,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await register({
+      const checked = validateRegistration({
         username: regUsername,
         displayName: regDisplayName,
         email: regEmail,
         password: regPassword,
+        confirmPassword: regConfirmPassword,
       });
+      if (!checked.ok) {
+        setErrorMsg(checked.message);
+        return;
+      }
+      const res = await register(checked.value);
       if (res.success) {
         onClose();
       } else {
@@ -99,12 +105,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoAccount = () => {
-    setLoginIdentifier('demo');
-    setLoginPassword('123456');
-    setErrorMsg(null);
   };
 
   return (
@@ -220,7 +220,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               size="small"
               fullWidth
               label={lang === 'vi' ? 'Tên đăng nhập hoặc Email' : 'Username or Email'}
-              placeholder="demo"
+              placeholder="ten_dang_nhap"
               value={loginIdentifier}
               onChange={(e) => setLoginIdentifier(e.target.value)}
               InputProps={{
@@ -274,32 +274,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ? (lang === 'vi' ? 'Đang xử lý...' : 'Signing in...')
                 : (lang === 'vi' ? 'Đăng nhập ngay' : 'Sign In')}
             </Button>
-
-            {/* Quick Demo Fill Pill */}
-            <Box sx={{ mt: 1, p: 1.2, borderRadius: '12px', bgcolor: isDark ? 'rgba(56, 189, 248, 0.08)' : 'rgba(2, 132, 199, 0.06)', border: `1px dashed ${isDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.25)'}` }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-                  <SparklesIcon sx={{ fontSize: 15, color: '#38bdf8' }} />
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: isDark ? '#38bdf8' : '#0284c7' }}>
-                    {lang === 'vi' ? 'Tài khoản dùng thử:' : 'Demo Account:'}
-                  </Typography>
-                </Box>
-                <Chip
-                  size="small"
-                  label="demo / 123456"
-                  onClick={fillDemoAccount}
-                  sx={{
-                    height: 22,
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    bgcolor: isDark ? 'rgba(56, 189, 248, 0.2)' : 'rgba(2, 132, 199, 0.12)',
-                    color: isDark ? '#38bdf8' : '#0284c7',
-                    '&:hover': { bgcolor: isDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.2)' },
-                  }}
-                />
-              </Box>
-            </Box>
           </Box>
         ) : (
           /* Tab 2: Register Form */
@@ -307,6 +281,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
+              autoComplete="name"
+              inputProps={{ maxLength: 48 }}
               label={lang === 'vi' ? 'Họ và tên hiển thị' : 'Full / Display Name'}
               placeholder="Nguyễn Văn A"
               value={regDisplayName}
@@ -323,8 +299,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
-              label={lang === 'vi' ? 'Tên đăng nhập (Username)' : 'Username'}
+              autoComplete="username"
+              inputProps={{ maxLength: 32, autoCapitalize: 'none', spellCheck: false }}
+              label={lang === 'vi' ? 'Tên đăng nhập' : 'Username'}
               placeholder="alex_dev"
+              helperText={lang === 'vi' ? 'Chữ thường, số hoặc _. Không dùng tên demo.' : 'Lowercase, numbers, or _.'}
               value={regUsername}
               onChange={(e) => setRegUsername(e.target.value)}
               InputProps={{
@@ -340,6 +319,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               size="small"
               fullWidth
               type="email"
+              autoComplete="email"
+              inputProps={{ maxLength: 120, autoCapitalize: 'none', spellCheck: false }}
               label="Email"
               placeholder="alex@gmail.com"
               value={regEmail}
@@ -357,8 +338,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               size="small"
               fullWidth
               type={showPassword ? 'text' : 'password'}
-              label={lang === 'vi' ? 'Mật khẩu (tối thiểu 6 ký tự)' : 'Password (min 6 chars)'}
+              autoComplete="new-password"
+              inputProps={{ maxLength: 128 }}
+              label={lang === 'vi' ? 'Mật khẩu' : 'Password'}
               placeholder="••••••••"
+              helperText={lang === 'vi' ? 'Ít nhất 8 ký tự, có chữ và số.' : 'At least 8 characters, with a letter and a number.'}
               value={regPassword}
               onChange={(e) => setRegPassword(e.target.value)}
               InputProps={{
@@ -369,9 +353,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ),
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setShowPassword(!showPassword)} edge="end">
+                    <IconButton
+                      size="small"
+                      onClick={() => setShowPassword(!showPassword)}
+                      edge="end"
+                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    >
                       {showPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            <TextField
+              size="small"
+              fullWidth
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              inputProps={{ maxLength: 128 }}
+              label={lang === 'vi' ? 'Nhập lại mật khẩu' : 'Confirm password'}
+              value={regConfirmPassword}
+              onChange={(e) => setRegConfirmPassword(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LockIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
                   </InputAdornment>
                 ),
               }}

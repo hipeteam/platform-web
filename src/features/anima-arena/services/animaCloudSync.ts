@@ -1,0 +1,349 @@
+import { api, getApiErrorMessage } from '@/services/api';
+import { setActiveAccountGuestId } from '../guest-auth';
+import {
+  animaSnapshotsEqual,
+  beastInventoryService,
+  isCurrentSaveSeason,
+  saveHasProgress,
+  setInventoryCloudListener,
+  type AnimaSaveSnapshot,
+} from './beastInventoryService';
+
+const TOKEN_KEY = 'anima_cloud_token';
+const PLAYER_KEY = 'anima_cloud_player';
+const REVISION_PREFIX = 'anima_save_revision::';
+
+export interface CloudPlayer {
+  id: string;
+  username: string;
+  email: string;
+  display_name: string;
+}
+
+export interface SaveConflict {
+  accountId: string;
+  guest: AnimaSaveSnapshot;
+  cloud: AnimaSaveSnapshot;
+  cloudRevision: number;
+}
+
+type ConflictListener = (conflict: SaveConflict | null) => void;
+type SaveListener = () => void;
+type SessionListener = (player: CloudPlayer) => void;
+
+export interface CloudConnectResult {
+  ok: boolean;
+  message: string;
+  conflict: boolean;
+  player?: CloudPlayer;
+}
+
+let pushTimer: number | null = null;
+let conflictListener: ConflictListener | null = null;
+let saveListener: SaveListener | null = null;
+let sessionListener: SessionListener | null = null;
+let activeConflict: SaveConflict | null = null;
+
+function slotFor(accountId: string): string {
+  return `user:${accountId}`;
+}
+
+function readRevision(slot: string): number {
+  try {
+    return Number(localStorage.getItem(`${REVISION_PREFIX}${slot}`) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function writeRevision(slot: string, revision: number): void {
+  try {
+    localStorage.setItem(`${REVISION_PREFIX}${slot}`, String(revision));
+  } catch {
+    // The next push will send the last known revision.
+  }
+}
+
+function authHeaders() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return token ? { Authorization: `Bearer ${token}` } : undefined;
+}
+
+async function readCloud(): Promise<{ revision: number; snapshot: AnimaSaveSnapshot | null }> {
+  const headers = authHeaders();
+  if (!headers) return { revision: 0, snapshot: null };
+  const { data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/anima/accounts/save', { headers });
+  return { revision: data.revision || 0, snapshot: data.snapshot };
+}
+
+async function writeCloud(snapshot: AnimaSaveSnapshot, baseRevision: number): Promise<number> {
+  const headers = authHeaders();
+  if (!headers) throw new Error('Chưa có phiên đồng bộ.');
+  const { data } = await api.put<{ revision: number }>('/anima/accounts/save', {
+    base_revision: baseRevision,
+    snapshot,
+  }, { headers });
+  return data.revision;
+}
+
+function applyAccountSave(accountId: string, snapshot: AnimaSaveSnapshot, revision: number): void {
+  const slot = slotFor(accountId);
+  const previous = beastInventoryService.getActiveSlot();
+  if (previous !== slot) beastInventoryService.switchSlot(slot);
+  beastInventoryService.importSnapshot(snapshot);
+  if (beastInventoryService.getActiveSlot() !== slot) beastInventoryService.switchSlot(slot);
+  writeRevision(slot, revision);
+  setActiveAccountGuestId(accountId);
+  saveListener?.();
+}
+
+function storeCloudSession(token: string, player: CloudPlayer): void {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
+}
+
+function discardCloudSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(PLAYER_KEY);
+  setActiveAccountGuestId(null);
+  if (beastInventoryService.getActiveSlot() !== 'guest') {
+    beastInventoryService.switchSlot('guest');
+  }
+}
+
+export async function updateCloudProfile(input: { displayName: string; email: string }): Promise<CloudPlayer> {
+  const headers = authHeaders();
+  if (!headers) throw new Error('Phiên đồng bộ đã hết. Đăng nhập lại rồi sửa hồ sơ.');
+  const { data } = await api.patch<CloudPlayer>('/anima/accounts/profile', {
+    display_name: input.displayName,
+    email: input.email,
+  }, { headers });
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) storeCloudSession(token, data);
+  return data;
+}
+
+export function getCloudPlayer(): CloudPlayer | null {
+  try {
+    const raw = localStorage.getItem(PLAYER_KEY);
+    return raw ? JSON.parse(raw) as CloudPlayer : null;
+  } catch {
+    return null;
+  }
+}
+
+export function onSaveConflict(listener: ConflictListener): () => void {
+  conflictListener = listener;
+  listener(activeConflict);
+  return () => {
+    if (conflictListener === listener) conflictListener = null;
+  };
+}
+
+export function onAccountSaveApplied(listener: SaveListener): () => void {
+  saveListener = listener;
+  return () => {
+    if (saveListener === listener) saveListener = null;
+  };
+}
+
+export function onAccountSessionReady(listener: SessionListener): () => void {
+  sessionListener = listener;
+  return () => {
+    if (sessionListener === listener) sessionListener = null;
+  };
+}
+
+export function hasPendingSaveConflict(): boolean {
+  return activeConflict !== null;
+}
+
+async function uploadSlot(accountId: string, snapshot: AnimaSaveSnapshot, baseRevision: number): Promise<void> {
+  const revision = await writeCloud(snapshot, baseRevision);
+  applyAccountSave(accountId, snapshot, revision);
+  beastInventoryService.clearSlot('guest');
+}
+
+export async function loginExistingCloud(usernameOrEmail: string, password: string): Promise<CloudPlayer> {
+  try {
+    const response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
+      username: usernameOrEmail,
+      password,
+    });
+    storeCloudSession(response.data.token, response.data.player);
+    await reconcileSave(response.data.player.id);
+    return response.data.player;
+  } catch (error) {
+    discardCloudSession();
+    throw error;
+  }
+}
+
+export async function connectCloudAccount(input: {
+  mode: 'login' | 'register';
+  username: string;
+  password: string;
+  email: string;
+  displayName: string;
+}): Promise<CloudConnectResult> {
+  try {
+    const path = input.mode === 'register' ? '/anima/accounts/register' : '/anima/accounts/login';
+    const body = input.mode === 'register'
+      ? {
+        username: input.username,
+        email: input.email,
+        display_name: input.displayName,
+        password: input.password,
+      }
+      : { username: input.username, password: input.password };
+    let response;
+    try {
+      response = await api.post<{ token: string; player: CloudPlayer }>(path, body);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (input.mode === 'login' && status === 404) {
+        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/register', {
+          username: input.username,
+          email: input.email,
+          display_name: input.displayName,
+          password: input.password,
+        });
+      } else {
+        throw error;
+      }
+    }
+    storeCloudSession(response.data.token, response.data.player);
+    const conflict = await reconcileSave(response.data.player.id);
+    return {
+      ok: true,
+      conflict,
+      player: response.data.player,
+      message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
+    };
+  } catch (error) {
+    discardCloudSession();
+    return {
+      ok: false,
+      conflict: false,
+      message: getApiErrorMessage(error, 'Chưa nối được máy chủ. Chưa tạo phiên đăng nhập.'),
+    };
+  }
+}
+
+async function reconcileSave(accountId: string): Promise<boolean> {
+  const remote = await readCloud();
+  const guest = beastInventoryService.readSnapshot('guest');
+  const guestProgress = saveHasProgress(guest);
+
+  if (!remote.revision || !remote.snapshot || !isCurrentSaveSeason(remote.snapshot)) {
+    await uploadSlot(accountId, guest, remote.revision || 0);
+    activeConflict = null;
+    conflictListener?.(null);
+    return false;
+  }
+
+  if (guestProgress && !animaSnapshotsEqual(guest, remote.snapshot)) {
+    activeConflict = { accountId, guest, cloud: remote.snapshot, cloudRevision: remote.revision };
+    conflictListener?.(activeConflict);
+    return true;
+  }
+
+  applyAccountSave(accountId, remote.snapshot, remote.revision);
+  activeConflict = null;
+  conflictListener?.(null);
+  return false;
+}
+
+export async function resolveSaveConflict(choice: 'account' | 'device'): Promise<void> {
+  if (!activeConflict) return;
+  const conflict = activeConflict;
+  if (choice === 'device') {
+    await uploadSlot(conflict.accountId, conflict.guest, conflict.cloudRevision);
+  } else {
+    applyAccountSave(conflict.accountId, conflict.cloud, conflict.cloudRevision);
+    beastInventoryService.clearSlot('guest');
+  }
+  activeConflict = null;
+  conflictListener?.(null);
+  const player = getCloudPlayer();
+  if (player) sessionListener?.(player);
+}
+
+export function logoutCloudAccount(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(PLAYER_KEY);
+  setActiveAccountGuestId(null);
+  if (beastInventoryService.getActiveSlot() !== 'guest') {
+    beastInventoryService.switchSlot('guest');
+  }
+  activeConflict = null;
+  conflictListener?.(null);
+  saveListener?.();
+}
+
+export async function resumeCloudSave(): Promise<void> {
+  const player = getCloudPlayer();
+  if (!player || !localStorage.getItem(TOKEN_KEY) || activeConflict) return;
+  try {
+    const remote = await readCloud();
+    const slot = slotFor(player.id);
+    if (beastInventoryService.getActiveSlot() !== slot) {
+      beastInventoryService.switchSlot(slot);
+      saveListener?.();
+    }
+    if (remote.snapshot && !isCurrentSaveSeason(remote.snapshot)) {
+      await uploadSlot(player.id, beastInventoryService.exportSnapshot(), remote.revision);
+      return;
+    }
+    if (remote.snapshot && remote.revision > readRevision(slot)) {
+      applyAccountSave(player.id, remote.snapshot, remote.revision);
+      return;
+    }
+    const local = beastInventoryService.exportSnapshot();
+    if (remote.snapshot && !animaSnapshotsEqual(local, remote.snapshot)) {
+      await pushActiveSave();
+    }
+  } catch {
+    if (beastInventoryService.getActiveSlot() !== slotFor(player.id)) {
+      beastInventoryService.switchSlot(slotFor(player.id));
+      saveListener?.();
+    }
+  }
+}
+
+async function pushActiveSave(): Promise<void> {
+  const player = getCloudPlayer();
+  if (!player || activeConflict) return;
+  const slot = slotFor(player.id);
+  if (beastInventoryService.getActiveSlot() !== slot) return;
+  const snapshot = beastInventoryService.exportSnapshot();
+  try {
+    const revision = await writeCloud(snapshot, readRevision(slot));
+    writeRevision(slot, revision);
+  } catch (error) {
+    const status = (error as { response?: { status?: number; data?: { detail?: { revision?: number; snapshot?: AnimaSaveSnapshot } } } }).response;
+    if (status?.status === 409 && status.data?.detail?.snapshot && typeof status.data.detail.revision === 'number') {
+      applyAccountSave(player.id, status.data.detail.snapshot, status.data.detail.revision);
+      return;
+    }
+    if (status?.status === 422) {
+      try {
+        const remote = await readCloud();
+        if (remote.snapshot && isCurrentSaveSeason(remote.snapshot)) {
+          applyAccountSave(player.id, remote.snapshot, remote.revision);
+        }
+      } catch {
+        // The rejected save stays off the account.
+      }
+    }
+  }
+}
+
+setInventoryCloudListener(() => {
+  if (typeof window === 'undefined') return;
+  if (pushTimer) window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => {
+    pushTimer = null;
+    void pushActiveSave();
+  }, 800);
+});

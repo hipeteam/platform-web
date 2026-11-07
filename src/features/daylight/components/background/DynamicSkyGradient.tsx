@@ -5,12 +5,13 @@ interface DynamicSkyGradientProps {
   condition: WeatherConditionCode;
   isDay: boolean;
   hours: number;
+  lightMode: boolean;
 }
 
-export const DynamicSkyGradient: React.FC<DynamicSkyGradientProps> = ({ condition, isDay, hours }) => {
+export const DynamicSkyGradient: React.FC<DynamicSkyGradientProps> = ({ condition, isDay, hours, lightMode }) => {
   // Determine gradient colors based on combined time of day + weather
   const getSkyBackground = () => {
-    if (!isDay) {
+    if (!isDay || hours < 5 || hours >= 19) {
       if (condition === 'RAIN' || condition === 'HEAVY_RAIN' || condition === 'THUNDERSTORM') {
         return 'linear-gradient(180deg, #070b14 0%, #0d1527 60%, #111e38 100%)';
       }
@@ -46,9 +47,11 @@ export const DynamicSkyGradient: React.FC<DynamicSkyGradientProps> = ({ conditio
         inset: 0,
         width: '100vw',
         height: '100vh',
-        background: `linear-gradient(180deg, rgba(2, 6, 23, 0.36), rgba(2, 6, 23, 0.22)), ${getSkyBackground()}`,
+        background: lightMode && isDay && hours >= 5 && hours < 19
+          ? getSkyBackground()
+          : `linear-gradient(180deg, rgba(2, 6, 23, 0.36), rgba(2, 6, 23, 0.22)), ${getSkyBackground()}`,
         transition: 'background 1.5s cubic-bezier(0.16, 1, 0.3, 1)',
-        zIndex: -1,
+        zIndex: 0,
       }}
     >
       {/* Sun glow orb or Moon glow orb */}

@@ -1,48 +1,54 @@
-import { Box, Button, Typography } from '@mui/material';
+import { Button } from '@mui/material';
+import { beastInventoryService } from '../services/beastInventoryService';
 
-export function CampaignOnboarding({
-  onContinue,
-  onSkip,
+const TASKS = [
+  { id: 'team' as const, label: 'Xếp 3 thú', gold: 200, place: 'roster' as const },
+  { id: 'clear' as const, label: 'Thắng ải 1', gold: 300, place: 'map' as const },
+  { id: 'summon' as const, label: 'Triệu hồi', gold: 200, place: 'summon' as const },
+];
+
+export function nextWayTask() {
+  for (const task of TASKS) {
+    const state = beastInventoryService.wayQuestState(task.id);
+    if (state !== 'done') return { ...task, state };
+  }
+  return null;
+}
+
+export function HabitatNextStep({
+  onGo,
+  onClaimed,
 }: {
-  onContinue: () => void;
-  onSkip: () => void;
+  onGo: (place: 'roster' | 'map' | 'summon') => void;
+  onClaimed: () => void;
 }) {
+  const task = nextWayTask();
+  if (!task) return null;
+  const ready = task.state === 'ready';
   return (
-    <Box
-      role="dialog"
-      aria-labelledby="campaign-onboarding-title"
+    <Button
+      size="small"
+      onClick={() => {
+        if (ready) {
+          beastInventoryService.claimWayQuest(task.id);
+          onClaimed();
+          return;
+        }
+        onGo(task.place);
+      }}
       sx={{
         position: 'absolute',
-        inset: 0,
-        zIndex: 20,
-        display: 'grid',
-        placeItems: 'center',
-        bgcolor: 'rgba(8, 12, 22, 0.72)',
-        p: 2,
+        left: 12,
+        top: 72,
+        zIndex: 40,
+        textTransform: 'none',
+        fontWeight: 900,
+        color: '#0f172a',
+        bgcolor: ready ? '#fde047' : '#f8fafc',
+        '&:hover': { bgcolor: '#fef9c3' },
       }}
     >
-      <Box
-        sx={{
-          maxWidth: 420,
-          width: '100%',
-          p: 2,
-          borderRadius: 2.5,
-          bgcolor: 'rgba(15, 23, 42, 0.96)',
-          border: '1px solid rgba(56,189,248,0.35)',
-        }}
-      >
-        <Typography id="campaign-onboarding-title" variant="h6" fontWeight={900} sx={{ color: '#f8fafc', mb: 1.5 }}>
-          Ải 1
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <Button onClick={onSkip} sx={{ textTransform: 'none', fontWeight: 700, color: '#94a3b8' }}>
-            Bỏ qua
-          </Button>
-          <Button variant="contained" onClick={onContinue} sx={{ textTransform: 'none', fontWeight: 800 }}>
-            Đến ải 1
-          </Button>
-        </Box>
-      </Box>
-    </Box>
+      {ready ? `Nhận ${task.gold} vàng · ${task.label}` : task.label}
+    </Button>
   );
 }

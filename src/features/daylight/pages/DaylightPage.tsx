@@ -88,24 +88,7 @@ export const DaylightPage: React.FC = () => {
 
   const conditionCode = weather?.conditionCode || 'CLEAR';
   const isDay = weather?.isDay ?? solar.isDaylight;
-
-  const vnParts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(currentDate);
-  const vnMinutes =
-    Number(vnParts.find((part) => part.type === 'hour')?.value ?? 0) * 60 +
-    Number(vnParts.find((part) => part.type === 'minute')?.value ?? 0);
-  const cardFocus: 'water' | 'goals' | 'rest' =
-    vnMinutes < 5 * 60 || vnMinutes >= 18 * 60
-      ? 'rest'
-      : vnMinutes < 9 * 60
-        ? 'water'
-        : vnMinutes >= 11 * 60 + 45 && vnMinutes < 13 * 60
-          ? 'rest'
-          : 'goals';
+  const skyHours = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(currentDate));
 
   const cardGlassStyle = {
     borderRadius: '16px',
@@ -123,19 +106,15 @@ export const DaylightPage: React.FC = () => {
     transition: 'all 0.3s ease',
   };
 
-  const emphasize = (target: 'water' | 'goals' | 'rest') =>
-    cardFocus === target
-      ? {
-          boxShadow: isDark
-            ? '0 0 0 2px rgba(56, 189, 248, 0.85), 0 10px 30px -5px rgba(0, 0, 0, 0.5)'
-            : '0 0 0 2px rgba(2, 132, 199, 0.7), 0 8px 25px -4px rgba(148, 163, 184, 0.15)',
-        }
-      : {};
-
   return (
     <Box sx={{ position: 'relative', minHeight: '100vh', width: '100%', overflow: 'hidden' }}>
       {/* 1. Dynamic Atmospheric Sky Gradient */}
-      <DynamicSkyGradient condition={conditionCode} isDay={isDay} hours={currentDate.getHours()} />
+      <DynamicSkyGradient
+        condition={conditionCode}
+        isDay={isDay}
+        hours={skyHours}
+        lightMode={!isDark}
+      />
 
       {/* 2. Interactive Weather Atmospheric Particle Canvas (Rain/Snow/Stars) */}
       <WeatherAtmosphereCanvas condition={conditionCode} isDay={isDay} />
@@ -175,7 +154,7 @@ export const DaylightPage: React.FC = () => {
 
           {/* Cột Phải 50%: Top 3 Ưu Tiên Hôm Nay (Daily Priorities) */}
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('goals'), width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <DailyGoalsView lang={lang} onGoalsCountChange={setGoalsCount} />
             </Card>
           </Grid>
@@ -183,13 +162,13 @@ export const DaylightPage: React.FC = () => {
 
         <Grid container spacing={2} alignItems="stretch">
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('water'), width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <WaterTrackerView lang={lang} />
             </Card>
           </Grid>
 
           <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
-            <Card elevation={0} sx={{ ...cardGlassStyle, ...emphasize('rest'), width: '100%' }}>
+            <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <EyeErgoView lang={lang} />
             </Card>
           </Grid>

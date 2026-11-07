@@ -176,7 +176,7 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
               />
             )}
           </Box>
-          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {lang === 'vi'
               ? `Mục tiêu ${waterTargetMl}ml (~${totalCups} ly ${cupSizeMl}ml) giúp thanh lọc cơ thể, tăng tỉnh táo và năng lượng cả ngày.`
               : `Target ${waterTargetMl}ml (~${totalCups} glasses of ${cupSizeMl}ml) to keep you hydrated, energetic, and sharp.`}
@@ -201,7 +201,7 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
             <IconButton
               size="small"
               onClick={() => saveWater(0)}
-              sx={{ color: '#94a3b8' }}
+              sx={{ color: isDark ? '#94a3b8' : '#64748b' }}
             >
               <ResetIcon fontSize="small" />
             </IconButton>
@@ -288,10 +288,10 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
                   fontSize: { xs: '1.2rem', sm: '1.5rem' },
                   backgroundColor: isFilled
                     ? 'rgba(56, 189, 248, 0.3)'
-                    : 'rgba(255, 255, 255, 0.05)',
+                    : (isDark ? 'rgba(255, 255, 255, 0.05)' : '#f8fafc'),
                   border: isFilled
                     ? '1.5px solid rgba(56, 189, 248, 0.8)'
-                    : '1px solid rgba(255, 255, 255, 0.12)',
+                    : (isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #cbd5e1'),
                   transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                   '&:hover': {
                     transform: 'translateY(-3px) scale(1.05)',
@@ -310,10 +310,10 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
         </Box>
 
         {/* Current Tip & Quick Cup Size Switch */}
-        <Box sx={{ p: 1.4, borderRadius: '12px', bgcolor: 'rgba(255, 255, 255, 0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.2, mb: 2, flexWrap: 'nowrap' }}>
+        <Box sx={{ p: 1.4, borderRadius: '12px', bgcolor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.2, mb: 2, flexWrap: 'nowrap' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}>
             <HealthIcon sx={{ color: '#38bdf8', fontSize: '1.2rem', flexShrink: 0 }} />
-            <Typography variant="body2" sx={{ color: '#cbd5e1', fontSize: '0.82rem', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Typography variant="body2" sx={{ color: isDark ? '#cbd5e1' : '#334155', fontSize: '0.82rem', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {isGoalReached
                 ? (lang === 'vi' ? '🎉 Tuyệt vời! Bạn đã hoàn thành mục tiêu uống nước hôm nay!' : '🎉 Awesome! You hit your hydration goal today!')
                 : (lang === 'vi' ? `Đang dùng ly ${cupSizeMl}ml • Còn thiếu ${Math.max(0, waterTargetMl - waterMl)}ml nữa!` : `Using ${cupSizeMl}ml cup • ${Math.max(0, waterTargetMl - waterMl)}ml left!`)}

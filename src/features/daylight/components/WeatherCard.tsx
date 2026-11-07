@@ -103,7 +103,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
     <Card
       elevation={0}
       sx={{
-        borderRadius: '24px',
+        borderRadius: '16px',
         backgroundColor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
@@ -208,6 +208,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
           </Tooltip>
 
           <Tooltip title={lang === 'vi' ? 'Làm mới thời tiết' : 'Refresh Weather'}>
+            <span>
             <IconButton
               size="small"
               onClick={onRefresh}
@@ -220,6 +221,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
             >
               <RefreshIcon sx={{ fontSize: '1.1rem' }} />
             </IconButton>
+            </span>
           </Tooltip>
         </Box>
 

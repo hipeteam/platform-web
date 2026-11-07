@@ -11,7 +11,8 @@ import {
   DirectionsBike as CommuteIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
-import { remainingWorkLine } from '../services/remainingWorkLine';
+import { DayFortuneCard } from './DayFortuneCard';
+import { commuteOutlookLine, isWeekendRest, vietnamWeekday, workdayLead } from '../services/remainingWorkLine';
 import { WorkdayChase } from './WorkdayChase';
 import { DaylightQuoteCard } from './DaylightQuoteCard';
 
@@ -174,7 +175,7 @@ const STAGE_LINE = {
   lunch_prepare: { vi: 'Chuẩn bị ăn trưa!', en: 'Getting ready for lunch!' },
   lunch_eat: { vi: 'Nạp năng lượng nào!', en: 'Lunch recharge!' },
   lunch_nap: { vi: 'Chợp mắt nạp pin!', en: 'Power nap recharge!' },
-  afternoon: { vi: 'Hết trưa, vào ca chiều!', en: 'Lunch is over — afternoon shift!' },
+  afternoon: { vi: 'Dậy cống hiến, vào ca chiều!', en: 'Lunch is over — afternoon shift!' },
   pre_finish: { vi: 'Sắp về đích!', en: 'Almost there!' },
   after: { vi: 'Tan làm thôi!', en: 'Workday complete!' },
 } as const;
@@ -227,29 +228,10 @@ function compactNearRainLine(lang: Language, rainPct: number, hasRainSoon: boole
   return 'The next 1–2 hours look dry.';
 }
 
-function compactCommuteLine(
-  lang: Language,
-  temperature: number,
-  rainPct: number,
-  adviceVi: string,
-  adviceEn: string,
-): string {
-  const rainy = rainPct >= 40 || /mưa|rain|umbrella|áo mưa/i.test(lang === 'vi' ? adviceVi : adviceEn);
-  const hot = temperature >= 34;
-  if (lang === 'vi') {
-    if (rainy) return `Tan làm lúc 18h: ${temperature}°, khả năng mưa ${rainPct}%. Nên mang theo áo mưa hoặc ô.`;
-    if (hot) return `Tan làm lúc 18h: ${temperature}°. Đường về còn oi, nên chống nắng và uống nước.`;
-    return `Tan làm lúc 18h: ${temperature}°, trời khô dễ chịu trên đường về.`;
-  }
-  if (rainy) return `Heading home at 18:00: ${temperature}°, ${rainPct}% chance of rain. An umbrella or raincoat will help.`;
-  if (hot) return `Heading home at 18:00: ${temperature}°. It will still feel hot — shade and water help.`;
-  return `Heading home at 18:00: ${temperature}°, a dry and easy commute.`;
-}
-
 const WORKDAY_MARKS = [
-  { at: 0, vi: 'Cống hiến', en: 'Start', time: '09:00' },
+  { at: 0, vi: 'Vào ca', en: 'Start', time: '09:00' },
   { at: 30.6, vi: 'Nghỉ trưa', en: 'Lunch', time: '11:45' },
-  { at: 44.4, vi: 'Hết trưa', en: 'Lunch ends', time: '13:00' },
+  { at: 44.4, vi: 'Dậy cống hiến', en: 'Lunch ends', time: '13:00' },
   { at: 88.9, vi: 'Nước rút', en: 'Final push', time: '17:00' },
   { at: 100, vi: 'Tan làm', en: 'Finish', time: '18:00' },
 ] as const;
@@ -292,6 +274,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const minutes = Number(vietnamTimeParts.find((part) => part.type === 'minute')?.value ?? 0);
   const seconds = Number(vietnamTimeParts.find((part) => part.type === 'second')?.value ?? 0);
   const minutesPastMidnight = hours * 60 + minutes;
+  const weekday = vietnamWeekday(currentTime);
+  const isOffDay = isWeekendRest(weekday);
 
   // Atmosphere dark check
   const isNightByHour = hours < 6 || hours >= 18;
@@ -302,11 +286,15 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const workEndMinutes = 18 * 60; // 1080
   const totalWorkSeconds = (workEndMinutes - workStartMinutes) * 60; // 32,400s
 
-  let workStatus: 'before' | 'working' | 'after';
+  let workStatus: 'before' | 'working' | 'after' | 'off';
   let workProgressPercent = 0;
   let countdownSeconds = 0;
 
-  if (minutesPastMidnight < workStartMinutes) {
+  if (isOffDay) {
+    workStatus = 'off';
+    workProgressPercent = 0;
+    countdownSeconds = 0;
+  } else if (minutesPastMidnight < workStartMinutes) {
     workStatus = 'before';
     workProgressPercent = 0;
     const startSec = workStartMinutes * 60;
@@ -340,7 +328,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
 
   // 17:30 to 18:30 daily report reminder
   const isReportWindow = (hours === 17 && minutes >= 30) || hours === 18;
-  const showReportReminder = isReportWindow && !isReportDone;
+  const showReportReminder = isReportWindow && !isReportDone && !isOffDay;
 
   const handleReportAction = (action: 'done' | 'dismissed') => {
     setIsReportDone(true);
@@ -353,26 +341,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
 
   const forecast = weather?.forecast;
   const commute = forecast?.commuteForecast;
-
-  // Dynamic greeting based on time of day
-  const getGreeting = () => {
-    if (hours >= 5 && hours < 11) return lang === 'vi' ? 'Chào buổi sáng' : 'Good Morning';
-    if (hours >= 11 && hours < 13) return lang === 'vi' ? 'Chào buổi trưa' : 'Good Midday';
-    if (hours >= 13 && hours < 18) return lang === 'vi' ? 'Chào buổi chiều' : 'Good Afternoon';
-    if (hours >= 18 && hours < 22) return lang === 'vi' ? 'Chào buổi tối' : 'Good Evening';
-    return lang === 'vi' ? 'Chúc bạn đêm an lành' : 'Good Night';
-  };
-
-  // Time-of-day dynamic atmospheric icon/emoji
-  const getGreetingIcon = () => {
-    if (hours >= 5 && hours < 11) return '🌅'; // Bình minh tươi sáng
-    if (hours >= 11 && hours < 13) {
-      return (hours === 11 || (hours === 12 && minutes < 30)) ? '🍱' : '😴';
-    }
-    if (hours >= 13 && hours < 18) return '🌤️'; // Nắng chiều êm dịu
-    if (hours >= 18 && hours < 22) return '🌆'; // Phố xá hoàng hôn / lên đèn
-    return '🌙'; // Đêm tĩnh lặng
-  };
 
   const formattedTime = currentTime.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -394,7 +362,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
   const chaseSceneSize = 112;
   const mascotPosition = `calc(${chaseSceneSize / 2}px + ${mascotPositionPercent}% - ${mascotPositionPercent * (chaseSceneSize / 100)}px)`;
 
-  const remainingLine = remainingWorkLine(lang, workStatus, countdownSeconds);
+  const lead = workdayLead(lang, minutesPastMidnight, workStatus, countdownSeconds, weekday);
 
   const mute = isAtmosphereDark ? 'rgba(226, 232, 240, 0.78)' : '#475569';
   const ink = isAtmosphereDark ? '#f8fafc' : '#0f172a';
@@ -443,9 +411,22 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
               lineHeight: 1.15,
             }}
           >
-            {getGreeting()}{' '}
+            {lead.title}{' '}
             <Box component="span" sx={{ display: 'inline-block' }}>
-              {getGreetingIcon()}
+              {lead.icon}
+            </Box>
+            <Box
+              component="span"
+              sx={{
+                display: 'block',
+                mt: 0.45,
+                fontSize: { xs: '0.92rem', sm: '1.02rem' },
+                fontWeight: 700,
+                lineHeight: 1.35,
+                color: mute,
+              }}
+            >
+              {lead.detail}
             </Box>
           </Typography>
         </Box>
@@ -510,17 +491,27 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
                   lineHeight: 1.45,
                 }}
               >
-                {compactCommuteLine(lang, commute.temperature, commute.rainProbability, commute.advice.vi, commute.advice.en)}
+                {commuteOutlookLine(
+                  lang,
+                  minutesPastMidnight,
+                  commute.temperature,
+                  commute.rainProbability,
+                  commute.rainProbability >= 40 || /mưa|rain|umbrella|áo mưa/i.test(`${commute.advice.vi} ${commute.advice.en}`),
+                  isOffDay,
+                )}
               </Typography>
             </Box>
           )}
         </Box>
       )}
 
+      <DayFortuneCard lang={lang} />
+
       <Box sx={{ display: { xs: 'block', lg: 'none' }, mb: 1 }}>
         <DaylightQuoteCard lang={lang} variant="inline" />
       </Box>
 
+      {!isOffDay && (
       <Box sx={{ position: 'relative', width: '100%', pt: 5.4, pb: 0.25 }}>
         <Box
           aria-label={lang === 'vi' ? 'Chó đuổi theo người chạy trên tiến độ ca làm' : 'Dog chasing a person along the workday progress'}
@@ -535,7 +526,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={workProgressPercent}
-          aria-valuetext={remainingLine}
+          aria-valuetext={lead.detail}
           sx={{
             height: 26,
             position: 'relative',
@@ -546,26 +537,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           }}
         >
           <Box sx={{ position: 'absolute', inset: 0, width: `${workProgressPercent}%`, borderRadius: 99, overflow: 'hidden', transition: 'width 1s cubic-bezier(.22,1,.36,1)', ...stageBarFill(currentStage, workStatus === 'after', isAtmosphereDark) }} />
-          <Typography
-            variant="caption"
-            sx={{
-              position: 'absolute',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              zIndex: 2,
-              px: 1.2,
-              fontWeight: 800,
-              fontSize: { xs: '0.68rem', sm: '0.74rem' },
-              letterSpacing: '-0.01em',
-              whiteSpace: 'nowrap',
-              pointerEvents: 'none',
-              ...(workProgressPercent >= 86
-                ? { right: `${Math.max(3, 100 - workProgressPercent) + 1}%`, color: '#0f172a', textShadow: '0 1px 0 rgba(255,255,255,0.35)' }
-                : { left: `${workProgressPercent}%`, width: `${100 - workProgressPercent}%`, textAlign: 'center', color: mute }),
-            }}
-          >
-            {remainingLine}
-          </Typography>
           {WORKDAY_MARKS.map((mark) => (
             <Box
               key={mark.time}
@@ -587,14 +558,27 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
         </Box>
 
         <Box sx={{ position: 'relative', mt: 0.7, height: 34 }}>
-          {WORKDAY_MARKS.map((mark) => {
-            const origin = mark.at === 0 ? 'left' : mark.at === 100 ? 'right' : 'center';
+          {WORKDAY_MARKS.map((mark, index) => {
+            const prev = WORKDAY_MARKS[index - 1];
+            const next = WORKDAY_MARKS[index + 1];
+            const gapPrev = prev ? mark.at - prev.at : 100;
+            const gapNext = next ? next.at - mark.at : 100;
+            const origin: 'left' | 'center' | 'right' = index === 0
+              ? 'left'
+              : index === WORKDAY_MARKS.length - 1
+                ? 'right'
+                : gapNext < 16 && gapPrev > gapNext
+                  ? 'right'
+                  : gapPrev < 16 && gapNext > gapPrev
+                    ? 'left'
+                    : 'center';
+            const nudge = origin === 'right' && gapNext < 16 ? 12 : origin === 'left' && gapPrev < 16 ? 12 : 0;
             return (
               <Box
                 key={mark.time}
                 sx={{
                   position: 'absolute',
-                  left: `${mark.at}%`,
+                  left: nudge ? `calc(${mark.at}% ${origin === 'right' ? '-' : '+'} ${nudge}px)` : `${mark.at}%`,
                   top: 0,
                   transform: origin === 'left' ? 'none' : origin === 'right' ? 'translateX(-100%)' : 'translateX(-50%)',
                   textAlign: origin,
@@ -626,7 +610,8 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           })}
         </Box>
       </Box>
-          {/* Daily Report Reminder Toast Banner (17:30 to 18:00) */}
+      )}
+          {/* Daily Report Reminder Toast Banner (17:30 to 18:00, weekdays) */}
           {showReportReminder && (
             <Box
               sx={{

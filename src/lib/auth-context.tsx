@@ -1,4 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  connectCloudAccount,
+  hasPendingSaveConflict,
+  loginExistingCloud,
+  logoutCloudAccount,
+  updateCloudProfile,
+  onAccountSessionReady,
+  resumeCloudSave,
+  type CloudPlayer,
+} from '@/features/anima-arena/services/animaCloudSync';
+import { validateProfile, validateRegistration } from '@/lib/account-policy';
+import { getApiErrorMessage } from '@/services/api';
+import { hashNewPassword, upgradedPasswordHash, verifyStoredPassword } from '@/lib/password-storage';
 
 export interface UserProfile {
   id: string;
@@ -27,50 +40,31 @@ export interface AuthContextType {
   }) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
+  saveProfile: (input: { displayName: string; email: string }) => Promise<{ success: boolean; message: string }>;
 }
 
 const CURRENT_USER_KEY = 'devnexus_auth_current_user';
 const ACCOUNTS_DB_KEY = 'devnexus_accounts_db';
 
-// Simple deterministic hash for local client-side credentials
-function hashPassword(pass: string): string {
-  let hash = 0;
-  for (let i = 0; i < pass.length; i++) {
-    hash = (hash << 5) - hash + pass.charCodeAt(i);
-    hash |= 0;
-  }
-  return `hash_${Math.abs(hash).toString(36)}_${pass.length}`;
+function isRemovedDemoAccount(account: { id?: string; username?: string; email?: string } | null | undefined): boolean {
+  if (!account) return false;
+  return account.id === 'usr_demo_1997'
+    || account.username?.toLowerCase() === 'demo'
+    || account.email?.toLowerCase() === 'explorer@workspace.local';
 }
-
-const DEFAULT_DEMO_ACCOUNT: StoredAccount = {
-  id: 'usr_demo_1997',
-  username: 'demo',
-  displayName: 'Explorer',
-  email: 'explorer@workspace.local',
-  role: 'developer',
-  createdAt: new Date('2026-01-01').toISOString(),
-  lastLoginAt: new Date().toISOString(),
-  passwordHash: hashPassword('123456'),
-};
 
 function getAccountsDB(): StoredAccount[] {
   try {
     const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const accounts = parsed.filter((account) => account && !isRemovedDemoAccount(account));
+    if (accounts.length !== parsed.length) saveAccountsDB(accounts);
+    return accounts;
   } catch {
-    // ignore
+    return [];
   }
-  // Initialize with demo account
-  const initial = [DEFAULT_DEMO_ACCOUNT];
-  try {
-    localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(initial));
-  } catch {
-    // ignore
-  }
-  return initial;
 }
 
 function saveAccountsDB(accounts: StoredAccount[]): void {
@@ -81,6 +75,39 @@ function saveAccountsDB(accounts: StoredAccount[]): void {
   }
 }
 
+function adoptCloudPlayer(player: CloudPlayer, seed?: Partial<StoredAccount>): UserProfile {
+  const accounts = getAccountsDB();
+  const existing = accounts.find(
+    (acc) => acc.id === player.id || acc.username.toLowerCase() === player.username.toLowerCase()
+  );
+  const stored: StoredAccount = {
+    id: player.id,
+    username: player.username,
+    displayName: player.display_name,
+    email: player.email,
+    avatarUrl: existing?.avatarUrl ?? seed?.avatarUrl,
+    role: existing?.role ?? seed?.role ?? 'member',
+    createdAt: existing?.createdAt ?? seed?.createdAt ?? new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+    passwordHash: existing?.passwordHash || seed?.passwordHash || '',
+  };
+  const next = accounts.filter(
+    (acc) => acc.id !== existing?.id && acc.id !== player.id && acc.username.toLowerCase() !== player.username.toLowerCase()
+  );
+  next.push(stored);
+  saveAccountsDB(next);
+  return {
+    id: stored.id,
+    username: stored.username,
+    displayName: stored.displayName,
+    email: stored.email,
+    avatarUrl: stored.avatarUrl,
+    role: stored.role,
+    createdAt: stored.createdAt,
+    lastLoginAt: stored.lastLoginAt,
+  };
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -88,7 +115,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(CURRENT_USER_KEY);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        if (isRemovedDemoAccount(parsed)) {
+          localStorage.removeItem(CURRENT_USER_KEY);
+          return null;
+        }
+        return parsed;
       }
     } catch {
       // ignore
@@ -109,6 +141,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    void resumeCloudSave();
+  }, [user]);
+
+  useEffect(() => onAccountSessionReady((player) => {
+    setUser(adoptCloudPlayer(player));
+  }), []);
+
   const login = useCallback(async (usernameOrEmail: string, password: string): Promise<{ success: boolean; message: string }> => {
     const query = usernameOrEmail.trim().toLowerCase();
     const accounts = getAccountsDB();
@@ -117,29 +158,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     if (!account) {
-      return { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.' };
+      try {
+        const player = await loginExistingCloud(query, password);
+        const imported = adoptCloudPlayer(player, {
+          passwordHash: await hashNewPassword(password),
+          role: 'member',
+          createdAt: new Date().toISOString(),
+        });
+        if (hasPendingSaveConflict()) {
+          return { success: true, message: 'Chọn bản tiến trình để vào game.' };
+        }
+        setUser(imported);
+        return { success: true, message: `Chào mừng trở lại, ${player.display_name}! Tiến trình đã tải từ tài khoản.` };
+      } catch (error) {
+        const status = (error as { response?: { status?: number } }).response?.status;
+        if (status === 401) return { success: false, message: 'Mật khẩu không đúng.' };
+        return { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.' };
+      }
     }
 
-    const inputHash = hashPassword(password);
-    if (account.passwordHash !== inputHash) {
+    if (!(await verifyStoredPassword(password, account.passwordHash))) {
       return { success: false, message: 'Mật khẩu không chính xác.' };
     }
 
-    const updatedUser: UserProfile = {
-      id: account.id,
+    const cloud = await connectCloudAccount({
+      mode: 'login',
       username: account.username,
-      displayName: account.displayName,
       email: account.email,
-      avatarUrl: account.avatarUrl,
-      role: account.role,
-      createdAt: account.createdAt,
-      lastLoginAt: new Date().toISOString(),
-    };
+      displayName: account.displayName,
+      password,
+    });
+    if (!cloud.ok || !cloud.player) {
+      return { success: false, message: cloud.message };
+    }
 
-    // Update lastLoginAt in DB
-    const updatedAccounts = accounts.map((acc) => (acc.id === account.id ? { ...acc, lastLoginAt: updatedUser.lastLoginAt } : acc));
-    saveAccountsDB(updatedAccounts);
+    const upgraded = await upgradedPasswordHash(password, account.passwordHash);
+    if (upgraded) {
+      account.passwordHash = upgraded;
+      saveAccountsDB(accounts.map((item) => (
+        item.id === account.id ? { ...item, passwordHash: upgraded } : item
+      )));
+    }
 
+    const updatedUser = adoptCloudPlayer(cloud.player, account);
+    if (cloud.conflict) {
+      return { success: true, message: 'Chọn bản tiến trình để vào game.' };
+    }
     setUser(updatedUser);
     return { success: true, message: `Chào mừng trở lại, ${updatedUser.displayName}!` };
   }, []);
@@ -151,19 +215,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
     }): Promise<{ success: boolean; message: string }> => {
-      const username = data.username.trim().toLowerCase();
-      const email = data.email.trim().toLowerCase();
-      const displayName = data.displayName.trim() || username;
-
-      if (!username || username.length < 3) {
-        return { success: false, message: 'Tên đăng nhập phải có ít nhất 3 ký tự.' };
-      }
-      if (!email || !email.includes('@')) {
-        return { success: false, message: 'Địa chỉ email không hợp lệ.' };
-      }
-      if (!data.password || data.password.length < 6) {
-        return { success: false, message: 'Mật khẩu phải có tối thiểu 6 ký tự.' };
-      }
+      const checked = validateRegistration(data);
+      if (!checked.ok) return { success: false, message: checked.message };
+      const { username, email, displayName, password } = checked.value;
 
       const accounts = getAccountsDB();
       if (accounts.some((acc) => acc.username.toLowerCase() === username)) {
@@ -173,30 +227,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, message: 'Email này đã được đăng ký. Vui lòng đăng nhập.' };
       }
 
-      const newAccount: StoredAccount = {
-        id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
+      const passwordHash = await hashNewPassword(password);
+      const cloud = await connectCloudAccount({
+        mode: 'register',
         username,
-        displayName,
         email,
+        displayName,
+        password,
+      });
+      if (!cloud.ok || !cloud.player) {
+        return { success: false, message: cloud.message };
+      }
+
+      const userProfile = adoptCloudPlayer(cloud.player, {
+        passwordHash,
         role: 'member',
         createdAt: new Date().toISOString(),
-        lastLoginAt: new Date().toISOString(),
-        passwordHash: hashPassword(data.password),
-      };
-
-      accounts.push(newAccount);
-      saveAccountsDB(accounts);
-
-      const userProfile: UserProfile = {
-        id: newAccount.id,
-        username: newAccount.username,
-        displayName: newAccount.displayName,
-        email: newAccount.email,
-        role: newAccount.role,
-        createdAt: newAccount.createdAt,
-        lastLoginAt: newAccount.lastLoginAt,
-      };
-
+      });
+      if (cloud.conflict) {
+        return { success: true, message: 'Chọn bản tiến trình để vào game.' };
+      }
       setUser(userProfile);
       return { success: true, message: `Tạo tài khoản thành công! Xin chào ${displayName}.` };
     },
@@ -204,8 +254,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    logoutCloudAccount();
     setUser(null);
   }, []);
+
+  const saveProfile = useCallback(async (input: { displayName: string; email: string }) => {
+    if (!user) return { success: false, message: 'Chưa đăng nhập.' };
+    const checked = validateProfile(input);
+    if (!checked.ok) return { success: false, message: checked.message };
+    const taken = getAccountsDB().some(
+      (account) => account.id !== user.id && account.email.toLowerCase() === checked.value.email
+    );
+    if (taken) return { success: false, message: 'Email này đã được đăng ký. Vui lòng dùng email khác.' };
+    try {
+      const player = await updateCloudProfile(checked.value);
+      setUser((prev) => {
+        if (!prev) return null;
+        const updated = { ...prev, displayName: player.display_name, email: player.email };
+        const nextAccounts = getAccountsDB().map((account) => (
+          account.id === prev.id ? { ...account, displayName: updated.displayName, email: updated.email } : account
+        ));
+        saveAccountsDB(nextAccounts);
+        return updated;
+      });
+      return { success: true, message: 'Đã lưu hồ sơ.' };
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Phiên đồng bộ')) {
+        return { success: false, message: error.message };
+      }
+      return { success: false, message: getApiErrorMessage(error, 'Chưa lưu được hồ sơ. Thử lại sau.') };
+    }
+  }, [user]);
 
   const updateProfile = useCallback((updates: Partial<UserProfile>) => {
     setUser((prev) => {
@@ -227,8 +306,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register,
       logout,
       updateProfile,
+      saveProfile,
     }),
-    [user, login, register, logout, updateProfile]
+    [user, login, register, logout, updateProfile, saveProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

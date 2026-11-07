@@ -12,11 +12,12 @@ import {
   ISLAND_LAYOUT,
   applyGroundPbr,
   biomeGroundKind,
-  createCanopyTree,
+  createIslandDressing,
   createOrganicIsland,
   createSkyDome,
   createSoftCloud,
   createWavySea,
+  curveCampaignPath,
   layoutCampaignWaypoints,
 } from '../services/organicScenery';
 
@@ -192,9 +193,9 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
     scene.add(sea.mesh);
 
     const clouds: { group: THREE.Group; speed: number }[] = [];
-    for (let c = 0; c < 10; c++) {
+    for (let c = 0; c < 12; c++) {
       const cloud = createSoftCloud(c + 2);
-      cloud.position.set(-22 + c * 4.6, 3.2 + (c % 3) * 0.8, -8 + (c % 4) * 3.5);
+      cloud.position.set(-36 + c * 6.2, 3.4 + (c % 3) * 0.8, -10 + (c % 4) * 4.2);
       cloud.scale.setScalar(1.3 + (c % 3) * 0.25);
       scene.add(cloud);
       clouds.push({ group: cloud, speed: 0.22 + (c % 3) * 0.08 });
@@ -214,24 +215,15 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
       isle.position.copy(spec.pos);
       islandsGroup.add(isle);
 
-      if (spec.biome === 'forest' || spec.biome === 'meadow' || spec.biome === 'thunder') {
-        const leaf = spec.biome === 'thunder' ? 0x365314 : spec.biome === 'meadow' ? 0x65a30d : 0x2f6b32;
-        for (let t = 0; t < 7; t++) {
-          const tree = createCanopyTree(1.1 + (t % 3) * 0.25, leaf);
-          const ang = (t / 7) * Math.PI * 2 + 0.2;
-          const dist = spec.radius * 0.38 + (t % 3) * 0.28;
-          tree.position.set(
-            spec.pos.x + Math.cos(ang) * dist,
-            spec.pos.y + spec.height * 0.18,
-            spec.pos.z + Math.sin(ang) * dist
-          );
-          islandsGroup.add(tree);
-        }
-      }
+      const dress = createIslandDressing(spec.biome, spec.seed, spec.radius);
+      const bank = spec.pos.z >= 0 ? -1 : 1;
+      dress.position.set(spec.pos.x, spec.pos.y + spec.height * 0.16, spec.pos.z + bank * spec.radius * 0.28);
+      islandsGroup.add(dress);
     });
 
-    const curve = new THREE.CatmullRomCurve3(positions);
-    const pathGeo = new THREE.TubeGeometry(curve, 120, 0.055, 8, false);
+    const pathKnots = curveCampaignPath(positions);
+    const curve = new THREE.CatmullRomCurve3(pathKnots, false, 'catmullrom', 0.35);
+    const pathGeo = new THREE.TubeGeometry(curve, 360, 0.07, 7, false);
     const pathColors = new Float32Array(pathGeo.attributes.position.count * 3);
     pathGeo.setAttribute('color', new THREE.BufferAttribute(pathColors, 3));
     const pathMat = new THREE.MeshStandardMaterial({
@@ -249,10 +241,10 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
     const paintPath = (unlocked: number) => {
       const pos = pathGeo.attributes.position;
       const col = pathGeo.attributes.color;
-      const last = Math.max(1, positions.length - 1);
+      const knotSpan = Math.max(1, pathKnots.length - 1);
       for (let i = 0; i < pos.count; i++) {
         const t = i / Math.max(1, pos.count - 1);
-        const along = t * last;
+        const along = (t * knotSpan) / 2;
         const done = along <= unlocked;
         const c = done ? (along < unlocked ? gold : moss) : stone;
         col.setXYZ(i, c.r, c.g, c.b);
@@ -292,7 +284,7 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
       const daisMat = new THREE.MeshStandardMaterial({ color: 0x8d7b68, roughness: 0.62 });
       applyGroundPbr(daisMat, 'rock', 2);
       const dais = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55, 20, 14),
+        new THREE.SphereGeometry(0.4, 18, 12),
         daisMat
       );
       dais.scale.set(1, 0.32, 1);
@@ -306,8 +298,8 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), badgeMat);
-      badge.position.y = 0.95;
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74), badgeMat);
+      badge.position.y = 0.82;
       badge.userData = { nodeId: idx };
       wp.add(badge);
       interactiveMeshes.push(badge);
@@ -476,12 +468,12 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
       const focus = positions[selected] || positions[0];
       const cameraEase = 1 - Math.pow(1 - 0.045, deltaSeconds * 60);
       const badgeEase = 1 - Math.pow(1 - 0.16, deltaSeconds * 60);
-      currentLookAt.lerp(new THREE.Vector3(focus.x * 0.7, focus.y + 0.4, focus.z * 0.7), cameraEase);
+      currentLookAt.lerp(new THREE.Vector3(focus.x, focus.y + 0.55, focus.z), cameraEase);
       camera.position.lerp(
         new THREE.Vector3(
-          currentLookAt.x + Math.sin(cameraOrbitAngle) * 7.5,
-          11.4 + cameraPitch * 6,
-          currentLookAt.z + Math.cos(cameraOrbitAngle) * 16.2
+          currentLookAt.x + Math.sin(cameraOrbitAngle) * 5.4,
+          9.6 + cameraPitch * 4.5,
+          currentLookAt.z + Math.cos(cameraOrbitAngle) * 12.4
         ),
         cameraEase
       );
@@ -535,7 +527,7 @@ export const CampaignMap3DCanvas: React.FC<CampaignMap3DCanvasProps> = ({
 
       clouds.forEach((c) => {
         c.group.position.x += c.speed * 0.72 * deltaSeconds;
-        if (c.group.position.x > 24) c.group.position.x = -24;
+        if (c.group.position.x > 40) c.group.position.x = -40;
       });
       sea.update(elapsed);
       islandsGroup.position.y = Math.sin(elapsed * 0.45) * 0.06;

@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { post, get, put, patch } = vi.hoisted(() => ({
+  post: vi.fn(),
+  get: vi.fn(),
+  put: vi.fn(),
+  patch: vi.fn(),
+}));
+
+vi.mock('@/services/api', () => ({
+  api: { post, get, put, patch },
+  getApiErrorMessage: (error: { response?: { data?: { detail?: unknown } } }, fallback: string) => {
+    const detail = error.response?.data?.detail;
+    return typeof detail === 'string' && detail.trim() ? detail : fallback;
+  },
+}));
+
+import { getOrCreateGuestId } from '../guest-auth';
+import { beastInventoryService, createStarterBeast } from './beastInventoryService';
+import {
+  connectCloudAccount,
+  hasPendingSaveConflict,
+  logoutCloudAccount,
+  resolveSaveConflict,
+  updateCloudProfile,
+} from './animaCloudSync';
+
+const player = {
+  id: 'srv-1',
+  username: 'nova',
+  email: 'nova@example.com',
+  display_name: 'Nova',
+};
+
+describe('account cloud sync', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => { store.set(key, value); },
+        removeItem: (key: string) => { store.delete(key); },
+        clear: () => { store.clear(); },
+      },
+    });
+    post.mockReset();
+    get.mockReset();
+    put.mockReset();
+    patch.mockReset();
+    logoutCloudAccount();
+    beastInventoryService.resetForTests();
+  });
+
+  it('does not register a server account when the password is rejected', async () => {
+    post.mockRejectedValueOnce({ response: { status: 401, data: { detail: 'Mật khẩu không đúng.' } } });
+
+    const result = await connectCloudAccount({
+      mode: 'login',
+      username: 'nova',
+      email: 'nova@example.com',
+      displayName: 'Nova',
+      password: 'secret12',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toBe('Mật khẩu không đúng.');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toBe('/anima/accounts/login');
+    expect(localStorage.getItem('anima_cloud_token')).toBeNull();
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
+  });
+
+  it('keeps the guest save, name, and pvp id until the conflict is chosen', async () => {
+    const veteran = createStarterBeast('gale_falcon', 'Ưng');
+    veteran.level = 12;
+    beastInventoryService.saveBeasts([veteran]);
+    const guest = beastInventoryService.exportSnapshot();
+    const cloud = structuredClone(guest);
+    cloud.resources.gold += 500;
+    localStorage.setItem('anima_guest_bound_account', player.id);
+    localStorage.setItem(`anima_save_choice::${player.id}`, 'account');
+    post.mockResolvedValueOnce({ data: { token: 'tok', player } });
+    get.mockResolvedValueOnce({ data: { revision: 4, snapshot: cloud, updated_at: '2026-11-06T00:00:00Z' } });
+
+    const result = await connectCloudAccount({
+      mode: 'login',
+      username: player.username,
+      email: player.email,
+      displayName: player.display_name,
+      password: 'secret12',
+    });
+
+    expect(result.conflict).toBe(true);
+    expect(hasPendingSaveConflict()).toBe(true);
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
+    expect(beastInventoryService.getBeasts()[0]?.nickname).toBe('Ưng');
+    expect(localStorage.getItem('anima_active_account_id')).toBeNull();
+    expect(getOrCreateGuestId()).not.toBe(player.id);
+
+    await resolveSaveConflict('account');
+
+    expect(hasPendingSaveConflict()).toBe(false);
+    expect(beastInventoryService.getActiveSlot()).toBe('user:srv-1');
+    expect(getOrCreateGuestId()).toBe(player.id);
+    expect(beastInventoryService.getResources().gold).toBe(cloud.resources.gold);
+  });
+
+  it('replaces a previous-season cloud save with the newbie snapshot', async () => {
+    const guest = beastInventoryService.exportSnapshot();
+    const oldCloud = structuredClone(guest);
+    delete (oldCloud as { season?: string }).season;
+    oldCloud.resources.gold = 90000;
+    post.mockResolvedValueOnce({ data: { token: 'tok', player } });
+    get.mockResolvedValueOnce({ data: { revision: 8, snapshot: oldCloud, updated_at: '2026-11-01T00:00:00Z' } });
+    put.mockResolvedValueOnce({ data: { revision: 9 } });
+
+    const result = await connectCloudAccount({
+      mode: 'login',
+      username: player.username,
+      email: player.email,
+      displayName: player.display_name,
+      password: 'secret12',
+    });
+
+    expect(result.conflict).toBe(false);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][1].snapshot.season).toBe(guest.season);
+    expect(put.mock.calls[0][1].base_revision).toBe(8);
+    expect(beastInventoryService.getResources().gold).toBe(guest.resources.gold);
+  });
+
+  it('asks again for guest progress played after logout', async () => {
+    const veteran = createStarterBeast('gale_falcon', 'Ưng');
+    veteran.level = 9;
+    beastInventoryService.saveBeasts([veteran]);
+    const cloud = beastInventoryService.exportSnapshot();
+    post.mockResolvedValue({ data: { token: 'tok', player } });
+    get.mockResolvedValue({ data: { revision: 2, snapshot: cloud, updated_at: '2026-11-06T00:00:00Z' } });
+
+    const first = await connectCloudAccount({
+      mode: 'login',
+      username: player.username,
+      email: player.email,
+      displayName: player.display_name,
+      password: 'secret12',
+    });
+    expect(first.conflict).toBe(false);
+    logoutCloudAccount();
+
+    const played = createStarterBeast('ember_lizard', 'Lửa mới');
+    played.level = 20;
+    beastInventoryService.saveBeasts([played]);
+    const again = await connectCloudAccount({
+      mode: 'login',
+      username: player.username,
+      email: player.email,
+      displayName: player.display_name,
+      password: 'secret12',
+    });
+
+    expect(again.conflict).toBe(true);
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
+    expect(beastInventoryService.getBeasts()[0]?.nickname).toBe('Lửa mới');
+    expect(localStorage.getItem('anima_active_account_id')).toBeNull();
+  });
+
+  it('writes a profile change onto the signed-in cloud session', async () => {
+    localStorage.setItem('anima_cloud_token', 'tok');
+    patch.mockResolvedValueOnce({
+      data: { ...player, display_name: 'Nova Hai', email: 'nova2@example.com' },
+    });
+
+    const updated = await updateCloudProfile({ displayName: 'Nova Hai', email: 'nova2@example.com' });
+
+    expect(updated.display_name).toBe('Nova Hai');
+    expect(patch).toHaveBeenCalledWith(
+      '/anima/accounts/profile',
+      { display_name: 'Nova Hai', email: 'nova2@example.com' },
+      { headers: { Authorization: 'Bearer tok' } },
+    );
+    expect(JSON.parse(localStorage.getItem('anima_cloud_player') || '{}').email).toBe('nova2@example.com');
+  });
+});

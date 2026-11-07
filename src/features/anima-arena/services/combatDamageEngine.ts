@@ -9,17 +9,25 @@ import {
   isCrowdControlImmune,
 } from './passiveTraitEngine';
 
-// 9 Elements Advantage Multipliers (1.4x Super Effective, 0.75x Resisted)
+/** Damage bonus when the skill uses the attacker's own species element. */
+export const SPECIES_ELEMENT_BONUS = 1.15;
+
+export function speciesElementBonus(speciesElement: BeastElement, skillElement: BeastElement, power: number): number {
+  if (power <= 0 || skillElement !== speciesElement) return 1;
+  return SPECIES_ELEMENT_BONUS;
+}
+
+// Each element beats 2 and is resisted by 2. Light and Dark still beat each other.
 export const ELEMENT_CHART: Record<BeastElement, { strongAgainst: BeastElement[]; weakAgainst: BeastElement[] }> = {
   fire: { strongAgainst: ['nature', 'ice'], weakAgainst: ['water', 'earth'] },
   water: { strongAgainst: ['fire', 'earth'], weakAgainst: ['lightning', 'nature'] },
-  nature: { strongAgainst: ['water', 'earth'], weakAgainst: ['fire', 'ice', 'wind', 'lightning'] },
-  wind: { strongAgainst: ['earth', 'nature'], weakAgainst: ['ice', 'lightning'] },
-  earth: { strongAgainst: ['fire', 'lightning'], weakAgainst: ['nature', 'water', 'wind'] },
-  ice: { strongAgainst: ['nature', 'wind'], weakAgainst: ['fire', 'earth'] },
-  lightning: { strongAgainst: ['water', 'wind'], weakAgainst: ['earth', 'nature'] },
-  dark: { strongAgainst: ['light'], weakAgainst: [] },
-  light: { strongAgainst: ['dark'], weakAgainst: [] },
+  nature: { strongAgainst: ['water', 'lightning'], weakAgainst: ['fire', 'dark'] },
+  wind: { strongAgainst: ['earth', 'light'], weakAgainst: ['ice', 'lightning'] },
+  earth: { strongAgainst: ['lightning', 'fire'], weakAgainst: ['water', 'wind'] },
+  ice: { strongAgainst: ['wind', 'dark'], weakAgainst: ['fire', 'light'] },
+  lightning: { strongAgainst: ['water', 'wind'], weakAgainst: ['nature', 'earth'] },
+  light: { strongAgainst: ['dark', 'ice'], weakAgainst: ['wind', 'water'] },
+  dark: { strongAgainst: ['light', 'nature'], weakAgainst: ['ice', 'earth'] },
 };
 
 export function resolveBarrierFraction(skill: Pick<BeastSkill, 'barrierPercent'>): number {
@@ -167,6 +175,7 @@ export function calculateDamage(
       isStatusOnly: true,
       elementMultiplier: 1.0,
       elementRating: 'neutral',
+      speciesElementBonus: 1,
       defMitigationPercent: 0,
       barrierGranted,
       statusApplied: skill.effectType
@@ -228,8 +237,9 @@ export function calculateDamage(
   const armorPenMult = (attacker.species.role === 'ranged' ? 0.70 : 1.0) * passiveDefPen;
   const effectiveDef = defender.species.baseStats.def * defMult * defender.defMultiplier * armorPenMult;
 
-  // Elemental Advantage Check
+  // The skill element checks the defender. Matching the attacker's own element is a separate bonus.
   const { multiplier: elemMult, rating: elemRating } = getElementMultiplier(skill.element, defender.species.element);
+  const speciesBonus = speciesElementBonus(attacker.species.element, skill.element, skill.power);
 
   // Critical Hit Calculation (+18% Crit Rate & +20% Crit DMG for Assassin Role, +10% for Fury Rune, Passive bonuses)
   const passiveCrit = computePassiveCritRate(attacker.species.id, {
@@ -273,8 +283,8 @@ export function calculateDamage(
   const variance = 0.95 + Math.random() * 0.10;
 
   const markMult = defender.markTurnsLeft > 0 ? 1.2 : 1.0;
-  const rawDmg = Math.round(baseDmg * elemMult * critMult * markMult);
-  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * critMult * variance * markMult * passiveDefense.mitigationMultiplier));
+  const rawDmg = Math.round(baseDmg * elemMult * speciesBonus * critMult * markMult);
+  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * speciesBonus * critMult * variance * markMult * passiveDefense.mitigationMultiplier));
 
   // Anti-One-Shot Protection (Tenacity Guard):
   // A healthy unit (HP >= 70%) cannot be completely deleted in 1 hit from full to 0.
@@ -315,6 +325,9 @@ export function calculateDamage(
   } else if (elemRating === 'resisted') {
     log += ' 🛡️ BỊ KHÁNG (x0.75).';
   }
+  if (speciesBonus > 1) {
+    log += ' ĐÚNG HỆ (x1.15).';
+  }
   if (isCrit) {
     log += ' 💥 BẠO KÍCH!';
   }
@@ -354,6 +367,7 @@ export function calculateDamage(
     isStatusOnly: false,
     elementMultiplier: elemMult,
     elementRating: elemRating,
+    speciesElementBonus: speciesBonus,
     defMitigationPercent,
     lifestealHealed,
     statusApplied,
@@ -370,6 +384,60 @@ export function pickTauntedLivingIndex<T extends { isFainted: boolean; currentHp
   units: T[],
 ): number {
   return units.findIndex((unit) => !unit.isFainted && unit.currentHp > 0 && unit.tauntTurnsLeft > 0);
+}
+
+const PIERCE_ROLES = new Set(['assassin', 'ranged']);
+
+export function roleShootsPastVanguard(role: string): boolean {
+  return PIERCE_ROLES.has(role);
+}
+
+export function isLivingCombatant(unit: { isFainted: boolean; currentHp: number } | undefined): boolean {
+  return Boolean(unit && !unit.isFainted && unit.currentHp > 0);
+}
+
+export const TEAM_FRONT_ROW_SIZE = 3;
+
+export function formationSlotOf(unit: { formationSlot?: number } | undefined, index: number): number {
+  return typeof unit?.formationSlot === 'number' ? unit.formationSlot : index;
+}
+
+export function isFrontRowSlot(slot: number): boolean {
+  return slot >= 0 && slot < TEAM_FRONT_ROW_SIZE;
+}
+
+/** Back-row clicks stick only for assassin and ranged, and only while that enemy is alive. */
+export function acceptEnemyTargetClick(
+  actorRole: string,
+  clickedIndex: number,
+  enemies: Array<{ isFainted: boolean; currentHp: number; formationSlot?: number }>,
+): boolean {
+  const clicked = enemies[clickedIndex];
+  if (!isLivingCombatant(clicked)) return false;
+  const frontAlive = enemies.some((unit, index) => isFrontRowSlot(formationSlotOf(unit, index)) && isLivingCombatant(unit));
+  if (frontAlive && !isFrontRowSlot(formationSlotOf(clicked, clickedIndex)) && !roleShootsPastVanguard(actorRole)) return false;
+  return true;
+}
+
+/**
+ * Single-target lock. Taunt wins. Otherwise a non-piercing role stays on the living vanguard.
+ * AoE callers must not use this list.
+ */
+export function resolveSingleEnemyTarget<T extends { isFainted: boolean; currentHp: number; tauntTurnsLeft: number; formationSlot?: number }>(
+  actorRole: string,
+  selectedIdx: number,
+  enemies: T[],
+): number {
+  const taunted = pickTauntedLivingIndex(enemies);
+  if (taunted !== -1) return taunted;
+  const frontAlive = enemies.findIndex((unit, index) => isFrontRowSlot(formationSlotOf(unit, index)) && isLivingCombatant(unit));
+  if (frontAlive !== -1 && !roleShootsPastVanguard(actorRole)) {
+    const selected = enemies[selectedIdx];
+    if (isLivingCombatant(selected) && isFrontRowSlot(formationSlotOf(selected, selectedIdx))) return selectedIdx;
+    return frontAlive;
+  }
+  if (isLivingCombatant(enemies[selectedIdx])) return selectedIdx;
+  return enemies.findIndex((unit) => isLivingCombatant(unit));
 }
 
 export function applyCleansableStatuses<T extends {

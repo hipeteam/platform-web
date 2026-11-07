@@ -39,7 +39,7 @@ interface MenuItem {
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const theme = useTheme();
-  const { mode } = useThemeMode();
+  const { mode, toggleTheme } = useThemeMode();
   const { lang, toggleLang } = useLanguage();
   const isDark = mode === 'dark';
 
@@ -275,6 +275,29 @@ export function Layout({ children }: LayoutProps) {
                 </Box>
               </Box>
             </Tooltip>
+            <Tooltip title={isDark ? (lang === 'vi' ? 'Chế độ sáng' : 'Light mode') : (lang === 'vi' ? 'Chế độ tối' : 'Dark mode')} arrow>
+              <Box
+                role="button"
+                tabIndex={0}
+                onClick={toggleTheme}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                sx={{
+                  width: 26,
+                  height: 26,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '9px',
+                  cursor: 'pointer',
+                  color: isDark ? '#fbbf24' : '#b45309',
+                  bgcolor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(226, 232, 240, 0.9)',
+                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(203, 213, 225, 0.95)'}`,
+                }}
+              >
+                {isDark ? <LightModeIcon sx={{ fontSize: 16 }} /> : <DarkModeIcon sx={{ fontSize: 16 }} />}
+              </Box>
+            </Tooltip>
           </Box>
 
           {/* User Account Menu (Sign In / Register / Profile) */}
@@ -488,6 +511,35 @@ export function Layout({ children }: LayoutProps) {
                   {lang.toUpperCase()}
                 </Box>
               </Box>
+            </Box>
+          </Tooltip>
+          <Tooltip
+            title={isDark ? (lang === 'vi' ? 'Chế độ sáng' : 'Light mode') : (lang === 'vi' ? 'Chế độ tối' : 'Dark mode')}
+            placement="right"
+            arrow
+          >
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={toggleTheme}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              sx={{
+                width: 44,
+                height: 44,
+                mt: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.65)' : 'rgba(241, 245, 249, 0.85)',
+                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(203, 213, 225, 0.85)'}`,
+                color: isDark ? '#fbbf24' : '#b45309',
+                '&:hover': { transform: 'scale(1.06)' },
+              }}
+            >
+              {isDark ? <LightModeIcon sx={{ fontSize: 22 }} /> : <DarkModeIcon sx={{ fontSize: 22 }} />}
             </Box>
           </Tooltip>
         </Box>

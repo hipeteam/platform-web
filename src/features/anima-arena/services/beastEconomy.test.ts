@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resolveBattlePayout, resolveStaminaCost, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
+import { CAMPAIGN_STAGES } from '../data/campaignStages';
+import { FIRST_CLEAR_GEMS, resolveBattlePayout, resolveStaminaCost, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
 import { beastInventoryService } from './beastInventoryService';
 import { GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
 
@@ -29,23 +30,42 @@ describe('beastEconomy battle payouts', () => {
       firstClear: true,
       kind: 'normal',
       listedGold: 280,
-      listedGems: 40,
+      listedGems: FIRST_CLEAR_GEMS.normal,
     });
     expect(payout.gold).toBe(280);
     expect(payout.gems).toBe(0);
     expect(payout.shards).toBe(0);
   });
 
-  it('pays gems only on elite/boss/final first-clears and never on AI', () => {
+  it('pays the gem amount written on the stage and never pays gems for AI', () => {
     expect(
       resolveBattlePayout({
         mode: 'pve',
         firstClear: true,
         kind: 'boss',
         listedGold: 2200,
-        listedGems: 190,
+        listedGems: FIRST_CLEAR_GEMS.boss,
       }).gems,
     ).toBe(20);
+    expect(
+      resolveBattlePayout({
+        mode: 'pve',
+        firstClear: true,
+        kind: 'elite',
+        listedGold: 420,
+        listedGems: FIRST_CLEAR_GEMS.elite,
+      }).gems,
+    ).toBe(8);
+    expect(
+      resolveBattlePayout({
+        mode: 'pve',
+        firstClear: true,
+        kind: 'final',
+        listedGold: 8000,
+        listedGems: FIRST_CLEAR_GEMS.final,
+      }).gems,
+    ).toBe(40);
+    expect(CAMPAIGN_STAGES.every((stage) => stage.rewardGems === FIRST_CLEAR_GEMS[stage.kind])).toBe(true);
     expect(
       resolveBattlePayout({
         mode: 'ai',
@@ -56,12 +76,13 @@ describe('beastEconomy battle payouts', () => {
     ).toBe(0);
   });
 
-  it('charges more stamina than a 10-fight full bar', () => {
-    expect(resolveStaminaCost('pve', 'normal')).toBe(20);
-    expect(resolveStaminaCost('pve', 'elite')).toBe(24);
-    expect(resolveStaminaCost('pve', 'boss')).toBe(30);
-    expect(resolveStaminaCost('ai', undefined, 0)).toBe(20);
-    expect(resolveStaminaCost('ai', undefined, 3)).toBe(30);
+  it('charges 1, 2, and 3 stamina on a bar of 10', () => {
+    expect(resolveStaminaCost('pve', 'normal')).toBe(1);
+    expect(resolveStaminaCost('pve', 'elite')).toBe(2);
+    expect(resolveStaminaCost('pve', 'boss')).toBe(3);
+    expect(resolveStaminaCost('pve', 'final')).toBe(3);
+    expect(resolveStaminaCost('ai', undefined, 0)).toBe(1);
+    expect(resolveStaminaCost('ai', undefined, 3)).toBe(3);
   });
 
   it('keeps evolve and star-up as sinks, not sources', () => {

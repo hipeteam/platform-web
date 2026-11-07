@@ -306,7 +306,7 @@ const sfx = new SlitherSoundFx();
 const BOT_NAMES = [
   "Rồng Lửa Vô Cực",
   "Bạch Xà Vương",
-  "Cửu Vĩ Linh Hồ",
+  "Tam Vĩ Hỏa Hồ",
   "Chiến Thần Slither",
   "Huyền Vũ Quy",
   "Thanh Long Quá Hải",

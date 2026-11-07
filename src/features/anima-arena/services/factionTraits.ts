@@ -59,10 +59,10 @@ export function resolveTeamSynergy(units: SquadUnit[]): TeamSynergy {
   }
 
   if (units.length >= 3 && elements.size >= 3) {
-    atkMult *= 1.05;
+    hpMult *= 1.1;
     bits.push('Tam hệ');
   } else if (units.length >= 3 && elements.size === 1) {
-    atkMult *= 1.06;
+    atkMult *= 1.12;
     bits.push('Đồng hệ');
   }
 

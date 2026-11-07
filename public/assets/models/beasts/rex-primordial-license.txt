@@ -1,0 +1,12 @@
+rex-primordial.glb
+Species: Viễn Cổ Bạo Long (rex_primordial)
+
+Published by hhhiii1997 on Meshy as TyrantLizardModel.
+Source: https://www.meshy.ai/s/k5mnnb
+License: CC0. The Meshy page and the public task both mark this model CC0.
+
+The in-repo file keeps the mesh and uses 1024 textures so the battle page can load it.
+The mesh is a lunging tyrant lizard, huge head lowered, tiny arms, stone plates down the back, two thick legs, jaws open. Meshy added a skeleton, but this file has no animation clip. The court uses the existing idle bob.
+The nose points toward -X, so the arena turns it a quarter turn.
+
+The wind and ice raptors still share raptor.glb and only change color.

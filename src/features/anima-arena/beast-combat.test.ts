@@ -1,11 +1,17 @@
 import { describe, it, expect } from 'vitest';
+import { CAMPAIGN_STAGES, stageEncounter } from './data/campaignStages';
 import {
   applyCleansableStatuses,
   calculateDamage,
   counterReflectDamage,
+  speciesElementBonus,
   createCombatantState,
+  ELEMENT_CHART,
   getElementMultiplier,
+  acceptEnemyTargetClick,
   pickTauntedLivingIndex,
+  resolveSingleEnemyTarget,
+  roleShootsPastVanguard,
   resolveBarrierFraction,
   resolveStatusProcChance,
   bindCombatantRuntime,
@@ -56,6 +62,21 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     const windVsIce = getElementMultiplier('wind', 'ice');
     expect(windVsIce.multiplier).toBe(0.75);
     expect(windVsIce.rating).toBe('resisted');
+
+    const elements = Object.keys(ELEMENT_CHART) as (keyof typeof ELEMENT_CHART)[];
+    elements.forEach((element) => {
+      expect(ELEMENT_CHART[element].strongAgainst).toHaveLength(2);
+      expect(ELEMENT_CHART[element].weakAgainst).toHaveLength(2);
+      const beatenBy = elements.filter((attacker) => ELEMENT_CHART[attacker].strongAgainst.includes(element));
+      expect(beatenBy).toHaveLength(2);
+      ELEMENT_CHART[element].weakAgainst.forEach((target) => {
+        const rating = getElementMultiplier(element, target).rating;
+        const expected = ELEMENT_CHART[element].strongAgainst.includes(target) ? 'super_effective' : 'resisted';
+        expect(rating).toBe(expected);
+      });
+    });
+    expect(getElementMultiplier('light', 'wind').rating).toBe('resisted');
+    expect(getElementMultiplier('dark', 'ice').rating).toBe('resisted');
   });
 
   it('correctly distinguishes offensive attacks from pure status/barrier skills', () => {
@@ -86,6 +107,34 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     expect(attackResult.finalDamage).toBeGreaterThan(0);
     expect(attackResult.elementMultiplier).toBe(1.4);
     expect(attackResult.elementRating).toBe('super_effective');
+    expect(attackResult.speciesElementBonus).toBe(1.15);
+  });
+
+  it('treats a fire dragon and a water dragon as two species, and pays the matching-element bonus only once', () => {
+    expect(BEAST_CATALOG.inferno_dragon.archetype).toBe('dragon');
+    expect(BEAST_CATALOG.silt_serpent.archetype).toBe('dragon');
+    expect(BEAST_CATALOG.inferno_dragon.element).toBe('fire');
+    expect(BEAST_CATALOG.silt_serpent.element).toBe('water');
+    expect(BEAST_CATALOG.inferno_dragon.id).not.toBe(BEAST_CATALOG.silt_serpent.id);
+    expect(speciesElementBonus('water', 'water', 40)).toBe(1.15);
+    expect(speciesElementBonus('water', 'ice', 90)).toBe(1);
+
+    const attacker = createCombatantState(createStarterBeast('ember_lizard', 'Fire'));
+    const defender = createCombatantState(createStarterBeast('shade_naga', 'Naga'));
+    const matching = BEAST_CATALOG.ember_lizard.skills[0];
+    const offElement = { ...matching, id: 'off_element_copy', element: 'dark' as const };
+    const rng = Math.random;
+    Math.random = () => 0.99;
+    const onType = calculateDamage(attacker, defender, matching);
+    const offType = calculateDamage(attacker, defender, offElement);
+    Math.random = rng;
+
+    expect(onType.elementMultiplier).toBe(1);
+    expect(offType.elementMultiplier).toBe(1);
+    expect(onType.speciesElementBonus).toBe(1.15);
+    expect(offType.speciesElementBonus).toBe(1);
+    expect(onType.finalDamage).toBeGreaterThan(offType.finalDamage);
+    expect(onType.log).toContain('ĐÚNG HỆ');
   });
 
   it('uses live HP for passives and enters boss rage under 50%', () => {
@@ -170,15 +219,19 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     expect(team.length).toBeLessThanOrEqual(3);
   });
 
-  it('keeps a 2-beast lineup after deselect and only pads when filling a battle', () => {
+  it('keeps a chosen lineup in the front row and does not add beasts the player left out', () => {
     beastInventoryService.resetForTests();
     const roster = beastInventoryService.getBeasts();
     expect(roster.length).toBeGreaterThanOrEqual(3);
     beastInventoryService.saveActiveTeam([roster[0].instanceId, roster[1].instanceId]);
     const saved = beastInventoryService.getActiveTeam();
     expect(saved.map((beast) => beast.instanceId)).toEqual([roster[0].instanceId, roster[1].instanceId]);
+    const slots = beastInventoryService.getActiveTeamSlots();
+    expect(slots[0]?.instanceId).toBe(roster[0].instanceId);
+    expect(slots[1]?.instanceId).toBe(roster[1].instanceId);
+    expect(slots[3]).toBeNull();
     const battle = beastInventoryService.fillTeamForBattle(saved);
-    expect(battle).toHaveLength(3);
+    expect(battle).toHaveLength(2);
     expect(beastInventoryService.getActiveTeam()).toHaveLength(2);
   });
 
@@ -264,13 +317,56 @@ describe('P2b roster 36 → 50', () => {
       { isFainted: false, currentHp: 10, tauntTurnsLeft: 0 },
       { isFainted: false, currentHp: 20, tauntTurnsLeft: 2 },
     ])).toBe(1);
+
+    const line = [
+      { isFainted: false, currentHp: 40, tauntTurnsLeft: 0, formationSlot: 0 },
+      { isFainted: false, currentHp: 30, tauntTurnsLeft: 0, formationSlot: 3 },
+      { isFainted: false, currentHp: 20, tauntTurnsLeft: 0, formationSlot: 4 },
+    ];
+    expect(roleShootsPastVanguard('assassin')).toBe(true);
+    expect(roleShootsPastVanguard('ranged')).toBe(true);
+    expect(roleShootsPastVanguard('fighter')).toBe(false);
+    expect(acceptEnemyTargetClick('fighter', 2, line)).toBe(false);
+    expect(acceptEnemyTargetClick('support', 1, line)).toBe(false);
+    expect(acceptEnemyTargetClick('controller', 1, line)).toBe(false);
+    expect(acceptEnemyTargetClick('tank', 0, line)).toBe(true);
+    expect(acceptEnemyTargetClick('assassin', 2, line)).toBe(true);
+    expect(acceptEnemyTargetClick('ranged', 1, line)).toBe(true);
+    expect(acceptEnemyTargetClick('fighter', 2, [{ ...line[0], isFainted: true, currentHp: 0 }, line[1], line[2]])).toBe(true);
+    expect(resolveSingleEnemyTarget('fighter', 2, line)).toBe(0);
+    expect(resolveSingleEnemyTarget('tank', 1, line)).toBe(0);
+    expect(resolveSingleEnemyTarget('fighter', 1, [
+      line[0],
+      { ...line[1], formationSlot: 1 },
+      line[2],
+    ])).toBe(1);
+    expect(resolveSingleEnemyTarget('assassin', 2, line)).toBe(2);
+    expect(resolveSingleEnemyTarget('ranged', 1, line)).toBe(1);
+    expect(resolveSingleEnemyTarget('fighter', 2, [
+      { ...line[0], tauntTurnsLeft: 0 },
+      { ...line[1], tauntTurnsLeft: 2 },
+      line[2],
+    ])).toBe(1);
+    expect(resolveSingleEnemyTarget('assassin', 0, [
+      line[0],
+      { ...line[1], tauntTurnsLeft: 1 },
+      line[2],
+    ])).toBe(1);
+    expect(resolveSingleEnemyTarget('support', 2, [
+      { ...line[0], isFainted: true, currentHp: 0 },
+      line[1],
+      line[2],
+    ])).toBe(2);
     expect(counterReflectDamage(100)).toBe(25);
 
     const attacker = createCombatantState(createStarterBeast('ember_lizard', 'Atk'));
     const defender = createCombatantState(createStarterBeast('aqua_turtle', 'Def'));
     defender.markTurnsLeft = 2;
+    const rng = Math.random;
+    Math.random = () => 0.99;
     const unmarked = calculateDamage(attacker, { ...defender, markTurnsLeft: 0 }, BEAST_CATALOG.ember_lizard.skills[0]);
     const marked = calculateDamage(attacker, defender, BEAST_CATALOG.ember_lizard.skills[0]);
+    Math.random = rng;
     expect(marked.finalDamage).toBeGreaterThan(unmarked.finalDamage);
   });
 });
@@ -305,12 +401,35 @@ describe('P3 roster 50 → 75 and faction 2/3', () => {
     expect(three.atkMult).toBeGreaterThan(two.atkMult);
     expect(three.hpMult).toBeGreaterThan(two.hpMult);
     expect(three.atkMult).toBeLessThan(1.25);
+
+    const sameElement = resolveTeamSynergy([
+      { group: 'beast', element: 'fire' },
+      { group: 'ancient', element: 'fire' },
+      { group: 'arcane', element: 'fire' },
+    ]);
+    const threeElements = resolveTeamSynergy([
+      { group: 'beast', element: 'fire' },
+      { group: 'ancient', element: 'water' },
+      { group: 'arcane', element: 'nature' },
+    ]);
+    expect(sameElement.name).toContain('Đồng hệ');
+    expect(threeElements.name).toContain('Tam hệ');
+    expect(sameElement.atkMult - threeElements.atkMult).toBeGreaterThan(0.05);
+    expect(threeElements.hpMult).toBeGreaterThan(sameElement.hpMult);
+
+    expect(BEAST_CATALOG.ember_lizard.group).toBe('beast');
+    expect(BEAST_CATALOG.flame_raptor.group).toBe('beast');
+    expect(BEAST_CATALOG.inferno_dragon.group).toBe('beast');
+    expect(BEAST_CATALOG.fox_flame.group).toBe(BEAST_CATALOG.fox_spirit.group);
+    expect(BEAST_CATALOG.leviathan_cannon.group).toBe(BEAST_CATALOG.aqua_turtle.group);
+    expect(BEAST_CATALOG.gaia_titan.group).toBe(BEAST_CATALOG.seed_sprout.group);
+    expect(BEAST_CATALOG.thunder_monarch.group).toBe(BEAST_CATALOG.spark_rodent.group);
   });
 });
 
 describe('P4 roster 75 → 100', () => {
   it('adds 25 species that unlock new 3v3 cores', () => {
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(100);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(99);
     expect(P4_SPECIES_IDS).toHaveLength(25);
     expect(BEAST_CATALOG.aurora_elk.role).toBe('ranged');
     expect(BEAST_CATALOG.aurora_elk.element).toBe('light');
@@ -320,5 +439,18 @@ describe('P4 roster 75 → 100', () => {
     expect(BEAST_CATALOG.umbral_ox.role).toBe('tank');
     expect(BEAST_CATALOG.aurora_wyrm.season).toBe('aurora');
     expect(BEAST_CATALOG.eclipse_empress.season).toBe('eclipse');
+  });
+});
+
+describe('campaign encounter size', () => {
+  it('starts with one foe, then two, then a full front line, and puts the boss up front', () => {
+    expect(stageEncounter(CAMPAIGN_STAGES[0])).toHaveLength(1);
+    expect(stageEncounter(CAMPAIGN_STAGES[1])).toHaveLength(1);
+    expect(stageEncounter(CAMPAIGN_STAGES[2]).map((unit) => unit.formationSlot)).toEqual([0, 2]);
+    expect(stageEncounter(CAMPAIGN_STAGES[4])).toHaveLength(3);
+    const boss = stageEncounter(CAMPAIGN_STAGES.find((stage) => stage.kind === 'boss') || CAMPAIGN_STAGES[7]);
+    expect(boss[0]?.formationSlot).toBe(1);
+    expect(boss[0]?.visualScale).toBeGreaterThan(1);
+    expect(boss[1]?.formationSlot).toBeGreaterThanOrEqual(3);
   });
 });

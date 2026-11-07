@@ -15,8 +15,8 @@ export function validateBeastCatalog(
   const pokedex = new Set<number>();
   const skillIds = new Set<string>();
 
-  if (species.length !== 100) {
-    issues.push({ level: species.length > 100 ? 'warning' : 'error', message: `Catalog có ${species.length} loài, mốc P4 là 100.` });
+  if (species.length !== 99) {
+    issues.push({ level: species.length > 99 ? 'warning' : 'error', message: `Catalog có ${species.length} loài, mốc hiện tại là 99.` });
   }
 
   const rateSum = GACHA_RARITY_RATES.reduce((sum, tier) => sum + tier.ratePercent, 0);
@@ -35,6 +35,9 @@ export function validateBeastCatalog(
     entry.skills.forEach((skill) => {
       if (skillIds.has(skill.id)) issues.push({ level: 'error', message: `Trùng skill id ${skill.id}.` });
       skillIds.add(skill.id);
+      if (skill.element !== entry.element) {
+        issues.push({ level: 'error', message: `${entry.id}.${skill.id} hệ ${skill.element}, thú hệ ${entry.element}.` });
+      }
     });
   });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { STAMINA_COST, STAMINA_GEM_PACK } from './beastEconomy';
 import { beastInventoryService } from './beastInventoryService';
 
 describe('Stamina & Energy Balancing System', () => {
@@ -6,50 +7,53 @@ describe('Stamina & Energy Balancing System', () => {
     beastInventoryService.resetForTests();
   });
 
-  it('provides default resources with 100/100 stamina', () => {
+  it('provides default resources with 10/10 stamina', () => {
     const res = beastInventoryService.getResources();
-    expect(res.stamina).toBe(100);
-    expect(res.maxStamina).toBe(100);
+    expect(res.stamina).toBe(10);
+    expect(res.maxStamina).toBe(10);
   });
 
   it('consumes stamina correctly when player launches battles', () => {
-    const stageCost = 20;
-    const consumeRes = beastInventoryService.consumeStamina(stageCost);
+    const consumeRes = beastInventoryService.consumeStamina(STAMINA_COST.normal);
     expect(consumeRes.success).toBe(true);
-    expect(consumeRes.currentStamina).toBe(80);
+    expect(consumeRes.currentStamina).toBe(9);
 
     const updatedRes = beastInventoryService.getResources();
-    expect(updatedRes.stamina).toBe(80);
+    expect(updatedRes.stamina).toBe(9);
   });
 
   it('rejects battle launch when stamina is insufficient', () => {
-    // Consume down to 5
-    beastInventoryService.consumeStamina(95);
+    beastInventoryService.consumeStamina(8);
 
-    // Try to enter boss stage requiring 30 stamina
-    const failRes = beastInventoryService.consumeStamina(30);
+    const failRes = beastInventoryService.consumeStamina(STAMINA_COST.boss);
     expect(failRes.success).toBe(false);
-    expect(failRes.currentStamina).toBe(5);
+    expect(failRes.currentStamina).toBe(2);
     expect(failRes.message).toContain('Không đủ thể lực');
   });
 
   it('allows stamina refill using gems', () => {
-    // Drain stamina
-    beastInventoryService.consumeStamina(80); // 20 left
+    beastInventoryService.consumeStamina(4);
     const beforeGems = beastInventoryService.getResources().gems;
 
     const refillRes = beastInventoryService.buyStaminaWithGems();
     expect(refillRes.success).toBe(true);
-    expect(refillRes.currentStamina).toBe(50);
+    expect(refillRes.currentStamina).toBe(9);
 
     const afterRes = beastInventoryService.getResources();
-    expect(afterRes.gems).toBe(beforeGems - 80);
-    expect(afterRes.stamina).toBe(50);
+    expect(afterRes.gems).toBe(beforeGems - STAMINA_GEM_PACK.gems);
+    expect(afterRes.stamina).toBe(9);
   });
 
   it('does not overcap stamina above max', () => {
     const full = beastInventoryService.buyStaminaWithGems();
     expect(full.success).toBe(false);
-    expect(full.currentStamina).toBe(100);
+    expect(full.currentStamina).toBe(10);
+  });
+
+  it('clamps a saved bar of 100 down to the new cap', () => {
+    const resources = beastInventoryService.getResources();
+    beastInventoryService.saveResources({ ...resources, stamina: 100, maxStamina: 100 });
+    expect(beastInventoryService.getResources().stamina).toBe(10);
+    expect(beastInventoryService.getResources().maxStamina).toBe(10);
   });
 });

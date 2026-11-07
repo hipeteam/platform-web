@@ -235,10 +235,10 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
               }}
             />
           </Box>
-          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block', whiteSpace: { sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {lang === 'vi'
-              ? 'Bảo vệ thị lực, giảm stress tức thì, giải phóng đau mỏi cổ vai gáy cho người làm việc máy tính.'
-              : 'Protect eyesight, reduce acute stress, and relieve neck/back stiffness during desk hours.'}
+              ? 'Bảo vệ thị lực, giảm căng, và buông mỏi cổ vai khi ngồi máy lâu.'
+              : 'Protect your eyes and ease neck and shoulder stiffness after a long time at a screen.'}
           </Typography>
         </Box>
         <Tooltip title={lang === 'vi' ? 'Đặt lại số lần nghỉ mắt hôm nay' : 'Reset eye breaks count'}>
@@ -249,8 +249,8 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
               localStorage.setItem('daylight_eye_breaks_today', '0');
             }}
             sx={{
-              color: '#94a3b8',
-              bgcolor: 'rgba(255, 255, 255, 0.05)',
+              color: isDark ? '#94a3b8' : '#64748b',
+              bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.05)',
               borderRadius: '8px',
               p: 0.8,
               '&:hover': { color: '#f87171', bgcolor: 'rgba(239, 68, 68, 0.15)' },
@@ -308,9 +308,9 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
                 whiteSpace: 'nowrap',
                 textTransform: 'none',
                 borderRadius: '12px',
-                border: `1px solid ${isActive ? item.color : 'rgba(255, 255, 255, 0.08)'}`,
-                bgcolor: isActive ? item.activeBg : 'rgba(255, 255, 255, 0.03)',
-                color: isActive ? item.color : '#94a3b8',
+                border: `1px solid ${isActive ? item.color : (isDark ? 'rgba(255, 255, 255, 0.08)' : '#cbd5e1')}`,
+                bgcolor: isActive ? item.activeBg : (isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc'),
+                color: isActive ? item.color : (isDark ? '#94a3b8' : '#475569'),
                 boxShadow: isActive ? `0 0 16px ${item.activeBg}` : 'none',
                 transition: 'all 0.2s ease',
                 '&:hover': {
@@ -352,7 +352,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
 
           <Typography variant="body2" sx={{ color: '#cbd5e1', maxWidth: 540, mx: 'auto', mb: 3 }}>
             {lang === 'vi'
-              ? 'Mỗi 20 phút làm việc, phóng tầm mắt nhìn ra một điểm cách xa 6m (20 feet) trong 20 giây để buông lỏng hoàn toàn cơ điều tiết thể mi của mắt.'
+              ? 'Mỗi 20 phút nhìn màn hình, phóng tầm mắt ra một điểm cách xa 6m (20 feet) trong 20 giây để buông lỏng cơ điều tiết của mắt.'
               : 'Every 20 minutes, look at an object at least 20 feet (6m) away for 20 seconds to relax ciliary eye muscles.'}
           </Typography>
 
@@ -589,8 +589,8 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
               sx={{
                 flex: 1,
                 borderRadius: '10px',
-                borderColor: 'rgba(255, 255, 255, 0.2)',
-                color: '#ffffff',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : '#cbd5e1',
+                color: isDark ? '#ffffff' : '#0f172a',
                 textTransform: 'none',
                 fontWeight: 700,
               }}
@@ -642,17 +642,17 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             sx={{
               p: 2,
               borderRadius: '16px',
-              bgcolor: 'rgba(255, 255, 255, 0.03)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0',
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <PostureIcon sx={{ color: '#38bdf8', fontSize: '1.25rem' }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#ffffff' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
                 {lang === 'vi' ? 'Tầm nhìn màn hình' : 'Screen Level'}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', lineHeight: 1.5 }}>
+            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block', lineHeight: 1.5 }}>
               {lang === 'vi'
                 ? 'Mép trên màn hình ngang tầm mắt, cách mặt 50-70cm (một cánh tay). Giữ cổ thẳng, không cúi gục.'
                 : 'Top edge of monitor aligned with eye level, 50-70cm away. Keep head balanced without forward tilt.'}
@@ -664,17 +664,17 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             sx={{
               p: 2,
               borderRadius: '16px',
-              bgcolor: 'rgba(255, 255, 255, 0.03)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0',
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <StretchIcon sx={{ color: '#f59e0b', fontSize: '1.25rem' }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#ffffff' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
                 {lang === 'vi' ? 'Góc khuỷu tay 90°' : '90° Elbow Angle'}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', lineHeight: 1.5 }}>
+            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block', lineHeight: 1.5 }}>
               {lang === 'vi'
                 ? 'Bàn phím và chuột đặt ngang tầm khuỷu tay. Cẳng tay song song mặt đất để ngừa tê mỏi khớp cổ tay.'
                 : 'Keyboard & mouse at elbow height. Forearms parallel to desk to relieve wrist pressure.'}
@@ -686,17 +686,17 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             sx={{
               p: 2,
               borderRadius: '16px',
-              bgcolor: 'rgba(255, 255, 255, 0.03)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0',
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <AlertIcon sx={{ color: '#a855f7', fontSize: '1.25rem' }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#ffffff' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a' }}>
                 {lang === 'vi' ? 'Bàn chân chạm sàn' : 'Feet Flat on Floor'}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', lineHeight: 1.5 }}>
+            <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block', lineHeight: 1.5 }}>
               {lang === 'vi'
                 ? 'Hai bàn chân đặt phẳng trên sàn (hoặc kê bệ chân), đùi vuông góc bắp chân giúp máu lưu thông về tim trơn tru.'
                 : 'Both feet flat on floor or footrest. Knees at 90° to ensure unobstructed blood return.'}

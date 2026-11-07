@@ -20,7 +20,7 @@ import {
 } from '@mui/icons-material';
 import type { GachaPullResult } from '../types/beast.types';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
-import { GACHA_BANNER, GACHA_RARITY_RATES, SHARD_SHOP_CATALOG, SHARD_SHOP_COST_BY_RARITY, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG, RARITY_CONFIG } from '../services/beastCatalog';
+import { GACHA_BANNER, GACHA_RARITY_RATES, GACHA_VARIANT_RATES, SHARD_SHOP_CATALOG, SHARD_SHOP_COST_BY_RARITY, BEAST_CATALOG, GROUP_CONFIG, ROLE_CONFIG, RARITY_CONFIG } from '../services/beastCatalog';
 import { getLiveOpsFeature } from '../services/liveOpsCalendar';
 import { getTopWinSpecies } from '../services/beastTelemetry';
 import { MythicBeastVisual } from './MythicBeastVisual';
@@ -32,10 +32,25 @@ export interface BeastGachaModalProps {
   onResourcesUpdated: () => void;
 }
 
+const SHORT_RARITY: Record<string, string> = {
+  Mythic: 'Thần',
+  Legendary: 'Huyền',
+  Epic: 'Sử',
+  Rare: 'Hiếm',
+  Common: 'Thường',
+};
+
+const SHORT_VARIANT: Record<string, string> = {
+  celestial: 'Thiên',
+  shiny: 'Lấp',
+  corrupted: 'Ám',
+  ancient: 'Cổ',
+};
+
 const RARITY_COLORS: Record<string, { border: string; glow: string; label: string; text: string }> = Object.fromEntries(
   Object.entries(RARITY_CONFIG).map(([key, cfg]) => [
     key,
-    { border: cfg.color, glow: cfg.glow, label: cfg.label.toUpperCase(), text: cfg.text },
+    { border: cfg.color, glow: cfg.glow, label: SHORT_RARITY[key] || cfg.label, text: cfg.text },
   ]),
 );
 
@@ -142,9 +157,27 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
         {activeTab === 'summon' && (
           <Box>
             <Box sx={{ mb: 1.5, p: 1.25, bgcolor: 'rgba(15, 23, 42, 0.7)', borderRadius: 2, border: '1px solid rgba(250,204,21,0.25)' }}>
-              <Typography variant="caption" sx={{ color: '#fde68a', fontWeight: 800, display: 'block', mb: 0.5 }}>
-                {liveOps.title} · x{GACHA_BANNER.FEATURED_WEIGHT} trong bậc · {GACHA_RARITY_RATES.map((tier) => `${tier.label} ${tier.ratePercent}%`).join(' / ')}
+              <Typography variant="caption" sx={{ color: '#fde68a', fontWeight: 800, display: 'block', mb: 0.6 }}>
+                {liveOps.title} · nổi bật ×{GACHA_BANNER.FEATURED_WEIGHT}
               </Typography>
+              <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 0.8 }}>
+                {GACHA_RARITY_RATES.map((tier) => (
+                  <Chip
+                    key={tier.rarity}
+                    size="small"
+                    label={`${SHORT_RARITY[tier.rarity]} ${tier.ratePercent}%`}
+                    sx={{ height: 20, fontWeight: 800, fontSize: '0.62rem', bgcolor: 'rgba(255,255,255,0.06)', color: '#e2e8f0' }}
+                  />
+                ))}
+                {GACHA_VARIANT_RATES.filter((tier) => tier.variant !== 'normal').map((tier) => (
+                  <Chip
+                    key={tier.variant}
+                    size="small"
+                    label={`${tier.label} ${tier.ratePercent}%`}
+                    sx={{ height: 20, fontWeight: 800, fontSize: '0.62rem', bgcolor: 'rgba(253, 224, 71, 0.12)', color: '#fef9c3' }}
+                  />
+                ))}
+              </Box>
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                 {liveOps.speciesIds.map((speciesId) => {
                   const species = BEAST_CATALOG[speciesId];
@@ -164,7 +197,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
             <Box sx={{ mb: 3, p: 1.5, bgcolor: 'rgba(15, 23, 42, 0.7)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.08)' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6 }}>
                 <Typography variant="caption" sx={{ color: '#cbd5e1', fontWeight: 600 }}>
-                  Pity
+                  Mốc
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 800 }}>
                   {pityCount} / {GACHA_BANNER.PITY_TARGET}
@@ -235,7 +268,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                           />
                           {p.isNew && p.beast.variant && p.beast.variant !== 'normal' && (
                             <Chip
-                              label={`${p.beast.variant.toUpperCase()} ✨`}
+                              label={SHORT_VARIANT[p.beast.variant] || p.beast.variant}
                               size="small"
                               sx={{
                                 position: 'absolute',
@@ -260,19 +293,26 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                               size={84}
                             />
                           </Box>
-                          <Typography variant="subtitle2" fontWeight={800} sx={{ color: meta.text, fontSize: '0.84rem' }}>
+                          <Typography
+                            variant="subtitle2"
+                            fontWeight={800}
+                            title={p.species.name}
+                            sx={{ color: meta.text, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                          >
                             {p.species.name}
                           </Typography>
-                          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.4, my: 0.4, flexWrap: 'wrap' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.4, my: 0.4 }}>
                             <Chip
-                              label={`${grp.icon} ${grp.label}`}
+                              label={grp.icon}
+                              title={grp.label}
                               size="small"
-                              sx={{ height: 16, fontSize: '0.58rem', bgcolor: `${grp.color}25`, color: grp.color, fontWeight: 800 }}
+                              sx={{ height: 16, fontSize: '0.62rem', bgcolor: `${grp.color}25`, color: grp.color, fontWeight: 800 }}
                             />
                             <Chip
-                              label={`${role.icon} ${role.label}`}
+                              label={role.icon}
+                              title={role.label}
                               size="small"
-                              sx={{ height: 16, fontSize: '0.58rem', bgcolor: `${role.color}25`, color: role.color, fontWeight: 800 }}
+                              sx={{ height: 16, fontSize: '0.62rem', bgcolor: `${role.color}25`, color: role.color, fontWeight: 800 }}
                             />
                           </Box>
                           <Typography variant="caption" sx={{ color: p.isNew ? '#22c55e' : '#94a3b8', display: 'block', fontWeight: 700 }}>
@@ -307,6 +347,20 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                         sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.55, borderBottom: '1px solid rgba(255,255,255,0.08)' }}
                       >
                         <Typography component="dt" variant="body2" sx={{ color: '#cbd5e1' }}>
+                          {SHORT_RARITY[tier.rarity]}
+                        </Typography>
+                        <Typography component="dd" variant="body2" sx={{ m: 0, color: '#f8fafc', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          {tier.ratePercent}%
+                        </Typography>
+                      </Box>
+                    ))}
+                    {GACHA_VARIANT_RATES.map((tier) => (
+                      <Box
+                        component="div"
+                        key={tier.variant}
+                        sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.55, borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+                      >
+                        <Typography component="dt" variant="body2" sx={{ color: '#fde68a' }}>
                           {tier.label}
                         </Typography>
                         <Typography component="dd" variant="body2" sx={{ m: 0, color: '#f8fafc', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
@@ -315,6 +369,9 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                       </Box>
                     ))}
                   </Box>
+                  <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 1 }}>
+                    Thần thoại luôn là Thiên thể. Các độ hiếm khác theo bảng biến thể.
+                  </Typography>
                 </Box>
               </Box>
             )}
@@ -335,7 +392,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                   '&:hover': { bgcolor: 'rgba(56, 189, 248, 0.1)', borderColor: '#38bdf8' },
                 }}
               >
-                Quay 1 · {GACHA_BANNER.COST_1X} 💎
+                1 lần · {GACHA_BANNER.COST_1X} 💎
               </Button>
 
               <Button
@@ -353,7 +410,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                   '&:hover': { background: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)' },
                 }}
               >
-                Quay 10 · {GACHA_BANNER.COST_10X} 💎
+                10 lần · {GACHA_BANNER.COST_10X} 💎
               </Button>
             </Box>
             {pullFeedback && (
@@ -368,7 +425,7 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
         {activeTab === 'shop' && (
           <Box>
             <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mb: 1.5, fontWeight: 700 }}>
-              Thần thoại không đổi mảnh. Huyền thoại {SHARD_SHOP_COST_BY_RARITY.Legendary} mảnh · Sử thi {SHARD_SHOP_COST_BY_RARITY.Epic} mảnh.
+              Thần không đổi. Huyền {SHARD_SHOP_COST_BY_RARITY.Legendary} mảnh · Sử {SHARD_SHOP_COST_BY_RARITY.Epic} mảnh.
             </Typography>
             <Grid container spacing={2}>
               {SHARD_SHOP_CATALOG.map((item) => {
@@ -395,11 +452,11 @@ export const BeastGachaModal: React.FC<BeastGachaModalProps> = ({
                           size={90}
                         />
                       </Box>
-                      <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc' }}>
+                      <Typography variant="subtitle2" fontWeight={900} title={s.name} sx={{ color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {s.name}
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#38bdf8', display: 'block', mb: 1.5 }}>
-                        {s.rarity}
+                        {SHORT_RARITY[s.rarity] || s.rarity}
                       </Typography>
 
                       <Button

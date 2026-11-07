@@ -143,6 +143,7 @@ export interface DamageCalculationResult {
   isStatusOnly: boolean;
   elementMultiplier: number;
   elementRating: 'super_effective' | 'resisted' | 'neutral';
+  speciesElementBonus: number;
   defMitigationPercent: number;
   barrierGranted?: number;
   lifestealHealed?: number;

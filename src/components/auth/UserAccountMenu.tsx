@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { AuthModal } from './AuthModal';
+import { ProfileEditDialog } from './ProfileEditDialog';
 
 export const UserAccountMenu: React.FC = () => {
   const theme = useTheme();
@@ -30,6 +31,7 @@ export const UserAccountMenu: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
@@ -214,6 +216,26 @@ export const UserAccountMenu: React.FC = () => {
 
             <Divider sx={{ my: 1.2, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
 
+            <MenuItem
+              onClick={() => {
+                handleCloseMenu();
+                setProfileOpen(true);
+              }}
+              sx={{
+                borderRadius: '10px',
+                py: 0.8,
+                color: isDark ? '#e2e8f0' : '#0f172a',
+              }}
+            >
+              <ListItemIcon sx={{ color: isDark ? '#38bdf8' : '#2563eb', minWidth: 32 }}>
+                <PersonIcon sx={{ fontSize: 18 }} />
+              </ListItemIcon>
+              <ListItemText
+                primary={lang === 'vi' ? 'Sửa thông tin' : 'Edit profile'}
+                primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+              />
+            </MenuItem>
+
             {/* Logout Action */}
             <MenuItem
               onClick={handleLogout}
@@ -276,6 +298,7 @@ export const UserAccountMenu: React.FC = () => {
 
       {/* Auth Modal */}
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultTab={authModalTab} />
+      {user && <ProfileEditDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} />}
     </>
   );
 };

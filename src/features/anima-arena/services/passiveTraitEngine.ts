@@ -71,14 +71,35 @@ const INCOMING_MITIGATION: Record<string, number> = {
   frost_wall: 0.88,
 };
 
-/**
- * Check whether a beast is immune to Crowd Control (Freeze / Stun)
- * E.g.: nine_tails_curse (Cửu Vĩ Yêu Dựng) is completely immune to CC
- */
-export function isCrowdControlImmune(speciesId: string): boolean {
-  const passive = getBeastPassive(speciesId);
-  if (!passive) return false;
-  return passive.id === 'nine_tails_curse';
+const SCRIPTED_PASSIVES = new Set([
+  'lightning_rod', 'blaze_1', 'fox_cunning', 'pack_hunter', 'apex_predator',
+  'multiscale', 'black_tortoise_aegis', 'triple_tail', 'solar_power', 'glacial_strike', 'blaze_2',
+  'thick_fat', 'static_shock', 'frozen_gel', 'rebirth_flame', 'immortal_moon', 'shadow_frenzy',
+  'lunar_aura', 'pressure_god',
+]);
+
+/** Numbers the battle actually applies. Null when the trait is only a scripted special case or flavor. */
+export function passiveCombatLine(passiveId: string): string | null {
+  const bits: string[] = [];
+  const barrier = START_BARRIER_FRACTION[passiveId];
+  if (barrier) bits.push(`Đầu trận có khiên bằng ${Math.round(barrier * 100)}% HP.`);
+  const speed = START_SPD_MULT[passiveId];
+  if (speed) bits.push(`Đầu trận tốc độ ×${speed}.`);
+  const heal = TURN_HEAL_FRACTION[passiveId];
+  if (heal) bits.push(`Mỗi lượt hồi ${Math.round(heal * 100)}% HP.`);
+  const reflect = REFLECT_FRACTION[passiveId];
+  if (reflect) bits.push(`Phản ${Math.round(reflect * 100)}% sát thương nhận.`);
+  const mitigation = INCOMING_MITIGATION[passiveId];
+  if (mitigation) bits.push(`Sát thương nhận còn ${Math.round(mitigation * 100)}%.`);
+  return bits.length ? bits.join(' ') : null;
+}
+
+export function passiveHasCombatRule(passiveId: string): boolean {
+  return passiveCombatLine(passiveId) !== null || SCRIPTED_PASSIVES.has(passiveId);
+}
+
+export function isCrowdControlImmune(_speciesId: string): boolean {
+  return false;
 }
 
 /**
@@ -232,15 +253,8 @@ export function computePassiveCritRate(
   return { bonusCritRate, reason: reasons.join(', ') || undefined };
 }
 
-export function computePassiveCritDmgMultiplier(speciesId: string): number {
-  const passive = getBeastPassive(speciesId);
-  if (!passive) return 1.0;
-
-  // nine_tails_curse: Tăng 40% Sát thương Bạo kích
-  if (passive.id === 'nine_tails_curse') {
-    return 1.4;
-  }
-  return 1.0;
+export function computePassiveCritDmgMultiplier(_speciesId: string): number {
+  return 1;
 }
 
 export function computePassiveDefPenetration(speciesId: string): number {

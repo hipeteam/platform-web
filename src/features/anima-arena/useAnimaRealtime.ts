@@ -148,6 +148,14 @@ export function useAnimaRealtime({
     switch (type) {
       case "QUEUE_JOINED":
         setIsQueueing(true);
+        if (typeof data.rating === "number") {
+          setServerProfile(pvpEloService.syncFromServer(guestId, {
+            rating: Number(data.rating),
+            wins: Number(data.wins || 0),
+            losses: Number(data.losses || 0),
+            streak: Number(data.streak || 0),
+          }));
+        }
         break;
 
       case "QUEUE_LEFT":
@@ -430,7 +438,7 @@ export function useAnimaRealtime({
         const winnerId = result.winnerId || (result as unknown as Record<string, unknown>).winner;
         const isWinner = winnerId === sessionId || winnerId === guestId;
         const myRatingChange = result.ratingChanges?.find((change) => change.playerId === sessionId || change.playerId === guestId);
-        const settlementProfile = result.ratingChanges?.find((change) => change.guestId === guestId);
+        const settlementProfile = result.ratingChanges?.find((change) => change.guestId === guestId || change.playerId === sessionId);
         if (settlementProfile) {
           setServerProfile(pvpEloService.syncFromServer(guestId, {
             rating: settlementProfile.newRating,
@@ -730,7 +738,7 @@ export function useAnimaRealtime({
       const live = listLivePeers(Date.now(), sessionId);
       const target = resolveInviteTarget(targetCode, live, sessionId);
       if (!target) return false;
-      const teamPets = (team.length ? team : [myPet]).slice(0, 3).map(creatureToChallengePet);
+      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
       const leadPet = creatureToChallengePet(myPet);
       activePetRef.current = myPet;
       activeRatingRef.current = myRating;
@@ -795,7 +803,7 @@ export function useAnimaRealtime({
 
   const acceptChallenge = useCallback(
     (challenge: PvpChallenge, myPet: Creature, myRating = 1000, team: Creature[] = []) => {
-      const teamPets = (team.length ? team : [myPet]).slice(0, 3).map(creatureToChallengePet);
+      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
       activePetRef.current = myPet;
       activeRatingRef.current = myRating;
       updateChallengeStatus(challenge.id, "accepted");

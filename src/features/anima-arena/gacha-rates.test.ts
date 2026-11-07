@@ -6,8 +6,10 @@ import {
   GACHA_RARITY_RATES,
   getEvolvedSpeciesIds,
   getGachaEligibleSpecies,
+  GACHA_VARIANT_RATES,
   getGachaRarityForRoll,
   pickGachaSpecies,
+  rollGachaVariant,
   SHARD_SHOP_CATALOG,
   SHARD_SHOP_COST_BY_RARITY,
 } from './services/beastCatalog';
@@ -32,6 +34,17 @@ describe('gacha published rates', () => {
     expect(getGachaRarityForRoll(roll)).toBe(expectedRarity);
   });
 
+  it('publishes variant odds that the pull uses', () => {
+    expect(GACHA_VARIANT_RATES.reduce((total, tier) => total + tier.ratePercent, 0)).toBe(100);
+    expect(rollGachaVariant('Mythic', 0.99)).toBe('celestial');
+    expect(rollGachaVariant('Rare', 0)).toBe('celestial');
+    expect(rollGachaVariant('Rare', 0.05)).toBe('shiny');
+    expect(rollGachaVariant('Rare', 0.12)).toBe('corrupted');
+    expect(rollGachaVariant('Rare', 0.18)).toBe('ancient');
+    expect(rollGachaVariant('Rare', 0.24)).toBe('normal');
+    expect(rollGachaVariant('Common', 0.999)).toBe('normal');
+  });
+
   it('documents a hard pity and its conditional UR/SSR split', () => {
     expect(GACHA_BANNER.PITY_TARGET).toBe(90);
     expect(GACHA_BANNER.PITY_MYTHIC_CHANCE_PERCENT).toBe(10);
@@ -39,7 +52,7 @@ describe('gacha published rates', () => {
 
   it('keeps evolved stages out of the gacha pool', () => {
     const evolved = getEvolvedSpeciesIds();
-    expect(evolved.has('fox_kitsune')).toBe(true);
+    expect(evolved.has('fox_flame')).toBe(true);
     expect(getGachaEligibleSpecies('Legendary').some((species) => evolved.has(species.id))).toBe(false);
   });
 
@@ -71,6 +84,6 @@ describe('gacha published rates', () => {
     expect(SHARD_SHOP_CATALOG.some((item) => BEAST_CATALOG[item.speciesId]?.rarity === 'Mythic')).toBe(false);
     expect(SHARD_SHOP_COST_BY_RARITY.Legendary).toBe(720);
     expect(SHARD_SHOP_COST_BY_RARITY.Epic).toBe(240);
-    expect(SHARD_SHOP_CATALOG.find((item) => item.speciesId === 'fox_kitsune')?.shardsCost).toBe(720);
+    expect(SHARD_SHOP_CATALOG.find((item) => item.speciesId === 'obsidian_lynx')?.shardsCost).toBe(720);
   });
 });

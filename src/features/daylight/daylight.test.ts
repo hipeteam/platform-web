@@ -13,7 +13,8 @@ import {
   setStoredTarget,
   clearWaterStorage,
 } from './services/waterTrackerService';
-import { remainingWorkLine } from './services/remainingWorkLine';
+import { birthProfile, dayFortune, dayPillar, fortuneSeenKey, lunarDateLabel } from './services/dayFortune';
+import { commuteOutlookLine, isWeekendRest, remainingWorkLine, vietnamWeekday, workdayLead } from './services/remainingWorkLine';
 import { clearCachedWeather, readCachedWeather, writeCachedWeather } from './services/weatherApi';
 import type { CurrentWeather } from './types/daylight.types';
 
@@ -134,6 +135,113 @@ describe('remaining workday line', () => {
 
   it('celebrates after clock-out without going blunt', () => {
     expect(remainingWorkLine('vi', 'after', 0)).toMatch(/máy tắt/i);
+  });
+
+  it('folds the clock-out line into the evening greeting', () => {
+    const lead = workdayLead('vi', 20 * 60 + 23, 'after', 0);
+    expect(lead.title).toBe('Chào buổi tối');
+    expect(lead.icon).toBe('🌆');
+    expect(lead.detail).toMatch(/máy tắt, người về/i);
+  });
+
+  it('uses the lunch milestone instead of the evening line', () => {
+    const lead = workdayLead('vi', 12 * 60 + 10, 'working', 5 * 3600 + 50 * 60);
+    expect(lead.title).toBe('Chào buổi trưa');
+    expect(lead.detail).toMatch(/đang ăn trưa/i);
+  });
+
+  it('treats Saturday and Sunday in Vietnam as rest days', () => {
+    expect(vietnamWeekday(new Date('2026-11-07T03:00:00Z'))).toBe(6);
+    expect(vietnamWeekday(new Date('2026-11-08T03:00:00Z'))).toBe(0);
+    expect(vietnamWeekday(new Date('2026-11-06T03:00:00Z'))).toBe(5);
+    expect(isWeekendRest(6)).toBe(true);
+    expect(isWeekendRest(0)).toBe(true);
+    expect(isWeekendRest(5)).toBe(false);
+  });
+
+  it('keeps the workday bar still on Saturday and Sunday', () => {
+    const saturday = workdayLead('vi', 10 * 60 + 45, 'off', 0, 6);
+    const sunday = workdayLead('vi', 15 * 60, 'off', 0, 0);
+    expect(saturday.icon).toBe('☕');
+    expect(saturday.detail).toMatch(/sáng thứ bảy/i);
+    expect(saturday.detail).toMatch(/ngày nghỉ/i);
+    expect(saturday.detail).not.toMatch(/tan làm|vào ca/i);
+    expect(sunday.icon).toBe('🌿');
+    expect(sunday.detail).toMatch(/chiều chủ nhật/i);
+    expect(sunday.detail).toMatch(/mai mới vào ca/i);
+  });
+
+  it('keeps Saturday night on the day off and Sunday lunch unhurried', () => {
+    expect(workdayLead('vi', 23 * 60, 'off', 0, 6).detail).toMatch(/mai vẫn là ngày nghỉ/i);
+    expect(workdayLead('vi', 12 * 60 + 20, 'off', 0, 0).detail).toMatch(/chiều vẫn còn nghỉ/i);
+  });
+
+  it('points Sunday night toward Monday’s shift', () => {
+    const lead = workdayLead('vi', 22 * 60 + 10, 'off', 0, 0);
+    expect(lead.detail).toMatch(/mai lại vào ca/i);
+  });
+
+  it('stops telling you to leave once the 18:00 commute has passed', () => {
+    const evening = commuteOutlookLine('vi', 20 * 60 + 17, 29, 50, true);
+    expect(evening).toMatch(/dự báo lúc tan làm/i);
+    expect(evening).not.toMatch(/nên mang/i);
+    expect(commuteOutlookLine('vi', 10 * 60, 29, 50, true)).toMatch(/nên mang theo áo mưa/i);
+    expect(commuteOutlookLine('vi', 10 * 60, 29, 50, true, true)).toMatch(/ra ngoài sáng nay/i);
+    expect(commuteOutlookLine('vi', 16 * 60, 29, 50, true, true)).toMatch(/ra ngoài chiều nay/i);
+    expect(commuteOutlookLine('vi', 10 * 60, 29, 50, true, true)).not.toMatch(/tan làm/i);
+  });
+});
+
+describe('playful day fortune', () => {
+  it('reads 1 January 1900 as Giáp Tuất', () => {
+    expect(dayPillar({ year: 1900, month: 1, day: 1 })).toMatchObject({ stem: 'Giáp', branch: 'Tuất' });
+  });
+
+  it('maps a birth year to its animal and nạp âm', () => {
+    expect(birthProfile(1984)).toMatchObject({ animal: 'Tý', element: 'Kim', napAm: 'Hải Trung Kim' });
+    expect(birthProfile(1991)).toMatchObject({ animal: 'Mùi', element: 'Thổ', napAm: 'Lộ Bàng Thổ' });
+    expect(birthProfile(1800)).toBeNull();
+  });
+
+  it('personalizes the weekend line for a signed-in birth year', () => {
+    const fortune = dayFortune({
+      lang: 'vi',
+      date: new Date('2026-11-07T03:00:00Z'),
+      displayName: 'Tên',
+      birthYear: 1991,
+    });
+    expect(fortune.title).toMatch(/thầy phán hôm nay/i);
+    expect(fortune.detail).toMatch(/29 tháng 9/);
+    expect(fortune.detail).toMatch(/tuổi Mùi/);
+    expect(fortune.detail).not.toMatch(/1991|Tên/);
+    expect(fortune.detail).toMatch(/ngày hơi lệch/i);
+    expect(fortune.detail).not.toMatch(/lộ bàng/i);
+    expect(fortune.accent).toBe('#34d399');
+    expect(fortune.detail).not.toMatch(/ất dậu/i);
+    expect(fortune.note).toBe('');
+    expect(`${fortune.title} ${fortune.detail} ${fortune.note}`).not.toMatch(/cho vui/i);
+  });
+
+  it('speaks the Vietnam lunar date instead of the stem-branch name', () => {
+    expect(lunarDateLabel(new Date('2026-11-07T03:00:00Z')).vi).toBe('29 tháng 9');
+    expect(lunarDateLabel(new Date('2026-02-17T03:00:00Z')).vi).toBe('mùng 1 tháng 1');
+    expect(lunarDateLabel(new Date('2025-07-25T04:00:00Z')).vi).toBe('mùng 1 tháng 6 nhuận');
+  });
+
+  it('keys the welcome popup to the Vietnam calendar day', () => {
+    expect(fortuneSeenKey(new Date('2026-11-07T03:00:00Z'))).toBe('daylight_fortune_seen_2026-11-07');
+  });
+
+  it('asks a guest to sign in before using a birth year', () => {
+    const fortune = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z') });
+    expect(fortune.title).toMatch(/thầy phán hôm nay/i);
+    expect(fortune.detail).toMatch(/29 tháng 9/);
+    expect(fortune.detail).toMatch(/màu của ngày là xanh lá/i);
+    expect(fortune.detail).toMatch(/thầy cần năm sinh/i);
+    expect(fortune.detail).not.toMatch(/ất dậu/i);
+    expect(fortune.detail).not.toMatch(/mệnh/i);
+    expect(fortune.note).toMatch(/đăng nhập/i);
+    expect(fortune.note).not.toMatch(/cho vui/i);
   });
 });
 

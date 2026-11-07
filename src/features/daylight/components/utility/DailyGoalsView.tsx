@@ -21,6 +21,7 @@ import {
   LightbulbOutlined as IdeaIcon,
   Star as StarIcon,
 } from '@mui/icons-material';
+import { isWeekendRest, vietnamWeekday } from '../../services/remainingWorkLine';
 import { Language } from '../../types/daylight.types';
 
 interface DailyGoalsViewProps {
@@ -53,6 +54,46 @@ const PRESET_SUGGESTIONS = {
   ],
 };
 
+const OFF_DAY_SUGGESTIONS = {
+  vi: [
+    '🚶 Đi dạo hoặc vận động nhẹ',
+    '🍳 Nấu một bữa chậm',
+    '📖 Đọc hoặc xem gì đó cho vui',
+    '😴 Ngủ nướng, không báo thức',
+    '🍵 Uống nước và nghỉ mắt',
+  ],
+  en: [
+    '🚶 A walk or a light workout',
+    '🍳 Cook a slow meal',
+    '📖 Read or watch something fun',
+    '😴 Sleep in, no alarm',
+    '🍵 Water and an eye break',
+  ],
+};
+
+const WORK_STARTER_IDS = ['daily-report', '1', '2'];
+
+function workStarters(lang: Language): GoalItem[] {
+  return [
+    { id: 'daily-report', text: lang === 'vi' ? '17:30 rồi! Gửi Daily Report & Cập nhật Task hôm nay' : '5:30 PM! Submit Daily Report & Update Tasks', completed: false },
+    { id: '1', text: lang === 'vi' ? 'Nhiệm vụ cốt lõi hôm nay' : 'Core task of the day', completed: false },
+    { id: '2', text: lang === 'vi' ? 'Review & đồng bộ cùng team' : 'Review & sync with team', completed: false },
+  ];
+}
+
+function restStarters(lang: Language): GoalItem[] {
+  return OFF_DAY_SUGGESTIONS[lang].slice(0, 3).map((text, index) => ({
+    id: `off-${index + 1}`,
+    text,
+    completed: false,
+  }));
+}
+
+function isUntouchedWorkStarter(items: GoalItem[]): boolean {
+  return items.length === WORK_STARTER_IDS.length
+    && items.every((item, index) => item.id === WORK_STARTER_IDS[index] && !item.completed);
+}
+
 const MOTIVATIONAL_MESSAGES = {
   vi: {
     zero: 'Tiến độ hôm nay',
@@ -71,22 +112,26 @@ const MOTIVATIONAL_MESSAGES = {
 export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCountChange }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const isOffDay = isWeekendRest(vietnamWeekday(new Date()));
+  const suggestions = isOffDay ? OFF_DAY_SUGGESTIONS[lang] : PRESET_SUGGESTIONS[lang];
   const [goals, setGoals] = useState<GoalItem[]>(() => {
+    const starters = isOffDay ? restStarters(lang) : workStarters(lang);
     try {
       const raw = localStorage.getItem(`daylight_goals_${getTodayKey()}`);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed = JSON.parse(raw) as GoalItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          if (isOffDay && isUntouchedWorkStarter(parsed)) {
+            localStorage.setItem(`daylight_goals_${getTodayKey()}`, JSON.stringify(starters));
+            return starters;
+          }
+          return parsed;
+        }
       }
     } catch {
       // ignore
     }
-    // Default 3 starter items
-    return [
-      { id: 'daily-report', text: lang === 'vi' ? '17:30 rồi! Gửi Daily Report & Cập nhật Task hôm nay' : '5:30 PM! Submit Daily Report & Update Tasks', completed: false },
-      { id: '1', text: lang === 'vi' ? 'Nhiệm vụ cốt lõi hôm nay' : 'Core task of the day', completed: false },
-      { id: '2', text: lang === 'vi' ? 'Review & đồng bộ cùng team' : 'Review & sync with team', completed: false },
-    ];
+    return starters;
   });
 
   const [inputVal, setInputVal] = useState('');
@@ -138,6 +183,12 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
   const isAllDone = totalCount > 0 && completedCount === totalCount;
 
   const getCheerMessage = () => {
+    if (isOffDay) {
+      if (totalCount === 0 || completedCount === 0) return lang === 'vi' ? 'Hôm nay cứ thong thả' : 'Take the day easy';
+      if (completedCount === totalCount) return lang === 'vi' ? 'Xong việc nhẹ rồi 🎉' : 'Light list done 🎉';
+      if (completedCount >= totalCount / 2) return lang === 'vi' ? 'Đã xong hơn nửa ✨' : 'More than halfway ✨';
+      return lang === 'vi' ? 'Làm nhẹ cũng được' : 'A light start is enough';
+    }
     if (totalCount === 0 || completedCount === 0) return MOTIVATIONAL_MESSAGES[lang].zero;
     if (completedCount === totalCount) return MOTIVATIONAL_MESSAGES[lang].done;
     if (completedCount >= totalCount / 2) return MOTIVATIONAL_MESSAGES[lang].halfway;
@@ -161,7 +212,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 0.8 }}>
               <StarIcon sx={{ color: '#fbbf24', fontSize: '1.25rem' }} />
-              {lang === 'vi' ? 'Top 3 Ưu Tiên Hôm Nay' : 'Top 3 Daily Priorities'}
+              {isOffDay
+                ? (lang === 'vi' ? 'Việc nhẹ ngày off' : 'Light plans for the day off')
+                : (lang === 'vi' ? 'Top 3 Ưu Tiên Hôm Nay' : 'Top 3 Daily Priorities')}
             </Typography>
             {isAllDone && (
               <Chip
@@ -341,7 +394,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
         {goals.length < 3 && (
           <Box
             onClick={() => {
-              const firstUnused = PRESET_SUGGESTIONS[lang].find((s) => !goals.some((g) => g.text === s));
+              const firstUnused = suggestions.find((s) => !goals.some((g) => g.text === s));
               if (firstUnused) addGoal(firstUnused);
             }}
             sx={{
@@ -364,7 +417,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
             }}
           >
             <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: 0.6 }}>
-              {lang === 'vi' ? `+ Thêm việc ưu tiên #${goals.length + 1}...` : `+ Add priority #${goals.length + 1}...`}
+              {isOffDay
+                ? (lang === 'vi' ? `+ Thêm việc nhẹ #${goals.length + 1}...` : `+ Add a light plan #${goals.length + 1}...`)
+                : (lang === 'vi' ? `+ Thêm việc ưu tiên #${goals.length + 1}...` : `+ Add priority #${goals.length + 1}...`)}
             </Typography>
           </Box>
         )}
@@ -376,7 +431,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <TextField
             fullWidth
             size="small"
-            placeholder={lang === 'vi' ? 'Thêm việc cần làm... (Enter)' : 'Add priority... (Enter)'}
+            placeholder={isOffDay
+              ? (lang === 'vi' ? 'Thêm việc nhẹ... (Enter)' : 'Add a light plan... (Enter)')
+              : (lang === 'vi' ? 'Thêm việc cần làm... (Enter)' : 'Add priority... (Enter)')}
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             onKeyDown={(e) => {
@@ -420,10 +477,12 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
       <Box sx={{ p: 1.8, borderRadius: '14px', bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.05)' : '#e2e8f0'}` }}>
         <Typography variant="caption" sx={{ color: isDark ? '#fbbf24' : '#b45309', display: 'flex', alignItems: 'center', gap: 0.6, mb: 1.2, fontWeight: 800 }}>
           <IdeaIcon sx={{ fontSize: '0.95rem' }} />
-          {lang === 'vi' ? 'Gợi ý nhanh:' : 'Quick suggestions:'}
+          {isOffDay
+            ? (lang === 'vi' ? 'Gợi ý ngày off:' : 'Day-off ideas:')
+            : (lang === 'vi' ? 'Gợi ý nhanh:' : 'Quick suggestions:')}
         </Typography>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
-          {PRESET_SUGGESTIONS[lang].map((suggestion, i) => (
+          {suggestions.map((suggestion, i) => (
             <Chip
               key={i}
               label={suggestion}

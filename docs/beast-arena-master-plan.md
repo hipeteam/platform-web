@@ -2,6 +2,8 @@
 
 > [!IMPORTANT]
 > Tài liệu này tổng hợp toàn bộ các điểm bất hợp lý về **Gameplay Loop**, **Hình thái Tiến hóa Sinh học 3D**, **Khác biệt Chiêu thức**, **Bố cục Sân đấu Chữ nhật Dọc/Ngang thân thiện**, **Kinh tế Mở khóa Chuồng thú**, **Thao tác Chọn/Bỏ chọn Đội hình**, **Cơ chế Vượt ải tuần tự + Quái ngẫu nhiên**, và **Chu kỳ Bắt đầu / Kết thúc trận đấu (Tự động tắt Auto khi hết 1 trận)** — tham chiếu trực tiếp từ các tựa game hàng đầu (*Dragon City*, *Monster Legends*, *Summoners War*, *Pokémon Stadium*, *Honkai: Star Rail*, *Teamfight Tactics*).
+>
+> **Hiện hành (2026-11-07):** §38 thay quy tắc trứng ở §1.1 và §2.A, sàn 2D ở §29, và bảng thể lực 10/15 ở §25. Thú khởi đầu là một đấu sĩ, một đỡ đòn và một hỗ trợ, quay trong nhóm Thường cùng tầm chỉ số. Sân Đấu luôn 3D.
 
 ---
 
@@ -22,6 +24,9 @@
 ## 2. Kiến Trúc Chi Tiết Từng Hạng Mục Đã Cập Nhật
 
 ### Hạng mục A: Hệ thống Hình Thái Sinh Học 3D & Phụ Kiện Không Xuyên Thấu (`threeModelCache.ts` & `MythicBeastVisual.tsx`)
+
+> Quy tắc trứng bên dưới **không còn hiệu lực**. Xem §38.
+
 - **Phân loại Sinh sản (`OVIPAROUS_ARCHETYPES`)**:
   - **Đẻ Trứng (`oviparous`)**: `dragon`, `raptor`, `turtle`, `phoenix` → Ở `Lv.1 - Lv.2` (Stage 1) khởi đầu trong **Vỏ Trứng Nguyên Tố 3D nứt nửa dưới (`EggShellCradle`)** với hình thái **Hatchling (`scale: 0.72x`)**.
   - **Đẻ Con (`viviparous`)**: `rabbit`, `fox`, `wolf`, `mammoth` → Ấu thú Chibi (`scale: 0.72x`).
@@ -47,9 +52,7 @@
       - 1 vòng hào quang dạng sóng gradient mềm mại, tự động co giãn theo kích thước chân thú, xóa bỏ hoàn toàn hiện tượng răng cưa và rối mắt.
 
 ### Hạng mục B: Sàn Đấu Chữ Nhật Dọc Thân Thiện & 5 Kiểu Chiêu Thức 3D (`Arena3v3Stage.tsx`)
-- **2 Chế độ Bố cục Sân Đấu (`layoutMode: 'vertical' | 'horizontal'`)**:
-  - **`📐 Sàn Dọc Chữ Nhật (Mặc định)`**: Mặt sân hình chữ nhật bo viền tự nhiên (`Rectangular Valley Platform`), Đội người chơi đứng ở nửa dưới (`Z > 0`, quay mặt về phía trên), Đội địch đứng ở nửa trên (`Z < 0`, quay mặt về phía dưới).
-  - **`↔️ Sàn Ngang Cổ Điển`**: Đội ta bên trái, Đội địch bên phải.
+- **Một sân**: đội mình đứng nửa gần (`Z > 0`), đội địch đứng nửa xa (`Z < 0`). Camera luôn từ phía đội mình. Không còn sân ngang.
 - **5 Kiểu Hoạt Ảnh Chiêu Thức**:
   - `melee_dash`: Dịch chuyển thực tế mô hình 3D của thú tấn công lao tới vị trí mục tiêu, tạo vệt chém bán nguyệt 3D rồi bật về.
   - `beam_stream`: Mũi lao ánh sáng xoắn vòng năng lượng bắn xuyên mục tiêu.
@@ -774,7 +777,7 @@ Mọi hạng mục công việc được AI Agent triển khai trong dự án ph
 | **5** | **Sửa lỗi Tiên Phong ta che khuất Tiên Phong địch** | `[ĐÃ HOÀN THÀNH]` ✅ | Triển khai **Đội hình So Le Zic-Zac Đối Xứng (Staggered Chessboard Formation)**: Tiên phong ta lệch trái `X = -1.7`, Tiên phong địch lệch phải `X = +1.7` (lệch ngang 3.4 units ~160px). Nâng cao góc Camera từ 34° lên 41.5° (CamY 12.2, CamZ 14.2) tạo chiều sâu không bị khuất. | `Arena3v3Stage.tsx` |
 | **6** | **Tạo hình Chiêu thức 3D Đặc trưng Riêng cho 9 Nguyên Tố (Unique 3D VFX)** | `[ĐÃ HOÀN THÀNH]` ✅ | Xóa bỏ tình trạng "các hệ chỉ khác màu trên cùng mũi giáo":<br>• 🔥 Hỏa: Cầu lửa gai nhiệt + Thiên thạch nham thạch rơi từ trời.<br>• 💧 Thủy: Bong bóng thủy lực trong suốt có sóng xoáy Saturn + Đại hồng thủy.<br>• ❄️ Băng: Chông băng 3 chấu nhọn hoắt + Khối băng lục lăng đóng cứng đối thủ + Vòng nổ hoa tuyết 6 cánh.<br>• ⚡ Lôi: Tia sét zic-zac 3 đoạn phân nhánh + Cột lôi đình + Vòng nổ 8 góc.<br>• 🌿 Mộc: Phi tiêu lá cắt (4-bladed razor leaf) xoay tít + Vòng nổ hoa nở 5 cánh.<br>• 🪨 Thổ: Cự thạch đá tảng nứt nẻ kèm đá con nhào lộn + Bia đá cổ đại rơi nện sàn + Miệng núi lửa 10 góc.<br>• 🌪️ Phong: Mũi khoan gió lốc xoáy trong suốt.<br>• 🌑 Ám: Hố đen hư không có đĩa bồi tụ tím phát quang + Siêu tân tinh hư không.<br>• ☀️ Quang: Thánh kiếm hoàng kim có chuôi kiếm chữ thập và vòng thánh quang thiên thần. | `Arena3v3Stage.tsx` |
 | **7** | **Rà soát PvP giữa các phiên người chơi** | `[ĐANG THỰC HIỆN]` 🔄 | Đã xác nhận trước đó presence/thách đấu chỉ có BroadcastChannel/localStorage và backend chưa xử lý các sự kiện tương ứng. WebSocket presence và relay thách đấu vừa được nối; còn cần xác minh 2 thiết bị, reconnect, từ chối/hủy và phòng đấu. | `useAnimaRealtime.ts`<br>`RealtimePvpPanel.tsx`<br>`devnexus-backend/app/routes/battle_pets.py` |
-| **8** | **PvP realtime và kết quả có thẩm quyền** | `[ĐANG THỰC HIỆN]` 🔄 | Queue và relay hành động có prototype; chưa được xem là PvP hoàn chỉnh. Client vẫn tự mô phỏng sát thương/Elo, chưa có xác thực hành động, chống gửi lặp, settlement Elo/phần thưởng ở server hoặc replay protection. Kiểm thử 2 tab không thay thế kiểm thử 2 thiết bị. | `battle_pets.py`<br>`useAnimaRealtime.ts`<br>`RealtimePvpPanel.tsx`<br>`pvpEloService.ts` |
+| **8** | **PvP realtime và kết quả có thẩm quyền** | `[ĐANG THỰC HIỆN]` 🔄 | Sổ Elo của hàng chờ đã do server giữ (mục 37): rating client gửi lên bị bỏ qua, thắng/thua/chuỗi chỉ cộng khi trận kết thúc và mỗi `matchId` chỉ ghi một lần. Chưa xong: chỉ số thú vẫn do client gửi, sổ Elo một tiến trình (đặt `PVP_RATING_FILE` để giữ qua lần restart), chưa có Redis/DB dùng chung và chưa xác minh hai thiết bị. | `rating-store.ts`<br>`connection-manager.ts`<br>`useAnimaRealtime.ts` |
 | **9** | **Đánh giá độ khó và cân bằng** | `[ĐÃ HOÀN THÀNH]` ✅ | Đánh giá lịch sử được ghi tại §22–23. Các số liệu cũ Lv 70/độ dốc cấp và ghi chú “thiếu thể lực” cần được hiểu theo snapshot cũ; cơ chế stamina và điều chỉnh chiến dịch đã được triển khai, cân bằng thực tế vẫn cần dữ liệu playtest. | `campaignStages.ts`<br>`BeastArenaGame.tsx`<br>`beastEconomy.ts` |
 | **10** | **Triển khai Tinh Chỉnh Cân Bằng Độ Khó (Stamina System, Smart AI & Làm mịn 30 Ải)** | `[ĐÃ HOÀN THÀNH]` ✅ | • **Hệ thống Thể Lực (Stamina Gate)**: 100/100 ⚡, tiêu hao 10-15 ⚡ mỗi ải, tự động hồi phục 1 điểm mỗi 3 phút, nạp nhanh 60 ⚡ bằng 50 💎; hiển thị thanh thể lực trên HUD và chặn cày spam vô hạn.<br>• **Smart Tactical AI**: Kẻ địch biết dùng Controller khóa mục tiêu ATK cao nhất, Assassin ưu tiên dứt điểm mục tiêu máu thấp, dồn đòn vào tướng bị vỡ giáp (Def Break); Tanker/Supporter biết dùng kỹ năng Hồi Máu / Tạo Khiên bảo hộ đồng đội khi máu dưới 45%.<br>• **Làm mịn cấp độ 30 Ải**: Điều chỉnh nhịp tăng cấp mượt mà từ ải 20 đến 29 (trùm cuối đạt Lv 65 thay vì 70), trang bị Cổ Ngữ chuyên biệt (Vitality, Fury, Swift) và số Sao cho Boss. | `beastInventoryService.ts`<br>`campaignStages.ts`<br>`BeastArenaGame.tsx`<br>`CampaignIslandMap.tsx`<br>`AnimaArenaPage.tsx`<br>`stamina-system.test.ts` |
 | **11** | **Giới hạn cấp mùa 1 và migration save cũ** | `[ĐÃ HOÀN THÀNH]` ✅ | `MAX_BEAST_LEVEL = 65`; các migration reset/nén cấp và bù tài nguyên đã được triển khai. Chi tiết reset level 1 hiện hành nằm tại §26; không dùng mô tả cũ “nén về Lv65” để phủ định reset mùa đã chọn. | `beastInventoryService.ts`<br>`AnimaArenaPage.tsx`<br>`level-cap.test.ts` |
@@ -1190,7 +1193,7 @@ Mốc **100 thú** là đích Sổ tay (mỗi entry = một `BeastSpeciesDef` c�
 ### Bốn trục (giữ tách)
 
 1. **Tộc (`group`)** — TFT Origin: 2 thú cùng tộc mới có bonus mềm (sau playtest).
-2. **Hệ (`element`)** — khắc/kháng 9 hệ như hiện tại.
+2. **Hệ (`element`)** — mỗi loài một hệ. Cùng dáng rồng nhưng khác hệ là hai loài. Mỗi hệ khắc đúng 2 hệ và bị kháng đúng 2 hệ, kể cả Quang và Ám. Khắc/kháng tính theo hệ của chiêu vào hệ của loài bị đánh. Chiêu trùng hệ loài được x1.15. Đội cùng hệ được thưởng công. Đội ba hệ được thưởng máu. Nhánh tiến hóa giữ nguyên tộc.
 3. **Vai trò (`role`)** — tank / đấu sĩ / sát thủ / xạ thủ / hỗ trợ / khống chế.
 4. **Độ hiếm** — Thường → Hiếm → Sử thi → Huyền thoại → Thần thoại. Rarity = visual + nguồn nhận + shard, **không** = thắng PvP.
 
@@ -1229,7 +1232,7 @@ Gacha 5 bậc và pity 40 **giữ nguyên** khi thêm loài vào pool.
 | `zephyr_lynx` | Phong Ly Xạ | Phong | Xạ thủ | Hiếm | Dấu ấn |
 | `volt_osprey` | Lôi Ưng Dương | Lôi | Xạ thủ | Sử thi | Dấu ấn |
 | `halo_bison` | Quang Ngưu Khiên | Quang | Tank | Sử thi | Khiêu khích + chia khiên |
-| `dew_moth` | Sương Nga | Mộc | Hỗ trợ | Thường | Gột rửa |
+| `dew_moth` | Bướm Sương | Mộc | Hỗ trợ | Thường | Gột rửa |
 | `shade_naga` | Ám Xà Ảnh | Ám | Khống chế | Sử thi | Dấu ấn |
 | `granite_boar` | Thạch Trư | Thổ | Đấu sĩ | Hiếm | Phản đòn |
 | `rime_weasel` | Băng Điêu | Băng | Sát thủ | Thường | Dấu ấn |
@@ -1237,7 +1240,7 @@ Gacha 5 bậc và pity 40 **giữ nguyên** khi thêm loài vào pool.
 | `quill_porcupine` | Trư Tiên Gai | Mộc | Tank | Hiếm | Khiêu khích |
 | `mirror_carp` | Kính Lý | Thủy | Hỗ trợ | Hiếm | Gột rửa |
 | `basalt_ape` | Hắc Nham Viên | Thổ | Đấu sĩ | Sử thi | Phản đòn |
-| `prism_moth` | Lăng Kính Nga | Quang | Hỗ trợ | Hiếm | Gột rửa |
+| `prism_moth` | Bướm Lăng Kính | Quang | Hỗ trợ | Hiếm | Gột rửa |
 | `gale_hare` | Phong Thố | Phong | Sát thủ | Thường | Dấu ấn |
 | `obsidian_lynx` | Huyền Ly | Ám | Đấu sĩ | Huyền thoại | Phản đòn |
 
@@ -1260,7 +1263,7 @@ Sổ tay lọc tộc / hệ / độ hiếm / đổi mảnh / ải / mùa. Previe
 - **Cực quang**: đội Băng 3, đội Quang 3, trùm `aurora_wyrm`
 - **Nhật thực**: đội Ám 3, tank Phong, xạ thủ Thổ, trùm `eclipse_empress`
 
-`validateBeastCatalog()` bắt trùng id/pokedex/skill và đúng 100 loài. Telemetry pick/win local (`anima_beasts_pick_win_v1`). Lịch live ops xoay 4 tuần trên gacha. Gacha 3/9/28/35/25 giữ nguyên.
+`validateBeastCatalog()` bắt trùng id/pokedex/skill và đúng 99 loài sau khi gỡ Cửu Vĩ Thiên Hồ. Telemetry pick/win local (`anima_beasts_pick_win_v1`). Lịch live ops xoay 4 tuần trên gacha. Gacha 3/9/28/35/25 giữ nguyên.
 
 Chưa làm: model silhouette riêng, backend telemetry.
 
@@ -1347,5 +1350,63 @@ Chưa làm: model silhouette riêng, backend telemetry.
 - **Test suites**: 21/21 passed (137/137 tests passed 100%), bao gồm `passive-traits.test.ts` (17 tests).
 - **Production Build**: `built in 29.30s` không lỗi bundle hay TypeScript.
 
+## 37. Sổ Elo hàng chờ do server giữ (2026-11-06)
 
-\n
+### Trạng thái: `[ĐANG THỰC HIỆN]` — lát cắt đầu của mục PvP kết quả server
+
+- `QUEUE_JOIN.rating` không còn được dùng để xếp hạng hoặc ghép trận. Server giữ rating, thắng, thua và chuỗi theo `guestId`.
+- Khi trận kết thúc hoặc bị hủy, sổ chỉ ghi `matchId` một lần rồi gửi `PVP_PROFILE` cùng `ratingChanges` đã gắn `guestId`.
+- Client chỉ cập nhật bảng hạng từ các message đó.
+- Đặt `PVP_RATING_FILE` nếu muốn giữ sổ qua lần restart của một tiến trình. Nhiều worker vẫn cần kho dùng chung.
+- Chưa làm trong lát này: chỉ số và quyền sở hữu thú vẫn do client gửi; chưa có kiểm thử hai thiết bị.
+
+## 38. Thú khởi đầu, model Meshy và sân 3D (2026-11-07)
+
+Mục này là quy tắc hiện hành. Nó thay trứng ở §1 hạng mục 1 và §2.A, sàn 2D siêu nhẹ ở §29, và chi phí thể lực 10/15 ở §25.
+
+### Đã chốt
+
+- Mùa lưu `newbie-2026-11-07` xóa tiến trình thú trên máy khi mở bản mới. Bản cloud mùa cũ bị bản tân thủ ghi đè lúc đăng nhập. Không xóa bảng database.
+- Ba thú khởi đầu vẫn là cấp 1, Thường, đủ ba vai, không random độ hiếm. Đấu sĩ là Tiểu Hỏa Tích và đỡ đòn là Tiểu Thủy Quy, vì không có loài Thường khác cùng tầm chỉ số ở hai vai đó. Hỗ trợ quay trong Ngọc Thố, Mầm Xanh, Bướm Sương, Sên Rêu, Dơi Muội, Sương Tế và Quang Thố. Random độ hiếm chỉ ở triệu hồi.
+- Đội có sáu ô, hai hàng ba ô. Hàng trước là ô 1–3, hàng sau là ô 4–6. Con nào cũng đứng được mọi ô. Ô trống giữ trống khi vào trận. Gợi ý người mới vẫn là một tiên phong và hỗ trợ, nhưng không khóa ô.
+- Cấp 1–2 là con nhỏ, scale `0.72`. Không vỏ trứng, không `OVIPAROUS_ARCHETYPES`, không `EggShellCradle`.
+- Tiểu Hỏa Tích dùng `public/assets/models/beasts/ember-lizard.glb`. Nguồn Meshy, giấy phép CC BY 4.0, ghi công trong `meshy-ember-lizard-license.txt`. File chỉ có clip `Walk`. Lúc đứng phát chính clip đó ở tốc độ 0,55. Khớp bàn chân được làm mượt nhưng vẫn giữ nhịp bước, tránh đứng khựng. Mũi model cùng hướng các cast Quaternius, nên không cộng thêm nửa vòng. Sân một hướng: người chơi ở +Z quay lưng về camera, địch ở −Z quay mặt về người chơi. Camera ở phía người chơi, cao vừa đủ để hàng sau không bị hàng trước và vành đường che.
+- Sân Đấu luôn 3D. Mất ngữ cảnh WebGL thì khôi phục hoặc dựng lại sân 3D. Không chuyển sang thẻ thú 2D.
+- Tung chiêu hiện tên chiêu trên sân. Đòn thường kéo khoảng 0,56 giây, AoE khoảng 0,72 giây. Lượt chờ khoảng 0,88 giây (0,42 giây khi tốc độ x2).
+- Tab Đấu dùng icon hai kiếm, không dùng icon đấu vật.
+- Thể lực trần 10. Ải thường tốn 1, elite tốn 2, boss và trùm tốn 3. Hồi 1 điểm mỗi 3 phút. Gói hồi: 80 kim cương = 3 thể lực.
+- Triệu hồi trong code: Thường 40%, Hiếm 40%, Sử thi 15%, Huyền thoại 4%, Thần thoại 1%. Pity 90 lượt; lượt pity có 10% ra Thần thoại, phần còn lại là Huyền thoại. Các mục cũ ghi tỉ lệ 3/9/28/35/25 và pity 40 không còn là bảng đang chạy.
+
+### Chưa làm
+
+- Clip Idle, Attack, Hit và Death riêng cho Tiểu Hỏa Tích. Meshy bản thú bốn chân hiện chỉ xuất Walk, và gói miễn phí không tải được GLB có texture. Model chưa có xương được helper nội bộ gắn rig và trọng số theo bề mặt mesh. Rig Meshy đã có thì giữ nguyên.
+- Model riêng cho các loài vẫn dùng chung mesh.
+- Clip đi, đánh, trúng, chết cho các mesh Meshy mới. Kỳ Lân và Bạch Hổ hiện chỉ có dáng nghỉ hoặc một clip đi.
+
+## 39. Rà soát đối chiếu plan, game khác và code (2026-11-07)
+
+Mục này ghi quyết định đội hình sau khi đối chiếu game khác. Các mục cũ nói đội 3 ô không còn là luật xếp đội.
+
+### Đội hình
+
+- Bảng chọn đội và sân đấu mỗi bên đều là **hai hàng, sáu ô** (ba trước, ba sau). Ô trống giữ trống. Không tự lấy thú trong kho lấp chỗ.
+- Mọi vai đứng được mọi ô. Hàng trước (ô 1–3) là chỗ đứng gần địch. Đòn đơn của đấu sĩ, đỡ đòn, hỗ trợ và khống chế chỉ chọn thú còn sống ở hàng trước. Sát thủ và xạ thủ bắn xuyên. Khiêu khích thắng luật này. Đòn cả hàng trúng mọi thú còn sống.
+- Ải hiện có ba thú địch thì ba thú đó đứng hàng trước. Hàng sau địch trống cho đến khi ải có đủ thú.
+- Synergy “đủ 3” vẫn kích khi đội có từ ba thú. Chưa chỉnh lại hệ số cho đội sáu.
+- Kéo-thả là lối tắt. Bấm ô rồi bấm hình thú vẫn xếp được.
+- Trang thú: bốn chỉ số nằm trong khung với hình, có icon và tooltip. Nội tại và chiêu nằm ngay dưới khung, mỗi chiêu có icon hệ và loại đòn. Tab Nuôi dùng icon cho cấp, sao, thân mật và rune. Nút luyện, tiến hóa và rèn giữ nguyên.
+
+### Plan cũ lệch với code đang chạy
+
+- Tỉ lệ triệu hồi 3/9/28/35/25 và pity 40 trong các mục P2–P4 không còn hiệu lực. Bảng chạy là §38: 40/40/15/4/1, pity 90.
+- §34 nói nội tại catalog chưa chạy. §36 đã đưa nội tại có luật vào trận. Mục sau thắng.
+- §38 trước đây nói Tiểu Hỏa Tích đứng yên không phát Walk. Nay có phát Walk chậm sau khi lọc khớp giật.
+- Ba loài có mesh riêng: Tiểu Hỏa Tích, Bạch Hổ, Kỳ Lân. 97 loài còn lại dùng chung hình. Prompt làm mesh nằm ở `docs/beast-mesh-prompts.md`. Chưa tải mesh thương mại.
+
+### Chưa nên làm trong lượt này
+
+- Khóa vai theo ô, hoặc tự thêm thú vào ô trống.
+- Mesh riêng cho 97 loài.
+- Sửa chỉ số combat hàng loạt khi chưa có số liệu pick/win.
+- Đấu PvP 1v1 vẫn lấy lát đội gọn, chưa thành 6 đấu 6.
+

@@ -1,4 +1,5 @@
 const GUEST_ID_KEY = "anima_arena_guest_id";
+const ACTIVE_ACCOUNT_GUEST_KEY = "anima_active_account_id";
 const GUEST_LINKED_ACCOUNT_KEY = "anima_arena_linked_account";
 const DISPLAY_NAME_KEY = "anima_arena_display_name";
 
@@ -15,6 +16,7 @@ function getStorage() {
   return {
     getItem: (k: string) => memoryStore.get(k) || null,
     setItem: (k: string, v: string) => memoryStore.set(k, v),
+    removeItem: (k: string) => memoryStore.delete(k),
     clear: () => memoryStore.clear(),
   };
 }
@@ -27,8 +29,16 @@ export interface GuestProfile {
   createdAt: string;
 }
 
+export function setActiveAccountGuestId(accountId: string | null): void {
+  const storage = getStorage();
+  if (accountId) storage.setItem(ACTIVE_ACCOUNT_GUEST_KEY, accountId);
+  else storage.removeItem(ACTIVE_ACCOUNT_GUEST_KEY);
+}
+
 export function getOrCreateGuestId(): string {
   const storage = getStorage();
+  const accountGuestId = storage.getItem(ACTIVE_ACCOUNT_GUEST_KEY);
+  if (accountGuestId) return accountGuestId;
   let guestId = storage.getItem(GUEST_ID_KEY);
   if (!guestId) {
     const randomHex = Math.random().toString(36).substring(2, 10) + Date.now().toString(36).substring(4);

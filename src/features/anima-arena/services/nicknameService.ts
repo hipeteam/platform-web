@@ -80,7 +80,7 @@ export const NICKNAME_NOUNS = [
   "Lôi Xà",
   "Thần Quy",
   "Tiểu Long",
-  "Cửu Vĩ Hồ",
+  "Linh Hồ",
   "Huyền Vũ",
   "Thanh Long",
   "Chu Tước",

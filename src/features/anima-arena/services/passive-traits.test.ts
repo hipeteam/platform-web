@@ -55,8 +55,8 @@ describe('Passive Trait Combat Engine', () => {
       expect(p?.name).toContain('Niết Bàn');
     });
 
-    it('identifies CC immunity for nine_tails_curse', () => {
-      expect(isCrowdControlImmune('fox_kitsune')).toBe(true);
+    it('does not grant crowd-control immunity to the fox line', () => {
+      expect(isCrowdControlImmune('fox_flame')).toBe(false);
       expect(isCrowdControlImmune('ember_lizard')).toBe(false);
     });
   });
@@ -162,8 +162,8 @@ describe('Passive Trait Combat Engine', () => {
       expect(res.bonusCritRate).toBe(0.2);
     });
 
-    it('grants 40% bonus crit damage for nine_tails_curse', () => {
-      expect(computePassiveCritDmgMultiplier('fox_kitsune')).toBe(1.4);
+    it('keeps crit damage at the base multiplier for the fire fox', () => {
+      expect(computePassiveCritDmgMultiplier('fox_flame')).toBe(1);
     });
 
     it('penetrates 30% armor for apex_predator', () => {

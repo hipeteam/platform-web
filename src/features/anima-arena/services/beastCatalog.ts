@@ -1,7 +1,7 @@
-import type { BeastSpeciesDef, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
+import type { BeastSpeciesDef, BeastVariant, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
 import { P3_CATALOG } from './beastCatalogP3';
 import { P4_CATALOG } from './beastCatalogP4';
-export { P3_SPECIES_IDS, SEASON_CONFIG } from './beastCatalogP3';
+export { P3_SPECIES_IDS, SEASON_CONFIG, SEASON_ROAD } from './beastCatalogP3';
 export { P4_SPECIES_IDS } from './beastCatalogP4';
 
 // Front view: PokeAPI Showdown animated gif (legacy fallback)
@@ -114,7 +114,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'carrot_kick', name: 'Đạp Cỏ Nhanh', element: 'nature', power: 38, energyCost: 0, category: 'physical', description: 'Cú đạp lẹ làng hồi 1 Năng lượng' },
       { id: 'heal_herbs', name: 'Thảo Dược Trị Liệu', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Hồi 25% HP tối đa cho đồng đội thấp máu nhất', healPercent: 25, healTarget: 'lowest_hp_ally' },
-      { id: 'moon_blessing', name: 'Ánh Trăng Chúc Phúc', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Tạo Khiên bằng 25% HP tối đa cho toàn đội', effectType: 'barrier', barrierPercent: 0.25, effectDuration: 2 },
+      { id: 'moon_blessing', name: 'Nguyệt Thảo Hộ Đội', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Ngọc thố dựng khiên lá bằng 25% HP tối đa cho toàn đội', effectType: 'barrier', barrierPercent: 0.25, effectDuration: 2 },
     ],
     description: 'Chú thỏ trắng nhanh nhẹn với đôi tai dài tinh tường, linh thú hỗ trợ đáng yêu nhưng vô cùng bền bỉ.',
   },
@@ -135,7 +135,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 650, atk: 68, def: 64, spd: 105, critRate: 0.16, critDmg: 1.55 },
     skills: [
       { id: 'rapid_punch', name: 'Ngọc Thố Liên Hoàn Cước', element: 'nature', power: 55, energyCost: 0, category: 'physical', description: 'Liên hoàn cước hồi 1 Năng lượng' },
-      { id: 'moon_barrier', name: 'Khiên Trăng Hộ Thể', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Tạo Khiên Chắn 30% HP tối đa', effectType: 'barrier', effectDuration: 2 },
+      { id: 'moon_barrier', name: 'Khiên Ngọc Hộ Thể', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Chiến thố dựng khiên ngọc thảo bằng 30% HP tối đa', effectType: 'barrier', effectDuration: 2 },
       { id: 'starlight_heal', name: 'Tinh Tú Trùng Sinh', element: 'nature', power: 120, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch và hồi 15% HP tối đa cho đồng minh', healPercent: 15, healTarget: 'all_allies' },
     ],
     description: 'Khoác giáp ngọc bích, sử dụng quyền pháp nhanh nhẹn kết hợp ma pháp ánh trăng bảo hộ bạn đồng hành.',
@@ -149,7 +149,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'rabbit',
     element: 'light',
     role: 'support',
-    rarity: 'Legendary',
+    rarity: 'Epic',
     stage: 3,
     passiveTrait: { id: 'immortal_moon', name: 'Nguyệt Cung Bất Diệt', description: 'Khi đồng đội tử trận, tự động hồi sinh với 35% HP (1 lần/trận).' },
     baseStats: { hp: 940, atk: 92, def: 95, spd: 125, critRate: 0.20, critDmg: 1.7 },
@@ -161,7 +161,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     description: 'Thần thú ngự tại Cung Quảng Hàn, nắm giữ quyền năng chữa lành và điều khiển dòng ánh sáng tinh tú.',
   },
 
-  // --- FOX LINE (Assassin: Linh Hồ -> Hỏa Hồ -> Cửu Vĩ Kitsune) ---
+  // --- FOX LINE (Assassin: Linh Hồ -> Tam Vĩ Hỏa Hồ) ---
   fox_spirit: {
     id: 'fox_spirit',
     pokedexId: 1004,
@@ -195,8 +195,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'assassin',
     rarity: 'Rare',
     stage: 2,
-    evolvesTo: 'fox_kitsune',
-    evolveLevel: 35,
     passiveTrait: { id: 'triple_tail', name: 'Tam Vĩ Hỏa Luân', description: 'Mỗi đòn đánh bạo kích lập tức hồi 1 Năng lượng.' },
     baseStats: { hp: 610, atk: 95, def: 58, spd: 118, critRate: 0.25, critDmg: 1.8 },
     skills: [
@@ -205,26 +203,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'crimson_lotus', name: 'Hồng Liên Huyết Sát', element: 'fire', power: 155, energyCost: 3, category: 'special', description: 'Tạo đóa sen lửa phát nổ thiêu rụi mục tiêu yếu nhất' },
     ],
     description: 'Mọc ra 3 chiếc đuôi rực lửa uốn lượn, tốc độ săn mồi cực nhanh và sắc sảo.',
-  },
-  fox_kitsune: {
-    id: 'fox_kitsune',
-    pokedexId: 1006,
-    name: 'Cửu Vĩ Thiên Hồ',
-    title: 'Thần Hồ Vạn Tượng',
-    group: 'mythic',
-    archetype: 'fox',
-    element: 'fire',
-    role: 'assassin',
-    rarity: 'Legendary',
-    stage: 3,
-    passiveTrait: { id: 'nine_tails_curse', name: 'Cửu Vĩ Yêu Đồng', description: 'Miễn nhiễm khống chế và tăng 40% Sát thương Bạo kích.' },
-    baseStats: { hp: 860, atk: 135, def: 78, spd: 140, critRate: 0.32, critDmg: 2.1 },
-    skills: [
-      { id: 'kitsune_strike', name: 'Thiên Hồ Thần Trảo', element: 'fire', power: 72, energyCost: 0, category: 'physical', description: 'Xé rách không gian hồi 1 Năng lượng' },
-      { id: 'fox_curse_fire', name: 'U Minh Yêu Hỏa Trận', element: 'fire', power: 115, energyCost: 2, category: 'special', description: 'Phá giáp 45% và làm Choáng đối thủ', effectType: 'stun', effectChance: 0.5, effectDuration: 1 },
-      { id: 'nine_tailed_annihilation', name: 'Cửu Vĩ Thiên Hỏa Phần Diệt', element: 'fire', power: 195, energyCost: 3, category: 'special', description: '9 ngọn lửa cửu vĩ dồn nén thiêu rụi kẻ địch ngay lập tức' },
-    ],
-    description: 'Thần thú Cửu Vĩ nắm giữ yêu hỏa viễn cổ, mỗi chiếc đuôi đại diện cho một sức mạnh hủy diệt.',
   },
 
   // --- TURTLE LINE (Tank: Tiểu Thủy Quy -> Hải Ba Linh Quy -> Huyền Vũ) ---
@@ -277,20 +255,20 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     pokedexId: 9,
     name: 'Huyền Vũ Thần Pháo',
     title: 'Bắc Phương Huyền Vũ',
-    group: 'mythic',
+    group: 'beast',
     archetype: 'turtle',
     element: 'water',
     role: 'ranged',
-    rarity: 'Legendary',
+    rarity: 'Rare',
     stage: 3,
     passiveTrait: { id: 'black_tortoise_aegis', name: 'Huyền Vũ Thần Giáp', description: 'Mai chịu đòn, họng pháo bắn từ hàng sau — không phải tank tuyến đầu.' },
     baseStats: { hp: 820, atk: 118, def: 98, spd: 84, critRate: 0.18, critDmg: 1.7 },
     skills: [
       { id: 'water_pulse', name: 'Mạch Nước Xung Kích', element: 'water', power: 65, energyCost: 0, category: 'special', description: 'Bắn xung lực nước hồi 1 Năng lượng' },
-      { id: 'ice_beam', name: 'Tia Băng Xuyên Sương', element: 'ice', power: 90, energyCost: 2, category: 'special', description: 'Có 45% đóng băng đối thủ 1 lượt', effectType: 'freeze', effectChance: 0.45, effectDuration: 1 },
+      { id: 'ice_beam', name: 'Huyền Vũ Xuyên Lưu', element: 'water', power: 90, energyCost: 2, category: 'special', description: 'Pháo nước phương Bắc, 45% khóa cứng đối thủ 1 lượt', effectType: 'freeze', effectChance: 0.45, effectDuration: 1 },
       { id: 'hydro_cannon', name: 'Huyền Vũ Thần Uy Đại Pháo', element: 'water', power: 175, energyCost: 3, category: 'special', description: 'Thần pháo phóng luồng nước xuyên thủng toàn bộ phòng ngự' },
     ],
-    description: 'Tứ Tượng phương Bắc: họng pháo thủy lực từ hàng sau, khác Thủy Tể Đầm tank tuyến đầu.',
+    description: 'Quy trong bộ long, lân, quy, phụng. Tứ Tượng phương Bắc bắn từ hàng sau, khác Thủy Tể Đầm đứng tuyến đầu.',
   },
 
   // --- FIRE REPTILE/BEAST LINE (Fighter: Tiểu Hỏa Tích -> Hỏa Khủng Long -> Hắc Hỏa Thần Long) ---
@@ -343,11 +321,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     pokedexId: 6,
     name: 'Hắc Hỏa Thần Long',
     title: 'Bá Chủ Viễn Cổ',
-    group: 'mythic',
+    group: 'beast',
     archetype: 'dragon',
     element: 'fire',
     role: 'fighter',
-    rarity: 'Legendary',
+    rarity: 'Epic',
     stage: 3,
     passiveTrait: { id: 'solar_power', name: 'Thần Diễm Viễn Cổ', description: 'Mọi đòn đánh bạo kích tự động gây hiệu ứng Thiêu Đốt.' },
     baseStats: { hp: 920, atk: 125, def: 90, spd: 100, critRate: 0.22, critDmg: 1.85 },
@@ -356,7 +334,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'flare_blitz', name: 'Hỏa Thần Cuồng Nộ', element: 'fire', power: 105, energyCost: 2, category: 'physical', description: 'Phá giáp đối thủ 35% trong 2 lượt', effectType: 'def_break', effectChance: 0.65, effectDuration: 2 },
       { id: 'blast_burn', name: 'Thiên Hỏa Phần Diệt', element: 'fire', power: 185, energyCost: 3, category: 'special', description: 'Tuyệt kỹ tối thượng thiêu rụi toàn bộ chiến trường' },
     ],
-    description: 'Sải cánh bao trùm bầu trời, ngọn lửa từ miệng có thể làm tan chảy cả đá granite ngàn năm.',
+    description: 'Rồng cánh phương Tây. Lửa và cánh bao trời, khác long không cánh của Khởi Nguyên Long Thần.',
   },
 
   // --- NATURE FLORA/BEAST LINE (Support/Titan) ---
@@ -378,7 +356,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'vine_whip', name: 'Roi Mây Gai Nhọn', element: 'nature', power: 42, energyCost: 0, category: 'physical', description: 'Quất roi mây hồi 1 Năng lượng' },
       { id: 'leech_seed', name: 'Ký Sinh Hút Máu', element: 'nature', power: 60, energyCost: 1, category: 'special', description: 'Hồi 40% sát thương gây ra', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
-      { id: 'solar_beam_junior', name: 'Tụ Quang Pháo', element: 'nature', power: 115, energyCost: 3, category: 'special', description: 'Hấp thụ ánh sáng mặt trời bắn chùm tia cực mạnh' },
+      { id: 'solar_beam_junior', name: 'Tụ Mộc Pháo', element: 'nature', power: 115, energyCost: 3, category: 'special', description: 'Mầm xanh hút sinh khí rừng rồi bắn chùm gai' },
     ],
     description: 'Hạt mầm trên lưng lớn lên từng ngày nhờ quang hợp và năng lượng từ đất mẹ.',
   },
@@ -409,11 +387,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     pokedexId: 3,
     name: 'Vạn Cổ Thụ Thần',
     title: 'Chúa Tể Địa Linh',
-    group: 'ancient',
+    group: 'beast',
     archetype: 'titan',
     element: 'nature',
     role: 'support',
-    rarity: 'Legendary',
+    rarity: 'Rare',
     stage: 3,
     passiveTrait: { id: 'thick_fat', name: 'Mộc Thần Vực Dậy', description: 'Khi bị tấn công chí mạng, tự động hồi ngay 18% HP.' },
     baseStats: { hp: 1020, atk: 106, def: 112, spd: 80, critRate: 0.18, critDmg: 1.65 },
@@ -435,14 +413,14 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'rodent',
     element: 'lightning',
     role: 'assassin',
-    rarity: 'Rare',
+    rarity: 'Common',
     stage: 1,
     evolvesTo: 'thunder_monarch',
     evolveLevel: 30,
     passiveTrait: { id: 'static_shock', name: 'Tĩnh Điện Phản Chấn', description: 'Khi bị trúng đòn cận chiến, có 25% làm tê liệt kẻ địch.' },
     baseStats: { hp: 440, atk: 80, def: 44, spd: 118, critRate: 0.25, critDmg: 1.7 },
     skills: [
-      { id: 'quick_attack', name: 'Điện Quang Thạch Hỏa', element: 'lightning', power: 45, energyCost: 0, category: 'physical', description: 'Lướt đòn chớp nhoáng hồi 1 Năng lượng' },
+      { id: 'quick_attack', name: 'Điện Quang Cắn Lướt', element: 'lightning', power: 45, energyCost: 0, category: 'physical', description: 'Chuột sét cắn lướt, hồi 1 Năng lượng' },
       { id: 'thunderbolt', name: 'Thập Vạn Vôn Sét', element: 'lightning', power: 85, energyCost: 1, category: 'special', description: 'Có 35% làm Choáng đối thủ 1 lượt', effectType: 'stun', effectChance: 0.35, effectDuration: 1 },
       { id: 'volt_tackle', name: 'Lôi Điện Oanh Kích', element: 'lightning', power: 145, energyCost: 3, category: 'physical', description: 'Bọc tia sét quanh thân lao thẳng vào kẻ địch' },
     ],
@@ -453,11 +431,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     pokedexId: 26,
     name: 'Lôi Đình Cuồng Thú',
     title: 'Thiên Phạt Chi Lôi',
-    group: 'mythic',
+    group: 'beast',
     archetype: 'rodent',
     element: 'lightning',
     role: 'assassin',
-    rarity: 'Legendary',
+    rarity: 'Rare',
     stage: 2,
     passiveTrait: { id: 'lightning_rod', name: 'Lôi Đình Tụ Khí', description: 'Mỗi lượt tự tăng 6% Tốc độ SPD (cộng dồn tối đa 5 lần).' },
     baseStats: { hp: 820, atk: 118, def: 68, spd: 135, critRate: 0.30, critDmg: 1.95 },
@@ -504,7 +482,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'raptor',
     element: 'ice',
     role: 'assassin',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 2,
     evolvesTo: 'rex_primordial',
     evolveLevel: 45,
@@ -573,7 +551,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'slime',
     element: 'ice',
     role: 'controller',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 2,
     passiveTrait: { id: 'frozen_gel', name: 'Băng Giáp Phản Xạ', description: 'Kẻ địch đánh trúng Slime bị giảm 20% Tốc độ SPD.' },
     baseStats: { hp: 820, atk: 75, def: 98, spd: 65, critRate: 0.15, critDmg: 1.6 },
@@ -593,7 +571,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'golem',
     element: 'earth',
     role: 'tank',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 2,
     passiveTrait: { id: 'rune_fortress', name: 'Trận Pháp Phù Văn', description: 'Khởi đầu trận với Khiên Chắn +30% HP tối đa.' },
     baseStats: { hp: 960, atk: 85, def: 125, spd: 40, critRate: 0.12, critDmg: 1.5 },
@@ -618,7 +596,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'dragon',
     element: 'light',
     role: 'ranged',
-    rarity: 'Legendary',
+    rarity: 'Epic',
     stage: 3,
     passiveTrait: { id: 'multiscale', name: 'Vảy Rồng Bất Khả Xâm Phạm', description: 'Khi đầy máu, nhận giảm 50% sát thương từ đòn đánh đầu tiên.' },
     baseStats: { hp: 980, atk: 126, def: 98, spd: 96, critRate: 0.20, critDmg: 1.8 },
@@ -627,7 +605,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'dragon_dance', name: 'Long Vũ Thần Công', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Tăng 35% ATK trong 3 lượt', effectType: 'atk_up', effectChance: 1.0, effectDuration: 3 },
       { id: 'hyper_beam', name: 'Quang Ba Thần Nộ', element: 'light', power: 190, energyCost: 3, category: 'special', description: 'Chùm sáng năng lượng hủy diệt xuyên thấu' },
     ],
-    description: 'Linh vật của sự nhân từ và hòa bình nhưng khi giận dữ có thể lật nhào cả bão tố biển khơi.',
+    description: 'Long phương Đông trong bộ long, lân, quy, phụng. Thân dài, có sừng, không cánh dơi.',
   },
   phoenix_solar: {
     id: 'phoenix_solar',
@@ -647,7 +625,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'sacred_heal_flame', name: 'Thần Hỏa Trị Liệu', element: 'fire', power: 0, energyCost: 2, category: 'status', description: 'Hồi 35% HP tối đa và tăng công cho toàn đội', healPercent: 35, healTarget: 'all_allies', effectType: 'atk_up', effectDuration: 2 },
       { id: 'phoenix_cataclysm', name: 'Niết Bàn Thiên Hỏa Phán Quyết', element: 'fire', power: 200, energyCost: 3, category: 'special', description: 'Bùng nổ biển lửa thiêu đốt tất cả kẻ địch', effectType: 'burn', effectChance: 1.0, effectDuration: 3 },
     ],
-    description: 'Thần thú Tứ Tượng phương Nam, ngọn lửa vĩnh cửu có thể thiêu rụi tà ma đồng thời ban sinh mệnh mới.',
+    description: 'Phụng trong bộ long, lân, quy, phụng. Tứ Tượng phương Nam, lửa vừa thiêu vừa ban lại sinh mệnh.',
   },
 
   // =========================================================================
@@ -663,7 +641,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'wolf',
     element: 'dark',
     role: 'assassin',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 2,
     evolvesTo: 'void_emperor',
     evolveLevel: 50,
@@ -729,13 +707,13 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'phoenix',
     element: 'ice',
     role: 'support',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'quiet_watch', name: 'Canh Gác Tĩnh Lặng', description: 'Giữ nhịp đội hình bằng khả năng hỗ trợ đồng minh bị thương.' },
     baseStats: { hp: 680, atk: 64, def: 78, spd: 96, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'mist_feather', name: 'Vũ Sương Êm Dịu', element: 'ice', power: 40, energyCost: 0, category: 'special', description: 'Lướt qua mục tiêu bằng luồng gió lạnh, hồi 1 Năng lượng.' },
-      { id: 'mist_herbs', name: 'Sương Lành Hồi Mạch', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Hồi 22% HP tối đa cho đồng minh thấp máu nhất.', healPercent: 22, healTarget: 'lowest_hp_ally' },
+      { id: 'mist_herbs', name: 'Sương Cú Hồi Mạch', element: 'ice', power: 0, energyCost: 1, category: 'status', description: 'Cú sương thổi hơi lạnh, hồi 22% HP tối đa cho đồng minh thấp máu nhất.', healPercent: 22, healTarget: 'lowest_hp_ally' },
       { id: 'owl_frost_circle', name: 'Vòng Trăng Băng Vũ', element: 'ice', power: 112, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch, có 30% đóng băng mỗi mục tiêu.', effectType: 'freeze', effectChance: 0.3, effectDuration: 1 },
     ],
     description: 'Cú ma thuật bay không tiếng động, dẫn đường cho đồng minh bằng những đốm sáng trong sương lạnh.',
@@ -749,7 +727,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'dragon',
     element: 'wind',
     role: 'controller',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'storm_pressure', name: 'Áp Suất Cuồng Phong', description: 'Chuyên làm rối đội hình bằng đòn đánh diện rộng và khống chế.' },
     baseStats: { hp: 700, atk: 76, def: 66, spd: 88, critRate: 0.14, critDmg: 1.55 },
@@ -829,7 +807,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'golem',
     element: 'earth',
     role: 'tank',
-    rarity: 'Epic',
+    rarity: 'Common',
     stage: 1,
     passiveTrait: { id: 'stone_carapace', name: 'Mai Đá Nhiều Lớp', description: 'Chịu đòn tuyến đầu và dựng khiên cho đồng minh.' },
     baseStats: { hp: 900, atk: 72, def: 116, spd: 42, critRate: 0.08, critDmg: 1.5 },
@@ -913,7 +891,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'phoenix',
     element: 'lightning',
     role: 'ranged',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'storm_dive', name: 'Bổ Nhào Tĩnh Điện', description: 'Đòn đánh xa xuyên giáp và đánh dấu mục tiêu ướt.' },
     baseStats: { hp: 560, atk: 108, def: 52, spd: 116, critRate: 0.22, critDmg: 1.7 },
@@ -933,7 +911,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'golem',
     element: 'light',
     role: 'tank',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'halo_wall', name: 'Vành Sáng Chắn', description: 'Khiêu khích để kéo hỏa lực khỏi hàng sau.' },
     baseStats: { hp: 980, atk: 62, def: 118, spd: 48, critRate: 0.08, critDmg: 1.4 },
@@ -947,7 +925,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   dew_moth: {
     id: 'dew_moth',
     pokedexId: 1027,
-    name: 'Sương Nga',
+    name: 'Bướm Sương',
     title: 'Cánh Sương Ban Mai',
     group: 'arcane',
     archetype: 'slime',
@@ -973,7 +951,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'dragon',
     element: 'dark',
     role: 'controller',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'shadow_brand', name: 'Thương Ấn Bóng', description: 'Đánh dấu rồi siết sát thương lên mục tiêu đó.' },
     baseStats: { hp: 610, atk: 90, def: 70, spd: 96, critRate: 0.16, critDmg: 1.6 },
@@ -993,7 +971,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'raptor',
     element: 'earth',
     role: 'fighter',
-    rarity: 'Rare',
+    rarity: 'Common',
     stage: 1,
     passiveTrait: { id: 'stone_hide', name: 'Da Đá Phản Lực', description: 'Nhận đòn rồi trả 25% sát thương đã xuyên khiên.' },
     baseStats: { hp: 720, atk: 88, def: 92, spd: 62, critRate: 0.14, critDmg: 1.55 },
@@ -1093,7 +1071,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'golem',
     element: 'earth',
     role: 'fighter',
-    rarity: 'Epic',
+    rarity: 'Rare',
     stage: 1,
     passiveTrait: { id: 'basalt_guard', name: 'Bao Cát Đá', description: 'Đỡ đòn rồi đấm trả.' },
     baseStats: { hp: 780, atk: 102, def: 88, spd: 68, critRate: 0.16, critDmg: 1.6 },
@@ -1107,7 +1085,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   prism_moth: {
     id: 'prism_moth',
     pokedexId: 1035,
-    name: 'Lăng Kính Nga',
+    name: 'Bướm Lăng Kính',
     title: 'Cánh Tách Sáng',
     group: 'arcane',
     archetype: 'phoenix',
@@ -1147,22 +1125,22 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   obsidian_lynx: {
     id: 'obsidian_lynx',
     pokedexId: 1037,
-    name: 'Huyền Ly',
-    title: 'Móng Núi Lửa Tắt',
+    name: 'Bạch Hổ',
+    title: 'Tây Phương Thủ Hộ',
     group: 'mythic',
     archetype: 'wolf',
-    element: 'dark',
+    element: 'light',
     role: 'fighter',
     rarity: 'Legendary',
     stage: 1,
-    passiveTrait: { id: 'obsidian_guard', name: 'Da Núi Tắt', description: 'Đấu sĩ Ám phản đòn, không trùng Dơi Hắc Vũ sát thủ.' },
+    passiveTrait: { id: 'obsidian_guard', name: 'Da Trắng', description: 'Đấu sĩ Quang phản đòn. Hổ trắng phía Tây của Tứ Tượng.' },
     baseStats: { hp: 820, atk: 110, def: 86, spd: 92, critRate: 0.2, critDmg: 1.7 },
     skills: [
-      { id: 'lynx_claw', name: 'Vuốt Huyền', element: 'dark', power: 52, energyCost: 0, category: 'physical', description: 'Quẹt móng, hồi 1 Năng lượng.' },
-      { id: 'glass_guard', name: 'Thế Núi Kính', element: 'dark', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
-      { id: 'eclipse_maul', name: 'Vồ Nhật Thực', element: 'dark', power: 175, energyCost: 3, category: 'physical', description: 'Vồ một mục tiêu, hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
+      { id: 'lynx_claw', name: 'Vuốt Trắng', element: 'light', power: 52, energyCost: 0, category: 'physical', description: 'Quẹt móng, hồi 1 Năng lượng.' },
+      { id: 'glass_guard', name: 'Thế Tây', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
+      { id: 'eclipse_maul', name: 'Vồ Bạch Hổ', element: 'light', power: 175, energyCost: 3, category: 'physical', description: 'Vồ một mục tiêu, hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
     ],
-    description: 'Linh miêu huyền thoại da núi lửa tắt, đỡ đòn rồi vồ — Legendary không buff stat phẳng hơn Epic cùng vai.',
+    description: 'Bạch Hổ phía Tây của Tứ Tượng. Đứng cạnh Long, Chu Tước và Huyền Vũ.',
   },
   ...P3_CATALOG,
   ...P4_CATALOG,
@@ -1210,6 +1188,25 @@ export const GACHA_BANNER = {
   PITY_MYTHIC_CHANCE_PERCENT: 10,
   FEATURED_WEIGHT: 3,
 };
+
+/** Non-mythic variant odds. Mythic pulls skip this table and are always celestial. */
+export const GACHA_VARIANT_RATES: { variant: BeastVariant; label: string; ratePercent: number }[] = [
+  { variant: 'celestial', label: 'Thiên thể', ratePercent: 5 },
+  { variant: 'shiny', label: 'Lấp lánh', ratePercent: 7 },
+  { variant: 'corrupted', label: 'Ám', ratePercent: 6 },
+  { variant: 'ancient', label: 'Cổ', ratePercent: 6 },
+  { variant: 'normal', label: 'Gốc', ratePercent: 76 },
+];
+
+export function rollGachaVariant(rarity: BeastRarity, roll: number): BeastVariant {
+  if (rarity === 'Mythic') return 'celestial';
+  let upperBound = 0;
+  for (const tier of GACHA_VARIANT_RATES) {
+    upperBound += tier.ratePercent;
+    if (roll * 100 < upperBound) return tier.variant;
+  }
+  return 'normal';
+}
 
 export const DUPLICATE_SHARD_BY_RARITY: Record<BeastRarity, number> = {
   Mythic: 60,
@@ -1264,7 +1261,6 @@ const SHARD_SHOP_SPECIES_IDS = [
   'void_emperor',
   'phoenix_solar',
   'rex_primordial',
-  'fox_kitsune',
   'rabbit_celestial',
   'inferno_dragon',
   'leviathan_cannon',

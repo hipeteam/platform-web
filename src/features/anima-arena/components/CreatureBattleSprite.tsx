@@ -63,7 +63,7 @@ const getSpeciesIllustration = (speciesId: string = '', element: ElementType = '
     return {
       emoji: '🦊',
       auraEmoji: '❄️',
-      badge: 'Cửu Vĩ Băng',
+      badge: 'Linh Hồ',
       bgGrad: 'radial-gradient(circle, #93c5fd 0%, #3b82f6 70%, #172554 100%)',
     };
   }

@@ -316,7 +316,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     baseStats: { hp: 470, atk: 84, def: 44, spd: 102, critRate: 0.16, critDmg: 1.6 },
     skills: [
       { id: 'ember_peck', name: 'Mổ Tàn', element: 'fire', power: 42, energyCost: 0, category: 'physical', description: 'Mổ nhanh, hồi 1 Năng lượng.' },
-      { id: 'cinder_mark', name: 'Ấn Mỏ Đỏ', element: 'fire', power: 74, energyCost: 1, category: 'special', description: 'Đánh dấu mục tiêu trong 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
+      { id: 'ember_parrot_mark', name: 'Ấn Mỏ Đỏ', element: 'fire', power: 74, energyCost: 1, category: 'special', description: 'Đánh dấu mục tiêu trong 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
       { id: 'feather_burst', name: 'Mưa Lông Tàn', element: 'fire', power: 126, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Phóng một loạt lông nóng vào toàn đội địch.' },
     ],
     description: 'Vẹt chiến đấu dùng mỏ khoằm và lông cánh cứng để quấy rối đội hình từ tuyến sau.',

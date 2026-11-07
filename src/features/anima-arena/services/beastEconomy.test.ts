@@ -140,7 +140,11 @@ describe('beastInventoryService economy locks', () => {
 
   it('charges evolve gold/shards and star-up via starUpShardCost', () => {
     const beast = beastInventoryService.getBeasts()[0];
-    beast.level = 99;
+    beast.speciesId = 'rabbit_moon';
+    beast.level = 15;
+    const resources = beastInventoryService.getResources();
+    resources.gold = 0;
+    beastInventoryService.saveResources(resources);
     const evolve = beastInventoryService.evolveBeast(beast.instanceId);
     expect(evolve.success).toBe(false);
     expect(evolve.message).toMatch(/vàng|mảnh/i);

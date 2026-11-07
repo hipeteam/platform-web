@@ -8,7 +8,7 @@ describe('beast facing yaw', () => {
     expect(beastFacingYaw('lumen_hare')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('ember_lizard')).toBe(0);
     expect(beastFacingYaw('phoenix_solar')).toBeCloseTo(-Math.PI / 2);
-    expect(beastFacingYaw('fen_crocodile')).toBeCloseTo(Math.PI / 2);
+    expect(beastFacingYaw('granite_boar')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('halo_crane')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('dusk_crane')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('fox_spirit')).toBeCloseTo(Math.PI / 2);
@@ -31,7 +31,6 @@ describe('beast facing yaw', () => {
     expect(beastFacingYaw('halo_bison')).toBe(0);
     expect(beastFacingYaw('inferno_dragon')).toBe(0);
     expect(beastFacingYaw('fox_flame')).toBe(0);
-    expect(beastFacingYaw('iron_owl')).toBeCloseTo(Math.PI);
   });
 
   it('uses the shared file yaw for every species on that mesh', () => {

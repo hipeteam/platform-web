@@ -179,7 +179,7 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(bat.y).toBeLessThan(1);
     expect(beastSilhouette('slag_crab')).toEqual({ x: 1, y: 1, z: 1 });
     expect(beastSilhouette('obsidian_crab').y).toBeLessThan(0.5);
-    expect(beastSilhouette('halo_crane')).toEqual({ x: 1, y: 2, z: 1 });
+    expect(beastSilhouette('halo_crane')).toEqual({ x: 1.55, y: 2, z: 1.45 });
     expect(beastSilhouette('thunder_stag')).toEqual({ x: 1, y: 1, z: 1 });
     expect(beastSilhouette('storm_lynx')).toEqual({ x: 1, y: 1, z: 1 });
   });

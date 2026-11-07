@@ -27,7 +27,7 @@ export function rigPlanForArchetype(archetype: BeastArchetype): ProceduralRigPla
 function sceneHasSkin(root: THREE.Object3D): boolean {
   let skinned = false;
   root.traverse((child) => {
-    if ((child as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
+    if (child instanceof THREE.SkinnedMesh) skinned = true;
   });
   return skinned;
 }
@@ -35,8 +35,8 @@ function sceneHasSkin(root: THREE.Object3D): boolean {
 function collectMeshes(root: THREE.Object3D): THREE.Mesh[] {
   const meshes: THREE.Mesh[] = [];
   root.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh || mesh.isSkinnedMesh) return;
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.SkinnedMesh) return;
+    const mesh = child;
     if (!mesh.geometry?.getAttribute('position')) return;
     meshes.push(mesh);
   });

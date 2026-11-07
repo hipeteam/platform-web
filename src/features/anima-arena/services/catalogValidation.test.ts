@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { catalogIsReleaseReady, validateBeastCatalog } from './catalogValidation';
 import { getLiveOpsFeature } from './liveOpsCalendar';
 import { getTopWinSpecies, recordTeamPick, recordTeamWin, resetTelemetryForTests } from './beastTelemetry';
-import { BEAST_CATALOG, GROUP_CONFIG, ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, SEASON_CONFIG, SEASON_ROAD } from './beastCatalog';
+import { BEAST_CATALOG, GROUP_CONFIG, ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, SEASON_CONFIG, SEASON_ROAD, SHARD_SHOP_CATALOG, getGachaEligibleSpecies } from './beastCatalog';
 import { resolveBeastGlbUrl } from './threeModelCache';
 import { P3_SPECIES_IDS } from './beastCatalogP3';
 import { P4_SPECIES_IDS } from './beastCatalogP4';
@@ -17,21 +17,29 @@ describe('P4 catalog validation, live ops, telemetry', () => {
       configurable: true,
       value: {
         getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => { store.set(key, value); },
-        removeItem: (key: string) => { store.delete(key); },
-        clear: () => { store.clear(); },
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+        clear: () => {
+          store.clear();
+        },
         key: (index: number) => [...store.keys()][index] ?? null,
-        get length() { return store.size; },
+        get length() {
+          return store.size;
+        },
       },
     });
     resetTelemetryForTests();
   });
 
-  it('accepts the 99-species catalog with unique ids and skills', () => {
+  it('accepts the 103-species catalog with unique ids and skills', () => {
     const issues = validateBeastCatalog();
     expect(issues.filter((issue) => issue.level === 'error')).toEqual([]);
     expect(catalogIsReleaseReady()).toBe(true);
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(99);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(103);
   });
 
   it('rotates a live-ops feature that only lists real species', () => {
@@ -72,69 +80,52 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(BEAST_CATALOG.silt_serpent.element).toBe('water');
   });
 
-  it('uses distinct silhouettes for moth, crane, crab and ox', () => {
-    expect(resolveBeastGlbUrl('ember_lizard', 'dragon', 1)).toContain('ember-lizard.glb');
-    expect(resolveBeastGlbUrl('phoenix_solar', 'phoenix', 3)).toContain('phoenix-solar.glb');
-    expect(resolveBeastGlbUrl('aqua_turtle', 'turtle', 1)).toContain('aqua-turtle.glb');
-    expect(resolveBeastGlbUrl('gale_tortoise', 'turtle', 1)).toContain('aqua-turtle.glb');
-    expect(resolveBeastGlbUrl('leviathan_cannon', 'turtle', 3)).toContain('turtle.glb');
-    expect(resolveBeastGlbUrl('tempest_hydra', 'dragon', 3)).toContain('tempest-hydra.glb');
-    expect(resolveBeastGlbUrl('fox_spirit', 'fox', 1)).toContain('fox-spirit.glb');
-    expect(resolveBeastGlbUrl('nimbus_fox', 'fox', 1)).toContain('fox-spirit.glb');
-    expect(resolveBeastGlbUrl('gleam_fox', 'fox', 1)).toContain('fox-spirit.glb');
-    expect(resolveBeastGlbUrl('fox_flame', 'fox', 2)).toContain('Fox.gltf');
-    expect(resolveBeastGlbUrl('rabbit_moon', 'rabbit', 1)).toContain('rabbit-moon.glb');
-    expect(resolveBeastGlbUrl('gale_hare', 'rabbit', 1)).toContain('rabbit-moon.glb');
-    expect(resolveBeastGlbUrl('lumen_hare', 'rabbit', 1)).toContain('rabbit-moon.glb');
-    expect(resolveBeastGlbUrl('rabbit_celestial', 'rabbit', 3)).toContain('qm-Bunny.gltf');
-    expect(resolveBeastGlbUrl('halo_crane', 'phoenix', 1)).toContain('halo-crane.glb');
-    expect(resolveBeastGlbUrl('dusk_crane', 'phoenix', 1)).toContain('halo-crane.glb');
-    expect(resolveBeastGlbUrl('reed_heron', 'phoenix', 1)).toContain('qm-Bird.glb');
-    expect(resolveBeastGlbUrl('obsidian_lynx', 'wolf', 1)).toContain('white-tiger.glb');
-    expect(resolveBeastGlbUrl('zephyr_lynx', 'wolf', 1)).toContain('qm-Cat.gltf');
-    expect(resolveBeastGlbUrl('snow_lynx', 'wolf', 1)).toContain('qm-Cat.gltf');
-    expect(resolveBeastGlbUrl('void_emperor', 'aberrant', 3)).toContain('aberrant.glb');
-    expect(resolveBeastGlbUrl('eclipse_empress', 'aberrant', 3)).toContain('demon.glb');
-    expect(resolveBeastGlbUrl('cinder_hawk', 'aberrant', 1)).toContain('demon.glb');
-    expect(resolveBeastGlbUrl('dew_moth', 'slime', 1)).toContain('qm-Armabee.gltf');
-    expect(resolveBeastGlbUrl('flare_ibis', 'phoenix', 1)).toContain('qm-Bird.glb');
-    expect(resolveBeastGlbUrl('gale_falcon', 'phoenix', 1)).toContain('qm-Birb.gltf');
-    expect(resolveBeastGlbUrl('obsidian_crab', 'golem', 1)).toContain('qm-Crab.glb');
-    expect(resolveBeastGlbUrl('slag_crab', 'golem', 1)).toContain('qm-Crab.glb');
-    expect(resolveBeastGlbUrl('umbral_ox', 'golem', 1)).toContain('Cow.gltf');
-    expect(resolveBeastGlbUrl('frost_bison', 'golem', 1)).toContain('Bull.gltf');
-    expect(resolveBeastGlbUrl('aether_fox', 'titan', 1)).toContain('Fox.gltf');
-    expect(resolveBeastGlbUrl('aurora_elk', 'titan', 1)).toContain('Deer.gltf');
-    expect(resolveBeastGlbUrl('cloud_ram', 'titan', 1)).toContain('qilin.glb');
-    expect(resolveBeastGlbUrl('thunder_stag', 'titan', 1)).toContain('Stag.gltf');
-    expect(resolveBeastGlbUrl('eclipse_stag', 'titan', 1)).toContain('Stag.gltf');
-    expect(resolveBeastGlbUrl('rift_wolf', 'wolf', 1)).toContain('Wolf.gltf');
-    expect(resolveBeastGlbUrl('rabbit_battle', 'rabbit', 2)).toContain('qm-Bunny.gltf');
-    expect(resolveBeastGlbUrl('soot_bat', 'wolf', 1)).toContain('bat.glb');
-    expect(resolveBeastGlbUrl('pumice_golem', 'golem', 1)).toContain('qm-Goleling.gltf');
-    expect(resolveBeastGlbUrl('golem_rune', 'golem', 2)).toContain('qm-Goleling-Evolved.gltf');
-    expect(resolveBeastGlbUrl('seed_sprout', 'titan', 1)).toContain('seed-sprout.glb');
-    expect(resolveBeastGlbUrl('bloom_beast', 'titan', 2)).toContain('bloom-beast.glb');
-    expect(resolveBeastGlbUrl('aurora_wyrm', 'dragon', 3)).toContain('aurora-wyrm.glb');
-    expect(resolveBeastGlbUrl('flame_raptor', 'dragon', 2)).toContain('raptor.glb');
-    expect(resolveBeastGlbUrl('thunder_monarch', 'rodent', 2)).toContain('qm-Cat.gltf');
-    expect(resolveBeastGlbUrl('marsh_leviathan', 'turtle', 1)).toContain('fen-crocodile.glb');
-    expect(resolveBeastGlbUrl('gaia_titan', 'titan', 3)).toContain('qm-MushroomKing.gltf');
-    expect(resolveBeastGlbUrl('peat_toad', 'turtle', 1)).toContain('peat-toad.glb');
-    expect(resolveBeastGlbUrl('glacier_toad', 'turtle', 1)).toContain('peat-toad.glb');
-    expect(resolveBeastGlbUrl('fen_crocodile', 'raptor', 1)).toContain('fen-crocodile.glb');
-    expect(resolveBeastGlbUrl('dawn_lion', 'wolf', 1)).toContain('dawn-lion.glb');
-    expect(resolveBeastGlbUrl('rex_primordial', 'raptor', 3)).toContain('rex-primordial.glb');
-    expect(resolveBeastGlbUrl('coral_manta', 'turtle', 1)).toContain('coral-manta.glb');
-    expect(resolveBeastGlbUrl('leech_ray', 'turtle', 1)).toContain('coral-manta.glb');
-    expect(resolveBeastGlbUrl('mangrove_ray', 'turtle', 1)).toContain('coral-manta.glb');
-    expect(resolveBeastGlbUrl('spark_eel', 'slime', 1)).toContain('qm-Fish.gltf');
-    expect(resolveBeastGlbUrl('bog_newt', 'raptor', 1)).toContain('qm-Dino.gltf');
-    expect(resolveBeastGlbUrl('mirror_carp', 'turtle', 1)).toContain('qm-Fish.gltf');
+  it('uses only explicitly assigned species models and returns no model instead of a different animal', () => {
+    expect(resolveBeastGlbUrl('ember_lizard', 'dragon')).toBe('/assets/models/beasts/ember-lizard.glb');
+    expect(resolveBeastGlbUrl('snow_lynx', 'wolf')).toBeNull();
+    expect(resolveBeastGlbUrl('obsidian_lynx', 'wolf')).toBe('/assets/models/beasts/white-tiger.glb');
+    expect(resolveBeastGlbUrl('dawn_lion', 'wolf')).toBe('/assets/models/beasts/downloaded-lion.glb');
+    expect(resolveBeastGlbUrl('aurora_wyrm', 'dragon')).toBe('/assets/models/beasts/dragon.glb');
+    expect(resolveBeastGlbUrl('caldera_tyrant', 'dragon')).toBe('/assets/models/beasts/caldera-tyrant.glb');
+    expect(resolveBeastGlbUrl('gaia_titan', 'titan')).toBeNull();
+    expect(resolveBeastGlbUrl('silt_serpent', 'dragon')).toBe('/assets/models/beasts/aurora-wyrm.glb');
+    expect(resolveBeastGlbUrl('leech_ray', 'turtle')).toBeNull();
+    expect(resolveBeastGlbUrl('mangrove_ray', 'turtle')).toBeNull();
+    expect(resolveBeastGlbUrl('coral_manta', 'ray')).toBeNull();
+    expect(resolveBeastGlbUrl('flare_ibis', 'phoenix')).toBeNull();
+    expect(resolveBeastGlbUrl('tempest_hydra', 'dragon')).toBeNull();
+    expect(resolveBeastGlbUrl('granite_boar', 'raptor')).toBe('/assets/models/beasts/swamp-boar.glb');
+    expect(resolveBeastGlbUrl('slag_crab', 'golem')).toBe('/assets/models/beasts/qm-Crab.glb');
+    expect(resolveBeastGlbUrl('glacier_toad', 'turtle')).toBe('/assets/models/beasts/qm-Frog.gltf');
+    expect(resolveBeastGlbUrl('mire_wisp', 'slime')).toBe('/assets/models/beasts/qm-Ghost.gltf');
+    expect(resolveBeastGlbUrl('ember_parrot', 'phoenix')).toBe('/assets/models/beasts/parrot.glb');
+    expect(resolveBeastGlbUrl('bone_sentinel', 'aberrant')).toBe('/assets/models/beasts/skeleton.glb');
+    expect(resolveBeastGlbUrl('spore_mushnub', 'slime')).toBe('/assets/models/beasts/qm-Mushnub.gltf');
+    expect(resolveBeastGlbUrl('gaia_wisp', 'aberrant')).toBe('/assets/models/beasts/gaia-titan.glb');
+    expect(resolveBeastGlbUrl('obsidian_crab', 'turtle')).toBeNull();
+    expect(resolveBeastGlbUrl('fen_crocodile', 'raptor')).toBeNull();
+    expect(resolveBeastGlbUrl('magma_boar', 'raptor')).toBeNull();
+    expect(resolveBeastGlbUrl('polar_bear', 'mammoth')).toBeNull();
+    expect(resolveBeastGlbUrl('umbral_ox', 'golem')).toBeNull();
+    expect(resolveBeastGlbUrl('iron_owl', 'phoenix')).toBeNull();
+    expect(resolveBeastGlbUrl('cinder_hawk', 'phoenix')).toBeNull();
+    expect(resolveBeastGlbUrl('bog_newt', 'raptor')).toBeNull();
+    expect(resolveBeastGlbUrl('unknown_beast', 'dragon')).toBeNull();
+  });
+
+  it('keeps model-less species hidden from summon and shard shop pools', () => {
+    const unmodeled = Object.values(BEAST_CATALOG).filter((species) => !resolveBeastGlbUrl(species.id, species.archetype, species.stage));
+    expect(unmodeled.length).toBeGreaterThan(0);
+    expect(getGachaEligibleSpecies('Common').some((species) => unmodeled.some((entry) => entry.id === species.id))).toBe(false);
+    expect(SHARD_SHOP_CATALOG.some((item) => unmodeled.some((entry) => entry.id === item.speciesId))).toBe(false);
   });
 
   it('tells each later season in the world voice', () => {
-    expect(Object.values(SEASON_CONFIG).map((season) => season.lore).every((lore) => lore.length > 20)).toBe(true);
+    expect(
+      Object.values(SEASON_CONFIG)
+        .map((season) => season.lore)
+        .every((lore) => lore.length > 20),
+    ).toBe(true);
     expect(SEASON_ROAD.map((beat) => beat.id)).toEqual(['marsh', 'caldera', 'storm', 'aurora', 'eclipse']);
     expect(BEAST_CATALOG.polar_bear.name).toBe('Mamút Lông');
     expect(BEAST_CATALOG.iron_owl.name).toBe('Dực Long');
@@ -164,6 +155,9 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(BEAST_CATALOG.obsidian_lynx.element).toBe('light');
     expect(BEAST_CATALOG.snow_lynx.name).toBe('Hổ Răng Kiếm');
     expect(BEAST_CATALOG.snow_lynx.group).toBe('ancient');
+    expect(BEAST_CATALOG.snow_lynx.rarity).toBe('Rare');
+    expect(BEAST_CATALOG.glacier_toad.rarity).toBe('Rare');
+    expect(BEAST_CATALOG.gleam_fox.rarity).toBe('Rare');
     expect(BEAST_CATALOG.sky_dragon.description).toMatch(/Long phương Đông/);
     expect(BEAST_CATALOG.inferno_dragon.description).toMatch(/phương Tây/);
     expect(SEASON_ROAD[0].text).toMatch(/cửa nước/i);

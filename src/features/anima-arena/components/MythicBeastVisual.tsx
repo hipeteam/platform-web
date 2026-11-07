@@ -3,18 +3,9 @@ import { Box } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRarity, BeastVariant } from '../types/beast.types';
 import { BEAST_CATALOG } from '../services/beastCatalog';
-import {
-  createBeast3DInstance,
-  registerBeast3DViewport,
-  ELEMENT_3D_COLORS,
-  type Beast3DInstance,
-} from '../services/threeModelCache';
+import { createBeast3DInstance, registerBeast3DViewport, ELEMENT_3D_COLORS, type Beast3DInstance } from '../services/threeModelCache';
 import { beastFacingYaw } from '../services/beastFacing';
-import {
-  disposeScene,
-  isWebGLAvailable,
-  setupWebGLContextLossHandlers,
-} from '../services/threeDisposeUtils';
+import { disposeScene, isWebGLAvailable, setupWebGLContextLossHandlers } from '../services/threeDisposeUtils';
 
 export interface MythicBeastVisualProps {
   speciesId: string;
@@ -131,7 +122,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
     const unbindLoss = setupWebGLContextLossHandlers(
       canvas,
       () => setWebglUnavailable(true),
-      () => setWebglUnavailable(false)
+      () => setWebglUnavailable(false),
     );
 
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
@@ -210,9 +201,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       frameBeast();
     };
     fitCanvas();
-    const resizeObserver = typeof ResizeObserver !== 'undefined' && frameRef.current
-      ? new ResizeObserver(fitCanvas)
-      : null;
+    const resizeObserver = typeof ResizeObserver !== 'undefined' && frameRef.current ? new ResizeObserver(fitCanvas) : null;
     if (resizeObserver && frameRef.current) resizeObserver.observe(frameRef.current);
 
     // 3D Studio Lighting for the GLB Model
@@ -259,9 +248,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       else inst.setState('idle');
     });
 
-    const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null;
+    const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     let reduceMotion = motionQuery?.matches ?? false;
     const onMotionChange = () => {
       reduceMotion = motionQuery?.matches ?? false;
@@ -310,37 +297,12 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        transform: isAttacking
-          ? isOpponent
-            ? 'translateX(-28px) scale(1.12)'
-            : 'translateX(28px) scale(1.12)'
-          : isHurt
-          ? isOpponent
-            ? 'translateX(14px) scale(0.95)'
-            : 'translateX(-14px) scale(0.95)'
-          : 'none',
+        transform: isAttacking ? (isOpponent ? 'translateX(-28px) scale(1.12)' : 'translateX(28px) scale(1.12)') : isHurt ? (isOpponent ? 'translateX(14px) scale(0.95)' : 'translateX(-14px) scale(0.95)') : 'none',
         transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
       }}
     >
       {webglUnavailable ? (
-        <Box
-          role="img"
-          aria-label={undiscovered ? 'Bóng dáng linh thú chưa khám phá' : `${species?.name || speciesId} — hình minh họa thay thế 3D`}
-          sx={{
-            width: '82%',
-            height: '82%',
-            display: 'grid',
-            placeItems: 'center',
-            borderRadius: '50%',
-            border: `1px solid ${elemFallbackColor(element)}66`,
-            bgcolor: `${elemFallbackColor(element)}18`,
-            fontSize: Math.max(28, size * 0.48),
-            filter: isFainted ? 'grayscale(1)' : 'none',
-            ...(undiscovered ? { filter: 'brightness(0) opacity(0.78)', textShadow: '0 0 12px rgba(196,181,253,0.65)' } : {}),
-          }}
-        >
-          {archetypeGlyph(species?.archetype)}
-        </Box>
+        <Box role="img" aria-label={`${species?.name || speciesId} ? kh?ng c? m? h?nh 3D kh? d?ng`} sx={{ width: fill ? '100%' : size, height: fill ? '100%' : size }} />
       ) : (
         <canvas
           ref={canvasRef}
@@ -359,7 +321,17 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       {undiscovered && (
         <Box
           aria-hidden="true"
-          sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#e9d5ff', fontSize: Math.max(18, size * 0.34), fontWeight: 900, textShadow: '0 0 12px rgba(168,85,247,0.9)', pointerEvents: 'none' }}
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            color: '#e9d5ff',
+            fontSize: Math.max(18, size * 0.34),
+            fontWeight: 900,
+            textShadow: '0 0 12px rgba(168,85,247,0.9)',
+            pointerEvents: 'none',
+          }}
         >
           ?
         </Box>
@@ -367,24 +339,3 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
     </Box>
   );
 };
-
-function archetypeGlyph(archetype?: string): string {
-  switch (archetype) {
-    case 'dragon': return '🐉';
-    case 'phoenix': return '🦅';
-    case 'wolf': return '🐺';
-    case 'fox': return '🦊';
-    case 'rabbit':
-    case 'rodent': return '🐾';
-    case 'turtle': return '🐢';
-    case 'raptor': return '🦖';
-    case 'slime': return '💧';
-    case 'golem': return '🪨';
-    case 'aberrant': return '🌑';
-    default: return '✨';
-  }
-}
-
-function elemFallbackColor(element: BeastElement): string {
-  return `#${(ELEMENT_3D_COLORS[element]?.light ?? 0xcbd5e1).toString(16).padStart(6, '0')}`;
-}

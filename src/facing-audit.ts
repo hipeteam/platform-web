@@ -10,6 +10,7 @@ const IDS: { id: string; stage: 1 | 2 | 3; file: string }[] = [];
 for (const species of Object.values(BEAST_CATALOG)) {
   for (const stage of [1, 2, 3] as const) {
     const url = resolveBeastGlbUrl(species.id, species.archetype, stage);
+    if (!url) continue;
     const file = url.slice(url.lastIndexOf('/') + 1);
     if (seenFiles.has(file)) continue;
     seenFiles.add(file);

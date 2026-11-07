@@ -1,180 +1,111 @@
-# Prompt mesh cho thú chưa có hình riêng
+# Backlog tạo model 3D cho thú
 
-Trên sân, thú chưa có file riêng vẫn dùng mesh Quaternius hoặc KayKit, rồi nhuộm màu hệ. Xương có sẵn trên các file đó. Khung xương thủ công chỉ bù cho mesh chưa có da.
+File này là danh sách prompt theo trạng thái model trong `src/features/anima-arena/services/beastModelCatalog.ts`. Một loài chỉ được xem là **đã có model phù hợp** khi mapping runtime trỏ tới mesh đúng loài; model khác loài đang dùng tạm được liệt kê riêng ở cuối và vẫn cần tạo thay thế. Những species không có model phù hợp hiện bị ẩn khỏi sổ thú, gacha, cửa hàng và encounter cho tới khi có asset.
 
-Không tải mesh trò chơi thương mại, và không giải file `.meshy` đóng. Prompt dưới đây dùng để tạo mesh mới. Giấy phép phải là CC0 hoặc CC BY và có ghi tên tác giả. Dán câu mô tả, một dấu cách, rồi hậu tố.
+## Cách tạo
 
-Số mặt đặt trong công cụ, không viết vào prompt. Hunyuan chọn mức mặt thấp nhất, hiện là 50.000. Ô chữ khoảng 500 ký tự. Câu mô tả giữ đủ hình của con thú. Không rút thành cụm từ ngắn.
+Mỗi dòng backlog gồm tên và `speciesId` phải giữ nguyên để đối chiếu catalog. Dán mô tả tiếng Anh rồi nối hậu tố chung bên dưới. Tạo một mesh cho loài đại diện; các biến thể chỉ đổi màu không cần prompt riêng. Không thêm bệ/đế, chữ hoặc icon. Mesh phải có dáng chiến đấu ba phần tư, trọng tâm hướng về trước và silhouette nhận diện rõ loài. Prompt không khóa trục mũi; ứng dụng sẽ xoay model theo hướng chiến đấu.
 
-Sân nhìn từ trên cao, và bệ đá do sân vẽ. Mesh chỉ có con thú, chân chạm mặt đất, không có bệ, đá kê hay đế. Hình nên cùng họ với mesh Quaternius và KayKit. Cần quái chiến: đầu to, thân đặc, một khung đứng yên sẵn đánh. Trọng tâm đổ về trước, ngực hoặc đầu chĩa về phía địch, dáng ba phần tư để thấy cả mặt và hông. Không ngồi nghỉ, không chạy, không dùng `front view`, `A-pose` hay `nose toward the viewer`. Những câu đó ra thú cưng nhìn thẳng. Prompt thú mới không ghi trục mũi (`plus Z`, `minus X`). Sân đo file rồi xoay cho mũi hướng về địch. Câu trục mũi chỉ ghi ở mesh đã có, để lần tạo lại không lệch file đang dùng: `plus Z` là nhìn thẳng camera lúc chưa xoay, `minus Z` là quay lưng, `minus X` là đầu sang trái, `plus X` là đầu sang phải. Dấu hệ là lông, sừng hoặc mai mọc từ thân, không phải icon bay. Con đại diện cho cả nhóm để lông xám, vì màu hệ trên sân chỉ pha nhẹ.
+**Hậu tố chung:**
 
-Rắn, lươn và cá nằm bằng bụng, thân là ống tròn, đầu ngẩng lên như sắp đớp. Hạc, cò, diệc, cú, ưng và sẻ đậu, người đổ về trước, cánh cụp, hai chân chạm đất. Bướm, thằn lằn bay và rồng cánh phương Tây lượn lao xuống, cánh xòe ngang, chân co. Câu mô tả của các con bay được ưu tiên hơn chữ `feet planted` trong hậu tố. Hạc, cò và diệc giữ cổ và chân dài. Các con đi bộ còn lại chân ngắn và dày.
+`Chunky stylized battle creature, big readable head, solid body, three-quarter combat stance, weight forward, ready to strike, simple clean shapes, natural markings grown from the body, no floating icons, no base, plain neutral background, no text.`
 
-Hậu tố chung, thêm vào cuối mọi prompt còn phải tạo:
+Với loài bơi/bay, thay `feet planted` bằng mô tả tư thế bơi/lượn phù hợp. Với chim đậu, ghi rõ hai chân dài chạm đất và cánh cụp. Không yêu cầu rig/animation trong prompt mesh; nếu cần walk, rig/clip được xử lý ở bước riêng.
 
-`Chunky battle creature, big head, solid body, three-quarter combat stance, weight forward, ready to strike, simple shapes, marks grown from the body, no floating icons, feet planted, no base, plain background, no text.`
+## Backlog ưu tiên tạo mới
 
-## Đã có mesh riêng
+Các loài dưới đây hiện không có mapping tới model phù hợp. Đây là danh sách lấy từ catalog và đã gộp các biến thể có thể dùng chung mesh.
 
-Không tạo lại. Prompt dưới đây ghi đúng mesh đang dùng, để lần sau không mô tả lệch con đã có.
+Độ hiếm dự kiến lấy theo rarity hiện cấu hình trong catalog; mức ưu tiên chỉ quyết định thứ tự tạo model, không quyết định độ hiếm.
 
-| Loài | id | File | Prompt đúng mesh |
-| --- | --- | --- | --- |
-| Tiểu Hỏa Tích | `ember_lizard` | `ember-lizard.glb`, có clip đi | A young fire lizard, big head, four short legs, red scales, flame grown along a curled tail. The nose points toward plus Z. |
-| Bạch Hổ | `obsidian_lynx` | `white-tiger.glb` | A white tiger, bold dark stripes, thick chest, four paws, standing three-quarter. The nose points toward plus Z. |
-| Kỳ Lân | `cloud_ram` | `qilin.glb` | An eastern qilin, scaled body, mane and whiskers grown from the neck, four hooves, no bat wings. The nose points toward plus X. |
-| Chu Tước Bất Tử Điểu | `phoenix_solar` | `phoenix-solar.glb` | A vermilion bird of the south, red and gold plumage, wings and long tail feathers grown from the body. The beak points toward plus X. |
-| Tiểu Thủy Quy | `aqua_turtle` | `aqua-turtle.glb` | A small water turtle, thick shell, four short legs, head and tail out. The nose points toward plus Z. |
-| Hydra Phong Lôi | `tempest_hydra` | `tempest-hydra.glb` | A storm hydra, several heads on thick necks from one heavy body, low stance. The heads point toward plus Z. |
-| Tiểu Linh Hồ | `fox_spirit` | `fox-spirit.glb` | A young fox, pointed ears, four paws, exactly one bushy tail. The nose points toward minus X. |
-| Ngọc Thố | `rabbit_moon` | `rabbit-moon.glb` | A moon rabbit, long ears, round body, jade spots grown in the fur, four feet. The nose points toward minus X. |
-| Hạc Vầng | `halo_crane` | `halo-crane.glb` | A crane, long neck, long legs, wings folded, standing. The head points toward minus X. |
-| Thiềm Thán | `peat_toad` | `peat-toad.glb` | A sitting toad, wide mouth, squat body, four feet. The snout points toward plus Z. |
-| Cá Sấu Lầy | `fen_crocodile` | `fen-crocodile.glb` | A marsh crocodile, long snout, long tail, four short legs, low body. The snout points toward minus X. |
-| Đuối San Hô | `coral_manta` | `coral-manta.glb` | A manta ray, wide side fins, thin tail, body as a flat diamond. The snout points toward plus Z. |
-| Sư Tử Bình Minh | `dawn_lion` | `dawn-lion.glb` | A standing lion, huge mane grown from the neck, four paws, tan and gold hide. The nose points toward plus Z. |
-| Mầm Xanh Thảo Mộc | `seed_sprout` | `seed-sprout.glb` | A standing sprout, round thick body, two leaves on one stem from the head, root feet, a face on the body, not a mushroom. The face points toward plus Z. |
-| Viễn Cổ Bạo Long | `rex_primordial` | `rex-primordial.glb` | A bulky tyrant lizard lunging, huge head lowered, tiny arms, stone plates down the back, two thick legs, jaws open. The nose points toward plus X. |
-| Cự Thảo Nụ Hoa | `bloom_beast` | `bloom-beast.glb` | A bloom beast braced low, thick flower torso, pink blossoms and leaves grown from the body, root feet, not yet a tree. The face points toward plus Z. |
-| Long Cực Quang | `aurora_wyrm` | `aurora-wyrm.glb` | A long wyrm coiled low, round body in a striking S, head raised, blue-grey scales, gold rings grown in the scales, no wings and no feet. The head points toward plus Z. |
+### Thần Thoại (Mythic)
 
-## Chỉ đổi màu
+| Ưu tiên | Loài gốc | speciesId | Độ hiếm dự kiến | Loài dùng chung cùng mesh | Prompt tiếng Anh |
+| --- | --- | --- | --- | --- | --- |
+| P1 | Hydra Phong Lôi | `tempest_hydra` | Mythic (Thần Thoại) | — | One large storm hydra with four distinct long necks and four readable heads emerging from a single heavy quadruped torso, four legs and one tail, lightning crests grown from the heads, one continuous animal, no duplicated bodies, no fox tails. |
+| P1 | Cá Sấu Đầm Cổ Đại | `marsh_leviathan` | Mythic (Thần Thoại) | Có thể dùng chung mesh với `fen_crocodile` | A massive ancient marsh crocodile, very long low armored torso, huge heavy jaws, ridged back, thick tapering tail and four short braced legs, formidable but unmistakably a crocodilian, no shell or serpent neck. |
 
-Cùng một hình, khác hệ. Không tạo mesh mới, và không ghi trục mũi riêng. File dùng chung giữ hướng đã đo: `rabbit-moon.glb`, `fox-spirit.glb` và `halo-crane.glb` là minus X, `phoenix.glb` là minus Z. `Fox.gltf`, `Wolf.gltf`, `Bull.gltf`, `dragon.glb`, `turtle.glb`, `Deer.gltf`, `aqua-turtle.glb`, `seed-sprout.glb` và `raptor.glb` là plus Z. File không có trong bảng xoay thì mũi đang là plus Z. Hải Ba Linh Quy và Huyền Vũ vẫn cần hình khác vì mai sóng và rắn không phải cùng một con rùa đổi màu.
+### Sử Thi (Epic)
 
-| Loài | id | Dùng hình của |
-| --- | --- | --- |
-| Hồ Mây | `nimbus_fox` | cáo một đuôi, `fox-spirit.glb` |
-| Hồ Lấp | `gleam_fox` | cáo một đuôi, `fox-spirit.glb` |
-| Phong Thố | `gale_hare` | thỏ, `rabbit-moon.glb` |
-| Quang Thố | `lumen_hare` | thỏ, `rabbit-moon.glb` |
-| Chiến Thố Hộ Vệ | `rabbit_battle` | thỏ có xương, `qm-Bunny.gltf`, dấu lá vai |
-| Nguyệt Cung Tiên Thố | `rabbit_celestial` | thỏ có xương, `qm-Bunny.gltf`, vòng cổ |
-| Phong Quy | `gale_tortoise` | rùa, `aqua-turtle.glb` |
-| Thiềm Băng | `glacier_toad` | cóc, `peat-toad.glb` |
-| Dơi Hắc Vũ | `dusk_bat` | dơi, `bat.glb` |
-| Dơi Muội | `soot_bat` | dơi, `bat.glb` |
-| Lộc Sấm | `thunder_stag` | hươu, `Stag.gltf` |
-| Lộc Giáp Gai | `thorn_stag` | hươu, `Stag.gltf` |
-| Lộc Nguyệt Thực | `eclipse_stag` | hươu, `Stag.gltf` |
-| Nha Cực Quang | `aurora_elk` | nai, `Deer.gltf` |
-| Lang Rách | `rift_wolf` | sói, `Wolf.gltf` |
-| Ám Ảnh Ma Lang | `aberrant_wolf` | sói, `Wolf.gltf` |
-| Cua Xỉ | `slag_crab` | cua, `qm-Crab.glb` |
-| Ám Ngưu | `umbral_ox` | bò, `Cow.gltf` |
-| Tuyết Ngưu | `frost_bison` | bò, `Bull.gltf` |
-| Quang Ngưu Khiên | `halo_bison` | bò, `Bull.gltf` |
-| Nham Bọt | `pumice_golem` | nham ma, `qm-Goleling.gltf` |
-| Phù Văn Nham Ma | `golem_rune` | nham ma, `qm-Goleling.gltf` |
-| Thạch Anh Ma | `quartz_golem` | nham ma, `qm-Goleling.gltf` |
-| Lam Thạch Slime | `slime_hydro` | slime, `slime.glb` |
-| Băng Tinh Ma Slime | `slime_crystal` | slime, `slime.glb` |
-| Ám Tế | `shade_priest` | slime, `slime.glb` |
-| Sương Tế | `rime_priest` | slime, `slime.glb` |
-| Đèn Sương | `frost_lantern` | slime, `slime.glb` |
-| Tật Phong Raptor | `raptor_ancient` | raptor, `raptor.glb` |
-| Hạc Chạng | `dusk_crane` | hạc, `halo-crane.glb` |
-| Đuối Đỉa | `leech_ray` | đuối, `coral-manta.glb` |
-| Đuối Đước | `mangrove_ray` | đuối, `coral-manta.glb` |
-| Băng Phong Raptor | `raptor_frost` | raptor, `raptor.glb` |
+| Ưu tiên | Loài gốc | speciesId | Độ hiếm dự kiến | Loài dùng chung cùng mesh | Prompt tiếng Anh |
+| --- | --- | --- | --- | --- | --- |
+| P1 | Cá Sấu Lầy | `fen_crocodile` | Epic (Sử Thi) | Thủy Tể Đầm (`marsh_leviathan`) nếu muốn cùng họ cá sấu | A marsh crocodile with a long low armored body, narrow tooth-filled jaws, long tapering tail, four short splayed legs, raised eyes and ridged back, braced to lunge from wetland mud; clearly a crocodile, not a boar, lizard or turtle. |
 
-## Làm một con, các con cùng loài chỉ đổi màu
+### Hiếm (Rare)
 
-Tạo đúng một mesh cho cả nhóm. Con còn lại không prompt riêng.
+| Ưu tiên | Loài gốc | speciesId | Độ hiếm dự kiến | Loài dùng chung cùng mesh | Prompt tiếng Anh |
+| --- | --- | --- | --- | --- | --- |
+| P0 | Hổ Răng Kiếm | `snow_lynx` | Rare (Hiếm) | — | A bulky saber-toothed cat with two prominent curved fangs, thick chest, four powerful paws, pale snow-covered fur and a compact feline face, crouched to pounce; unmistakably a big cat, not a boar or wolf. |
+| P1 | Huyền Vũ Thần Pháo | `leviathan_cannon` | Rare (Hiếm) | — | A single northern Xuanwu guardian, a massive dark jade tortoise with four stout legs, a broad domed armored shell, a clearly visible tortoise head, and one short water-cannon barrel organically built into the front of the shell and aimed forward; one slender aquatic serpent coils tightly around the shell with its own small head visible beside the tortoise head, both joined as one creature, not separate animals; deep navy and bronze shell details, a blue glow inside the cannon, weight-forward three-quarter battle stance, unmistakably a tortoise-and-serpent guardian with an integrated cannon, no extra limbs, no crew, no detached weapon, no floating symbols. |
+| P1 | Vạn Cổ Thụ Thần | `gaia_titan` | Rare (Hiếm) | — | A colossal living tree guardian with a broad solid trunk torso, thick root legs, branch arms, bark-covered shoulders, a leafy canopy growing from its upper back and a stern face formed in the trunk; grounded and weighty, unmistakably a walking tree, not a ghost, floating spirit, mushroom or humanoid in a robe. |
+| P1 | Cá Đuối San Hô | `coral_manta` | Rare (Hiếm) | — | A broad manta ray with a flat diamond-shaped disc, wide wing-like pectoral fins, two forward cephalic lobes, eyes on top and a long thin tail, swimming level through a coral reef; unmistakably a ray, no legs, shell, eel body or upright pose. |
+| P2 | Cá Đuối Rừng Đước | `mangrove_ray` | Rare (Hiếm) | — | A mangrove stingray with a broad flat leaf-shaped disc, wide pectoral fins patterned like mangrove roots, eyes on top and a long thin tail, gliding between shallow-water roots; clearly a ray, no legs, shell or eel body. |
+| P2 | Kính Lý | `mirror_carp` | Rare (Hiếm) | — | A stout fantasy mirror carp lying horizontally on its belly, broad fish body, visible scales like polished glass, side fins spread naturally, forked tail and raised head; ready to surge forward, not upright, not a ray, no legs. |
+| P1 | Cốc Hồng | `flare_ibis` | Rare (Hiếm) | Cốc Bình Minh (`dawn_ibis`) | A scarlet ibis with a long curved downturned bill, elongated neck, compact feathered body, long sturdy legs and folded wings, leaning forward to peck; unmistakably an ibis, ash-grey uncolored plumage, not an owl or generic songbird. |
+| P1 | Cú Sương Lam | `mist_owl` | Rare (Hiếm) | Cú Mưa Đá (`hail_owl`) | A stout owl with a large round facial disc, forward-facing eyes, short hooked beak, compact body, folded wings and two strong taloned feet, poised to strike; unmistakably an owl, plain grey plumage, not a parrot or songbird. |
+| P1 | Ly Bão | `storm_lynx` | Rare (Hiếm) | Phong Ly Nanh (`zephyr_lynx`) | A compact lynx with tufted ears, short bobbed tail, broad paws, spotted tawny fur and muscular shoulders, crouched in a wind-swept pouncing stance; clearly a lynx, not a fox or wolf, plain grey uncolored materials. |
+| P1 | Hắc Nham Viên | `basalt_ape` | Rare (Hiếm) | — | A muscular gorilla-like ape with long arms, broad chest, knuckle-supported stance and expressive heavy brow, volcanic basalt plates and restrained glowing cracks grown into its dark hide, ready to punch; clearly an ape, not a golem or bear. |
+| P2 | Trư Tiên Gai | `quill_porcupine` | Rare (Hiếm) | — | A stocky porcupine with a clear small mammal face, rounded body, four short legs and long rigid quills growing across its back, braced defensively with quills angled outward; unmistakably a porcupine, not a hedgehog ball, boar or spiky rock. |
+| P2 | Hồn Đầm | `mire_wisp` | Rare (Hiếm) | — | A small swamp lantern creature with a compact rounded amphibian body, tiny planted feet, a visible green flame contained inside a translucent chest cavity and a clear face, leaning forward; not a ghost sheet or floating icon. |
 
-| Tạo con này | id | Con chỉ đổi màu |
-| --- | --- | --- |
-| Cốc Hồng | `flare_ibis` | Cốc Bình Minh `dawn_ibis` |
-| Cú Sương Lam | `mist_owl` | Cú Mưa Đá `hail_owl` |
-| Thạch Trư | `granite_boar` | Trư Nham `magma_boar` |
-| Bướm Ozone | `ozone_moth` | Bướm Hư `void_moth`, Bướm Lăng Kính `prism_moth`, Bướm Sương `dew_moth` |
-| Kỳ Nhông Bùn | `bog_newt` | Kỳ Nhông Tro Hồng `cinder_newt` |
-| Ly Bão | `storm_lynx` | Phong Ly Nanh `zephyr_lynx` |
+### Thường (Common)
 
-Prompt của con đại diện nằm ở các mục phía dưới.
+| Ưu tiên | Loài gốc | speciesId | Độ hiếm dự kiến | Loài dùng chung cùng mesh | Prompt tiếng Anh |
+| --- | --- | --- | --- | --- | --- |
+| P2 | Cá Đuối Đỉa | `leech_ray` | Common (Thường) | — | A dark swamp stingray with a broad flat diamond disc, eyes on top, a sucker-like mouth underneath, subtle leech-inspired markings and a long thin tail, gliding close above muddy water; no legs, turtle shell or eel body. |
+| P2 | Lươn Tia | `spark_eel` | Common (Thường) | — | A thick electric eel with a smooth cylindrical body coiled in a low S, raised blunt head, small side fins and distinct lightning bands along its back, poised to strike; no legs, no shell, not a flat fish or dragon. |
+| P1 | Thạch Trư | `granite_boar` | Common (Thường) | Trư Nham (`magma_boar`) | A powerful wild boar with a broad blunt snout, short curved tusks, upright ears, bristly mane and four cloven hooves, charcoal-grey stone plates naturally embedded in its hide, head lowered in a charging stance; clearly a boar, not a lion or pig statue. |
+| P1 | Kỳ Nhông Bùn | `bog_newt` | Common (Thường) | Kỳ Nhông Tro Hồng (`cinder_newt`) | A squat amphibian newt with four short legs, long low body, broad head, visible frilled external gills behind the head and smooth damp skin, crouched to dart forward; unmistakably a newt, not a dinosaur or lizard. |
+| P2 | Mamút Lông | `polar_bear` | Common (Thường) | — | A woolly mammoth with a massive shaggy body, domed head, long curved tusks, short trunk, four pillar-like legs and thick winter coat, braced to charge; unmistakably a mammoth, not a bear or bull. |
+| P2 | Băng Điêu | `rime_weasel` | Common (Thường) | — | A long-bodied stoat-like weasel with short legs, narrow muzzle, small rounded ears and thick pale winter coat, crouched low to dash forward; clearly a weasel, not a fox or cat. |
+| P2 | Bọ Tê Giáp Thạch | `iron_beetle` | Common (Thường) | — | A bulky beetle with six short articulated legs, a hard stone-like elytra shell, one horn grown from its head and a visible insect face, braced low; unmistakably an insect, not a golem or crab. |
+| P2 | Hạc Chạng | `dusk_crane` | Common (Thường) | — | A tall crane with a long S-curved neck, long straight beak, long legs, folded wings and a narrow head, standing with its body leaning forward to strike; keep the full neck and legs in frame, plain grey plumage. |
+| P2 | Bọ Ba Thùy | `obsidian_crab` | Common (Thường) | — | A prehistoric trilobite with a segmented oval armored shell, three longitudinal body lobes and many small legs visible underneath, low and braced; unmistakably a trilobite, not a modern crab or flat featureless plate. |
+| P2 | Dực Long | `iron_owl` | Common (Thường) | — | A pterosaur with a long toothless beak, backward swept head crest, broad membrane wings attached to elongated forelimbs, compact body and tucked feet, banking into a dive; unmistakably a flying reptile, not an owl or feathered bird. |
+| P2 | Hỏa Tinh Lò | `cinder_hawk` | Common (Thường) | — | A small fire hawk with a hooked beak, compact feathered torso, two folded ember-colored wings, two sturdy bird legs and a short flame crest, standing ready to lunge; clearly a hawk, not a demon or mammal. |
+| P2 | Nhảy Tro | `ash_hopper` | Common (Thường) | — | A stout ash-covered grasshopper-like hopper with oversized folded hind legs, smaller front legs, compact thorax, short antennae and a determined face, crouched to spring; clearly an insect, not a rabbit. |
+| P2 | Sên Rêu | `moss_slug` | Common (Thường) | — | A broad low slug with a soft elongated body, visible underside foot, two pairs of short eyestalks, moss and tiny leaves growing along its back, head raised to lunge; no shell, legs or slime-ball shape. |
+| P2 | Tước Tĩnh Điện | `static_finch` | Common (Thường) | — | A compact finch with a stout conical beak, rounded feathered body, short folded wings, two feet and a jagged feather crest carrying subtle lightning-shaped markings, leaning forward; unmistakably a small songbird, not a parrot or owl. |
 
-## Mythic, dạng cuối
+## Model đang dùng tạm hoặc cần duyệt
 
-Chu Tước, Hydra Phong Lôi và Viễn Cổ Bạo Long đã có file riêng.
+Các mapping này đang tồn tại trong runtime nhưng cần thay hoặc duyệt mesh thực tế. Prompt tạo thay thế nằm ở backlog phía trên. Sau khi thêm model mới, cập nhật mapping trong `beastModelCatalog.ts`.
 
-### Hư Không Siêu Thần (`void_emperor`)
-
-Đang dùng `aberrant.glb`, thêm hai vòng vai. Khác Nữ Hoàng Nhật Thực.
-
-`A bulky void beast, one pale mask face, broken rings grown from the shoulders, thick arms reaching forward, dark violet hide.`
-
-### Viễn Cổ Bạo Long (`rex_primordial`)
-
-Đang dùng `rex-primordial.glb`. Hai raptor hệ Phong và Băng vẫn chỉ đổi màu trên `raptor.glb`, không tạo lại.
-
-`A bulky tyrant lizard, huge head lowered, tiny arms, stone plates down the back, lunging on two thick legs, jaws open, ochre and slate.`
-
-## Legendary, dạng cuối
-
-Sư Tử Bình Minh, Bạch Hổ và Kỳ Lân đã có mesh riêng. Không tạo lại. Con chưa có hình riêng không giữ Huyền Thoại. Dòng hồ dừng ở Tam Vĩ Hỏa Hồ.
-
-## Epic, dạng cuối
-
-Câu trong bảng là phần mô tả. Dán mô tả rồi hậu tố ở đầu file. Long Cực Quang đã có `aurora-wyrm.glb`, không tạo lại.
-
-| Loài | id | Đang dùng | Prompt |
-| --- | --- | --- | --- |
-| Bạo Chúa Caldera | `caldera_tyrant` | `dragon.glb` | A bulky volcanic dragon, horns grown from the skull, lava cracks in the hide, four thick legs braced, broad chest, no wings. |
-| Hắc Hỏa Thần Long | `inferno_dragon` | `dragon.glb` | A bulky western dragon lunging, large wings half open from the shoulders, red cracks in the chest, four thick legs braced, not an eastern serpent. |
-| Khởi Nguyên Long Thần | `sky_dragon` | `dragon.glb` | A bulky eastern sky dragon, cloud mane grown from the neck, long whiskers, pale gold scales, four thick legs braced, no bat wings. |
-| Nguyệt Cung Tiên Thố | `rabbit_celestial` | `qm-Bunny.gltf` | A bulky moon rabbit standing to strike, long ears, round body, a jade ring grown at the neck, four feet. |
-| Nữ Hoàng Nhật Thực | `eclipse_empress` | `demon.glb` | A bulky two-leg beast leaning forward, dark feathers, wings folded as a cape, a black ring grown behind the head. |
-
-## Rare, dạng cuối
-
-| Loài | id | Đang dùng | Prompt |
-| --- | --- | --- | --- |
-| Ám Xà Ảnh | `shade_naga` | `dragon.glb` | A bulky naga reared up, cobra hood flared, thick serpent torso, tail planted, dark violet scales, ready to strike, no wings. |
-| Tam Vĩ Hỏa Hồ | `fox_flame` | `Fox.gltf` | A fire fox crouched, exactly three tails, four paws, weight forward, red and gold. |
-| Bạch Trạch | `aether_fox` | `Fox.gltf` | A bulky white fox crouched, extra eyes grown on the brow, four paws, long tail, weight forward. |
-| Cốc Hồng | `flare_ibis` | `qm-Bird.glb` | An ibis leaning forward, long curved beak aimed ahead, long neck, long legs, wings folded into the body, plain grey. |
-| Cú Sương Lam | `mist_owl` | `qm-Birb.gltf` | A bulky owl leaning forward, wide face, short neck, wings folded into the body, two thick feet, plain grey. |
-| Diệc Sậy | `reed_heron` | `qm-Bird.glb` | A heron leaning forward, long straight beak aimed ahead, long neck, long legs, wings folded into the body, plain grey. |
-| Hắc Nham Viên | `basalt_ape` | `qm-Yeti.gltf` | A bulky ape braced on all fours, black stone skin, lava cracks, broad chest, weight forward. |
-| Hồn Đầm | `mire_wisp` | `qm-Ghost.gltf` | A small round lantern beast braced, short feet, green flame inside the body, not a ghost sheet. |
-| Huyền Vũ Thần Pháo | `leviathan_cannon` | `turtle.glb` | A bulky black tortoise, fortress shell, bronze ridges, a serpent neck rising to strike from the shell, four thick legs braced. |
-| Kính Lý | `mirror_carp` | `qm-Fish.gltf` | A mirror carp on its belly, head raised to strike, fins out to the sides, not on edge. |
-| Kỳ Nhông Bùn | `bog_newt` | `qm-Dino.gltf` | A small newt crouched, four short legs, frilled gills on the head, plain grey skin, not a dinosaur. |
-| Lôi Đình Cuồng Thú | `thunder_monarch` | `qm-Cat.gltf` | A bulky horned great cat crouched, storm mane, four paws, chest high, weight forward, not a rabbit. |
-| Lôi Ưng Dương | `volt_osprey` | `qm-Birb.gltf` | A bulky osprey leaning forward, hooked beak, wings folded into the body, two thick feet, white and gold. |
-| Ly Bão | `storm_lynx` | `qm-Cat.gltf` | A bulky lynx crouched, tufted ears, short tail, four paws, plain grey fur, weight forward, not a wolf. |
-| Bướm Ozone | `ozone_moth` | `qm-Armabee.gltf` | A moth hovering and pitching down, four wings spread sideways, legs tucked, thick torso, plain grey, wings not straight up. |
-| Thanh Vũ Ưng | `gale_falcon` | `qm-Birb.gltf` | A bulky falcon leaning forward, sharp beak aimed ahead, wings folded into the body, two thick feet, plain grey. |
-| Thủy Tể Đầm | `marsh_leviathan` | `fen-crocodile.glb` | A bulky marsh beast lunging, long round crocodile body, four short legs braced, heavy jaws open, not a turtle. |
-| Trư Tiên Gai | `quill_porcupine` | `qm-SpikyBlob.gltf` | A bulky quill beast braced, long quills grown from the back, four legs, clear face. |
-| Vạn Cổ Thụ Thần | `gaia_titan` | `qm-MushroomKing.gltf` | A bulky tree titan braced, trunk torso, root feet, canopy shoulders, a face in the bark, not a mushroom. |
-| Xà Bùn | `silt_serpent` | `dragon.glb` | A mud serpent coiled low, round body in a striking S, head raised, mud-brown scales, no wings. |
-| Xà Long Lốc Xoáy | `storm_serpent` | `dragon.glb` | A storm serpent hovering and pitching down to strike, round body in a low S in the air, cloud mane along the spine, no wings and not lying on the ground. |
-
-## Common, dạng cuối
-
-| Loài | id | Đang dùng | Prompt |
-| --- | --- | --- | --- |
-| Băng Điêu | `rime_weasel` | `Fox.gltf` | A weasel crouched, long round body, four short legs, head forward, white fur, not a fox. |
-| Bọ Ba Thùy | `obsidian_crab` | `qm-Crab.glb` | A bulky trilobite braced, thick shell, many short legs, not a crab and not a flat plate. |
-| Bọ Tê Giáp Thạch | `iron_beetle` | `qm-Goleling.gltf` | A bulky stone beetle braced, one horn grown from the head, thick shell, six short legs, not a golem. |
-| Dực Long | `iron_owl` | `phoenix.glb` | A prehistoric flying lizard pitching down, wide flat wings spread sideways, long beak, hovering, legs tucked, no owl face and not a bird. |
-| Hổ Răng Kiếm | `snow_lynx` | `qm-Cat.gltf` | A bulky saber-toothed cat crouched, two long fangs, four paws, white fur, weight forward, not a wolf. |
-| Hỏa Tinh Lò | `cinder_hawk` | `demon.glb` | A compact fire spirit leaning forward, hooked beak, ember wings folded into the body, two thick feet, not a songbird and not a demon. |
-| Lươn Tia | `spark_eel` | `qm-Fish.gltf` | A spark eel coiled low, round body in a striking S, head raised, yellow bands, no fins standing up. |
-| Mamút Lông | `polar_bear` | `Bull.gltf` | A bulky woolly mammoth braced, curved tusks lowered, thick shaggy body, four feet, not a bull. |
-| Nhảy Tro | `ash_hopper` | `qm-Bunny.gltf` | An ash hopper crouched to leap, long legs, thick body, charcoal fur, not a rabbit. |
-| Sên Rêu | `moss_slug` | `slime.glb` | A moss slug braced, low round body, eyestalks on the head aimed forward, not a slime ball. |
-| Thạch Trư | `granite_boar` | `Bull.gltf` | A bulky boar lunging, short tusks lowered, thick body, four hooves, plain grey hide, not a bull. |
-| Tước Tĩnh Điện | `static_finch` | `qm-Birb.gltf` | A compact finch leaning forward, big head, thick beak aimed ahead, wings folded into the body, jagged feather crest, yellow and cream. |
-
-## Dạng giữa
-
-Chỉ làm khi dạng cuối của cùng dòng đã có mesh, và hình cuối khác hình đầu. Cùng hậu tố.
-
-| Loài | id | Tiến hóa thành | Đang dùng | Prompt |
+| Loài | speciesId | Độ hiếm hiện tại | Model đang gán | Vấn đề |
 | --- | --- | --- | --- | --- |
-| Cự Thảo Nụ Hoa | `bloom_beast` | `gaia_titan` | `bloom-beast.glb` | A bloom beast braced, thick flower torso, root feet, not yet a tree. |
-| Hải Ba Linh Quy | `tidal_tortoise` | `leviathan_cannon` | `turtle.glb` | A tidal tortoise braced, thick shell with wave ridges, four feet, no serpent yet. |
-| Hỏa Khủng Long | `flame_raptor` | `inferno_dragon` | `raptor.glb` | A young fire raptor lunging, short wings half open, two thick legs, red scales. |
-| Lôi Điện Thử | `spark_rodent` | `thunder_monarch` | `qm-Bunny.gltf` | A small rodent crouched, four feet, spark marks in the cheek fur, weight forward, not a rabbit. |
+| Hổ Răng Kiếm | `snow_lynx` | Rare (Hiếm) | `granite-boar.glb` | Mesh heo rừng; cần model mèo răng kiếm. |
+| Hải Ba Linh Quy | `tidal_tortoise` | Rare (Hiếm) | không có mapping | Cần prompt rùa mai sóng riêng nếu model rùa hiện tại không thể hiện được đặc điểm này. |
+| Huyền Vũ Thần Pháo | `leviathan_cannon` | Rare (Hiếm) | không có mapping | Prompt mới đã thêm ở backlog Rare: rùa Huyền Vũ có rắn quấn mai và họng pháo nước tích hợp. Khi thay bằng mesh đúng, bỏ dấu rắn mai procedural để tránh bị nhân đôi. |
+| Băng Phong Raptor | `raptor_frost` | Rare (Hiếm) | không có mapping | Có thể dùng chung `raptor.glb` sau khi xác nhận runtime mapping/tiến hóa; không tạo trùng nếu chỉ đổi màu. |
+| Bạch Hổ | `obsidian_lynx` | Legendary (Huyền Thoại) | `white-tiger.glb` | Được ghi nhận là hổ trắng; vẫn cần duyệt mesh thực tế. |
+| Cua Xỉ | `slag_crab` | Rare (Hiếm) | `qm-Crab.glb` | Đã map tới model cua Quaternius; giữ asset này cho Cua Xỉ. |
+| Cá Đuối San Hô | `coral_manta` | Rare (Hiếm) | Đã gỡ mapping `coral-manta.glb` | Preview thực tế đang hiện chim, không phải cá đuối. Giữ loài ẩn tới khi có model manta đúng. |
+| Bọ Ba Thùy | `obsidian_crab` | Common (Thường) | Đã gỡ mapping `qm-Crab.glb` | Asset cũ là cua, không phải bọ ba thùy; loài được ẩn cho tới khi tạo mesh đúng trong backlog. |
+| Thạch Trư | `granite_boar` | Common (Thường) | `swamp-boar.glb` | Được ghi nhận là heo rừng; cần duyệt mesh thực tế và chi tiết đá. |
+| Xà Bùn | `silt_serpent` | Rare (Hiếm) | `aurora-wyrm.glb` | Mesh rồng dài; cần xác nhận silhouette rắn trước khi xem là hoàn tất. |
+| Long Cực Quang | `aurora_wyrm` | Mythic (Thần Thoại) | `dragon.glb` | Dùng tạm rồng bốn chân; cần duyệt mesh thực tế và màu/chi tiết cực quang. |
+
+> Mapping và sidecar chỉ cho biết ý định sử dụng, không chứng minh silhouette đúng. Hãy duyệt từng GLB trong preview; nếu sai loài thì bỏ mapping runtime và giữ prompt tương ứng trong backlog.
+
+## Tận dụng asset chưa được map
+
+Các asset dưới đây đã được nối với species trong catalog/runtime. Các loài mới có bộ chỉ số chiến đấu và đã vào các pool gameplay; `gaia-titan.glb` vẫn cần xác nhận quyền sử dụng trước khi phân phối công khai.
+
+| Asset có sẵn | Hướng tận dụng | Trạng thái và prompt/đặc điểm cần giữ |
+| --- | --- | --- |
+| `parrot.glb` | Vẹt Mỏ Lửa (`ember_parrot`) | Loài mới đã vào gameplay: vẹt hỏa hệ xạ thủ, model chim có animation clip. |
+| `skeleton.glb` | Cốt Binh Hắc Giáp (`bone_sentinel`) | Loài mới đã vào gameplay: cốt binh Ám hệ tank; GLB có rig và clip đi/đánh. Kiểm tra license trước khi phân phối asset này. |
+| `qm-Frog.gltf` | Thiềm Băng (`glacier_toad`) | Map trực tiếp vào cóc/ếch có rig, thay model ếch than cũ không phù hợp; loài giữ bộ kỹ năng tank Băng. |
+| `qm-Ghost.gltf` | Hồn Đầm (`mire_wisp`) | Đã map vào loài linh thể đầm có sẵn; dùng animation bay/đánh từ pack Quaternius CC0. |
+| `qm-Mushnub.gltf` | Nấm Bào Tử (`spore_mushnub`) | Loài mới đã vào gameplay: nấm Mộc hệ hỗ trợ, model có rig và clip riêng. |
+| `gaia-titan.glb` | Hồn Mộc Cổ (`gaia_wisp`) | Loài mới dùng silhouette linh thể cây, không còn gán cho Vạn Cổ Thụ Thần. License bên xuất asset đang UNKNOWN; xác nhận quyền sử dụng trước khi phát hành công khai. |
+
+Các loài trong bảng này đã có speciesId, stats, kỹ năng và mapping model. Chúng tham gia pool gacha/shard shop theo rarity hiện tại và hiển thị ở sổ thú.
+
+## Quy tắc duyệt asset
+
+1. Xem GLB ở preview trước khi đưa vào source.
+2. Xác nhận đúng silhouette con vật, không chỉ đúng tên file hoặc màu.
+3. Ghi nguồn/giấy phép vào sidecar `*-license.txt`.
+4. Thêm model vào `beastModelCatalog.ts`; chỉ sau đó mới đưa loài trở lại sổ thú/gacha/encounter.
+5. Với biến thể cùng loài, dùng chung mesh và chỉ đổi màu/dấu hiệu nhỏ; không tạo prompt trùng.

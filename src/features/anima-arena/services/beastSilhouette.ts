@@ -9,7 +9,7 @@ const UNIT: SilhouetteScale = { x: 1, y: 1, z: 1 };
 /** Only stretch a mesh when it is still standing in for a different body. */
 export function beastSilhouette(speciesId: string): SilhouetteScale {
   if (speciesId === 'tempest_hydra') return { x: 1, y: 1.45, z: 1 };
-  if (speciesId === 'halo_crane' || speciesId === 'dusk_crane') return { x: 1, y: 2, z: 1 };
+  if (speciesId === 'halo_crane' || speciesId === 'dusk_crane') return { x: 1.55, y: 2, z: 1.45 };
   if (speciesId === 'rabbit_moon' || speciesId === 'gale_hare' || speciesId === 'lumen_hare') {
     return { x: 1, y: 1.6, z: 1 };
   }

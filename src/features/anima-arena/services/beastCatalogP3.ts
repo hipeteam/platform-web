@@ -61,7 +61,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Diệc đứng sậy trói gió — khống chế Phong Đầm, khác Thanh Vũ Ưng xạ thủ.',
   },
   leech_ray: {
-    id: 'leech_ray', pokedexId: 1041, name: 'Đuối Đỉa', title: 'Miệng Hút Bóng', group: 'aberrant', archetype: 'turtle',
+    id: 'leech_ray', pokedexId: 1041, name: 'Cá Đuối Đỉa', title: 'Miệng Hút Bóng', group: 'aberrant', archetype: 'ray',
     element: 'dark', role: 'assassin', rarity: 'Common', stage: 1, season: 'marsh',
     passiveTrait: { id: 'leech_bite', name: 'Cắn Hút', description: 'Sát thủ Ám đầm, hút máu nhẹ.' },
     baseStats: { hp: 420, atk: 94, def: 40, spd: 114, critRate: 0.24, critDmg: 1.75 },
@@ -70,7 +70,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
       { id: 'drain_mark', name: 'Vết Hút', element: 'dark', power: 82, energyCost: 1, category: 'physical', description: 'Dấu ấn rồi hút.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
       { id: 'blackwater_bite', name: 'Cắn Nước Đen', element: 'dark', power: 150, energyCost: 3, category: 'physical', description: 'Cắn hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
     ],
-    description: 'Đuối dị biến bám bụng thú lớn trong đầm tối.',
+    description: 'Cá đuối dị biến có thân dẹt hình đĩa, vây ngực rộng và miệng hút bám dưới bụng thú lớn trong đầm tối.',
   },
   moss_slug: {
     id: 'moss_slug', pokedexId: 1042, name: 'Sên Rêu', title: 'Nhớt Gột', group: 'arcane', archetype: 'slime',
@@ -122,7 +122,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   marsh_leviathan: {
     id: 'marsh_leviathan', pokedexId: 1046, name: 'Thủy Tể Đầm', title: 'Trùm tộc Đầm', group: 'mythic', archetype: 'turtle',
-    element: 'water', role: 'tank', rarity: 'Rare', stage: 1, season: 'marsh',
+    element: 'water', role: 'tank', rarity: 'Mythic', stage: 1, season: 'marsh',
     passiveTrait: { id: 'marsh_crown', name: 'Vương Miện Rêu', description: 'Trùm mùa Đầm: khiên + khiêu khích.' },
     baseStats: { hp: 1020, atk: 72, def: 122, spd: 46, critRate: 0.1, critDmg: 1.45 },
     skills: [
@@ -230,7 +230,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   nimbus_fox: {
     id: 'nimbus_fox', pokedexId: 1055, name: 'Hồ Mây', title: 'Đuôi Tĩnh Điện', group: 'beast', archetype: 'fox',
-    element: 'lightning', role: 'assassin', rarity: 'Rare', stage: 1, season: 'storm',
+    element: 'lightning', role: 'assassin', rarity: 'Common', stage: 1, season: 'storm',
     passiveTrait: { id: 'nimbus_pounce', name: 'Vồ Mây', description: 'Sát thủ Lôi mùa sấm.' },
     baseStats: { hp: 430, atk: 100, def: 42, spd: 120, critRate: 0.24, critDmg: 1.75 },
     skills: [
@@ -314,7 +314,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   tempest_hydra: {
     id: 'tempest_hydra', pokedexId: 1062, name: 'Hydra Phong Lôi', title: 'Trùm tộc Sấm', group: 'mythic', archetype: 'dragon',
-    element: 'lightning', role: 'controller', rarity: 'Rare', stage: 1, season: 'storm',
+    element: 'lightning', role: 'controller', rarity: 'Mythic', stage: 1, season: 'storm',
     passiveTrait: { id: 'hydra_heads', name: 'Ba Đầu Sét', description: 'Trùm mùa Sấm: dấu ấn diện.' },
     baseStats: { hp: 860, atk: 104, def: 88, spd: 84, critRate: 0.16, critDmg: 1.6 },
     skills: [

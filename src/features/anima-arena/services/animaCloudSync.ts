@@ -232,18 +232,31 @@ export async function connectCloudAccount(input: {
 
 async function reconcileSave(accountId: string): Promise<boolean> {
   const remote = await readCloud();
-  const guest = beastInventoryService.readSnapshot('guest');
-  const guestProgress = saveHasProgress(guest);
+  const accountSlot = slotFor(accountId);
+  if (beastInventoryService.getActiveSlot() !== 'guest') {
+    beastInventoryService.switchSlot('guest');
+  }
+  beastInventoryService.checkAndApplyFullDeployReset();
+  const guest = beastInventoryService.exportSnapshot();
+
+  if (beastInventoryService.getActiveSlot() !== accountSlot) {
+    beastInventoryService.switchSlot(accountSlot);
+  }
+  beastInventoryService.checkAndApplyFullDeployReset();
+  const accountSnapshot = beastInventoryService.exportSnapshot();
 
   if (!remote.revision || !remote.snapshot || !isCurrentSaveSeason(remote.snapshot)) {
-    await uploadSlot(accountId, guest, remote.revision || 0);
+    await uploadSlot(accountId, accountSnapshot, remote.revision || 0);
     activeConflict = null;
     conflictListener?.(null);
     return false;
   }
 
+  const guestProgress = saveHasProgress(guest);
+
   if (guestProgress && !animaSnapshotsEqual(guest, remote.snapshot)) {
     activeConflict = { accountId, guest, cloud: remote.snapshot, cloudRevision: remote.revision };
+    beastInventoryService.switchSlot('guest');
     conflictListener?.(activeConflict);
     return true;
   }
@@ -284,14 +297,15 @@ export function logoutCloudAccount(): void {
 export async function resumeCloudSave(): Promise<void> {
   const player = getCloudPlayer();
   if (!player || !localStorage.getItem(TOKEN_KEY) || activeConflict) return;
+  const slot = slotFor(player.id);
+  if (beastInventoryService.getActiveSlot() !== slot) {
+    beastInventoryService.switchSlot(slot);
+  }
+  beastInventoryService.checkAndApplyFullDeployReset();
+  saveListener?.();
   try {
     const remote = await readCloud();
-    const slot = slotFor(player.id);
-    if (beastInventoryService.getActiveSlot() !== slot) {
-      beastInventoryService.switchSlot(slot);
-      saveListener?.();
-    }
-    if (remote.snapshot && !isCurrentSaveSeason(remote.snapshot)) {
+    if (!remote.snapshot || !isCurrentSaveSeason(remote.snapshot)) {
       await uploadSlot(player.id, beastInventoryService.exportSnapshot(), remote.revision);
       return;
     }
@@ -306,8 +320,8 @@ export async function resumeCloudSave(): Promise<void> {
   } catch {
     if (beastInventoryService.getActiveSlot() !== slotFor(player.id)) {
       beastInventoryService.switchSlot(slotFor(player.id));
-      saveListener?.();
     }
+    saveListener?.();
   }
 }
 

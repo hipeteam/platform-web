@@ -1,4 +1,6 @@
 import { FIRST_CLEAR_GEMS } from '../services/beastEconomy';
+import { resolveBeastModelUrl } from '../services/beastModelCatalog';
+
 
 export type CampaignTheme = 'forest' | 'ocean' | 'volcano' | 'void';
 export type CampaignStageKind = 'normal' | 'elite' | 'boss' | 'final';
@@ -44,7 +46,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     rewardGold: 280,
     team: [
       { speciesId: 'rabbit_moon', name: 'Tiểu Ngọc Thố', level: 1, stage: 1, rarity: 'Common' },
-      { speciesId: 'ember_lizard', name: 'Tiểu Hỏa Tích', level: 1, stage: 1, rarity: 'Common' },
+      { speciesId: 'ember_lizard', name: 'Tiểu Hỏa Tích', level: 1, stage: 1, rarity: 'Rare' },
       { speciesId: 'aqua_turtle', name: 'Tiểu Thủy Quy', level: 1, stage: 1, rarity: 'Common' },
     ],
   }),
@@ -124,7 +126,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     rewardGold: 1100,
     team: [
       { speciesId: 'flame_raptor', name: 'Hỏa Khủng Long', level: 18, stage: 2, rarity: 'Rare' },
-      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 17, stage: 1, rarity: 'Common' },
+      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 17, stage: 1, rarity: 'Rare' },
       { speciesId: 'fox_flame', name: 'Tam Vĩ', level: 17, stage: 2, rarity: 'Rare' },
     ],
   }),
@@ -165,7 +167,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     team: [
       { speciesId: 'tempest_hydra', name: 'Hydra Phong Lôi', level: 32, stage: 1, rarity: 'Rare' },
       { speciesId: 'thunder_stag', name: 'Lộc Sấm', level: 31, stage: 1, rarity: 'Epic' },
-      { speciesId: 'nimbus_fox', name: 'Hồ Mây', level: 30, stage: 1, rarity: 'Rare' },
+      { speciesId: 'nimbus_fox', name: 'Hồ Mây', level: 30, stage: 1, rarity: 'Common' },
     ],
   }),
   stage({
@@ -275,7 +277,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     team: [
       { speciesId: 'rex_primordial', name: 'Bạo Long', level: 55, stage: 3, rarity: 'Mythic' },
       { speciesId: 'fox_flame', name: 'Tam Vĩ', level: 53, stage: 2, rarity: 'Rare' },
-      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 51, stage: 1, rarity: 'Common' },
+      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 51, stage: 1, rarity: 'Rare' },
     ],
   }),
   stage({
@@ -359,7 +361,9 @@ export function stageEncounter(stage: CampaignStage): Array<CampaignEnemyPreview
 }
 
 export const CAMPAIGN_SPECIES_IDS = new Set(
-  CAMPAIGN_STAGES.flatMap((stage) => stage.team.map((unit) => unit.speciesId)),
+  CAMPAIGN_STAGES.flatMap((stage) => stage.team.map((unit) => unit.speciesId)).filter((speciesId) => {
+    return resolveBeastModelUrl(speciesId);
+  }),
 );
 
 export const CAMPAIGN_STAGE_LAST_IDX = CAMPAIGN_STAGES.length - 1;

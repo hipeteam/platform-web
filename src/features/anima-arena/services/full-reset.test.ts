@@ -8,6 +8,7 @@ import {
   STORAGE_KEY_FULL_DEPLOY_RESET_V3,
   STORAGE_KEY_FULL_DEPLOY_RESET_V4,
   STORAGE_KEY_FULL_DEPLOY_RESET_V5,
+  STORAGE_KEY_FULL_DEPLOY_RESET_V6,
   CURRENT_SAVE_SEASON,
   isCurrentSaveSeason,
 } from './beastInventoryService';
@@ -174,6 +175,37 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
     expect(beastInventoryService.exportSnapshot().season).toBe(CURRENT_SAVE_SEASON);
   });
 
+  it('resets each account slot independently and never wipes another account slot', () => {
+    const firstAccountBeast = createStarterBeast('ember_lizard', 'Tài khoản một');
+    firstAccountBeast.level = 14;
+    beastInventoryService.switchSlot('user:one');
+    beastInventoryService.saveBeasts([firstAccountBeast]);
+
+    const secondAccountBeast = createStarterBeast('gale_falcon', 'Tài khoản hai');
+    secondAccountBeast.level = 21;
+    beastInventoryService.switchSlot('user:two');
+    beastInventoryService.saveBeasts([secondAccountBeast]);
+
+    // A previous release's global V5 flag must not suppress this season's per-account reset.
+    localStorage.setItem(STORAGE_KEY_FULL_DEPLOY_RESET_V5, 'true');
+    beastInventoryService.switchSlot('user:one');
+    const firstReset = beastInventoryService.checkAndApplyFullDeployReset();
+    expect(firstReset.migrated).toBe(true);
+    expect(beastInventoryService.getActiveSlot()).toBe('user:one');
+    expect(beastInventoryService.getBeasts()).toHaveLength(3);
+    expect(localStorage.getItem(`${STORAGE_KEY_FULL_DEPLOY_RESET_V6}::user:one`)).toBe('true');
+
+    beastInventoryService.switchSlot('user:two');
+    expect(beastInventoryService.getBeasts()[0]?.nickname).toBe('Tài khoản hai');
+    const secondReset = beastInventoryService.checkAndApplyFullDeployReset();
+    expect(secondReset.migrated).toBe(true);
+    expect(beastInventoryService.getBeasts()).toHaveLength(3);
+    expect(localStorage.getItem(`${STORAGE_KEY_FULL_DEPLOY_RESET_V6}::user:two`)).toBe('true');
+
+    beastInventoryService.switchSlot('user:one');
+    expect(beastInventoryService.checkAndApplyFullDeployReset().migrated).toBe(false);
+  });
+
   it('initializes cleanly for brand new accounts without false positive migration dialog', () => {
     // Brand new device with zero existing data
     const result = beastInventoryService.checkAndApplyFullDeployReset();
@@ -189,7 +221,7 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
   it('rolls one fair common per role and keeps the low end of the random range on the original trio', () => {
     expect(rollFairStarterSpecies(() => 0)).toEqual(['ember_lizard', 'aqua_turtle', 'rabbit_moon']);
-    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['ember_lizard', 'aqua_turtle', 'lumen_hare']);
+    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['rift_wolf', 'aqua_turtle', 'spore_mushnub']);
     for (let i = 0; i < 40; i += 1) {
       expect(isFairOpeningRoster(rollFairStarterSpecies())).toBe(true);
     }

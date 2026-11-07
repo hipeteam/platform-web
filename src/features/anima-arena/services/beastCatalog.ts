@@ -1,6 +1,8 @@
 import type { BeastSpeciesDef, BeastVariant, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
 import { P3_CATALOG } from './beastCatalogP3';
 import { P4_CATALOG } from './beastCatalogP4';
+import { resolveBeastModelUrl } from './beastModelCatalog';
+export { getGachaEligibleSpecies } from './gachaModelPool';
 export { P3_SPECIES_IDS, SEASON_CONFIG, SEASON_ROAD } from './beastCatalogP3';
 export { P4_SPECIES_IDS } from './beastCatalogP4';
 
@@ -212,7 +214,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     name: 'Tiểu Thủy Quy',
     title: 'Thủy Giáp Vệ Sĩ',
     group: 'beast',
-    archetype: 'turtle',
+    archetype: 'ray',
     element: 'water',
     role: 'tank',
     rarity: 'Common',
@@ -281,7 +283,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'dragon',
     element: 'fire',
     role: 'fighter',
-    rarity: 'Common',
+    rarity: 'Rare',
     stage: 1,
     evolvesTo: 'flame_raptor',
     evolveLevel: 16,
@@ -741,10 +743,10 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   coral_manta: {
     id: 'coral_manta',
     pokedexId: 1018,
-    name: 'Đuối San Hô',
+    name: 'Cá Đuối San Hô',
     title: 'Lướt Sĩ Vịnh Ngọc',
     group: 'beast',
-    archetype: 'turtle',
+    archetype: 'ray',
     element: 'water',
     role: 'ranged',
     rarity: 'Rare',
@@ -756,7 +758,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'reef_jet', name: 'Thủy Pháo Rạn Ngầm', element: 'water', power: 80, energyCost: 1, category: 'special', description: 'Tia nước áp lực cao phá 25% giáp trong 2 lượt.', effectType: 'def_break', effectChance: 0.65, effectDuration: 2 },
       { id: 'tide_wing', name: 'Triều Dâng Bạt Ngàn', element: 'water', power: 132, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Tạo sóng lớn gây sát thương toàn đội đối phương.' },
     ],
-    description: 'Cá đuối lướt sát rạn san hô, dùng đôi vây rộng điều khiển những lưỡi sóng chính xác.',
+    description: 'Cá đuối manta lướt sát rạn san hô, dùng đôi vây rộng điều khiển những lưỡi sóng chính xác.',
   },
   thorn_stag: {
     id: 'thorn_stag',
@@ -1152,7 +1154,6 @@ export const P2B_SPECIES_IDS = [
   'halo_bison',
   'dew_moth',
   'shade_naga',
-  'granite_boar',
   'rime_weasel',
   'static_finch',
   'quill_porcupine',
@@ -1162,6 +1163,10 @@ export const P2B_SPECIES_IDS = [
   'gale_hare',
   'obsidian_lynx',
 ] as const;
+
+export const MODELED_P2B_SPECIES_IDS = P2B_SPECIES_IDS.filter((speciesId) => {
+  return resolveBeastModelUrl(speciesId);
+});
 
 // Gacha Banner Configuration
 export const GACHA_RARITY_RATES: { rarity: BeastRarity; label: string; ratePercent: number }[] = [
@@ -1224,21 +1229,15 @@ export function getEvolvedSpeciesIds(catalog = BEAST_CATALOG): Set<string> {
   );
 }
 
-export function getGachaEligibleSpecies(rarity: BeastRarity, catalog = BEAST_CATALOG) {
-  const evolvedIds = getEvolvedSpeciesIds(catalog);
-  const eligible = Object.values(catalog).filter((species) => species.rarity === rarity && !evolvedIds.has(species.id));
-  return eligible.length > 0 ? eligible : Object.values(catalog).filter((species) => species.rarity === rarity);
-}
-
 export function pickGachaSpecies(
   rarity: BeastRarity,
   featuredIds: string[],
   roll: () => number = Math.random,
   catalog = BEAST_CATALOG,
-): BeastSpeciesDef {
-  const pool = getGachaEligibleSpecies(rarity, catalog);
-  const fallback = Object.values(catalog)[0] || BEAST_CATALOG.ember_lizard;
-  if (pool.length === 0) return fallback;
+): BeastSpeciesDef | null {
+  const evolvedIds = getEvolvedSpeciesIds(catalog);
+  const pool = Object.values(catalog).filter((species) => species.rarity === rarity && !evolvedIds.has(species.id) && resolveBeastModelUrl(species.id));
+  if (pool.length === 0) return null;
   const featured = new Set(featuredIds);
   const weights = pool.map((species) => (featured.has(species.id) ? GACHA_BANNER.FEATURED_WEIGHT : 1));
   let cursor = roll() * weights.reduce((sum, weight) => sum + weight, 0);
@@ -1287,6 +1286,12 @@ const SHARD_SHOP_SPECIES_IDS = [
   'tempest_hydra',
   'aurora_wyrm',
   'eclipse_empress',
+  'glacier_toad',
+  'mire_wisp',
+  'ember_parrot',
+  'bone_sentinel',
+  'spore_mushnub',
+  'gaia_wisp',
   'aurora_elk',
   'eclipse_stag',
   'quartz_golem',
@@ -1294,7 +1299,7 @@ const SHARD_SHOP_SPECIES_IDS = [
 
 export const SHARD_SHOP_CATALOG = SHARD_SHOP_SPECIES_IDS.flatMap((speciesId) => {
   const species = BEAST_CATALOG[speciesId];
-  if (!species) return [];
+  if (!species || !resolveBeastModelUrl(species.id)) return [];
   const shardsCost = SHARD_SHOP_COST_BY_RARITY[species.rarity];
   if (shardsCost == null) return [];
   return [

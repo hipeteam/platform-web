@@ -40,7 +40,9 @@ import {
   type FullDeployResetResult,
 } from '@/features/anima-arena/services/beastInventoryService';
 import type { PlayerBeast } from '@/features/anima-arena/types/beast.types';
+import { BEAST_CATALOG } from '@/features/anima-arena/services/beastCatalog';
 import { GROUND_DIFF_URL } from '@/features/anima-arena/services/groundAssets';
+import { hasSuitableBeastModel } from '@/features/anima-arena/services/beastModelCatalog';
 
 const BeastArenaGame = lazy(() => import('@/features/anima-arena/components/BeastArenaGame').then((module) => ({ default: module.BeastArenaGame })));
 const BeastSanctuary = lazy(() => import('@/features/anima-arena/components/BeastSanctuary').then((module) => ({ default: module.BeastSanctuary })));
@@ -169,8 +171,11 @@ export function AnimaArenaPage() {
     const result = beastInventoryService.checkAndApplyFullDeployReset();
     return result.migrated ? result : null;
   });
+  const [starterWelcomeBeasts, setStarterWelcomeBeasts] = useState<PlayerBeast[] | null>(() =>
+    beastInventoryService.consumeStarterWelcome(Boolean(fullResetResult)),
+  );
   const [beasts, setBeasts] = useState<PlayerBeast[]>(() => beastInventoryService.getBeasts());
-  const [teamSlots, setTeamSlots] = useState<(PlayerBeast | null)[]>(() => beastInventoryService.getActiveTeamSlots());
+  const [teamSlots, setTeamSlots] = useState<(PlayerBeast | null)[]>(() => beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
   const team = teamSlots.filter((beast): beast is PlayerBeast => Boolean(beast));
   const [activeBeast, setActiveBeast] = useState<PlayerBeast>(() => beastInventoryService.getActiveTeam()[0] || beastInventoryService.getBeasts()[0]);
   const [resources, setResources] = useState(() => beastInventoryService.getResources());
@@ -185,7 +190,7 @@ export function AnimaArenaPage() {
     const nextBeasts = beastInventoryService.getBeasts();
     const nextTeam = beastInventoryService.getActiveTeam();
     setBeasts(nextBeasts);
-    setTeamSlots(beastInventoryService.getActiveTeamSlots());
+    setTeamSlots(beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
     setResources(beastInventoryService.getResources());
     setActiveBeast((current) => (
       nextBeasts.find((beast) => beast.instanceId === current.instanceId) || nextTeam[0] || nextBeasts[0]
@@ -197,7 +202,7 @@ export function AnimaArenaPage() {
     if (resetRes.migrated && resetRes.totalReducedLevels > 0) {
       setSquishResult(resetRes);
       setBeasts(beastInventoryService.getBeasts());
-      setTeamSlots(beastInventoryService.getActiveTeamSlots());
+      setTeamSlots(beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
       setResources(beastInventoryService.getResources());
       return;
     }
@@ -205,7 +210,7 @@ export function AnimaArenaPage() {
     if (squish.migrated && squish.totalReducedLevels > 0) {
       setSquishResult(squish);
       setBeasts(beastInventoryService.getBeasts());
-      setTeamSlots(beastInventoryService.getActiveTeamSlots());
+      setTeamSlots(beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
       setResources(beastInventoryService.getResources());
     }
   }, []);
@@ -214,7 +219,7 @@ export function AnimaArenaPage() {
     const nextBeasts = beastInventoryService.getBeasts();
     setBeasts(nextBeasts);
     const nextTeam = beastInventoryService.getActiveTeam();
-    setTeamSlots(beastInventoryService.getActiveTeamSlots());
+    setTeamSlots(beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
     const updatedActive = nextBeasts.find((b) => b.instanceId === activeBeast.instanceId) || nextTeam[0] || nextBeasts[0];
     setActiveBeast(updatedActive);
     setResources(beastInventoryService.getResources());
@@ -223,7 +228,7 @@ export function AnimaArenaPage() {
   const handleUpdateTeam = (teamIds: string[]) => {
     beastInventoryService.saveActiveTeam(teamIds);
     const newTeam = beastInventoryService.getActiveTeam();
-    setTeamSlots(beastInventoryService.getActiveTeamSlots());
+    setTeamSlots(beastInventoryService.getActiveTeamSlots().map((beast) => beast && hasSuitableBeastModel(beast.speciesId) ? beast : null));
     if (!teamIds.includes(activeBeast.instanceId) && newTeam.length > 0) {
       setActiveBeast(newTeam[0]);
     } else if (newTeam.length === 0 && beasts[0]) {
@@ -476,6 +481,49 @@ export function AnimaArenaPage() {
           />
           </Suspense>
 
+          <Dialog
+            open={Boolean(starterWelcomeBeasts)}
+            onClose={() => setStarterWelcomeBeasts(null)}
+            maxWidth="sm"
+            fullWidth
+          >
+            <DialogTitle sx={{ textAlign: 'center', pb: 1, fontWeight: 900 }}>
+              🎉 Đội hình khởi đầu đã sẵn sàng
+            </DialogTitle>
+            <DialogContent sx={{ textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Ba linh thú cấp 1 đã được gọi ngẫu nhiên cho bạn. Đội hình gồm đấu sĩ, hộ vệ và trợ thủ.
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, mb: 1 }}>
+                {(starterWelcomeBeasts ?? []).map((beast) => {
+                  const species = BEAST_CATALOG[beast.speciesId];
+                  return (
+                    <Box
+                      key={beast.instanceId}
+                      sx={{ p: 1.5, borderRadius: 2, border: '1px solid rgba(56, 189, 248, 0.28)', bgcolor: 'rgba(14, 165, 233, 0.08)' }}
+                    >
+                      <Typography variant="subtitle2" fontWeight={900}>
+                        {beast.nickname || species?.name || 'Linh thú'}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {species?.role === 'fighter' ? 'Đấu sĩ' : species?.role === 'tank' ? 'Hộ vệ' : 'Trợ thủ'} · Cấp 1
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </DialogContent>
+            <DialogActions sx={{ justifyContent: 'center', pb: 2 }}>
+              <Button
+                variant="contained"
+                onClick={() => setStarterWelcomeBeasts(null)}
+                sx={{ px: 4, fontWeight: 800, textTransform: 'none' }}
+              >
+                Vào game
+              </Button>
+            </DialogActions>
+          </Dialog>
+
           {/* Level Cap Squish & Reset Compensation Modal */}
           <Dialog open={Boolean(squishResult)} onClose={() => setSquishResult(null)} maxWidth="xs" fullWidth>
             <DialogTitle sx={{ textAlign: 'center', pb: 1, fontWeight: 900 }}>
@@ -549,6 +597,13 @@ export function AnimaArenaPage() {
               <Typography variant="caption" sx={{ color: '#4ade80', fontWeight: 700, display: 'block' }}>
                 🛡️ 3 Linh Thú Khởi Đầu (Cấp 1) + 100 ⚡ Thể Lực sẵn sàng xuất trận!
               </Typography>
+              <Box sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+                {(fullResetResult?.starterBeasts ?? []).map((beast) => (
+                  <Typography key={beast.instanceId} variant="caption" sx={{ px: 1, py: 0.5, borderRadius: 1, bgcolor: 'rgba(56, 189, 248, 0.1)' }}>
+                    {beast.nickname || BEAST_CATALOG[beast.speciesId]?.name || 'Linh thú'}
+                  </Typography>
+                ))}
+              </Box>
             </DialogContent>
             <DialogActions sx={{ justifyContent: 'center', pb: 2 }}>
               <Button

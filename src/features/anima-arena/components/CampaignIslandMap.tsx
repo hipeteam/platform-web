@@ -18,6 +18,7 @@ import { BEAST_CATALOG } from '../services/beastCatalog';
 import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { CampaignMap2D } from './CampaignMap2D';
 import { MythicBeastVisual } from './MythicBeastVisual';
+import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import { beastInventoryService } from '../services/beastInventoryService';
 import { MAX_STAMINA, resolveBattlePayout, resolveStaminaCost, STAMINA_GEM_PACK } from '../services/beastEconomy';
 
@@ -150,7 +151,7 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
             )}
           </Box>
           <Box sx={{ display: 'flex', gap: 0.6, flex: 1, minWidth: 0 }}>
-            {(CAMPAIGN_STAGES[selected.id] ? stageEncounter(CAMPAIGN_STAGES[selected.id]) : selected.team || []).map((enemy, idx) => {
+            {(CAMPAIGN_STAGES[selected.id] ? stageEncounter(CAMPAIGN_STAGES[selected.id]) : selected.team || []).filter((enemy) => Boolean(resolveBeastModelUrl(enemy.speciesId))).map((enemy, idx) => {
               const sp = BEAST_CATALOG[enemy.speciesId];
               return (
                 <Box key={idx} title={enemy.name} aria-label={enemy.name} sx={{ width: 44, height: 44, borderRadius: 1.5, overflow: 'hidden', bgcolor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>

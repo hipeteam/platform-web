@@ -9,3 +9,5 @@ The mesh has no skeleton and no animation clip. The court uses the existing idle
 The body is low, so the arena stretches it a little taller.
 
 Commercial use follows the Hunyuan account that exported this file.
+
+Status: Unassigned. This GLB is not used for Hydra Phong Lôi because its mesh composition cannot be separated into validated individual creatures.

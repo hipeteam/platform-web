@@ -52,6 +52,7 @@ export type BeastArchetype =
   | 'golem'
   | 'aberrant'
   | 'rodent'
+  | 'ray'
   | 'titan';
 
 export type SkillEffectType =

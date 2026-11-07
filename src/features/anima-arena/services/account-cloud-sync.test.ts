@@ -72,6 +72,7 @@ describe('account cloud sync', () => {
   });
 
   it('keeps the guest save, name, and pvp id until the conflict is chosen', async () => {
+    beastInventoryService.checkAndApplyFullDeployReset();
     const veteran = createStarterBeast('gale_falcon', 'Ưng');
     veteran.level = 12;
     beastInventoryService.saveBeasts([veteran]);

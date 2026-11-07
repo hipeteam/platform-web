@@ -6,7 +6,7 @@ const DEX: Record<string, { lore: string; passive?: string }> = {
   bog_newt: { lore: 'Kỳ nhông này thở dưới lớp bùn đầm và để lại vết nước trên mọi thứ nó phun trúng.' },
   peat_toad: { lore: 'Thiềm than nằm trên than bùn, mai nặng đến mức cả bầy đứng sau nó.' },
   reed_heron: { lore: 'Diệc sậy đứng yên giữa gió đầm, mỏ chỉ hạ khi muốn khóa một con mồi.' },
-  leech_ray: { lore: 'Đuối đỉa lướt sát mặt đầm, miệng hút bóng nước rồi kéo mồi xuống.' },
+  leech_ray: { lore: 'Cá đuối dị biến có thân dẹt và vây ngực rộng, lướt sát mặt đầm rồi bám hút dưới bụng thú lớn.' },
   moss_slug: { lore: 'Sên rêu bò trên rễ đước. Nhớt của nó gột lớp bùn bám trên đồng loại.' },
   fen_crocodile: { lore: 'Cá sấu lầy ngậm than trong hàm và chỉ nổi khi mặt nước đứng im.' },
   mire_wisp: { lore: 'Hồn đầm là lửa xanh lạc trên mặt lầy, dụ kẻ lạ đi vòng cho đến khi lún.' },
@@ -49,10 +49,14 @@ const DEX: Record<string, { lore: string; passive?: string }> = {
   gale_tortoise: { lore: 'Rùa cuồng phong rút vào mai khi gió nhật thực đổi chiều.' },
   quartz_golem: { lore: 'Golem thạch anh đứng trong mạch đất. Nó bắn mảnh thạch anh chứ không húc.' },
   iron_owl: { lore: 'Dực long là thằn lằn bay thời cổ. Cánh đá xòe ngang, quạt bụi cho đồng đội.' },
-  mangrove_ray: { lore: 'Đuối đước lướt giữa rễ, kéo nước đục vào mặt kẻ cắt qua bìa đầm.' },
+  mangrove_ray: { lore: 'Cá đuối rừng đước lướt giữa rễ với vây ngực rộng như tán lá, quạt nước đục vào kẻ cắt qua bìa đầm.' },
   aether_fox: { lore: 'Bạch Trạch báo điềm bằng một dấu sáng. Nó không phải hồ ly thứ bảy.' },
   obsidian_crab: { lore: 'Bọ ba thùy nằm sát đáy biển cổ. Mai dẹt hơn cua xỉ, không có gọng.' },
   eclipse_empress: { lore: 'Hoàng hậu nhật thực giữ màn cuối. Đàn đêm đứng được là vì màn đó chưa rách.' },
+  ember_parrot: { lore: 'Vẹt mỏ lửa rỉa than ở rìa lò rồi lao qua tuyến sau, để lại vệt lông nóng trên đường bay.' },
+  bone_sentinel: { lore: 'Cốt binh hắc giáp canh lối mộ. Khi khiên xương dựng lên, cả đàn có thời gian lấy lại thế đứng.' },
+  spore_mushnub: { lore: 'Nấm bào tử mọc ở chân rễ ẩm. Bụi mũ nấm làm dịu vết thương và xua lớp độc bám trên đồng đội.' },
+  gaia_wisp: { lore: 'Hồn mộc cổ trôi giữa rừng sâu như bóng cây lạc rễ. Nó gọi rễ linh lên khóa bước chân kẻ lạ.' },
 };
 
 export function speciesLore(species: BeastSpeciesDef): string {

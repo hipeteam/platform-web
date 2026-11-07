@@ -20,6 +20,7 @@ import {
 import { CAMPAIGN_SPECIES_IDS } from '../data/campaignStages';
 import { speciesLore, speciesPassiveText } from '../services/beastDex';
 import { passiveHasCombatRule } from '../services/passiveTraitEngine';
+import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import { evolveGoldCost, evolveShardCost, starUpShardCost, FORGE_RUNE_COST } from '../services/beastEconomy';
 import {
   getExpNeededForLevel,
@@ -217,7 +218,7 @@ function evolutionLine(speciesId: string): string[] {
 }
 
 export function formSlides(speciesId: string) {
-  return evolutionLine(speciesId).flatMap((id) =>
+  return evolutionLine(speciesId).filter((id) => resolveBeastModelUrl(id) !== null).flatMap((id) =>
     [1, 2, 3, 4, 5].map((stars) => ({ speciesId: id, stars, ...starAppearance(stars) })),
   );
 }
@@ -408,9 +409,11 @@ export function BeastDetailPanel({
                 background: `radial-gradient(ellipse 48% 28% at 50% 78%, ${elemInfo.color}55 0%, transparent 72%), linear-gradient(180deg, rgba(2,6,23,0.15) 0%, rgba(2,6,23,0.45) 100%)`,
                 touchAction: 'pan-y',
                 cursor: dragging ? 'grabbing' : 'grab',
+                userSelect: 'none',
               }}
                 aria-label="Khung thú. Kéo ngang để xoay. Vuốt dài để xem dạng khác."
                 onPointerDown={(event) => {
+                  if (event.pointerType === 'mouse' && event.button !== 0) return;
                   drag.current = { x: event.clientX, yaw: portraitYaw.current, pointerId: event.pointerId };
                   setDragging(true);
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -439,6 +442,10 @@ export function BeastDetailPanel({
                   if (Math.abs(delta) > 2) setHoldFacing(true);
                 }}
                 onPointerCancel={() => {
+                  drag.current = null;
+                  setDragging(false);
+                }}
+                onLostPointerCapture={() => {
                   drag.current = null;
                   setDragging(false);
                 }}

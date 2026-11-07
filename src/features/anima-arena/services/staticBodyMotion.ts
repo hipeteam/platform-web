@@ -1,7 +1,7 @@
 import type { BeastAnimState } from './threeModelCache';
 
 /** Whole-body motion for a mesh that has no skeleton. Vertices never move. */
-export type StaticBodyPlan = 'plant' | 'flyer' | 'heavy' | 'tall' | 'low' | 'quad';
+export type StaticBodyPlan = 'plant' | 'flyer' | 'swimmer' | 'heavy' | 'tall' | 'low' | 'quad';
 
 export interface RigidPose {
   y: number;
@@ -19,11 +19,14 @@ function hasToken(speciesId: string, token: string): boolean {
 
 export function staticBodyPlan(speciesId: string): StaticBodyPlan {
   if (hasToken(speciesId, 'sprout') || hasToken(speciesId, 'bloom')) return 'plant';
+  if (hasToken(speciesId, 'wisp')) return 'flyer';
   if (speciesId === 'phoenix_solar' || hasToken(speciesId, 'crane')) return 'tall';
   if (
     hasToken(speciesId, 'manta')
     || hasToken(speciesId, 'ray')
-    || hasToken(speciesId, 'moth')
+  ) return 'swimmer';
+  if (
+    hasToken(speciesId, 'moth')
     || hasToken(speciesId, 'bat')
   ) return 'flyer';
   if (
@@ -66,6 +69,14 @@ function breathe(plan: StaticBodyPlan, elapsed: number, gain: number): RigidPose
     };
   } else if (plan === 'heavy') {
     pose = { y: 0.01, z: 0, rotX: Math.sin(t * 1.6) * 0.045, rotY: 0, rotZ: Math.sin(t * 0.8) * 0.02 };
+  } else if (plan === 'swimmer') {
+    pose = {
+      y: 0.018 + Math.sin(t * 1.5) * 0.012,
+      z: 0,
+      rotX: Math.sin(t * 1.1) * 0.018,
+      rotY: Math.sin(t * 1.3) * 0.035,
+      rotZ: Math.sin(t * 0.9) * 0.012,
+    };
   } else if (plan === 'tall') {
     pose = { y: 0.008, z: 0, rotX: Math.sin(t * 1.4) * 0.05, rotY: 0, rotZ: Math.sin(t * 0.85) * 0.04 };
   } else if (plan === 'low') {
@@ -93,6 +104,7 @@ function strike(plan: StaticBodyPlan, stateTime: number): RigidPose {
   const lunge = {
     quad: { z: 0.62, y: 0.16, rotX: 0.42, rotY: 0 },
     heavy: { z: 0.36, y: 0.06, rotX: 0.22, rotY: 0 },
+    swimmer: { z: 0.2, y: 0.04, rotX: 0.04, rotY: 0.08 },
     plant: { z: 0.22, y: 0.04, rotX: 0.16, rotY: 0 },
     tall: { z: 0.28, y: 0.05, rotX: 0.18, rotY: 0 },
     flyer: { z: 0.3, y: 0.18, rotX: 0.12, rotY: 0 },
@@ -119,7 +131,7 @@ function flinch(plan: StaticBodyPlan, stateTime: number): RigidPose {
 }
 
 function faint(plan: StaticBodyPlan): RigidPose {
-  const short = plan !== 'quad' && plan !== 'heavy';
+  const short = plan !== 'quad' && plan !== 'heavy' && plan !== 'swimmer';
   return {
     y: short ? -0.08 : -0.2,
     z: 0,

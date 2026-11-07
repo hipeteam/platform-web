@@ -6,8 +6,9 @@ describe('static body motion', () => {
     expect(staticBodyPlan('seed_sprout')).toBe('plant');
     expect(staticBodyPlan('bloom_beast')).toBe('plant');
     expect(staticBodyPlan('phoenix_solar')).toBe('tall');
-    expect(staticBodyPlan('coral_manta')).toBe('flyer');
-    expect(staticBodyPlan('leech_ray')).toBe('flyer');
+    expect(staticBodyPlan('coral_manta')).toBe('swimmer');
+    expect(staticBodyPlan('leech_ray')).toBe('swimmer');
+    expect(staticBodyPlan('mangrove_ray')).toBe('swimmer');
     expect(staticBodyPlan('dusk_bat')).toBe('flyer');
     expect(staticBodyPlan('rabbit_battle')).toBe('quad');
     expect(staticBodyPlan('halo_crane')).toBe('tall');

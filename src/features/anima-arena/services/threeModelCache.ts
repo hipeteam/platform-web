@@ -8,6 +8,7 @@ import { attachProceduralBeastRig } from './proceduralBeastRig';
 import { staticBodyPlan, staticBodyPose, staticMotionPhase } from './staticBodyMotion';
 import { attachSpeciesMarks } from './speciesMarks';
 import { disposeObject3D } from './threeDisposeUtils';
+import { resolveBeastModelUrl } from './beastModelCatalog';
 
 export type BeastAnimState = 'idle' | 'walk' | 'attack' | 'hurt' | 'death';
 
@@ -25,10 +26,7 @@ export interface Beast3DInstance {
   dispose: () => void;
 }
 
-export const ELEMENT_3D_COLORS: Record<
-  BeastElement,
-  { main: number; emissive: number; light: number }
-> = {
+export const ELEMENT_3D_COLORS: Record<BeastElement, { main: number; emissive: number; light: number }> = {
   fire: { main: 0xf43f5e, emissive: 0xe11d48, light: 0xfda4af },
   water: { main: 0x0284c7, emissive: 0x0369a1, light: 0xbae6fd },
   nature: { main: 0x16a34a, emissive: 0x15803d, light: 0x86efac },
@@ -42,114 +40,9 @@ export const ELEMENT_3D_COLORS: Record<
 
 const ABERRANT_RIFT_HEX = 0x9f1239;
 
-// Map species / archetype to real downloaded .glb 3D models in public/assets/models/beasts/
-export function resolveBeastGlbUrl(speciesId: string, archetype: BeastArchetype, stage: number = 1): string {
-  if (speciesId === 'ember_lizard') return '/assets/models/beasts/ember-lizard.glb';
-  if (speciesId === 'phoenix_solar') return '/assets/models/beasts/phoenix-solar.glb';
-  if (speciesId === 'aqua_turtle' || speciesId === 'gale_tortoise') return '/assets/models/beasts/aqua-turtle.glb';
-  if (speciesId === 'tempest_hydra') return '/assets/models/beasts/tempest-hydra.glb';
-  if (speciesId === 'fox_spirit' || speciesId === 'nimbus_fox' || speciesId === 'gleam_fox') {
-    return '/assets/models/beasts/fox-spirit.glb';
-  }
-  if (speciesId === 'rabbit_moon' || speciesId === 'gale_hare' || speciesId === 'lumen_hare') {
-    return '/assets/models/beasts/rabbit-moon.glb';
-  }
-  if (speciesId === 'halo_crane' || speciesId === 'dusk_crane') return '/assets/models/beasts/halo-crane.glb';
-  if (speciesId === 'peat_toad' || speciesId === 'glacier_toad') return '/assets/models/beasts/peat-toad.glb';
-  if (speciesId === 'fen_crocodile') return '/assets/models/beasts/fen-crocodile.glb';
-  if (speciesId === 'coral_manta' || speciesId === 'leech_ray' || speciesId === 'mangrove_ray') {
-    return '/assets/models/beasts/coral-manta.glb';
-  }
-  if (speciesId === 'dawn_lion') return '/assets/models/beasts/dawn-lion.glb';
-  if (speciesId === 'rex_primordial') return '/assets/models/beasts/rex-primordial.glb';
-  if (speciesId === 'flame_raptor') return '/assets/models/beasts/raptor.glb';
-  if (speciesId === 'thunder_monarch') return '/assets/models/beasts/qm-Cat.gltf';
-  if (speciesId === 'marsh_leviathan') return '/assets/models/beasts/fen-crocodile.glb';
-  if (speciesId === 'aurora_wyrm') return '/assets/models/beasts/aurora-wyrm.glb';
-  if (speciesId === 'obsidian_lynx') return '/assets/models/beasts/white-tiger.glb';
-  if (speciesId === 'polar_bear') return '/assets/models/beasts/Bull.gltf';
-  if (speciesId === 'iron_owl') return '/assets/models/beasts/phoenix.glb';
-  if (speciesId === 'obsidian_crab' || speciesId.includes('crab')) return '/assets/models/beasts/qm-Crab.glb';
-  if (speciesId === 'cinder_hawk') return '/assets/models/beasts/demon.glb';
-  if (speciesId === 'seed_sprout') return '/assets/models/beasts/seed-sprout.glb';
-  if (speciesId === 'bloom_beast') return '/assets/models/beasts/bloom-beast.glb';
-  if (speciesId === 'gaia_titan') return '/assets/models/beasts/qm-MushroomKing.gltf';
-  if (speciesId === 'aether_fox' || speciesId.includes('fox')) return '/assets/models/beasts/Fox.gltf';
-  if (speciesId === 'cloud_ram') return '/assets/models/beasts/qilin.glb';
-  if (speciesId.includes('stag')) return '/assets/models/beasts/Stag.gltf';
-  if (speciesId.includes('elk')) return '/assets/models/beasts/Deer.gltf';
-  if (speciesId.includes('lion')) return '/assets/models/beasts/qm-Cat.gltf';
-  if (speciesId === 'snow_lynx' || speciesId.includes('lynx')) return '/assets/models/beasts/qm-Cat.gltf';
-  if (speciesId.includes('wolf')) return '/assets/models/beasts/Wolf.gltf';
-  if (/(^|_)bat(_|$)/.test(speciesId)) return '/assets/models/beasts/bat.glb';
-  if (speciesId.includes('moth')) {
-    return stage >= 2
-      ? '/assets/models/beasts/qm-Armabee-Evolved.gltf'
-      : '/assets/models/beasts/qm-Armabee.gltf';
-  }
-  if (speciesId.includes('crane') || speciesId.includes('heron') || speciesId.includes('ibis')) {
-    return '/assets/models/beasts/qm-Bird.glb';
-  }
-  if (speciesId.includes('osprey') || speciesId.includes('finch') || speciesId.includes('falcon') || speciesId.includes('hawk') || speciesId.includes('owl')) {
-    return '/assets/models/beasts/qm-Birb.gltf';
-  }
-  if (speciesId.includes('bison') || speciesId.includes('bear') || speciesId.includes('boar')) return '/assets/models/beasts/Bull.gltf';
-  if (speciesId.includes('ox')) return '/assets/models/beasts/Cow.gltf';
-  if (speciesId.includes('ape')) return '/assets/models/beasts/qm-Yeti.gltf';
-  if (speciesId.includes('golem')) {
-    return stage >= 2
-      ? '/assets/models/beasts/qm-Goleling-Evolved.gltf'
-      : '/assets/models/beasts/qm-Goleling.gltf';
-  }
-  if (speciesId.includes('hydra')) return '/assets/models/beasts/qm-Hywirl.gltf';
-  if (speciesId.includes('crocodile') || speciesId.includes('newt')) return '/assets/models/beasts/qm-Dino.gltf';
-  if (speciesId.includes('naga') || speciesId.includes('tyrant') || speciesId.includes('serpent') || speciesId.includes('wyrm')) {
-    return '/assets/models/beasts/dragon.glb';
-  }
-  if (speciesId === 'eclipse_empress') return '/assets/models/beasts/demon.glb';
-  if (speciesId.includes('porcupine')) return '/assets/models/beasts/qm-SpikyBlob.gltf';
-  if (speciesId.includes('toad')) return '/assets/models/beasts/qm-Frog.gltf';
-  if (speciesId.includes('carp') || speciesId.includes('eel') || speciesId.includes('ray')) {
-    return '/assets/models/beasts/qm-Fish.gltf';
-  }
-  if (speciesId.includes('leviathan')) return '/assets/models/beasts/turtle.glb';
-  if (speciesId.includes('wisp')) return '/assets/models/beasts/qm-Ghost.gltf';
-  if (speciesId.includes('demon')) return '/assets/models/beasts/demon.glb';
-  if (speciesId.includes('skeleton')) return '/assets/models/beasts/skeleton.glb';
-  if (speciesId === 'rabbit_battle') return '/assets/models/beasts/qm-Bunny.gltf';
-  if (speciesId === 'aberrant_wolf') return '/assets/models/beasts/Wolf.gltf';
-  if (speciesId === 'void_emperor') return '/assets/models/beasts/aberrant.glb';
 
-  switch (archetype) {
-    case 'dragon':
-      return '/assets/models/beasts/dragon.glb';
-    case 'slime':
-      return '/assets/models/beasts/slime.glb';
-    case 'raptor':
-      return '/assets/models/beasts/raptor.glb';
-    case 'fox':
-      return '/assets/models/beasts/Fox.gltf';
-    case 'wolf':
-      return '/assets/models/beasts/Wolf.gltf';
-    case 'titan':
-      return '/assets/models/beasts/wolf.glb';
-    case 'phoenix':
-      return stage >= 2 ? '/assets/models/beasts/phoenix.glb' : '/assets/models/beasts/parrot.glb';
-    case 'turtle':
-    case 'mammoth':
-      return '/assets/models/beasts/turtle.glb';
-    case 'golem':
-      return stage >= 2
-        ? '/assets/models/beasts/qm-Goleling-Evolved.gltf'
-        : '/assets/models/beasts/qm-Goleling.gltf';
-    case 'aberrant':
-      return stage >= 2 ? '/assets/models/beasts/aberrant.glb' : '/assets/models/beasts/demon.glb';
-    case 'rabbit':
-    case 'rodent':
-      return '/assets/models/beasts/qm-Bunny.gltf';
-    default:
-      return '/assets/models/beasts/qm-Bunny.gltf';
-  }
+export function resolveBeastGlbUrl(speciesId: string, _archetype: BeastArchetype, _stage: number = 1): string | null {
+  return resolveBeastModelUrl(speciesId);
 }
 
 export type PropModelKey = 'tree' | 'rock' | 'pillar' | 'totem' | 'plant';
@@ -184,7 +77,7 @@ export function loadCachedGLTF(url: string): Promise<GLTF> {
       (err) => {
         gltfCache.delete(url);
         reject(err);
-      }
+      },
     );
   });
 
@@ -196,11 +89,7 @@ export function clearGltfCache(): void {
   gltfCache.clear();
 }
 
-export async function loadEnvironmentProp3D(
-  key: PropModelKey,
-  targetHeight: number = 2.5,
-  tintHex?: number
-): Promise<THREE.Group> {
+export async function loadEnvironmentProp3D(key: PropModelKey, targetHeight: number = 2.5, tintHex?: number): Promise<THREE.Group> {
   if (key === 'tree' || key === 'plant') {
     const { createNaturalTree } = await import('./organicScenery');
     return createNaturalTree(targetHeight, key === 'plant' ? 0.62 : 1);
@@ -254,6 +143,7 @@ export async function loadEnvironmentProp3D(
 }
 
 const calmedWalkClips = new WeakSet<THREE.AnimationClip>();
+const qilinWalkClips = new WeakSet<THREE.AnimationClip>();
 
 function quaternionSamples(track: THREE.KeyframeTrack): THREE.Quaternion[] {
   const values = track.values;
@@ -301,8 +191,8 @@ function smoothLoopingQuaternions(samples: THREE.Quaternion[], radius: number, p
   return current;
 }
 
-/** Meshy's ember walk snaps the ankles and toes. A looping average keeps the stride and drops the pops. */
-export function calmEmberWalkClip(clip: THREE.AnimationClip) {
+/** Meshy's quadruped exports can snap their lower legs and hooves during a walk. */
+export function calmQuadrupedWalkClip(clip: THREE.AnimationClip) {
   if (calmedWalkClips.has(clip) || !/walk/i.test(clip.name)) return;
   calmedWalkClips.add(clip);
   for (const track of clip.tracks) {
@@ -314,6 +204,23 @@ export function calmEmberWalkClip(clip: THREE.AnimationClip) {
     if (radius === 0 || track.times.length < radius * 2 + 1) continue;
     const smoothed = smoothLoopingQuaternions(quaternionSamples(track), radius, passes);
     writeQuaternionSamples(track, keep < 1 ? blendTowardFirst(smoothed, keep) : smoothed);
+  }
+}
+
+/**
+ * The Qilin export shares the tiger's skeleton layout, but its front lower-leg
+ * keys contain abrupt rotations that make the hooves snap on every stride.
+ * Smooth only those joints, preserving the authored gait and body motion.
+ */
+export function repairQilinWalkClip(clip: THREE.AnimationClip) {
+  if (qilinWalkClips.has(clip) || !/walk/i.test(clip.name)) return;
+  qilinWalkClips.add(clip);
+  for (const track of clip.tracks) {
+    if (!track.name.endsWith('.quaternion')) continue;
+    const bone = track.name.slice(0, -'.quaternion'.length).split('.').pop() || '';
+    if (!/^(?:R_)?frontleg[12]$/i.test(bone) || track.times.length < 7) continue;
+    const smoothed = smoothLoopingQuaternions(quaternionSamples(track), 2, 2);
+    writeQuaternionSamples(track, smoothed);
   }
 }
 
@@ -336,15 +243,12 @@ function findMatchingClip(clips: THREE.AnimationClip[], state: BeastAnimState): 
   return null;
 }
 
-function poseForState(
-  clips: THREE.AnimationClip[],
-  state: BeastAnimState,
-): { clip: THREE.AnimationClip; timeScale: number } | null {
+export function poseForState(clips: THREE.AnimationClip[], state: BeastAnimState, allowWalkAsIdle = true): { clip: THREE.AnimationClip; timeScale: number } | null {
   const direct = findMatchingClip(clips, state);
   if (direct) return { clip: direct, timeScale: 1 };
-  // Meshy exports such as ember-lizard.glb ship only a Walk clip. A slowed loop
-  // keeps the portrait alive; a missing idle must not leave the skinned mesh frozen.
-  if (state === 'idle') {
+  // Keep legacy ambient motion for existing assets that ship only a walk clip.
+  // Qilin opts out because its damaged source gait must only run on demand.
+  if (state === 'idle' && allowWalkAsIdle) {
     const walk = findMatchingClip(clips, 'walk');
     if (walk) return { clip: walk, timeScale: 0.55 };
   }
@@ -369,11 +273,7 @@ export interface BeastVisualProgression {
   orbitingAccents: number;
 }
 
-export function resolveBeastVisualProgression(
-  stage: number,
-  level: number,
-  variant: BeastVariant
-): BeastVisualProgression {
+export function resolveBeastVisualProgression(stage: number, level: number, variant: BeastVariant): BeastVisualProgression {
   return {
     hasStageX: stage >= 2 || level >= 5,
     hasStageY: stage >= 2 || level >= 8,
@@ -419,6 +319,15 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   } else if (group === 'aberrant') {
     tintColor.lerp(new THREE.Color(ABERRANT_RIFT_HEX), 0.32);
     emissiveColor.lerp(new THREE.Color(ABERRANT_RIFT_HEX), 0.4);
+  }
+
+  if (options.speciesId === 'dawn_lion' && variant === 'normal') {
+    tintColor.setHex(0xf4c15e);
+    emissiveColor.setHex(0xffd778);
+  }
+  if (options.speciesId === 'aurora_wyrm' && variant === 'normal') {
+    tintColor.setHex(0x42d6c5);
+    emissiveColor.setHex(0x9b6dff);
   }
 
   const rootGroup = new THREE.Group();
@@ -473,13 +382,20 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
 
   const url = resolveBeastGlbUrl(options.speciesId, archetype, stage);
 
+  if (url) {
   try {
     const gltf = await loadCachedGLTF(url);
     if (options.speciesId === 'ember_lizard') {
-      gltf.animations.forEach(calmEmberWalkClip);
+        gltf.animations.forEach(calmQuadrupedWalkClip);
     }
+      if (options.speciesId === 'cloud_ram') gltf.animations.forEach(repairQilinWalkClip);
     const clonedScene = SkeletonUtils.clone(gltf.scene) as THREE.Group;
     clonedSceneRef = clonedScene;
+      // Meshy fox-spirit.glb was exported lying on its side: the body length is
+      // along local -Z instead of local +Y. Stand it up before measuring/fitting.
+      if (options.speciesId === 'fox_spirit' || options.speciesId === 'nimbus_fox' || options.speciesId === 'gleam_fox') {
+        clonedScene.rotation.x = Math.PI / 2;
+      }
     // Normalize bounding box
     clonedScene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clonedScene);
@@ -510,11 +426,20 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
           const mat = origMat.clone() as THREE.MeshStandardMaterial;
           mat.flatShading = false;
           if (mat.color) {
-            mat.color.lerp(tintColor, variant === 'normal' ? 0.05 : 0.22);
+              const tintStrength = options.speciesId === 'dawn_lion' && variant === 'normal'
+                ? 0.36
+                : options.speciesId === 'aurora_wyrm' && variant === 'normal'
+                  ? 0.42
+                  : variant === 'normal' ? 0.05 : 0.22;
+              mat.color.lerp(tintColor, tintStrength);
           }
           if ('emissive' in mat && mat.emissive) {
             mat.emissive.copy(emissiveColor);
-            let baseEmissive = variant === 'normal' ? 0.03 : 0.16;
+              let baseEmissive = options.speciesId === 'dawn_lion' && variant === 'normal'
+                ? 0.1
+                : options.speciesId === 'aurora_wyrm' && variant === 'normal'
+                  ? 0.18
+                  : variant === 'normal' ? 0.03 : 0.16;
             if (visualProgression.hasStageX) baseEmissive += 0.02;
             if (visualProgression.hasStageZ) baseEmissive += 0.04;
             mat.emissiveIntensity = baseEmissive;
@@ -532,42 +457,45 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     });
 
     modelRoot.add(clonedScene);
-    meshesForFlash.push(...attachSpeciesMarks(clonedScene, options.speciesId, {
+      meshesForFlash.push(
+        ...attachSpeciesMarks(clonedScene, options.speciesId, {
       color: tintColor.getHex(),
       emissive: emissiveColor.getHex(),
-    }));
+        }),
+      );
 
-    const generatedClips = options.speciesId === 'phoenix_solar'
-      || options.speciesId === 'aqua_turtle'
-      || options.speciesId === 'gale_tortoise'
-      || options.speciesId === 'tempest_hydra'
-      || options.speciesId === 'fox_spirit'
-      || options.speciesId === 'nimbus_fox'
-      || options.speciesId === 'gleam_fox'
-      || options.speciesId === 'rabbit_moon'
-      || options.speciesId === 'gale_hare'
-      || options.speciesId === 'lumen_hare'
-      || options.speciesId === 'halo_crane'
-      || options.speciesId === 'dusk_crane'
-      || options.speciesId === 'peat_toad'
-      || options.speciesId === 'glacier_toad'
-      || options.speciesId === 'fen_crocodile'
-      || options.speciesId === 'marsh_leviathan'
-      || options.speciesId === 'coral_manta'
-      || options.speciesId === 'leech_ray'
-      || options.speciesId === 'mangrove_ray'
-      || options.speciesId === 'dawn_lion'
-      || options.speciesId === 'seed_sprout'
-      || options.speciesId === 'bloom_beast'
-      || options.speciesId === 'rex_primordial'
-      || options.speciesId === 'aurora_wyrm'
+      const generatedClips =
+        options.speciesId === 'cloud_ram' ||
+        options.speciesId === 'phoenix_solar' ||
+        options.speciesId === 'aqua_turtle' ||
+        options.speciesId === 'gale_tortoise' ||
+        options.speciesId === 'tempest_hydra' ||
+        options.speciesId === 'fox_spirit' ||
+        options.speciesId === 'nimbus_fox' ||
+        options.speciesId === 'gleam_fox' ||
+        options.speciesId === 'rabbit_moon' ||
+        options.speciesId === 'gale_hare' ||
+        options.speciesId === 'lumen_hare' ||
+        options.speciesId === 'halo_crane' ||
+        options.speciesId === 'dusk_crane' ||
+        options.speciesId === 'peat_toad' ||
+        options.speciesId === 'fen_crocodile' ||
+        options.speciesId === 'marsh_leviathan' ||
+        options.speciesId === 'coral_manta' ||
+        options.speciesId === 'leech_ray' ||
+        options.speciesId === 'mangrove_ray' ||
+        options.speciesId === 'dawn_lion' ||
+        options.speciesId === 'seed_sprout' ||
+        options.speciesId === 'bloom_beast' ||
+        options.speciesId === 'rex_primordial' ||
+        options.speciesId === 'aurora_wyrm'
       ? []
       : attachProceduralBeastRig(clonedScene, archetype);
     if (generatedClips.length > 0) {
       hasSkeletalAnims = true;
       clips = generatedClips;
       mixer = new THREE.AnimationMixer(clonedScene);
-      const idlePose = poseForState(clips, 'idle');
+        const idlePose = poseForState(clips, 'idle', options.speciesId !== 'cloud_ram');
       if (idlePose) {
         activeAction = mixer.clipAction(idlePose.clip);
         activeAction.timeScale = idlePose.timeScale;
@@ -578,7 +506,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       hasSkeletalAnims = true;
       clips = gltf.animations;
       mixer = new THREE.AnimationMixer(clonedScene);
-      const idlePose = poseForState(clips, 'idle');
+        const idlePose = poseForState(clips, 'idle', options.speciesId !== 'cloud_ram');
       if (idlePose) {
         activeAction = mixer.clipAction(idlePose.clip);
         activeAction.timeScale = idlePose.timeScale;
@@ -587,18 +515,14 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       }
     }
   } catch {
-    const fallbackGeo = new THREE.IcosahedronGeometry(targetHeight * 0.4, 1);
-    const fallbackMat = new THREE.MeshStandardMaterial({
-      color: tintColor,
-      emissive: emissiveColor,
-      emissiveIntensity: 0.35,
-      roughness: 0.3,
-      metalness: 0.6,
-    });
-    const fallbackMesh = new THREE.Mesh(fallbackGeo, fallbackMat);
-    fallbackMesh.position.y = targetHeight * 0.5;
-    modelRoot.add(fallbackMesh);
-    meshesForFlash.push(fallbackMat);
+    // Preserve the actual mesh if optional species marks or animation setup fails.
+    // Only hide the viewport when loading failed before any model was attached.
+    if (modelRoot.children.length === 0) {
+      rootGroup.visible = false;
+    }
+  }
+  } else {
+    rootGroup.visible = false;
   }
 
   let currentState: BeastAnimState = 'idle';
@@ -606,9 +530,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   let attackUsesClip = false;
   const bodyPlan = staticBodyPlan(options.speciesId);
   const motionPhase = staticMotionPhase(options.speciesId);
-  const reduceMotion = typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const setState = (nextState: BeastAnimState) => {
     if (currentState === nextState) return;
@@ -617,7 +539,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     attackUsesClip = false;
 
     if (mixer && clips.length > 0) {
-      const pose = poseForState(clips, nextState);
+      const pose = poseForState(clips, nextState, options.speciesId !== 'cloud_ram');
       if (pose) {
         if (nextState === 'attack') attackUsesClip = true;
         const nextAction = mixer.clipAction(pose.clip);
@@ -678,9 +600,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
         modelRoot.rotation.y = pose.rotY;
         modelRoot.rotation.z = pose.rotZ;
       } else {
-        modelRoot.position.y = currentState === 'death'
-          ? THREE.MathUtils.lerp(modelRoot.position.y, pose.y, follow)
-          : pose.y;
+        modelRoot.position.y = currentState === 'death' ? THREE.MathUtils.lerp(modelRoot.position.y, pose.y, follow) : pose.y;
         modelRoot.position.z = THREE.MathUtils.lerp(modelRoot.position.z, pose.z, follow);
         modelRoot.rotation.x = THREE.MathUtils.lerp(modelRoot.rotation.x, pose.rotX, follow);
         modelRoot.rotation.y = THREE.MathUtils.lerp(modelRoot.rotation.y, pose.rotY, follow);
@@ -772,22 +692,30 @@ function getSharedRenderer(): THREE.WebGLRenderer | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   try {
     const offscreenCanvas = document.createElement('canvas');
-    offscreenCanvas.addEventListener('webglcontextlost', (e) => {
+    offscreenCanvas.addEventListener(
+      'webglcontextlost',
+      (e) => {
       e.preventDefault();
       isSharedContextLost = true;
       if (sharedRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
         cancelAnimationFrame(sharedRafId);
         sharedRafId = null;
       }
-    }, false);
-    offscreenCanvas.addEventListener('webglcontextrestored', () => {
+      },
+      false,
+    );
+    offscreenCanvas.addEventListener(
+      'webglcontextrestored',
+      () => {
       isSharedContextLost = false;
       const hasVisibleViewports = Array.from(activeViewports.values()).some((vp) => vp.isVisible);
       if (hasVisibleViewports && sharedRafId === null && typeof requestAnimationFrame !== 'undefined') {
         lastFrameTime = performance.now();
         sharedRafId = requestAnimationFrame(tickSharedLoop);
       }
-    }, false);
+      },
+      false,
+    );
 
     sharedRenderer = new THREE.WebGLRenderer({
       canvas: offscreenCanvas,
@@ -865,7 +793,7 @@ function getViewportObserver(): IntersectionObserver | null {
         sharedRafId = null;
       }
     },
-    { threshold: 0.01 }
+    { threshold: 0.01 },
   );
 
   return viewportObserver;
@@ -873,7 +801,10 @@ function getViewportObserver(): IntersectionObserver | null {
 
 export function registerBeast3DViewport(vp: RegisteredViewport): () => void {
   const observer = getViewportObserver();
-  const activeViewport: ActiveViewport = { ...vp, isVisible: observer === null };
+  const activeViewport: ActiveViewport = {
+    ...vp,
+    isVisible: observer === null,
+  };
   activeViewports.set(vp.id, activeViewport);
 
   if (observer) {

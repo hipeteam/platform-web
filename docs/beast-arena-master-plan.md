@@ -906,7 +906,7 @@ Mọi hạng mục công việc được AI Agent triển khai trong dự án ph
 | `gale_falcon` | Thanh Vũ Ưng | Phong | Xạ thủ | Hiếm | Phá giáp một mục tiêu, ultimate AoE |
 | `mist_owl` | Cú Sương Lam | Băng | Hỗ trợ | Sử Thi | Hồi đồng minh thấp máu, ultimate AoE có tỉ lệ đóng băng |
 | `storm_serpent` | Xà Long Lốc Xoáy | Phong | Khống chế | Sử Thi | Choáng mục tiêu, ultimate AoE |
-| `coral_manta` | Đuối San Hô | Thủy | Xạ thủ | Hiếm | Phá giáp, áp lực đánh xa AoE |
+| `coral_manta` | Cá Đuối San Hô | Thủy | Xạ thủ | Hiếm | Phá giáp, áp lực đánh xa AoE |
 | `thorn_stag` | Lộc Giáp Gai | Mộc | Tank | Hiếm | Khiên toàn đội, chống chịu tuyến trước |
 | `cinder_newt` | Kỳ Nhông Tro Hồng | Hỏa | Khống chế | Thường | Thiêu đốt đơn mục tiêu/AoE |
 | `iron_beetle` | Bọ Tê Giáp Thạch | Thổ | Tank | Sử Thi | Phá giáp và khiên toàn đội |
@@ -1256,14 +1256,14 @@ Trait tộc 2/3 (`resolveTeamSynergy`): bonus mềm (~6–12% ATK/HP), Ancient 3
 
 Sổ tay lọc tộc / hệ / độ hiếm / đổi mảnh / ải / mùa. Preview ải 6 / 10 / 12. Shop mảnh thêm 3 trùm + vài rare.
 
-## 34. P4 đã triển khai (75 → 100)
+## 34. P4 đã triển khai và mở rộng bằng asset sẵn có (75 → 103)
 
-+25 loài tạo đội 3v3 mới (`P4_SPECIES_IDS`), không điền ma trận trống:
+25 loài P4 ban đầu cùng bốn loài được tạo từ model chưa dùng (`P4_SPECIES_IDS`), không điền ma trận trống:
 
 - **Cực quang**: đội Băng 3, đội Quang 3, trùm `aurora_wyrm`
 - **Nhật thực**: đội Ám 3, tank Phong, xạ thủ Thổ, trùm `eclipse_empress`
 
-`validateBeastCatalog()` bắt trùng id/pokedex/skill và đúng 99 loài sau khi gỡ Cửu Vĩ Thiên Hồ. Telemetry pick/win local (`anima_beasts_pick_win_v1`). Lịch live ops xoay 4 tuần trên gacha. Gacha 3/9/28/35/25 giữ nguyên.
+`validateBeastCatalog()` bắt trùng id/pokedex/skill và roster hiện có 103 loài sau khi thêm bốn species từ asset đã có. Telemetry pick/win local (`anima_beasts_pick_win_v1`). Lịch live ops xoay 4 tuần trên gacha. Gacha 3/9/28/35/25 giữ nguyên.
 
 Chưa làm: model silhouette riêng, backend telemetry.
 
@@ -1366,8 +1366,8 @@ Mục này là quy tắc hiện hành. Nó thay trứng ở §1 hạng mục 1 v
 
 ### Đã chốt
 
-- Mùa lưu `newbie-2026-11-07` xóa tiến trình thú trên máy khi mở bản mới. Bản cloud mùa cũ bị bản tân thủ ghi đè lúc đăng nhập. Không xóa bảng database.
-- Ba thú khởi đầu vẫn là cấp 1, Thường, đủ ba vai, không random độ hiếm. Đấu sĩ là Tiểu Hỏa Tích và đỡ đòn là Tiểu Thủy Quy, vì không có loài Thường khác cùng tầm chỉ số ở hai vai đó. Hỗ trợ quay trong Ngọc Thố, Mầm Xanh, Bướm Sương, Sên Rêu, Dơi Muội, Sương Tế và Quang Thố. Random độ hiếm chỉ ở triệu hồi.
+- Mùa lưu `newbie-2026-11-07-r2` reset tiến trình theo từng account slot ở lần vào đầu tiên sau deploy. Save cloud mùa cũ được thay bằng save mới; không xóa bảng database. Cờ reset theo slot, không dùng một cờ chung cho mọi tài khoản trên cùng trình duyệt.
+- Ba thú khởi đầu cấp 1 giữ đủ ba vai và không random độ hiếm. Đấu sĩ quay trong Tiểu Hỏa Tích, Thạch Trư và Lang Rách; đỡ đòn là Tiểu Thủy Quy; hỗ trợ quay trong Ngọc Thố, Mầm Xanh, Bướm Sương, Dơi Muội, Quang Thố và Nấm Bào Tử. Pool chỉ gồm loài có model phù hợp. Random độ hiếm chỉ ở triệu hồi.
 - Đội có sáu ô, hai hàng ba ô. Hàng trước là ô 1–3, hàng sau là ô 4–6. Con nào cũng đứng được mọi ô. Ô trống giữ trống khi vào trận. Gợi ý người mới vẫn là một tiên phong và hỗ trợ, nhưng không khóa ô.
 - Cấp 1–2 là con nhỏ, scale `0.72`. Không vỏ trứng, không `OVIPAROUS_ARCHETYPES`, không `EggShellCradle`.
 - Tiểu Hỏa Tích dùng `public/assets/models/beasts/ember-lizard.glb`. Nguồn Meshy, giấy phép CC BY 4.0, ghi công trong `meshy-ember-lizard-license.txt`. File chỉ có clip `Walk`. Lúc đứng phát chính clip đó ở tốc độ 0,55. Khớp bàn chân được làm mượt nhưng vẫn giữ nhịp bước, tránh đứng khựng. Mũi model cùng hướng các cast Quaternius, nên không cộng thêm nửa vòng. Sân một hướng: người chơi ở +Z quay lưng về camera, địch ở −Z quay mặt về người chơi. Camera ở phía người chơi, cao vừa đủ để hàng sau không bị hàng trước và vành đường che.

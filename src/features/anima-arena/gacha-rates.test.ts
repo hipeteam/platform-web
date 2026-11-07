@@ -65,7 +65,7 @@ describe('gacha published rates', () => {
     const n = 3000;
     for (let i = 0; i < n; i += 1) {
       const picked = pickGachaSpecies('Legendary', [featuredId], () => (i + 0.5) / n);
-      if (picked.id === featuredId) hits += 1;
+      if (picked?.id === featuredId) hits += 1;
     }
     const uniform = 1 / pool.length;
     const featuredShare = GACHA_BANNER.FEATURED_WEIGHT / (pool.length - 1 + GACHA_BANNER.FEATURED_WEIGHT);

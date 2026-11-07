@@ -26,6 +26,8 @@ import {
   FORGE_RUNE_COST,
   type BattlePayout,
 } from './beastEconomy';
+import { hasSuitableBeastModel } from './beastModelCatalog';
+import { getGachaEligibleSpecies } from './gachaModelPool';
 
 export const DEFAULT_RUNE_STOCK: Record<SpiritRuneType, number> = {
   fury: 1,
@@ -79,6 +81,7 @@ const STORAGE_KEY_STAGE_PROGRESS = 'anima_beasts_stage_progress_v1';
 const STORAGE_KEY_CLEARED_STAGES = 'anima_beasts_cleared_stages_v1';
 const STORAGE_KEY_FIRST_CLEAR_REWARDS = 'anima_beasts_first_clear_rewards_v1';
 const STORAGE_KEY_ONBOARDING = 'anima_beasts_onboarding_v1';
+const STORAGE_KEY_STARTER_WELCOME = 'anima_beasts_starter_welcome_v1';
 const STORAGE_KEY_WAY_QUESTS = 'anima_beasts_way_quests_v1';
 const STORAGE_KEY_PET_COOLDOWN = 'anima_beasts_pet_cooldown_v1';
 let memoryClearedStages: number[] | null = null;
@@ -86,13 +89,13 @@ let memoryOnboardingDone: boolean | null = null;
 let memoryWayQuests: Array<'team' | 'clear' | 'summon'> | null = null;
 let memoryFirstClearKeys: string[] | null = null;
 let memoryPetCooldown: Record<string, number> = {};
-let memoryFullDeployResetDone = false;
 const STORAGE_KEY_LEVEL_CAP_MIGRATED = 'anima_beasts_level_cap_v1_migrated';
 const STORAGE_KEY_RESET_LV1_MIGRATED = 'anima_beasts_reset_lv1_v1_migrated';
 export const STORAGE_KEY_FULL_DEPLOY_RESET_V2 = 'anima_beasts_full_deploy_reset_v2_migrated';
 export const STORAGE_KEY_FULL_DEPLOY_RESET_V3 = 'anima_beasts_full_deploy_reset_v3_migrated';
 export const STORAGE_KEY_FULL_DEPLOY_RESET_V4 = 'anima_beasts_full_deploy_reset_v4_migrated';
 export const STORAGE_KEY_FULL_DEPLOY_RESET_V5 = 'anima_beasts_full_deploy_reset_v5_migrated';
+export const STORAGE_KEY_FULL_DEPLOY_RESET_V6 = 'anima_beasts_full_deploy_reset_v6_migrated';
 
 const RELATED_PROGRESS_KEY_PREFIXES = [
   'anima_pvp_elo_profile_v1',
@@ -114,11 +117,14 @@ const SCOPED_SAVE_KEYS = [
   STORAGE_KEY_CLEARED_STAGES,
   STORAGE_KEY_FIRST_CLEAR_REWARDS,
   STORAGE_KEY_ONBOARDING,
+  STORAGE_KEY_WAY_QUESTS,
+  STORAGE_KEY_STARTER_WELCOME,
   STORAGE_KEY_PET_COOLDOWN,
+  STORAGE_KEY_FULL_DEPLOY_RESET_V6,
 ];
 
 /** Cloud saves from before this stamp are the previous season and must not return after the newbie wipe. */
-export const CURRENT_SAVE_SEASON = 'newbie-2026-11-07';
+export const CURRENT_SAVE_SEASON = 'newbie-2026-11-07-r2';
 
 export function isCurrentSaveSeason(snapshot: { season?: string } | null | undefined): boolean {
   return snapshot?.season === CURRENT_SAVE_SEASON;
@@ -244,6 +250,7 @@ const KEEP_AFTER_SEASON_WIPE = new Set([
   STORAGE_KEY_FULL_DEPLOY_RESET_V3,
   STORAGE_KEY_FULL_DEPLOY_RESET_V4,
   STORAGE_KEY_FULL_DEPLOY_RESET_V5,
+  STORAGE_KEY_FULL_DEPLOY_RESET_V6,
   STORAGE_KEY_RESET_LV1_MIGRATED,
   STORAGE_KEY_LEVEL_CAP_MIGRATED,
 ]);
@@ -251,20 +258,15 @@ const KEEP_AFTER_SEASON_WIPE = new Set([
 function wipeStoredProgressKeys(): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    const toRemove: string[] = [];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key || KEEP_AFTER_SEASON_WIPE.has(key)) continue;
-      if (
-        key.startsWith('anima_beasts_')
-        || key.startsWith('anima_save_revision')
-        || key === ACTIVE_SLOT_KEY
-      ) {
-        toRemove.push(key);
+    for (const base of SCOPED_SAVE_KEYS) {
+      if (!KEEP_AFTER_SEASON_WIPE.has(base)) storageRemove(base);
+    }
+    if (activeSlot === 'guest') {
+      for (const base of SCOPED_SAVE_KEYS) {
+        if (KEEP_AFTER_SEASON_WIPE.has(base)) continue;
+        localStorage.removeItem(base);
       }
     }
-    toRemove.forEach((key) => localStorage.removeItem(key));
-    activeSlot = 'guest';
     clearSlotMemory();
   } catch {
     // ignore
@@ -346,12 +348,14 @@ const DEFAULT_RESOURCES: UserResources = {
   runeStock: { ...DEFAULT_RUNE_STOCK },
 };
 
-/** Common species within the opening stat band, one pool per starting role. */
+/** Starter species within the opening stat band, one pool per starting role. */
 export const FAIR_STARTER_POOLS = {
-  fighter: ['ember_lizard'],
+  fighter: ['ember_lizard', 'granite_boar', 'rift_wolf'],
   tank: ['aqua_turtle'],
-  support: ['rabbit_moon', 'seed_sprout', 'dew_moth', 'moss_slug', 'soot_bat', 'rime_priest', 'lumen_hare'],
+  support: ['rabbit_moon', 'seed_sprout', 'dew_moth', 'soot_bat', 'lumen_hare', 'spore_mushnub'],
 } as const;
+
+const LEGACY_UNMODELLED_STARTER_SUPPORT = new Set(['moss_slug', 'rime_priest']);
 
 const STARTER_NICKNAMES: Record<string, string> = {
   ember_lizard: 'Tiểu Hỏa Tích',
@@ -432,6 +436,28 @@ export function isFairOpeningRoster(speciesIds: string[]): boolean {
     && (FAIR_STARTER_POOLS.support as readonly string[]).includes(support);
 }
 
+function repairUnmodelledOpeningSupport(beasts: PlayerBeast[]): PlayerBeast[] {
+  if (beasts.length !== 3 || beasts.some((beast) => beast.level !== 1 || beast.stars !== 1)) return beasts;
+  const fighter = beasts.find((beast) => (FAIR_STARTER_POOLS.fighter as readonly string[]).includes(beast.speciesId));
+  const tank = beasts.find((beast) => (FAIR_STARTER_POOLS.tank as readonly string[]).includes(beast.speciesId));
+  const supportIndex = beasts.findIndex((beast) => LEGACY_UNMODELLED_STARTER_SUPPORT.has(beast.speciesId));
+  if (!fighter || !tank || supportIndex < 0 || !beasts.every((beast) => beast === fighter || beast === tank || beast === beasts[supportIndex])) {
+    return beasts;
+  }
+
+  const replacementId = pickStarter(FAIR_STARTER_POOLS.support, Math.random);
+  const replacement = BEAST_CATALOG[replacementId];
+  const next = [...beasts];
+  next[supportIndex] = {
+    ...beasts[supportIndex],
+    speciesId: replacementId,
+    nickname: replacement.name,
+    currentHp: replacement.baseStats.hp,
+    equippedSkillIds: replacement.skills.map((skill) => skill.id),
+  };
+  return next;
+}
+
 export function createOpeningBeasts(random: () => number = Math.random): PlayerBeast[] {
   return rollFairStarterSpecies(random).map((speciesId) => createStarterBeast(speciesId, STARTER_NICKNAMES[speciesId]));
 }
@@ -500,6 +526,8 @@ export const beastInventoryService = {
   // Load beasts
   getBeasts(): PlayerBeast[] {
     if (memoryBeasts && memoryBeasts.length > 0) {
+      const modelledBeasts = repairUnmodelledOpeningSupport(memoryBeasts);
+      if (modelledBeasts !== memoryBeasts) this.saveBeasts(modelledBeasts);
       return [...memoryBeasts];
     }
     try {
@@ -509,9 +537,10 @@ export const beastInventoryService = {
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed) && parsed.length > 0) {
             const remapped = remapRetiredSpecies(parsed);
-            memoryBeasts = remapped.beasts;
-            if (remapped.changed) this.saveBeasts(remapped.beasts);
-            return [...remapped.beasts];
+            const modelledBeasts = repairUnmodelledOpeningSupport(remapped.beasts);
+            memoryBeasts = modelledBeasts;
+            if (remapped.changed || modelledBeasts !== remapped.beasts) this.saveBeasts(modelledBeasts);
+            return [...modelledBeasts];
           }
         }
       }
@@ -520,7 +549,20 @@ export const beastInventoryService = {
     }
     const starters = createOpeningBeasts();
     this.saveBeasts(starters);
+    this.saveActiveTeam(starters.map((beast) => beast.instanceId));
     return starters;
+  },
+
+  consumeStarterWelcome(skip = false): PlayerBeast[] | null {
+    if (storageGet(STORAGE_KEY_STARTER_WELCOME) === '1') return null;
+    storageSet(STORAGE_KEY_STARTER_WELCOME, '1');
+    if (skip) return null;
+
+    const snapshot = this.exportSnapshot();
+    if (saveHasProgress(snapshot) || !isFairOpeningRoster(snapshot.beasts.map((beast) => beast.speciesId))) {
+      return null;
+    }
+    return snapshot.beasts;
   },
 
   saveBeasts(beasts: PlayerBeast[]): void {
@@ -650,7 +692,6 @@ export const beastInventoryService = {
     memoryWayQuests = null;
     memoryFirstClearKeys = null;
     memoryPetCooldown = {};
-    memoryFullDeployResetDone = false;
     activeSlot = 'guest';
     legacyGuestCopied = false;
     try {
@@ -751,7 +792,10 @@ export const beastInventoryService = {
   // Active team: 6 slots, 2 rows of 3. Empty strings keep a hole so a back-row choice stays there.
   getActiveTeamSlots(): (PlayerBeast | null)[] {
     const beasts = this.getBeasts();
-    return this.readTeamIds().map((id) => beasts.find((beast) => beast.instanceId === id) || null);
+    return this.readTeamIds().map((id) => {
+      const beast = beasts.find((item) => item.instanceId === id);
+      return beast && hasSuitableBeastModel(beast.speciesId) ? beast : null;
+    });
   },
 
   readTeamIds(): string[] {
@@ -786,7 +830,7 @@ export const beastInventoryService = {
     const roster = this.getBeasts();
     return (preferred ?? this.getActiveTeam())
       .map((beast) => roster.find((item) => item.instanceId === beast.instanceId))
-      .filter((beast): beast is PlayerBeast => Boolean(beast))
+      .filter((beast): beast is PlayerBeast => Boolean(beast && hasSuitableBeastModel(beast.speciesId)))
       .slice(0, TEAM_SLOT_COUNT);
   },
 
@@ -1362,8 +1406,7 @@ export const beastInventoryService = {
 
   // One-time Safe Full Account Wipe (Beasts, Levels, Campaign & Resources) for New Season Deploy
   checkAndApplyFullDeployReset(): FullDeployResetResult {
-    if (memoryFullDeployResetDone || readStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V5)) {
-      memoryFullDeployResetDone = true;
+    if (storageGet(STORAGE_KEY_FULL_DEPLOY_RESET_V6) === 'true') {
       return {
         migrated: false,
         previousBeastsCount: 0,
@@ -1371,6 +1414,9 @@ export const beastInventoryService = {
         resources: this.getResources(),
       };
     }
+
+    suppressCloudPush += 1;
+    try {
 
     // Mùa V2/V3 vẫn wipe: kim cương, thú, cấp về gói tân thủ.
     let hasExistingData =
@@ -1412,11 +1458,11 @@ export const beastInventoryService = {
     writeStorageFlag(STORAGE_KEY_FULL_DEPLOY_RESET_V2);
     writeStorageFlag(STORAGE_KEY_RESET_LV1_MIGRATED);
     writeStorageFlag(STORAGE_KEY_LEVEL_CAP_MIGRATED);
+    storageSet(STORAGE_KEY_FULL_DEPLOY_RESET_V6, 'true');
     wipeStoredProgressKeys();
 
     // If brand new user with no previous data, initialize starter and return
     if (!hasExistingData) {
-      memoryFullDeployResetDone = true;
       return {
         migrated: false,
         previousBeastsCount: 0,
@@ -1425,7 +1471,6 @@ export const beastInventoryService = {
       };
     }
 
-    memoryFullDeployResetDone = true;
     memoryOnboardingDone = false;
     memoryWayQuests = [];
     wipeRelatedSeasonKeys();
@@ -1489,6 +1534,9 @@ export const beastInventoryService = {
       starterBeasts: freshStarters,
       resources: freshResources,
     };
+    } finally {
+      suppressCloudPush = Math.max(0, suppressCloudPush - 1);
+    }
   },
 
   // Star-Up Breakthrough (1 to 5 Stars using Soul Shards)
@@ -1743,27 +1791,54 @@ export const beastInventoryService = {
       };
     }
 
-    resources.gems -= cost;
     let pity = this.getPity();
     const existingBeasts = this.getBeasts();
     const results: GachaPullResult[] = [];
+    const gachaPools = new Map<BeastRarity, ReturnType<typeof getGachaEligibleSpecies>>(
+      (['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] as BeastRarity[]).map((rarity) => [rarity, getGachaEligibleSpecies(rarity)]),
+    );
 
     const featuredIds = getLiveOpsFeature().speciesIds;
 
-    for (let i = 0; i < pullCount; i++) {
-      pity += 1;
-      let targetRarity: BeastRarity = 'Rare';
+    if ([...gachaPools.values()].every((pool) => pool.length === 0)) {
+      return { success: false, pulls: [], message: 'Chưa có thú phù hợp để triệu hồi.' };
+    }
 
-      if (pity >= GACHA_BANNER.PITY_TARGET) {
+    const rolls: { rarity: BeastRarity; species: NonNullable<ReturnType<typeof pickGachaSpecies>>; variant: BeastVariant }[] = [];
+    let nextPity = pity;
+    for (let i = 0; i < pullCount; i += 1) {
+      nextPity += 1;
+      let targetRarity: BeastRarity;
+      if (nextPity >= GACHA_BANNER.PITY_TARGET) {
         targetRarity = Math.random() * 100 < GACHA_BANNER.PITY_MYTHIC_CHANCE_PERCENT ? 'Mythic' : 'Legendary';
-        pity = 0;
+        nextPity = 0;
       } else {
         targetRarity = getGachaRarityForRoll(Math.random() * 100);
-        if (targetRarity === 'Mythic' || targetRarity === 'Legendary') pity = 0;
+        if (targetRarity === 'Mythic' || targetRarity === 'Legendary') nextPity = 0;
       }
+      const pool = gachaPools.get(targetRarity) ?? [];
+      if (!pool.length) {
+        const availableRarities = (['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] as BeastRarity[]).filter((rarity) => gachaPools.get(rarity)?.length);
+        const rarityOrder: BeastRarity[] = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'];
+        const targetRank = rarityOrder.indexOf(targetRarity);
+        const replacementRarity = availableRarities.find((rarity) => rarityOrder.indexOf(rarity) >= targetRank) ?? availableRarities[availableRarities.length - 1];
+        const replacementPool = gachaPools.get(replacementRarity) ?? [];
+        const species = replacementPool[Math.floor(Math.random() * replacementPool.length)];
+        if (!species) return { success: false, pulls: [], message: 'Chưa có thú phù hợp để triệu hồi.' };
+        rolls.push({ rarity: species.rarity, species, variant: rollGachaVariant(species.rarity, Math.random()) });
+        continue;
+      }
+      const species = pickGachaSpecies(targetRarity, featuredIds);
+      if (!species) return { success: false, pulls: [], message: 'Chưa có thú phù hợp để triệu hồi.' };
+      rolls.push({ rarity: targetRarity, species, variant: rollGachaVariant(targetRarity, Math.random()) });
+    }
 
-      const chosenSpecies = pickGachaSpecies(targetRarity, featuredIds);
-      const variant: BeastVariant = rollGachaVariant(targetRarity, Math.random());
+    resources.gems -= cost;
+    pity = nextPity;
+
+    for (const roll of rolls) {
+      const chosenSpecies = roll.species;
+      const variant = roll.variant;
 
       const isShiny = variant === 'shiny';
       const hasDuplicate = existingBeasts.some((b) => b.speciesId === chosenSpecies.id);

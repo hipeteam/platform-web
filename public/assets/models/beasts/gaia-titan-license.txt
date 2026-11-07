@@ -1,0 +1,5 @@
+﻿Model: gaia-titan.glb
+Species: Vạn Cổ Thụ Thần (gaia_titan)
+Source: D:\Downloads\cdc499156f5941fa53738409f24bb975.glb
+The mesh visually matches a tree/root titan and is assigned to the existing Gaia Titan species. Confirm the in-game preview before release.
+License and original author: UNKNOWN. No license or attribution metadata was supplied with the download.

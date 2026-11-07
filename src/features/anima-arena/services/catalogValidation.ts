@@ -1,5 +1,6 @@
 import type { BeastSpeciesDef } from '../types/beast.types';
 import { BEAST_CATALOG, GACHA_RARITY_RATES } from './beastCatalog';
+import { hasSuitableBeastModel } from './beastModelCatalog';
 
 export interface CatalogValidationIssue {
   level: 'error' | 'warning';
@@ -15,8 +16,8 @@ export function validateBeastCatalog(
   const pokedex = new Set<number>();
   const skillIds = new Set<string>();
 
-  if (species.length !== 99) {
-    issues.push({ level: species.length > 99 ? 'warning' : 'error', message: `Catalog có ${species.length} loài, mốc hiện tại là 99.` });
+  if (species.length !== 103) {
+    issues.push({ level: species.length > 103 ? 'warning' : 'error', message: `Catalog có ${species.length} loài, mốc hiện tại là 103.` });
   }
 
   const rateSum = GACHA_RARITY_RATES.reduce((sum, tier) => sum + tier.ratePercent, 0);
@@ -25,6 +26,7 @@ export function validateBeastCatalog(
   }
 
   species.forEach((entry) => {
+    if (!hasSuitableBeastModel(entry.id)) issues.push({ level: 'warning', message: `${entry.id} tạm ẩn: chưa có model phù hợp.` });
     if (ids.has(entry.id)) issues.push({ level: 'error', message: `Trùng id ${entry.id}.` });
     ids.add(entry.id);
     if (pokedex.has(entry.pokedexId)) issues.push({ level: 'error', message: `Trùng pokedex ${entry.pokedexId} (${entry.id}).` });

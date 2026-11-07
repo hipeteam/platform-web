@@ -82,6 +82,7 @@ export interface BeastArenaGameProps {
 
 // Smoothly balanced 8-stage PvE Campaign Map (Lv.1 -> Lv.50) spanning the 5 Groups
 import { CAMPAIGN_FINAL_BOSS_IDX, CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
+import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 export { CAMPAIGN_STAGES } from '../data/campaignStages';
 
 // Scripted opponents for the separate AI challenge mode. These are not PvP players.
@@ -342,7 +343,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       mode === 'ai'
         ? AI_CHALLENGES[Math.min(targetAiChallengeIdx, AI_CHALLENGES.length - 1)]
         : CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
-    const oppTeamTemplate = 'kind' in stageDef ? stageEncounter(stageDef) : stageDef.team.map((unit, index) => ({ ...unit, formationSlot: index, visualScale: 1 }));
+    const oppTeamTemplate = ('kind' in stageDef ? stageEncounter(stageDef) : stageDef.team.map((unit, index) => ({ ...unit, formationSlot: index, visualScale: 1 }))).filter((unit) => Boolean(resolveBeastModelUrl(unit.speciesId)));
 
     const activeSlots = beastInventoryService.getActiveTeamSlots();
     const activeTeam = activeSlots.filter((beast): beast is PlayerBeast => Boolean(beast));

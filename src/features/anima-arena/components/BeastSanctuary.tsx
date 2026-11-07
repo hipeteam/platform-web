@@ -49,6 +49,7 @@ import {
   type UserResources,
 } from '../services/beastInventoryService';
 import { loadEnvironmentProp3D, registerBeast3DViewport, type PropModelKey } from '../services/threeModelCache';
+import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import {
   GROUND_DIFF_URL,
   biomeGroundKind,
@@ -303,7 +304,9 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
   const ownedBeast = beasts.find((beast) => beast.speciesId === speciesId);
   const [index, setIndex] = useState(0);
   const [quarter, setQuarter] = useState(0);
-  const swipeX = useRef(0);
+  const [dragYaw, setDragYaw] = useState(0);
+  const [isRotating, setIsRotating] = useState(false);
+  const drag = useRef<{ x: number; yaw: number; pointerId: number } | null>(null);
   useEffect(() => {
     const stars = Math.min(5, Math.max(1, ownedBeast?.stars || 1));
     const live = slides.findIndex((slide) => slide.speciesId === speciesId && slide.stars === stars);
@@ -319,17 +322,42 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
   return (
     <Box sx={{ p: 1, borderRadius: 2, border: '1px solid rgba(56,189,248,0.35)', bgcolor: '#090e17', boxShadow: '0 12px 28px rgba(0,0,0,0.45)' }}>
       <Box
-        sx={{ position: 'relative', height: 180, width: '100%', touchAction: 'pan-y' }}
+        sx={{
+          position: 'relative',
+          height: 180,
+          width: '100%',
+          touchAction: 'pan-y',
+          cursor: isRotating ? 'grabbing' : 'grab',
+          userSelect: 'none',
+        }}
         onPointerDown={(event) => {
-          swipeX.current = event.clientX;
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          drag.current = { x: event.clientX, yaw: dragYaw, pointerId: event.pointerId };
+          setIsRotating(true);
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const session = drag.current;
+          if (!session || session.pointerId !== event.pointerId) return;
+          setDragYaw(session.yaw + (event.clientX - session.x) * 0.012);
         }}
         onPointerUp={(event) => {
-          const delta = event.clientX - swipeX.current;
-          if (delta <= -40) setIndex((value) => Math.min(slides.length - 1, value + 1));
-          if (delta >= 40) setIndex((value) => Math.max(0, value - 1));
+          const session = drag.current;
+          drag.current = null;
+          setIsRotating(false);
+          if (!session || session.pointerId !== event.pointerId) return;
+          const delta = event.clientX - session.x;
+          // A deliberate long swipe still browses forms; ordinary drags rotate the model.
+          if (Math.abs(delta) >= 180) {
+            setIndex((value) => Math.max(0, Math.min(slides.length - 1, value + (delta < 0 ? 1 : -1))));
+            setDragYaw(0);
+          }
         }}
+        onPointerCancel={() => { drag.current = null; setIsRotating(false); }}
+        onLostPointerCapture={() => { drag.current = null; setIsRotating(false); }}
       >
         <MythicBeastVisual
+          key={species.id}
           speciesId={species.id}
           element={species.element}
           stage={species.stage}
@@ -340,7 +368,7 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
           size={180}
           fill
           holdFacing
-          yawOffset={quarter * (Math.PI / 2)}
+          yawOffset={quarter * (Math.PI / 2) + dragYaw}
         />
         <IconButton
           aria-label="Xoay trái"
@@ -544,12 +572,17 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
   // Filtered beasts by Group
   const filteredBeasts = beasts.filter((b) => {
+    const species = BEAST_CATALOG[b.speciesId];
+    if (!species || !resolveBeastModelUrl(species.id)) return false;
     if (selectedGroup === 'all') return true;
-    const s = BEAST_CATALOG[b.speciesId];
-    return s && s.group === selectedGroup;
+    return species.group === selectedGroup;
   });
-  const ownedSpeciesIds = new Set(beasts.map((beast) => beast.speciesId));
-  const codexSpecies = Object.values(BEAST_CATALOG);
+  const modeledBeasts = beasts.filter((beast) => {
+    const species = BEAST_CATALOG[beast.speciesId];
+    return species && resolveBeastModelUrl(species.id);
+  });
+  const ownedSpeciesIds = new Set(modeledBeasts.map((beast) => beast.speciesId));
+  const codexSpecies = Object.values(BEAST_CATALOG).filter((species) => resolveBeastModelUrl(species.id));
   const codexTotalCount = codexSpecies.length;
   const codexDiscoveredCount = codexSpecies.filter((entry) => ownedSpeciesIds.has(entry.id)).length;
   const codexEntries = codexSpecies
@@ -1967,7 +2000,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           </Typography>
           <Box sx={{ mb: 1.5 }}>{renderFormation()}</Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {beasts.map((b) => {
+            {modeledBeasts.map((b) => {
               const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
               const posIndex = team.findIndex((t) => t?.instanceId === b.instanceId);
               return (

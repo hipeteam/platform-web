@@ -427,10 +427,10 @@ describe('P3 roster 50 → 75 and faction 2/3', () => {
   });
 });
 
-describe('P4 roster 75 → 100', () => {
+describe('P4 roster plus selected unused models', () => {
   it('adds 25 species that unlock new 3v3 cores', () => {
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(99);
-    expect(P4_SPECIES_IDS).toHaveLength(25);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(103);
+    expect(P4_SPECIES_IDS).toHaveLength(29);
     expect(BEAST_CATALOG.aurora_elk.role).toBe('ranged');
     expect(BEAST_CATALOG.aurora_elk.element).toBe('light');
     expect(BEAST_CATALOG.eclipse_stag.role).toBe('tank');

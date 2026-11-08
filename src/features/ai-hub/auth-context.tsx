@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { getAiHubCurrentIdentity, logoutAiHub } from './api'
+import { getAiHubCurrentIdentity, logoutAiHub, setAiHubBearerToken } from './api'
 import { isAiHubAdminIdentity } from './auth'
 import type { AiHubIdentity } from './types'
 
@@ -23,18 +23,25 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AiHubAuthStatus>('anonymous')
 
   const clearToken = useCallback(() => {
+    setAiHubBearerToken(null)
     setTokenState(null)
     setIdentity(null)
     setStatus('anonymous')
   }, [])
 
-  const logout = useCallback(() => {
-    void logoutAiHub().catch(() => undefined)
-    clearToken()
+  const logout = useCallback(async () => {
+    try {
+      await logoutAiHub()
+    } catch {
+      // Local session state is cleared even if the server cannot be reached.
+    } finally {
+      clearToken()
+    }
   }, [clearToken])
 
-  const establishSession = useCallback(async (_nextToken: string) => {
-    setTokenState('cookie')
+  const establishSession = useCallback(async (nextToken: string) => {
+    setAiHubBearerToken(nextToken)
+    setTokenState('bearer')
     setStatus('loading')
     try {
       const nextIdentity = await getAiHubCurrentIdentity()

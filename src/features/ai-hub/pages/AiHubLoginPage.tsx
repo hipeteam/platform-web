@@ -43,7 +43,7 @@ export function AiHubLoginPage() {
           <Stack component="form" spacing={2} onSubmit={submit}>
             <Typography variant="h4">{t('Đăng nhập Quản trị', 'Admin Login')}</Typography>
             <Typography color="text.secondary">
-              {t('Đăng nhập AI Hub admin trong môi trường development/test.', 'Sign in to AI Hub admin in development/test environment.')}
+              {t('Đăng nhập AI Hub admin trong môi trường đã cấu hình.', 'Sign in to the configured AI Hub admin account.')}
             </Typography>
             {error && <Alert severity="error">{error}</Alert>}
             <TextField

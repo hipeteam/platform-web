@@ -2,6 +2,18 @@ import { useQuery } from '@tanstack/react-query'
 import { api as client } from '@/services/api'
 import type { AiHubAccount, AiHubGatewayKeyCreateResponse, AiHubIdentity, AiHubProvider, AiHubQuota, AiHubUsageEvent, PlatformQuotaReset } from './types'
 
+let aiHubBearerToken: string | null = null
+client.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/ai-hub/') && aiHubBearerToken) {
+    config.headers.Authorization = `Bearer ${aiHubBearerToken}`
+  }
+  return config
+})
+
+export function setAiHubBearerToken(token: string | null): void {
+  aiHubBearerToken = token
+}
+
 export interface AiHubDevLoginResponse {
   access_token: string
   token_type: 'bearer'

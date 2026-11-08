@@ -52,3 +52,14 @@ export interface AiHubIdentity {
   roles: string[]
   scopes: string[]
 }
+
+export interface PlatformQuotaReset {
+  id: number
+  platform_key: string
+  platform_name: string
+  reset_at: string | null
+  timezone: string
+  note: string
+  source: 'MANUAL' | 'AUTOMATIC'
+  updated_at: string
+}

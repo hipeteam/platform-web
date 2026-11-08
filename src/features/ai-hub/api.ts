@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api as client } from '@/services/api'
-import type { AiHubAccount, AiHubGatewayKeyCreateResponse, AiHubIdentity, AiHubProvider, AiHubQuota, AiHubUsageEvent } from './types'
+import type { AiHubAccount, AiHubGatewayKeyCreateResponse, AiHubIdentity, AiHubProvider, AiHubQuota, AiHubUsageEvent, PlatformQuotaReset } from './types'
 
 export interface AiHubDevLoginResponse {
   access_token: string
@@ -43,6 +43,16 @@ export async function getAiHubQuota(workspaceId: number): Promise<AiHubQuota> {
   return data
 }
 
+export async function getPlatformQuotaResets(): Promise<PlatformQuotaReset[]> {
+  const { data } = await client.get<PlatformQuotaReset[]>('/ai-hub/platform-quota-resets')
+  return data
+}
+
+export async function savePlatformQuotaReset(item: Omit<PlatformQuotaReset, 'id' | 'updated_at' | 'source'>): Promise<PlatformQuotaReset> {
+  const { data } = await client.put<PlatformQuotaReset>(`/ai-hub/platform-quota-resets/${item.platform_key}`, item)
+  return data
+}
+
 export async function createAiHubGatewayKey(workspaceId: number, name: string, scopes: string[]): Promise<AiHubGatewayKeyCreateResponse> {
   const { data } = await client.post<AiHubGatewayKeyCreateResponse>('/ai-hub/gateway-keys', { workspace_id: workspaceId, name, scopes })
   return data
@@ -62,4 +72,8 @@ export function useAiHubUsage(workspaceId: number | null) {
 
 export function useAiHubQuota(workspaceId: number | null) {
   return useQuery({ queryKey: ['ai-hub', 'quota', workspaceId], queryFn: () => getAiHubQuota(workspaceId as number), enabled: workspaceId !== null, staleTime: 30_000 })
+}
+
+export function usePlatformQuotaResets() {
+  return useQuery({ queryKey: ['ai-hub', 'platform-quota-resets'], queryFn: getPlatformQuotaResets, staleTime: 30_000 })
 }

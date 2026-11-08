@@ -55,6 +55,9 @@ const AiHubActivityPage = lazy(() =>
 const AiHubGatewayKeysPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubGatewayKeysPage }))
 );
+const PlatformQuotaResetsPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.PlatformQuotaResetsPage }))
+);
 const ProtectedAiHubRoute = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
 );
@@ -114,6 +117,7 @@ export const appRouter = createBrowserRouter([
           { path: 'admin/ai-hub/routing', element: <AiHubRoutingPage /> },
           { path: 'admin/ai-hub/activity', element: <AiHubActivityPage /> },
           { path: 'admin/ai-hub/gateway-keys', element: <AiHubGatewayKeysPage /> },
+          { path: 'admin/ai-hub/quota-resets', element: <PlatformQuotaResetsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

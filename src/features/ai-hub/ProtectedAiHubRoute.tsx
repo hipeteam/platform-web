@@ -12,6 +12,7 @@ const adminLinks = [
   ['/admin/ai-hub/routing', 'Routing'],
   ['/admin/ai-hub/activity', 'Activity'],
   ['/admin/ai-hub/gateway-keys', 'Gateway keys'],
+  ['/admin/ai-hub/quota-resets', 'Quota resets'],
 ] as const
 
 export function ProtectedAiHubRoute() {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { loginAiHubDevAdmin } from '../api';
+import { loginAiHubAdmin } from '../api';
 import { useAiHubAuth } from '../auth-context';
 import { useAiHubWorkspace } from '../workspace-context';
 import { AiHubLoadingState } from '../components/AiHubState';
@@ -22,12 +22,12 @@ export function AiHubLoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await loginAiHubDevAdmin(username, password);
+      const result = await loginAiHubAdmin(username, password);
       await establishSession(result.access_token);
       setWorkspaceId(result.workspace_id);
       navigate('/admin/ai-hub', { replace: true });
     } catch {
-      setError(t('Đăng nhập thất bại. Kiểm tra tài khoản hoặc cấu hình admin dev.', 'Login failed. Check your credentials or dev admin configuration.'));
+      setError(t('Đăng nhập thất bại. Vui lòng kiểm tra tài khoản và mật khẩu.', 'Login failed. Check your username and password.'));
     } finally {
       setLoading(false);
     }

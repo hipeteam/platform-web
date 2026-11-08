@@ -14,15 +14,15 @@ export function setAiHubBearerToken(token: string | null): void {
   aiHubBearerToken = token
 }
 
-export interface AiHubDevLoginResponse {
+export interface AiHubLoginResponse {
   access_token: string
   token_type: 'bearer'
   expires_in: number
   workspace_id: number
 }
 
-export async function loginAiHubDevAdmin(username: string, password: string): Promise<AiHubDevLoginResponse> {
-  const { data } = await client.post<AiHubDevLoginResponse>('/ai-hub/auth/login', { username, password })
+export async function loginAiHubAdmin(username: string, password: string): Promise<AiHubLoginResponse> {
+  const { data } = await client.post<AiHubLoginResponse>('/ai-hub/auth/login', { username, password })
   return data
 }
 

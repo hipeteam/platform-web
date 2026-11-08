@@ -443,9 +443,12 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           >
             {formattedTime}
           </Typography>
-          <Typography variant="caption" sx={{ mt: 0.35, color: mute, fontWeight: 600 }}>
-            {formattedDate}
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.45, flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
+            <Typography variant="caption" sx={{ color: mute, fontWeight: 600 }}>
+              {formattedDate}
+            </Typography>
+            <DayFortuneCard lang={lang} variant="badge" />
+          </Box>
         </Box>
       </Box>
 
@@ -494,8 +497,6 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
           )}
         </Box>
       )}
-
-      <DayFortuneCard lang={lang} />
 
       <Box sx={{ display: { xs: 'block', lg: 'none' }, mb: 1 }}>
         <DaylightQuoteCard lang={lang} variant="inline" />

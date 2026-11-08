@@ -6,13 +6,16 @@ import {
   Tab,
   CircularProgress,
   Button,
+  Chip,
 } from '@mui/material';
 import {
   Favorite as HeartIcon,
   AutoStories as BookIcon,
   CardGiftcard as GiftIcon,
   LockOutlined as LockIcon,
+  AdminPanelSettings as AdminIcon,
 } from '@mui/icons-material';
+import { Navigate } from 'react-router-dom';
 import { ConfessionBuilder } from './ConfessionBuilder';
 import { StoryStudio } from './StoryStudio';
 import { MysteryGiftStudio } from './MysteryGiftStudio';
@@ -24,9 +27,11 @@ import {
   lockLoveLab,
 } from '@/services/loveLabApi';
 import { useLanguage } from '@/lib/language-context';
+import { useAuth } from '@/lib/auth-context';
 
 export function LoveLabDashboard() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const { user } = useAuth();
 
   const [unlocked, setUnlocked] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -35,11 +40,17 @@ export function LoveLabDashboard() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    // Automatically unlock for logged-in admin user
+    if (user && user.role === 'admin') {
+      setUnlocked(true);
+      setCheckingAuth(false);
+      return;
+    }
     checkLoveLabSession().then((auth) => {
       setUnlocked(auth);
       setCheckingAuth(false);
     });
-  }, []);
+  }, [user]);
 
   const loadExperiences = useCallback(async () => {
     setLoading(true);
@@ -58,6 +69,11 @@ export function LoveLabDashboard() {
     lockLoveLab();
     setUnlocked(false);
   };
+
+  // Explicitly hide / block route for member user role
+  if (user && user.role === 'member') {
+    return <Navigate to="/" replace />;
+  }
 
   if (checkingAuth) {
     return (
@@ -91,13 +107,22 @@ export function LoveLabDashboard() {
             <HeartIcon sx={{ fontSize: 28 }} />
           </Box>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: 'serif', letterSpacing: '0.02em' }}>
-              {t('XƯỞNG TÌNH YÊU • LOVE LAB', 'LOVE LAB STUDIO')}
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: 'serif', letterSpacing: '0.02em' }}>
+                {t('XƯỞNG TÌNH YÊU • LOVE LAB', 'LOVE LAB STUDIO')}
+              </Typography>
+              <Chip
+                icon={<AdminIcon sx={{ fontSize: '14px !important' }} />}
+                label="Admin"
+                size="small"
+                color="error"
+                sx={{ height: 20, fontSize: 10, fontWeight: 700 }}
+              />
+            </Box>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {t(
-                'Trình khởi tạo trải nghiệm lãng mạn & Không gian riêng tư',
-                'Secret Romance Experience Generator • Private Space'
+                'Trình khởi tạo trải nghiệm lãng mạn & Không gian riêng tư (Quản trị viên)',
+                'Secret Romance Experience Generator • Admin Private Space'
               )}
             </Typography>
           </Box>

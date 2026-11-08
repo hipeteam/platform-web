@@ -85,6 +85,74 @@ export type DayFortune = {
   detail: string;
   note: string;
   accent: string;
+  animal?: string;
+  animalEn?: string;
+  emoji?: string;
+  elementUser?: ElementName;
+  napAmUser?: string;
+  luckyColor?: string;
+  luckyColorHex?: string;
+  auspiciousDirection?: string;
+  relationType?: Relation;
+  relationLabel?: { vi: string; en: string };
+  actionTips?: {
+    work: { vi: string; en: string };
+    mindset: { vi: string; en: string };
+    wellness: { vi: string; en: string };
+  };
+  masterQuotes?: string[];
+};
+
+export const MASTER_QUOTES = {
+  vi: [
+    'Quẻ dặn: Việc gì cốt lõi làm xong trước trưa, buổi chiều thư thái đóng máy đúng giờ.',
+    'Tâm bình tĩnh thì vạn sự hanh thông. Không hơn thua một vài câu nói nơi công sở.',
+    'Bữa cơm ấm và giấc ngủ tròn là thứ nuôi dưỡng nguyên khí tốt nhất của con người.',
+    'Gặp việc gấp chớ vội cuống, uống một ngụm nước ấm, thở chậm ba nhịp rồi hẵng quyết.',
+    'Đi làm là để sống hạnh phúc, đừng để deadline nuốt chửng nụ cười và sức khỏe của con.',
+    'Mỗi ngày gieo một chút tử tế, vận may tự nhiên sẽ nở hoa trên từng bước chân.',
+    'Hôm nay ai nhờ vả vô lý, hãy mỉm cười nhã nhặn: "Để em kiểm tra lịch" rồi thong thả làm việc của mình.',
+    'Người thông thái không chạy deadline bằng mạng sống; uống đủ ngụm nước ấm rồi hẵng làm tiếp.',
+    'Quẻ báo: Ăn trưa ngon miệng, chiều không buồn ngủ, ví tiền bình an, đồng nghiệp thân thiện.',
+    'Hôm nay vũ trụ gửi tín hiệu: Hãy tan làm đúng giờ, về nhà tắm nước ấm và nghe bài nhạc con thích.',
+    'Thắng không kiêu, bại không nản, bug nhiều không quạu, làm xong việc tự thưởng ly trà thơm.',
+    'Thành công bền lâu bắt đầu từ việc làm tròn những điều nhỏ bé một cách kiên nhẫn.',
+  ],
+  en: [
+    'The oracle says: Finish the core task before noon, leave on time with peace of mind.',
+    'A calm mind opens all paths. Never waste energy arguing over small office matters.',
+    'A warm meal and deep sleep are the greatest remedies for body and soul.',
+    'When rushed, take a slow breath, sip warm tea, then make your decision.',
+    'Work to live joyfully; do not let deadlines rob you of your health and smile.',
+    'Sow small kindnesses each day; good fortune naturally blossoms on your path.',
+    'A wise coder does not sacrifice peace for haste; stay hydrated and code serenely.',
+    'Good signs ahead: Tasty lunch, energetic afternoon, safe wallet, smiling colleagues.',
+    'The universe whispers: Leave on time, enjoy a warm shower, and play your favorite tune.',
+    'Stay patient with bugs, gentle with peers, and treat yourself to a nice cup of tea.',
+  ],
+};
+
+export const LOT_ACCEPT_LABELS = {
+  vi: [
+    '🎋 Đón Nhận Quẻ Lành',
+    '✨ Lĩnh Ý, Xuất Hành Thôi!',
+    '🍵 Đã Rõ, Tâm An Vạn Sự Lành',
+    '🚀 Nhận Quẻ, Hôm Nay Hanh Thông!',
+    '🌸 Hoan Hỉ Đón Lộc',
+    '🧘 Đã Tỏ Tường, Làm Vừa Sức Thôi',
+    '🍀 Nhận Quẻ May, Tan Làm Đúng Giờ!',
+    '☕ Lòng Thảnh Thơi, Đón Ngày Tươi Đẹp',
+  ],
+  en: [
+    '🎋 Embrace Good Fortune',
+    '✨ Understood, Let’s Roll!',
+    '🍵 Peace in Mind, Joy in Heart',
+    '🚀 Ready for a Great Day!',
+    '🌸 Joyfully Accepted',
+    '🧘 Clear & Balanced Today',
+    '🍀 Blessed & Leaving on Time!',
+    '☕ Serene Heart, Great Vibes Ahead',
+  ],
 };
 
 const BIRTH_YEAR_MIN = 1930;
@@ -263,7 +331,43 @@ export function dayFortune(input: {
   const dayColor = COLOR[pillar.element];
   const profile = input.birthYear ? birthProfile(input.birthYear) : null;
   const name = input.displayName?.trim();
-  const title = input.lang === 'vi' ? 'Thầy phán hôm nay' : 'The master says';
+  const title = input.lang === 'vi' ? 'Gieo quẻ hôm nay' : 'Today’s lot';
+
+  const RELATION_LABELS: Record<Relation, { vi: string; en: string }> = {
+    same: { vi: 'Tự Hòa · Bình Ổn Hài Hòa', en: 'Harmony · Balanced Energy' },
+    'day-feeds': { vi: 'Tương Sinh · Khí Vận Nâng Đỡ', en: 'Generating · Day Elevates You' },
+    'you-feed': { vi: 'Sinh Xuất · Hao Tổn Nguyên Khí', en: 'Draining · Conserve Energy' },
+    'day-clash': { vi: 'Tương Khắc · Cẩn Trọng Vững Tâm', en: 'Clashing · Move Mindfully' },
+    'you-clash': { vi: 'Khắc Xuất · Thắng Thế Khiêm Nhường', en: 'Overcoming · Stay Humble' },
+  };
+
+  const ACTION_TIPS: Record<Relation, { work: { vi: string; en: string }; mindset: { vi: string; en: string }; wellness: { vi: string; en: string } }> = {
+    same: {
+      work: { vi: 'Tập trung giải quyết 1 việc then chốt, chớ ôm đồm nhiều việc', en: 'Focus on one key milestone, avoid multitasking' },
+      mindset: { vi: 'Giữ tâm lý thư thái, việc gì đến thì thong dong đón nhận', en: 'Maintain ease, welcome things with poise' },
+      wellness: { vi: 'Đi dạo nhẹ nhàng sau bữa trưa để nạp khí tươi mới', en: 'Take a gentle walk after lunch to recharge' },
+    },
+    'day-feeds': {
+      work: { vi: 'Thuận lợi đề xuất ý tưởng, gặp gỡ đối tác và chốt việc lớn', en: 'Ideal time to pitch ideas, meet partners, finalize work' },
+      mindset: { vi: 'Tự tin đón nhận cơ hội, mở lòng học hỏi điều mới', en: 'Embrace opportunities with open curiosity' },
+      wellness: { vi: 'Thưởng thức bữa trưa ấm nóng thơm ngon bên bạn bè', en: 'Enjoy a warm, hearty meal with companions' },
+    },
+    'you-feed': {
+      work: { vi: 'Làm tròn bổn phận, việc chưa gấp để sang hôm sau', en: 'Fulfill core duties, postpone non-urgent tasks' },
+      mindset: { vi: 'Biết từ chối đúng lúc, chớ gánh vác việc thay người khác', en: 'Learn to say no, do not carry others’ loads' },
+      wellness: { vi: 'Nghỉ ngơi chiều sớm, tối ngủ đủ giấc để dưỡng thần', en: 'Wrap up on time, rest early to replenish energy' },
+    },
+    'day-clash': {
+      work: { vi: 'Kiểm tra kỹ hợp đồng và văn bản, tránh tranh luận nơi công sở', en: 'Check documents carefully, avoid office debates' },
+      mindset: { vi: 'Lùi một bước biển rộng trời cao, nhẫn nại là vàng', en: 'Take a step back, patience yields quiet strength' },
+      wellness: { vi: 'Uống nhiều nước ấm, đi chậm ngắm phố, giảm bớt caffeine', en: 'Drink warm water, walk slowly, reduce caffeine' },
+    },
+    'you-clash': {
+      work: { vi: 'Nắm chắc quyền chủ động nhưng giao tiếp thật nhã nhặn', en: 'Take charge gently with polite communication' },
+      mindset: { vi: 'Thắng không kiêu, giữ thái độ khiêm nhu với xung quanh', en: 'Stay humble in achievement, show grace to all' },
+      wellness: { vi: 'Vận động cổ vai gáy giữa các giờ ngồi làm việc', en: 'Stretch your neck and shoulders between tasks' },
+    },
+  };
 
   if (!profile) {
     const seen = name
@@ -278,6 +382,10 @@ export function dayFortune(input: {
         ? ''
         : (input.lang === 'vi' ? 'Đăng nhập, rồi cho thầy năm sinh.' : 'Sign in, then give the master your birth year.'),
       accent: dayColor.accent,
+      luckyColor: dayColor[input.lang === 'vi' ? 'vi' : 'en'],
+      luckyColorHex: dayColor.accent,
+      auspiciousDirection: input.lang === 'vi' ? direction.vi : direction.en,
+      masterQuotes: MASTER_QUOTES[input.lang === 'vi' ? 'vi' : 'en'],
     };
   }
 
@@ -291,5 +399,17 @@ export function dayFortune(input: {
       : `Today is ${lunar.en}. You are a ${profile.animalEn} ${profile.emoji}. ${line}`,
     note: '',
     accent: dayColor.accent,
+    animal: profile.animal,
+    animalEn: profile.animalEn,
+    emoji: profile.emoji,
+    elementUser: profile.element,
+    napAmUser: profile.napAm,
+    luckyColor: COLOR[profile.element][input.lang === 'vi' ? 'vi' : 'en'],
+    luckyColorHex: COLOR[profile.element].accent,
+    auspiciousDirection: input.lang === 'vi' ? direction.vi : direction.en,
+    relationType: kind,
+    relationLabel: RELATION_LABELS[kind],
+    actionTips: ACTION_TIPS[kind],
+    masterQuotes: MASTER_QUOTES[input.lang === 'vi' ? 'vi' : 'en'],
   };
 }

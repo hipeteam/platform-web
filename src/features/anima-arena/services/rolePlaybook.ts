@@ -14,7 +14,7 @@ export const ROLE_JOB_LINE: Record<string, string> = {
 };
 
 export function getRoleJobLine(role: string): string {
-  return ROLE_JOB_LINE[role] || 'Linh thú chiến đấu theo đội 3.';
+  return ROLE_JOB_LINE[role] || 'Linh thú chiến đấu theo đội 4.';
 }
 
 const SUPPORT_ROLES: BeastRole[] = ['support'];
@@ -25,7 +25,7 @@ export function suggestDefeatFix(
   enemyElements: BeastElement[],
 ): string {
   if (team.length === 0) {
-    return 'Ghép 3 thú ở tab Thú.';
+    return 'Ghép 4 thú ở tab Thú.';
   }
 
   const species = team.map((beast) => BEAST_CATALOG[beast.speciesId]).filter(Boolean);
@@ -46,15 +46,15 @@ export function suggestDefeatFix(
   if (avgLevel <= 3 && enemyLvHint > 0) {
     const underleveled = team.every((beast) => beast.level <= 4);
     if (underleveled && !hasSupport) {
-      return 'Đưa hỗ trợ vào ô 3.';
+      return 'Đưa hỗ trợ vào hàng sau.';
     }
   }
 
   if (!hasSupport) {
-    return 'Thiếu hỗ trợ. Đưa vào ô 3.';
+    return 'Thiếu hỗ trợ. Đưa vào hàng sau.';
   }
   if (!hasFrontline) {
-    return 'Thiếu tiên phong. Đưa tank lên ô 1.';
+    return 'Thiếu tiên phong. Đưa tank/đấu sĩ lên hàng trước.';
   }
   if (resistedCount >= Math.max(2, species.length - 1) && enemyElements[0]) {
     return `Địch ${enemyElements[0]} kháng. Đổi thú khắc hệ.`;

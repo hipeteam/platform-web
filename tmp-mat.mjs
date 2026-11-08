@@ -3,7 +3,7 @@ import path from 'path';
 
 const dir = 'public/assets/models/beasts';
 const files = [
-  'coral-manta.glb', 'granite-boar.glb', 'swamp-boar.glb', 'dawn-lion.glb',
+  'coral-manta.glb', 'saber-tooth-tiger.glb', 'swamp-boar.glb', 'dawn-lion.glb',
   'aurora-wyrm.glb', 'tempest-hydra.glb', 'gaia-titan.glb', 'qilin.glb',
   'white-tiger.glb', 'downloaded-lion.glb', 'fox-spirit.glb', 'halo-crane.glb',
   'phoenix-solar.glb', 'caldera-tyrant.glb', 'wolf.glb', 'aberrant.glb',

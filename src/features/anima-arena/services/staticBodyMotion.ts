@@ -20,7 +20,8 @@ function hasToken(speciesId: string, token: string): boolean {
 export function staticBodyPlan(speciesId: string): StaticBodyPlan {
   if (hasToken(speciesId, 'sprout') || hasToken(speciesId, 'bloom')) return 'plant';
   if (hasToken(speciesId, 'wisp')) return 'flyer';
-  if (speciesId === 'phoenix_solar' || hasToken(speciesId, 'crane')) return 'tall';
+  if (['bird', 'eagle', 'falcon', 'finch', 'osprey', 'owl', 'parrot'].some((token) => hasToken(speciesId, token))) return 'flyer';
+  if (speciesId === 'phoenix_solar' || hasToken(speciesId, 'crane') || speciesId.includes('lion')) return 'tall';
   if (
     hasToken(speciesId, 'manta')
     || hasToken(speciesId, 'ray')
@@ -33,8 +34,7 @@ export function staticBodyPlan(speciesId: string): StaticBodyPlan {
     hasToken(speciesId, 'turtle')
     || hasToken(speciesId, 'tortoise')
     || hasToken(speciesId, 'toad')
-    || speciesId === 'dawn_lion'
-  ) return 'heavy';
+      ) return 'heavy';
   if (
     hasToken(speciesId, 'crocodile')
     || speciesId === 'marsh_leviathan'

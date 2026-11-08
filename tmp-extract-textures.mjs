@@ -8,7 +8,7 @@ fs.mkdirSync(out, { recursive: true });
 const targets = [
   'coral-manta.glb',
   'tempest-hydra.glb',
-  'granite-boar.glb',
+  'saber-tooth-tiger.glb',
   'swamp-boar.glb',
   'downloaded-lion.glb',
   'dawn-lion.glb',

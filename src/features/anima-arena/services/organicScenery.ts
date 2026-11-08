@@ -6,9 +6,9 @@ export { GROUND_DIFF_URL } from './groundAssets';
 export type { GroundKind } from './groundAssets';
 
 export function biomeGroundKind(biome: string): GroundKind {
-  if (biome === 'atoll' || biome === 'ocean') return 'sand';
+  if (biome === 'atoll' || biome === 'ocean' || biome === 'aurora') return 'sand';
   if (biome === 'volcano') return 'lava';
-  if (biome === 'void' || biome === 'thunder') return 'pebble';
+  if (biome === 'void' || biome === 'thunder' || biome === 'celestial') return 'pebble';
   return 'grass';
 }
 

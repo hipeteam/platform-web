@@ -34,6 +34,7 @@ interface IslandSpec {
 
 const WORLD_W = 1180;
 const MIN_SCALE = 0.55;
+const MAP_ZOOM_FACTOR = 0.86;
 const NODE_SIZE = 64;
 
 const ISLAND_META: Omit<IslandSpec, 'id' | 'from' | 'to' | 'x' | 'y' | 'w' | 'h'>[] = [
@@ -187,6 +188,98 @@ function Tree({ left, top, size, leaf }: { left: number; top: number; size: numb
   );
 }
 
+function BiomeLandmark({ isle }: { isle: IslandSpec }) {
+  const position = {
+    position: 'absolute' as const,
+    left: isle.side === 'left' ? '4%' : 'auto',
+    right: isle.side === 'right' ? '4%' : 'auto',
+    top: '42%',
+    width: 82,
+    height: 92,
+    opacity: 0.88,
+    filter: 'drop-shadow(0 3px 4px rgba(15,23,42,0.45))',
+    pointerEvents: 'none' as const,
+  };
+
+  if (isle.biome === 'meadow') {
+    return (
+      <Box sx={position} aria-hidden="true">
+        <svg viewBox="0 0 82 92" width="100%" height="100%">
+          <path d="M41 38v48" stroke="#713f12" strokeWidth="5" strokeLinecap="round" />
+          <circle cx="41" cy="32" r="5" fill="#fef3c7" stroke="#854d0e" strokeWidth="2" />
+          {[0, 1, 2, 3].map((blade) => (
+            <path
+              key={blade}
+              d="M41 30 Q35 11 39 4 Q44 10 43 29Z"
+              fill={blade % 2 ? '#a3e635' : '#fef08a'}
+              stroke="#4d7c0f"
+              strokeWidth="1.5"
+              transform={`rotate(${blade * 90} 41 32)`}
+            />
+          ))}
+          <path d="M31 86h20" stroke="#365314" strokeWidth="4" strokeLinecap="round" />
+          <path d="M13 74q8-10 16 0M57 69q7-9 13 0" fill="none" stroke="#ecfccb" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      </Box>
+    );
+  }
+
+  if (isle.biome === 'ocean') {
+    return (
+      <Box sx={position} aria-hidden="true">
+        <svg viewBox="0 0 82 92" width="100%" height="100%">
+          <path d="M40 86V57m0 15-13-13m13 6 14-16m-14 6-2-20m-11 37-10-9m38 0 11-11" fill="none" stroke="#fb7185" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M20 86h42" stroke="#fde68a" strokeWidth="4" strokeLinecap="round" />
+          <path d="M19 36c-8-7-2-17 5-10 7-7 13 3 5 10l-5 5z" fill="#fff7ed" stroke="#f59e0b" strokeWidth="2" />
+          <circle cx="61" cy="27" r="4" fill="#bae6fd" />
+          <circle cx="68" cy="16" r="2.5" fill="#e0f2fe" />
+        </svg>
+      </Box>
+    );
+  }
+
+  if (isle.biome === 'volcano') {
+    return (
+      <Box sx={position} aria-hidden="true">
+        <svg viewBox="0 0 82 92" width="100%" height="100%">
+          <path d="m8 83 24-47 9 15 10-23 24 55Z" fill="#57534e" stroke="#292524" strokeWidth="3" strokeLinejoin="round" />
+          <path d="m31 44 10 14 10-19 8 30-13-8-8 15-12-18Z" fill="#fb923c" stroke="#facc15" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M29 30q-8-7 0-12m9 7q-5-9 3-15m8 17q-3-8 4-12" fill="none" stroke="#cbd5e1" strokeWidth="4" strokeLinecap="round" opacity="0.75" />
+        </svg>
+      </Box>
+    );
+  }
+
+  if (isle.biome === 'thunder') {
+    return (
+      <Box sx={position} aria-hidden="true">
+        <svg viewBox="0 0 82 92" width="100%" height="100%">
+          <path d="m13 83 16-49 12 17 10-37 20 69Z" fill="#475569" stroke="#cbd5e1" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="m52 13-17 37h12l-8 25 25-39H51l8-23Z" fill="#fde047" stroke="#fef9c3" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M9 86h65" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round" />
+        </svg>
+      </Box>
+    );
+  }
+
+  if (isle.biome === 'void') {
+    return (
+      <Box sx={position} aria-hidden="true">
+        <svg viewBox="0 0 82 92" width="100%" height="100%">
+          <path d="M17 66 39 28l25 31-30 10Z" fill="none" stroke="#c4b5fd" strokeWidth="2" opacity="0.8" />
+          <circle cx="17" cy="66" r="4" fill="#f5d0fe" />
+          <circle cx="39" cy="28" r="5" fill="#e9d5ff" />
+          <circle cx="64" cy="59" r="4" fill="#a5f3fc" />
+          <circle cx="34" cy="69" r="3" fill="#fef08a" />
+          <path d="m62 16 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff" />
+        </svg>
+      </Box>
+    );
+  }
+
+  return null;
+}
+
 function IslandArt({ isle }: { isle: IslandSpec }) {
   const leaf = isle.biome === 'thunder' ? '#365314' : isle.biome === 'meadow' ? '#84cc16' : '#166534';
   const showReef = isle.biome === 'ocean';
@@ -237,6 +330,7 @@ function IslandArt({ isle }: { isle: IslandSpec }) {
           boxShadow: 'inset 0 12px 16px rgba(255,255,255,0.16), inset 0 -14px 18px rgba(0,0,0,0.14)',
         }}
       />
+      <BiomeLandmark isle={isle} />
       {isle.id === 0 && (
         <>
           <Tree left={inland ? 18 : isle.w * 0.48} top={isle.h * 0.18} size={78} leaf={leaf} />
@@ -471,7 +565,7 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
-  const scale = Math.max(MIN_SCALE, fitScale);
+  const scale = Math.max(MIN_SCALE, fitScale * MAP_ZOOM_FACTOR);
   const dragRef = useRef({ active: false, moved: false, lastY: 0, lastX: 0 });
 
   const points = useMemo(
@@ -546,11 +640,11 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
         backgroundAttachment: 'local',
       }}
     >
-      <Box sx={{ position: 'relative', width: WORLD.w * scale, height: WORLD.h * scale }}>
+      <Box sx={{ position: 'relative', width: Math.max(WORLD.w * fitScale, WORLD.w * scale), height: WORLD.h * scale }}>
         <Box
           sx={{
             position: 'absolute',
-            left: 0,
+            left: `calc((${WORLD.w * fitScale}px - ${WORLD.w * scale}px) / 2)`,
             top: 0,
             width: WORLD.w,
             height: WORLD.h,
@@ -698,6 +792,31 @@ export const CampaignMap2D: React.FC<CampaignMap2DProps> = ({
           <RecenterIcon sx={{ fontSize: 18 }} />
         </IconButton>
       </Box>
+      {unlockedThroughId === 0 && (
+        <Box
+          role="note"
+          sx={{
+            position: 'absolute',
+            top: 12,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 4,
+            px: 1.25,
+            py: 0.65,
+            borderRadius: 99,
+            bgcolor: 'rgba(15, 23, 42, 0.88)',
+            border: '1px solid rgba(255,255,255,0.22)',
+            color: '#f8fafc',
+            fontSize: { xs: 11, sm: 13 },
+            fontWeight: 800,
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+            boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+          }}
+        >
+          Ải 1 đang mở · Chọn ải rồi nhấn Chiến
+        </Box>
+      )}
     </Box>
   );
 };

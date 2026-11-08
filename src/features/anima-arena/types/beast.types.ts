@@ -53,6 +53,7 @@ export type BeastArchetype =
   | 'aberrant'
   | 'rodent'
   | 'ray'
+  | 'lizard'
   | 'titan';
 
 export type SkillEffectType =
@@ -160,6 +161,18 @@ export interface GachaPullResult {
   species: BeastSpeciesDef;
   isNew: boolean;
   shardsReceived: number; // if duplicate
+  bonusRelic?: {
+    id: string;
+    category: 'pedestal' | 'arena' | 'habitat';
+    name: string;
+    rarity: BeastRarity;
+    icon: string;
+    cssColor: string;
+    isNew: boolean;
+    upgradedHabitatLevel?: number;
+    shardsReceived: number;
+    goldReceived: number;
+  };
 }
 
 export interface CombatStatusEffect {

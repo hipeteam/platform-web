@@ -56,6 +56,15 @@ function getSessionStorage(): Storage | null {
   return null;
 }
 
+function getAuthHeader(): Record<string, string> {
+  const storage = getSessionStorage();
+  let token = storage?.getItem('devnexus_love_token');
+  if (!token && typeof localStorage !== 'undefined') {
+    token = localStorage.getItem('ai_hub_admin_token') || localStorage.getItem('anima_cloud_token');
+  }
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export function getExpectedLoveLabPassword(): string {
   const envPass = import.meta.env.VITE_LOVE_LAB_PASSWORD as string | undefined;
   return (envPass && envPass.trim()) || '1997';
@@ -67,7 +76,8 @@ export async function checkLoveLabSession(): Promise<boolean> {
     return true;
   }
   try {
-    const { data } = await api.get<{ authenticated: boolean }>('/love-lab/session', { timeout: 1000 });
+    const headers = getAuthHeader();
+    const { data } = await api.get<{ authenticated: boolean }>('/love-lab/session', { headers, timeout: 1500 });
     if (data.authenticated) {
       storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
       return true;
@@ -78,18 +88,17 @@ export async function checkLoveLabSession(): Promise<boolean> {
   return false;
 }
 
-export async function unlockLoveLab(password: string): Promise<{ success: boolean; message: string }> {
+export async function unlockLoveLab(password: string, username: string = 'admin'): Promise<{ success: boolean; message: string }> {
   const expected = getExpectedLoveLabPassword();
   const trimmed = password.trim();
   const storage = getSessionStorage();
 
-  // Validate on Frontend directly without requiring complex Backend verification
+  // Validate on Frontend directly if matches expected (fallback for offline/vitest)
   if (trimmed === expected) {
     storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
-
-    // Silently attempt backend unlock in background if backend is running, ignore failures
     api
       .post<{ authenticated: boolean; message: string; token?: string }>('/love-lab/unlock', {
+        username: username.trim() || 'admin',
         password: trimmed,
       })
       .then(({ data }) => {
@@ -97,18 +106,21 @@ export async function unlockLoveLab(password: string): Promise<{ success: boolea
           storage?.setItem('devnexus_love_token', data.token);
         }
       })
-      .catch(() => {
-        // Backend failure does not affect Frontend unlock
-      });
+      .catch(() => {});
 
     return { success: true, message: 'Love Lab unlocked successfully.' };
   }
 
-  // Fallback: If user configured a custom password on backend that differs from FE ENV
+  // Attempt backend admin unlock
   try {
-    const { data } = await api.post<{ authenticated: boolean; message: string; token?: string }>('/love-lab/unlock', {
-      password: trimmed,
-    }, { timeout: 1000 });
+    const { data } = await api.post<{ authenticated: boolean; message: string; token?: string }>(
+      '/love-lab/unlock',
+      {
+        username: username.trim() || 'admin',
+        password: trimmed,
+      },
+      { timeout: 3000 }
+    );
     if (data.authenticated) {
       storage?.setItem(LOVE_LAB_SESSION_KEY, 'true');
       if (data.token) {
@@ -116,11 +128,12 @@ export async function unlockLoveLab(password: string): Promise<{ success: boolea
       }
       return { success: true, message: data.message };
     }
-  } catch {
-    // Both FE and BE rejected
+  } catch (err: unknown) {
+    const message = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+    return { success: false, message: message || 'Thông tin xác thực Admin không chính xác. Quyền truy cập bị từ chối.' };
   }
 
-  return { success: false, message: 'Incorrect password. Access denied.' };
+  return { success: false, message: 'Thông tin xác thực Admin không chính xác. Quyền truy cập bị từ chối.' };
 }
 
 export async function lockLoveLab(): Promise<void> {
@@ -130,14 +143,12 @@ export async function lockLoveLab(): Promise<void> {
   try {
     await api.post('/love-lab/lock', {}, { timeout: 1000 });
   } catch {
-    // Ignore backend lock failure
+    // ignore
   }
 }
 
 export async function fetchLoveExperiences(): Promise<LoveExperienceSummary[]> {
-  const storage = getSessionStorage();
-  const token = storage?.getItem('devnexus_love_token');
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const headers = getAuthHeader();
   try {
     const { data } = await api.get<LoveExperienceSummary[]>('/love-lab/experiences', { headers });
     return data;
@@ -153,29 +164,35 @@ export async function createLoveExperience(payload: {
   theme_config?: Record<string, unknown>;
   content_config?: Record<string, unknown>;
 }): Promise<LoveExperienceSummary> {
-  const storage = getSessionStorage();
-  const token = storage?.getItem('devnexus_love_token');
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const headers = getAuthHeader();
   const { data } = await api.post<LoveExperienceSummary>('/love-lab/experiences', payload, { headers });
   return data;
 }
 
 export async function updateLoveExperience(
   experienceId: string,
-  payload: Partial<LoveExperienceSummary> & { theme_config?: Record<string, unknown>; content_config?: Record<string, unknown> },
+  payload: Partial<{
+    title: string;
+    recipient_name: string;
+    status: 'draft' | 'published' | 'archived';
+    theme_config: Record<string, unknown>;
+    content_config: Record<string, unknown>;
+  }>
 ): Promise<LoveExperienceSummary> {
-  const storage = getSessionStorage();
-  const token = storage?.getItem('devnexus_love_token');
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const headers = getAuthHeader();
   const { data } = await api.put<LoveExperienceSummary>(`/love-lab/experiences/${experienceId}`, payload, { headers });
   return data;
 }
 
-export async function fetchPublicExperience(slug: string): Promise<PublicExperience> {
+export async function getPublicExperience(slug: string): Promise<PublicExperience> {
   const { data } = await api.get<PublicExperience>(`/love-lab/public/${slug}`);
   return data;
 }
 
-export async function recordPublicAcceptance(slug: string): Promise<void> {
+export const fetchPublicExperience = getPublicExperience;
+
+export async function acceptPublicExperience(slug: string): Promise<void> {
   await api.post(`/love-lab/public/${slug}/accept`);
 }
+
+export const recordPublicAcceptance = acceptPublicExperience;

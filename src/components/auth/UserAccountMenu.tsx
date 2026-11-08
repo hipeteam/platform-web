@@ -16,22 +16,26 @@ import {
   PersonOutline as PersonIcon,
   LogoutOutlined as LogoutIcon,
   VerifiedUserOutlined as VerifiedIcon,
+  AdminPanelSettings as AdminIcon,
   AccessTimeOutlined as TimeIcon,
-  StorageOutlined as StorageIcon,
+  FavoriteBorder as HeartIcon,
+  SmartToyOutlined as SmartToyIcon,
+  ManageAccountsOutlined as ManageAccountsIcon,
+  DashboardOutlined as DashboardIcon,
 } from '@mui/icons-material';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
+import { useNavigate } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
-import { ProfileEditDialog } from './ProfileEditDialog';
 
 export const UserAccountMenu: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const { lang } = useLanguage();
+  const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
@@ -62,7 +66,7 @@ export const UserAccountMenu: React.FC = () => {
         /* Logged In User Pill */
         <>
           <Tooltip
-            title={lang === 'vi' ? `Tài khoản: ${user.displayName || user.username} (Bấm để xem hồ sơ)` : `Account: ${user.displayName || user.username} (Click for profile)`}
+            title={lang === 'vi' ? `Hồ sơ: ${user.displayName || user.username}` : `Profile: ${user.displayName || user.username}`}
             arrow
           >
             <Box
@@ -101,8 +105,12 @@ export const UserAccountMenu: React.FC = () => {
                     height: 24,
                     fontSize: '0.7rem',
                     fontWeight: 900,
-                    background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
+                    background:
+                      user.role === 'admin'
+                        ? 'linear-gradient(135deg, #ef4444, #f59e0b)'
+                        : 'linear-gradient(135deg, #38bdf8, #818cf8)',
                     color: '#ffffff',
+                    boxShadow: user.role === 'admin' ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none',
                   }}
                 >
                   {avatarInitials}
@@ -146,15 +154,15 @@ export const UserAccountMenu: React.FC = () => {
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             PaperProps={{
               sx: {
-                width: 270,
+                width: 295,
                 p: 2,
-                borderRadius: '18px',
-                bgcolor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+                borderRadius: '20px',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
                 backdropFilter: 'blur(20px)',
                 border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.85)'}`,
                 boxShadow: isDark
-                  ? '0 12px 32px rgba(0, 0, 0, 0.5)'
-                  : '0 12px 32px rgba(15, 23, 42, 0.12)',
+                  ? '0 16px 40px rgba(0, 0, 0, 0.55)'
+                  : '0 16px 40px rgba(15, 23, 42, 0.14)',
               },
             }}
           >
@@ -162,12 +170,17 @@ export const UserAccountMenu: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1.5 }}>
               <Avatar
                 sx={{
-                  width: 42,
-                  height: 42,
-                  fontSize: '1rem',
+                  width: 44,
+                  height: 44,
+                  fontSize: '1.05rem',
                   fontWeight: 900,
-                  background: 'linear-gradient(135deg, #38bdf8, #6366f1)',
+                  background:
+                    user.role === 'admin'
+                      ? 'linear-gradient(135deg, #ef4444, #f59e0b)'
+                      : 'linear-gradient(135deg, #38bdf8, #6366f1)',
                   color: '#ffffff',
+                  boxShadow: user.role === 'admin' ? '0 0 16px rgba(239, 68, 68, 0.45)' : 'none',
+                  border: user.role === 'admin' ? '2px solid rgba(248, 113, 113, 0.6)' : 'none',
                 }}
               >
                 {avatarInitials}
@@ -181,60 +194,216 @@ export const UserAccountMenu: React.FC = () => {
                 </Typography>
                 <Chip
                   size="small"
-                  icon={<VerifiedIcon sx={{ fontSize: '0.75rem !important' }} />}
-                  label={user.role === 'developer' ? 'Developer Pro' : 'Thành viên'}
+                  icon={
+                    user.role === 'admin' ? (
+                      <AdminIcon sx={{ fontSize: '0.82rem !important', color: '#ef4444 !important' }} />
+                    ) : (
+                      <VerifiedIcon sx={{ fontSize: '0.75rem !important' }} />
+                    )
+                  }
+                  label={
+                    user.role === 'admin'
+                      ? (lang === 'vi' ? 'Quản Trị Viên (Admin)' : 'Administrator')
+                      : user.role === 'developer'
+                        ? 'Developer Pro'
+                        : (lang === 'vi' ? 'Thành viên' : 'Member')
+                  }
                   sx={{
-                    height: 18,
-                    fontSize: '0.65rem',
-                    fontWeight: 800,
+                    height: 20,
+                    fontSize: '0.66rem',
+                    fontWeight: 900,
                     mt: 0.5,
-                    bgcolor: isDark ? 'rgba(56, 189, 248, 0.15)' : 'rgba(37, 99, 235, 0.1)',
-                    color: isDark ? '#38bdf8' : '#2563eb',
+                    bgcolor:
+                      user.role === 'admin'
+                        ? 'rgba(239, 68, 68, 0.18)'
+                        : user.role === 'developer'
+                          ? 'rgba(56, 189, 248, 0.15)'
+                          : isDark
+                            ? 'rgba(56, 189, 248, 0.15)'
+                            : 'rgba(37, 99, 235, 0.1)',
+                    color:
+                      user.role === 'admin'
+                        ? '#f87171'
+                        : user.role === 'developer'
+                          ? '#38bdf8'
+                          : isDark
+                            ? '#38bdf8'
+                            : '#2563eb',
+                    border: user.role === 'admin' ? '1px solid rgba(239, 68, 68, 0.45)' : 'none',
                   }}
                 />
               </Box>
             </Box>
 
-            <Divider sx={{ my: 1.2, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
-
-            {/* Quick Persistent Info */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.8, mb: 1.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, color: isDark ? '#94a3b8' : '#64748b' }}>
-                <StorageIcon sx={{ fontSize: 16, color: '#10b981' }} />
-                <Typography variant="caption" sx={{ fontSize: '0.74rem' }}>
-                  {lang === 'vi' ? 'Dữ liệu cá nhân đã lưu trữ an toàn' : 'Preferences saved locally'}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, color: isDark ? '#94a3b8' : '#64748b' }}>
-                <TimeIcon sx={{ fontSize: 16, color: '#38bdf8' }} />
-                <Typography variant="caption" sx={{ fontSize: '0.74rem' }}>
-                  {lang === 'vi' ? 'Đăng nhập lúc: ' : 'Active since: '}
-                  {new Date(user.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Typography>
-              </Box>
+            {/* Active Time */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, color: isDark ? '#94a3b8' : '#64748b', px: 0.5, mb: 1 }}>
+              <TimeIcon sx={{ fontSize: 15, color: '#38bdf8' }} />
+              <Typography variant="caption" sx={{ fontSize: '0.74rem' }}>
+                {lang === 'vi' ? 'Đăng nhập: ' : 'Active: '}
+                {user.lastLoginAt && !isNaN(new Date(user.lastLoginAt).getTime())
+                  ? new Date(user.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </Typography>
             </Box>
 
-            <Divider sx={{ my: 1.2, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
+            <Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
+
+            {/* Cá Nhân */}
+            <Typography
+              variant="caption"
+              sx={{
+                px: 1,
+                pt: 0.5,
+                pb: 0.4,
+                display: 'block',
+                fontWeight: 800,
+                fontSize: '0.68rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: isDark ? '#64748b' : '#94a3b8',
+              }}
+            >
+              {lang === 'vi' ? 'Tài khoản' : 'Account'}
+            </Typography>
 
             <MenuItem
               onClick={() => {
                 handleCloseMenu();
-                setProfileOpen(true);
+                navigate('/account');
               }}
               sx={{
                 borderRadius: '10px',
                 py: 0.8,
                 color: isDark ? '#e2e8f0' : '#0f172a',
+                '&:hover': { bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)' },
               }}
             >
               <ListItemIcon sx={{ color: isDark ? '#38bdf8' : '#2563eb', minWidth: 32 }}>
                 <PersonIcon sx={{ fontSize: 18 }} />
               </ListItemIcon>
               <ListItemText
-                primary={lang === 'vi' ? 'Sửa thông tin' : 'Edit profile'}
+            primary={lang === 'vi' ? 'Hồ sơ & bảo mật' : 'Profile & Security'}
                 primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
               />
             </MenuItem>
+
+            {user.role === 'admin' && (
+              <>
+                <Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    px: 1,
+                    pt: 0.5,
+                    pb: 0.4,
+                    display: 'block',
+                    fontWeight: 800,
+                    fontSize: '0.68rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: '#f87171',
+                  }}
+                >
+                  {lang === 'vi' ? 'Quản trị' : 'Administration'}
+                </Typography>
+
+                {/* Quản lý AI Agent & Quota */}
+                <MenuItem
+                  onClick={() => {
+                    handleCloseMenu();
+                    navigate('/admin/ai-hub/quota-resets');
+                  }}
+                  sx={{
+                    borderRadius: '10px',
+                    py: 0.8,
+                    color: isDark ? '#f1f5f9' : '#0f172a',
+                    '&:hover': { bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)' },
+                  }}
+                >
+                  <ListItemIcon sx={{ color: '#38bdf8', minWidth: 32 }}>
+                    <SmartToyIcon sx={{ fontSize: 19 }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={lang === 'vi' ? 'AI Agent & Quota' : 'AI Agents & Quota'}
+                    secondary={lang === 'vi' ? 'Codex · Antigravity · Cursor' : 'Schedules & telemetry'}
+                    primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                  />
+                </MenuItem>
+
+                {/* Quản lý Users & Phân quyền */}
+                <MenuItem
+                  onClick={() => {
+                    handleCloseMenu();
+                    navigate('/admin/ai-hub/users');
+                  }}
+                  sx={{
+                    borderRadius: '10px',
+                    py: 0.8,
+                    color: isDark ? '#f1f5f9' : '#0f172a',
+                    '&:hover': { bgcolor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)' },
+                  }}
+                >
+                  <ListItemIcon sx={{ color: '#ef4444', minWidth: 32 }}>
+                    <ManageAccountsIcon sx={{ fontSize: 19 }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={lang === 'vi' ? 'Người dùng & vai trò' : 'Users & Access Control'}
+                    secondary={lang === 'vi' ? 'Phân quyền, khóa/mở khóa' : 'Roles & player state'}
+                    primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                  />
+                </MenuItem>
+
+                {/* Bảng Điều Khiển AI Hub */}
+                <MenuItem
+                  onClick={() => {
+                    handleCloseMenu();
+                    navigate('/admin/ai-hub');
+                  }}
+                  sx={{
+                    borderRadius: '10px',
+                    py: 0.8,
+                    color: isDark ? '#f1f5f9' : '#0f172a',
+                    '&:hover': { bgcolor: isDark ? 'rgba(168, 85, 247, 0.12)' : 'rgba(168, 85, 247, 0.08)' },
+                  }}
+                >
+                  <ListItemIcon sx={{ color: '#a855f7', minWidth: 32 }}>
+                    <DashboardIcon sx={{ fontSize: 19 }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={lang === 'vi' ? 'Tổng quan AI Hub' : 'AI Hub Dashboard'}
+                    secondary={lang === 'vi' ? 'Nhà cung cấp · Tài khoản · Gateway' : 'Providers · Accounts · Gateway'}
+                    primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                  />
+                </MenuItem>
+
+                {/* Xưởng Tình Yêu */}
+                <MenuItem
+                  onClick={() => {
+                    handleCloseMenu();
+                    navigate('/love-lab');
+                  }}
+                  sx={{
+                    borderRadius: '10px',
+                    py: 0.8,
+                    color: isDark ? '#f1f5f9' : '#0f172a',
+                    '&:hover': { bgcolor: isDark ? 'rgba(244, 63, 94, 0.12)' : 'rgba(244, 63, 94, 0.08)' },
+                  }}
+                >
+                  <ListItemIcon sx={{ color: '#f43f5e', minWidth: 32 }}>
+                    <HeartIcon sx={{ fontSize: 19 }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={lang === 'vi' ? 'Xưởng Tình Yêu (Love Lab)' : 'Love Lab Studio'}
+                    secondary={lang === 'vi' ? 'Thiết kế kịch bản & trải nghiệm' : 'Interactive stories'}
+                    primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                  />
+                </MenuItem>
+              </>
+            )}
 
             {/* Logout Action */}
             <MenuItem
@@ -298,7 +467,6 @@ export const UserAccountMenu: React.FC = () => {
 
       {/* Auth Modal */}
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultTab={authModalTab} />
-      {user && <ProfileEditDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} />}
     </>
   );
 };

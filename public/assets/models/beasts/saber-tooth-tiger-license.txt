@@ -1,4 +1,4 @@
-﻿Model: granite-boar.glb
+﻿Model: saber-tooth-tiger.glb
 Species: Hổ Răng Kiếm (snow_lynx). This filename is retained as requested; the model itself was reassigned from the former Thạch Trư preview.
 Source file: D:\Downloads\4b366595749af374228c157185549896.glb
 Processing: embedded textures resized to a maximum 1024x1024; geometry preserved.

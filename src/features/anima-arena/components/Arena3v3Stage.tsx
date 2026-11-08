@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip, Button } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
-import { ELEMENT_CONFIG } from '../services/beastCatalog';
+import { ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastFacingYaw } from '../services/beastFacing';
 import {
@@ -23,9 +23,15 @@ import {
   biomeGroundKind,
   createNaturalTree,
   createRoundedArenaFloor,
-  createSoftPedestal,
   createSkyDome,
 } from '../services/organicScenery';
+import {
+  ARENA_SKIN_CATALOG,
+  buildCustomPedestalMesh,
+  type ArenaSkinId,
+  type PedestalSkinId,
+} from '../services/arenaCosmeticsCatalog';
+import { beastInventoryService } from '../services/beastInventoryService';
 
 export interface CombatBeastUnit {
   instanceId: string;
@@ -38,6 +44,7 @@ export interface CombatBeastUnit {
   rarity: BeastRarity;
   level: number;
   stars: number;
+  bond?: number;
   spd: number;
   atb?: number; // 0 to 100 Action Gauge
   currentHp: number;
@@ -75,6 +82,12 @@ export interface TurnOrderItem {
   isCurrent: boolean;
 }
 
+type CombatVfxTargetGroup = {
+  side: 'player' | 'opp';
+  indices: number[];
+  kind: 'attack' | 'heal' | 'support';
+};
+
 export interface Arena3v3StageProps {
   stageTheme: 'volcano' | 'ocean' | 'forest' | 'void';
   stageTitle: string;
@@ -104,10 +117,14 @@ export interface Arena3v3StageProps {
     isAoe?: boolean;
     isHeal?: boolean;
     skillStyle?: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison';
+    targetGroups?: CombatVfxTargetGroup[];
+    durationMs?: number;
     id: number;
   } | null;
   hoveredSkillType?: 'single' | 'aoe' | 'buff' | null;
   showTurnHud?: boolean;
+  pedestalSkin?: PedestalSkinId;
+  arenaSkin?: ArenaSkinId;
 }
 
 const STADIUM_3D_CONFIG = {
@@ -156,21 +173,25 @@ const STADIUM_3D_CONFIG = {
 // One arena: the player stands on +Z and the enemy stands on -Z.
 // Both lines sit inside the meadow, clear of the path and the far trees.
 const PLAYER_SLOTS: [number, number, number][] = [
-  [-3.3, 0, 2.25],
-  [0, 0, 2.25],
-  [3.3, 0, 2.25],
-  [-3.3, 0, 4.7],
-  [0, 0, 4.7],
-  [3.3, 0, 4.7],
+  [-4.5, 0, 2.25],
+  [-1.5, 0, 2.25],
+  [1.5, 0, 2.25],
+  [4.5, 0, 2.25],
+  [-4.5, 0, 4.7],
+  [-1.5, 0, 4.7],
+  [1.5, 0, 4.7],
+  [4.5, 0, 4.7],
 ];
 
 const OPP_SLOTS: [number, number, number][] = [
-  [-3.3, 0, -2.25],
-  [0, 0, -2.25],
-  [3.3, 0, -2.25],
-  [-3.3, 0, -4.7],
-  [0, 0, -4.7],
-  [3.3, 0, -4.7],
+  [-4.5, 0, -2.25],
+  [-1.5, 0, -2.25],
+  [1.5, 0, -2.25],
+  [4.5, 0, -2.25],
+  [-4.5, 0, -4.7],
+  [-1.5, 0, -4.7],
+  [1.5, 0, -4.7],
+  [4.5, 0, -4.7],
 ];
 
 const ARENA_WIDTH = 22.4;
@@ -183,21 +204,25 @@ function standFacing(side: 'player' | 'opp', speciesId: string, stage: 1 | 2 | 3
 
 // Fallback initial screen percentages before first 3D projection frame
 const INITIAL_PLAYER_HUD = [
-  { left: '22%', top: '58%' },
-  { left: '46%', top: '58%' },
-  { left: '70%', top: '58%' },
-  { left: '22%', top: '76%' },
-  { left: '46%', top: '76%' },
-  { left: '70%', top: '76%' },
+  { left: '16%', top: '58%' },
+  { left: '38%', top: '58%' },
+  { left: '60%', top: '58%' },
+  { left: '82%', top: '58%' },
+  { left: '16%', top: '76%' },
+  { left: '38%', top: '76%' },
+  { left: '60%', top: '76%' },
+  { left: '82%', top: '76%' },
 ];
 
 const INITIAL_OPP_HUD = [
-  { left: '22%', top: '30%' },
-  { left: '46%', top: '30%' },
-  { left: '70%', top: '30%' },
-  { left: '22%', top: '16%' },
-  { left: '46%', top: '16%' },
-  { left: '70%', top: '16%' },
+  { left: '16%', top: '30%' },
+  { left: '38%', top: '30%' },
+  { left: '60%', top: '30%' },
+  { left: '82%', top: '30%' },
+  { left: '16%', top: '16%' },
+  { left: '38%', top: '16%' },
+  { left: '60%', top: '16%' },
+  { left: '82%', top: '16%' },
 ];
 
 interface PedestalRig {
@@ -679,6 +704,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   activeVfx,
   hoveredSkillType,
   showTurnHud: _showTurnHud = true,
+  pedestalSkin,
+  arenaSkin,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -687,7 +714,23 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const webglLiveRef = useRef(true);
   const webglRetriesRef = useRef(0);
-  const themeCfg = STADIUM_3D_CONFIG[stageTheme] || STADIUM_3D_CONFIG.volcano;
+  const activePedestalSkin = pedestalSkin || beastInventoryService.getEquippedPedestal();
+  const activeArenaSkin = arenaSkin || beastInventoryService.getEquippedArena();
+  const arenaSkinDef = ARENA_SKIN_CATALOG[activeArenaSkin];
+  const effectiveThemeKey =
+    activeArenaSkin !== 'meadow_glade' && arenaSkinDef?.stageThemeOverride
+      ? arenaSkinDef.stageThemeOverride
+      : stageTheme;
+  const baseThemeCfg = STADIUM_3D_CONFIG[effectiveThemeKey] || STADIUM_3D_CONFIG.volcano;
+  const themeCfg =
+    activeArenaSkin !== 'meadow_glade' && arenaSkinDef
+      ? {
+          ...baseThemeCfg,
+          floorHex: arenaSkinDef.primaryHex,
+          rimHex: arenaSkinDef.accentHex,
+          ringCss: arenaSkinDef.cssColor,
+        }
+      : baseThemeCfg;
 
   // Map of DOM elements for real-time 60fps 3D -> 2D Screen Projection
   const hudDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -799,9 +842,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 160);
     cameraRef.current = camera;
-    const defaultCamPos = new THREE.Vector3(0, 16.2, 14.8);
+    const defaultCamPos = new THREE.Vector3(0, 17.2, 15.2);
     const currentCamPos = defaultCamPos.clone();
-    const currentLookAt = new THREE.Vector3(0, 0.45, -0.35);
+    const currentLookAt = new THREE.Vector3(0, 0.45, 0.65);
     camera.position.copy(currentCamPos);
     camera.lookAt(currentLookAt);
 
@@ -889,13 +932,13 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     scene.add(envGroup);
 
     const perimeterSpots: [number, number, number][] = [
-      [-14.2, 0, -13.6],
-      [-7.4, 0, -15.2],
-      [0, 0, -16.0],
-      [7.4, 0, -15.2],
-      [14.2, 0, -13.6],
-      [-15.4, 0, -1.4],
-      [15.4, 0, -1.4],
+      [-9.4, 0, -8.2],
+      [-4.8, 0, -9.0],
+      [0, 0, -9.2],
+      [4.8, 0, -9.0],
+      [9.4, 0, -8.2],
+      [-9.8, 0, 0],
+      [9.8, 0, 0],
     ];
 
     perimeterSpots.forEach(([px, py, pz], idx) => {
@@ -932,19 +975,6 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       });
     });
 
-    for (let i = 0; i < 6; i++) {
-      const angle = Math.PI + (i / 5) * Math.PI;
-      const dist = 20 + (i % 2) * 4;
-      const mHeight = 6.5 + (i % 3) * 1.8;
-      loadEnvironmentProp3D('rock', mHeight).then((mountain) => {
-        if (isCancelled) return;
-        mountain.scale.set(2.4, 1.55, 2.1);
-        mountain.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist - 3);
-        mountain.rotation.y = i * 0.6;
-        envGroup.add(mountain);
-      });
-    }
-
     // 4. 3D Ambient Particles (Embers, Fireflies, Bubbles, Void Dust)
     const particleCount = 90;
     const pPositions = new Float32Array(particleCount * 3);
@@ -970,7 +1000,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       const basePos = new THREE.Vector3(coords[0], coords[1], coords[2]);
       group.position.copy(basePos);
 
-      const stone = createSoftPedestal(0x5b6570);
+      const stone = buildCustomPedestalMesh(activePedestalSkin);
       group.add(stone);
 
       const ringGeo = new THREE.TorusGeometry(1.22, 0.06, 8, 32);
@@ -1045,19 +1075,19 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         const activeVfxHasAoe = vfxQueueRef.current.some((v) => v.isAoe);
 
         if (activeVfxHasAoe) {
-          targetCamPos.set(0, 14.6, 12.4);
-          targetLookAt.set(0, 0.6, -0.4);
+          targetCamPos.set(0, 15.2, 13.2);
+          targetLookAt.set(0, 0.6, 0.4);
         } else {
-          targetCamPos.set(atkCoords[0] * 0.08, 12.4, 11.2);
-          targetLookAt.set(atkCoords[0] * 0.05, 0.7, -0.55);
+          targetCamPos.set(atkCoords[0] * 0.08, 13.2, 12.2);
+          targetLookAt.set(atkCoords[0] * 0.05, 0.7, 0.2);
         }
       } else {
         targetCamPos.set(
           Math.sin(elapsed * 0.45) * 0.08,
-          (wide ? 16.2 : 13.2) + Math.cos(elapsed * 0.35) * 0.05,
-          wide ? 14.8 : 11.6
+          (wide ? 17.2 : 14.2) + Math.cos(elapsed * 0.35) * 0.05,
+          wide ? 15.2 : 12.8
         );
-        targetLookAt.set(0, 0.45, wide ? -0.35 : -0.5);
+        targetLookAt.set(0, 0.45, wide ? 0.65 : 0.45);
       }
 
       currentCamPos.lerp(targetCamPos, dt * 5.5);
@@ -1066,8 +1096,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       let shakeX = 0;
       let shakeY = 0;
       if (cameraShakeRef.current > 0) {
-        shakeX = (Math.random() - 0.5) * cameraShakeRef.current;
-        shakeY = (Math.random() - 0.5) * cameraShakeRef.current;
+        shakeX = Math.sin(now * 0.052) * cameraShakeRef.current * 0.32;
+        shakeY = Math.cos(now * 0.041) * cameraShakeRef.current * 0.2;
         cameraShakeRef.current = Math.max(0, cameraShakeRef.current - dt * 2.8);
       }
 
@@ -1239,7 +1269,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         } else {
           if (!vfx.impacted) {
             vfx.impacted = true;
-            cameraShakeRef.current = vfx.isAoe ? 0.72 : 0.42;
+            cameraShakeRef.current = vfx.isAoe ? 0.28 : 0.16;
             if (impactFlashLightRef.current && vfx.targetPositions[0]) {
               impactFlashLightRef.current.color.setHex(vfx.color);
               impactFlashLightRef.current.position.copy(vfx.targetPositions[0]);
@@ -1304,7 +1334,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       sceneRef.current = null;
       cameraRef.current = null;
     };
-  }, [stageTheme, webglGeneration]);
+  }, [stageTheme, activePedestalSkin, activeArenaSkin, webglGeneration]);
 
   // Synchronize 6 3D .glb Beast Models with playerTeam & oppTeam
   const teamSignature = [
@@ -1375,114 +1405,84 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     };
   }, [teamSignature, stageTheme, webglGeneration]);
 
-  // Spawn 5 Distinct 3D Skill Choreography Styles in Three.js Space when activeVfx triggers
+  // Spawn target-accurate 3D skill effects. One action may create attack and ally-heal groups.
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || !activeVfx) return;
 
-    const fromSlots = activeVfx.fromSide === 'player' ? PLAYER_SLOTS : OPP_SLOTS;
-    const toSlots = activeVfx.isHeal
-      ? activeVfx.fromSide === 'player'
-        ? PLAYER_SLOTS
-        : OPP_SLOTS
-      : activeVfx.fromSide === 'player'
-      ? OPP_SLOTS
-      : PLAYER_SLOTS;
-
     const fromTeam = activeVfx.fromSide === 'player' ? playerTeam : oppTeam;
-    const toTeam = activeVfx.isHeal
-      ? fromTeam
-      : activeVfx.fromSide === 'player'
-        ? oppTeam
-        : playerTeam;
+    const fromSlots = activeVfx.fromSide === 'player' ? PLAYER_SLOTS : OPP_SLOTS;
     const fromSlot = fromTeam[activeVfx.fromIdx]?.formationSlot ?? activeVfx.fromIdx;
-    const toSlot = toTeam[activeVfx.toIdx]?.formationSlot ?? activeVfx.toIdx;
     const startCoords = fromSlots[Math.min(fromSlots.length - 1, Math.max(0, fromSlot))];
     const startPos = new THREE.Vector3(startCoords[0], 1.4, startCoords[2]);
-
-    const targetPositions: THREE.Vector3[] = activeVfx.isAoe
-      ? toTeam
-          .filter((unit) => !unit.isFainted && unit.currentHp > 0)
-          .map((unit, index) => {
-            const slot = toSlots[Math.min(toSlots.length - 1, Math.max(0, unit.formationSlot ?? index))];
-            return new THREE.Vector3(slot[0], 1.2, slot[2]);
-          })
-      : [
-          new THREE.Vector3(
-            toSlots[Math.min(toSlots.length - 1, Math.max(0, toSlot))][0],
-            1.2,
-            toSlots[Math.min(toSlots.length - 1, Math.max(0, toSlot))][2]
-          ),
-        ];
-
+    const defaultTargetTeam = activeVfx.fromSide === 'player' ? oppTeam : playerTeam;
+    const groups: CombatVfxTargetGroup[] = activeVfx.targetGroups?.length
+      ? activeVfx.targetGroups
+      : [{
+          side: activeVfx.isHeal ? activeVfx.fromSide : activeVfx.fromSide === 'player' ? 'opp' : 'player',
+          indices: activeVfx.isAoe
+            ? defaultTargetTeam.flatMap((unit, index) => !unit.isFainted && unit.currentHp > 0 ? [index] : [])
+            : [activeVfx.toIdx],
+          kind: activeVfx.isHeal ? 'support' : 'attack',
+        }];
     const elemColors = ELEMENT_3D_COLORS[activeVfx.type] || ELEMENT_3D_COLORS.fire;
-    const vfxColor = activeVfx.isHeal ? 0x4ade80 : elemColors.main;
-    const skillStyle =
-      activeVfx.skillStyle ||
-      (activeVfx.isHeal ? 'shield_pillar' : activeVfx.isAoe ? 'meteor_aoe' : 'beam_stream');
 
-    const vfxGroup = new THREE.Group();
-    const shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+    groups.forEach((targetGroup, groupIndex) => {
+      const toTeam = targetGroup.side === 'player' ? playerTeam : oppTeam;
+      const toSlots = targetGroup.side === 'player' ? PLAYER_SLOTS : OPP_SLOTS;
+      const targetPositions = targetGroup.indices
+        .filter((index) => toTeam[index] && !toTeam[index].isFainted && toTeam[index].currentHp > 0)
+        .map((index) => {
+          const slot = toSlots[Math.min(toSlots.length - 1, Math.max(0, toTeam[index].formationSlot ?? index))];
+          return new THREE.Vector3(slot[0], 1.2, slot[2]);
+        });
+      if (targetPositions.length === 0) return;
 
-    targetPositions.forEach(() => {
-      let orbGroup: THREE.Group;
+      const isSupport = targetGroup.kind !== 'attack';
+      const vfxColor = isSupport ? 0x4ade80 : elemColors.main;
+      const isAoe = targetPositions.length > 1;
+      const skillStyle = isSupport
+        ? 'shield_pillar'
+        : activeVfx.skillStyle || (isAoe ? 'meteor_aoe' : 'beam_stream');
+      const vfxGroup = new THREE.Group();
+      const shockwaves: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
 
-      if (skillStyle === 'melee_dash') {
-        orbGroup = createMeleeMesh3D(activeVfx.type, vfxColor);
-      } else if (skillStyle === 'meteor_aoe') {
-        orbGroup = createAoeMesh3D(activeVfx.type, vfxColor);
-      } else if (skillStyle === 'shield_pillar') {
-        orbGroup = createShieldPillarMesh3D(activeVfx.type, vfxColor);
-      } else if (skillStyle === 'control_prison') {
-        orbGroup = createControlPrisonMesh3D(activeVfx.type, vfxColor);
-      } else {
-        orbGroup = createRangedProjectile3D(activeVfx.type, vfxColor);
-      }
-
-      orbGroup.position.copy(startPos);
-      vfxGroup.add(orbGroup);
-    });
-
-    targetPositions.forEach((tPos) => {
-      // Element-specific impact shockwave geometry (Hexagonal frost nova, Octagonal electric shock, etc.)
-      const swGeo =
-        activeVfx.type === 'ice'
-          ? new THREE.RingGeometry(0.35, 0.85, 6)
-          : activeVfx.type === 'lightning'
-          ? new THREE.RingGeometry(0.38, 0.88, 8)
-          : activeVfx.type === 'earth'
-          ? new THREE.RingGeometry(0.42, 0.95, 10)
-          : activeVfx.type === 'nature'
-          ? new THREE.RingGeometry(0.4, 0.82, 5)
-          : activeVfx.type === 'dark'
-          ? new THREE.RingGeometry(0.45, 0.85, 24)
-          : new THREE.RingGeometry(0.4, 0.78, 32);
-      const swMat = new THREE.MeshBasicMaterial({
-        color: vfxColor,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.9,
+      targetPositions.forEach(() => {
+        let orbGroup: THREE.Group;
+        if (skillStyle === 'melee_dash') orbGroup = createMeleeMesh3D(activeVfx.type, vfxColor);
+        else if (skillStyle === 'meteor_aoe') orbGroup = createAoeMesh3D(activeVfx.type, vfxColor);
+        else if (skillStyle === 'shield_pillar') orbGroup = createShieldPillarMesh3D(activeVfx.type, vfxColor);
+        else if (skillStyle === 'control_prison') orbGroup = createControlPrisonMesh3D(activeVfx.type, vfxColor);
+        else orbGroup = createRangedProjectile3D(activeVfx.type, vfxColor);
+        orbGroup.position.copy(startPos);
+        vfxGroup.add(orbGroup);
       });
-      const swMesh = new THREE.Mesh(swGeo, swMat);
-      swMesh.rotation.x = -Math.PI / 2;
-      swMesh.position.set(tPos.x, 0.42, tPos.z);
-      swMesh.visible = false;
-      vfxGroup.add(swMesh);
-      shockwaves.push({ mesh: swMesh, mat: swMat });
-    });
 
-    scene.add(vfxGroup);
-    vfxQueueRef.current.push({
-      mesh: vfxGroup,
-      startPos,
-      targetPositions,
-      color: vfxColor,
-      startTime: performance.now(),
-      duration: activeVfx.isAoe ? 720 : 560,
-      isAoe: !!activeVfx.isAoe,
-      skillStyle,
-      shockwaves,
-      impacted: false,
+      targetPositions.forEach((tPos) => {
+        const segments = activeVfx.type === 'ice' ? 6 : activeVfx.type === 'lightning' ? 8 : activeVfx.type === 'earth' ? 10 : 24;
+        const swGeo = new THREE.RingGeometry(0.38, 0.82, segments);
+        const swMat = new THREE.MeshBasicMaterial({ color: vfxColor, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+        const swMesh = new THREE.Mesh(swGeo, swMat);
+        swMesh.rotation.x = -Math.PI / 2;
+        swMesh.position.set(tPos.x, 0.42, tPos.z);
+        swMesh.visible = false;
+        vfxGroup.add(swMesh);
+        shockwaves.push({ mesh: swMesh, mat: swMat });
+      });
+
+      scene.add(vfxGroup);
+      vfxQueueRef.current.push({
+        mesh: vfxGroup,
+        startPos,
+        targetPositions,
+        color: vfxColor,
+        startTime: performance.now() + groupIndex * 70,
+        duration: activeVfx.durationMs ?? (isAoe ? 720 : 560),
+        isAoe,
+        skillStyle,
+        shockwaves,
+        impacted: false,
+      });
     });
   }, [activeVfx]);
 
@@ -1497,12 +1497,12 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const isHoveredAoe = side === 'opp' && hoveredSkillType === 'aoe' && !unit.isFainted;
     const isHoveredBuff = side === 'player' && hoveredSkillType === 'buff' && !unit.isFainted;
     const hpPct = Math.max(0, Math.min(100, unit.maxHp > 0 ? (unit.currentHp / unit.maxHp) * 100 : 0));
-    const shieldPct = Math.max(0, Math.min(100, unit.maxHp > 0 ? (unit.barrierHp / unit.maxHp) * 100 : 0));
-    const atbPct = isCurrentTurn ? 100 : 0;
+    const visibleStatusIcons = unit.statusIcons.filter((icon) => !icon.includes('🛡')).slice(0, 3).join('');
 
     return (
       <Box
         key={unit.instanceId}
+        title={`${unit.name} · ${ELEMENT_CONFIG[unit.element]?.label} · ${ROLE_CONFIG[unit.role]?.label || unit.role} · HP ${unit.currentHp}/${unit.maxHp}${unit.barrierHp > 0 ? ` · Khiên ${unit.barrierHp}` : ''}`}
         ref={(el: HTMLDivElement | null) => {
           if (anchored) return;
           if (el) hudDomRefs.current.set(slotKey, el);
@@ -1532,9 +1532,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           sx={{
             position: 'relative',
             width: anchored ? '100%' : 'auto',
-            minWidth: anchored ? { xs: 88, sm: 132 } : { xs: 128, sm: 156 },
-            maxWidth: anchored ? 148 : 168,
-            px: 0.8,
+            minWidth: anchored ? { xs: 86, sm: 108 } : { xs: 106, sm: 122 },
+            maxWidth: anchored ? 120 : 128,
+            px: 0.55,
             pt: 0.35,
             pb: 0.35,
             borderRadius: 1.5,
@@ -1559,20 +1559,29 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
         >
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.4, mb: 0.15 }}>
-            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.3, mb: 0.1 }}>
+            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem', whiteSpace: 'nowrap' }}>
               Lv.{unit.level}
             </Typography>
             <Typography
               variant="caption"
+              title={ELEMENT_CONFIG[unit.element]?.label}
               sx={{
                 color: ELEMENT_CONFIG[unit.element]?.color || '#f8fafc',
                 fontWeight: 900,
                 fontSize: '0.58rem',
                 lineHeight: 1,
+                whiteSpace: 'nowrap',
               }}
             >
-              {ELEMENT_CONFIG[unit.element]?.icon} {ELEMENT_CONFIG[unit.element]?.label}
+              {ELEMENT_CONFIG[unit.element]?.icon}
+            </Typography>
+            <Typography
+              variant="caption"
+              title={ROLE_CONFIG[unit.role]?.label || unit.role}
+              sx={{ color: ROLE_CONFIG[unit.role]?.color || '#cbd5e1', fontSize: '0.58rem', lineHeight: 1 }}
+            >
+              {ROLE_CONFIG[unit.role]?.icon || '⚔️'}
             </Typography>
             {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) && (
               <Box
@@ -1584,9 +1593,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                   px: 0.45,
                   py: 0.05,
                   borderRadius: 0.8,
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {isCurrentTurn ? 'Đang đánh' : isSelectedTarget ? 'Mục tiêu' : isHoveredAoe ? 'Cả hàng' : 'Hỗ trợ'}
+                {isCurrentTurn ? 'Lượt' : isSelectedTarget ? 'Chọn' : isHoveredAoe ? 'AOE' : 'Buff'}
               </Box>
             )}
           </Box>
@@ -1595,114 +1605,62 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             fontWeight={900}
             title={unit.name}
             sx={{
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
+              display: 'block',
               overflow: 'hidden',
               textAlign: 'center',
               color: '#f8fafc',
-              fontSize: '0.68rem',
-              lineHeight: 1.2,
-              mb: 0.3,
-              wordBreak: 'break-word',
+              fontSize: '0.6rem',
+              lineHeight: 1.1,
+              mb: 0.2,
+              whiteSpace: 'nowrap',
+              textOverflow: 'ellipsis',
             }}
           >
             {unit.name}
           </Typography>
 
-          {/* HP Bar with High-Contrast Centered HP Number */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.15 }}>
+            <Typography variant="caption" sx={{ color: '#fecaca', fontSize: '0.52rem', fontWeight: 900, lineHeight: 1 }}>
+              ♥ HP
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#f8fafc', fontSize: '0.52rem', fontWeight: 800, lineHeight: 1 }}>
+              {unit.currentHp.toLocaleString()} / {unit.maxHp.toLocaleString()}
+              {unit.barrierHp > 0 && <Box component="span" sx={{ color: '#7dd3fc' }}> · 🛡 {unit.barrierHp.toLocaleString()}</Box>}
+            </Typography>
+          </Box>
           <Box
-            sx={{
-              position: 'relative',
-              width: '100%',
-              height: 10,
-              bgcolor: 'rgba(255,255,255,0.12)',
-              borderRadius: 0.8,
-              overflow: 'hidden',
-            }}
+            role="progressbar"
+            aria-label={`Máu ${unit.name}`}
+            aria-valuenow={Math.round(hpPct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            sx={{ width: '100%', height: 6, bgcolor: 'rgba(255,255,255,0.13)', borderRadius: 99, overflow: 'hidden' }}
           >
             <Box
               sx={{
                 width: `${hpPct}%`,
                 height: '100%',
-                background:
-                  hpPct > 50
-                    ? 'linear-gradient(90deg, #16a34a, #22c55e)'
-                    : hpPct > 25
-                    ? 'linear-gradient(90deg, #ca8a04, #eab308)'
-                    : 'linear-gradient(90deg, #b91c1c, #ef4444)',
+                background: hpPct > 50 ? 'linear-gradient(90deg, #16a34a, #22c55e)' : hpPct > 25 ? 'linear-gradient(90deg, #ca8a04, #eab308)' : 'linear-gradient(90deg, #b91c1c, #ef4444)',
                 transition: 'width 0.3s ease',
               }}
             />
-            {shieldPct > 0 && (
-              <Box
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: `${shieldPct}%`,
-                  height: '100%',
-                  bgcolor: 'rgba(56, 189, 248, 0.85)',
-                }}
-              />
-            )}
-            <Typography
-              variant="caption"
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '0.58rem',
-                fontWeight: 900,
-                color: '#ffffff',
-                textShadow: '0 1px 2px rgba(0,0,0,0.95), 0 0 4px rgba(0,0,0,0.85)',
-                lineHeight: 1,
-                letterSpacing: '0.02em',
-              }}
-            >
-              {unit.currentHp}{unit.barrierHp > 0 ? ` khiên ${unit.barrierHp}` : ''}
-            </Typography>
           </Box>
 
-          {/* Current actor mark + 3 Energy Pips. The bar is not a speed gauge. */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
-            <Box
-              sx={{
-                flex: 1,
-                height: 2.5,
-                bgcolor: isCurrentTurn ? 'rgba(56,189,248,0.25)' : 'transparent',
-                borderRadius: 0.5,
-                overflow: 'hidden',
-              }}
-            >
-              {isCurrentTurn && (
-                <Box
-                  sx={{
-                    width: `${atbPct}%`,
-                    height: '100%',
-                    bgcolor: '#38bdf8',
-                    boxShadow: '0 0 4px #38bdf8',
-                  }}
-                />
-              )}
-            </Box>
-
-            <Box sx={{ display: 'flex', gap: 0.3, alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.45 }}>
+            <Typography variant="caption" sx={{ color: '#fde68a', fontSize: '0.5rem', fontWeight: 900, whiteSpace: 'nowrap', lineHeight: 1 }}>
+              ⚡ {unit.energy}/3
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 0.35, alignItems: 'center' }} aria-label={`Năng lượng ${unit.energy} trên 3`}>
               {[1, 2, 3].map((pip) => (
-                <Box
-                  key={pip}
-                  sx={{
-                    width: 4,
-                    height: 4,
-                    borderRadius: '50%',
-                    bgcolor: unit.energy >= pip ? '#fde047' : 'rgba(255,255,255,0.18)',
-                    boxShadow: unit.energy >= pip ? '0 0 4px #fde047' : 'none',
-                  }}
-                />
+                <Box key={pip} sx={{ width: 7, height: 4, borderRadius: 1, bgcolor: unit.energy >= pip ? '#facc15' : 'rgba(255,255,255,0.18)', boxShadow: unit.energy >= pip ? '0 0 4px #fde047' : 'none' }} />
               ))}
             </Box>
+            <Box sx={{ flex: 1 }} />
+            {visibleStatusIcons && (
+              <Typography variant="caption" aria-label={`Trạng thái: ${visibleStatusIcons}`} title={`Trạng thái: ${visibleStatusIcons}`} sx={{ fontSize: '0.56rem', lineHeight: 1, whiteSpace: 'nowrap' }}>
+                {visibleStatusIcons}
+              </Typography>
+            )}
           </Box>
         </Box>
 
@@ -1885,45 +1843,57 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           </Typography>
         </Box>
 
-        <Box
-          aria-label="Thứ tự lượt"
-          sx={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 0.5,
-            pointerEvents: 'auto',
-          }}
-        >
-          {turnOrderQueue.map((item, qIdx) => (
-            <Box
-              key={`${item.side}_${item.index}_${qIdx}`}
-              title={item.name}
-              aria-label={item.name}
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.2,
-              }}
-            >
-              <Box
-                sx={{
-                  width: item.isCurrent ? 44 : 36,
-                  height: item.isCurrent ? 44 : 36,
-                  borderRadius: 1.2,
-                  overflow: 'hidden',
-                  border: `2px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`,
-                  boxShadow: item.isCurrent ? '0 0 0 2px #38bdf8' : 'none',
-                }}
-              >
-                <MythicBeastVisual speciesId={item.speciesId} element={item.element} size={item.isCurrent ? 44 : 36} />
+        {turnOrderQueue.length > 0 && (
+          <Box
+            aria-label={`Thứ tự lượt: ${turnOrderQueue.map((item) => item.name).join(', ')}`}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.7,
+              px: 0.8,
+              py: 0.65,
+              maxWidth: { xs: '72vw', sm: 'min(58vw, 440px)' },
+              overflow: 'hidden',
+              borderRadius: 2,
+              bgcolor: 'rgba(8, 13, 22, 0.88)',
+              border: '1px solid rgba(148,163,184,0.38)',
+              boxShadow: '0 3px 14px rgba(0,0,0,0.48)',
+              pointerEvents: 'auto',
+            }}
+          >
+            <Typography sx={{ color: '#bae6fd', fontSize: '0.5rem', fontWeight: 900, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+              LƯỢT
+            </Typography>
+            {turnOrderQueue.slice(0, 1).map((item) => (
+              <Box key={`current_${item.side}_${item.index}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.45, minWidth: 0 }}>
+                <Box sx={{ width: 31, height: 31, flex: '0 0 auto', borderRadius: 1, overflow: 'hidden', border: `2px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`, boxShadow: '0 0 0 2px rgba(56,189,248,0.55)' }}>
+                  <MythicBeastVisual speciesId={item.speciesId} element={item.element} size={31} />
+                </Box>
+                <Typography title={`Đang lượt: ${item.name}`} sx={{ maxWidth: { xs: 58, sm: 88 }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#fff', fontSize: '0.58rem', fontWeight: 900 }}>
+                  {item.name}
+                </Typography>
               </Box>
-              <Typography sx={{ color: '#f8fafc', fontSize: '0.62rem', fontWeight: 800, textShadow: '0 1px 2px #000' }}>
-                {item.isCurrent ? 'Lượt' : ''}
-              </Typography>
+            ))}
+            {turnOrderQueue.length > 1 && <Typography aria-hidden="true" sx={{ color: '#64748b', fontSize: '0.8rem', fontWeight: 900 }}>›</Typography>}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35, minWidth: 0, overflow: 'hidden' }}>
+              {turnOrderQueue.slice(1, 5).map((item, index) => (
+                <Box
+                  key={`upcoming_${item.side}_${item.index}_${index}`}
+                  title={`${index + 1}. ${item.name} · ${item.side === 'player' ? 'Đội bạn' : 'Đối thủ'}`}
+                  aria-label={`Lượt ${index + 1} tiếp theo: ${item.name}, ${item.side === 'player' ? 'đội bạn' : 'đối thủ'}`}
+                  sx={{ width: { xs: 23, sm: 27 }, height: { xs: 23, sm: 27 }, flex: '0 0 auto', borderRadius: 0.8, overflow: 'hidden', border: `1.5px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`, opacity: 0.78 }}
+                >
+                  <MythicBeastVisual speciesId={item.speciesId} element={item.element} size={27} />
+                </Box>
+              ))}
+              {turnOrderQueue.length > 5 && (
+                <Typography title={`${turnOrderQueue.length - 5} lượt kế tiếp`} sx={{ color: '#cbd5e1', fontSize: '0.48rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                  +{turnOrderQueue.length - 5}
+                </Typography>
+              )}
             </Box>
-          ))}
-        </Box>
+          </Box>
+        )}
       </Box>
 
       {/* HUD OVERLAYS PROJECTED ABOVE 3D BEAST HEADS */}

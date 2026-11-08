@@ -559,7 +559,7 @@ export function TableSchemaPage() {
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     {t(
-                      'Nhập số phiên bản đang cài (ví dụ: 1.0.1) để kiểm tra xem có bản cập nhật mới hay chưa.',
+                      'Nhập số phiên bản đang cài (1.0.1) để kiểm tra xem có bản cập nhật mới hay chưa.',
                       'Enter your currently installed version (e.g. 1.0.1) to check if an update is available.'
                     )}
                   </Typography>

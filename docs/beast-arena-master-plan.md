@@ -160,7 +160,7 @@ Quy trình review: (1) lưu URL/ngày/ảnh hoặc video; (2) ghi màn hình, th
 
 #### Thiết kế map đảo và quy tắc tiến trình
 
-- **Cấu trúc thế giới:** chia campaign thành các vùng/đảo có câu chuyện thị giác và palette riêng (ví dụ: bờ rừng khởi nguyên, cao nguyên đá, vịnh triều, miệng núi lửa). Đây là tên chủ đề tạm; gameplay, lore và thứ tự cần được chốt trước khi sản xuất asset. Mỗi vùng có điểm vào, chuỗi node, ải chủ đề, landmark và một nút/boss kết vùng.
+- **Cấu trúc thế giới:** chia campaign thành các vùng/đảo có câu chuyện thị giác và palette riêng (bờ rừng khởi nguyên, cao nguyên đá, vịnh triều, miệng núi lửa). Đây là tên chủ đề tạm; gameplay, lore và thứ tự cần được chốt trước khi sản xuất asset. Mỗi vùng có điểm vào, chuỗi node, ải chủ đề, landmark và một nút/boss kết vùng.
 - **Node:** định nghĩa loại node (trận thường, boss, chuyện ngắn/khám phá, thưởng, cổng), trạng thái (chưa tới, hiện tại, hoàn thành, khóa, có thưởng chưa nhận) và hành động tương ứng. Không thêm node chỉ để lấp bản đồ; mọi điểm dừng phải có mục tiêu và phần thưởng/ý nghĩa rõ.
 - **Đường đi:** đường nối thể hiện thứ tự, hướng tới mục tiêu kế tiếp và nhánh (nếu có). Ban đầu chỉ một tuyến; mở nhánh sau khi người chơi đã hiểu cách di chuyển và đọc điều kiện. Không cho nhảy tới node chưa mở; cho xem trước vùng khóa cùng điều kiện mở.
 - **Bố cục/map UX:** camera pan/zoom có giới hạn, nút **Về vị trí hiện tại**, reset/fit khu vực, vùng chạm đủ lớn, không phụ thuộc hover. Trên mobile ưu tiên cuộn/pan dọc hoặc theo tuyến; không ép thu nhỏ toàn bản đồ khiến chữ không đọc được. Bảo đảm reduced motion và thao tác bàn phím/focus cho node.
@@ -1410,3 +1410,41 @@ Mục này ghi quyết định đội hình sau khi đối chiếu game khác. C
 - Sửa chỉ số combat hàng loạt khi chưa có số liệu pick/win.
 - Đấu PvP 1v1 vẫn lấy lát đội gọn, chưa thành 6 đấu 6.
 
+
+
+## 40. Chuẩn Hóa Sổ Tay 97 Loài, Đồng Bộ Toàn Diện Hai Phía Frontend - Backend & Ma Trận Tiến Hóa Thuần Chủng (2026-11-08)
+
+### 1. Thống Nhất Quy Mô Sổ Tay (Handbook / Codex): 97 Loài
+
+- **Roster Sổ Tay Thực Tế:** Trong `BeastSanctuary.tsx`, số lượng loài được khám phá và hiển thị trong Sổ Tay (`codexTotalCount`) được chốt chuẩn xác là **97 loài** — tương ứng với toàn bộ 97 loài linh thú đã được gán 3D model trực tiếp tại `beastModelCatalog.ts`.
+- **Đồng Bộ Dữ Liệu Hai Phía (Frontend & Backend):**
+  - File dữ liệu máy chủ `dev-backend/app/data/anima_beast_pvp_catalog.json` trước đây có 100 mục cũ/lệch đã được cập nhật và đồng bộ 1:1 thành **đúng 97 loài** chuẩn từ `BEAST_CATALOG` và `beast-data.json`.
+  - Toàn bộ các trường định danh (`id`, `name`, `title`, `group`, `element`, `role`, `rarity`, `stage`, `baseStats`, `skills`, `passiveTrait`) của 97 loài đều khớp nhau giữa máy chủ và giao diện người dùng.
+  - Server WebSocket PvP (`battle_pets.py`) nay đã nhận diện và chuẩn hóa đầy đủ tất cả các thú tiến hóa mới (`dawn_cub`, `solar_lion_king`, `rex_hatchling`, `tyrant_rex_emperor`, `granite_piglet`, `titan_boar_king`, `snow_cub`, `glacier_saber_lord`, `soot_batling`, `abyssal_bat_lord`, `slag_crab_scuttle`, `colossal_crustacean`, `cloud_fawn`, `celestial_qilin_lord`, `peat_tadpole`, `mire_colossus_toad`, `lunar_tiger_cub`, `astral_white_tiger`, `solar_fledgling`, `eternal_phoenix_god`, v.v.).
+
+### 2. Quy Chuẩn Tiến Hóa Sinh Học Thuần Chủng (Purebred Invariants)
+
+- **Đồng nhất Độ Hiếm (Rarity Consistency):** Mọi loài trong cùng một chuỗi tiến hóa luôn mang cùng một độ hiếm cố định từ con non đến thể tối thượng.
+  - Nhánh Linh Hồ Hỏa: `fox_spirit` (Rare, Stg 1) ➔ `fox_flame` (Rare, Stg 2).
+  - Nhánh Linh Hồ Quang: `nimbus_fox` (Rare, Stg 1) ➔ `gleam_fox` (Rare, Stg 2).
+  - Nhánh Lộc Sấm: `eclipse_stag` (Rare, Stg 1) ➔ `thunder_stag` (Rare, Stg 2).
+  - Nhánh Thảo Mộc / Thần Thụ: `seed_sprout` (Rare, Stg 1) ➔ `bloom_beast` (Rare, Stg 2) ➔ `gaia_titan` (Rare, Stg 3).
+  - Nhánh Hỏa Long Starter: `ember_lizard` (Rare, Stg 1) ➔ `flame_raptor` (Rare, Stg 2) ➔ `inferno_dragon` (Rare, Stg 3).
+  - Nhánh Hải Quy Starter: `aqua_turtle` (Rare, Stg 1) ➔ `tidal_tortoise` (Rare, Stg 2).
+  - Nhánh Lôi Thử Starter: `spark_rodent` (Rare, Stg 1) ➔ `thunder_monarch` (Rare, Stg 2).
+  - Nhánh Thỏ Cung Trăng: `rabbit_moon` (Rare, Stg 1) ➔ `rabbit_battle` (Rare, Stg 2) ➔ `rabbit_celestial` (Rare, Stg 3).
+  - Nhánh Điệp Tộc Cánh Sương: `dew_moth` (Rare, Stg 1) ➔ `prism_moth` (Rare, Stg 2).
+  - Nhánh Slime Thủy: `slime_hydro` (Common, Stg 1) ➔ `slime_crystal` (Common, Stg 2).
+- **Đồng nhất Tộc Hệ Nguyên Tố (Elemental Consistency):** Tuyệt đối không thay đổi hệ khi tiến hóa thuần chủng.
+- **Tỷ Lệ Kích Thước Sinh Học (Biological Scaling):** Stage 1 (0.75x) ➔ Stage 2 (1.0x) ➔ Stage 3 (1.35x).
+
+### 3. Tách Bạch Cốt Truyện (Lore) & Cơ Chế Kỹ Năng (Combat Mechanics)
+
+- Đã thanh lọc 100% các đoạn ghi chú nháp lập trình viên trong toàn bộ catalog.
+- Trường `description` thể hiện văn phong cốt truyện sinh học RPG sống động.
+- Trường `passiveTrait.description` nêu rõ cơ chế chiến đấu thực tế (khiên đầu trận, tốc độ xuất chiêu, hút máu, phản đòn, hồi phục, v.v.).
+
+### 4. Hệ Thống PBR Material Shading & Holographic Pedestal Rings
+
+- Từng nguyên tố (Ám, Quang, Băng, Hỏa, Lôi, Thổ, Phong, Thủy, Thảo, Dị Biến) đều có công thức hòa trộn màu sắc, độ nhám (roughness) và phát quang (emissive) riêng biệt trong cả thumbnail và render 3D thực tế (`threeModelCache.ts`).
+- Đáy đài sen có vòng hào quang ma pháp thể hiện rõ 5 bậc phẩm chất: Common (Slate), Rare (Cyan), Epic (Purple), Legendary (Radiant Gold), Mythic (Celestial Ruby).

@@ -12,7 +12,7 @@ describe('static body motion', () => {
     expect(staticBodyPlan('dusk_bat')).toBe('flyer');
     expect(staticBodyPlan('rabbit_battle')).toBe('quad');
     expect(staticBodyPlan('halo_crane')).toBe('tall');
-    expect(staticBodyPlan('dawn_lion')).toBe('heavy');
+    expect(staticBodyPlan('dawn_lion')).toBe('tall');
     expect(staticBodyPlan('aqua_turtle')).toBe('heavy');
     expect(staticBodyPlan('fen_crocodile')).toBe('low');
     expect(staticBodyPlan('marsh_leviathan')).toBe('low');

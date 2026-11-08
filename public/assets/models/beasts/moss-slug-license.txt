@@ -1,0 +1,5 @@
+﻿Model: moss-slug.glb
+Species: Sên Rêu (moss_slug)
+Source: User-provided local GLB file.
+License and original creator: UNKNOWN; no license or attribution metadata was supplied with the file.
+Review: GLB contains one static mesh and no animation clips. Verify the in-game silhouette and confirm distribution rights before public release.

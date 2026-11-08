@@ -85,71 +85,82 @@ import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 export { CAMPAIGN_STAGES } from '../data/campaignStages';
 
+type CombatVfxTargetGroup = {
+  side: 'player' | 'opp';
+  indices: number[];
+  kind: 'attack' | 'heal' | 'support';
+};
+
 // Scripted opponents for the separate AI challenge mode. These are not PvP players.
 const AI_CHALLENGES = [
   {
     id: 0,
-    shortLabel: '🥉 Tân Binh Khải · AI',
-    title: 'Thử thách AI: Tân Binh Khải',
+    shortLabel: '🥉 Tân Binh Khải · AI (2 Trước - 2 Sau)',
+    title: 'Thử thách AI 4v4: Tân Binh Khải',
     theme: 'forest' as const,
     rewardGold: 500,
     rewardGems: 0,
     team: [
-      { speciesId: 'fox_spirit', name: 'Linh Hồ [Khải]', level: 3, stage: 1, rarity: 'Rare' as const },
-      { speciesId: 'rabbit_moon', name: 'Ngọc Thố [Khải]', level: 3, stage: 1, rarity: 'Rare' as const },
-      { speciesId: 'aqua_turtle', name: 'Thủy Quy [Khải]', level: 3, stage: 1, rarity: 'Common' as const },
+      { speciesId: 'aqua_turtle', name: 'Thủy Quy [Khải]', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 0 },
+      { speciesId: 'ember_lizard', name: 'Hỏa Tích [Khải]', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 1 },
+      { speciesId: 'fox_spirit', name: 'Linh Hồ [Khải]', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'rabbit_moon', name: 'Ngọc Thố [Khải]', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 5 },
     ],
   },
   {
     id: 1,
-    shortLabel: '🥈 Chiến Tướng Sơn · AI',
-    title: 'Thử thách AI: Chiến Tướng Sơn',
+    shortLabel: '🥈 Chiến Tướng Sơn · AI (3 Trước - 1 Sau)',
+    title: 'Thử thách AI 4v4: Chiến Tướng Sơn',
     theme: 'volcano' as const,
     rewardGold: 750,
     rewardGems: 0,
     team: [
-      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const },
-      { speciesId: 'flame_raptor', name: 'Hỏa Long [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const },
-      { speciesId: 'golem_rune', name: 'Phù Văn Golem [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const },
+      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 0 },
+      { speciesId: 'golem_rune', name: 'Phù Văn Golem [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
+      { speciesId: 'flame_raptor', name: 'Hỏa Long [Sơn]', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 2 },
+      { speciesId: 'gale_falcon', name: 'Ưng Gió [Sơn]', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
     ],
   },
   {
     id: 2,
-    shortLabel: '🥇 Huyền Nữ Băng Tâm · AI',
-    title: 'Thử thách AI: Huyền Nữ Băng Tâm',
+    shortLabel: '🥇 Huyền Nữ Băng Tâm · AI (1 Trước - 3 Sau)',
+    title: 'Thử thách AI 4v4: Huyền Nữ Băng Tâm',
     theme: 'ocean' as const,
     rewardGold: 1100,
     rewardGems: 0,
     team: [
-      { speciesId: 'raptor_frost', name: 'Băng Phong Raptor [Băng Tâm]', level: 16, stage: 2, rarity: 'Rare' as const },
-      { speciesId: 'slime_crystal', name: 'Băng Tinh Slime [Băng Tâm]', level: 15, stage: 2, rarity: 'Rare' as const },
-      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo [Băng Tâm]', level: 16, stage: 3, rarity: 'Rare' as const },
+      { speciesId: 'tidal_tortoise', name: 'Hải Quy [Băng Tâm]', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
+      { speciesId: 'raptor_frost', name: 'Băng Phong Raptor [Băng Tâm]', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'slime_crystal', name: 'Băng Tinh Slime [Băng Tâm]', level: 15, stage: 2, rarity: 'Rare' as const, formationSlot: 5 },
+      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo [Băng Tâm]', level: 16, stage: 3, rarity: 'Rare' as const, formationSlot: 6 },
     ],
   },
   {
     id: 3,
-    shortLabel: '💎 Long Vương Kiệt · AI',
-    title: 'Thử thách AI: Long Vương Kiệt',
+    shortLabel: '💎 Long Vương Kiệt · AI (2 Trước - 2 Sau)',
+    title: 'Thử thách AI 4v4: Long Vương Kiệt',
     theme: 'volcano' as const,
     rewardGold: 1800,
     rewardGems: 0,
     team: [
-      { speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần [Kiệt]', level: 26, stage: 3, rarity: 'Epic' as const },
-      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu [Kiệt]', level: 25, stage: 3, rarity: 'Mythic' as const },
-      { speciesId: 'obsidian_lynx', name: 'Bạch Hổ [Kiệt]', level: 25, stage: 1, rarity: 'Legendary' as const },
+      { speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần [Kiệt]', level: 26, stage: 3, rarity: 'Epic' as const, formationSlot: 0 },
+      { speciesId: 'obsidian_lynx', name: 'Bạch Hổ [Kiệt]', level: 25, stage: 1, rarity: 'Legendary' as const, formationSlot: 1 },
+      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu [Kiệt]', level: 25, stage: 3, rarity: 'Mythic' as const, formationSlot: 4 },
+      { speciesId: 'aurora_elk', name: 'Lộc Cực Quang [Kiệt]', level: 25, stage: 1, rarity: 'Rare' as const, formationSlot: 5 },
     ],
   },
   {
     id: 4,
-    shortLabel: '👑 Hư Không Ma Đế · AI',
-    title: 'Thử thách AI: Hư Không Ma Đế',
+    shortLabel: '👑 Hư Không Ma Đế · AI (2 Trước - 2 Sau)',
+    title: 'Thử thách AI 4v4: Hư Không Ma Đế',
     theme: 'void' as const,
     rewardGold: 3000,
     rewardGems: 0,
     team: [
-      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần [Ma Đế]', level: 40, stage: 3, rarity: 'Mythic' as const },
-      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long [Ma Đế]', level: 38, stage: 3, rarity: 'Mythic' as const },
-      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang [Ma Đế]', level: 38, stage: 3, rarity: 'Rare' as const },
+      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần [Ma Đế]', level: 40, stage: 3, rarity: 'Mythic' as const, formationSlot: 0 },
+      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long [Ma Đế]', level: 38, stage: 3, rarity: 'Mythic' as const, formationSlot: 1 },
+      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang [Ma Đế]', level: 38, stage: 3, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'rabbit_celestial', name: 'Nguyệt Cung Tiên Thố [Ma Đế]', level: 38, stage: 3, rarity: 'Epic' as const, formationSlot: 5 },
     ],
   },
 ];
@@ -161,6 +172,42 @@ function getSquadSynergyMultiplier(units: Array<{ group?: CreatureGroup; element
 function isLivingAt(units: CombatBeastUnit[], index: number): boolean {
   const unit = units[index];
   return !!unit && !unit.isFainted && unit.currentHp > 0;
+}
+
+function resolveHealTargetIndices(
+  skill: BeastSkill,
+  units: CombatBeastUnit[],
+  actorIndex: number,
+): number[] {
+  const living = units
+    .map((unit, index) => ({ unit, index }))
+    .filter(({ unit }) => !unit.isFainted && unit.currentHp > 0);
+  if (!skill.healPercent) return [];
+  if (skill.healTarget === 'self') {
+    return living.some(({ index }) => index === actorIndex) ? [actorIndex] : [];
+  }
+  if (skill.healTarget === 'lowest_hp_ally') {
+    const missing = living.filter(({ unit }) => unit.currentHp < unit.maxHp);
+    const lowest = missing.sort((a, b) => a.unit.currentHp / a.unit.maxHp - b.unit.currentHp / b.unit.maxHp)[0];
+    return lowest ? [lowest.index] : [];
+  }
+  return living.map(({ index }) => index);
+}
+
+function resolveSupportTargetIndices(
+  skill: BeastSkill,
+  units: CombatBeastUnit[],
+  actorIndex: number,
+): number[] {
+  const livingIndices = units.flatMap((unit, index) => !unit.isFainted && unit.currentHp > 0 ? [index] : []);
+  const targets = new Set<number>();
+  if (skill.effectType === 'barrier' || skill.effectType === 'atk_up' || skill.effectType === 'cleanse') {
+    livingIndices.forEach((index) => targets.add(index));
+  }
+  if (skill.effectType === 'taunt' || skill.effectType === 'counter') targets.add(actorIndex);
+  resolveHealTargetIndices(skill, units, actorIndex).forEach((index) => targets.add(index));
+  if (targets.size === 0 && isLivingAt(units, actorIndex)) targets.add(actorIndex);
+  return [...targets];
 }
 
 function markActiveActor(
@@ -282,6 +329,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     isAoe?: boolean;
     isHeal?: boolean;
     skillStyle?: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison';
+    targetGroups?: CombatVfxTargetGroup[];
+    durationMs?: number;
     id: number;
   } | null>(null);
 
@@ -343,7 +392,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       mode === 'ai'
         ? AI_CHALLENGES[Math.min(targetAiChallengeIdx, AI_CHALLENGES.length - 1)]
         : CAMPAIGN_STAGES[Math.min(targetStageIdx, CAMPAIGN_STAGES.length - 1)];
-    const oppTeamTemplate = ('kind' in stageDef ? stageEncounter(stageDef) : stageDef.team.map((unit, index) => ({ ...unit, formationSlot: index, visualScale: 1 }))).filter((unit) => Boolean(resolveBeastModelUrl(unit.speciesId)));
+    const oppTeamTemplate = ('kind' in stageDef ? stageEncounter(stageDef) : stageDef.team.map((unit, index) => ({ ...unit, formationSlot: 'formationSlot' in unit && typeof unit.formationSlot === 'number' ? unit.formationSlot : index, visualScale: 1 }))).filter((unit) => Boolean(resolveBeastModelUrl(unit.speciesId)));
 
     const activeSlots = beastInventoryService.getActiveTeamSlots();
     const activeTeam = activeSlots.filter((beast): beast is PlayerBeast => Boolean(beast));
@@ -389,6 +438,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         counterTurnsLeft: 0,
         statusIcons: startBarrier > 0 ? ['🛡️'] : [],
         equippedRune: b.equippedRune,
+        bond: b.bond,
         formationSlot: idx,
       };
       return unit;
@@ -676,6 +726,16 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     actor.tauntTurnsLeft = Math.max(0, actor.tauntTurnsLeft - 1);
     actor.counterTurnsLeft = Math.max(0, actor.counterTurnsLeft - 1);
     actor.markTurnsLeft = Math.max(0, actor.markTurnsLeft - 1);
+    actor.atkUpTurnsLeft = Math.max(0, actor.atkUpTurnsLeft - 1);
+    actor.defBreakTurnsLeft = Math.max(0, actor.defBreakTurnsLeft - 1);
+
+    // Burn tick on Player unit at turn start
+    if (actor.burnTurnsLeft > 0) {
+      const burnDmg = Math.max(1, Math.round(actor.maxHp * 0.08));
+      actor.currentHp = Math.max(1, actor.currentHp - burnDmg);
+      actor.burnTurnsLeft -= 1;
+      setCombatLogs((prev) => [`🔥 ${actor.name} chịu ${burnDmg} sát thương Thiêu đốt!`, ...prev]);
+    }
 
     // Turn Start Passive (rain_dish heal, lightning_rod SPD stack)
     const turnPassive = applyTurnStartPassives(actor);
@@ -739,7 +799,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     }
 
     const isStatusBuff = skill.power === 0;
-    const isAoe = skill.targeting ? skill.targeting === 'all_enemies' : skill.energyCost >= 3;
+    const isAoe = skill.targeting === 'all_enemies';
     const skillStyle: 'melee_dash' | 'beam_stream' | 'meteor_aoe' | 'shield_pillar' | 'control_prison' =
       isStatusBuff
         ? 'shield_pillar'
@@ -754,15 +814,25 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     if (matchPhase === 'ready') return;
     playCombatSfx(isStatusBuff ? 'buff' : isAoe ? 'ult' : 'attack', sfxEnabled);
 
-    setAttackingUnit({ side: 'player', index: pIdx });
+    if (!isStatusBuff) setAttackingUnit({ side: 'player', index: pIdx });
+    const healTargetIndices = resolveHealTargetIndices(skill, currentP, pIdx);
+    const targetGroups: CombatVfxTargetGroup[] = isStatusBuff
+      ? [{ side: 'player', indices: resolveSupportTargetIndices(skill, currentP, pIdx), kind: 'support' }]
+      : [
+          { side: 'opp', indices: isAoe ? currentO.flatMap((unit, index) => isLivingAt(currentO, index) ? [index] : []) : [tIdx], kind: 'attack' },
+          ...(skill.effectType === 'lifesteal' ? [{ side: 'player' as const, indices: [pIdx], kind: 'heal' as const }] : []),
+          ...(skill.healPercent && healTargetIndices.length ? [{ side: 'player' as const, indices: healTargetIndices, kind: 'heal' as const }] : []),
+        ];
     setActiveVfx({
       type: skill.element,
       fromSide: 'player',
       fromIdx: pIdx,
       toIdx: isStatusBuff ? pIdx : tIdx,
       isAoe,
-      isHeal: isStatusBuff || skill.effectType === 'lifesteal' || !!skill.healPercent,
+      isHeal: isStatusBuff,
       skillStyle,
+      targetGroups,
+      durationMs: speedMultiplier === 2 ? (isAoe ? 380 : 300) : (isAoe ? 720 : 640),
       id: Date.now(),
     });
     setFloatingText({
@@ -807,15 +877,10 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           currentP[pIdx] = actor;
         }
         if (skill.healPercent) {
-          const missingHp = livingAllies.filter((ally) => ally.currentHp < ally.maxHp);
-          const healTargets = skill.healTarget === 'self'
-            ? livingAllies.filter((ally) => ally.instanceId === actor.instanceId)
-            : skill.healTarget === 'lowest_hp_ally'
-              ? [missingHp.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0]]
-              : livingAllies;
-          healTargets.filter((ally) => Boolean(ally)).forEach((ally) => {
-            if (!ally) return;
+          healTargetIndices.forEach((index) => {
+            const ally = currentP[index];
             ally.currentHp = Math.min(ally.maxHp, ally.currentHp + Math.round(ally.maxHp * skill.healPercent! / 100));
+            ally.statusIcons = computeStatusIcons(ally);
           });
         }
         livingAllies.forEach((ally) => { ally.statusIcons = computeStatusIcons(ally); });
@@ -852,7 +917,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         xp: 0,
         stars: actor.stars,
         isShiny: actor.isShiny,
-        bond: 60,
+        bond: actor.bond ?? 60,
         currentHp: actor.currentHp,
         energy: actor.energy,
         equippedSkillIds: [],
@@ -1012,24 +1077,19 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         currentP[pIdx] = actor;
       }
 
-      const livingAllies = currentP.filter((ally) => !ally.isFainted && ally.currentHp > 0);
       if (skill.healPercent) {
-        const missingHp = livingAllies.filter((ally) => ally.currentHp < ally.maxHp);
-        const healTargets = skill.healTarget === 'self'
-          ? livingAllies.filter((ally) => ally.instanceId === actor.instanceId)
-          : skill.healTarget === 'lowest_hp_ally'
-            ? [missingHp.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0]]
-            : livingAllies;
-        healTargets.filter((ally) => Boolean(ally)).forEach((ally) => {
-          if (!ally) return;
+        healTargetIndices.forEach((index) => {
+          const ally = currentP[index];
           ally.currentHp = Math.min(ally.maxHp, ally.currentHp + Math.round(ally.maxHp * skill.healPercent! / 100));
           ally.statusIcons = computeStatusIcons(ally);
         });
       }
       if (skill.effectType === 'atk_up') {
-        livingAllies.forEach((ally) => {
-          ally.atkUpTurnsLeft = skill.effectDuration ?? 3;
-          ally.statusIcons = computeStatusIcons(ally);
+        currentP.forEach((ally, index) => {
+          if (isLivingAt(currentP, index)) {
+            ally.atkUpTurnsLeft = skill.effectDuration ?? 3;
+            ally.statusIcons = computeStatusIcons(ally);
+          }
         });
       }
       if (skill.healPercent || skill.effectType === 'atk_up') {
@@ -1071,6 +1131,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     bot.tauntTurnsLeft = Math.max(0, bot.tauntTurnsLeft - 1);
     bot.counterTurnsLeft = Math.max(0, bot.counterTurnsLeft - 1);
     bot.markTurnsLeft = Math.max(0, bot.markTurnsLeft - 1);
+    bot.atkUpTurnsLeft = Math.max(0, bot.atkUpTurnsLeft - 1);
+    bot.defBreakTurnsLeft = Math.max(0, bot.defBreakTurnsLeft - 1);
 
     // Turn Start Passive for Bot
     const botTurnPassive = applyTurnStartPassives(bot);
@@ -1190,59 +1252,74 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       chosenSkill = offensiveSkills[offensiveSkills.length - 1] || s.skills[0];
     }
 
-    // Handle Enemy Ally Support Skill Execution
+    // Apply AI support skills to the same targets declared by the skill metadata.
     if (isAllySupportAction && (woundedAlly || taggedAlly)) {
       bot.energy = chosenSkill.energyCost === 0 ? Math.min(3, bot.energy + 1) : bot.energy - chosenSkill.energyCost;
       bot.statusIcons = computeStatusIcons(bot);
       currentO[botIdx] = bot;
+      const healTargets = resolveHealTargetIndices(chosenSkill, currentO, botIdx);
+      const effectTargets = resolveSupportTargetIndices(chosenSkill, currentO, botIdx);
 
-      const supportTarget = woundedAlly || taggedAlly;
-      const allyIdx = currentO.findIndex((u) => u.instanceId === supportTarget?.instanceId);
-      if (allyIdx !== -1) {
-        const targetAlly = currentO[allyIdx];
-        if (chosenSkill.healPercent) {
-          const healAmt = Math.round(targetAlly.maxHp * (chosenSkill.healPercent / 100));
-          targetAlly.currentHp = Math.min(targetAlly.maxHp, targetAlly.currentHp + healAmt);
-          setFloatingText({
-            targetSide: 'opp',
-            targetIdx: allyIdx,
-            text: `+${healAmt} HP`,
-            subText: chosenSkill.name,
-            color: '#4ade80',
-            id: Date.now(),
-          });
-        }
-        if (chosenSkill.effectType === 'cleanse') {
-          currentO.forEach((ally, idx) => {
-            if (!ally.isFainted && ally.currentHp > 0) currentO[idx] = applyCleansableStatuses(ally);
-          });
-        }
-        if (chosenSkill.barrierPercent) {
-          const fraction = resolveBarrierFraction(chosenSkill);
-          const livingOpps = currentO.filter((ally) => !ally.isFainted && ally.currentHp > 0);
-          livingOpps.forEach((ally) => {
-            ally.barrierHp += Math.round(ally.maxHp * fraction);
-            ally.statusIcons = computeStatusIcons(ally);
-          });
-          const barrierAmt = Math.round(targetAlly.maxHp * fraction);
-          setFloatingText({
-            targetSide: 'opp',
-            targetIdx: allyIdx,
-            text: `+${barrierAmt} KHIÊN`,
-            subText: chosenSkill.name,
-            color: '#38bdf8',
-            id: Date.now(),
-          });
-        }
-        targetAlly.statusIcons = computeStatusIcons(targetAlly);
-        currentO[allyIdx] = targetAlly;
-        setOppUnits([...currentO]);
-        setCombatLogs((prev) => [`💚 ${bot.name} dùng [${chosenSkill.name}] bảo hộ ${targetAlly.name}!`, ...prev]);
-        playCombatSfx('buff', sfxEnabled);
-        const delay = speedMultiplier === 2 ? 200 : 380;
-        setTimeout(() => advanceTurn(currentP, currentO, 'opp', botIdx), delay);
-        return;
+      healTargets.forEach((index) => {
+        const target = currentO[index];
+        const amount = Math.round(target.maxHp * ((chosenSkill.healPercent || 0) / 100));
+        target.currentHp = Math.min(target.maxHp, target.currentHp + amount);
+        target.statusIcons = computeStatusIcons(target);
+      });
+      if (chosenSkill.effectType === 'cleanse') {
+        currentO.forEach((ally, index) => {
+          if (isLivingAt(currentO, index)) currentO[index] = applyCleansableStatuses(ally);
+        });
       }
+      if (chosenSkill.effectType === 'barrier') {
+        const fraction = resolveBarrierFraction(chosenSkill) || 0.28;
+        currentO.forEach((ally, index) => {
+          if (isLivingAt(currentO, index)) ally.barrierHp += Math.round(ally.maxHp * fraction);
+        });
+      }
+      if (chosenSkill.effectType === 'atk_up') {
+        currentO.forEach((ally, index) => {
+          if (isLivingAt(currentO, index)) ally.atkUpTurnsLeft = chosenSkill.effectDuration ?? 3;
+        });
+      }
+      if (chosenSkill.effectType === 'taunt') bot.tauntTurnsLeft = chosenSkill.effectDuration ?? 2;
+      if (chosenSkill.effectType === 'counter') bot.counterTurnsLeft = chosenSkill.effectDuration ?? 2;
+      currentO.forEach((ally, index) => {
+        if (isLivingAt(currentO, index)) ally.statusIcons = computeStatusIcons(ally);
+      });
+
+      const primaryTarget = healTargets[0] ?? effectTargets[0] ?? botIdx;
+      const healedAmount = chosenSkill.healPercent
+        ? Math.min(
+            currentO[primaryTarget].maxHp - (currentO[primaryTarget].currentHp - Math.round(currentO[primaryTarget].maxHp * chosenSkill.healPercent / 100)),
+            Math.round(currentO[primaryTarget].maxHp * chosenSkill.healPercent / 100),
+          )
+        : 0;
+      setFloatingText({
+        targetSide: 'opp',
+        targetIdx: primaryTarget,
+        text: healedAmount > 0 ? `+${healedAmount} HP` : 'H\u1ed6 TR\u1ee2',
+        subText: chosenSkill.name,
+        color: '#4ade80',
+        id: Date.now(),
+      });
+      setOppUnits([...currentO]);
+      setActiveVfx({
+        type: chosenSkill.element,
+        fromSide: 'opp',
+        fromIdx: botIdx,
+        toIdx: primaryTarget,
+        isHeal: true,
+        skillStyle: 'shield_pillar',
+        targetGroups: [{ side: 'opp', indices: effectTargets, kind: 'support' }],
+        durationMs: speedMultiplier === 2 ? 300 : 640,
+        id: Date.now(),
+      });
+      setCombatLogs((prev) => [`${bot.name} dùng [${chosenSkill.name}] hỗ trợ đội hình!`, ...prev]);
+      playCombatSfx('buff', sfxEnabled);
+      const delay = speedMultiplier === 2 ? 420 : 880;
+      setTimeout(() => advanceTurn(currentP, currentO, 'opp', botIdx), delay);
+      return;
     }
 
     bot.energy = chosenSkill.energyCost === 0 ? Math.min(3, bot.energy + 1) : bot.energy - chosenSkill.energyCost;
@@ -1268,6 +1345,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       toIdx: targetPIdx,
       isAoe: isBotAoe,
       skillStyle: isBotAoe ? 'meteor_aoe' : botSkillStyle,
+      durationMs: speedMultiplier === 2 ? (isBotAoe ? 380 : 300) : (isBotAoe ? 720 : 640),
       id: Date.now(),
     });
     setFloatingText({
@@ -1298,6 +1376,10 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           energy: bot.energy,
           equippedSkillIds: [],
         });
+        bindCombatantRuntime(bossState, bot);
+        if (bot.atkUpTurnsLeft > 0) bossState.atkMultiplier *= 1.35;
+        if (mode === 'ai') bossState.atkMultiplier *= getSquadSynergyMultiplier(currentO);
+
         const updatedPlayers = [...currentP];
         const hitSummaries: string[] = [];
         updatedPlayers.forEach((unit, index) => {
@@ -1310,11 +1392,14 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             xp: 0,
             stars: unit.stars,
             isShiny: unit.isShiny,
-            bond: 60,
+            bond: unit.bond ?? 60,
             currentHp: unit.currentHp,
             energy: unit.energy,
             equippedSkillIds: [],
           });
+          bindCombatantRuntime(defenderState, unit);
+          if (unit.defBreakTurnsLeft > 0) defenderState.defMultiplier = 0.65;
+
           const damageResult = calculateDamage(bossState, defenderState, chosenSkill);
           let damage = damageResult.finalDamage;
           if (unit.barrierHp > 0) {
@@ -1330,7 +1415,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             if (damageResult.statusApplied.type === 'def_break') unit.defBreakTurnsLeft = 2;
             if (damageResult.statusApplied.type === 'mark') unit.markTurnsLeft = damageResult.statusApplied.duration;
           }
-          if (unit.currentHp <= 0) unit.isFainted = true;
+          if (unit.currentHp <= 0) {
+            const revive = checkFatalRevivePassive(unit);
+            if (revive.survived) {
+              unit.currentHp = revive.revivedHp;
+              hitSummaries.push(`✨ ${unit.name} hồi sinh!`);
+            } else {
+              unit.isFainted = true;
+            }
+          }
           unit.statusIcons = computeStatusIcons(unit);
           hitSummaries.push(`${unit.name} -${damage}`);
           if (index === targetPIdx) {
@@ -1386,13 +1479,14 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         xp: 0,
         stars: targetPlayer.stars,
         isShiny: targetPlayer.isShiny,
-        bond: 60,
+        bond: targetPlayer.bond ?? 60,
         currentHp: targetPlayer.currentHp,
         energy: targetPlayer.energy,
         equippedSkillIds: [],
         equippedRune: targetPlayer.equippedRune,
       });
       bindCombatantRuntime(pState, targetPlayer);
+      if (targetPlayer.defBreakTurnsLeft > 0) pState.defMultiplier = 0.65;
       pState.markTurnsLeft = targetPlayer.markTurnsLeft;
       pState.firstHitTaken = targetPlayer.firstHitTaken;
       pState.hasLunarAuraAlly = currentP.some((p) => !p.isFainted && (p.passiveId === 'lunar_aura' || p.speciesId.includes('rabbit_battle')));
@@ -1943,7 +2037,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
               !isTurnLocked &&
               battleOutcome === 'ongoing' &&
               activeUnit.side === 'player';
-            const isAoeSkill = skill.targeting === 'all_enemies' || (!skill.targeting && skill.energyCost >= 3);
+            const isAoeSkill = skill.targeting === 'all_enemies';
             const isUlt = skill.energyCost >= 3;
             const isBuff = skill.power === 0;
             return (
@@ -1957,7 +2051,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                 sx={{
                   minWidth: 72,
                   maxWidth: 92,
-                  minHeight: 32,
+                  minHeight: { xs: 44, sm: 38 },
                   px: 0.7,
                   py: 0.15,
                   borderRadius: 1.2,

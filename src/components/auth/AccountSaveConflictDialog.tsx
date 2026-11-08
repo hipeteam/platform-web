@@ -26,8 +26,7 @@ export function AccountSaveConflictDialog() {
       <DialogTitle id="save-conflict-title">Tài khoản đã có tiến trình</DialogTitle>
       <DialogContent>
         <Typography variant="body2">
-          Máy này đang có một bản chơi guest, và tài khoản cũng đã có thú, vàng và kim cương trên máy chủ.
-          Chọn bản sẽ thành tiến trình của tài khoản. Tên và kho chỉ đổi sau khi chọn.
+          Dữ liệu guest trên máy và tiến trình tài khoản trên máy chủ đều tồn tại. Chọn bản sẽ thay tiến trình tài khoản.
         </Typography>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>

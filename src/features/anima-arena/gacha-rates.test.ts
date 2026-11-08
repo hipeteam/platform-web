@@ -13,6 +13,15 @@ import {
   SHARD_SHOP_CATALOG,
   SHARD_SHOP_COST_BY_RARITY,
 } from './services/beastCatalog';
+import {
+  ARENA_SKIN_CATALOG,
+  COSMETIC_CATEGORY_RATES,
+  COSMETIC_GACHA_BANNER,
+  COSMETIC_RARITY_RATES,
+  HABITAT_GACHA_CATALOG,
+  PEDESTAL_CATALOG,
+  rollCosmeticGachaItem,
+} from './services/arenaCosmeticsCatalog';
 
 describe('gacha published rates', () => {
   it('sums to 100 percent', () => {
@@ -85,5 +94,20 @@ describe('gacha published rates', () => {
     expect(SHARD_SHOP_COST_BY_RARITY.Legendary).toBe(720);
     expect(SHARD_SHOP_COST_BY_RARITY.Epic).toBe(240);
     expect(SHARD_SHOP_CATALOG.find((item) => item.speciesId === 'obsidian_lynx')?.shardsCost).toBe(720);
+  });
+
+  it('publishes balanced pedestal, arena, and habitat gacha rates summing to 100%', () => {
+    expect(COSMETIC_CATEGORY_RATES.reduce((sum, item) => sum + item.ratePercent, 0)).toBe(100);
+    expect(COSMETIC_RARITY_RATES.reduce((sum, item) => sum + item.ratePercent, 0)).toBe(100);
+    expect(COSMETIC_GACHA_BANNER.BEAST_PULL_BONUS_CHANCE_PERCENT).toBe(35);
+    expect(COSMETIC_GACHA_BANNER.BEAST_10X_MIN_BONUS_DROPS).toBe(2);
+    expect(Object.keys(PEDESTAL_CATALOG).length).toBeGreaterThanOrEqual(8);
+    expect(Object.keys(ARENA_SKIN_CATALOG).length).toBeGreaterThanOrEqual(6);
+    expect(Object.keys(HABITAT_GACHA_CATALOG).length).toBe(6);
+
+    const mythicRoll = rollCosmeticGachaItem(() => 0.005);
+    expect(mythicRoll.rarity).toBe('Mythic');
+    const guaranteedEpicPlus = rollCosmeticGachaItem(() => 0.99, 'Epic');
+    expect(['Epic', 'Legendary', 'Mythic']).toContain(guaranteedEpicPlus.rarity);
   });
 });

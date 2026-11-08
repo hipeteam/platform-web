@@ -396,7 +396,7 @@ export function isLivingCombatant(unit: { isFainted: boolean; currentHp: number 
   return Boolean(unit && !unit.isFainted && unit.currentHp > 0);
 }
 
-export const TEAM_FRONT_ROW_SIZE = 3;
+export const TEAM_FRONT_ROW_SIZE = 4;
 
 export function formationSlotOf(unit: { formationSlot?: number } | undefined, index: number): number {
   return typeof unit?.formationSlot === 'number' ? unit.formationSlot : index;

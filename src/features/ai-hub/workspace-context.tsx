@@ -12,7 +12,7 @@ export function AiHubWorkspaceProvider({ children }: { children: React.ReactNode
   const [workspaceId, setWorkspaceIdState] = useState<number | null>(() => {
     const raw = sessionStorage.getItem(STORAGE_KEY)
     const parsed = raw ? Number(raw) : NaN
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
   })
   const setWorkspaceId = (next: number | null) => {
     setWorkspaceIdState(next)

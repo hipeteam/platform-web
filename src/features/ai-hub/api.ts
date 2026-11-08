@@ -1,11 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
 import { api as client } from '@/services/api'
-import type { AiHubAccount, AiHubGatewayKeyCreateResponse, AiHubIdentity, AiHubProvider, AiHubQuota, AiHubUsageEvent, PlatformQuotaReset } from './types'
+import type {
+  AiHubAccount,
+  AiHubGatewayKeyCreateResponse,
+  AiHubIdentity,
+  AiHubProvider,
+  AiHubQuota,
+  AiHubUsageEvent,
+  PlatformQuotaReset,
+  UserQuotaRecord,
+  UserQuotaAgentToken,
+} from './types'
 
 let aiHubBearerToken: string | null = null
 client.interceptors.request.use((config) => {
-  if (config.url?.startsWith('/ai-hub/') && aiHubBearerToken) {
-    config.headers.Authorization = `Bearer ${aiHubBearerToken}`
+  const token =
+    aiHubBearerToken ||
+    (typeof localStorage !== 'undefined'
+      ? localStorage.getItem('ai_hub_admin_token') || localStorage.getItem('anima_cloud_token')
+      : null)
+  if (config.url?.startsWith('/ai-hub/') && token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
@@ -65,6 +80,43 @@ export async function savePlatformQuotaReset(item: Omit<PlatformQuotaReset, 'id'
   return data
 }
 
+export async function getUserQuotas(platformKey?: string): Promise<UserQuotaRecord[]> {
+  const { data } = await client.get<UserQuotaRecord[]>('/ai-hub/user-quotas', {
+    params: platformKey ? { platform_key: platformKey } : undefined,
+  })
+  return data
+}
+
+export async function createUserQuota(payload: Partial<UserQuotaRecord>): Promise<UserQuotaRecord> {
+  const { data } = await client.post<UserQuotaRecord>('/ai-hub/user-quotas', payload)
+  return data
+}
+
+export async function updateUserQuota(quotaId: number, payload: Partial<UserQuotaRecord>): Promise<UserQuotaRecord> {
+  const { data } = await client.put<UserQuotaRecord>(`/ai-hub/user-quotas/${quotaId}`, payload)
+  return data
+}
+
+export async function deleteUserQuota(quotaId: number): Promise<void> {
+  await client.delete(`/ai-hub/user-quotas/${quotaId}`)
+}
+
+export async function createUserQuotaAgentToken(quotaId: number): Promise<UserQuotaAgentToken> {
+  const { data } = await client.post<UserQuotaAgentToken>(`/ai-hub/user-quotas/${quotaId}/agent-token`)
+  return data
+}
+
+export async function revokeUserQuotaAgentToken(quotaId: number): Promise<void> {
+  await client.delete(`/ai-hub/user-quotas/${quotaId}/agent-token`)
+}
+
+export function getAiHubApiBaseUrl(): string {
+  const baseUrl = String(client.defaults.baseURL ?? '/api')
+  return baseUrl.startsWith('/') && typeof window !== 'undefined'
+    ? new URL(baseUrl, window.location.origin).toString()
+    : baseUrl
+}
+
 export async function createAiHubGatewayKey(workspaceId: number, name: string, scopes: string[]): Promise<AiHubGatewayKeyCreateResponse> {
   const { data } = await client.post<AiHubGatewayKeyCreateResponse>('/ai-hub/gateway-keys', { workspace_id: workspaceId, name, scopes })
   return data
@@ -88,4 +140,13 @@ export function useAiHubQuota(workspaceId: number | null) {
 
 export function usePlatformQuotaResets() {
   return useQuery({ queryKey: ['ai-hub', 'platform-quota-resets'], queryFn: getPlatformQuotaResets, staleTime: 30_000 })
+}
+
+export function useUserQuotas(platformKey?: string) {
+  return useQuery({
+    queryKey: ['ai-hub', 'user-quotas', platformKey],
+    queryFn: () => getUserQuotas(platformKey),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  })
 }

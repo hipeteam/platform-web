@@ -219,7 +219,7 @@ export function ConfessionBuilder({ experiences, onRefresh }: ConfessionBuilderP
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
           <TextField
             label={t('Tên Người Nhận', 'Recipient Name')}
-            placeholder={t('Ví dụ: Công Chúa Nhỏ / Em Bé', 'e.g. My Princess / Sweetheart')}
+            placeholder={t('Công Chúa Nhỏ / Em Bé', 'e.g. My Princess / Sweetheart')}
             fullWidth
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}

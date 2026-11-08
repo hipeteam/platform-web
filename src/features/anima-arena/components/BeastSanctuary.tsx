@@ -17,6 +17,7 @@ import {
   MenuItem,
   Select,
   TextField,
+  Tooltip,
   useMediaQuery,
 } from '@mui/material';
 import {
@@ -24,8 +25,8 @@ import {
   Savings as AfkIcon,
   Group as TeamIcon,
   Favorite as PetIcon,
-  RotateLeft as RotateLeftIcon,
-  RotateRight as RotateRightIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
 } from '@mui/icons-material';
 import type { PlayerBeast, CreatureGroup, SpiritRuneType, BeastElement, BeastRarity, BeastSeason } from '../types/beast.types';
 import {
@@ -39,10 +40,12 @@ import {
   SEASON_ROAD,
 } from '../services/beastCatalog';
 import { CAMPAIGN_SPECIES_IDS } from '../data/campaignStages';
+import { ELEMENT_CHART } from '../services/combatDamageEngine';
 import {
   beastInventoryService,
   HABITAT_UNLOCK_COST,
   normalizeTeamSlotIds,
+  TEAM_SLOT_COUNT,
   TEAM_BEAST_LIMIT,
   teamSlotIndex,
   type UserResources,
@@ -58,8 +61,9 @@ import {
   placeNaturalProp,
 } from '../services/organicScenery';
 import { MythicBeastVisual } from './MythicBeastVisual';
+import { TacticalFormationBoard } from './TacticalFormationBoard';
 import { HabitatNextStep } from './CampaignOnboarding';
-import { BeastDetailPanel, formSlides } from './BeastDetailPanel';
+import { BeastDetailPanel, evolutionLine } from './BeastDetailPanel';
 
 /** Screen rectangle of the yard. Inset keeps the nameplate on the grass, including the corners. */
 const PEN_MIN_X = 12;
@@ -94,7 +98,7 @@ function clampInsidePen(
   return { x: nextX, y: nextY, vx: nextVx, vy: nextVy };
 }
 
-const ROAM_SPEED = 7;
+const ROAM_SPEED = 2.6;
 
 type PenMotion = {
   x: number;
@@ -104,6 +108,7 @@ type PenMotion = {
   heading: number;
   nextTurn: number;
   eating: boolean;
+  isIdle: boolean;
 };
 
 function randomPointInPen(spread = 0.85): { x: number; y: number } {
@@ -131,9 +136,10 @@ export interface BeastSanctuaryProps {
   onOpenCampaign?: () => void;
   onOpenCombat?: () => void;
   onOpenPvp?: () => void;
+  onOpenSlither?: () => void;
 }
 
-type HabitatBiome = 'volcano' | 'ocean' | 'forest' | 'thunder';
+type HabitatBiome = 'volcano' | 'ocean' | 'forest' | 'thunder' | 'aurora' | 'celestial';
 type HabitatConfirmAction = { type: 'unlock'; biome: HabitatBiome } | { type: 'upgrade'; biome: HabitatBiome };
 
 interface RoamingAgent {
@@ -157,54 +163,69 @@ const BIOME_CONFIG: Record<
   {
     name: string;
     shortName: string;
-    badge: string;
     skyBg: string;
     groundBg: string;
     fenceColor: string;
     accentColor: string;
-    bonusDesc: string;
   }
 > = {
   forest: {
     name: '🌿 Chuồng Rừng Linh Mộc',
     shortName: 'Rừng',
-    badge: 'Mộc + thân mật',
     skyBg: 'linear-gradient(180deg, #7ec8f8 0%, #c9e7fb 42%, #d7ecc4 100%)',
     groundBg: `linear-gradient(180deg, rgba(134, 197, 120, 0.18) 0%, rgba(90, 140, 78, 0.28) 100%), url(${GROUND_DIFF_URL.moss})`,
     fenceColor: '#22c55e',
     accentColor: '#4ade80',
-    bonusDesc: 'Suối nguồn cổ thụ giúp linh thú hồi phục thể lực và tăng tốc độ kết nối tâm linh.',
   },
   volcano: {
     name: '🌋 Chuồng Hỏa Sơn',
     shortName: 'Núi lửa',
-    badge: 'Hỏa + vàng',
     skyBg: 'linear-gradient(180deg, #f4c27a 0%, #e8a060 45%, #c45c3a 100%)',
     groundBg: `linear-gradient(180deg, rgba(196, 92, 58, 0.22) 0%, rgba(120, 48, 28, 0.32) 100%), url(${GROUND_DIFF_URL.lava})`,
     fenceColor: '#ef4444',
     accentColor: '#f87171',
-    bonusDesc: 'Mạch dung nham cổ đại rèn luyện vảy giáp và sản sinh khoáng thạch vàng ròng.',
   },
   ocean: {
     name: '🌊 Chuồng Thủy Cung',
     shortName: 'Biển',
-    badge: 'Thủy + EXP',
     skyBg: 'linear-gradient(180deg, #7ec8f8 0%, #b9e0f4 48%, #e8d9b8 100%)',
     groundBg: `linear-gradient(180deg, rgba(214, 196, 150, 0.2) 0%, rgba(176, 150, 108, 0.3) 100%), url(${GROUND_DIFF_URL.sand})`,
     fenceColor: '#38bdf8',
     accentColor: '#7dd3fc',
-    bonusDesc: 'Thánh địa san hô dưới đáy đại dương giúp linh thú hấp thụ linh khí biển sâu.',
   },
   thunder: {
     name: '⚡ Chuồng Đảo Thiên Lôi',
     shortName: 'Sấm',
-    badge: 'Lôi + tốc',
     skyBg: 'linear-gradient(180deg, #9bb7e8 0%, #c5c0e8 48%, #d4c9a8 100%)',
     groundBg: `linear-gradient(180deg, rgba(180, 168, 140, 0.22) 0%, rgba(120, 110, 96, 0.3) 100%), url(${GROUND_DIFF_URL.pebble})`,
     fenceColor: '#eab308',
     accentColor: '#fde047',
-    bonusDesc: 'Đảo nổi tích điện trên tầng mây giúp kích hoạt huyết mạch thần thoại.',
   },
+  aurora: {
+    name: '❄️ Chuồng Cực Quang Băng Tuyết',
+    shortName: 'Cực Quang',
+    skyBg: 'linear-gradient(180deg, #0f172a 0%, #164e63 45%, #67e8f9 100%)',
+    groundBg: `linear-gradient(180deg, rgba(103, 232, 249, 0.22) 0%, rgba(22, 78, 99, 0.32) 100%), url(${GROUND_DIFF_URL.sand})`,
+    fenceColor: '#22d3ee',
+    accentColor: '#67e8f9',
+  },
+  celestial: {
+    name: '🌌 Chuồng Thiên Hà Tinh Tú',
+    shortName: 'Thiên Hà',
+    skyBg: 'linear-gradient(180deg, #090418 0%, #2e1065 48%, #c084fc 100%)',
+    groundBg: `linear-gradient(180deg, rgba(192, 132, 252, 0.22) 0%, rgba(46, 16, 101, 0.35) 100%), url(${GROUND_DIFF_URL.pebble})`,
+    fenceColor: '#c084fc',
+    accentColor: '#e879f9',
+  },
+};
+
+const HABITAT_PREVIEW_ICON: Record<HabitatBiome, string> = {
+  forest: '🌿',
+  volcano: '🌋',
+  ocean: '🪸',
+  thunder: '⚡',
+  aurora: '❄️',
+  celestial: '🌌',
 };
 
 type CodexSort = 'owned' | 'pokedex' | 'name' | 'rarity' | 'element';
@@ -292,38 +313,37 @@ function CodexPortrait({ speciesId, element, stage, rarity }: { speciesId: strin
   return (
     <Box ref={hostRef} sx={{ width: 58, height: 58, flexShrink: 0, overflow: 'hidden', borderRadius: 1 }}>
       {show && (
-        <MythicBeastVisual speciesId={speciesId} element={element} stage={stage} rarity={rarity} size={58} />
+        <MythicBeastVisual speciesId={speciesId} element={element} stage={stage} rarity={rarity} size={58} zoom={speciesId === 'moss_slug' ? 1.55 : speciesId === 'ember_parrot' ? 1.45 : 1} holdFacing />
       )}
     </Box>
   );
 }
 
 function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: PlayerBeast[] }) {
-  const slides = useMemo(() => formSlides(speciesId), [speciesId]);
-  const ownedBeast = beasts.find((beast) => beast.speciesId === speciesId);
-  const [index, setIndex] = useState(0);
-  const [quarter, setQuarter] = useState(0);
+  const evoStages = useMemo(() => {
+    return evolutionLine(speciesId).filter((id) => resolveBeastModelUrl(id) !== null);
+  }, [speciesId]);
+  const [stageIndex, setStageIndex] = useState(0);
   const [dragYaw, setDragYaw] = useState(0);
   const [isRotating, setIsRotating] = useState(false);
   const drag = useRef<{ x: number; yaw: number; pointerId: number } | null>(null);
+
   useEffect(() => {
-    const stars = Math.min(5, Math.max(1, ownedBeast?.stars || 1));
-    const live = slides.findIndex((slide) => slide.speciesId === speciesId && slide.stars === stars);
-    setIndex(live >= 0 ? live : 0);
-    setQuarter(0);
-  }, [speciesId, slides, ownedBeast?.stars]);
-  const slide = slides[Math.min(index, Math.max(0, slides.length - 1))];
-  const shownId = slide?.speciesId || speciesId;
+    setStageIndex(0);
+    setDragYaw(0);
+  }, [speciesId]);
+
+  const shownId = evoStages[Math.min(stageIndex, Math.max(0, evoStages.length - 1))] || speciesId;
   const species = BEAST_CATALOG[shownId] || BEAST_CATALOG.ember_lizard;
   const shownBeast = beasts.find((beast) => beast.speciesId === shownId);
   const showingOwned = Boolean(shownBeast);
-  if (!slide) return null;
+
   return (
     <Box sx={{ p: 1, borderRadius: 2, border: '1px solid rgba(56,189,248,0.35)', bgcolor: '#090e17', boxShadow: '0 12px 28px rgba(0,0,0,0.45)' }}>
       <Box
         sx={{
           position: 'relative',
-          height: 180,
+          height: 150,
           width: '100%',
           touchAction: 'pan-y',
           cursor: isRotating ? 'grabbing' : 'grab',
@@ -340,17 +360,9 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
           if (!session || session.pointerId !== event.pointerId) return;
           setDragYaw(session.yaw + (event.clientX - session.x) * 0.012);
         }}
-        onPointerUp={(event) => {
-          const session = drag.current;
+        onPointerUp={() => {
           drag.current = null;
           setIsRotating(false);
-          if (!session || session.pointerId !== event.pointerId) return;
-          const delta = event.clientX - session.x;
-          // A deliberate long swipe still browses forms; ordinary drags rotate the model.
-          if (Math.abs(delta) >= 180) {
-            setIndex((value) => Math.max(0, Math.min(slides.length - 1, value + (delta < 0 ? 1 : -1))));
-            setDragYaw(0);
-          }
         }}
         onPointerCancel={() => { drag.current = null; setIsRotating(false); }}
         onLostPointerCapture={() => { drag.current = null; setIsRotating(false); }}
@@ -360,41 +372,110 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
           speciesId={species.id}
           element={species.element}
           stage={species.stage}
-          level={shownBeast?.level || slide.level}
+          level={shownBeast?.level || (species.stage === 3 ? 30 : species.stage === 2 ? 15 : 1)}
           rarity={species.rarity}
           isShiny={shownBeast?.isShiny || false}
           variant={shownBeast?.variant || 'normal'}
-          size={180}
+          size={150}
           fill
+          zoom={shownId === 'moss_slug' ? 1.55 : shownId === 'ember_parrot' ? 1.45 : 1}
           holdFacing
-          yawOffset={quarter * (Math.PI / 2) + dragYaw}
+          yawOffset={dragYaw}
         />
-        <IconButton
-          aria-label="Xoay trái"
-          size="small"
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-          onClick={() => setQuarter((value) => value - 1)}
-          sx={{ position: 'absolute', left: 4, top: '50%', transform: 'translateY(-50%)', color: '#e2e8f0', bgcolor: 'rgba(9,14,23,0.72)', border: '1px solid rgba(226,232,240,0.28)' }}
-        >
-          <RotateLeftIcon fontSize="small" />
-        </IconButton>
-        <IconButton
-          aria-label="Xoay phải"
-          size="small"
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-          onClick={() => setQuarter((value) => value + 1)}
-          sx={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', color: '#e2e8f0', bgcolor: 'rgba(9,14,23,0.72)', border: '1px solid rgba(226,232,240,0.28)' }}
-        >
-          <RotateRightIcon fontSize="small" />
-        </IconButton>
+
+        {evoStages.length > 1 && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 6,
+              right: 8,
+              bgcolor: 'rgba(9, 14, 23, 0.85)',
+              px: 1,
+              py: 0.2,
+              borderRadius: 1.5,
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              pointerEvents: 'none',
+            }}
+          >
+            <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 900, fontSize: '0.68rem' }}>
+              Bậc {stageIndex + 1}/{evoStages.length}
+            </Typography>
+          </Box>
+        )}
+
+        {evoStages.length > 1 && (
+          <>
+            <IconButton
+              aria-label="Xem bậc trước"
+              size="small"
+              disabled={stageIndex <= 0}
+              onPointerDown={(event) => event.stopPropagation()}
+              onPointerUp={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setStageIndex((val) => Math.max(0, val - 1));
+                setDragYaw(0);
+              }}
+              sx={{
+                position: 'absolute',
+                left: 6,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: '#e2e8f0',
+                bgcolor: 'rgba(9,14,23,0.85)',
+                border: '1px solid rgba(56,189,248,0.35)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+                '&:hover': { bgcolor: 'rgba(56,189,248,0.2)', borderColor: '#38bdf8' },
+                '&.Mui-disabled': { opacity: 0.15, bgcolor: 'rgba(9,14,23,0.3)', borderColor: 'transparent' },
+              }}
+            >
+              <ChevronLeftIcon fontSize="small" />
+            </IconButton>
+
+            <IconButton
+              aria-label="Xem bậc tiếp theo"
+              size="small"
+              disabled={stageIndex >= evoStages.length - 1}
+              onPointerDown={(event) => event.stopPropagation()}
+              onPointerUp={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setStageIndex((val) => Math.min(evoStages.length - 1, val + 1));
+                setDragYaw(0);
+              }}
+              sx={{
+                position: 'absolute',
+                right: 6,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: '#e2e8f0',
+                bgcolor: 'rgba(9,14,23,0.85)',
+                border: '1px solid rgba(56,189,248,0.35)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+                '&:hover': { bgcolor: 'rgba(56,189,248,0.2)', borderColor: '#38bdf8' },
+                '&.Mui-disabled': { opacity: 0.15, bgcolor: 'rgba(9,14,23,0.3)', borderColor: 'transparent' },
+              }}
+            >
+              <ChevronRightIcon fontSize="small" />
+            </IconButton>
+          </>
+        )}
       </Box>
+
       <Typography variant="caption" sx={{ display: 'block', color: '#fde68a', fontWeight: 800, textAlign: 'center' }}>
-        {showingOwned ? 'Đã có' : 'Chưa có'} · {species.name} · {shownBeast?.stars || slide.stars} sao
+        {showingOwned ? 'Đã có' : 'Chưa có'} · {species.name} (Bậc {species.stage}{evoStages.length > 1 ? `/${evoStages.length}` : ''}) · {shownBeast?.stars || 1} sao
       </Typography>
     </Box>
   );
+}
+
+function getElementAdvantageTooltip(element: BeastElement): string {
+  const chart = ELEMENT_CHART[element];
+  const elemCfg = ELEMENT_CONFIG[element];
+  if (!chart || !elemCfg) return elemCfg?.label || '';
+  const strongStr = chart.strongAgainst.map((e) => ELEMENT_CONFIG[e]?.label || e).join(', ');
+  const weakStr = chart.weakAgainst.map((e) => ELEMENT_CONFIG[e]?.label || e).join(', ');
+  return `Hệ ${elemCfg.label} ${elemCfg.icon}: Khắc ${strongStr} (+40% ST) · Yếu trước ${weakStr} (-25% ST)`;
 }
 
 export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
@@ -409,10 +490,11 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   onOpenRoster,
   onOpenSummon,
   onOpenCampaign,
+  onOpenSlither,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   useEffect(() => {
-    const ids = Array.from({ length: 6 }, (_, index) => team[index]?.instanceId || '');
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
     const capped = normalizeTeamSlotIds(ids);
     if (capped.some((id, index) => id !== ids[index])) onUpdateTeam(capped);
   }, [team, onUpdateTeam]);
@@ -440,6 +522,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const [biomeLevels, setBiomeLevels] = useState<Record<HabitatBiome, number>>(() =>
     beastInventoryService.getBiomeLevels()
   );
+  useEffect(() => {
+    setUnlockedBiomes(beastInventoryService.getUnlockedBiomes());
+    setBiomeLevels(beastInventoryService.getBiomeLevels());
+  }, [beasts.length, resources.gold, resources.gems, resources.shards]);
   const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
@@ -453,6 +539,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const currentBiome = BIOME_CONFIG[biome];
   const currentBiomeLevel = biomeLevels[biome] || 1;
   const maxRoamingCapacity = 3 + currentBiomeLevel; // Lv.1 = 4 beasts, Lv.5 = 8 beasts
+  const isCurrentBiomeUnlocked = unlockedBiomes.includes(biome);
 
   // 3D WebGL Habitat Environment Scenery (loads real .glb 3D trees, rocks, totems, plants & glowing crystals)
   useEffect(() => {
@@ -483,6 +570,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       volcano: { ground: 0x450a0a, rim: 0xef4444, light: 0xf97316, props: ['rock', 'pillar', 'totem', 'rock', 'pillar'] },
       ocean: { ground: 0x0c4a6e, rim: 0x38bdf8, light: 0x7dd3fc, props: ['rock', 'pillar', 'tree', 'totem', 'rock'] },
       thunder: { ground: 0x3b0764, rim: 0xeab308, light: 0xfde047, props: ['totem', 'pillar', 'rock', 'tree', 'totem'] },
+      aurora: { ground: 0x083344, rim: 0x22d3ee, light: 0x67e8f9, props: ['pillar', 'rock', 'totem', 'pillar', 'rock'] },
+      celestial: { ground: 0x1e1b4b, rim: 0xc084fc, light: 0xe879f9, props: ['totem', 'pillar', 'totem', 'pillar', 'rock'] },
     };
     const pal = biomePalette[biome];
 
@@ -581,7 +670,15 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     return species && resolveBeastModelUrl(species.id);
   });
   const ownedSpeciesIds = new Set(modeledBeasts.map((beast) => beast.speciesId));
-  const codexSpecies = Object.values(BEAST_CATALOG).filter((species) => resolveBeastModelUrl(species.id));
+  modeledBeasts.forEach((beast) => {
+    const line = evolutionLine(beast.speciesId);
+    if (line.length > 0) {
+      ownedSpeciesIds.add(line[0]);
+    }
+  });
+  const codexSpecies = Object.values(BEAST_CATALOG).filter(
+    (species) => resolveBeastModelUrl(species.id) && species.stage === 1
+  );
   const codexTotalCount = codexSpecies.length;
   const codexDiscoveredCount = codexSpecies.filter((entry) => ownedSpeciesIds.has(entry.id)).length;
   const codexEntries = codexSpecies
@@ -630,6 +727,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         heading: angle,
         nextTurn: performance.now() + 800 + idx * 400,
         eating: false,
+        isIdle: false,
       });
     });
     setRoamingAgents((prev) =>
@@ -681,26 +779,39 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         }
       }
       penMotionRef.current.forEach((spot, id) => {
-        let desiredVx = Math.cos(spot.heading) * ROAM_SPEED;
-        let desiredVy = Math.sin(spot.heading) * ROAM_SPEED * 0.72;
+        let desiredVx = spot.isIdle ? 0 : Math.cos(spot.heading) * ROAM_SPEED;
+        let desiredVy = spot.isIdle ? 0 : Math.sin(spot.heading) * ROAM_SPEED * 0.65;
         if (food) {
           const dx = food.x - spot.x;
           const dy = food.y - spot.y;
           const dist = Math.hypot(dx, dy) || 1;
+          spot.isIdle = false;
           if (dist < 5.5) {
             if (!spot.eating) {
               spot.eating = true;
-              setDroppedFoods((foods) => foods.slice(1));
+              setDroppedFoods((foods) => (foods.length > 0 ? foods.slice(1) : foods));
               setRoamingAgents((prev) => prev.map((agent) => agent.instanceId === id ? { ...agent, moodBubble: 'Đã ăn' } : agent));
             }
           } else {
             spot.eating = false;
-            desiredVx = (dx / dist) * ROAM_SPEED * 1.35;
+            desiredVx = (dx / dist) * ROAM_SPEED * 1.4;
             desiredVy = (dy / dist) * ROAM_SPEED;
           }
-        } else if (now >= spot.nextTurn) {
-          spot.heading += (Math.random() - 0.5) * 1.5;
-          spot.nextTurn = now + 1400 + Math.random() * 1800;
+        } else {
+          spot.eating = false;
+          if (now >= spot.nextTurn) {
+            const shouldIdle = Math.random() < 0.42;
+            if (shouldIdle) {
+              spot.isIdle = true;
+              spot.nextTurn = now + 2400 + Math.random() * 2800;
+            } else {
+              spot.isIdle = false;
+              // Bias heading toward front/lateral hemisphere [0.25*PI, 0.75*PI] so beasts don't turn back away
+              const baseAngle = Math.random() < 0.5 ? 0.35 * Math.PI : 0.65 * Math.PI;
+              spot.heading = baseAngle + (Math.random() - 0.5) * 0.85;
+              spot.nextTurn = now + 2400 + Math.random() * 3200;
+            }
+          }
         }
         const blend = 1 - Math.exp(-dt * 2.4);
         spot.vx += (desiredVx - spot.vx) * blend;
@@ -711,13 +822,17 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         spot.y = next.y;
         spot.vx = next.vx;
         spot.vy = next.vy;
-        if (bounced) spot.heading = Math.atan2(next.vy, next.vx);
+        if (bounced) {
+          let ang = Math.atan2(next.vy, next.vx);
+          if (ang < 0) ang = -ang * 0.5 + 0.25 * Math.PI;
+          spot.heading = Math.max(0.15 * Math.PI, Math.min(0.85 * Math.PI, ang));
+        }
         const node = penNodeRef.current.get(id);
         if (!node) return;
         node.root.style.left = `${spot.x}%`;
         node.root.style.top = `${spot.y}%`;
         node.root.style.zIndex = String(Math.round(spot.y));
-        if (node.face && Math.abs(spot.vx) > 0.8) {
+        if (node.face && Math.abs(spot.vx) > 0.25) {
           node.face.style.transform = spot.vx < 0 ? 'scaleX(-1)' : 'scaleX(1)';
         }
       });
@@ -747,7 +862,11 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       return;
     }
     const res = beastInventoryService.feedBeast(activeBeast.instanceId);
-    if (res.success && res.beast) {
+    if (!res.success) {
+      setActionFeedback(res.message);
+      return;
+    }
+    if (res.beast) {
       onSelectActiveBeast(res.beast);
     }
     setDroppedFoods((prev) => [
@@ -757,7 +876,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         ...randomPointInPen(0.55),
       },
     ]);
-    setActionFeedback('Đã cho ăn (+5 thân mật).');
+    setActionFeedback(res.message);
     onRefreshData();
   };
 
@@ -813,11 +932,17 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
   // Habitat Unlock & Upgrade Handlers
   const handleSelectOrUnlockBiome = (bKey: HabitatBiome) => {
-    if (unlockedBiomes.includes(bKey)) {
+    setBiome(bKey);
+  };
+
+  const handleUnlockCurrentBiome = (bKey: HabitatBiome) => {
+    const res = beastInventoryService.unlockBiome(bKey);
+    setActionFeedback(res.message);
+    if (res.success) {
+      setUnlockedBiomes(res.unlocked);
       setBiome(bKey);
-      return;
+      onRefreshData();
     }
-    setHabitatConfirm({ type: 'unlock', biome: bKey });
   };
 
   const handleConfirmHabitatAction = () => {
@@ -856,7 +981,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     dragSession.current = null;
   }, []);
   const [teamGhost, setTeamGhost] = useState<{ x: number; y: number; label: string } | null>(null);
-  const [dropSlot, setDropSlot] = useState<number | null>(null);
 
   const slotFromPoint = (x: number, y: number) => {
     const read = (slot: Element | null) => (slot instanceof HTMLElement ? teamSlotIndex(slot.dataset.teamSlot) : null);
@@ -876,7 +1000,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   };
 
   const removeFromTeam = (instanceId: string) => {
-    const ids = Array.from({ length: 6 }, (_, index) => team[index]?.instanceId || '');
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
     if (ids.filter(Boolean).length <= 1) {
       setActionFeedback('Giữ ít nhất 1 thú trong đội.');
       return;
@@ -894,7 +1018,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       setSelectedTeamSlot(to);
       return;
     }
-    const ids = Array.from({ length: 6 }, (_, index) => team[index]?.instanceId || '');
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
     if (!ids[from]) return;
     if (ids[to]) {
       const next = [...ids];
@@ -914,7 +1038,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   };
 
   const placeOnTeam = (instanceId: string, slotIdx = selectedTeamSlot) => {
-    const ids = Array.from({ length: 6 }, (_, index) => team[index]?.instanceId || '');
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
     const slot = teamSlotIndex(slotIdx);
     if (slot == null) return;
     const from = ids.indexOf(instanceId);
@@ -937,7 +1061,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
     const onTeam = ids.filter((id) => id.length > 0).length;
     if (onTeam >= TEAM_BEAST_LIMIT && !ids[slot]) {
-      setActionFeedback('Đội chỉ có 3 thú.');
+      setActionFeedback('Tối đa 4 thú · 4 ô trước, 4 ô sau.');
       return;
     }
     const next = [...ids];
@@ -967,7 +1091,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       if (!session.moved && Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < 6) return;
       session.moved = true;
       setTeamGhost({ x: pointer.clientX, y: pointer.clientY, label: nickname });
-      setDropSlot(slotFromPoint(pointer.clientX, pointer.clientY));
     };
     const up = (pointer: PointerEvent) => {
       window.removeEventListener('pointermove', move, true);
@@ -976,7 +1099,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       const session = dragSession.current;
       dragSession.current = null;
       setTeamGhost(null);
-      setDropSlot(null);
       if (!session) return;
         if (!session.moved) {
           const owned = beasts.find((beast) => beast.instanceId === session.id);
@@ -995,126 +1117,18 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     window.addEventListener('pointerup', up, true);
   };
 
-  const renderTeamSlot = (slotIdx: number, compact = false) => {
-    const member = team[slotIdx];
-    const species = member ? BEAST_CATALOG[member.speciesId] || BEAST_CATALOG.ember_lizard : null;
-    const isSlotSelected = selectedTeamSlot === slotIdx;
-    const isDrop = dropSlot === slotIdx;
-    const rowLabel = slotIdx < 3 ? 'Gần địch' : 'Phía sau';
-    return (
-      <Box
-        key={slotIdx}
-        data-team-slot={slotIdx}
-        role="button"
-        tabIndex={0}
-        onPointerDown={member ? (event) => beginTeamDrag(event, member.instanceId, slotIdx) : () => setSelectedTeamSlot(slotIdx)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          setSelectedTeamSlot(slotIdx);
-          if (member) onSelectActiveBeast(member);
-        }}
-        aria-label={member ? `${member.nickname}, ô ${slotIdx + 1} hàng ${rowLabel}` : `Ô ${slotIdx + 1} hàng ${rowLabel}, trống`}
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          p: 0.55,
-          borderRadius: 1.5,
-          bgcolor: member ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255,255,255,0.03)',
-          border: `1px ${isSlotSelected || isDrop ? 'solid' : 'dashed'} ${isDrop ? '#4ade80' : isSlotSelected ? '#fde047' : member ? '#38bdf8' : 'rgba(255,255,255,0.15)'}`,
-          textAlign: 'center',
-          position: 'relative',
-          cursor: member ? 'grab' : 'pointer',
-          minHeight: compact ? 40 : { xs: 68, sm: 88 },
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          touchAction: 'none',
-        }}
-      >
-        {compact && member ? (
-          <Typography variant="caption" sx={{ color: '#f8fafc', fontSize: '0.62rem', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-            {member.nickname}
-          </Typography>
-        ) : !member || !species ? (
-          <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.62rem', fontWeight: 700 }}>
-            Trống
-          </Typography>
-        ) : (
-          <>
-            <Box sx={{ height: 48, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-              <MythicBeastVisual
-                speciesId={member.speciesId}
-                element={species.element}
-                stage={species.stage}
-                level={member.level}
-                rarity={species.rarity}
-                isShiny={member.isShiny}
-                variant={member.variant}
-                size={48}
-              />
-            </Box>
-            <Typography
-              variant="caption"
-              fontWeight={900}
-              sx={{ color: '#f8fafc', fontSize: '0.64rem', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            >
-              {member.nickname}
-            </Typography>
-            {team.filter(Boolean).length > 1 && (
-              <Box
-                component="button"
-                type="button"
-                aria-label={`Bỏ ${member.nickname} khỏi đội`}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  removeFromTeam(member.instanceId);
-                }}
-                sx={{
-                  position: 'absolute',
-                  top: 2,
-                  right: 2,
-                  width: 18,
-                  height: 18,
-                  p: 0,
-                  border: 0,
-                  borderRadius: '50%',
-                  bgcolor: 'rgba(15,23,42,0.85)',
-                  color: '#f87171',
-                  fontSize: '0.68rem',
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                  lineHeight: 1,
-                }}
-              >
-                ×
-              </Box>
-            )}
-          </>
-        )}
-      </Box>
-    );
-  };
-
   const renderFormation = () => (
-    narrowRoster ? (
-      <Box sx={{ display: 'flex', gap: 0.4 }}>
-        {[0, 1, 2, 3, 4, 5].map((slot) => renderTeamSlot(slot, true))}
-      </Box>
-    ) : (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.45 }}>
-        <Typography variant="caption" sx={{ color: '#7dd3fc', fontWeight: 800, fontSize: '0.62rem' }}>
-          Hàng trên
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 0.6 }}>{[0, 1, 2].map((slot) => renderTeamSlot(slot))}</Box>
-        <Typography variant="caption" sx={{ color: '#cbd5e1', fontWeight: 800, fontSize: '0.62rem', mt: 0.3 }}>
-          Hàng dưới
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 0.6 }}>{[3, 4, 5].map((slot) => renderTeamSlot(slot))}</Box>
-      </Box>
-    )
+    <TacticalFormationBoard
+      teamSlots={team}
+      beasts={beasts}
+      selectedSlot={selectedTeamSlot}
+      onSelectSlot={setSelectedTeamSlot}
+      onSelectBeast={onSelectActiveBeast}
+      onReorderSlots={reorderTeam}
+      onPlaceBeast={placeOnTeam}
+      onRemoveFromTeam={removeFromTeam}
+      compact={narrowRoster}
+    />
   );
 
   return (
@@ -1155,63 +1169,97 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             <Typography variant="subtitle1" fontWeight={900} sx={{ color: currentBiome.accentColor }}>
               {currentBiome.shortName}
             </Typography>
-            <Chip
-              label={`Lv.${currentBiomeLevel} · ${Math.min(beasts.length, maxRoamingCapacity)}/${maxRoamingCapacity} thú`}
-              size="small"
-              sx={{
-                bgcolor: 'rgba(255,255,255,0.08)',
-                color: currentBiome.accentColor,
-                fontWeight: 800,
-                border: `1px solid ${currentBiome.fenceColor}`,
-              }}
-            />
-            {currentBiomeLevel < 5 && (
-              <Button
+            {isCurrentBiomeUnlocked ? (
+              <>
+                <Tooltip
+                  title={`Sức chứa chuồng: Tối đa ${maxRoamingCapacity} linh thú tự do dạo chơi. Nâng cấp chuồng để tăng thêm sức chứa và sản lượng tài nguyên tự động.`}
+                  arrow
+                >
+                  <Chip
+                    label={`Lv.${currentBiomeLevel} · ${Math.min(beasts.length, maxRoamingCapacity)}/${maxRoamingCapacity} thú`}
+                    size="small"
+                    sx={{
+                      bgcolor: 'rgba(255,255,255,0.08)',
+                      color: currentBiome.accentColor,
+                      fontWeight: 800,
+                      border: `1px solid ${currentBiome.fenceColor}`,
+                      cursor: 'help',
+                    }}
+                  />
+                </Tooltip>
+                {currentBiomeLevel < 5 && (
+                  <Tooltip
+                    title={`Nâng cấp ${currentBiome.name} lên Cấp ${currentBiomeLevel + 1} (Tốn ${(currentBiomeLevel * 800).toLocaleString('vi-VN')} Vàng). Tăng sức chứa linh thú và +20% sản lượng tài nguyên tự động mỗi giờ.`}
+                    arrow
+                  >
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={handleUpgradeBiome}
+                      sx={{
+                        py: 0.2,
+                        px: 1,
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        borderColor: '#fde047',
+                        color: '#fde047',
+                        textTransform: 'none',
+                      }}
+                    >
+                      Nâng cấp · {currentBiomeLevel * 800} vàng
+                    </Button>
+                  </Tooltip>
+                )}
+              </>
+            ) : (
+              <Chip
+                label="Đang Xem Trước (Chưa Mở Khóa)"
                 size="small"
-                variant="outlined"
-                onClick={handleUpgradeBiome}
                 sx={{
-                  py: 0.2,
-                  px: 1,
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  borderColor: '#fde047',
+                  bgcolor: 'rgba(250, 204, 21, 0.15)',
                   color: '#fde047',
-                  textTransform: 'none',
+                  fontWeight: 900,
+                  border: '1px solid rgba(250, 204, 21, 0.4)',
                 }}
-              >
-                Nâng cấp · {currentBiomeLevel * 800} vàng
-              </Button>
+              />
             )}
           </Box>
 
-          {/* Biome Switcher & Unlock Buttons */}
+          {/* Biome Switcher & Unlock Buttons with Explanatory Tooltips */}
           <Box sx={{ display: 'flex', gap: 0.8, flexWrap: 'wrap' }}>
             {(Object.keys(BIOME_CONFIG) as HabitatBiome[]).map((bKey) => {
               const cfg = BIOME_CONFIG[bKey];
               const active = biome === bKey;
               const isUnlocked = unlockedBiomes.includes(bKey);
+              const cost = HABITAT_UNLOCK_COST[bKey];
+              const tooltipText = isUnlocked
+                ? `${cfg.name} (Cấp ${biomeLevels[bKey] || 1}) · Chuồng đang hoạt động. Bấm để chuyển sang chuồng này.`
+                : `${cfg.name} (Chưa mở khóa) · Chi phí: ${cost ? `${cost.gold.toLocaleString('vi-VN')} Vàng` : 'Xem chi tiết'}. Bấm để xem trước cảnh quan 3D!`;
+
               return (
-                <Button
-                  key={bKey}
-                  size="small"
-                  variant={active ? 'contained' : 'outlined'}
-                  onClick={() => handleSelectOrUnlockBiome(bKey)}
-                  sx={{
-                    fontWeight: 800,
-                    fontSize: '0.7rem',
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.7)' : 'rgba(15,23,42,0.9)',
-                    color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047',
-                    borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250, 204, 21, 0.45)',
-                    '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' },
-                  }}
-                >
-                  {isUnlocked
-                    ? `${cfg.shortName} ${biomeLevels[bKey] || 1}`
-                    : `Mở ${cfg.shortName}`}
-                </Button>
+                <Tooltip key={bKey} title={tooltipText} arrow>
+                  <Button
+                    size="small"
+                    variant={active ? 'contained' : 'outlined'}
+                    onClick={() => handleSelectOrUnlockBiome(bKey)}
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: '0.7rem',
+                      borderRadius: 2,
+                      textTransform: 'none',
+                      bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.7)' : 'rgba(15,23,42,0.9)',
+                      color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047',
+                      borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250, 204, 21, 0.45)',
+                      '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' },
+                    }}
+                  >
+                    {isUnlocked
+                      ? `${cfg.shortName} ${biomeLevels[bKey] || 1}`
+                      : active
+                        ? `Xem: ${cfg.shortName}`
+                        : `Mở ${cfg.shortName}`}
+                  </Button>
+                </Tooltip>
               );
             })}
           </Box>
@@ -1243,6 +1291,97 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               zIndex: 1,
             }}
           />
+
+          {/* Center Purchase / Unlock Overlay for Locked Biomes (Allows 3D preview behind it) */}
+          {!isCurrentBiomeUnlocked && (
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 40,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: 'rgba(9, 14, 23, 0.42)',
+                backdropFilter: 'blur(3px)',
+                p: 2,
+              }}
+            >
+              <Box
+                sx={{
+                  maxWidth: 440,
+                  width: '100%',
+                  p: { xs: 2.5, sm: 3 },
+                  textAlign: 'center',
+                  borderRadius: 3,
+                  bgcolor: 'rgba(15, 23, 42, 0.94)',
+                  border: `2px solid ${currentBiome.fenceColor}`,
+                  boxShadow: `0 24px 60px rgba(0,0,0,0.85), 0 0 40px ${currentBiome.fenceColor}40`,
+                  color: '#f8fafc',
+                }}
+              >
+                <Typography aria-hidden sx={{ fontSize: { xs: 42, sm: 50 }, lineHeight: 1, mb: 1.2 }}>
+                  {HABITAT_PREVIEW_ICON[biome]}
+                </Typography>
+
+                <Typography variant="h6" fontWeight={900} sx={{ color: currentBiome.accentColor, mb: 0.5 }}>
+                  {currentBiome.name}
+                </Typography>
+
+                <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 2, fontSize: '0.82rem', lineHeight: 1.5 }}>
+                  {HABITAT_UNLOCK_COST[biome]?.label || currentBiome.name} · Mở chuồng để nuôi thêm thú và tăng thưởng AFK.
+                </Typography>
+
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.2, mb: 2.5, py: 1.2, px: 2, bgcolor: 'rgba(255,255,255,0.06)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.1)' }}>
+                  <Typography variant="body2" fontWeight={800} sx={{ color: '#94a3b8' }}>
+                    Giá:
+                  </Typography>
+                  <Typography variant="h6" fontWeight={900} sx={{ color: '#fde047' }}>
+                    {HABITAT_UNLOCK_COST[biome]?.gold.toLocaleString()} 🪙
+                  </Typography>
+                  {(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 && (
+                    <Typography variant="h6" fontWeight={900} sx={{ color: '#38bdf8' }}>
+                      + {HABITAT_UNLOCK_COST[biome]?.gems} 💎
+                    </Typography>
+                  )}
+                </Box>
+
+                <Tooltip
+                  title={
+                    resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)
+                      ? `Bấm để mở khóa vĩnh viễn ${currentBiome.name}. Nuôi thêm tối đa 8 linh thú và tăng tốc độ tích lũy tài nguyên AFK!`
+                      : `Chưa đủ tài nguyên. Cần ${(HABITAT_UNLOCK_COST[biome]?.gold ?? 0).toLocaleString('vi-VN')} Vàng (Đang có: ${resources.gold.toLocaleString('vi-VN')}) ${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? `và ${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0)} Ngọc (Đang có: ${resources.gems})` : ''}`
+                  }
+                  arrow
+                >
+                  <span>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      size="large"
+                      disabled={resources.gold < (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) || resources.gems < (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)}
+                      onClick={() => handleUnlockCurrentBiome(biome)}
+                      sx={{
+                        py: 1.2,
+                        borderRadius: 2,
+                        fontWeight: 900,
+                        fontSize: '0.95rem',
+                        bgcolor: currentBiome.accentColor,
+                        color: '#000',
+                        boxShadow: `0 4px 20px ${currentBiome.accentColor}60`,
+                        '&:hover': { bgcolor: currentBiome.fenceColor },
+                        '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' },
+                      }}
+                    >
+                      {resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)
+                        ? `Mở Khóa Ngay (${HABITAT_UNLOCK_COST[biome]?.gold.toLocaleString()} 🪙${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? ` + ${HABITAT_UNLOCK_COST[biome]?.gems} 💎` : ''})`
+                        : `Chưa đủ tài nguyên để mở khóa`}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
+            </Box>
+          )}
 
           <Box
             sx={{
@@ -1347,7 +1486,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     rarity={bSpecies.rarity}
                     isShiny={b.isShiny}
                     variant={b.variant}
-                    size={74}
+                    size={84}
                     isWalking={true}
                     facingDirection="right"
                   />
@@ -1443,82 +1582,162 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 {actionFeedback}
               </Typography>
             )}
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<FeedIcon />}
-                onClick={handleDropFoodInHabitat}
-                sx={{
-                  bgcolor: '#f97316',
-                  color: '#000',
-                  fontWeight: 900,
-                  borderRadius: 2,
-                  boxShadow: '0 4px 14px rgba(249, 115, 22, 0.4)',
-                  '&:hover': { bgcolor: '#ea580c' },
-                }}
-              >
-                Cho ăn ({resources.foodBait})
-              </Button>
+            {isCurrentBiomeUnlocked ? (
+              <>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  <Tooltip
+                    title={
+                      resources.foodBait >= 1
+                        ? '🥩 Cho Linh thú ăn: Tăng +5 Điểm Thân Mật. Khi Thân Mật tăng sẽ cộng tối đa +10% toàn bộ chỉ số chiến đấu và mở khóa điều kiện Tiến Hóa.'
+                        : '🥩 Bạn đã hết Thức ăn (Thịt). Hãy vào "Săn Thức Ăn" (Rắn Săn Mồi) để kiếm thêm thịt hoàn toàn miễn phí!'
+                    }
+                    arrow
+                  >
+                    <span>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<FeedIcon />}
+                        onClick={handleDropFoodInHabitat}
+                        disabled={resources.foodBait < 1}
+                        sx={{
+                          bgcolor: '#f97316',
+                          color: '#000',
+                          fontWeight: 900,
+                          borderRadius: 2,
+                          boxShadow: '0 4px 14px rgba(249, 115, 22, 0.4)',
+                          '&:hover': { bgcolor: '#ea580c' },
+                          '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' },
+                        }}
+                      >
+                        Cho ăn (🥩 x1) · Còn {resources.foodBait}
+                      </Button>
+                    </span>
+                  </Tooltip>
 
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<PetIcon />}
-                onClick={() => handleClickHabitatBeast(activeBeast)}
-                sx={{
-                  bgcolor: '#ec4899',
-                  color: '#fff',
-                  fontWeight: 900,
-                  borderRadius: 2,
-                  '&:hover': { bgcolor: '#db2777' },
-                }}
-              >
-                Vuốt ve
-              </Button>
-            </Box>
+                  <Tooltip
+                    title="❤️ Vuốt ve Linh thú: Tăng +2 Điểm Thân Mật ngay lập tức. Hồi chiêu 30 giây giữa mỗi lần tương tác."
+                    arrow
+                  >
+                    <Button
+                      size="small"
+                      variant="contained"
+                      startIcon={<PetIcon />}
+                      onClick={() => handleClickHabitatBeast(activeBeast)}
+                      sx={{
+                        bgcolor: '#ec4899',
+                        color: '#fff',
+                        fontWeight: 900,
+                        borderRadius: 2,
+                        '&:hover': { bgcolor: '#db2777' },
+                      }}
+                    >
+                      Vuốt ve (+2 Thân Mật)
+                    </Button>
+                  </Tooltip>
+                </Box>
 
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<AfkIcon />}
-                onClick={handleCollectAfk}
-                aria-label={
-                  afkPeek.gold > 0
-                    ? `Thu hoạch ${afkPeek.gold} vàng và ${afkPeek.food} thức ăn`
-                    : 'Thu hoạch, chưa có phần thưởng'
-                }
-                sx={{
-                  background: afkPeek.gold > 0
-                    ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
-                    : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
-                  color: '#000',
-                  fontWeight: 900,
-                  borderRadius: 2,
-                  textTransform: 'none',
-                }}
-              >
-                {afkPeek.gold > 0 ? `Thu hoạch · ${afkPeek.gold} vàng` : 'Thu hoạch · trống'}
-              </Button>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  <Tooltip
+                    title={
+                      afkPeek.gold > 0
+                        ? `📦 Thu hoạch tài nguyên tự động: Đang tích lũy ${afkPeek.gold.toLocaleString('vi-VN')} Vàng${afkPeek.food > 0 ? ` và ${afkPeek.food} Thịt` : ''}. Chuồng tự động sản xuất tài nguyên liên tục kể cả khi bạn offline (tối đa 12 giờ).`
+                        : '📦 Tích lũy tự động (AFK): Chuồng sẽ tự động tích lũy Vàng và Thức ăn liên tục theo thời gian (kể cả khi offline, tối đa 12 giờ). Nâng cấp chuồng để tăng sản lượng.'
+                    }
+                    arrow
+                  >
+                    <Button
+                      size="small"
+                      variant="contained"
+                      startIcon={<AfkIcon />}
+                      onClick={handleCollectAfk}
+                      aria-label={
+                        afkPeek.gold > 0
+                          ? `Thu hoạch tự động ${afkPeek.gold} vàng và ${afkPeek.food} thức ăn`
+                          : 'Tích luỹ tự động, chưa có phần thưởng'
+                      }
+                      sx={{
+                        background: afkPeek.gold > 0
+                          ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                          : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
+                        color: '#000',
+                        fontWeight: 900,
+                        borderRadius: 2,
+                        textTransform: 'none',
+                      }}
+                    >
+                      {afkPeek.gold > 0
+                        ? `Thu Hoạch Tự Động · +${afkPeek.gold} 🪙${afkPeek.food > 0 ? ` +${afkPeek.food} 🥩` : ''}`
+                        : 'Tích Lũy Tự Động · Đang chờ'}
+                    </Button>
+                  </Tooltip>
 
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<TeamIcon />}
-                onClick={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))}
+                  <Tooltip
+                    title="⚔️ Bàn Cờ Trận Hình: Sắp xếp vị trí xuất chiến 4vs4 của các linh thú. Hàng trước (Hộ Vệ, Đấu Sĩ che chắn) & Hàng sau (Xạ Thủ, Hỗ Trợ gây sát thương)."
+                    arrow
+                  >
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<TeamIcon />}
+                      onClick={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))}
+                      sx={{
+                        bgcolor: 'rgba(9, 14, 23, 0.85)',
+                        borderColor: '#38bdf8',
+                        color: '#38bdf8',
+                        fontWeight: 900,
+                        borderRadius: 2,
+                        textTransform: 'none',
+                      }}
+                    >
+                      ⚔️ Trận hình 4vs4
+                    </Button>
+                  </Tooltip>
+
+                  {onOpenSlither && (
+                    <Tooltip
+                      title="🎮 Mini-Game Săn Mồi: Điều khiển Rắn Săn Mồi thu thập thức ăn và ngọc quý để kiếm Thịt (cho ăn) và Vàng hoàn toàn miễn phí!"
+                      arrow
+                    >
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={onOpenSlither}
+                        sx={{
+                          bgcolor: 'rgba(9, 14, 23, 0.85)',
+                          borderColor: 'rgba(56, 189, 248, 0.4)',
+                          color: '#7dd3fc',
+                          fontWeight: 900,
+                          borderRadius: 2,
+                          textTransform: 'none',
+                          '&:hover': { borderColor: '#38bdf8', bgcolor: 'rgba(56,189,248,0.1)' },
+                        }}
+                      >
+                        🎮 Kiếm Thịt (Săn Mồi)
+                      </Button>
+                    </Tooltip>
+                  )}
+                </Box>
+              </>
+            ) : (
+              <Box
                 sx={{
-                  bgcolor: 'rgba(9, 14, 23, 0.85)',
-                  borderColor: '#38bdf8',
-                  color: '#38bdf8',
-                  fontWeight: 900,
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  py: 0.9,
+                  px: 2,
+                  bgcolor: 'rgba(15,23,42,0.92)',
                   borderRadius: 2,
-                  textTransform: 'none',
+                  border: `1px dashed ${currentBiome.fenceColor}`,
                 }}
               >
-                Sửa đội
-              </Button>
-            </Box>
+                <Typography variant="body2" sx={{ color: '#e2e8f0', fontWeight: 800, fontSize: '0.85rem' }}>
+                  👀 Bạn đang xem trước {currentBiome.name}. Bấm nút "Mở Khóa Ngay" ở khung chính giữa để sở hữu chuồng này!
+                </Typography>
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>
@@ -1526,7 +1745,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
       {view === 'roster' && (
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.2, overflow: { xs: 'auto', sm: 'hidden' } }}>
-        <Box sx={{ width: { sm: 300 }, flex: { xs: '0 1 auto', sm: '0 0 300px' }, maxHeight: { xs: '34%', sm: 'none' }, minHeight: 0, minWidth: 0, display: 'flex' }}>
+        <Box sx={{ width: { sm: 460, md: 500, lg: 540 }, flex: { xs: '0 1 auto', sm: '0 0 460px', md: '0 0 500px', lg: '0 0 540px' }, maxHeight: { xs: '45%', sm: 'none' }, minHeight: 0, minWidth: 0, display: 'flex' }}>
           <Box
             sx={{
               p: 1.2,
@@ -1555,70 +1774,87 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
               </Box>
             </Box>
 
-            {/* LIVE 3V3 ACTIVE TEAM SLOTS BAR WITH 1-CLICK DESELECT */}
+            {/* LIVE 3V3 / 4V4 ACTIVE TEAM FORMATION BOARD */}
             <Box
               sx={{
                 mb: 1.5,
-                p: 1,
-                borderRadius: 2,
+                p: { xs: 0.6, sm: 1 },
+                borderRadius: 2.5,
                 bgcolor: 'rgba(9, 14, 23, 0.9)',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
               }}
             >
-              <Typography variant="caption" fontWeight={900} sx={{ color: '#38bdf8', display: 'block', mb: 0.2, fontSize: '0.72rem' }}>
-                Đội {team.filter(Boolean).length} thú
-              </Typography>
               {renderFormation()}
             </Box>
 
             {/* 5-Group Filter Bar */}
-            <Box sx={{ display: 'flex', gap: 0.6, mb: 1.2 }} role="group" aria-label="Lọc theo tộc">
-              <Button
-                size="small"
-                aria-pressed={selectedGroup === 'all'}
-                aria-label="Tất cả"
-                onClick={() => setSelectedGroup('all')}
-                sx={{
-                  minWidth: 32,
-                  width: 32,
-                  height: 32,
-                  p: 0,
-                  borderRadius: '50%',
-                  fontSize: '0.85rem',
-                  bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'transparent',
-                  color: selectedGroup === 'all' ? '#082f49' : '#94a3b8',
-                  border: '1px solid',
-                  borderColor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.16)',
-                }}
-              >
-                ✦
-              </Button>
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 0.6,
+                mb: 1.2,
+                overflowX: 'auto',
+                pb: 0.4,
+                '::-webkit-scrollbar': { height: 4 },
+                '::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.15)', borderRadius: 2 },
+              }}
+              role="group"
+              aria-label="Lọc theo tộc linh thú"
+            >
+              <Tooltip title="Tất cả" arrow>
+                <Button
+                  size="small"
+                  aria-pressed={selectedGroup === 'all'}
+                  aria-label="Tất cả"
+                  onClick={() => setSelectedGroup('all')}
+                  sx={{
+                    px: 1.1,
+                    py: 0.35,
+                    borderRadius: 2,
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap',
+                    textTransform: 'none',
+                    bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.04)',
+                    color: selectedGroup === 'all' ? '#082f49' : '#94a3b8',
+                    border: '1px solid',
+                    borderColor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.14)',
+                    flexShrink: 0,
+                    '&:hover': { bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.08)' },
+                  }}
+                >
+                  ✦ Tất cả
+                </Button>
+              </Tooltip>
               {(Object.keys(GROUP_CONFIG) as CreatureGroup[]).map((grpKey) => {
                 const gCfg = GROUP_CONFIG[grpKey];
                 const isAct = selectedGroup === grpKey;
                 return (
-                  <Button
-                    key={grpKey}
-                    size="small"
-                    aria-pressed={isAct}
-                    aria-label={gCfg.label}
-                    onClick={() => setSelectedGroup(grpKey)}
-                    sx={{
-                      minWidth: 32,
-                      width: 32,
-                      height: 32,
-                      p: 0,
-                      borderRadius: '50%',
-                      fontSize: '0.95rem',
-                      bgcolor: isAct ? gCfg.color : 'transparent',
-                      color: isAct ? '#0f172a' : '#e2e8f0',
-                      border: '1px solid',
-                      borderColor: isAct ? gCfg.color : 'rgba(255,255,255,0.16)',
-                      '&:hover': { bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.06)' },
-                    }}
-                  >
-                    {gCfg.icon}
-                  </Button>
+                  <Tooltip key={grpKey} title={gCfg.label} arrow>
+                    <Button
+                      size="small"
+                      aria-pressed={isAct}
+                      aria-label={gCfg.label}
+                      onClick={() => setSelectedGroup(grpKey)}
+                      sx={{
+                        px: 1.1,
+                        py: 0.35,
+                        borderRadius: 2,
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        whiteSpace: 'nowrap',
+                        textTransform: 'none',
+                        bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.04)',
+                        color: isAct ? '#0f172a' : '#e2e8f0',
+                        border: '1px solid',
+                        borderColor: isAct ? gCfg.color : 'rgba(255,255,255,0.14)',
+                        flexShrink: 0,
+                        '&:hover': { bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.08)' },
+                      }}
+                    >
+                      {gCfg.icon} {gCfg.label}
+                    </Button>
+                  </Tooltip>
                 );
               })}
             </Box>
@@ -1628,13 +1864,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 flex: 1,
                 minHeight: 0,
                 display: 'grid',
-                gridTemplateColumns: { xs: 'none', sm: 'repeat(3, minmax(0, 1fr))' },
-                gridAutoFlow: { xs: 'column', sm: 'row' },
-                gridAutoColumns: { xs: '92px', sm: 'auto' },
+                gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
                 alignContent: 'start',
-                gap: 0.7,
-                overflowX: { xs: 'auto', sm: 'hidden' },
-                overflowY: { xs: 'hidden', sm: 'auto' },
+                gap: { xs: 0.5, sm: 0.7 },
+                overflowY: 'auto',
                 pr: 0.4,
               }}
             >
@@ -1706,12 +1939,66 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                     <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1 }}>
                       {'★'.repeat(Math.max(1, b.stars))}
                     </Typography>
-                    <Typography variant="caption" fontWeight={800} title={b.nickname} sx={{ display: 'block', color: '#f8fafc', lineHeight: 1.2 }}>
+                    <Typography
+                      variant="caption"
+                      fontWeight={800}
+                      title={b.nickname}
+                      sx={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        color: '#f8fafc',
+                        lineHeight: 1.15,
+                        minHeight: 26,
+                        mt: 0.2,
+                        fontSize: { xs: '0.64rem', sm: '0.7rem' },
+                        wordBreak: 'break-word',
+                      }}
+                    >
                       {b.nickname}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: bElem.color, fontSize: '0.62rem', fontWeight: 800 }}>
-                      {bElem.icon} {bElem.label} · Lv.{b.level}
-                    </Typography>
+                    <Tooltip title={getElementAdvantageTooltip(bSpecies.element)} arrow>
+                      <Box
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 0.3,
+                          px: 0.5,
+                          py: 0.15,
+                          borderRadius: 1,
+                          bgcolor: `${bElem.color}15`,
+                          border: `1px solid ${bElem.color}35`,
+                          cursor: 'help',
+                          mt: 0.3,
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: bElem.color,
+                            fontSize: { xs: '0.58rem', sm: '0.62rem' },
+                            fontWeight: 800,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {bElem.icon} {bElem.label}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: '#94a3b8',
+                            fontSize: { xs: '0.55rem', sm: '0.6rem' },
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          · Lv.{b.level}
+                        </Typography>
+                      </Box>
+                    </Tooltip>
                   </Box>
                 );
               })}
@@ -1753,7 +2040,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           Sổ tay {codexDiscoveredCount}/{codexTotalCount}
         </DialogTitle>
         <DialogContent>
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1 }}>
+          <Box sx={{ position: 'sticky', top: 0, zIndex: 5, bgcolor: '#090e17', pt: 0.5, pb: 1, mb: 1, borderBottom: '1px solid rgba(148,163,184,0.18)', boxShadow: '0 6px 12px rgba(0,0,0,0.42)' }}>
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             <TextField
               fullWidth
               size="small"
@@ -1772,6 +2060,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             >
               Lọc
             </Button>
+          </Box>
           </Box>
           {codexFiltersOpen && (
           <Box sx={{ mb: 1.25 }}>
@@ -1874,12 +2163,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           </Box>
           </Box>
           )}
-          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mb: 1 }}>
-            {codexEntries.length} loài
-          </Typography>
           <Box>
           {codexLookId && (
-            <Box sx={{ position: 'sticky', top: 0, zIndex: 2, mb: 1.25, bgcolor: '#090e17' }}>
+            <Box sx={{ position: 'sticky', top: 64, zIndex: 4, mb: 1.25, bgcolor: '#090e17', borderRadius: 2 }}>
               <CodexFormLook speciesId={codexLookId} beasts={beasts} />
             </Box>
           )}
@@ -1966,11 +2252,69 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 {title}
               </DialogTitle>
               <DialogContent>
+                {habitatConfirm.type === 'unlock' && (
+                  <Box
+                    sx={{
+                      mb: 2,
+                      minHeight: 118,
+                      px: 2,
+                      py: 1.5,
+                      borderRadius: 2.5,
+                      overflow: 'hidden',
+                      position: 'relative',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 2,
+                      backgroundImage: targetConfig.skyBg,
+                      backgroundSize: 'cover',
+                      border: `1px solid ${targetConfig.fenceColor}88`,
+                      boxShadow: `inset 0 -28px 0 ${targetConfig.fenceColor}22`,
+                    }}
+                  >
+                    <Box
+                      aria-hidden
+                      sx={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: '38%',
+                        backgroundImage: targetConfig.groundBg,
+                        backgroundSize: 'cover',
+                        opacity: 0.85,
+                      }}
+                    />
+                    <Typography aria-hidden sx={{ fontSize: 54, lineHeight: 1, filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.4))' }}>
+                      {HABITAT_PREVIEW_ICON[targetBiome]}
+                    </Typography>
+                    <Box sx={{ position: 'relative', zIndex: 1 }}>
+                      <Typography fontWeight={900} sx={{ color: '#fff', textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
+                        {targetConfig.shortName}
+                      </Typography>
+                      <Typography variant="caption" sx={{ display: 'block', color: '#f8fafc', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
+                        Chuồng cấp 1 · tối đa 4 thú
+                      </Typography>
+                    </Box>
+                    <Box
+                      aria-hidden
+                      sx={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'linear-gradient(90deg, rgba(2,6,23,0.1), rgba(2,6,23,0.55))',
+                      }}
+                    />
+                  </Box>
+                )}
                 <Typography variant="body2" sx={{ color: '#fde047', fontWeight: 900 }}>
                   {habitatConfirm.type === 'unlock'
                     ? `${unlockCost.gold.toLocaleString('vi-VN')} vàng${unlockCost.gems ? ` + ${unlockCost.gems}💎` : ''}`
                     : `${upgradeCost.toLocaleString('vi-VN')} vàng`}
                 </Typography>
+                {habitatConfirm.type === 'unlock' && (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.75, color: '#cbd5e1' }}>
+                    Mở chuồng tăng thưởng AFK; không mở khóa loài.
+                  </Typography>
+                )}
               </DialogContent>
               <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={() => setHabitatConfirm(null)} sx={{ color: '#cbd5e1', fontWeight: 800 }}>
@@ -1985,7 +2329,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         })()}
       </Dialog>
 
-      {/* 3v3 Team Selection Modal */}
+      {/* 4v4 Team Selection Modal */}
       <Dialog
         open={openTeamModal}
         onClose={() => setOpenTeamModal(false)}
@@ -1995,7 +2339,10 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       >
         <DialogContent sx={{ p: 3 }}>
           <Typography variant="h6" fontWeight={900} sx={{ color: '#38bdf8', mb: 0.4 }}>
-            Sửa đội
+            Đội hình 4vs4
+          </Typography>
+          <Typography variant="caption" sx={{ display: 'block', color: '#94a3b8', mb: 1 }}>
+            Tối đa {TEAM_BEAST_LIMIT} thú · 4 ô trước, 4 ô sau.
           </Typography>
           <Box sx={{ mb: 1.5 }}>{renderFormation()}</Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>

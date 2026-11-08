@@ -5,6 +5,7 @@ import {
   getRankTier,
   submitMatchToBackend,
 } from "../services/slitherCareerService";
+import { beastInventoryService } from "../services/beastInventoryService";
 import { generateRandomNickname } from "../services/nicknameService";
 import { detectSnakeHit, resolveHeadOnDeath, checkWallCollision, getCollisionBounds, getWallProximity, calculateTurnSpeed, calculateBotDifficulty, isHeadNearBodyAabb, type CollisionBounds } from "../slitherCollision";
 import { SlitherCareerModal } from "./SlitherCareerModal";
@@ -443,6 +444,7 @@ export function SlitherArena() {
   const [deathReason, setDeathReason] = useState("Va thân đối thủ.");
   const [finalScore, setFinalScore] = useState(0);
   const [finalKills, setFinalKills] = useState(0);
+  const [earnedReward, setEarnedReward] = useState<{ food: number; gold: number } | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [leaderboard, setLeaderboard] = useState<{ name: string; score: number; isMe: boolean }[]>([]);
   const [playerStats, setPlayerStats] = useState({ length: INITIAL_LENGTH, score: 0, kills: 0 });
@@ -761,6 +763,7 @@ export function SlitherArena() {
 
     setIsPlaying(true);
     setIsDead(false);
+    setEarnedReward(null);
   };
 
   // Unified Realtime Multiplayer: WebSocket (cross-device room) + BroadcastChannel per room
@@ -1584,6 +1587,13 @@ export function SlitherArena() {
           setFinalScore(player.score);
           setFinalKills(player.kills);
 
+          // Reward meat & gold to Sanctuary inventory
+          const foodGained = Math.min(30, Math.max(1, Math.floor(player.score / 120)));
+          const goldGained = Math.floor(player.score / 25) + player.kills * 40;
+          beastInventoryService.addFoodBait(foodGained);
+          beastInventoryService.addGold(goldGained);
+          setEarnedReward({ food: foodGained, gold: goldGained });
+
           const currentCareer = gameStateRef.current.careerStats;
           const board = gameStateRef.current.leaderboard;
           const wasTop1 = board.length > 0 && board[0].isMe;
@@ -2199,7 +2209,7 @@ export function SlitherArena() {
       >
         <Box sx={{ display: "flex", gap: 0.8, alignItems: "center" }}>
           {/* Career & Achievements Button */}
-          <Tooltip title="Xem Hồ Sơ Danh Vọng, Cấp Bậc & Kỷ Lục Cá Nhân">
+          <Tooltip title="Hồ sơ & kỷ lục">
             <Button
               size="small"
               onClick={() => setOpenCareerModal(true)}
@@ -2221,7 +2231,7 @@ export function SlitherArena() {
             </Button>
           </Tooltip>
           {/* Graphics Quality Toggle Button */}
-          <Tooltip title={qualityMode === "smooth" ? "Đang bật: Chế độ Siêu Mượt (Click để đổi sang Đồ Họa Cao)" : "Đang bật: Đồ Họa Cao (Click để chuyển sang Siêu Mượt)"}>
+          <Tooltip title={qualityMode === "smooth" ? "Đang bật siêu mượt · nhấn để đổi" : "Đang bật đồ họa cao · nhấn để đổi"}>
             <Button
               size="small"
               onClick={toggleQuality}
@@ -2241,7 +2251,7 @@ export function SlitherArena() {
                 },
               }}
             >
-              {qualityMode === "smooth" ? "⚡ Mượt 60 FPS" : "✨ Đồ Họa Cao"}
+              {qualityMode === "smooth" ? "⚡ Siêu mượt" : "✨ Đồ họa cao"}
             </Button>
           </Tooltip>
 
@@ -2801,6 +2811,28 @@ export function SlitherArena() {
                 </Typography>
               </Box>
             </Box>
+
+            {earnedReward && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "center",
+                  gap: 2,
+                  mb: 2,
+                  p: 1.2,
+                  borderRadius: 2,
+                  bgcolor: "rgba(16, 185, 129, 0.12)",
+                  border: "1px solid rgba(16, 185, 129, 0.3)",
+                }}
+              >
+                <Typography variant="body2" fontWeight={800} sx={{ color: "#34d399" }}>
+                  🍖 +{earnedReward.food} Thịt
+                </Typography>
+                <Typography variant="body2" fontWeight={800} sx={{ color: "#fde047" }}>
+                  🪙 +{earnedReward.gold} Vàng
+                </Typography>
+              </Box>
+            )}
 
             {isRecordMatch && (
               <Chip

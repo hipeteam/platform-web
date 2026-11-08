@@ -22,6 +22,7 @@ import {
   Star as StarIcon,
 } from '@mui/icons-material';
 import { isWeekendRest, vietnamWeekday } from '../../services/remainingWorkLine';
+import { getTodayKey } from '../../services/waterTrackerService';
 import { Language } from '../../types/daylight.types';
 
 interface DailyGoalsViewProps {
@@ -34,8 +35,6 @@ interface GoalItem {
   text: string;
   completed: boolean;
 }
-
-const getTodayKey = () => new Date().toISOString().slice(0, 10);
 
 const PRESET_SUGGESTIONS = {
   vi: [

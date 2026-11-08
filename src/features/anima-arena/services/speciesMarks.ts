@@ -27,6 +27,14 @@ const MARKED = new Set([
   'shade_naga',
   'silt_serpent',
   'storm_serpent',
+  'gleam_fox',
+  'solar_lion_king',
+  'tyrant_rex_emperor',
+  'titan_boar_king',
+  'glacier_saber_lord',
+  'quartz_golem',
+  'astral_white_tiger',
+  'eternal_phoenix_god',
 ]);
 
 export function speciesHasBodyMarks(speciesId: string): boolean {
@@ -507,5 +515,16 @@ export function attachSpeciesMarks(
   if (speciesId === 'sky_dragon') addEasternHide(host, materials, colors);
   if (speciesId === 'shade_naga') addCobraHood(host, materials, colors);
   if (speciesId === 'storm_serpent') addStormMane(host, materials, colors);
+  if (speciesId === 'gleam_fox') addFoxTails(host, materials, colors, 2);
+  if (speciesId === 'solar_lion_king') addStormMane(host, materials, colors);
+  if (speciesId === 'tyrant_rex_emperor') addSpinePlates(host, materials, colors, 5, 0.12);
+  if (speciesId === 'titan_boar_king') {
+    addTusks(host, materials, colors);
+    addStoneShoulders(host, materials, colors);
+  }
+  if (speciesId === 'glacier_saber_lord') addTusks(host, materials, colors);
+  if (speciesId === 'quartz_golem') addStoneShoulders(host, materials, colors);
+  if (speciesId === 'astral_white_tiger') addStoneShoulders(host, materials, colors);
+  if (speciesId === 'eternal_phoenix_god') addEmpressHalo(host, materials, colors);
   return materials;
 }

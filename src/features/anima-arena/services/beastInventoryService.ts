@@ -28,6 +28,18 @@ import {
 } from './beastEconomy';
 import { hasSuitableBeastModel } from './beastModelCatalog';
 import { getGachaEligibleSpecies } from './gachaModelPool';
+import {
+  ARENA_SKIN_CATALOG,
+  COSMETIC_GACHA_BANNER,
+  PEDESTAL_CATALOG,
+  rollCosmeticGachaItem,
+  type ArenaSkinId,
+  type CosmeticItemDef,
+  type CosmeticPullResult,
+  type HabitatBiomeId,
+  type PedestalSkinId,
+} from './arenaCosmeticsCatalog';
+export type { ArenaSkinId, CosmeticItemDef, CosmeticPullResult, HabitatBiomeId, PedestalSkinId } from './arenaCosmeticsCatalog';
 
 export const DEFAULT_RUNE_STOCK: Record<SpiritRuneType, number> = {
   fury: 1,
@@ -82,6 +94,37 @@ const STORAGE_KEY_CLEARED_STAGES = 'anima_beasts_cleared_stages_v1';
 const STORAGE_KEY_FIRST_CLEAR_REWARDS = 'anima_beasts_first_clear_rewards_v1';
 const STORAGE_KEY_ONBOARDING = 'anima_beasts_onboarding_v1';
 const STORAGE_KEY_STARTER_WELCOME = 'anima_beasts_starter_welcome_v1';
+export const STORAGE_KEY_STARTER_CLAIMED = 'anima_beasts_starter_claimed_v1';
+const STORAGE_KEY_PEDESTALS = 'anima_beasts_unlocked_pedestals_v1';
+const STORAGE_KEY_EQUIPPED_PEDESTAL = 'anima_beasts_equipped_pedestal_v1';
+const STORAGE_KEY_ARENAS = 'anima_beasts_unlocked_arenas_v1';
+const STORAGE_KEY_EQUIPPED_ARENA = 'anima_beasts_equipped_arena_v1';
+export const CLEAN_SLATE_EPOCH = 'production_clean_slate_2026_11_08_v2_4v4';
+const STORAGE_KEY_CLEAN_SLATE = 'devnexus_clean_slate_epoch';
+
+export function enforceCleanSlateWipe(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const current = localStorage.getItem(STORAGE_KEY_CLEAN_SLATE);
+    if (current !== CLEAN_SLATE_EPOCH) {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith('anima_') || key.startsWith('devnexus_') || key.startsWith('slither_'))) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.clear();
+      }
+      localStorage.setItem(STORAGE_KEY_CLEAN_SLATE, CLEAN_SLATE_EPOCH);
+    }
+  } catch {
+    // ignore
+  }
+}
+enforceCleanSlateWipe();
 const STORAGE_KEY_WAY_QUESTS = 'anima_beasts_way_quests_v1';
 const STORAGE_KEY_PET_COOLDOWN = 'anima_beasts_pet_cooldown_v1';
 let memoryClearedStages: number[] | null = null;
@@ -119,6 +162,11 @@ const SCOPED_SAVE_KEYS = [
   STORAGE_KEY_ONBOARDING,
   STORAGE_KEY_WAY_QUESTS,
   STORAGE_KEY_STARTER_WELCOME,
+  STORAGE_KEY_STARTER_CLAIMED,
+  STORAGE_KEY_PEDESTALS,
+  STORAGE_KEY_EQUIPPED_PEDESTAL,
+  STORAGE_KEY_ARENAS,
+  STORAGE_KEY_EQUIPPED_ARENA,
   STORAGE_KEY_PET_COOLDOWN,
   STORAGE_KEY_FULL_DEPLOY_RESET_V6,
 ];
@@ -312,13 +360,13 @@ export interface LevelSquishResult {
 
 export type LevelResetResult = LevelSquishResult;
 
-export type HabitatBiomeId = 'forest' | 'volcano' | 'ocean' | 'thunder';
-
 export const HABITAT_UNLOCK_COST: Record<HabitatBiomeId, { gold: number; gems: number; label: string }> = {
   forest: { gold: 0, gems: 0, label: 'Chuồng Rừng Linh Mộc' },
   volcano: { gold: 1800, gems: 0, label: 'Chuồng Hỏa Sơn' },
   ocean: { gold: 2500, gems: 80, label: 'Chuồng Thủy Cung' },
   thunder: { gold: 3500, gems: 150, label: 'Chuồng Đảo Thiên Lôi' },
+  aurora: { gold: 4800, gems: 220, label: 'Chuồng Cực Quang Băng Tuyết' },
+  celestial: { gold: 6500, gems: 320, label: 'Chuồng Thiên Hà Tinh Tú' },
 };
 
 export interface UserResources {
@@ -353,6 +401,7 @@ export const FAIR_STARTER_POOLS = {
   fighter: ['ember_lizard', 'granite_boar', 'rift_wolf'],
   tank: ['aqua_turtle'],
   support: ['rabbit_moon', 'seed_sprout', 'dew_moth', 'soot_bat', 'lumen_hare', 'spore_mushnub'],
+  ranged: ['fox_spirit', 'gale_falcon', 'static_finch'],
 } as const;
 
 const LEGACY_UNMODELLED_STARTER_SUPPORT = new Set(['moss_slug', 'rime_priest']);
@@ -361,12 +410,14 @@ const STARTER_NICKNAMES: Record<string, string> = {
   ember_lizard: 'Tiểu Hỏa Tích',
   aqua_turtle: 'Tiểu Thủy Quy',
   rabbit_moon: 'Tiểu Ngọc Thố',
+  fox_spirit: 'Tiểu Linh Hồ',
 };
 
 const STARTER_SPECIES = new Set<string>([
   ...FAIR_STARTER_POOLS.fighter,
   ...FAIR_STARTER_POOLS.tank,
   ...FAIR_STARTER_POOLS.support,
+  ...FAIR_STARTER_POOLS.ranged,
 ]);
 
 function pickStarter(pool: readonly string[], random: () => number): string {
@@ -376,9 +427,9 @@ function pickStarter(pool: readonly string[], random: () => number): string {
   return pool[index];
 }
 
-export const TEAM_SLOT_COUNT = 6;
-export const TEAM_FRONT_ROW = 3;
-export const TEAM_BEAST_LIMIT = 3;
+export const TEAM_SLOT_COUNT = 8;
+export const TEAM_FRONT_ROW = 4;
+export const TEAM_BEAST_LIMIT = 4;
 
 /** A formation slot is 0–2 on the front row or 3–5 on the back row. */
 export function teamSlotIndex(value: unknown): number | null {
@@ -408,32 +459,65 @@ function keepFirstBeasts(ids: string[]): string[] {
   return next;
 }
 
-/** A saved length of 6 keeps empty slots. A shorter legacy list fills the front row from the left. At most 3 beasts stay on the team. */
+export function getEvolutionLine(speciesId: string): string[] {
+  const previous = new Map<string, string>();
+  for (const entry of Object.values(BEAST_CATALOG)) {
+    if (entry.evolvesTo) previous.set(entry.evolvesTo, entry.id);
+  }
+  let root = speciesId;
+  const guard = new Set<string>();
+  while (previous.has(root) && !guard.has(root)) {
+    guard.add(root);
+    root = previous.get(root) || root;
+  }
+  const line = [root];
+  const seen = new Set(line);
+  let cursor = BEAST_CATALOG[root];
+  while (cursor?.evolvesTo && !seen.has(cursor.evolvesTo)) {
+    seen.add(cursor.evolvesTo);
+    line.push(cursor.evolvesTo);
+    cursor = BEAST_CATALOG[cursor.evolvesTo];
+  }
+  return line;
+}
+
+/** A saved length of 8 keeps empty slots. A shorter legacy list fills 2 front and 2 back. At most 4 beasts stay on the team. */
 export function normalizeTeamSlotIds(ids: string[]): string[] {
   const raw = Array.isArray(ids) ? ids.map((id) => (typeof id === 'string' ? id : '')) : [];
   if (raw.length === TEAM_SLOT_COUNT) return keepFirstBeasts(raw);
   const compact = raw.filter((id) => id.length > 0).slice(0, TEAM_BEAST_LIMIT);
   const next = Array.from({ length: TEAM_SLOT_COUNT }, () => '');
-  compact.forEach((id, index) => {
-    next[index] = id;
-  });
+  if (compact.length === 4) {
+    next[0] = compact[0];
+    next[1] = compact[1];
+    next[4] = compact[2];
+    next[5] = compact[3];
+  } else {
+    compact.forEach((id, index) => {
+      next[index] = id;
+    });
+  }
   return next;
 }
 
-export function rollFairStarterSpecies(random: () => number = Math.random): [string, string, string] {
+export function rollFairStarterSpecies(random: () => number = Math.random): [string, string, string, string] {
   return [
     pickStarter(FAIR_STARTER_POOLS.fighter, random),
     pickStarter(FAIR_STARTER_POOLS.tank, random),
     pickStarter(FAIR_STARTER_POOLS.support, random),
+    pickStarter(FAIR_STARTER_POOLS.ranged, random),
   ];
 }
 
 export function isFairOpeningRoster(speciesIds: string[]): boolean {
-  const [fighter, tank, support] = speciesIds;
-  return speciesIds.length === 3
-    && (FAIR_STARTER_POOLS.fighter as readonly string[]).includes(fighter)
+  const [fighter, tank, support, ranged] = speciesIds;
+  const baseThree = (FAIR_STARTER_POOLS.fighter as readonly string[]).includes(fighter)
     && (FAIR_STARTER_POOLS.tank as readonly string[]).includes(tank)
     && (FAIR_STARTER_POOLS.support as readonly string[]).includes(support);
+  if (speciesIds.length === 3) return baseThree;
+  return speciesIds.length === 4
+    && baseThree
+    && (FAIR_STARTER_POOLS.ranged as readonly string[]).includes(ranged);
 }
 
 function repairUnmodelledOpeningSupport(beasts: PlayerBeast[]): PlayerBeast[] {
@@ -464,7 +548,7 @@ export function createOpeningBeasts(random: () => number = Math.random): PlayerB
 
 export function saveHasProgress(snapshot: AnimaSaveSnapshot): boolean {
   const beasts = snapshot.beasts || [];
-  const grown = beasts.length !== 3 || beasts.some((beast) => (
+  const grown = (beasts.length !== 4 && beasts.length !== 3) || beasts.some((beast) => (
     beast.level > 1 || beast.stars > 1 || !STARTER_SPECIES.has(beast.speciesId)
   ));
   const resources = snapshot.resources;
@@ -549,12 +633,48 @@ export const beastInventoryService = {
     }
     const starters = createOpeningBeasts();
     this.saveBeasts(starters);
-    this.saveActiveTeam(starters.map((beast) => beast.instanceId));
+    this.saveActiveTeam([
+      starters[0]?.instanceId || '',
+      starters[1]?.instanceId || '',
+      '',
+      '',
+      starters[2]?.instanceId || '',
+      starters[3]?.instanceId || '',
+      '',
+      '',
+    ]);
+    return starters;
+  },
+
+  hasClaimedStarterBeasts(): boolean {
+    if (typeof localStorage === 'undefined') return true;
+    if (storageGet(STORAGE_KEY_STARTER_CLAIMED) === '1' || localStorage.getItem(STORAGE_KEY_STARTER_CLAIMED) === '1') {
+      return true;
+    }
+    const raw = storageGet(STORAGE_KEY_BEASTS);
+    return raw !== null && raw.length > 2;
+  },
+
+  claimStarterBeasts(): PlayerBeast[] {
+    const starters = createOpeningBeasts();
+    this.saveBeasts(starters);
+    this.saveActiveTeam([
+      starters[0]?.instanceId || '',
+      starters[1]?.instanceId || '',
+      '',
+      '',
+      starters[2]?.instanceId || '',
+      starters[3]?.instanceId || '',
+      '',
+      '',
+    ]);
+    storageSet(STORAGE_KEY_STARTER_CLAIMED, '1');
+    storageSet(STORAGE_KEY_STARTER_WELCOME, '1');
     return starters;
   },
 
   consumeStarterWelcome(skip = false): PlayerBeast[] | null {
-    if (storageGet(STORAGE_KEY_STARTER_WELCOME) === '1') return null;
+    if (storageGet(STORAGE_KEY_STARTER_WELCOME) === '1' || localStorage.getItem(STORAGE_KEY_STARTER_WELCOME) === '1') return null;
     storageSet(STORAGE_KEY_STARTER_WELCOME, '1');
     if (skip) return null;
 
@@ -907,7 +1027,14 @@ export const beastInventoryService = {
   },
 
   getBiomeLevels(): Record<HabitatBiomeId, number> {
-    const defaults: Record<HabitatBiomeId, number> = { forest: 1, volcano: 1, ocean: 1, thunder: 1 };
+    const defaults: Record<HabitatBiomeId, number> = {
+      forest: 1,
+      volcano: 1,
+      ocean: 1,
+      thunder: 1,
+      aurora: 1,
+      celestial: 1,
+    };
     try {
       const raw = storageGet(STORAGE_KEY_BIOME_LV);
       if (raw) return { ...defaults, ...JSON.parse(raw) };
@@ -1070,7 +1197,7 @@ export const beastInventoryService = {
     if (claimed.includes(id)) return 'done';
     if (id === 'team') return this.getActiveTeam().length >= 3 ? 'ready' : 'wait';
     if (id === 'clear') return this.isStageCleared(0) ? 'ready' : 'wait';
-    return this.getBeasts().length > 3 ? 'ready' : 'wait';
+    return this.getBeasts().length > TEAM_BEAST_LIMIT ? 'ready' : 'wait';
   },
 
   claimWayQuest(id: 'team' | 'clear' | 'summon'): number {
@@ -1125,7 +1252,18 @@ export const beastInventoryService = {
       // ignore
     }
     if (!lastTime && memoryLastAfkTime) lastTime = memoryLastAfkTime;
-    if (!lastTime) return { gold: 0, food: 0, hours: 0 };
+    if (!lastTime) {
+      // First visit: initialize the AFK clock so it starts counting from now
+      try {
+        if (typeof localStorage !== 'undefined') {
+          storageSet(STORAGE_KEY_AFK_TIME, now.toString());
+        }
+      } catch {
+        // ignore
+      }
+      memoryLastAfkTime = now;
+      return { gold: 0, food: 0, hours: 0 };
+    }
 
     const unlocked = this.getUnlockedBiomes();
     const levels = this.getBiomeLevels();
@@ -1575,6 +1713,10 @@ export const beastInventoryService = {
     const idx = beasts.findIndex((b) => b.instanceId === instanceId);
     if (idx === -1) return { success: false, message: 'Không tìm thấy thần thú' };
 
+    if (beasts[idx].bond >= 100) {
+      return { success: false, message: 'Thân mật đã đạt mức tối đa (100%).' };
+    }
+
     const resources = this.getResources();
     if (resources.foodBait < 1) {
       return { success: false, message: 'Hết thức ăn.' };
@@ -1643,6 +1785,20 @@ export const beastInventoryService = {
     };
   },
 
+  addGold(amount: number): void {
+    if (amount <= 0) return;
+    const res = this.getResources();
+    res.gold += Math.round(amount);
+    this.saveResources(res);
+  },
+
+  addFoodBait(amount: number): void {
+    if (amount <= 0) return;
+    const res = this.getResources();
+    res.foodBait += Math.round(amount);
+    this.saveResources(res);
+  },
+
   applyBattlePayout(payout: BattlePayout): void {
     const res = this.getResources();
     res.gold += payout.gold;
@@ -1686,8 +1842,14 @@ export const beastInventoryService = {
     this.saveResources(resources);
 
     currentBeast.speciesId = nextSpecies.id;
-    currentBeast.nickname = nextSpecies.name;
+    // Preserve custom nickname if user renamed their pet, otherwise use next form's name
+    if (!currentBeast.nickname || currentBeast.nickname === species.name) {
+      currentBeast.nickname = nextSpecies.name;
+    }
     currentBeast.equippedSkillIds = nextSpecies.skills.map((s) => s.id);
+    // Recalculate max/current HP for evolved form
+    const newMaxHp = Math.round(nextSpecies.baseStats.hp * (1 + (currentBeast.level - 1) * 0.04) * (1 + (currentBeast.stars - 1) * 0.15));
+    currentBeast.currentHp = newMaxHp;
 
     this.saveBeasts(beasts);
 
@@ -1758,8 +1920,9 @@ export const beastInventoryService = {
 
     const resources = this.getResources();
     const beasts = this.getBeasts();
-    if (beasts.some((beast) => beast.speciesId === speciesId)) {
-      return { success: false, message: 'Đã có.' };
+    const targetLine = getEvolutionLine(speciesId);
+    if (beasts.some((beast) => targetLine.includes(beast.speciesId))) {
+      return { success: false, message: 'Đã sở hữu thần thú cùng nhánh tiến hóa.' };
     }
     if (resources.shards < item.shardsCost) {
       return { success: false, message: `Cần ${item.shardsCost} mảnh.` };
@@ -1778,8 +1941,169 @@ export const beastInventoryService = {
     };
   },
 
+  // Pedestal & Arena 3D Cosmetics Inventory
+  getUnlockedPedestals(): PedestalSkinId[] {
+    try {
+      const raw = storageGet(STORAGE_KEY_PEDESTALS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const valid = parsed.filter((id): id is PedestalSkinId => id in PEDESTAL_CATALOG);
+          if (!valid.includes('stone_moss')) valid.unshift('stone_moss');
+          return valid;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return ['stone_moss'];
+  },
+
+  getEquippedPedestal(): PedestalSkinId {
+    try {
+      const raw = storageGet(STORAGE_KEY_EQUIPPED_PEDESTAL) as PedestalSkinId | null;
+      if (raw && raw in PEDESTAL_CATALOG && this.getUnlockedPedestals().includes(raw)) {
+        return raw;
+      }
+    } catch {
+      // ignore
+    }
+    return 'stone_moss';
+  },
+
+  equipPedestal(skinId: PedestalSkinId): { success: boolean; message: string } {
+    if (!(skinId in PEDESTAL_CATALOG)) return { success: false, message: 'Bục đứng không tồn tại.' };
+    if (!this.getUnlockedPedestals().includes(skinId)) {
+      return { success: false, message: 'Chưa mở khóa bục đứng này trong Gacha.' };
+    }
+    storageSet(STORAGE_KEY_EQUIPPED_PEDESTAL, skinId);
+    return { success: true, message: `Đã trang bị ${PEDESTAL_CATALOG[skinId].name}` };
+  },
+
+  getUnlockedArenas(): ArenaSkinId[] {
+    try {
+      const raw = storageGet(STORAGE_KEY_ARENAS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const valid = parsed.filter((id): id is ArenaSkinId => id in ARENA_SKIN_CATALOG);
+          if (!valid.includes('meadow_glade')) valid.unshift('meadow_glade');
+          return valid;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return ['meadow_glade'];
+  },
+
+  getEquippedArena(): ArenaSkinId {
+    try {
+      const raw = storageGet(STORAGE_KEY_EQUIPPED_ARENA) as ArenaSkinId | null;
+      if (raw && raw in ARENA_SKIN_CATALOG && this.getUnlockedArenas().includes(raw)) {
+        return raw;
+      }
+    } catch {
+      // ignore
+    }
+    return 'meadow_glade';
+  },
+
+  equipArena(arenaId: ArenaSkinId): { success: boolean; message: string } {
+    if (!(arenaId in ARENA_SKIN_CATALOG)) return { success: false, message: 'Sàn đấu không tồn tại.' };
+    if (!this.getUnlockedArenas().includes(arenaId)) {
+      return { success: false, message: 'Chưa mở khóa sàn đấu này trong Gacha.' };
+    }
+    storageSet(STORAGE_KEY_EQUIPPED_ARENA, arenaId);
+    return { success: true, message: `Đã trang bị ${ARENA_SKIN_CATALOG[arenaId].name}` };
+  },
+
+  applyCosmeticDrop(item: CosmeticItemDef): CosmeticPullResult {
+    const res = this.getResources();
+    if (item.category === 'pedestal' && item.pedestalId) {
+      const unlocked = this.getUnlockedPedestals();
+      if (!unlocked.includes(item.pedestalId)) {
+        const next = [...unlocked, item.pedestalId];
+        storageSet(STORAGE_KEY_PEDESTALS, JSON.stringify(next));
+        return { item, isNew: true, shardsReceived: 0, goldReceived: 0 };
+      }
+    } else if (item.category === 'arena' && item.arenaId) {
+      const unlocked = this.getUnlockedArenas();
+      if (!unlocked.includes(item.arenaId)) {
+        const next = [...unlocked, item.arenaId];
+        storageSet(STORAGE_KEY_ARENAS, JSON.stringify(next));
+        return { item, isNew: true, shardsReceived: 0, goldReceived: 0 };
+      }
+    } else if (item.category === 'habitat' && item.habitatBiomeId) {
+      const unlocked = this.getUnlockedBiomes();
+      if (!unlocked.includes(item.habitatBiomeId)) {
+        const next = [...unlocked, item.habitatBiomeId];
+        storageSet(STORAGE_KEY_BIOMES, JSON.stringify(next));
+        return { item, isNew: true, shardsReceived: 0, goldReceived: 0 };
+      }
+      const levels = this.getBiomeLevels();
+      const curLv = levels[item.habitatBiomeId] || 1;
+      if (curLv < 5) {
+        levels[item.habitatBiomeId] = curLv + 1;
+        storageSet(STORAGE_KEY_BIOME_LV, JSON.stringify(levels));
+        return {
+          item,
+          isNew: false,
+          upgradedHabitatLevel: curLv + 1,
+          shardsReceived: 0,
+          goldReceived: 0,
+        };
+      }
+    }
+
+    // Duplicate conversion into Shards & Gold
+    res.shards += item.shardValueOnDuplicate;
+    res.gold += item.goldValueOnDuplicate;
+    this.saveResources(res);
+    return {
+      item,
+      isNew: false,
+      shardsReceived: item.shardValueOnDuplicate,
+      goldReceived: item.goldValueOnDuplicate,
+    };
+  },
+
+  pullCosmeticGacha(pullCount: 1 | 10): { success: boolean; pulls: CosmeticPullResult[]; message: string } {
+    const cost = pullCount === 1 ? COSMETIC_GACHA_BANNER.COST_1X : COSMETIC_GACHA_BANNER.COST_10X;
+    const resources = this.getResources();
+    if (resources.gems < cost) {
+      return {
+        success: false,
+        pulls: [],
+        message: `Cần ${cost}💎 (còn ${resources.gems}).`,
+      };
+    }
+    resources.gems -= cost;
+    this.saveResources(resources);
+
+    const results: CosmeticPullResult[] = [];
+    for (let i = 0; i < pullCount; i += 1) {
+      const guaranteedEpicPlus =
+        pullCount === 10 &&
+        i === pullCount - 1 &&
+        !results.some((r) => ['Epic', 'Legendary', 'Mythic'].includes(r.item.rarity));
+      const item = rollCosmeticGachaItem(Math.random, guaranteedEpicPlus ? 'Epic' : undefined);
+      results.push(this.applyCosmeticDrop(item));
+    }
+    return {
+      success: true,
+      pulls: results,
+      message: `Quay Kiến Trúc thành công x${pullCount}!`,
+    };
+  },
+
   // Gacha Pull Logic
-  pullGacha(pullCount: 1 | 10): { success: boolean; pulls: GachaPullResult[]; message: string } {
+  pullGacha(pullCount: 1 | 10): {
+    success: boolean;
+    pulls: GachaPullResult[];
+    bonusRelics?: CosmeticPullResult[];
+    message: string;
+  } {
     const cost = pullCount === 1 ? GACHA_BANNER.COST_1X : GACHA_BANNER.COST_10X;
     const resources = this.getResources();
 
@@ -1841,9 +2165,18 @@ export const beastInventoryService = {
       const variant = roll.variant;
 
       const isShiny = variant === 'shiny';
-      const hasDuplicate = existingBeasts.some((b) => b.speciesId === chosenSpecies.id);
+      // Find existing beast either with matching speciesId OR in the same evolution line
+      const targetLine = getEvolutionLine(chosenSpecies.id);
+      const existingBeast = existingBeasts.find((b) => targetLine.includes(b.speciesId));
+      const hasDuplicate = Boolean(existingBeast);
 
-      if (hasDuplicate) {
+      if (hasDuplicate && existingBeast) {
+        // If pulled roll has a special variant and the current pet is normal, upgrade the owned pet!
+        if (variant !== 'normal' && (!existingBeast.variant || existingBeast.variant === 'normal')) {
+          existingBeast.variant = variant;
+          if (isShiny) existingBeast.isShiny = true;
+        }
+
         const shardsAmt = DUPLICATE_SHARD_BY_RARITY[chosenSpecies.rarity];
         resources.shards += shardsAmt;
 
@@ -1874,9 +2207,38 @@ export const beastInventoryService = {
     this.saveBeasts(existingBeasts);
     this.saveResources(resources);
 
+    // Bonus Relic Drops (Pedestal / Arena / Habitat) alongside Beast Summons
+    const bonusRelics: CosmeticPullResult[] = [];
+    let droppedCount = 0;
+    for (let i = 0; i < results.length; i += 1) {
+      const mustDrop =
+        pullCount === 10 &&
+        results.length - i <= COSMETIC_GACHA_BANNER.BEAST_10X_MIN_BONUS_DROPS - droppedCount;
+      const rolledDrop = Math.random() * 100 < COSMETIC_GACHA_BANNER.BEAST_PULL_BONUS_CHANCE_PERCENT;
+      if (mustDrop || rolledDrop) {
+        droppedCount += 1;
+        const item = rollCosmeticGachaItem(Math.random);
+        const applied = this.applyCosmeticDrop(item);
+        bonusRelics.push(applied);
+        results[i].bonusRelic = {
+          id: applied.item.id,
+          category: applied.item.category,
+          name: applied.item.name,
+          rarity: applied.item.rarity,
+          icon: applied.item.icon,
+          cssColor: applied.item.cssColor,
+          isNew: applied.isNew,
+          upgradedHabitatLevel: applied.upgradedHabitatLevel,
+          shardsReceived: applied.shardsReceived,
+          goldReceived: applied.goldReceived,
+        };
+      }
+    }
+
     return {
       success: true,
       pulls: results,
+      bonusRelics,
       message: `Triệu hồi thành công x${pullCount}!`,
     };
   },

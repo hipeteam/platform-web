@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -39,9 +39,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const { login, register } = useAuth();
 
   const [tab, setTab] = useState<'login' | 'register'>(defaultTab);
-  const [showPassword, setShowPassword] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Các state điều khiển linh vật và trò trốn tìm của nút đăng nhập.
+  const [passwordFocused, setPasswordFocused] = useState(false);
+  const [identifierFocused, setIdentifierFocused] = useState(false);
+  const [pointerX, setPointerX] = useState(0);
+  const [loginAttempts, setLoginAttempts] = useState(0);
+  const [loginShake, setLoginShake] = useState(false);
+  const [runawayOffset, setRunawayOffset] = useState({ x: 0, y: 0 });
+  const [isRunaway, setIsRunaway] = useState(false);
+  const loginFormRef = useRef<HTMLFormElement>(null);
 
   // Login form state
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -62,7 +73,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginIdentifier || !loginPassword) {
-      setErrorMsg(lang === 'vi' ? 'Vui lòng nhập tên đăng nhập/email và mật khẩu.' : 'Please enter your username/email and password.');
+      setErrorMsg(lang === 'vi' ? 'Chưa điền bài tập đầy đủ mà đòi nộp à? Nhập lại!' : 'The form is still empty. Fill it in first!');
+      setLoginShake(true);
+      window.setTimeout(() => setLoginShake(false), 650);
       return;
     }
 
@@ -73,11 +86,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       if (res.success) {
         onClose();
       } else {
-        setErrorMsg(res.message);
+        const nextAttempt = loginAttempts + 1;
+        setLoginAttempts(nextAttempt);
+        if (nextAttempt >= 3) {
+          setIsRunaway(true);
+          setErrorMsg('Sai hoài mệt quá, tôi đi trốn đây! F5 để xin lỗi tôi thì tôi mới đứng yên!');
+        } else {
+          setErrorMsg(nextAttempt === 1
+            ? 'Ủa, mật khẩu này mà cũng nghĩ ra được hả? Sai rồi bạn ơi!'
+            : 'Vẫn sai nha. Trí nhớ của bạn bị rò rỉ bộ nhớ (memory leak) rồi à?');
+        }
       }
     } finally {
       setLoading(false);
     }
+  };
+
+  // Tính vị trí mới của nút trong vùng form, tránh để nút chạy ra ngoài modal.
+  const moveRunawayButton = () => {
+    const form = loginFormRef.current;
+    if (!form) return;
+    const maxX = Math.max(0, form.clientWidth - 150);
+    const maxY = Math.max(0, form.clientHeight - 52);
+    setRunawayOffset({
+      x: Math.round(Math.random() * maxX - maxX / 2),
+      y: Math.round(Math.random() * Math.min(maxY, 120)),
+    });
+  };
+
+  // Mắt liếc dần theo độ dài tên đăng nhập (giới hạn để vẫn nằm trong tròng mắt).
+  const eyeLookX = Math.max(-2, Math.min(7, Math.min(loginIdentifier.length, 16) * 0.42 + pointerX));
+  const trackPandaPointer = (event: React.PointerEvent<HTMLElement>) => {
+    if (!identifierFocused || passwordFocused) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const normalizedX = (event.clientX - bounds.left) / bounds.width - 0.5;
+    setPointerX(Math.max(-2, Math.min(2, normalizedX * 4)));
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -147,12 +190,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             </Box>
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.2 }}>
-                {tab === 'login'
-                  ? (lang === 'vi' ? 'Đăng nhập' : 'Sign In')
-                  : (lang === 'vi' ? 'Tạo tài khoản mới' : 'Create an Account')}
-              </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>
-                {lang === 'vi' ? 'Lưu trữ thông tin & đồng bộ cá nhân' : 'Save preferences & personalize your workspace'}
+                {lang === 'vi' ? 'Tài khoản' : 'Account'}
               </Typography>
             </Box>
           </Box>
@@ -208,20 +246,54 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         </Tabs>
 
         {errorMsg && (
-          <Alert severity="error" sx={{ mb: 2, borderRadius: '12px', fontSize: '0.82rem' }}>
+          <Alert
+            severity="error"
+            sx={{
+              mb: 2,
+              borderRadius: '12px',
+              fontSize: '0.82rem',
+              bgcolor: isDark ? 'rgba(127, 29, 29, 0.2)' : undefined,
+              border: isDark ? '1px solid rgba(248, 113, 113, 0.3)' : undefined,
+              '& .MuiAlert-message': {
+                color: isDark ? '#fecaca' : '#7f1d1d',
+                fontWeight: 600,
+              },
+            }}
+          >
             {errorMsg}
           </Alert>
         )}
 
         {/* Tab 1: Login Form */}
         {tab === 'login' ? (
-          <Box component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8 }}>
+          <Box ref={loginFormRef} component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, position: 'relative', ...(loginShake ? { animation: 'authModalShake 0.55s ease-in-out' } : {}), '@keyframes authModalShake': { '0%, 100%': { transform: 'translateX(0)' }, '15%, 45%, 75%': { transform: 'translateX(-9px) rotate(-1deg)' }, '30%, 60%, 90%': { transform: 'translateX(9px) rotate(1deg)' } } }}>
+            {/* Linh vật SVG inline: các bộ phận có ID riêng để điều khiển mắt/tay. */}
+            <Box aria-hidden="true" onPointerMove={trackPandaPointer} onPointerLeave={() => setPointerX(0)} sx={{ display: 'flex', justifyContent: 'center', height: 92, mb: 0.2 }}>
+              <svg viewBox="0 0 180 110" width="150" height="92" role="img" aria-label="Gấu trúc canh form đăng nhập">
+                <ellipse cx="90" cy="102" rx="48" ry="6" fill="#0f172a" opacity=".12" />
+                <ellipse id="panda-face" cx="90" cy="55" rx="43" ry="39" fill="#fff" stroke="#20242c" strokeWidth="3" />
+                <circle cx="58" cy="27" r="14" fill="#20242c" /><circle cx="122" cy="27" r="14" fill="#20242c" />
+                <ellipse cx="74" cy="54" rx="12" ry="16" fill="#20242c" transform="rotate(22 74 54)" /><ellipse cx="106" cy="54" rx="12" ry="16" fill="#20242c" transform="rotate(-22 106 54)" />
+                <g id="panda-eyes" style={{ transform: passwordFocused ? 'translate(0px, 2px) scaleY(.02)' : `translateX(${eyeLookX}px) scaleY(1)`, transformOrigin: '90px 54px', transition: 'transform .28s cubic-bezier(.2,.8,.2,1)', transformBox: 'view-box' }}>
+                  <ellipse cx="75" cy="53" rx="4.5" ry="6" fill="#fff" /><ellipse cx="105" cy="53" rx="4.5" ry="6" fill="#fff" />
+                  <circle cx="76" cy="54" r="2.6" fill="#111827" /><circle cx="106" cy="54" r="2.6" fill="#111827" />
+                </g>
+                {passwordFocused && <g id="panda-closed-eyes" pointerEvents="none">
+                  <path d="M66 55 Q74 61 82 55 M98 55 Q106 61 114 55" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+                </g>}
+
+                <ellipse cx="90" cy="67" rx="5" ry="3.5" fill="#20242c" /><path d="M90 70 Q87 77 81 74 M90 70 Q93 77 99 74" fill="none" stroke="#20242c" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="63" cy="68" r="5" fill="#fb7185" opacity=".55" /><circle cx="117" cy="68" r="5" fill="#fb7185" opacity=".55" />
+              </svg>
+            </Box>
             <TextField
               size="small"
               fullWidth
               label={lang === 'vi' ? 'Tên đăng nhập hoặc Email' : 'Username or Email'}
-              placeholder="ten_dang_nhap"
+              placeholder={lang === 'vi' ? 'dev_123 hoặc email@gmail.com' : 'e.g. dev_123 or email@example.com'}
               value={loginIdentifier}
+              onFocus={() => { setPasswordFocused(false); setIdentifierFocused(true); }}
+              onBlur={() => { setIdentifierFocused(false); setPointerX(0); }}
               onChange={(e) => setLoginIdentifier(e.target.value)}
               InputProps={{
                 startAdornment: (
@@ -235,10 +307,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
-              type={showPassword ? 'text' : 'password'}
+              type={showLoginPassword ? 'text' : 'password'}
               label={lang === 'vi' ? 'Mật khẩu' : 'Password'}
-              placeholder="••••••"
+              placeholder="••••••••"
               value={loginPassword}
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={(event) => {
+                const field = event.currentTarget.closest('.MuiFormControl-root');
+                if (event.relatedTarget instanceof Node && field?.contains(event.relatedTarget)) return;
+                setPasswordFocused(false);
+              }}
               onChange={(e) => setLoginPassword(e.target.value)}
               InputProps={{
                 startAdornment: (
@@ -248,8 +326,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ),
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setShowPassword(!showPassword)} edge="end">
-                      {showPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
+                    <IconButton
+                      size="small"
+                      onClick={() => setShowLoginPassword((value) => !value)}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={(event) => {
+                        const field = event.currentTarget.closest('.MuiFormControl-root');
+                        if (!(event.relatedTarget instanceof Node) || !field?.contains(event.relatedTarget)) {
+                          setPasswordFocused(false);
+                        }
+                      }}
+                      edge="end"
+                      aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    >
+                      {showLoginPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
                   </InputAdornment>
                 ),
@@ -260,6 +350,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               type="submit"
               variant="contained"
               disabled={loading}
+              onMouseEnter={isRunaway ? moveRunawayButton : undefined}
+              onFocus={isRunaway ? moveRunawayButton : undefined}
               sx={{
                 mt: 0.5,
                 py: 1,
@@ -268,6 +360,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 textTransform: 'none',
                 background: 'linear-gradient(135deg, #2563eb, #3b82f6)',
                 boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+                ...(isRunaway ? { transform: `translate(${runawayOffset.x}px, ${runawayOffset.y}px)`, transition: 'transform .12s ease-out', zIndex: 2 } : {}),
               }}
             >
               {loading
@@ -284,7 +377,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               autoComplete="name"
               inputProps={{ maxLength: 48 }}
               label={lang === 'vi' ? 'Họ và tên hiển thị' : 'Full / Display Name'}
-              placeholder="Nguyễn Văn A"
+              placeholder={lang === 'vi' ? 'Lý A Tủn' : 'e.g. Portgas D. Ace'}
               value={regDisplayName}
               onChange={(e) => setRegDisplayName(e.target.value)}
               InputProps={{
@@ -302,8 +395,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               autoComplete="username"
               inputProps={{ maxLength: 32, autoCapitalize: 'none', spellCheck: false }}
               label={lang === 'vi' ? 'Tên đăng nhập' : 'Username'}
-              placeholder="alex_dev"
-              helperText={lang === 'vi' ? 'Chữ thường, số hoặc _. Không dùng tên demo.' : 'Lowercase, numbers, or _.'}
+              placeholder={lang === 'vi' ? 'tun_123' : 'e.g. alex_dev'}
               value={regUsername}
               onChange={(e) => setRegUsername(e.target.value)}
               InputProps={{
@@ -322,7 +414,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               autoComplete="email"
               inputProps={{ maxLength: 120, autoCapitalize: 'none', spellCheck: false }}
               label="Email"
-              placeholder="alex@gmail.com"
+              placeholder={lang === 'vi' ? 'tenban@example.com' : 'you@example.com'}
               value={regEmail}
               onChange={(e) => setRegEmail(e.target.value)}
               InputProps={{
@@ -337,7 +429,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
-              type={showPassword ? 'text' : 'password'}
+              type={showRegisterPassword ? 'text' : 'password'}
               autoComplete="new-password"
               inputProps={{ maxLength: 128 }}
               label={lang === 'vi' ? 'Mật khẩu' : 'Password'}
@@ -355,11 +447,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                   <InputAdornment position="end">
                     <IconButton
                       size="small"
-                      onClick={() => setShowPassword(!showPassword)}
+                      onClick={() => setShowRegisterPassword((value) => !value)}
                       edge="end"
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      aria-label={showRegisterPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     >
-                      {showPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
+                      {showRegisterPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
                   </InputAdornment>
                 ),
@@ -369,7 +461,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
-              type={showPassword ? 'text' : 'password'}
+              type={showConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
               inputProps={{ maxLength: 128 }}
               label={lang === 'vi' ? 'Nhập lại mật khẩu' : 'Confirm password'}
@@ -379,6 +471,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 startAdornment: (
                   <InputAdornment position="start">
                     <LockIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton size="small" edge="end" aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowConfirmPassword((value) => !value)}>
+                      {showConfirmPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
+                    </IconButton>
                   </InputAdornment>
                 ),
               }}

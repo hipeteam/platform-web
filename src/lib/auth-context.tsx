@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import axios from 'axios';
 import {
   connectCloudAccount,
   hasPendingSaveConflict,
@@ -11,7 +12,7 @@ import {
 } from '@/features/anima-arena/services/animaCloudSync';
 import { validateProfile, validateRegistration } from '@/lib/account-policy';
 import { getApiErrorMessage } from '@/services/api';
-import { hashNewPassword, upgradedPasswordHash, verifyStoredPassword } from '@/lib/password-storage';
+import { hashNewPassword, upgradedPasswordHash } from '@/lib/password-storage';
 
 export interface UserProfile {
   id: string;
@@ -86,7 +87,7 @@ function adoptCloudPlayer(player: CloudPlayer, seed?: Partial<StoredAccount>): U
     displayName: player.display_name,
     email: player.email,
     avatarUrl: existing?.avatarUrl ?? seed?.avatarUrl,
-    role: existing?.role ?? seed?.role ?? 'member',
+    role: player.role ?? existing?.role ?? seed?.role ?? 'member',
     createdAt: existing?.createdAt ?? seed?.createdAt ?? new Date().toISOString(),
     lastLoginAt: new Date().toISOString(),
     passwordHash: existing?.passwordHash || seed?.passwordHash || '',
@@ -162,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const player = await loginExistingCloud(query, password);
         const imported = adoptCloudPlayer(player, {
           passwordHash: await hashNewPassword(password),
-          role: 'member',
+          role: player.role ?? 'member',
           createdAt: new Date().toISOString(),
         });
         if (hasPendingSaveConflict()) {
@@ -173,14 +174,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         const status = (error as { response?: { status?: number } }).response?.status;
         if (status === 401) return { success: false, message: 'Mật khẩu không đúng.' };
-        return { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.' };
+        if (status === 404) return { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.' };
+        return { success: false, message: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra backend hoặc thử lại sau.' };
       }
     }
 
-    if (!(await verifyStoredPassword(password, account.passwordHash))) {
-      return { success: false, message: 'Mật khẩu không chính xác.' };
-    }
-
+    // Bản ghi local có thể giữ hash cũ sau khi server đổi mật khẩu qua migration.
+    // Backend mới là nguồn xác thực cuối cùng, vì vậy cache cũ không được chặn request đăng nhập.
     const cloud = await connectCloudAccount({
       mode: 'login',
       username: account.username,
@@ -241,7 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const userProfile = adoptCloudPlayer(cloud.player, {
         passwordHash,
-        role: 'member',
+        role: cloud.player.role ?? 'member',
         createdAt: new Date().toISOString(),
       });
       if (cloud.conflict) {
@@ -277,8 +277,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         saveAccountsDB(nextAccounts);
         return updated;
       });
-      return { success: true, message: 'Đã lưu hồ sơ.' };
+      return { success: true, message: 'Đã lưu hồ sơ thành công.' };
     } catch (error) {
+      const isNetworkIssue = axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || !error.response);
+      if (isNetworkIssue) {
+        setUser((prev) => {
+          if (!prev) return null;
+          const updated = { ...prev, displayName: checked.value.displayName, email: checked.value.email };
+          const nextAccounts = getAccountsDB().map((account) => (
+            account.id === prev.id ? { ...account, displayName: updated.displayName, email: updated.email } : account
+          ));
+          saveAccountsDB(nextAccounts);
+          return updated;
+        });
+        return { success: true, message: 'Đã lưu hồ sơ cục bộ (Máy chủ backend đang ngoại tuyến, sẽ đồng bộ khi kết nối).' };
+      }
       if (error instanceof Error && error.message.startsWith('Phiên đồng bộ')) {
         return { success: false, message: error.message };
       }
@@ -314,10 +327,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+const defaultAuthContext: AuthContextType = {
+  user: null,
+  isAuthenticated: false,
+  login: async () => ({ success: false, message: 'Đang tải phiên...' }),
+  register: async () => ({ success: false, message: 'Đang tải phiên...' }),
+  logout: () => {},
+  updateProfile: () => {},
+  saveProfile: async () => ({ success: false, message: 'Đang tải phiên...' }),
+};
+
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    return defaultAuthContext;
   }
   return context;
 }

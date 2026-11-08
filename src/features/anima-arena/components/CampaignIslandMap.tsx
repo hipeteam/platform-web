@@ -173,7 +173,7 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
             const handleLaunchBattle = () => {
               const current = beastInventoryService.getResources().stamina ?? MAX_STAMINA;
               if (current < staminaCost) {
-                setStaminaError(`Không đủ thể lực! Cần ${staminaCost}⚡ (còn ${current}).`);
+                setStaminaError(`Thiếu thể lực: cần ${staminaCost}, còn ${current}.`);
                 setStaminaDialogOpen(true);
                 return;
               }
@@ -207,7 +207,7 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
                   },
                 }}
               >
-                {isUnlocked ? `Chiến (${staminaCost} ⚡)` : `Xong ải ${selected.id} trước`}
+                {isUnlocked ? `Chiến (${staminaCost} ⚡)` : `Vượt ải ${selected.id} trước`}
               </Button>
               {onOpenSanctuary && (
                 <Button onClick={onOpenSanctuary} sx={{ color: '#e2e8f0', fontWeight: 800, textTransform: 'none' }}>
@@ -225,7 +225,7 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
             </DialogTitle>
             <DialogContent sx={{ textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Còn <b>{userResources.stamina ?? MAX_STAMINA}/{MAX_STAMINA} ⚡</b>. Hồi 1/3 phút, hoặc mua ngay.
+                Còn <b>{userResources.stamina ?? MAX_STAMINA}/{MAX_STAMINA} ⚡</b>. Hồi 1 điểm mỗi 3 phút hoặc nạp ngay.
               </Typography>
               {staminaError && (
                 <Typography variant="caption" color="error" sx={{ display: 'block', mb: 1.5, fontWeight: 700 }}>

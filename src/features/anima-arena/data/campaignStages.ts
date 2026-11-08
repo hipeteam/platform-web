@@ -346,14 +346,28 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
 /** How many foes stand on a stage, and where the boss sits. */
 export function stageEncounter(stage: CampaignStage): Array<CampaignEnemyPreview & { formationSlot: number; visualScale: number }> {
   if (stage.kind === 'boss' || stage.kind === 'final') {
-    return stage.team.map((unit, index) => ({
+    return stage.team.slice(0, 4).map((unit, index) => ({
       ...unit,
-      formationSlot: index === 0 ? 1 : 2 + index,
+      formationSlot: index === 0 ? 1 : 3 + index,
       visualScale: index === 0 ? 1.55 : 0.9,
     }));
   }
-  const count = stage.id <= 1 ? 1 : stage.id <= 3 ? 2 : Math.min(3, stage.team.length);
-  const slots = count === 1 ? [1] : count === 2 ? [0, 2] : [0, 1, 2];
+  const count =
+    stage.id <= 1
+      ? 1
+      : stage.id <= 3
+        ? 2
+        : stage.id <= 5
+          ? Math.min(3, stage.team.length)
+          : Math.min(4, stage.team.length);
+  const slots =
+    count === 1
+      ? [1]
+      : count === 2
+        ? [0, 2]
+        : count === 3
+          ? [0, 1, 2]
+          : [0, 1, 4, 5];
   return stage.team.slice(0, count).map((unit, index) => ({
     ...unit,
     formationSlot: slots[index] ?? index,

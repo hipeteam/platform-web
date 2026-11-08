@@ -9,11 +9,19 @@ import {
   Paper,
   keyframes,
   useTheme,
+  Chip,
+  Stack,
+  IconButton,
+  InputAdornment,
 } from '@mui/material';
 import {
   LockOutlined as LockIcon,
   Favorite as HeartIcon,
   KeyOutlined as KeyIcon,
+  AdminPanelSettingsOutlined as AdminIcon,
+  PersonOutline as PersonIcon,
+  Visibility as VisibilityIcon,
+  VisibilityOff as VisibilityOffIcon,
 } from '@mui/icons-material';
 import { unlockLoveLab } from '@/services/loveLabApi';
 import { useLanguage } from '@/lib/language-context';
@@ -33,7 +41,9 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
   const isDark = theme.palette.mode === 'dark';
   const { t } = useLanguage();
 
+  const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +54,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
     setLoading(true);
     setError(null);
 
-    const res = await unlockLoveLab(password.trim());
+    const res = await unlockLoveLab(password.trim(), username.trim());
     setLoading(false);
 
     if (res.success) {
@@ -82,7 +92,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
           overflow: 'hidden',
         }}
       >
-        {/* Floating Heart Accent */}
+        {/* Floating Heart & Admin Accent */}
         <Box
           sx={{
             display: 'inline-flex',
@@ -91,16 +101,27 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             background: 'linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(236, 72, 153, 0.3))',
             color: '#f43f5e',
             animation: `${floatHeart} 3.5s ease-in-out infinite`,
-            mb: 2.5,
+            mb: 2,
           }}
         >
           <HeartIcon sx={{ fontSize: 36 }} />
         </Box>
 
+        <Stack direction="row" justifyContent="center" sx={{ mb: 1.5 }}>
+          <Chip
+            icon={<AdminIcon sx={{ fontSize: '15px !important' }} />}
+            label={t('Yêu Cầu Quyền Quản Trị Viên (Admin)', 'Admin Privileges Required')}
+            size="small"
+            color="error"
+            variant="outlined"
+            sx={{ fontWeight: 700, fontSize: 11 }}
+          />
+        </Stack>
+
         <Typography
           variant="h5"
           sx={{
-            fontWeight: 700,
+            fontWeight: 800,
             fontFamily: 'serif',
             background: 'linear-gradient(135deg, #f43f5e, #fb7185, #f472b6)',
             WebkitBackgroundClip: 'text',
@@ -109,36 +130,61 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             mb: 1,
           }}
         >
-          {t('Góc Nhỏ Bí Mật', 'A Little Secret Place')}
+          {t('Xưởng Tình Yêu (Love Lab)', 'Love Lab Studio')}
         </Typography>
 
-        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3.5, lineHeight: 1.6 }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3, lineHeight: 1.6 }}>
           {t(
-            'Không gian riêng tư dành cho những khoảnh khắc dịu dàng và kỷ niệm ngọt ngào. Hãy nhập mật mã bí mật để tiếp tục.',
-            'This space is dedicated to tender moments and private memories. Enter the secret key to continue.'
+            'Khu vực sáng tạo trải nghiệm kỷ niệm ngọt ngào dành riêng cho Quản trị viên hệ thống. Vui lòng xác thực tài khoản Admin để tiếp tục.',
+            'Dedicated romantic experience studio restricted to system Administrators. Please authenticate with Admin credentials to continue.'
           )}
         </Typography>
 
         {error && (
           <Alert severity="error" sx={{ mb: 3, borderRadius: 2, textAlign: 'left', fontSize: '0.85rem' }}>
-            {t(
-              'Mật khẩu không chính xác. Vui lòng thử lại.',
-              'Incorrect password. Please try again.'
-            )}
+            {error}
           </Alert>
         )}
 
         <Box component="form" onSubmit={handleSubmit}>
           <TextField
             fullWidth
-            type="password"
+            placeholder={t('Tên đăng nhập Admin...', 'Admin username...')}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={loading}
+            InputProps={{
+              startAdornment: <PersonIcon sx={{ color: '#f472b6', mr: 1, fontSize: 20 }} />,
+            }}
+            sx={{
+              mb: 2,
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 3,
+                bgcolor: isDark ? 'rgba(0, 0, 0, 0.25)' : 'rgba(244, 114, 182, 0.06)',
+                '& fieldset': {
+                  borderColor: isDark ? 'rgba(244, 114, 182, 0.3)' : 'rgba(244, 114, 182, 0.45)',
+                },
+                '&:hover fieldset': {
+                  borderColor: '#f472b6',
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#f43f5e',
+                },
+              },
+            }}
+          />
+
+          <TextField
+            fullWidth
+            type={showPassword ? 'text' : 'password'}
             autoFocus
-            placeholder={t('Mật mã bí mật...', 'Secret Key...')}
+            placeholder={t('Mật khẩu Admin...', 'Admin Password...')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={loading}
             InputProps={{
               startAdornment: <KeyIcon sx={{ color: '#f472b6', mr: 1, fontSize: 20 }} />,
+              endAdornment: <InputAdornment position="end"><IconButton edge="end" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}</IconButton></InputAdornment>,
             }}
             sx={{
               mb: 3,
@@ -167,7 +213,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
             sx={{
               py: 1.4,
               borderRadius: 3,
-              fontWeight: 600,
+              fontWeight: 700,
               textTransform: 'none',
               background: 'linear-gradient(135deg, #e11d48, #ec4899)',
               boxShadow: '0 8px 20px -6px rgba(225, 29, 72, 0.5)',
@@ -176,7 +222,7 @@ export function LoveLabLockScreen({ onUnlocked }: LoveLabLockScreenProps) {
               },
             }}
           >
-            {loading ? t('Đang mở khóa...', 'Unlocking...') : t('Mở khóa Love Lab', 'Unlock Love Lab')}
+            {loading ? t('Đang xác thực...', 'Authenticating...') : t('Xác Thực Quyền Admin', 'Authenticate as Admin')}
           </Button>
         </Box>
       </Paper>

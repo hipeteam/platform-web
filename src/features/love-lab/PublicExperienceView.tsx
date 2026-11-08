@@ -43,14 +43,14 @@ export function PublicExperienceView() {
   useEffect(() => {
     if (!slug) return;
     fetchPublicExperience(slug)
-      .then((res) => {
+      .then((res: PublicExperience) => {
         setData(res);
         if (res.accepted_at) {
           setAccepted(true);
         }
       })
-      .catch((err) => {
-        setError(err.response?.data?.detail || 'Experience not found.');
+      .catch((err: unknown) => {
+        setError((err as { response?: { data?: { detail?: string } } })?.response?.data?.detail || 'Experience not found.');
       })
       .finally(() => setLoading(false));
   }, [slug]);

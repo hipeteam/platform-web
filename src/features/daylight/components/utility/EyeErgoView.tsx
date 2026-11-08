@@ -22,6 +22,7 @@ import {
   Refresh as RefreshIcon,
 } from '@mui/icons-material';
 import { Language } from '../../types/daylight.types';
+import { getTodayKey } from '../../services/waterTrackerService';
 
 interface EyeErgoViewProps {
   lang: Language;
@@ -50,6 +51,13 @@ const playGentleBell = (frequency: number = 528) => {
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 1.25);
+    setTimeout(() => {
+      try {
+        void ctx.close();
+      } catch {
+        // ignore
+      }
+    }, 1350);
   } catch {
     // Ignore audio permission errors
   }
@@ -67,7 +75,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
       const raw = localStorage.getItem('daylight_eye_breaks_today');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.date === new Date().toISOString().slice(0, 10)) {
+        if (parsed.date === getTodayKey()) {
           return parsed.count || 0;
         }
       }
@@ -103,7 +111,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             try {
               localStorage.setItem(
                 'daylight_eye_breaks_today',
-                JSON.stringify({ date: new Date().toISOString().slice(0, 10), count: nextCount })
+                JSON.stringify({ date: getTodayKey(), count: nextCount })
               );
             } catch {
               // ignore
@@ -124,29 +132,28 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
     let breathTimer: number;
     if (breathActive) {
       breathTimer = window.setTimeout(() => {
-        setBreathCountdown((prev) => {
-          if (prev <= 1) {
-            if (breathPhase === 'inhale') {
-              setBreathPhase('hold');
-              playGentleBell(432);
-              return 7;
-            } else if (breathPhase === 'hold') {
-              setBreathPhase('exhale');
-              playGentleBell(396);
-              return 8;
-            } else {
-              setBreathPhase('inhale');
-              setBreathCyclesCompleted((c) => c + 1);
-              playGentleBell(528);
-              return 4;
-            }
+        if (breathCountdown <= 1) {
+          if (breathPhase === 'inhale') {
+            setBreathPhase('hold');
+            setBreathCountdown(7);
+            playGentleBell(432);
+          } else if (breathPhase === 'hold') {
+            setBreathPhase('exhale');
+            setBreathCountdown(8);
+            playGentleBell(396);
+          } else {
+            setBreathPhase('inhale');
+            setBreathCountdown(4);
+            setBreathCyclesCompleted((c) => c + 1);
+            playGentleBell(528);
           }
-          return prev - 1;
-        });
+        } else {
+          setBreathCountdown((prev) => prev - 1);
+        }
       }, 1000);
     }
     return () => clearTimeout(breathTimer);
-  }, [breathActive, breathPhase]);
+  }, [breathActive, breathPhase, breathCountdown]);
 
   const toggleBreath = () => {
     if (breathActive) {

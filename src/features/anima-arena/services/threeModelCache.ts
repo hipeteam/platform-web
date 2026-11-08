@@ -227,32 +227,41 @@ export function repairQilinWalkClip(clip: THREE.AnimationClip) {
 function findMatchingClip(clips: THREE.AnimationClip[], state: BeastAnimState): THREE.AnimationClip | null {
   if (!clips || clips.length === 0) return null;
 
-  const patterns: Record<BeastAnimState, RegExp[]> = {
-    idle: [/idle/i, /survey/i, /breathe/i, /stand/i, /fly/i, /parrot/i],
-    walk: [/walk/i, /run/i, /fly/i, /survey/i],
-    attack: [/attack/i, /bite/i, /slash/i, /chop/i, /punch/i, /headbutt/i, /roar/i, /jump/i],
-    hurt: [/hit/i, /hurt/i, /react/i, /duck/i],
-    death: [/death/i, /dead/i, /die/i],
-  };
+  const labelFor = (name: string) => name
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join('_');
 
-  for (const regex of patterns[state]) {
-    const match = clips.find((c) => regex.test(c.name));
-    if (match) return match;
-  }
+  return clips.find((clip) => {
+    const parts = clip.name.split(/[|:]/); const label = labelFor(parts[parts.length - 1] ?? clip.name);
+    const has = (pattern: RegExp) => pattern.test(`_${label}_`);
+    const hasIdleQualifier = has(/_(idle\d*|survey|breathe|stand|parrot_a)_/);
+    const isTransient = has(/_(hit\w*|hurt\w*|react\w*|jump\w*|land|attack\w*|death\w*|dead\w*)_/);
 
-  return null;
+    switch (state) {
+      case 'idle':
+        return (has(/_(idle\d*|survey|breathe|stand|flying_idle)_/) || /^parrot_a_?$/.test(label))
+          && !isTransient;
+      case 'walk':
+        return has(/_(walk\w*|run\w*|gallop\w*|locomotion|fast_flying|fly_loop)_/)
+          && !hasIdleQualifier;
+      case 'attack':
+        return has(/_(attack\w*|bite\w*|slash\w*|chop\w*|punch\w*|headbutt\w*|roar\w*|strike\w*|stomp\w*)_/);
+      case 'hurt':
+        return has(/_(hit\w*|hurt\w*|react\w*|duck)_/);
+      case 'death':
+        return has(/_(death\w*|dead\w*|die\w*)_/);
+      default:
+        return false;
+    }
+  }) ?? null;
 }
 
-export function poseForState(clips: THREE.AnimationClip[], state: BeastAnimState, allowWalkAsIdle = true): { clip: THREE.AnimationClip; timeScale: number } | null {
+export function poseForState(clips: THREE.AnimationClip[], state: BeastAnimState): { clip: THREE.AnimationClip; timeScale: number } | null {
   const direct = findMatchingClip(clips, state);
-  if (direct) return { clip: direct, timeScale: 1 };
-  // Keep legacy ambient motion for existing assets that ship only a walk clip.
-  // Qilin opts out because its damaged source gait must only run on demand.
-  if (state === 'idle' && allowWalkAsIdle) {
-    const walk = findMatchingClip(clips, 'walk');
-    if (walk) return { clip: walk, timeScale: 0.55 };
-  }
-  return null;
+  return direct ? { clip: direct, timeScale: 1 } : null;
 }
 
 export interface CreateBeast3DOptions {
@@ -376,8 +385,39 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   let mixer: THREE.AnimationMixer | null = null;
   let clips: THREE.AnimationClip[] = [];
   let activeAction: THREE.AnimationAction | null = null;
-  let hasSkeletalAnims = false;
+  let currentState: BeastAnimState = 'idle';
+  let stateTimer = 0;
+  let attackUsesClip = false;
+  const reduceMotion = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let clonedSceneRef: THREE.Group | null = null;
+
+  const activateStateClip = (state: BeastAnimState): boolean => {
+    if (!mixer) return false;
+    if (reduceMotion && (state === 'idle' || state === 'walk')) {
+      mixer.stopAllAction();
+      activeAction = null;
+      return false;
+    }
+    const pose = poseForState(clips, state);
+    if (!pose) {
+      mixer.stopAllAction();
+      activeAction = null;
+      return false;
+    }
+
+    const nextAction = mixer.clipAction(pose.clip);
+    nextAction.reset();
+    nextAction.timeScale = pose.timeScale;
+    const isOneShot = state === 'attack' || state === 'hurt' || state === 'death';
+    nextAction.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity);
+    nextAction.clampWhenFinished = isOneShot;
+    nextAction.play();
+    if (activeAction && nextAction !== activeAction) activeAction.crossFadeTo(nextAction, 0.18, false);
+    activeAction = nextAction;
+    return true;
+  };
 
   const url = resolveBeastGlbUrl(options.speciesId, archetype, stage);
 
@@ -425,22 +465,32 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
           const mat = origMat.clone() as THREE.MeshStandardMaterial;
           mat.flatShading = false;
           if (mat.color) {
-              const tintStrength = options.speciesId === 'dawn_lion' && variant === 'normal'
-                ? 0.36
-                : options.speciesId === 'aurora_wyrm' && variant === 'normal'
-                  ? 0.42
-                  : variant === 'normal' ? 0.05 : 0.22;
+            if (element === 'dark') {
+              mat.color.multiplyScalar(0.28).lerp(tintColor, 0.75);
+              mat.roughness = 0.85;
+            } else if (element === 'light') {
+              mat.color.lerp(new THREE.Color(0xffffff), 0.5).lerp(tintColor, 0.4);
+            } else if (element === 'ice') {
+              mat.color.lerp(new THREE.Color(0xf0fdfa), 0.35).lerp(tintColor, 0.55);
+            } else if (element === 'fire') {
+              mat.color.lerp(tintColor, 0.55);
+            } else {
+              const tintStrength = variant === 'normal' ? 0.38 : 0.6;
               mat.color.lerp(tintColor, tintStrength);
+            }
           }
           if ('emissive' in mat && mat.emissive) {
             mat.emissive.copy(emissiveColor);
-              let baseEmissive = options.speciesId === 'dawn_lion' && variant === 'normal'
-                ? 0.1
-                : options.speciesId === 'aurora_wyrm' && variant === 'normal'
-                  ? 0.18
-                  : variant === 'normal' ? 0.03 : 0.16;
-            if (visualProgression.hasStageX) baseEmissive += 0.02;
-            if (visualProgression.hasStageZ) baseEmissive += 0.04;
+            let baseEmissive = variant === 'normal' ? 0.18 : 0.28;
+            if (element === 'dark') baseEmissive = 0.22;
+            if (element === 'light') baseEmissive = 0.25;
+            if (element === 'fire') baseEmissive = 0.25;
+            if (group === 'aberrant') {
+              mat.emissive.lerp(new THREE.Color(ABERRANT_RIFT_HEX), 0.48);
+              baseEmissive += 0.08;
+            }
+            if (visualProgression.hasStageX) baseEmissive += 0.03;
+            if (visualProgression.hasStageZ) baseEmissive += 0.05;
             mat.emissiveIntensity = baseEmissive;
           }
           if (!mat.roughnessMap && typeof mat.roughness === 'number' && mat.roughness < 0.55) {
@@ -490,28 +540,10 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
         options.speciesId === 'aurora_wyrm'
       ? []
       : attachProceduralBeastRig(clonedScene, archetype);
-    if (generatedClips.length > 0) {
-      hasSkeletalAnims = true;
-      clips = generatedClips;
+    clips = generatedClips.length > 0 ? generatedClips : gltf.animations;
+    if (clips.length > 0) {
       mixer = new THREE.AnimationMixer(clonedScene);
-        const idlePose = poseForState(clips, 'idle', options.speciesId !== 'cloud_ram');
-      if (idlePose) {
-        activeAction = mixer.clipAction(idlePose.clip);
-        activeAction.timeScale = idlePose.timeScale;
-        activeAction.setLoop(THREE.LoopRepeat, Infinity);
-        activeAction.play();
-      }
-    } else if (gltf.animations && gltf.animations.length > 0) {
-      hasSkeletalAnims = true;
-      clips = gltf.animations;
-      mixer = new THREE.AnimationMixer(clonedScene);
-        const idlePose = poseForState(clips, 'idle', options.speciesId !== 'cloud_ram');
-      if (idlePose) {
-        activeAction = mixer.clipAction(idlePose.clip);
-        activeAction.timeScale = idlePose.timeScale;
-        activeAction.setLoop(THREE.LoopRepeat, Infinity);
-        activeAction.play();
-      }
+      activateStateClip('idle');
     }
   } catch {
     // Preserve the actual mesh if optional species marks or animation setup fails.
@@ -524,12 +556,8 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     rootGroup.visible = false;
   }
 
-  let currentState: BeastAnimState = 'idle';
-  let stateTimer = 0;
-  let attackUsesClip = false;
   const bodyPlan = staticBodyPlan(options.speciesId);
   const motionPhase = staticMotionPhase(options.speciesId);
-  const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const setState = (nextState: BeastAnimState) => {
     if (currentState === nextState) return;
@@ -537,28 +565,8 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     stateTimer = 0;
     attackUsesClip = false;
 
-    if (mixer && clips.length > 0) {
-      const pose = poseForState(clips, nextState, options.speciesId !== 'cloud_ram');
-      if (pose) {
-        if (nextState === 'attack') attackUsesClip = true;
-        const nextAction = mixer.clipAction(pose.clip);
-        nextAction.timeScale = pose.timeScale;
-        if (nextAction !== activeAction) {
-          nextAction.reset();
-          if (nextState === 'attack' || nextState === 'hurt' || nextState === 'death') {
-            nextAction.setLoop(THREE.LoopOnce, 1);
-            nextAction.clampWhenFinished = true;
-          } else {
-            nextAction.setLoop(THREE.LoopRepeat, Infinity);
-          }
-          nextAction.play();
-          if (activeAction) {
-            activeAction.crossFadeTo(nextAction, 0.18, false);
-          }
-          activeAction = nextAction;
-        }
-      }
-    }
+    attackUsesClip = nextState === 'attack' && activateStateClip(nextState);
+    if (nextState !== 'attack') activateStateClip(nextState);
   };
 
   const setHurtFlash = (isHurt: boolean) => {
@@ -589,7 +597,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       riftRing.scale.setScalar(1.0 + Math.sin(elapsed * 3.2) * 0.08);
     }
 
-    if (!hasSkeletalAnims) {
+    if (!activeAction) {
       const pose = staticBodyPose(bodyPlan, currentState, elapsed, stateTimer, reduceMotion, motionPhase);
       const follow = currentState === 'death' ? dt * 6 : dt * 8;
       if (currentState === 'attack' || currentState === 'hurt') {

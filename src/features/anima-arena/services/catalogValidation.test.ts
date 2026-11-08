@@ -39,7 +39,7 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     const issues = validateBeastCatalog();
     expect(issues.filter((issue) => issue.level === 'error')).toEqual([]);
     expect(catalogIsReleaseReady()).toBe(true);
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(103);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(123);
   });
 
   it('rotates a live-ops feature that only lists real species', () => {
@@ -82,9 +82,9 @@ describe('P4 catalog validation, live ops, telemetry', () => {
 
   it('uses only explicitly assigned species models and returns no model instead of a different animal', () => {
     expect(resolveBeastGlbUrl('ember_lizard', 'dragon')).toBe('/assets/models/beasts/ember-lizard.glb');
-    expect(resolveBeastGlbUrl('snow_lynx', 'wolf')).toBeNull();
+    expect(resolveBeastGlbUrl('snow_lynx', 'wolf')).toBe('/assets/models/beasts/saber-tooth-tiger.glb');
     expect(resolveBeastGlbUrl('obsidian_lynx', 'wolf')).toBe('/assets/models/beasts/white-tiger.glb');
-    expect(resolveBeastGlbUrl('dawn_lion', 'wolf')).toBe('/assets/models/beasts/downloaded-lion.glb');
+    expect(resolveBeastGlbUrl('dawn_lion', 'wolf')).toBe('/assets/models/beasts/dawn-lion.glb');
     expect(resolveBeastGlbUrl('aurora_wyrm', 'dragon')).toBe('/assets/models/beasts/dragon.glb');
     expect(resolveBeastGlbUrl('caldera_tyrant', 'dragon')).toBe('/assets/models/beasts/caldera-tyrant.glb');
     expect(resolveBeastGlbUrl('gaia_titan', 'titan')).toBeNull();

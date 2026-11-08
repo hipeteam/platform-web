@@ -1,14 +1,15 @@
 import { resolveBeastModelUrl } from './beastModelCatalog';
 
 /**
- * Yaw that points the mesh nose to +Z. Measured with the camera on +Z.
- * Species that share a file share this yaw.
+ * Per-file correction that points the mesh nose toward +Z (viewer/camera).
+ * Keep corrections asset-specific: different GLBs use different forward axes.
  */
 const FILE_YAW: Record<string, number> = {
   'phoenix-solar.glb': -Math.PI / 2,
   'phoenix.glb': Math.PI,
+  'static-finch.glb': -Math.PI / 2,
   'swamp-boar.glb': Math.PI / 2,
-  'qilin.glb': -Math.PI / 2,
+  'saber-tooth-tiger.glb': Math.PI / 2,
   'halo-crane.glb': Math.PI / 2,
   'rabbit-moon.glb': Math.PI / 2,
   'fox-spirit.glb': Math.PI / 2,

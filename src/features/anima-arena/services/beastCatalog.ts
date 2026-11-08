@@ -1,6 +1,7 @@
 import type { BeastSpeciesDef, BeastVariant, CreatureGroup, BeastElement, BeastRarity } from '../types/beast.types';
 import { P3_CATALOG } from './beastCatalogP3';
 import { P4_CATALOG } from './beastCatalogP4';
+import { GROWTH_EVOLUTION_CATALOG } from './beastCatalogGrowth';
 import { resolveBeastModelUrl } from './beastModelCatalog';
 export { getGachaEligibleSpecies } from './gachaModelPool';
 export { P3_SPECIES_IDS, SEASON_CONFIG, SEASON_ROAD } from './beastCatalogP3';
@@ -173,7 +174,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'fox',
     element: 'fire',
     role: 'assassin',
-    rarity: 'Common',
+    rarity: 'Rare',
     stage: 1,
     evolvesTo: 'fox_flame',
     evolveLevel: 16,
@@ -273,20 +274,18 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     description: 'Quy trong bộ long, lân, quy, phụng. Tứ Tượng phương Bắc bắn từ hàng sau, khác Thủy Tể Đầm đứng tuyến đầu.',
   },
 
-  // --- FIRE REPTILE/BEAST LINE (Fighter: Tiểu Hỏa Tích -> Hỏa Khủng Long -> Hắc Hỏa Thần Long) ---
+  // --- 1. THẰN LẰN BÒ SÁT: Tiểu Hỏa Tích (Model: ember-lizard.glb - Thằn lằn 4 chân bò sát) ---
   ember_lizard: {
     id: 'ember_lizard',
     pokedexId: 4,
     name: 'Tiểu Hỏa Tích',
     title: 'Hỏa Tích Rực Cháy',
     group: 'beast',
-    archetype: 'dragon',
+    archetype: 'lizard',
     element: 'fire',
     role: 'fighter',
     rarity: 'Rare',
     stage: 1,
-    evolvesTo: 'flame_raptor',
-    evolveLevel: 16,
     passiveTrait: { id: 'blaze_1', name: 'Mồi Lửa', description: 'Khi HP dưới 40%, tăng 20% sát thương đòn đánh Hỏa.' },
     baseStats: { hp: 400, atk: 58, def: 45, spd: 65, critRate: 0.12, critDmg: 1.5 },
     skills: [
@@ -294,21 +293,21 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'ember_breath', name: 'Hơi Thở Tro Tàn', element: 'fire', power: 70, energyCost: 1, category: 'special', description: 'Phun lửa có 35% gây Thiêu đốt', effectType: 'burn', effectChance: 0.35, effectDuration: 2 },
       { id: 'ember_burst', name: 'Bộc Phá Hỏa Cầu', element: 'fire', power: 120, energyCost: 3, category: 'special', description: 'Tuyệt kỹ dồn nén hỏa diễm bộc phá cực mạnh' },
     ],
-    description: 'Ngọn lửa trên đuôi phản ánh sinh mệnh và ý chí chiến đấu quật cường của Tiểu Hỏa Tích.',
+    description: 'Ngọn lửa trên đuôi phản ánh sinh mệnh và ý chí chiến đấu quật cường của loài thằn lằn lửa bò sát.',
   },
+
+  // --- 2. KHỦNG LONG TIỀN SỬ: Hỏa Khủng Long (Model: raptor.glb - Khủng long ăn thịt 2 chân) ---
   flame_raptor: {
     id: 'flame_raptor',
     pokedexId: 5,
     name: 'Hỏa Khủng Long',
-    title: 'Chiến Tướng Nham Thạch',
+    title: 'Thợ Săn Nham Thạch',
     group: 'beast',
-    archetype: 'dragon',
+    archetype: 'raptor',
     element: 'fire',
     role: 'fighter',
     rarity: 'Rare',
-    stage: 2,
-    evolvesTo: 'inferno_dragon',
-    evolveLevel: 36,
+    stage: 1,
     passiveTrait: { id: 'blaze_2', name: 'Nham Thạch Huyết', description: 'Đòn đánh thường có 25% tự tăng 20% ATK.' },
     baseStats: { hp: 610, atk: 86, def: 64, spd: 80, critRate: 0.16, critDmg: 1.6 },
     skills: [
@@ -316,27 +315,29 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
       { id: 'fire_spin', name: 'Lốc Xoáy Lửa', element: 'fire', power: 85, energyCost: 1, category: 'special', description: 'Bọc đối thủ vào lốc xoáy gây Thiêu đốt', effectType: 'burn', effectChance: 0.5, effectDuration: 2 },
       { id: 'inferno_dive', name: 'Oanh Tạc Dung Nham', element: 'fire', power: 145, energyCost: 3, category: 'physical', description: 'Lao thẳng từ trên không với sức nóng dung nham' },
     ],
-    description: 'Móng vuốt sắt bén phát lửa sắc bén, tính tình hung bạo và khát khao săn mồi.',
+    description: 'Loài khủng long săn mồi cổ đại kỷ Phấn trắng, móng vuốt rực lửa sắc bén và khát khao săn mồi.',
   },
+
+  // --- 3. THẦN THÚ HUYỀN THOẠI: Hắc Hỏa Thần Long (Model: dragon.glb - Rồng thần thoại có cánh) ---
   inferno_dragon: {
     id: 'inferno_dragon',
     pokedexId: 6,
     name: 'Hắc Hỏa Thần Long',
-    title: 'Bá Chủ Viễn Cổ',
+    title: 'Bá Chủ Thần Long',
     group: 'beast',
     archetype: 'dragon',
     element: 'fire',
     role: 'fighter',
     rarity: 'Epic',
-    stage: 3,
+    stage: 1,
     passiveTrait: { id: 'solar_power', name: 'Thần Diễm Viễn Cổ', description: 'Mọi đòn đánh bạo kích tự động gây hiệu ứng Thiêu Đốt.' },
     baseStats: { hp: 920, atk: 125, def: 90, spd: 100, critRate: 0.22, critDmg: 1.85 },
     skills: [
       { id: 'dragon_claw', name: 'Long Trảo Liệt Diễm', element: 'fire', power: 70, energyCost: 0, category: 'physical', description: 'Vuốt rồng xé rách phòng ngự hồi 1 Năng lượng' },
       { id: 'flare_blitz', name: 'Hỏa Thần Cuồng Nộ', element: 'fire', power: 105, energyCost: 2, category: 'physical', description: 'Phá giáp đối thủ 35% trong 2 lượt', effectType: 'def_break', effectChance: 0.65, effectDuration: 2 },
-      { id: 'blast_burn', name: 'Thiên Hỏa Phần Diệt', element: 'fire', power: 185, energyCost: 3, category: 'special', description: 'Tuyệt kỹ tối thượng thiêu rụi toàn bộ chiến trường' },
+      { id: 'blast_burn', name: 'Thiên Hỏa Phần Diệt', element: 'fire', power: 185, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Tuyệt kỹ tối thượng thiêu rụi toàn bộ chiến trường' },
     ],
-    description: 'Rồng cánh phương Tây. Lửa và cánh bao trời, khác long không cánh của Khởi Nguyên Long Thần.',
+    description: 'Thần Long sải cánh rực lửa phương Tây trong truyền thuyết cổ xưa, hơi thở thiêu rụi vạn vật.',
   },
 
   // --- NATURE FLORA/BEAST LINE (Support/Titan) ---
@@ -380,7 +381,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'razor_leaf', name: 'Lưỡi Dao Lá Cắt', element: 'nature', power: 60, energyCost: 0, category: 'physical', description: 'Phóng lá sắt bén hồi 1 Năng lượng' },
       { id: 'sweet_scent_drain', name: 'Hương Thảo Đoạt Mệnh', element: 'nature', power: 80, energyCost: 1, category: 'special', description: 'Gây sát thương và hút 45% máu', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
-      { id: 'petals_dance', name: 'Vũ Điệu Hoa Độc', element: 'nature', power: 140, energyCost: 3, category: 'special', description: 'Cơn bão cánh hoa sắc nhọn càn quét đội hình' },
+        { id: 'petals_dance', name: 'Vũ Điệu Hoa Độc', element: 'nature', power: 140, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Cơn bão cánh hoa sắc nhọn càn quét đội hình' },
     ],
     description: 'Nụ hoa hồng hé nở tỏa ra hương thơm làm giảm sĩ khí và ý chí của kẻ địch.',
   },
@@ -575,12 +576,14 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'tank',
     rarity: 'Rare',
     stage: 2,
+    evolvesTo: 'quartz_golem',
+    evolveLevel: 32,
     passiveTrait: { id: 'rune_fortress', name: 'Trận Pháp Phù Văn', description: 'Khởi đầu trận với Khiên Chắn +30% HP tối đa.' },
     baseStats: { hp: 960, atk: 85, def: 125, spd: 40, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'stone_fist', name: 'Cự Thạch Nắm Đấm', element: 'earth', power: 60, energyCost: 0, category: 'physical', description: 'Đấm đá nứt nẻ hồi 1 Năng lượng' },
       { id: 'rune_shield', name: 'Hộ Thể Phù Văn', element: 'earth', power: 0, energyCost: 1, category: 'status', description: 'Tăng 40% Phòng thủ và cấp Khiên cho cả đội', effectType: 'barrier', effectDuration: 3 },
-      { id: 'earthquake_slam', name: 'Địa Chấn Càn Khôn', element: 'earth', power: 150, energyCost: 3, category: 'physical', description: 'Đập mạnh xuống đất gây chấn động Choáng toàn quân', effectType: 'stun', effectChance: 0.6, effectDuration: 1 },
+        { id: 'earthquake_slam', name: 'Địa Chấn Càn Khôn', element: 'earth', power: 150, energyCost: 3, category: 'physical', targeting: 'all_enemies', description: 'Đập mạnh xuống đất gây chấn động Choáng toàn quân', effectType: 'stun', effectChance: 0.6, effectDuration: 1 },
     ],
     description: 'Được tạo thành từ các khối đá cổ ngữ lơ lửng, bức tường thành ma thuật không thể xuyên phá.',
   },
@@ -612,7 +615,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   phoenix_solar: {
     id: 'phoenix_solar',
     pokedexId: 1013,
-    name: 'Chu Tước Bất Tử Điểu',
+    name: 'Chu Tước Thần Điểu',
     title: 'Thần Điểu Tái Sinh',
     group: 'mythic',
     archetype: 'phoenix',
@@ -625,7 +628,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'solar_talon', name: 'Kim Ô Liệt Trảo', element: 'fire', power: 68, energyCost: 0, category: 'physical', description: 'Vuốt lửa thánh hồi 1 Năng lượng' },
       { id: 'sacred_heal_flame', name: 'Thần Hỏa Trị Liệu', element: 'fire', power: 0, energyCost: 2, category: 'status', description: 'Hồi 35% HP tối đa và tăng công cho toàn đội', healPercent: 35, healTarget: 'all_allies', effectType: 'atk_up', effectDuration: 2 },
-      { id: 'phoenix_cataclysm', name: 'Niết Bàn Thiên Hỏa Phán Quyết', element: 'fire', power: 200, energyCost: 3, category: 'special', description: 'Bùng nổ biển lửa thiêu đốt tất cả kẻ địch', effectType: 'burn', effectChance: 1.0, effectDuration: 3 },
+        { id: 'phoenix_cataclysm', name: 'Niết Bàn Thiên Hỏa Phán Quyết', element: 'fire', power: 200, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Bùng nổ biển lửa thiêu đốt tất cả kẻ địch', effectType: 'burn', effectChance: 1.0, effectDuration: 3 },
     ],
     description: 'Phụng trong bộ long, lân, quy, phụng. Tứ Tượng phương Nam, lửa vừa thiêu vừa ban lại sinh mệnh.',
   },
@@ -1013,8 +1016,10 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     archetype: 'rodent',
     element: 'lightning',
     role: 'ranged',
-    rarity: 'Common',
+    rarity: 'Rare',
     stage: 1,
+    evolvesTo: 'volt_osprey',
+    evolveLevel: 20,
     passiveTrait: { id: 'static_chirp', name: 'Hót Tĩnh Điện', description: 'Đòn đánh xa nhỏ, xuyên một phần giáp xạ thủ.' },
     baseStats: { hp: 390, atk: 78, def: 36, spd: 118, critRate: 0.18, critDmg: 1.6 },
     skills: [
@@ -1146,6 +1151,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   },
   ...P3_CATALOG,
   ...P4_CATALOG,
+  ...GROWTH_EVOLUTION_CATALOG,
 };
 
 export const P2B_SPECIES_IDS = [

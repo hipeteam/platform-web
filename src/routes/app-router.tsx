@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { Outlet, createBrowserRouter } from 'react-router-dom';
+import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
+import { useAuth } from '@/lib/auth-context';
 
 import { Layout } from '@/components/Layout';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
@@ -58,6 +59,12 @@ const AiHubGatewayKeysPage = lazy(() =>
 const PlatformQuotaResetsPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.PlatformQuotaResetsPage }))
 );
+const AiHubUsersPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubUsersPage }))
+);
+const UserAccountPage = lazy(() =>
+  import('@/pages/UserAccountPage').then((m) => ({ default: m.UserAccountPage }))
+);
 const ProtectedAiHubRoute = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
 );
@@ -76,6 +83,14 @@ function RouteLoadingFallback() {
       <CircularProgress size={36} thickness={4} />
     </Box>
   );
+}
+
+function ProtectedLoveLabRoute() {
+  const { user } = useAuth();
+  if (user && user.role === 'member') {
+    return <Navigate to="/" replace />;
+  }
+  return <LoveLabDashboard />;
 }
 
 export const appRouter = createBrowserRouter([
@@ -102,15 +117,18 @@ export const appRouter = createBrowserRouter([
       { path: 'anima-arena/sanctuary', element: <AnimaArenaPage /> },
       { path: 'anima-arena/beasts', element: <AnimaArenaPage /> },
       { path: 'anima-arena/pvp', element: <AnimaArenaPage /> },
+      { path: 'anima-arena/gacha', element: <AnimaArenaPage /> },
       { path: 'anima-arena/slither', element: <AnimaArenaPage /> },
       { path: 'arena', element: <AnimaArenaPage /> },
-      { path: 'love-lab', element: <LoveLabDashboard /> },
+      { path: 'love-lab', element: <ProtectedLoveLabRoute /> },
       { path: 'love-lab/view/:slug', element: <PublicExperienceView /> },
+      { path: 'account', element: <UserAccountPage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
         element: <ProtectedAiHubRoute />,
         children: [
           { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },
+          { path: 'admin/ai-hub/users', element: <AiHubUsersPage /> },
           { path: 'admin/ai-hub/providers', element: <AiHubProvidersPage /> },
           { path: 'admin/ai-hub/accounts', element: <AiHubAccountsPage /> },
           { path: 'admin/ai-hub/usage', element: <AiHubUsagePage /> },

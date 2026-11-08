@@ -29,6 +29,8 @@ export interface MythicBeastVisualProps {
   fill?: boolean;
   /** Extra yaw in radians, added to the portrait angle. */
   yawOffset?: number;
+  /** Camera zoom multiplier for species whose shape needs a closer codex view. */
+  zoom?: number;
   /** Keep the chosen yaw still. The idle sway stays off. */
   holdFacing?: boolean;
 }
@@ -54,6 +56,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   force2D = false,
   fill = false,
   yawOffset = 0,
+  zoom = 1,
   holdFacing = false,
 }) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -144,7 +147,8 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       inst.group.rotation.y = 0;
       inst.group.updateMatrixWorld(true);
       const box = new THREE.Box3();
-      inst.group.traverse((obj) => {
+      const measureRoot = inst.modelRoot || inst.group;
+      measureRoot.traverse((obj) => {
         if (obj instanceof THREE.SkinnedMesh) {
           const count = obj.geometry.getAttribute('position')?.count ?? 0;
           const step = Math.max(1, Math.floor(count / 180));
@@ -182,9 +186,11 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       const fov = THREE.MathUtils.degToRad(camera.fov);
       const aspect = Math.max(camera.aspect, 0.35);
       const half = Math.tan(fov / 2);
-      const heightDistance = (fitted.y * 0.78) / half;
-      const widthDistance = (fitted.x * 0.78) / (half * aspect);
-      const distance = Math.max(heightDistance, widthDistance, 1.2);
+      const framedHeight = Math.max(fitted.y, 1.85);
+      const heightDistance = (framedHeight * 0.78) / half;
+      const effectiveWidth = Math.min(fitted.x, framedHeight * 1.15);
+      const widthDistance = (effectiveWidth * 0.78) / (half * aspect);
+      const distance = Math.max(heightDistance, widthDistance, 1.2) / zoom;
       camera.position.set(center.x, center.y, center.z + distance);
       camera.lookAt(center.x, center.y, center.z);
       camera.updateProjectionMatrix();
@@ -285,7 +291,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       }
       disposeScene(scene);
     };
-  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D, fill]);
+  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D, fill, zoom]);
 
   return (
     <Box

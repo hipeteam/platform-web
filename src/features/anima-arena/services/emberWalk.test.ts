@@ -40,11 +40,10 @@ describe('quadruped walk joints', () => {
     expect(Array.from(clip.tracks[1].values)).toEqual(Array.from(beforeThigh));
   });
 
-  it('keeps the GLB bind pose for idle when only a walk clip exists', () => {
+  it('does not reuse a walk clip as idle when the model has no idle clip', () => {
     const walk = new THREE.AnimationClip('Walk', 1, []);
 
-    expect(poseForState([walk], 'idle', false)).toBeNull();
-    expect(poseForState([walk], 'idle')).toEqual({ clip: walk, timeScale: 0.55 });
+    expect(poseForState([walk], 'idle')).toBeNull();
     expect(poseForState([walk], 'walk')).toEqual({ clip: walk, timeScale: 1 });
   });
 

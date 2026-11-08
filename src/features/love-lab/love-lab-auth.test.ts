@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Mock storage for Node environment in vitest BEFORE importing the module
 const storageMock: Record<string, string> = {};
@@ -29,10 +29,16 @@ import {
   unlockLoveLab,
   lockLoveLab,
 } from '../../services/loveLabApi';
+import { api } from '../../services/api';
 
 describe('Love Lab Frontend Auth & ENV Validation', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { authenticated: false } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('retrieves expected password from environment or defaults to 1997', () => {

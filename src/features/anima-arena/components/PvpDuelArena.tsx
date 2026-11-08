@@ -73,9 +73,9 @@ export function PvpDuelArena({
     setPracticePlayerHp(myPet.max_hp || 500);
     setPracticeOppHp(650);
     setPracticeLogs([
-      "🎮 Trận đấu thử nghiệm 2D Combat khởi động!",
+      "Bắt đầu trận tập.",
       `⚔️ Đối thủ AI xuất trận: Khổng Lồ Đá Moss Golem (650 HP, Hệ Thổ).`,
-      "👉 Chọn một chiêu thức bên dưới để quan sát hoạt ảnh lao tới, hiệu ứng phép thuật và sát thương nảy số!",
+      "Chọn kỹ năng để thử.",
     ]);
     setPracticeActionLocked(false);
     setPracticeFinished(null);

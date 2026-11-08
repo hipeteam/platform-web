@@ -216,7 +216,7 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     // Team management
     const team = beastInventoryService.getActiveTeam();
     expect(team.length).toBeGreaterThanOrEqual(1);
-    expect(team.length).toBeLessThanOrEqual(3);
+    expect(team.length).toBeLessThanOrEqual(4);
   });
 
   it('keeps a chosen lineup in the front row and does not add beasts the player left out', () => {
@@ -320,8 +320,8 @@ describe('P2b modeled roster', () => {
 
     const line = [
       { isFainted: false, currentHp: 40, tauntTurnsLeft: 0, formationSlot: 0 },
-      { isFainted: false, currentHp: 30, tauntTurnsLeft: 0, formationSlot: 3 },
-      { isFainted: false, currentHp: 20, tauntTurnsLeft: 0, formationSlot: 4 },
+      { isFainted: false, currentHp: 30, tauntTurnsLeft: 0, formationSlot: 4 },
+      { isFainted: false, currentHp: 20, tauntTurnsLeft: 0, formationSlot: 5 },
     ];
     expect(roleShootsPastVanguard('assassin')).toBe(true);
     expect(roleShootsPastVanguard('ranged')).toBe(true);
@@ -429,12 +429,12 @@ describe('P3 roster 50 → 75 and faction 2/3', () => {
 
 describe('P4 roster plus selected unused models', () => {
   it('adds 25 species that unlock new 3v3 cores', () => {
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(103);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(123);
     expect(P4_SPECIES_IDS).toHaveLength(29);
     expect(BEAST_CATALOG.aurora_elk.role).toBe('ranged');
     expect(BEAST_CATALOG.aurora_elk.element).toBe('light');
     expect(BEAST_CATALOG.eclipse_stag.role).toBe('tank');
-    expect(BEAST_CATALOG.eclipse_stag.element).toBe('wind');
+    expect(BEAST_CATALOG.eclipse_stag.element).toBe('lightning');
     expect(BEAST_CATALOG.quartz_golem.role).toBe('ranged');
     expect(BEAST_CATALOG.umbral_ox.role).toBe('tank');
     expect(BEAST_CATALOG.aurora_wyrm.season).toBe('aurora');
@@ -451,6 +451,6 @@ describe('campaign encounter size', () => {
     const boss = stageEncounter(CAMPAIGN_STAGES.find((stage) => stage.kind === 'boss') || CAMPAIGN_STAGES[7]);
     expect(boss[0]?.formationSlot).toBe(1);
     expect(boss[0]?.visualScale).toBeGreaterThan(1);
-    expect(boss[1]?.formationSlot).toBeGreaterThanOrEqual(3);
+    expect(boss[1]?.formationSlot).toBeGreaterThanOrEqual(4);
   });
 });

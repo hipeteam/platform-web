@@ -19,10 +19,10 @@ export function AiHubGatewayKeysPage() {
       setCreatedKey(result.key)
       setName('')
     } catch {
-      setError('Unable to create gateway key.')
+      setError('Không thể tạo API key.')
     } finally {
       setSaving(false)
     }
   }
-  return <Stack spacing={2} maxWidth={560}><Typography variant="h4">Gateway API keys</Typography><Typography color="text.secondary">Keys are shown only once. Store the value in your approved client secret store.</Typography>{error ? <AiHubErrorState message={error} /> : null}{createdKey ? <Alert severity="warning">Copy this key now; it will not be shown again: <code>{createdKey}</code></Alert> : null}<TextField label="Key name" value={name} onChange={(event) => setName(event.target.value)} inputProps={{ maxLength: 255 }} /><Button variant="contained" onClick={submit} disabled={saving || !name.trim()}>{saving ? 'Creating…' : 'Create key'}</Button></Stack>
+  return <Stack spacing={2} maxWidth={560}><Typography variant="h4">API key Gateway</Typography><Typography color="text.secondary">Key chỉ hiển thị một lần. Hãy lưu ở nơi bảo mật.</Typography>{error ? <AiHubErrorState message={error} /> : null}{createdKey ? <Alert severity="warning">Sao chép key ngay; key sẽ không hiển thị lại: <code>{createdKey}</code></Alert> : null}<TextField label="Tên key" value={name} onChange={(event) => setName(event.target.value)} inputProps={{ maxLength: 255 }} /><Button variant="contained" onClick={submit} disabled={saving || !name.trim()}>{saving ? 'Đang tạo…' : 'Tạo key'}</Button></Stack>
 }

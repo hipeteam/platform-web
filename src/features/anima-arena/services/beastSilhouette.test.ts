@@ -8,7 +8,10 @@ describe('beast facing yaw', () => {
     expect(beastFacingYaw('lumen_hare')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('ember_lizard')).toBe(0);
     expect(beastFacingYaw('phoenix_solar')).toBeCloseTo(-Math.PI / 2);
+    expect(beastFacingYaw('static_finch')).toBeCloseTo(-Math.PI / 2);
     expect(beastFacingYaw('granite_boar')).toBeCloseTo(Math.PI / 2);
+    expect(beastFacingYaw('snow_lynx')).toBeCloseTo(Math.PI / 2);
+    expect(beastFacingYaw('ember_parrot')).toBe(0);
     expect(beastFacingYaw('halo_crane')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('dusk_crane')).toBeCloseTo(Math.PI / 2);
     expect(beastFacingYaw('fox_spirit')).toBeCloseTo(Math.PI / 2);
@@ -17,7 +20,7 @@ describe('beast facing yaw', () => {
     expect(beastFacingYaw('aqua_turtle')).toBe(0);
     expect(beastFacingYaw('gale_tortoise')).toBe(0);
     expect(beastFacingYaw('coral_manta')).toBe(0);
-    expect(beastFacingYaw('cloud_ram')).toBeCloseTo(-Math.PI / 2);
+    expect(beastFacingYaw('cloud_ram')).toBe(0);
     expect(beastFacingYaw('flame_raptor')).toBe(0);
   });
 

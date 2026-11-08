@@ -13,8 +13,8 @@ export function AiHubProvidersPage() {
   const query = useAiHubProviders()
   if (query.isLoading) return <AiHubLoadingState />
   if (query.isError) return <AiHubErrorState />
-  if (!query.data?.length) return <AiHubEmptyState message="No enabled providers are configured." />
-  return <Stack spacing={2}><Typography variant="h4">Providers</Typography><Table aria-label="AI Hub providers"><TableHead><TableRow><TableCell>Name</TableCell><TableCell>Key</TableCell><TableCell>Status</TableCell></TableRow></TableHead><TableBody>{query.data.map((provider) => <TableRow key={provider.id}><TableCell>{provider.display_name}</TableCell><TableCell>{provider.key}</TableCell><TableCell><AiHubStatusChip status={provider.enabled ? 'ACTIVE' : 'DISABLED'} /></TableCell></TableRow>)}</TableBody></Table></Stack>
+  if (!query.data?.length) return <AiHubEmptyState message="Chưa cấu hình nhà cung cấp." />
+  return <Stack spacing={2}><Typography variant="h4">Nhà cung cấp</Typography><Table aria-label="Nhà cung cấp AI Hub"><TableHead><TableRow><TableCell>Tên</TableCell><TableCell>Mã</TableCell><TableCell>Trạng thái</TableCell></TableRow></TableHead><TableBody>{query.data.map((provider) => <TableRow key={provider.id}><TableCell>{provider.display_name}</TableCell><TableCell>{provider.key}</TableCell><TableCell><AiHubStatusChip status={provider.enabled ? 'ACTIVE' : 'DISABLED'} /></TableCell></TableRow>)}</TableBody></Table></Stack>
 }
 
 export function AiHubAccountsPage() {
@@ -23,8 +23,8 @@ export function AiHubAccountsPage() {
   if (workspaceId === null) return <AiHubUnauthorizedState />
   if (query.isLoading) return <AiHubLoadingState />
   if (query.isError) return <AiHubErrorState />
-  if (!query.data?.length) return <AiHubEmptyState message="No provider accounts are configured." />
-  return <Stack spacing={2}><Typography variant="h4">Accounts</Typography><Table aria-label="AI Hub accounts"><TableHead><TableRow><TableCell>Name</TableCell><TableCell>Provider</TableCell><TableCell>State</TableCell><TableCell>Credential</TableCell></TableRow></TableHead><TableBody>{query.data.map((account) => <TableRow key={account.id}><TableCell>{account.name}</TableCell><TableCell>{account.provider_id}</TableCell><TableCell><AiHubStatusChip status={account.state} /></TableCell><TableCell>{account.credential_status}</TableCell></TableRow>)}</TableBody></Table></Stack>
+  if (!query.data?.length) return <AiHubEmptyState message="Chưa cấu hình tài khoản nhà cung cấp." />
+  return <Stack spacing={2}><Typography variant="h4">Tài khoản kết nối</Typography><Table aria-label="Tài khoản AI Hub"><TableHead><TableRow><TableCell>Tên</TableCell><TableCell>Nhà cung cấp</TableCell><TableCell>Trạng thái</TableCell><TableCell>Thông tin xác thực</TableCell></TableRow></TableHead><TableBody>{query.data.map((account) => <TableRow key={account.id}><TableCell>{account.name}</TableCell><TableCell>{account.provider_id}</TableCell><TableCell><AiHubStatusChip status={account.state} /></TableCell><TableCell>{account.credential_status}</TableCell></TableRow>)}</TableBody></Table></Stack>
 }
 
 export function AiHubUsagePage() {
@@ -34,13 +34,13 @@ export function AiHubUsagePage() {
   if (workspaceId === null) return <AiHubUnauthorizedState />
   if (usage.isLoading || quota.isLoading) return <AiHubLoadingState />
   if (usage.isError || quota.isError) return <AiHubErrorState />
-  return <Stack spacing={2}><Typography variant="h4">Usage</Typography><Card><CardContent><Typography>Quota status: {quota.data?.status ?? 'UNKNOWN'}</Typography><Typography color="text.secondary">Source: {quota.data?.source ?? 'UNKNOWN'}</Typography></CardContent></Card>{usage.data?.length ? <Table aria-label="AI Hub usage"><TableHead><TableRow><TableCell>Model</TableCell><TableCell>Source</TableCell><TableCell>Status</TableCell><TableCell>Tokens</TableCell></TableRow></TableHead><TableBody>{usage.data.map((event) => <TableRow key={event.id}><TableCell>{event.model}</TableCell><TableCell>{event.source}</TableCell><TableCell>{event.status}</TableCell><TableCell>{(event.input_tokens ?? 0) + (event.output_tokens ?? 0)}</TableCell></TableRow>)}</TableBody></Table> : <AiHubEmptyState message="No usage events have been recorded." />}</Stack>
+  return <Stack spacing={2}><Typography variant="h4">Lượt sử dụng</Typography><Card><CardContent><Typography>Quota: {quota.data?.status ?? 'Chưa rõ'}</Typography><Typography color="text.secondary">Nguồn: {quota.data?.source ?? 'Chưa rõ'}</Typography></CardContent></Card>{usage.data?.length ? <Table aria-label="Lượt sử dụng AI Hub"><TableHead><TableRow><TableCell>Model</TableCell><TableCell>Nguồn</TableCell><TableCell>Trạng thái</TableCell><TableCell>Token</TableCell></TableRow></TableHead><TableBody>{usage.data.map((event) => <TableRow key={event.id}><TableCell>{event.model}</TableCell><TableCell>{event.source}</TableCell><TableCell>{event.status}</TableCell><TableCell>{(event.input_tokens ?? 0) + (event.output_tokens ?? 0)}</TableCell></TableRow>)}</TableBody></Table> : <AiHubEmptyState message="Chưa có lượt sử dụng." />}</Stack>
 }
 
 export function AiHubRoutingPage() {
-  return <Alert severity="info">Routing is policy-controlled. Automatic account fallback is disabled unless an explicit provider policy permits it.</Alert>
+  return <Alert severity="info">Định tuyến theo chính sách nhà cung cấp. Tự chuyển tài khoản chỉ bật khi được cho phép.</Alert>
 }
 
 export function AiHubActivityPage() {
-  return <Alert severity="info">Activity is workspace-scoped and available through the AI Hub activity API.</Alert>
+  return <Alert severity="info">Nhật ký hoạt động được giới hạn theo workspace.</Alert>
 }

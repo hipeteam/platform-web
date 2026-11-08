@@ -56,7 +56,7 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
     expect(wipeResult.migrated).toBe(true);
     expect(wipeResult.previousBeastsCount).toBe(3);
-    expect(wipeResult.starterBeasts.length).toBe(3);
+    expect(wipeResult.starterBeasts.length).toBe(4);
     expect(wipeResult.resources.gems).toBe(400);
     expect(wipeResult.resources.gold).toBe(2500);
     expect(wipeResult.resources.shards).toBe(24);
@@ -64,7 +64,7 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
     // 3. Verify beasts are completely fresh starters at Level 1, 0 XP, 1 Star
     const currentBeasts = beastInventoryService.getBeasts();
-    expect(currentBeasts.length).toBe(3);
+    expect(currentBeasts.length).toBe(4);
     expect(currentBeasts.every((b) => b.level === 1)).toBe(true);
     expect(currentBeasts.every((b) => b.xp === 0)).toBe(true);
     expect(currentBeasts.every((b) => b.stars === 1)).toBe(true);
@@ -72,7 +72,7 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
     // 4. Verify Active Team is bound to the new starter beasts
     const team = beastInventoryService.getActiveTeam();
-    expect(team.length).toBe(3);
+    expect(team.length).toBe(4);
     expect(team.every((b) => b.level === 1)).toBe(true);
     expect(isFairOpeningRoster(team.map((b) => b.speciesId))).toBe(true);
 
@@ -192,14 +192,14 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
     const firstReset = beastInventoryService.checkAndApplyFullDeployReset();
     expect(firstReset.migrated).toBe(true);
     expect(beastInventoryService.getActiveSlot()).toBe('user:one');
-    expect(beastInventoryService.getBeasts()).toHaveLength(3);
+    expect(beastInventoryService.getBeasts()).toHaveLength(4);
     expect(localStorage.getItem(`${STORAGE_KEY_FULL_DEPLOY_RESET_V6}::user:one`)).toBe('true');
 
     beastInventoryService.switchSlot('user:two');
     expect(beastInventoryService.getBeasts()[0]?.nickname).toBe('Tài khoản hai');
     const secondReset = beastInventoryService.checkAndApplyFullDeployReset();
     expect(secondReset.migrated).toBe(true);
-    expect(beastInventoryService.getBeasts()).toHaveLength(3);
+    expect(beastInventoryService.getBeasts()).toHaveLength(4);
     expect(localStorage.getItem(`${STORAGE_KEY_FULL_DEPLOY_RESET_V6}::user:two`)).toBe('true');
 
     beastInventoryService.switchSlot('user:one');
@@ -214,14 +214,14 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
     // Brand new user still gets standard starter team
     const beasts = beastInventoryService.getBeasts();
-    expect(beasts.length).toBe(3);
+    expect(beasts.length).toBe(4);
     expect(beasts.every((b) => b.level === 1)).toBe(true);
     expect(isFairOpeningRoster(beasts.map((beast) => beast.speciesId))).toBe(true);
   });
 
-  it('rolls one fair common per role and keeps the low end of the random range on the original trio', () => {
-    expect(rollFairStarterSpecies(() => 0)).toEqual(['ember_lizard', 'aqua_turtle', 'rabbit_moon']);
-    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['rift_wolf', 'aqua_turtle', 'spore_mushnub']);
+  it('rolls one fair common per 4v4 role and keeps the low end of the random range deterministic', () => {
+    expect(rollFairStarterSpecies(() => 0)).toEqual(['ember_lizard', 'aqua_turtle', 'rabbit_moon', 'fox_spirit']);
+    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['rift_wolf', 'aqua_turtle', 'spore_mushnub', 'static_finch']);
     for (let i = 0; i < 40; i += 1) {
       expect(isFairOpeningRoster(rollFairStarterSpecies())).toBe(true);
     }

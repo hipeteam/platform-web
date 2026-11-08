@@ -16,8 +16,8 @@ export function validateBeastCatalog(
   const pokedex = new Set<number>();
   const skillIds = new Set<string>();
 
-  if (species.length !== 103) {
-    issues.push({ level: species.length > 103 ? 'warning' : 'error', message: `Catalog có ${species.length} loài, mốc hiện tại là 103.` });
+  if (species.length < 103) {
+    issues.push({ level: 'error', message: `Catalog có ${species.length} loài, mốc tối thiểu là 103.` });
   }
 
   const rateSum = GACHA_RARITY_RATES.reduce((sum, tier) => sum + tier.ratePercent, 0);

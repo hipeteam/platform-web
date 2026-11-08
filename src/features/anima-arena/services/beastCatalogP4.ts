@@ -10,9 +10,9 @@ export const P4_SPECIES_IDS = [
 
 export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef> = {
   glacier_toad: {
-    id: 'glacier_toad', pokedexId: 1063, name: 'Thiềm Băng', title: 'Mai Tảng', group: 'beast', archetype: 'turtle',
-    element: 'ice', role: 'tank', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'ice_shell', name: 'Mai Tảng', description: 'Tank Băng cho đội 3 Băng.' },
+    id: 'glacier_toad', pokedexId: 1063, name: 'Băng Oa Thần', title: 'Mai Tảng', group: 'beast', archetype: 'turtle',
+    element: 'ice', role: 'tank', rarity: 'Rare', stage: 3, season: 'aurora',
+    passiveTrait: { id: 'ice_shell', name: 'Mai Tảng', description: 'Thiềm thừ ngàn năm dưới lòng sông băng, mai bọc tinh thể băng giá không thể xuyên thủng.' },
     baseStats: { hp: 820, atk: 50, def: 100, spd: 40, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'ice_bump', name: 'Hích Tảng', element: 'ice', power: 36, energyCost: 0, category: 'physical', description: 'Hích, hồi 1 Năng lượng.' },
@@ -24,7 +24,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   rime_priest: {
     id: 'rime_priest', pokedexId: 1064, name: 'Sương Tế', title: 'Chuông Đá', group: 'arcane', archetype: 'slime',
     element: 'ice', role: 'support', rarity: 'Common', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'rime_bell', name: 'Chuông Sương', description: 'Hỗ trợ Băng gột rửa.' },
+    passiveTrait: { id: 'rime_bell', name: 'Chuông Sương', description: 'Tế ti băng giá canh giữ đền thờ mùa đông, tụng kinh sương tuyết chữa lành đồng minh.' },
     baseStats: { hp: 460, atk: 44, def: 50, spd: 72, critRate: 0.1, critDmg: 1.45 },
     skills: [
       { id: 'bell_tap', name: 'Gõ Chuông', element: 'ice', power: 32, energyCost: 0, category: 'special', description: 'Gõ, hồi 1 Năng lượng.' },
@@ -35,8 +35,8 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   frost_bison: {
     id: 'frost_bison', pokedexId: 1065, name: 'Tuyết Ngưu', title: 'Sừng Băng', group: 'beast', archetype: 'golem',
-    element: 'ice', role: 'tank', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'frost_wall', name: 'Tường Tuyết', description: 'Tank Băng rare, khác quang ngưu.' },
+    element: 'ice', role: 'tank', rarity: 'Epic', stage: 3, season: 'aurora',
+    passiveTrait: { id: 'frost_wall', name: 'Tường Tuyết', description: 'Ngưu ma vương vùng hàn đới với lớp lông dày chịu hàn và đôi sừng đóng băng sắc bén.' },
     baseStats: { hp: 940, atk: 58, def: 116, spd: 44, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'snow_shoulder', name: 'Húc Tuyết', element: 'ice', power: 40, energyCost: 0, category: 'physical', description: 'Húc, hồi 1 Năng lượng.' },
@@ -48,7 +48,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   polar_bear: {
     id: 'polar_bear', pokedexId: 1066, name: 'Mamút Lông', title: 'Ngà Băng', group: 'ancient', archetype: 'titan',
     element: 'ice', role: 'fighter', rarity: 'Common', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'polar_guard', name: 'Da Bắc', description: 'Đấu sĩ Băng phản đòn.' },
+    passiveTrait: { id: 'polar_guard', name: 'Da Bắc', description: 'Cổ thú khổng lồ thời tiền sử thống trị vùng cực băng giá, sức mạnh càn quét vô song.' },
     baseStats: { hp: 780, atk: 104, def: 88, spd: 62, critRate: 0.16, critDmg: 1.6 },
     skills: [
       { id: 'bear_swipe', name: 'Húc Ngà', element: 'ice', power: 50, energyCost: 0, category: 'physical', description: 'Húc ngà, hồi 1 Năng lượng.' },
@@ -59,8 +59,10 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   snow_lynx: {
     id: 'snow_lynx', pokedexId: 1067, name: 'Hổ Răng Kiếm', title: 'Nanh Băng Hà', group: 'ancient', archetype: 'wolf',
-    element: 'ice', role: 'assassin', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'powder_pounce', name: 'Vồ Nanh', description: 'Sát thủ băng hà đánh dấu rồi vồ.' },
+    element: 'ice', role: 'assassin', rarity: 'Rare', stage: 2, season: 'aurora',
+    evolvesTo: 'glacier_saber_lord',
+    evolveLevel: 40,
+    passiveTrait: { id: 'powder_pounce', name: 'Vồ Nanh', description: 'Mãnh thú răng kiếm thời băng hà di chuyển không tiếng động trên tuyết, vồ mồi chớp nhoáng.' },
     baseStats: { hp: 440, atk: 102, def: 42, spd: 118, critRate: 0.24, critDmg: 1.75 },
     skills: [
       { id: 'powder_nip', name: 'Cắn Nanh', element: 'ice', power: 46, energyCost: 0, category: 'physical', description: 'Cắn, hồi 1 Năng lượng.' },
@@ -70,21 +72,22 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Thú săn thời băng hà. Nanh dài, vai nặng hơn ly bão.',
   },
   lumen_hare: {
-    id: 'lumen_hare', pokedexId: 1068, name: 'Quang Thố', title: 'Tai Hào Quang', group: 'beast', archetype: 'rabbit',
-    element: 'light', role: 'support', rarity: 'Common', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'lumen_hop', name: 'Nhảy Sáng', description: 'Hỗ trợ Quang cửa ải, khác ngọc thố Mộc.' },
-    baseStats: { hp: 430, atk: 46, def: 44, spd: 100, critRate: 0.12, critDmg: 1.5 },
+    id: 'lumen_hare', pokedexId: 1068, name: 'Tiểu Quang Thố', title: 'Thố Nhỏ Nguyệt Tộc', group: 'beast', archetype: 'rabbit',
+    element: 'light', role: 'support', rarity: 'Rare', stage: 1, season: 'aurora',
+    evolvesTo: 'rabbit_moon', evolveLevel: 16,
+    passiveTrait: { id: 'lumen_hop', name: 'Nhảy Sáng', description: 'Đầu trận tăng 15% Tốc độ xuất chiêu, thoăn thoắt di chuyển bảo vệ an toàn cho bản thân.' },
+    baseStats: { hp: 410, atk: 42, def: 38, spd: 110, critRate: 0.12, critDmg: 1.5 },
     skills: [
-      { id: 'lumen_kick', name: 'Đạp Sáng', element: 'light', power: 34, energyCost: 0, category: 'physical', description: 'Đạp, hồi 1 Năng lượng.' },
-      { id: 'lumen_cleanse', name: 'Sáng Tẩy', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'halo_hop', name: 'Nhảy Hào Quang', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% toàn đội.', healPercent: 14, healTarget: 'all_allies' },
+      { id: 'lumen_nip', name: 'Cắn Sáng', element: 'light', power: 38, energyCost: 0, category: 'physical', description: 'Cắn nhẹ, hồi 1 Năng lượng.' },
+      { id: 'glow_dust', name: 'Bụi Phát Quang', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Bụi sáng che mờ mắt đối thủ, tăng né tránh.' },
+      { id: 'aurora_hop', name: 'Vũ Điệu Ánh Sáng', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP cho đồng minh thấp máu nhất.', healPercent: 14, healTarget: 'lowest_hp_ally' },
     ],
-    description: 'Thỏ quang — ô 3 đội Quang 3.',
+    description: 'Thỏ ánh sáng nhỏ nhắn linh động với đôi tai vểnh phát sáng, nhảy nhót tiếp thêm sinh lực cho đồng đội.',
   },
   aurora_elk: {
     id: 'aurora_elk', pokedexId: 1069, name: 'Nha Cực Quang', title: 'Gạc Ráng', group: 'beast', archetype: 'titan',
     element: 'light', role: 'ranged', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'antler_beam', name: 'Tia Gạc', description: 'Xạ thủ Quang — đội Quang 3 thiếu trước đây.' },
+    passiveTrait: { id: 'antler_beam', name: 'Tia Gạc', description: 'Hươu thần cực quang mang trên đầu ánh sáng rực rỡ của bầu trời đêm phương bắc, bắn tia quang học.' },
     baseStats: { hp: 560, atk: 98, def: 54, spd: 96, critRate: 0.2, critDmg: 1.65 },
     skills: [
       { id: 'elk_beam', name: 'Tia Gạc', element: 'light', power: 46, energyCost: 0, category: 'special', description: 'Tia, hồi 1 Năng lượng.' },
@@ -95,20 +98,20 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   gleam_fox: {
     id: 'gleam_fox', pokedexId: 1070, name: 'Hồ Lấp', title: 'Đuôi Gương', group: 'beast', archetype: 'fox',
-    element: 'light', role: 'assassin', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'mirror_pounce', name: 'Vồ Gương', description: 'Sát thủ Quang, khác hồ lửa.' },
+    element: 'light', role: 'assassin', rarity: 'Rare', stage: 2, season: 'aurora',
+    passiveTrait: { id: 'mirror_pounce', name: 'Vồ Gương', description: 'Đòn đánh bạo kích phóng ra ảo ảnh gương phản chiếu thêm 20% sát thương quang học.' },
     baseStats: { hp: 480, atk: 112, def: 46, spd: 122, critRate: 0.26, critDmg: 1.8 },
     skills: [
       { id: 'gleam_nip', name: 'Cắn Lấp', element: 'light', power: 48, energyCost: 0, category: 'physical', description: 'Cắn, hồi 1 Năng lượng.' },
       { id: 'mirror_mark', name: 'Dấu Gương', element: 'light', power: 88, energyCost: 1, category: 'physical', description: 'Dấu ấn 2 lượt.', effectType: 'mark', effectChance: 1, effectDuration: 2 },
       { id: 'flash_pounce', name: 'Vồ Chớp', element: 'light', power: 172, energyCost: 3, category: 'physical', description: 'Vồ một mục tiêu.' },
     ],
-    description: 'Hồ đuôi gương — sát thủ Quang cho đội cực quang.',
+    description: 'Hồ ly đuôi gương quý hiếm với khả năng khúc xạ ánh sáng huyền ảo, tạo ra ảo ảnh quang học đánh lừa thị giác đối thủ.',
   },
   halo_crane: {
     id: 'halo_crane', pokedexId: 1071, name: 'Hạc Vầng', title: 'Cánh Nhật', group: 'mythic', archetype: 'phoenix',
     element: 'light', role: 'controller', rarity: 'Epic', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'halo_bind', name: 'Vầng Trói', description: 'Khống chế Quang bằng dấu.' },
+    passiveTrait: { id: 'halo_bind', name: 'Vầng Trói', description: 'Tiên hạc vầng sáng từ thần giới giáng trần, sải cánh tỏa ra ánh hào quang cứu rỗi vạn vật.' },
     baseStats: { hp: 540, atk: 80, def: 58, spd: 104, critRate: 0.14, critDmg: 1.55 },
     skills: [
       { id: 'crane_tap', name: 'Mổ Vầng', element: 'light', power: 40, energyCost: 0, category: 'special', description: 'Mổ, hồi 1 Năng lượng.' },
@@ -120,7 +123,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   dawn_ibis: {
     id: 'dawn_ibis', pokedexId: 1072, name: 'Cốc Bình Minh', title: 'Mỏ Rạng', group: 'beast', archetype: 'phoenix',
     element: 'light', role: 'fighter', rarity: 'Rare', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'dawn_guard', name: 'Thế Rạng', description: 'Đấu sĩ Quang phản đòn.' },
+    passiveTrait: { id: 'dawn_guard', name: 'Thế Rạng', description: 'Linh điểu thức dậy đón ánh bình minh đầu tiên, mang theo năng lượng phản công rực rỡ.' },
     baseStats: { hp: 680, atk: 92, def: 74, spd: 90, critRate: 0.16, critDmg: 1.58 },
     skills: [
       { id: 'ibis_jab', name: 'Mổ Rạng', element: 'light', power: 46, energyCost: 0, category: 'physical', description: 'Mổ, hồi 1 Năng lượng.' },
@@ -132,7 +135,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   frost_lantern: {
     id: 'frost_lantern', pokedexId: 1073, name: 'Đèn Sương', title: 'Lồng Băng', group: 'arcane', archetype: 'slime',
     element: 'ice', role: 'controller', rarity: 'Common', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'lantern_brand', name: 'Lồng Ấn', description: 'Khống chế Băng cửa ải.' },
+    passiveTrait: { id: 'lantern_brand', name: 'Lồng Ấn', description: 'Linh hồn kết tinh thành chiếc đèn băng trôi dạt trong bão tuyết, làm đóng băng ý chí kẻ thù.' },
     baseStats: { hp: 420, atk: 68, def: 44, spd: 88, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'lantern_glow', name: 'Lấp Lồng', element: 'ice', power: 36, energyCost: 0, category: 'special', description: 'Lấp, hồi 1 Năng lượng.' },
@@ -143,8 +146,8 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   aurora_wyrm: {
     id: 'aurora_wyrm', pokedexId: 1074, name: 'Long Cực Quang', title: 'Trùm tộc Cực quang', group: 'mythic', archetype: 'dragon',
-    element: 'light', role: 'tank', rarity: 'Mythic', stage: 1, season: 'aurora',
-    passiveTrait: { id: 'wyrm_curtain', name: 'Màn Ráng', description: 'Trùm mùa Cực quang: khiên + khiêu khích.' },
+    element: 'light', role: 'tank', rarity: 'Mythic', stage: 3, season: 'aurora',
+    passiveTrait: { id: 'wyrm_curtain', name: 'Màn Ráng', description: 'Bạch long cực quang uốn lượn trên dải ngân hà, mang vẻ đẹp tráng lệ và phòng ngự tuyệt đỉnh.' },
     baseStats: { hp: 1000, atk: 78, def: 120, spd: 52, critRate: 0.1, critDmg: 1.45 },
     skills: [
       { id: 'wyrm_coil', name: 'Quấn Ráng', element: 'light', power: 44, energyCost: 0, category: 'physical', description: 'Quấn, hồi 1 Năng lượng.' },
@@ -156,7 +159,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   umbral_ox: {
     id: 'umbral_ox', pokedexId: 1075, name: 'Ám Ngưu', title: 'Sừng Bóng', group: 'beast', archetype: 'golem',
     element: 'dark', role: 'tank', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'umbra_wall', name: 'Tường Bóng', description: 'Tank Ám — đội Ám 3 thiếu trước đây.' },
+    passiveTrait: { id: 'umbra_wall', name: 'Tường Bóng', description: 'Hắc ngưu ma trướng sinh ra từ bóng đêm vực thẳm, uy dũng kiên cố không thể lay chuyển.' },
     baseStats: { hp: 960, atk: 64, def: 118, spd: 46, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'ox_shadow', name: 'Húc Bóng', element: 'dark', power: 42, energyCost: 0, category: 'physical', description: 'Húc, hồi 1 Năng lượng.' },
@@ -168,7 +171,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   void_moth: {
     id: 'void_moth', pokedexId: 1076, name: 'Bướm Hư', title: 'Cánh Rách Không', group: 'arcane', archetype: 'phoenix',
     element: 'dark', role: 'ranged', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'rift_dust', name: 'Bụi Rách', description: 'Xạ thủ Ám.' },
+    passiveTrait: { id: 'rift_dust', name: 'Bụi Rách', description: 'Bướm ma hư không vỗ đôi cánh rách rưới giữa ranh giới các chiều không gian bí ẩn.' },
     baseStats: { hp: 500, atk: 100, def: 46, spd: 108, critRate: 0.2, critDmg: 1.65 },
     skills: [
       { id: 'rift_dust', name: 'Bụi Hư', element: 'dark', power: 46, energyCost: 0, category: 'special', description: 'Bụi, hồi 1 Năng lượng.' },
@@ -180,7 +183,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   shade_priest: {
     id: 'shade_priest', pokedexId: 1077, name: 'Ám Tế', title: 'Chuông Đêm', group: 'arcane', archetype: 'slime',
     element: 'dark', role: 'support', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'shade_bell', name: 'Chuông Bóng', description: 'Hỗ trợ Ám gột, khác dơi muội thường.' },
+    passiveTrait: { id: 'shade_bell', name: 'Chuông Bóng', description: 'Tế ti bóng đêm tụng niệm chú ngữ thanh tẩy trong màn sương huyền bí cứu độ đồng loại.' },
     baseStats: { hp: 520, atk: 50, def: 56, spd: 86, critRate: 0.1, critDmg: 1.45 },
     skills: [
       { id: 'shade_chime', name: 'Chuông Bóng', element: 'dark', power: 34, energyCost: 0, category: 'special', description: 'Chuông, hồi 1 Năng lượng.' },
@@ -191,8 +194,8 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   rift_wolf: {
     id: 'rift_wolf', pokedexId: 1078, name: 'Lang Rách', title: 'Nanh Khe', group: 'aberrant', archetype: 'wolf',
-    element: 'lightning', role: 'fighter', rarity: 'Common', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'rift_hide', name: 'Da Khe', description: 'Đấu sĩ Lôi dị biến — Aberrant không chỉ Ám.' },
+    element: 'lightning', role: 'fighter', rarity: 'Rare', stage: 1, evolvesTo: 'aberrant_wolf', evolveLevel: 24, season: 'eclipse',
+    passiveTrait: { id: 'rift_hide', name: 'Da Khe', description: 'Sói dị biến bước ra từ vết nứt hư không, toàn thân bao bọc bởi những tia lôi điện bất định.' },
     baseStats: { hp: 640, atk: 88, def: 70, spd: 92, critRate: 0.16, critDmg: 1.55 },
     skills: [
       { id: 'rift_bite', name: 'Cắn Khe', element: 'lightning', power: 46, energyCost: 0, category: 'physical', description: 'Cắn, hồi 1 Năng lượng.' },
@@ -204,7 +207,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   dusk_crane: {
     id: 'dusk_crane', pokedexId: 1079, name: 'Hạc Chạng', title: 'Cánh Tím', group: 'aberrant', archetype: 'phoenix',
     element: 'dark', role: 'ranged', rarity: 'Common', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'dusk_shot', name: 'Mổ Chạng', description: 'Xạ thủ Ám cửa ải.' },
+    passiveTrait: { id: 'dusk_shot', name: 'Mổ Chạng', description: 'Linh hạc chạng vạng săn mồi trong bóng hoàng hôn, mỏ nhọn đâm xuyên bóng tối từ xa.' },
     baseStats: { hp: 410, atk: 86, def: 38, spd: 110, critRate: 0.18, critDmg: 1.6 },
     skills: [
       { id: 'dusk_peck', name: 'Mổ Chạng', element: 'dark', power: 42, energyCost: 0, category: 'special', description: 'Mổ, hồi 1 Năng lượng.' },
@@ -214,21 +217,23 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Hạc chạng vạng — xạ thủ Ám sớm.',
   },
   eclipse_stag: {
-    id: 'eclipse_stag', pokedexId: 1080, name: 'Lộc Nguyệt Thực', title: 'Gạc Gió Tối', group: 'beast', archetype: 'titan',
-    element: 'wind', role: 'tank', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'eclipse_antler', name: 'Gạc Thực', description: 'Hươu gió của đàn đêm. Gạc dựng khiên khi trận bắt đầu.' },
+    id: 'eclipse_stag', pokedexId: 1080, name: 'Lộc Sấm Nhỏ', title: 'Gạc Tia Nhỏ', group: 'beast', archetype: 'titan',
+    element: 'lightning', role: 'tank', rarity: 'Rare', stage: 1, season: 'storm',
+    evolvesTo: 'thunder_stag',
+    evolveLevel: 24,
+    passiveTrait: { id: 'eclipse_antler', name: 'Gạc Thu Lôi Nhỏ', description: 'Hươu sấm non mang cặp gạc tích điện, thu hút tia điện dựng khiên lôi giáp bảo vệ bản thân.' },
     baseStats: { hp: 880, atk: 60, def: 108, spd: 70, critRate: 0.1, critDmg: 1.45 },
     skills: [
-      { id: 'wind_shoulder', name: 'Húc Gió', element: 'wind', power: 40, energyCost: 0, category: 'physical', description: 'Húc, hồi 1 Năng lượng.' },
-      { id: 'gale_taunt', name: 'Hống Lốc', element: 'wind', power: 0, energyCost: 1, category: 'status', description: 'Khiêu khích 2 lượt.', effectType: 'taunt', effectChance: 1, effectDuration: 2 },
-      { id: 'eclipse_aegis', name: 'Khiên Thực', element: 'wind', power: 0, energyCost: 3, category: 'status', description: 'Khiên 16% toàn đội.', effectType: 'barrier', barrierPercent: 0.16, effectDuration: 2 },
+      { id: 'wind_shoulder', name: 'Húc Sét', element: 'lightning', power: 40, energyCost: 0, category: 'physical', description: 'Húc tia điện, hồi 1 Năng lượng.' },
+      { id: 'gale_taunt', name: 'Rống Sét', element: 'lightning', power: 0, energyCost: 1, category: 'status', description: 'Khiêu khích 2 lượt.', effectType: 'taunt', effectChance: 1, effectDuration: 2 },
+      { id: 'eclipse_aegis', name: 'Khiên Lôi', element: 'lightning', power: 0, energyCost: 3, category: 'status', description: 'Khiên lôi 16% toàn đội.', effectType: 'barrier', barrierPercent: 0.16, effectDuration: 2 },
     ],
-    description: 'Hươu nhật thực — tank Phong cho đội gió 3.',
+    description: 'Hươu sấm non — Tank Lôi cho đội hình sấm sét, thu hút tia điện dựng khiên bảo vệ đồng minh.',
   },
   gale_tortoise: {
     id: 'gale_tortoise', pokedexId: 1081, name: 'Phong Quy', title: 'Mai Lốc', group: 'beast', archetype: 'turtle',
-    element: 'wind', role: 'tank', rarity: 'Epic', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'spin_shell', name: 'Mai Xoáy', description: 'Tank Phong sử thi.' },
+    element: 'wind', role: 'tank', rarity: 'Epic', stage: 3, season: 'eclipse',
+    passiveTrait: { id: 'spin_shell', name: 'Mai Xoáy', description: 'Thần quy ngự gió lướt đi trên những tầng mây bão, lớp mai xoáy phong ba vững chãi.' },
     baseStats: { hp: 920, atk: 62, def: 114, spd: 64, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'spin_bump', name: 'Xoáy Mai', element: 'wind', power: 40, energyCost: 0, category: 'physical', description: 'Xoáy, hồi 1 Năng lượng.' },
@@ -238,9 +243,9 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Rùa lốc — tank Phong sử thi, khác thủy quy.',
   },
   quartz_golem: {
-    id: 'quartz_golem', pokedexId: 1082, name: 'Thạch Anh Ma', title: 'Tay Lăng Kính', group: 'ancient', archetype: 'golem',
-    element: 'earth', role: 'ranged', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'prism_shot', name: 'Bắn Lăng', description: 'Xạ thủ Thổ — đội Thổ 3 thiếu đánh xa.' },
+    id: 'quartz_golem', pokedexId: 1082, name: 'Thạch Anh Ma', title: 'Tay Lăng Kính', group: 'arcane', archetype: 'golem',
+    element: 'earth', role: 'ranged', rarity: 'Rare', stage: 3, season: 'eclipse',
+    passiveTrait: { id: 'prism_shot', name: 'Bắn Lăng', description: 'Khối thạch anh khổng lồ mang linh hồn cổ xưa, có khả năng khúc xạ năng lượng đất bắn xa.' },
     baseStats: { hp: 640, atk: 104, def: 80, spd: 54, critRate: 0.18, critDmg: 1.62 },
     skills: [
       { id: 'quartz_shot', name: 'Mảnh Anh', element: 'earth', power: 48, energyCost: 0, category: 'special', description: 'Bắn, hồi 1 Năng lượng.' },
@@ -252,7 +257,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   iron_owl: {
     id: 'iron_owl', pokedexId: 1083, name: 'Dực Long', title: 'Cánh Đá', group: 'ancient', archetype: 'phoenix',
     element: 'wind', role: 'support', rarity: 'Common', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'ore_preen', name: 'Gió Cánh', description: 'Thằn lằn bay quạt bụi cho đồng đội.' },
+    passiveTrait: { id: 'ore_preen', name: 'Gió Cánh', description: 'Dực long thời tiền sử sải cánh rộng rợp trời, dùng cuồng phong thanh tẩy cho bầy đàn.' },
     baseStats: { hp: 500, atk: 48, def: 72, spd: 68, critRate: 0.1, critDmg: 1.45 },
     skills: [
       { id: 'ore_peck', name: 'Vỗ Cánh Đá', element: 'wind', power: 34, energyCost: 0, category: 'special', description: 'Vỗ cánh, hồi 1 Năng lượng.' },
@@ -264,7 +269,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   mangrove_ray: {
     id: 'mangrove_ray', pokedexId: 1084, name: 'Cá Đuối Rừng Đước', title: 'Vây Rễ', group: 'beast', archetype: 'ray',
     element: 'water', role: 'controller', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'root_bind', name: 'Rễ Trói', description: 'Khống chế Thủy khác kỳ nhông bùn.' },
+    passiveTrait: { id: 'root_bind', name: 'Rễ Trói', description: 'Cá đuối khổng lồ ẩn mình dưới bùn rừng đước ngập mặn, điều khiển mạng lưới rễ cây trói địch.' },
     baseStats: { hp: 560, atk: 76, def: 70, spd: 74, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'root_tap', name: 'Vỗ Rễ', element: 'water', power: 40, energyCost: 0, category: 'special', description: 'Vỗ, hồi 1 Năng lượng.' },
@@ -276,7 +281,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   aether_fox: {
     id: 'aether_fox', pokedexId: 1085, name: 'Bạch Trạch', title: 'Điềm Sáng', group: 'mythic', archetype: 'titan',
     element: 'light', role: 'controller', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'aether_brand', name: 'Ấn Ether', description: 'Khống chế Quang cửa ải.' },
+    passiveTrait: { id: 'aether_brand', name: 'Ấn Ether', description: 'Bạch Trạch thần thú thông tuệ vạn vật, mang năng lượng ether thuần khiết trấn áp tà khí.' },
     baseStats: { hp: 420, atk: 72, def: 42, spd: 112, critRate: 0.14, critDmg: 1.55 },
     skills: [
       { id: 'aether_nip', name: 'Chạm Điềm', element: 'light', power: 38, energyCost: 0, category: 'special', description: 'Chạm, hồi 1 Năng lượng.' },
@@ -288,7 +293,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   obsidian_crab: {
     id: 'obsidian_crab', pokedexId: 1086, name: 'Bọ Ba Thùy', title: 'Mai Biển Cổ', group: 'ancient', archetype: 'turtle',
     element: 'water', role: 'tank', rarity: 'Common', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'glass_claw', name: 'Gọng Kính', description: 'Tank Thổ cửa ải.' },
+    passiveTrait: { id: 'glass_claw', name: 'Gọng Kính', description: 'Bọ ba thùy hóa thạch với lớp vỏ đá hắc diện thạch kiên cố hàng triệu năm không phai mờ.' },
     baseStats: { hp: 840, atk: 52, def: 104, spd: 38, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'glass_pinch', name: 'Khép Mai', element: 'water', power: 36, energyCost: 0, category: 'physical', description: 'Khép mai, hồi 1 Năng lượng.' },
@@ -300,7 +305,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   eclipse_empress: {
     id: 'eclipse_empress', pokedexId: 1087, name: 'Nữ Hoàng Nhật Thực', title: 'Trùm tộc Nhật thực', group: 'aberrant', archetype: 'aberrant',
     element: 'dark', role: 'support', rarity: 'Epic', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'empress_veil', name: 'Màn Hoàng', description: 'Hoàng hậu giữ màn đêm. Mỗi lượt kéo một ít máu về cho đàn.' },
+    passiveTrait: { id: 'empress_veil', name: 'Màn Hoàng', description: 'Hoàng hậu bóng đêm ngự trị nhật thực, mỗi lượt thu hút ánh sáng hồi sinh khí cho đàn.' },
     baseStats: { hp: 780, atk: 88, def: 82, spd: 98, critRate: 0.14, critDmg: 1.55 },
     skills: [
       { id: 'veil_touch', name: 'Chạm Màn', element: 'dark', power: 42, energyCost: 0, category: 'special', description: 'Chạm, hồi 1 Năng lượng.' },
@@ -312,7 +317,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   ember_parrot: {
     id: 'ember_parrot', pokedexId: 1088, name: 'Vẹt Mỏ Lửa', title: 'Mỏ Tàn Hồng', group: 'beast', archetype: 'phoenix',
     element: 'fire', role: 'ranged', rarity: 'Rare', stage: 1, season: 'caldera',
-    passiveTrait: { id: 'ember_beak', name: 'Mỏ Than', description: 'Canh nhịp để đánh dấu con mồi trước loạt mổ.' },
+    passiveTrait: { id: 'ember_beak', name: 'Mỏ Than', description: 'Vẹt mỏ lửa rực rỡ lượn quanh ngọn núi lửa, canh nhịp đánh dấu con mồi trước loạt mổ chính xác.' },
     baseStats: { hp: 470, atk: 84, def: 44, spd: 102, critRate: 0.16, critDmg: 1.6 },
     skills: [
       { id: 'ember_peck', name: 'Mổ Tàn', element: 'fire', power: 42, energyCost: 0, category: 'physical', description: 'Mổ nhanh, hồi 1 Năng lượng.' },
@@ -324,7 +329,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   bone_sentinel: {
     id: 'bone_sentinel', pokedexId: 1089, name: 'Cốt Binh Hắc Giáp', title: 'Khiên Xương Tàn', group: 'aberrant', archetype: 'aberrant',
     element: 'dark', role: 'tank', rarity: 'Rare', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'bone_guard', name: 'Giáp Cốt', description: 'Giữ tuyến trước bằng thế đỡ và phản kích.' },
+    passiveTrait: { id: 'bone_guard', name: 'Giáp Cốt', description: 'Cốt binh giáp đen cổ đại kiên cường giữ vững tuyến đầu bằng thế đỡ và phản kích thần tốc.' },
     baseStats: { hp: 760, atk: 58, def: 94, spd: 48, critRate: 0.1, critDmg: 1.45 },
     skills: [
       { id: 'bone_strike', name: 'Chém Cốt', element: 'dark', power: 40, energyCost: 0, category: 'physical', description: 'Đánh bằng vũ khí xương, hồi 1 Năng lượng.' },
@@ -335,8 +340,8 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   spore_mushnub: {
     id: 'spore_mushnub', pokedexId: 1090, name: 'Nấm Bào Tử', title: 'Mũ Nấm Ngủ', group: 'arcane', archetype: 'slime',
-    element: 'nature', role: 'support', rarity: 'Common', stage: 1, season: 'marsh',
-    passiveTrait: { id: 'spore_cloud', name: 'Bụi Bào Tử', description: 'Phủ bụi nấm để hỗ trợ cả đội.' },
+    element: 'nature', role: 'support', rarity: 'Common', stage: 2, season: 'marsh',
+    passiveTrait: { id: 'spore_cloud', name: 'Bụi Bào Tử', description: 'Nấm linh chi nguyên sinh phát tán bào tử kỳ diệu xoa dịu vết thương của vạn vật.' },
     baseStats: { hp: 430, atk: 44, def: 48, spd: 68, critRate: 0.08, critDmg: 1.4 },
     skills: [
       { id: 'mushnub_bop', name: 'Nấm Hích', element: 'nature', power: 32, energyCost: 0, category: 'physical', description: 'Húc nhẹ bằng mũ nấm, hồi 1 Năng lượng.' },
@@ -348,7 +353,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   gaia_wisp: {
     id: 'gaia_wisp', pokedexId: 1091, name: 'Hồn Mộc Cổ', title: 'Rễ Linh Vọng', group: 'aberrant', archetype: 'aberrant',
     element: 'nature', role: 'controller', rarity: 'Epic', stage: 1, season: 'eclipse',
-    passiveTrait: { id: 'ancient_bark', name: 'Vỏ Linh Mộc', description: 'Dấu rễ làm chậm nhịp tiến công của đối phương.' },
+    passiveTrait: { id: 'ancient_bark', name: 'Vỏ Linh Mộc', description: 'Phủ màn bụi bào tử sinh học hồi phục HP và tăng kháng hiệu ứng cho toàn đội.' },
     baseStats: { hp: 700, atk: 78, def: 74, spd: 72, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'root_touch', name: 'Chạm Rễ Hồn', element: 'nature', power: 38, energyCost: 0, category: 'special', description: 'Rễ linh chạm mục tiêu, hồi 1 Năng lượng.' },

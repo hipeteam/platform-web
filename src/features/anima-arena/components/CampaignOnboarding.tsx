@@ -2,7 +2,7 @@ import { Button } from '@mui/material';
 import { beastInventoryService } from '../services/beastInventoryService';
 
 const TASKS = [
-  { id: 'team' as const, label: 'Xếp 3 thú', gold: 200, place: 'roster' as const },
+  { id: 'team' as const, label: 'Xếp 4 thú', gold: 200, place: 'roster' as const },
   { id: 'clear' as const, label: 'Thắng ải 1', gold: 300, place: 'map' as const },
   { id: 'summon' as const, label: 'Triệu hồi', gold: 200, place: 'summon' as const },
 ];

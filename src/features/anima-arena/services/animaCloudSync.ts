@@ -18,6 +18,7 @@ export interface CloudPlayer {
   username: string;
   email: string;
   display_name: string;
+  role?: 'admin' | 'developer' | 'member';
 }
 
 export interface SaveConflict {

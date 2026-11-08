@@ -210,7 +210,7 @@ describe('playful day fortune', () => {
       displayName: 'Tên',
       birthYear: 1991,
     });
-    expect(fortune.title).toMatch(/thầy phán hôm nay/i);
+    expect(fortune.title).toMatch(/gieo quẻ hôm nay/i);
     expect(fortune.detail).toMatch(/29 tháng 9/);
     expect(fortune.detail).toMatch(/tuổi Mùi/);
     expect(fortune.detail).not.toMatch(/1991|Tên/);
@@ -234,7 +234,7 @@ describe('playful day fortune', () => {
 
   it('asks a guest to sign in before using a birth year', () => {
     const fortune = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z') });
-    expect(fortune.title).toMatch(/thầy phán hôm nay/i);
+    expect(fortune.title).toMatch(/gieo quẻ hôm nay/i);
     expect(fortune.detail).toMatch(/29 tháng 9/);
     expect(fortune.detail).toMatch(/màu của ngày là xanh lá/i);
     expect(fortune.detail).toMatch(/thầy cần năm sinh/i);

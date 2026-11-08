@@ -27,7 +27,7 @@ import type { Creature, ElementType, CombatRole } from '../types';
 import type { PlayerBeast } from '../types/beast.types';
 import { useAnimaRealtime } from '../useAnimaRealtime';
 import { PvpDuelArena } from './PvpDuelArena';
-import { MythicBeastVisual } from './MythicBeastVisual';
+import { TacticalFormationBoard } from './TacticalFormationBoard';
 import { beastInventoryService } from '../services/beastInventoryService';
 import { BEAST_CATALOG } from '../services/beastCatalog';
 import { createCombatantState } from '../services/combatDamageEngine';
@@ -50,9 +50,9 @@ export function playerBeastToCreature(beast: PlayerBeast): Creature {
     evolution_line: [species.name],
     max_hp: combatUnit.maxHp,
     current_hp: combatUnit.currentHp,
-    attack: Math.round(species.baseStats.atk * (1 + (beast.level - 1) * 0.04) * (1 + (beast.stars - 1) * 0.15)),
-    defense: Math.round(species.baseStats.def * (1 + (beast.level - 1) * 0.04) * (1 + (beast.stars - 1) * 0.15)),
-    speed: Math.round(species.baseStats.spd + beast.level * 2),
+    attack: Math.round(species.baseStats.atk * (1 + (beast.level - 1) * 0.04) * (1 + (beast.stars - 1) * 0.15) * (1 + (beast.bond / 100) * 0.10) * (beast.isShiny ? 1.15 : 1.0) * (beast.equippedRune === 'fury' ? 1.25 : beast.equippedRune === 'vampire' ? 1.1 : 1)),
+    defense: Math.round(species.baseStats.def * (1 + (beast.level - 1) * 0.04) * (1 + (beast.stars - 1) * 0.15) * (1 + (beast.bond / 100) * 0.10) * (beast.isShiny ? 1.15 : 1.0) * (beast.equippedRune === 'vitality' ? 1.15 : 1)),
+    speed: Math.round((species.baseStats.spd + beast.level * 2 + (beast.equippedRune === 'swift' ? 22 : 0)) * (beast.isShiny ? 1.05 : 1)),
     bond: beast.bond,
     stars: beast.stars,
     is_shiny: beast.isShiny,
@@ -92,6 +92,54 @@ export function RealtimePvpPanel({
   const [inviteCode, setInviteCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [inviteHint, setInviteHint] = useState('');
+
+
+  const handleReorderFormation = (fromSlot: number, toSlot: number) => {
+    if (fromSlot === toSlot) return;
+    const current = [...formation];
+    while (current.length < 8) current.push(null);
+    const moved = current[fromSlot];
+    current[fromSlot] = current[toSlot] || null;
+    current[toSlot] = moved || null;
+    setLocalTeam(current);
+    const ids = current.map((b) => b?.instanceId || '');
+    beastInventoryService.saveActiveTeam(ids);
+    onUpdateTeam?.(ids);
+  };
+
+  const handlePlaceBeastInFormation = (beastId: string, targetSlot: number) => {
+    const beast = roster.find((b) => b.instanceId === beastId);
+    if (!beast) return;
+    const current = [...formation];
+    while (current.length < 8) current.push(null);
+    const existingIdx = current.findIndex((b) => b?.instanceId === beastId);
+    if (existingIdx >= 0) {
+      current[existingIdx] = null;
+    } else {
+      const activeCount = current.filter(Boolean).length;
+      if (activeCount >= 4 && !current[targetSlot]) {
+        return; // Team limit of 4 beasts reached
+      }
+    }
+    current[targetSlot] = beast;
+    setLocalTeam(current);
+    const ids = current.map((b) => b?.instanceId || '');
+    beastInventoryService.saveActiveTeam(ids);
+    onUpdateTeam?.(ids);
+  };
+
+  const handleRemoveFromFormation = (instanceId: string) => {
+    const activeCount = formation.filter(Boolean).length;
+    if (activeCount <= 1) {
+      // Must keep at least 1 beast in formation
+      return;
+    }
+    const current = formation.map((b) => (b?.instanceId === instanceId ? null : b));
+    setLocalTeam(current);
+    const ids = current.map((b) => b?.instanceId || '');
+    beastInventoryService.saveActiveTeam(ids);
+    onUpdateTeam?.(ids);
+  };
 
   const formation = teamProp && teamProp.length > 0 ? teamProp : localTeam;
   const activeTeam = formation.filter((beast): beast is PlayerBeast => Boolean(beast));
@@ -167,10 +215,10 @@ export function RealtimePvpPanel({
       }
       const sent = await realtime.sendChallenge(targetId, selectedCreature, eloProfile.rating, teamCreatures);
       if (!sent) {
-        setInviteHint('Người này không online trên sảnh PvP. Chỉ mời được phiên đang mở tab PvP.');
+        setInviteHint('Người chơi chưa mở sảnh PvP. Hãy thử lại khi họ online.');
         return;
       }
-      setInviteHint('Đã gửi lời mời. Đối thủ sẽ thấy hộp thoại nhận đấu.');
+      setInviteHint('Đã gửi lời mời PvP.');
       setInviteCode('');
     },
     [eloProfile.rating, realtime, selectedCreature, teamCreatures],
@@ -181,7 +229,7 @@ export function RealtimePvpPanel({
       await navigator.clipboard.writeText(realtime.sessionId);
       setCopied(true);
     } catch {
-      setInviteHint('Copy tay mã phiên.');
+      setInviteHint('Không sao chép được; hãy chép mã thủ công.');
     }
   };
 
@@ -222,7 +270,7 @@ export function RealtimePvpPanel({
           <TextField
             size="small"
             fullWidth
-            placeholder="Mã phiên"
+          placeholder="Mã phiên đối thủ"
             value={inviteCode}
             onChange={(event) => setInviteCode(event.target.value)}
             inputProps={{ 'aria-label': 'Mã phiên PvP đối thủ' }}
@@ -307,27 +355,57 @@ export function RealtimePvpPanel({
     );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.2, height: '100%', minHeight: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pb: 3, minHeight: '100%' }}>
       {!realtime.pvpState && (
         <Card
           variant="outlined"
           sx={{
             borderRadius: 2.5,
-            px: 1.5,
-            py: 1.1,
+            px: { xs: 1.5, sm: 2 },
+            py: 1.2,
+            mt: 0.5,
             borderColor: 'rgba(56,189,248,0.28)',
-            background: 'rgba(15,23,42,0.88)',
+            background: 'linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(10,16,30,0.98) 100%)',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'nowrap' }}>
-            <Typography variant="body2" fontWeight={800} noWrap>
-              {eloProfile.rankTierIcon} {eloProfile.rating}
-            </Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography variant="body2" fontWeight={900} sx={{ display: 'flex', alignItems: 'center', gap: 0.6, color: '#f8fafc' }}>
+                <span style={{ fontSize: '1.25rem' }}>{eloProfile.rankTierIcon}</span>
+                {eloProfile.wins === 0 && eloProfile.losses === 0 ? 'Tân Thủ' : eloProfile.rankTier}
+              </Typography>
+              <Chip
+                size="small"
+                label={`${eloProfile.rating} Elo`}
+                sx={{
+                  bgcolor: 'rgba(56,189,248,0.18)',
+                  color: '#38bdf8',
+                  fontWeight: 800,
+                  fontSize: '0.78rem',
+                  border: '1px solid rgba(56,189,248,0.35)',
+                }}
+              />
+              <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+                {eloProfile.wins}T - {eloProfile.losses}B {eloProfile.wins + eloProfile.losses > 0 ? `(${Math.round((eloProfile.wins / (eloProfile.wins + eloProfile.losses)) * 100)}%)` : '· Khởi điểm 1,000'}
+              </Typography>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
               {realtime.connectionStatus === 'CONNECTED' ? (
-                <WifiIcon sx={{ fontSize: 16, color: '#4ade80' }} />
+                <Chip
+                  size="small"
+                  icon={<WifiIcon sx={{ fontSize: '14px !important', color: '#4ade80 !important' }} />}
+                  label="Online"
+                  sx={{ height: 24, fontSize: '0.7rem', fontWeight: 800, bgcolor: 'rgba(74,222,128,0.12)', color: '#4ade80' }}
+                />
               ) : (
-                <WifiOffIcon sx={{ fontSize: 16, color: '#94a3b8' }} />
+                <Chip
+                  size="small"
+                  icon={<WifiOffIcon sx={{ fontSize: '14px !important', color: '#94a3b8 !important' }} />}
+                  label="Offline"
+                  sx={{ height: 24, fontSize: '0.7rem', fontWeight: 800, bgcolor: 'rgba(148,163,184,0.12)', color: '#94a3b8' }}
+                />
               )}
               <TextField
                 size="small"
@@ -339,9 +417,9 @@ export function RealtimePvpPanel({
                   if (event.key === 'Enter') saveName();
                 }}
                 inputProps={{ 'aria-label': 'Tên huấn luyện viên', maxLength: 24 }}
-                sx={{ width: 120, '& .MuiInputBase-input': { fontWeight: 800, py: 0.4, fontSize: '0.8rem' } }}
+                sx={{ width: 130, '& .MuiInputBase-input': { fontWeight: 800, py: 0.4, fontSize: '0.8rem' } }}
               />
-              <IconButton size="small" aria-label="Sao chép mã phiên PvP" onClick={() => void copyId()}>
+              <IconButton size="small" aria-label="Sao chép mã phiên PvP" onClick={() => void copyId()} sx={{ color: '#94a3b8', '&:hover': { color: '#38bdf8' } }}>
                 <CopyIcon sx={{ fontSize: 16 }} />
               </IconButton>
             </Box>
@@ -349,59 +427,8 @@ export function RealtimePvpPanel({
         </Card>
       )}
 
-      {!realtime.pvpState && !realtime.isQueueing && (
-        <Card variant="outlined" sx={{ p: 1.2, borderRadius: 2, bgcolor: 'rgba(15,23,42,0.72)' }}>
-          {activeTeam.length === 0 && (
-            <Alert severity="info" sx={{ mb: 1 }}>Chưa có thú. Mở tab Thú.</Alert>
-          )}
-          <Box sx={{ display: 'grid', gap: 0.8 }}>
-            {['Hàng trên', 'Hàng dưới'].map((rowLabel, row) => (
-              <Box key={rowLabel}>
-                <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800 }}>{rowLabel}</Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.8, mt: 0.4 }}>
-                  {formation.slice(row * 3, row * 3 + 3).concat(Array(3).fill(null)).slice(0, 3).map((beast, index) => {
-                    const slot = row * 3 + index;
-                    if (!beast) {
-                      return (
-                        <Box key={slot} sx={{ minHeight: 88, borderRadius: 2, border: '1px dashed rgba(148,163,184,0.45)', display: 'grid', placeItems: 'center', color: '#64748b', fontWeight: 800 }}>
-                          Trống
-                        </Box>
-                      );
-                    }
-                    const species = BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard;
-                    const isSelected = selectedBeastId === beast.instanceId;
-                    return (
-                      <Box
-                        key={beast.instanceId}
-                        component="button"
-                        type="button"
-                        aria-pressed={isSelected}
-                        aria-label={`${beast.nickname || species.name}, ô ${slot + 1} ${rowLabel}`}
-                        onClick={() => setSelectedBeastId(beast.instanceId)}
-                        sx={{
-                          p: 0.6,
-                          borderRadius: 2,
-                          border: isSelected ? '2px solid #38bdf8' : '1px solid rgba(148,163,184,0.35)',
-                          bgcolor: 'rgba(8,12,20,0.65)',
-                          color: '#f8fafc',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <MythicBeastVisual speciesId={beast.speciesId} element={species.element} size={56} />
-                        <Typography variant="caption" noWrap sx={{ display: 'block', fontWeight: 800 }}>
-                          {beast.nickname || species.name}
-                        </Typography>
-                      </Box>
-                    );
-                  })}
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Card>
-      )}
-
-      <Box sx={{ flex: 1, minHeight: 280, display: 'flex' }}>
+      {/* MATCHMAKING & LOBBY (PRIORITY AT TOP FOR INSTANT ACTION) */}
+      <Box sx={{ flex: 'none', display: 'flex' }}>
         <PvpDuelArena
           myPet={selectedCreature}
           isQueueing={realtime.isQueueing}
@@ -416,6 +443,22 @@ export function RealtimePvpPanel({
           inviteSlot={inviteSlot}
         />
       </Box>
+
+      {/* TACTICAL FORMATION BOARD (STRATEGY & PET BENCH DIRECTLY UNDERNEATH) */}
+      {!realtime.pvpState && !realtime.isQueueing && (
+        <Box sx={{ display: 'grid', gap: 1.2 }}>
+          <TacticalFormationBoard
+            teamSlots={formation}
+            beasts={roster}
+            selectedSlot={null}
+            onSelectBeast={(b) => setSelectedBeastId(b.instanceId)}
+            onReorderSlots={handleReorderFormation}
+            onPlaceBeast={handlePlaceBeastInFormation}
+            onRemoveFromTeam={handleRemoveFromFormation}
+            compact={false}
+          />
+        </Box>
+      )}
 
       <Dialog open={Boolean(realtime.incomingChallenge && !realtime.pvpState)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 900, pb: 0.5 }}>Thách đấu</DialogTitle>

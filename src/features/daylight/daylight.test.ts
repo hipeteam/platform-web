@@ -13,7 +13,7 @@ import {
   setStoredTarget,
   clearWaterStorage,
 } from './services/waterTrackerService';
-import { birthProfile, dayFortune, dayPillar, fortuneSeenKey, lunarDateLabel } from './services/dayFortune';
+import { birthProfile, dayFortune, dayPillar, fortuneSeenKey, lunarDateLabel, readBirthYear, saveBirthYear } from './services/dayFortune';
 import { commuteOutlookLine, isWeekendRest, remainingWorkLine, vietnamWeekday, workdayLead } from './services/remainingWorkLine';
 import { clearCachedWeather, readCachedWeather, writeCachedWeather } from './services/weatherApi';
 import type { CurrentWeather } from './types/daylight.types';
@@ -232,16 +232,29 @@ describe('playful day fortune', () => {
     expect(fortuneSeenKey(new Date('2026-11-07T03:00:00Z'))).toBe('daylight_fortune_seen_2026-11-07');
   });
 
-  it('asks a guest to sign in before using a birth year', () => {
+  it('provides a complete practical lot and action tips even without a birth year', () => {
     const fortune = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z') });
     expect(fortune.title).toMatch(/gieo quẻ hôm nay/i);
     expect(fortune.detail).toMatch(/29 tháng 9/);
-    expect(fortune.detail).toMatch(/màu của ngày là xanh lá/i);
-    expect(fortune.detail).toMatch(/thầy cần năm sinh/i);
+    expect(fortune.detail).toMatch(/màu hợp ngày: xanh lá/i);
+    expect(fortune.lotNumber).toBeGreaterThan(0);
+    expect(fortune.lotName.vi.length).toBeGreaterThan(3);
+    expect(fortune.actionTips.work.vi.length).toBeGreaterThan(10);
+    expect(fortune.actionTips.mindset.vi.length).toBeGreaterThan(10);
+    expect(fortune.actionTips.wellness.vi.length).toBeGreaterThan(10);
     expect(fortune.detail).not.toMatch(/ất dậu/i);
-    expect(fortune.detail).not.toMatch(/mệnh/i);
-    expect(fortune.note).toMatch(/đăng nhập/i);
-    expect(fortune.note).not.toMatch(/cho vui/i);
+    expect(fortune.note).toMatch(/nhập năm sinh/i);
+  });
+
+  it('draws a new lot when castOffset increments and supports guest birth year storage', () => {
+    const first = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z'), castOffset: 0 });
+    const second = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z'), castOffset: 1 });
+    expect(second.lotNumber).not.toBe(first.lotNumber);
+    expect(second.lotName.vi).not.toBe(first.lotName.vi);
+
+    saveBirthYear(undefined, 1996);
+    expect(readBirthYear(undefined)).toBe(1996);
+    saveBirthYear(undefined, null);
   });
 });
 

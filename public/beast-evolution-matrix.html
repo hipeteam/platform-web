@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GoPet Online - Bản Đồ Tiến Hóa Chuẩn Sinh Học (Purebred Evolution Matrix)</title>
+  <title>Anima Arena - Bản Đồ Tiến Hóa Chuẩn Sinh Học (Purebred Evolution Matrix)</title>
   <style>
     :root {
       --bg-main: #090e17;
@@ -230,6 +230,11 @@
       border-color: var(--accent);
       box-shadow: 0 14px 30px rgba(0,0,0,0.6), 0 0 20px var(--accent-glow);
     }
+    .beast-card:focus-visible {
+      outline: 3px solid #7dd3fc;
+      outline-offset: 3px;
+      border-color: var(--accent);
+    }
     .beast-header {
       width: 100%;
       display: flex;
@@ -341,12 +346,22 @@
       font-size: 1.2rem;
       cursor: pointer;
     }
+
+    @media (max-width: 600px) {
+      body { padding: 16px 10px; }
+      h1 { font-size: 1.5rem; }
+      .search-input { min-width: 0; width: 100%; }
+      .image-mode-toggle { max-width: 100%; flex-wrap: wrap; }
+      .filter-group { align-items: flex-start; }
+      .beast-card { min-width: 176px; }
+      .modal-content { padding: 18px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>GoPet Online · Bản Đồ Tiến Hóa Chuẩn Sinh Học</h1>
+      <h1>Anima Arena · Bản Đồ Tiến Hóa Chuẩn Sinh Học</h1>
       <p class="subtitle">Tiến hóa 100% thuần chủng cùng loài · Phân định rõ ràng Thú Tiến Hóa, Thú Độc Lập & Thần Thú</p>
     </header>
 
@@ -8573,7 +8588,7 @@
       const imgSrc = getBeastImgSrc(b);
 
       return `
-        <div class="beast-card" onclick="openDetail('${b.id}')">
+        <div class="beast-card" role="button" tabindex="0" aria-label="Xem chi tiết ${b.name}" onclick="openDetail('${b.id}')" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();openDetail('${b.id}');}">
           <div class="beast-header">
             <span class="stage-badge ${stageClass}">${stageText}</span>
             <span style="font-size: 0.72rem; font-weight: 800; color: #94a3b8;">${b.rarity}</span>
@@ -8807,7 +8822,7 @@
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DATA, null, 2));
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", "gopet-evolution-matrix.json");
+      downloadAnchor.setAttribute("download", "anima-arena-evolution-matrix.json");
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();

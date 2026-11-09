@@ -66,7 +66,7 @@ describe('account cloud sync', () => {
     expect(result.ok).toBe(false);
     expect(result.message).toBe('Mật khẩu không đúng.');
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][0]).toBe('/anima/accounts/login');
+    expect(post.mock.calls[0][0]).toBe('/auth/login');
     expect(localStorage.getItem('anima_cloud_token')).toBeNull();
     expect(beastInventoryService.getActiveSlot()).toBe('guest');
   });
@@ -176,7 +176,7 @@ describe('account cloud sync', () => {
 
     expect(updated.display_name).toBe('Nova Hai');
     expect(patch).toHaveBeenCalledWith(
-      '/anima/accounts/profile',
+      '/auth/profile',
       { display_name: 'Nova Hai', email: 'nova2@example.com' },
       { headers: { Authorization: 'Bearer tok' } },
     );

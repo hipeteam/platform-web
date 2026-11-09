@@ -71,20 +71,10 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
   const backCount = useMemo(() => slots.slice(4, 8).filter(Boolean).length, [slots]);
 
   // Find slot index from client coordinates
-    const handleAutoArrange = () => {
+  const handleAutoArrange = () => {
     const arranged = autoArrangeTeam(slots);
     if (onAutoArrange) {
       onAutoArrange(arranged);
-    } else {
-      // Reorder iteratively
-      for (let from = 0; from < slots.length; from++) {
-        const beast = slots[from];
-        if (!beast) continue;
-        const to = arranged.findIndex((b) => b?.instanceId === beast.instanceId);
-        if (to >= 0 && to !== from) {
-          onReorderSlots(from, to);
-        }
-      }
     }
   };
 
@@ -481,7 +471,7 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
                 },
               }}
             >
-              ⚡ Xếp Tối Ưu
+              ⚡ Đội hình tối ưu
             </Button>
           )}
         </Box>

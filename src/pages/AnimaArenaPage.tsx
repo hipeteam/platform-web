@@ -286,8 +286,12 @@ export function AnimaArenaPage() {
         try {
           const token = localStorage.getItem('anima_cloud_token');
           if (token) {
-            void api.post('/anima/accounts/claim-starter', {}, {
-              headers: { Authorization: `Bearer ${token}` }
+            const headers = { Authorization: `Bearer ${token}` };
+            void api.post('/accounts/claim-starter', {}, { headers }).catch((err) => {
+              const status = (err as { response?: { status?: number } })?.response?.status;
+              if (status === 404) {
+                void api.post('/anima/accounts/claim-starter', {}, { headers }).catch(() => {});
+              }
             });
           }
         } catch {
@@ -709,7 +713,7 @@ export function AnimaArenaPage() {
             {starterClaimStep === 'prompt' && (
               <>
                 <DialogTitle sx={{ fontWeight: 900, fontSize: '1.35rem', color: '#c084fc', pb: 1 }}>
-                  Chào mừng đến GoPet
+                  Chào mừng đến Anima Arena
                 </DialogTitle>
                 <DialogContent sx={{ px: { xs: 1, sm: 2 }, py: 1 }}>
                   <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 2.5, lineHeight: 1.6 }}>

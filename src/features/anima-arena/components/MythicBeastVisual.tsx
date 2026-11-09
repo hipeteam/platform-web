@@ -186,11 +186,11 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       const fov = THREE.MathUtils.degToRad(camera.fov);
       const aspect = Math.max(camera.aspect, 0.35);
       const half = Math.tan(fov / 2);
-      const framedHeight = Math.max(fitted.y, 1.85);
-      const heightDistance = (framedHeight * 0.78) / half;
-      const effectiveWidth = Math.min(fitted.x, framedHeight * 1.15);
-      const widthDistance = (effectiveWidth * 0.78) / (half * aspect);
-      const distance = Math.max(heightDistance, widthDistance, 1.2) / zoom;
+      const framedHeight = Math.max(fitted.y, 1.4);
+      const heightDistance = (framedHeight * 0.72) / half;
+      const effectiveWidth = Math.min(fitted.x, framedHeight * 1.3);
+      const widthDistance = (effectiveWidth * 0.72) / (half * aspect);
+      const distance = Math.max(heightDistance, widthDistance, 1.25) / zoom;
       camera.position.set(center.x, center.y, center.z + distance);
       camera.lookAt(center.x, center.y, center.z);
       camera.updateProjectionMatrix();

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -25,6 +25,14 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { validateRegistration } from '@/lib/account-policy';
+import { AuthInteractiveMascot, computeSensitiveGazeRatio, MascotType } from './AuthInteractiveMascot';
+
+const MASCOT_TYPES: MascotType[] = ['cat', 'shiba', 'panda'];
+
+function getRandomMascot(): MascotType {
+  const index = Math.floor(Math.random() * MASCOT_TYPES.length);
+  return MASCOT_TYPES[index];
+}
 
 interface AuthModalProps {
   open: boolean;
@@ -44,15 +52,54 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // Các state điều khiển linh vật và trò trốn tìm của nút đăng nhập.
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [identifierFocused, setIdentifierFocused] = useState(false);
-  const [pointerX, setPointerX] = useState(0);
+  // Các state điều khiển linh vật tương tác (Mèo Mướp Vàng / Cún Shiba / Gấu Trúc)
+  const [mascotType, setMascotType] = useState<MascotType>(() => getRandomMascot());
+  const [activeFieldType, setActiveFieldType] = useState<'text' | 'password' | null>(null);
+  const [caretRatio, setCaretRatio] = useState<number>(0);
+  const [pointerRatio, setPointerRatio] = useState<number | null>(null);
+  const [activeTextValue, setActiveTextValue] = useState<string>('');
+  const [typingPulseKey, setTypingPulseKey] = useState<number>(0);
   const [loginAttempts, setLoginAttempts] = useState(0);
   const [loginShake, setLoginShake] = useState(false);
   const [runawayOffset, setRunawayOffset] = useState({ x: 0, y: 0 });
   const [isRunaway, setIsRunaway] = useState(false);
   const loginFormRef = useRef<HTMLFormElement>(null);
+  const blurTimeoutRef = useRef<number | null>(null);
+
+  const clearPendingBlur = () => {
+    if (blurTimeoutRef.current !== null) {
+      window.clearTimeout(blurTimeoutRef.current);
+      blurTimeoutRef.current = null;
+    }
+  };
+
+  const scheduleBlurReset = () => {
+    clearPendingBlur();
+    blurTimeoutRef.current = window.setTimeout(() => {
+      setActiveFieldType(null);
+      setPointerRatio(null);
+    }, 90);
+  };
+
+  const syncCaret = (target: EventTarget | null, triggerPulse = false) => {
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      const pos = target.selectionStart ?? target.value.length;
+      const sensitiveRatio = computeSensitiveGazeRatio(target, pos);
+      setCaretRatio(sensitiveRatio);
+      setActiveTextValue(target.value);
+      setPointerRatio(null);
+      if (triggerPulse) {
+        setTypingPulseKey((k) => k + 1);
+      }
+    }
+  };
+
+  const handleTextFieldPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activeFieldType !== 'text') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min((e.clientX - rect.left) / Math.max(rect.width, 1), 1));
+    setPointerRatio(ratio);
+  };
 
   // Login form state
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -65,9 +112,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
+  useEffect(() => {
+    if (open) {
+      clearPendingBlur();
+      setMascotType(getRandomMascot());
+      setErrorMsg(null);
+      setIsRunaway(false);
+      setRunawayOffset({ x: 0, y: 0 });
+      setLoginAttempts(0);
+      setActiveFieldType(null);
+      setCaretRatio(0);
+      setPointerRatio(null);
+      setActiveTextValue('');
+    }
+    return () => clearPendingBlur();
+  }, [open]);
+
+  const cycleMascot = () => {
+    clearPendingBlur();
+    setMascotType((curr) => {
+      const idx = MASCOT_TYPES.indexOf(curr);
+      return MASCOT_TYPES[(idx + 1) % MASCOT_TYPES.length];
+    });
+  };
+
   const handleTabChange = (_: React.SyntheticEvent, newValue: 'login' | 'register') => {
+    clearPendingBlur();
     setTab(newValue);
     setErrorMsg(null);
+    setIsRunaway(false);
+    setRunawayOffset({ x: 0, y: 0 });
+    setLoginAttempts(0);
+    setActiveFieldType(null);
+    setCaretRatio(0);
+    setPointerRatio(null);
+    setActiveTextValue('');
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -88,6 +167,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       } else {
         const nextAttempt = loginAttempts + 1;
         setLoginAttempts(nextAttempt);
+        setLoginShake(true);
+        window.setTimeout(() => setLoginShake(false), 650);
         if (nextAttempt >= 3) {
           setIsRunaway(true);
           setErrorMsg('Sai hoài mệt quá, tôi đi trốn đây! F5 để xin lỗi tôi thì tôi mới đứng yên!');
@@ -114,14 +195,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     });
   };
 
-  // Mắt liếc dần theo độ dài tên đăng nhập (giới hạn để vẫn nằm trong tròng mắt).
-  const eyeLookX = Math.max(-2, Math.min(7, Math.min(loginIdentifier.length, 16) * 0.42 + pointerX));
-  const trackPandaPointer = (event: React.PointerEvent<HTMLElement>) => {
-    if (!identifierFocused || passwordFocused) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const normalizedX = (event.clientX - bounds.left) / bounds.width - 0.5;
-    setPointerX(Math.max(-2, Math.min(2, normalizedX * 4)));
-  };
+  // Tính toán trạng thái linh vật tương tác theo trường đang nhập (Mèo / Shiba / Gấu Trúc)
+  const isPasswordCovering = activeFieldType === 'password';
+  const isPeeking =
+    isPasswordCovering &&
+    (tab === 'login' ? showLoginPassword : showRegisterPassword || showConfirmPassword);
+  const effectiveGazeRatio = pointerRatio !== null ? pointerRatio : caretRatio;
+  const hasSpecialChar = activeTextValue.includes('@') || activeTextValue.includes('.');
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,6 +325,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
           />
         </Tabs>
 
+        {/* Linh vật tương tác (Random mỗi lần mở: Mèo Mướp Vàng / Cún Shiba / Gấu Trúc) */}
+        <AuthInteractiveMascot
+          mascotType={mascotType}
+          onCycleMascot={cycleMascot}
+          activeFieldType={activeFieldType}
+          gazeRatio={effectiveGazeRatio}
+          activeTextLength={activeTextValue.length}
+          hasSpecialChar={hasSpecialChar}
+          isPeeking={isPeeking}
+          typingPulseKey={typingPulseKey}
+          hasError={Boolean(errorMsg)}
+        />
+
         {errorMsg && (
           <Alert
             severity="error"
@@ -267,34 +360,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         {/* Tab 1: Login Form */}
         {tab === 'login' ? (
           <Box ref={loginFormRef} component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, position: 'relative', ...(loginShake ? { animation: 'authModalShake 0.55s ease-in-out' } : {}), '@keyframes authModalShake': { '0%, 100%': { transform: 'translateX(0)' }, '15%, 45%, 75%': { transform: 'translateX(-9px) rotate(-1deg)' }, '30%, 60%, 90%': { transform: 'translateX(9px) rotate(1deg)' } } }}>
-            {/* Linh vật SVG inline: các bộ phận có ID riêng để điều khiển mắt/tay. */}
-            <Box aria-hidden="true" onPointerMove={trackPandaPointer} onPointerLeave={() => setPointerX(0)} sx={{ display: 'flex', justifyContent: 'center', height: 92, mb: 0.2 }}>
-              <svg viewBox="0 0 180 110" width="150" height="92" role="img" aria-label="Gấu trúc canh form đăng nhập">
-                <ellipse cx="90" cy="102" rx="48" ry="6" fill="#0f172a" opacity=".12" />
-                <ellipse id="panda-face" cx="90" cy="55" rx="43" ry="39" fill="#fff" stroke="#20242c" strokeWidth="3" />
-                <circle cx="58" cy="27" r="14" fill="#20242c" /><circle cx="122" cy="27" r="14" fill="#20242c" />
-                <ellipse cx="74" cy="54" rx="12" ry="16" fill="#20242c" transform="rotate(22 74 54)" /><ellipse cx="106" cy="54" rx="12" ry="16" fill="#20242c" transform="rotate(-22 106 54)" />
-                <g id="panda-eyes" style={{ transform: passwordFocused ? 'translate(0px, 2px) scaleY(.02)' : `translateX(${eyeLookX}px) scaleY(1)`, transformOrigin: '90px 54px', transition: 'transform .28s cubic-bezier(.2,.8,.2,1)', transformBox: 'view-box' }}>
-                  <ellipse cx="75" cy="53" rx="4.5" ry="6" fill="#fff" /><ellipse cx="105" cy="53" rx="4.5" ry="6" fill="#fff" />
-                  <circle cx="76" cy="54" r="2.6" fill="#111827" /><circle cx="106" cy="54" r="2.6" fill="#111827" />
-                </g>
-                {passwordFocused && <g id="panda-closed-eyes" pointerEvents="none">
-                  <path d="M66 55 Q74 61 82 55 M98 55 Q106 61 114 55" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-                </g>}
-
-                <ellipse cx="90" cy="67" rx="5" ry="3.5" fill="#20242c" /><path d="M90 70 Q87 77 81 74 M90 70 Q93 77 99 74" fill="none" stroke="#20242c" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="63" cy="68" r="5" fill="#fb7185" opacity=".55" /><circle cx="117" cy="68" r="5" fill="#fb7185" opacity=".55" />
-              </svg>
-            </Box>
             <TextField
               size="small"
               fullWidth
               label={lang === 'vi' ? 'Tên đăng nhập hoặc Email' : 'Username or Email'}
               placeholder={lang === 'vi' ? 'dev_123 hoặc email@gmail.com' : 'e.g. dev_123 or email@example.com'}
               value={loginIdentifier}
-              onFocus={() => { setPasswordFocused(false); setIdentifierFocused(true); }}
-              onBlur={() => { setIdentifierFocused(false); setPointerX(0); }}
-              onChange={(e) => setLoginIdentifier(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('text');
+                syncCaret(e.target, true);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onPointerMove={handleTextFieldPointerMove}
+              onPointerLeave={() => setPointerRatio(null)}
+              onChange={(e) => {
+                setLoginIdentifier(e.target.value);
+                syncCaret(e.target, true);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -311,13 +396,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               label={lang === 'vi' ? 'Mật khẩu' : 'Password'}
               placeholder="••••••••"
               value={loginPassword}
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={(event) => {
-                const field = event.currentTarget.closest('.MuiFormControl-root');
-                if (event.relatedTarget instanceof Node && field?.contains(event.relatedTarget)) return;
-                setPasswordFocused(false);
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('password');
+                syncCaret(e.target);
               }}
-              onChange={(e) => setLoginPassword(e.target.value)}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onChange={(e) => {
+                setLoginPassword(e.target.value);
+                syncCaret(e.target, showLoginPassword);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -328,14 +418,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                   <InputAdornment position="end">
                     <IconButton
                       size="small"
-                      onClick={() => setShowLoginPassword((value) => !value)}
-                      onFocus={() => setPasswordFocused(true)}
-                      onBlur={(event) => {
-                        const field = event.currentTarget.closest('.MuiFormControl-root');
-                        if (!(event.relatedTarget instanceof Node) || !field?.contains(event.relatedTarget)) {
-                          setPasswordFocused(false);
-                        }
+                      onMouseDown={clearPendingBlur}
+                      onClick={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                        setShowLoginPassword((value) => !value);
                       }}
+                      onFocus={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                      }}
+                      onBlur={scheduleBlurReset}
                       edge="end"
                       aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     >
@@ -379,7 +472,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               label={lang === 'vi' ? 'Họ và tên hiển thị' : 'Full / Display Name'}
               placeholder={lang === 'vi' ? 'Lý A Tủn' : 'e.g. Portgas D. Ace'}
               value={regDisplayName}
-              onChange={(e) => setRegDisplayName(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('text');
+                syncCaret(e.target, true);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onPointerMove={handleTextFieldPointerMove}
+              onPointerLeave={() => setPointerRatio(null)}
+              onChange={(e) => {
+                setRegDisplayName(e.target.value);
+                syncCaret(e.target, true);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -397,7 +503,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               label={lang === 'vi' ? 'Tên đăng nhập' : 'Username'}
               placeholder={lang === 'vi' ? 'tun_123' : 'e.g. alex_dev'}
               value={regUsername}
-              onChange={(e) => setRegUsername(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('text');
+                syncCaret(e.target, true);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onPointerMove={handleTextFieldPointerMove}
+              onPointerLeave={() => setPointerRatio(null)}
+              onChange={(e) => {
+                setRegUsername(e.target.value);
+                syncCaret(e.target, true);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -416,7 +535,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               label="Email"
               placeholder={lang === 'vi' ? 'tenban@example.com' : 'you@example.com'}
               value={regEmail}
-              onChange={(e) => setRegEmail(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('text');
+                syncCaret(e.target, true);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onPointerMove={handleTextFieldPointerMove}
+              onPointerLeave={() => setPointerRatio(null)}
+              onChange={(e) => {
+                setRegEmail(e.target.value);
+                syncCaret(e.target, true);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -436,7 +568,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               placeholder="••••••••"
               helperText={lang === 'vi' ? 'Ít nhất 8 ký tự, có chữ và số.' : 'At least 8 characters, with a letter and a number.'}
               value={regPassword}
-              onChange={(e) => setRegPassword(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('password');
+                syncCaret(e.target);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onChange={(e) => {
+                setRegPassword(e.target.value);
+                syncCaret(e.target, showRegisterPassword);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -447,7 +590,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                   <InputAdornment position="end">
                     <IconButton
                       size="small"
-                      onClick={() => setShowRegisterPassword((value) => !value)}
+                      onMouseDown={clearPendingBlur}
+                      onClick={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                        setShowRegisterPassword((value) => !value);
+                      }}
+                      onFocus={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                      }}
+                      onBlur={scheduleBlurReset}
                       edge="end"
                       aria-label={showRegisterPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     >
@@ -466,7 +619,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               inputProps={{ maxLength: 128 }}
               label={lang === 'vi' ? 'Nhập lại mật khẩu' : 'Confirm password'}
               value={regConfirmPassword}
-              onChange={(e) => setRegConfirmPassword(e.target.value)}
+              onFocus={(e) => {
+                clearPendingBlur();
+                setActiveFieldType('password');
+                syncCaret(e.target);
+              }}
+              onBlur={scheduleBlurReset}
+              onKeyUp={(e) => syncCaret(e.target)}
+              onClick={(e) => syncCaret(e.target)}
+              onChange={(e) => {
+                setRegConfirmPassword(e.target.value);
+                syncCaret(e.target, showConfirmPassword);
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -475,7 +639,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ),
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton size="small" edge="end" aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowConfirmPassword((value) => !value)}>
+                    <IconButton
+                      size="small"
+                      edge="end"
+                      aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onMouseDown={clearPendingBlur}
+                      onClick={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                        setShowConfirmPassword((value) => !value);
+                      }}
+                      onFocus={() => {
+                        clearPendingBlur();
+                        setActiveFieldType('password');
+                      }}
+                      onBlur={scheduleBlurReset}
+                    >
                       {showConfirmPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
                   </InputAdornment>

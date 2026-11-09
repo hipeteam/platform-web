@@ -232,8 +232,76 @@ export function fortuneSeenKey(date: Date): string {
   return `daylight_fortune_seen_${year}-${monthText}-${dayText}`;
 }
 
+export interface BirthDateProfile {
+  day?: number | null;
+  month?: number | null;
+  year?: number | null;
+}
+
+export function readBirthDate(userId: string): BirthDateProfile {
+  try {
+    const raw = localStorage.getItem(`daylight_birth_date_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        day: typeof parsed.day === 'number' && parsed.day >= 1 && parsed.day <= 31 ? parsed.day : null,
+        month: typeof parsed.month === 'number' && parsed.month >= 1 && parsed.month <= 12 ? parsed.month : null,
+        year: typeof parsed.year === 'number' && parsed.year >= 1900 && parsed.year <= 2100 ? parsed.year : null,
+      };
+    }
+  } catch {
+    // ignore
+  }
+
+  // Fallback to legacy year key if available
+  const legacyYear = readBirthYear(userId);
+  return {
+    day: null,
+    month: null,
+    year: legacyYear,
+  };
+}
+
+export function saveBirthDate(userId: string, data: BirthDateProfile): void {
+  const dateKey = `daylight_birth_date_${userId}`;
+  const yearKey = `daylight_birth_year_${userId}`;
+  try {
+    const cleanDay = data.day && data.day >= 1 && data.day <= 31 ? Number(data.day) : null;
+    const cleanMonth = data.month && data.month >= 1 && data.month <= 12 ? Number(data.month) : null;
+    const cleanYear = data.year && data.year >= 1900 && data.year <= 2100 ? Number(data.year) : null;
+
+    if (!cleanDay && !cleanMonth && !cleanYear) {
+      localStorage.removeItem(dateKey);
+      localStorage.removeItem(yearKey);
+    } else {
+      localStorage.setItem(
+        dateKey,
+        JSON.stringify({ day: cleanDay, month: cleanMonth, year: cleanYear })
+      );
+      if (cleanYear && birthProfile(cleanYear)) {
+        localStorage.setItem(yearKey, String(cleanYear));
+      } else {
+        localStorage.removeItem(yearKey);
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('daylight-birth-year'));
+      window.dispatchEvent(new Event('daylight-birth-date'));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function readBirthYear(userId: string): number | null {
   try {
+    const dateRaw = localStorage.getItem(`daylight_birth_date_${userId}`);
+    if (dateRaw) {
+      const parsed = JSON.parse(dateRaw);
+      const year = Number(parsed.year);
+      if (birthProfile(year)) return year;
+    }
     const raw = localStorage.getItem(`daylight_birth_year_${userId}`);
     const year = Number(raw);
     return birthProfile(year) ? year : null;
@@ -243,14 +311,8 @@ export function readBirthYear(userId: string): number | null {
 }
 
 export function saveBirthYear(userId: string, year: number | null): void {
-  const key = `daylight_birth_year_${userId}`;
-  try {
-    if (year == null || !birthProfile(year)) localStorage.removeItem(key);
-    else localStorage.setItem(key, String(year));
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('daylight-birth-year'));
-  } catch {
-    // ignore
-  }
+  const current = readBirthDate(userId);
+  saveBirthDate(userId, { ...current, year });
 }
 
 type Relation = 'same' | 'day-feeds' | 'you-feed' | 'day-clash' | 'you-clash';

@@ -10,11 +10,10 @@ import {
   AltRouteOutlined as RouteIcon,
   LogoutOutlined as LogoutIcon,
 } from '@mui/icons-material'
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAiHubAuth } from './auth-context'
 import { useAiHubWorkspace } from './workspace-context'
 import { AiHubLoadingState } from './components/AiHubState'
-import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
 
 interface NavLinkItem {
@@ -79,13 +78,12 @@ export function ProtectedAiHubRoute() {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const location = useLocation()
+  const navigate = useNavigate()
   const { lang } = useLanguage()
-  const { status, isAdmin: isAiHubAdmin, clearToken } = useAiHubAuth()
-  const { user } = useAuth()
+  const { status, isAdmin: isAiHubAdmin, logout } = useAiHubAuth()
   const { setWorkspaceId } = useAiHubWorkspace()
 
-  // An authenticated user with role 'admin' is authorized
-  const isAuthorized = isAiHubAdmin || user?.role === 'admin'
+  const isAuthorized = isAiHubAdmin
 
   if (status === 'loading') return <AiHubLoadingState />
   if (!isAuthorized) return <Navigate to="/admin/login" replace state={{ reason: 'authentication_required' }} />
@@ -168,7 +166,7 @@ export function ProtectedAiHubRoute() {
             sx={{ borderRadius: '10px', fontSize: '0.78rem', fontWeight: 700 }}
             onClick={() => {
               setWorkspaceId(null)
-              clearToken()
+              void logout().finally(() => navigate('/'))
             }}
           >
             {lang === 'vi' ? 'Thoát Admin' : 'Exit Admin'}

@@ -5,6 +5,7 @@ import type { BeastArchetype, BeastElement, BeastRarity, BeastVariant } from '..
 import { BEAST_CATALOG } from './beastCatalog';
 import { beastSilhouette } from './beastSilhouette';
 import { attachProceduralBeastRig } from './proceduralBeastRig';
+import { attachQilinRig, isQilinSpecies } from './qilinRig';
 import { staticBodyPlan, staticBodyPose, staticMotionPhase } from './staticBodyMotion';
 import { attachSpeciesMarks } from './speciesMarks';
 import { disposeObject3D } from './threeDisposeUtils';
@@ -259,9 +260,39 @@ function findMatchingClip(clips: THREE.AnimationClip[], state: BeastAnimState): 
   }) ?? null;
 }
 
-export function poseForState(clips: THREE.AnimationClip[], state: BeastAnimState): { clip: THREE.AnimationClip; timeScale: number } | null {
+// Models that only have a Walk clip but need to play a gentle idling step in Codex/Roster/Detail
+const WALK_ONLY_SPECIES = new Set([
+  'ember_lizard',
+  'obsidian_lynx',
+  'storm_lynx',
+  'lunar_tiger_cub',
+  'astral_white_tiger',
+]);
+
+export function poseForState(
+  clips: THREE.AnimationClip[],
+  state: BeastAnimState,
+  speciesId?: string,
+): { clip: THREE.AnimationClip; timeScale: number } | null {
   const direct = findMatchingClip(clips, state);
-  return direct ? { clip: direct, timeScale: 1 } : null;
+  if (direct) return { clip: direct, timeScale: 1 };
+
+  // If in idle state and species is known to have only walk/walking clip, reuse walk clip at gentle slow pace
+  if (state === 'idle') {
+    const isWalkOnly = speciesId ? WALK_ONLY_SPECIES.has(speciesId) : false;
+    if (isWalkOnly) {
+      const walkClip = findMatchingClip(clips, 'walk');
+      if (walkClip) return { clip: walkClip, timeScale: 0.55 };
+    }
+  }
+
+  // If in walk state but model only has idle, reuse idle clip at slightly elevated pace
+  if (state === 'walk') {
+    const idleClip = findMatchingClip(clips, 'idle');
+    if (idleClip) return { clip: idleClip, timeScale: 1.25 };
+  }
+
+  return null;
 }
 
 export interface CreateBeast3DOptions {
@@ -400,7 +431,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
       activeAction = null;
       return false;
     }
-    const pose = poseForState(clips, state);
+    const pose = poseForState(clips, state, options.speciesId);
     if (!pose) {
       mixer.stopAllAction();
       activeAction = null;
@@ -427,9 +458,12 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     if (options.speciesId === 'ember_lizard') {
         gltf.animations.forEach(calmQuadrupedWalkClip);
     }
-      if (options.speciesId === 'cloud_ram') gltf.animations.forEach(repairQilinWalkClip);
     const clonedScene = SkeletonUtils.clone(gltf.scene) as THREE.Group;
     clonedSceneRef = clonedScene;
+      let qilinClips: THREE.AnimationClip[] = [];
+      if (isQilinSpecies(options.speciesId)) {
+        qilinClips = attachQilinRig(clonedScene);
+      }
       // Meshy fox-spirit.glb was exported lying on its side: the body length is
       // along local -Z instead of local +Y. Stand it up before measuring/fitting.
       if (options.speciesId === 'fox_spirit' || options.speciesId === 'nimbus_fox' || options.speciesId === 'gleam_fox') {
@@ -513,34 +547,46 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
         }),
       );
 
-      const generatedClips =
-        options.speciesId === 'cloud_ram' ||
-        options.speciesId === 'phoenix_solar' ||
-        options.speciesId === 'aqua_turtle' ||
-        options.speciesId === 'gale_tortoise' ||
-        options.speciesId === 'tempest_hydra' ||
-        options.speciesId === 'fox_spirit' ||
-        options.speciesId === 'nimbus_fox' ||
-        options.speciesId === 'gleam_fox' ||
-        options.speciesId === 'rabbit_moon' ||
-        options.speciesId === 'gale_hare' ||
-        options.speciesId === 'lumen_hare' ||
-        options.speciesId === 'halo_crane' ||
-        options.speciesId === 'dusk_crane' ||
-        options.speciesId === 'peat_toad' ||
-        options.speciesId === 'fen_crocodile' ||
-        options.speciesId === 'marsh_leviathan' ||
-        options.speciesId === 'coral_manta' ||
-        options.speciesId === 'leech_ray' ||
-        options.speciesId === 'mangrove_ray' ||
-        options.speciesId === 'dawn_lion' ||
-        options.speciesId === 'seed_sprout' ||
-        options.speciesId === 'bloom_beast' ||
-        options.speciesId === 'rex_primordial' ||
-        options.speciesId === 'aurora_wyrm'
-      ? []
-      : attachProceduralBeastRig(clonedScene, archetype);
-    clips = generatedClips.length > 0 ? generatedClips : gltf.animations;
+      // If GLTF has authored animations (including morph-target clips like parrot.glb, or skeleton clips),
+      // we prioritize them over procedural rigs. Only generate procedural rigs when gltf.animations is empty.
+      // Exception: Kỳ Lân (cloud_ram/cloud_fawn/celestial_qilin_lord) has severe exporter defects in its authored
+      // skeleton joints and weights (broken 4 limbs); it uses its dedicated procedural quadruped rig and clips.
+      const isQilin = isQilinSpecies(options.speciesId);
+      const hasAuthoredAnims = !isQilin && gltf.animations && gltf.animations.length > 0;
+      const generatedClips = isQilin
+        ? qilinClips
+        : hasAuthoredAnims
+        ? []
+        : (
+          options.speciesId === 'tempest_hydra' ||
+          options.speciesId === 'fox_spirit' ||
+          options.speciesId === 'nimbus_fox' ||
+          options.speciesId === 'gleam_fox' ||
+          options.speciesId === 'rabbit_moon' ||
+          options.speciesId === 'gale_hare' ||
+          options.speciesId === 'lumen_hare' ||
+          options.speciesId === 'peat_toad' ||
+          options.speciesId === 'peat_tadpole' ||
+          options.speciesId === 'mire_colossus_toad' ||
+          options.speciesId === 'fen_crocodile' ||
+          options.speciesId === 'marsh_leviathan' ||
+          options.speciesId === 'coral_manta' ||
+          options.speciesId === 'leech_ray' ||
+          options.speciesId === 'mangrove_ray' ||
+          options.speciesId === 'static_finch' ||
+          options.speciesId === 'seed_sprout' ||
+          options.speciesId === 'bloom_beast' ||
+          options.speciesId === 'aurora_wyrm'
+        ? []
+        : attachProceduralBeastRig(
+            clonedScene,
+            options.speciesId === 'quill_porcupine' ? 'raptor' : archetype,
+            options.speciesId === 'rex_primordial' ||
+            options.speciesId === 'rex_hatchling' ||
+            options.speciesId === 'tyrant_rex_emperor' ||
+            options.speciesId === 'caldera_tyrant',
+          ));
+      clips = isQilin ? generatedClips : hasAuthoredAnims ? gltf.animations : generatedClips;
     if (clips.length > 0) {
       mixer = new THREE.AnimationMixer(clonedScene);
       activateStateClip('idle');
@@ -565,8 +611,9 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
     stateTimer = 0;
     attackUsesClip = false;
 
-    attackUsesClip = nextState === 'attack' && activateStateClip(nextState);
-    if (nextState !== 'attack') activateStateClip(nextState);
+    const hasStateClip = activateStateClip(nextState)
+      || (nextState === 'walk' && activateStateClip('idle'));
+    attackUsesClip = nextState === 'attack' && hasStateClip;
   };
 
   const setHurtFlash = (isHurt: boolean) => {

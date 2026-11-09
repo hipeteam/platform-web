@@ -73,17 +73,40 @@ function authHeaders() {
 async function readCloud(): Promise<{ revision: number; snapshot: AnimaSaveSnapshot | null }> {
   const headers = authHeaders();
   if (!headers) return { revision: 0, snapshot: null };
-  const { data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/anima/accounts/save', { headers });
+  let data: { revision: number; snapshot: AnimaSaveSnapshot | null };
+  try {
+    ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/accounts/save', { headers }));
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    if (status === 404) {
+      ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/anima/accounts/save', { headers }));
+    } else {
+      throw error;
+    }
+  }
   return { revision: data.revision || 0, snapshot: data.snapshot };
 }
 
 async function writeCloud(snapshot: AnimaSaveSnapshot, baseRevision: number): Promise<number> {
   const headers = authHeaders();
   if (!headers) throw new Error('Chưa có phiên đồng bộ.');
-  const { data } = await api.put<{ revision: number }>('/anima/accounts/save', {
-    base_revision: baseRevision,
-    snapshot,
-  }, { headers });
+  let data: { revision: number };
+  try {
+    ({ data } = await api.put<{ revision: number }>('/accounts/save', {
+      base_revision: baseRevision,
+      snapshot,
+    }, { headers }));
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    if (status === 404) {
+      ({ data } = await api.put<{ revision: number }>('/anima/accounts/save', {
+        base_revision: baseRevision,
+        snapshot,
+      }, { headers }));
+    } else {
+      throw error;
+    }
+  }
   return data.revision;
 }
 
@@ -115,7 +138,7 @@ function discardCloudSession(): void {
 export async function updateCloudProfile(input: { displayName: string; email: string }): Promise<CloudPlayer> {
   const headers = authHeaders();
   if (!headers) throw new Error('Phiên đồng bộ đã hết. Đăng nhập lại rồi sửa hồ sơ.');
-  const { data } = await api.patch<CloudPlayer>('/anima/accounts/profile', {
+  const { data } = await api.patch<CloudPlayer>('/auth/profile', {
     display_name: input.displayName,
     email: input.email,
   }, { headers });
@@ -167,10 +190,23 @@ async function uploadSlot(accountId: string, snapshot: AnimaSaveSnapshot, baseRe
 
 export async function loginExistingCloud(usernameOrEmail: string, password: string): Promise<CloudPlayer> {
   try {
-    const response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
-      username: usernameOrEmail,
-      password,
-    });
+    let response;
+    try {
+      response = await api.post<{ token: string; player: CloudPlayer }>('/auth/login', {
+        username: usernameOrEmail,
+        password,
+      });
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 404) {
+        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
+          username: usernameOrEmail,
+          password,
+        });
+      } else {
+        throw error;
+      }
+    }
     storeCloudSession(response.data.token, response.data.player);
     await reconcileSave(response.data.player.id);
     return response.data.player;
@@ -188,7 +224,7 @@ export async function connectCloudAccount(input: {
   displayName: string;
 }): Promise<CloudConnectResult> {
   try {
-    const path = input.mode === 'register' ? '/anima/accounts/register' : '/anima/accounts/login';
+    const path = input.mode === 'register' ? '/auth/register' : '/auth/login';
     const body = input.mode === 'register'
       ? {
         username: input.username,
@@ -203,10 +239,8 @@ export async function connectCloudAccount(input: {
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status;
       if (input.mode === 'login' && status === 404) {
-        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/register', {
+        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
           username: input.username,
-          email: input.email,
-          display_name: input.displayName,
           password: input.password,
         });
       } else {

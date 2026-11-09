@@ -38,7 +38,7 @@ export function GameGuidelineModal({ open, onClose }: GameGuidelineModalProps) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" scroll="paper" aria-labelledby="trainer-guide-title">
       <DialogTitle id="trainer-guide-title" sx={{ pb: 1, fontWeight: 900 }}>
-        Cẩm nang GoPet
+        Cẩm nang Anima Arena
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
         </Typography>
       </DialogTitle>

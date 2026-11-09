@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getAiHubCurrentIdentity, logoutAiHub, setAiHubBearerToken } from './api'
 import { isAiHubAdminIdentity } from './auth'
 import type { AiHubIdentity } from './types'
@@ -13,14 +13,27 @@ interface AiHubAuthContextValue {
   isAdmin: boolean
   establishSession: (token: string) => Promise<void>
   clearToken: () => void
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AiHubAuthContext = createContext<AiHubAuthContextValue | undefined>(undefined)
+
+function readStoredAiHubToken(): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem('ai_hub_admin_token')
+  } catch {
+    return null
+  }
+}
+
 export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setTokenState] = useState<string | null>(null)
+  const initialTokenRef = useRef<string | null>(null)
+  const [token, setTokenState] = useState<string | null>(() => {
+    initialTokenRef.current = readStoredAiHubToken()
+    return initialTokenRef.current
+  })
   const [identity, setIdentity] = useState<AiHubIdentity | null>(null)
-  const [status, setStatus] = useState<AiHubAuthStatus>('anonymous')
+  const [status, setStatus] = useState<AiHubAuthStatus>(() => initialTokenRef.current ? 'loading' : 'anonymous')
 
   const clearToken = useCallback(() => {
     setAiHubBearerToken(null)
@@ -54,8 +67,25 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearToken])
 
-  // Don't eagerly fetch /ai-hub/auth/me on initial mount since no pages require auth.
-  // Auth session is established on-demand via establishSession.
+  useEffect(() => {
+    const storedToken = initialTokenRef.current
+    if (!storedToken) return
+
+    let cancelled = false
+    setAiHubBearerToken(storedToken)
+    getAiHubCurrentIdentity()
+      .then((nextIdentity) => {
+        if (cancelled) return
+        if (!isAiHubAdminIdentity(nextIdentity)) throw new Error('AI Hub admin access required')
+        setIdentity(nextIdentity)
+        setStatus('authenticated')
+      })
+      .catch(() => {
+        if (!cancelled) clearToken()
+      })
+
+    return () => { cancelled = true }
+  }, [clearToken])
 
   useEffect(() => {
     window.addEventListener('ai-hub:unauthorized', clearToken)

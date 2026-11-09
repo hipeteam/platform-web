@@ -58,17 +58,31 @@ function breathe(plan: StaticBodyPlan, elapsed: number, gain: number): RigidPose
   let pose: RigidPose;
   const t = elapsed;
   if (plan === 'plant') {
-    pose = { y: 0.012, z: 0, rotX: Math.sin(t * 1.3) * 0.04, rotY: 0, rotZ: Math.sin(t * 0.9) * 0.07 };
+    pose = {
+      y: 0.018 + Math.sin(t * 2.2) * 0.008,
+      z: 0,
+      rotX: Math.sin(t * 1.3) * 0.045,
+      rotY: 0,
+      rotZ: Math.sin(t * 0.9) * 0.075,
+    };
   } else if (plan === 'flyer') {
     pose = {
-      y: 0.06 + Math.sin(t * 2) * 0.045,
+      // Use a readable hover/flap-like whole-body motion for unrigged flyers.
+      // Keep it on the model root so single-mesh birds do not need fake skinning.
+      y: 0.07 + Math.sin(t * 2.4) * 0.075,
       z: 0,
-      rotX: Math.sin(t * 0.8) * 0.03,
+      rotX: Math.sin(t * 1.1) * 0.05,
       rotY: 0,
-      rotZ: Math.sin(t * 1.3) * 0.04,
+      rotZ: Math.sin(t * 1.6) * 0.065,
     };
   } else if (plan === 'heavy') {
-    pose = { y: 0.01, z: 0, rotX: Math.sin(t * 1.6) * 0.045, rotY: 0, rotZ: Math.sin(t * 0.8) * 0.02 };
+    pose = {
+      y: 0.014 + Math.sin(t * 1.8) * 0.006,
+      z: 0,
+      rotX: Math.sin(t * 1.6) * 0.05,
+      rotY: 0,
+      rotZ: Math.sin(t * 0.8) * 0.025,
+    };
   } else if (plan === 'swimmer') {
     pose = {
       y: 0.018 + Math.sin(t * 1.5) * 0.012,
@@ -78,17 +92,29 @@ function breathe(plan: StaticBodyPlan, elapsed: number, gain: number): RigidPose
       rotZ: Math.sin(t * 0.9) * 0.012,
     };
   } else if (plan === 'tall') {
-    pose = { y: 0.008, z: 0, rotX: Math.sin(t * 1.4) * 0.05, rotY: 0, rotZ: Math.sin(t * 0.85) * 0.04 };
+    pose = {
+      y: 0.012 + Math.sin(t * 1.6) * 0.006,
+      z: 0,
+      rotX: Math.sin(t * 1.4) * 0.055,
+      rotY: 0,
+      rotZ: Math.sin(t * 0.85) * 0.045,
+    };
   } else if (plan === 'low') {
     pose = {
-      y: 0.008,
+      y: 0.012 + Math.sin(t * 2.0) * 0.006,
       z: 0,
-      rotX: Math.sin(t * 1.7) * 0.04,
-      rotY: Math.sin(t * 1.1) * 0.07,
-      rotZ: Math.sin(t * 2.2) * 0.03,
+      rotX: Math.sin(t * 1.7) * 0.045,
+      rotY: Math.sin(t * 1.1) * 0.075,
+      rotZ: Math.sin(t * 2.2) * 0.035,
     };
   } else {
-    pose = { y: 0.015, z: 0, rotX: Math.sin(t * 2.1) * 0.07, rotY: 0, rotZ: Math.sin(t * 1.15) * 0.05 };
+    pose = {
+      y: 0.018 + Math.sin(t * 2.2) * 0.007,
+      z: 0,
+      rotX: Math.sin(t * 2.1) * 0.075,
+      rotY: 0,
+      rotZ: Math.sin(t * 1.15) * 0.055,
+    };
   }
   return {
     y: pose.y * gain,

@@ -35,7 +35,7 @@ function sceneHasSkin(root: THREE.Object3D): boolean {
 function collectMeshes(root: THREE.Object3D): THREE.Mesh[] {
   const meshes: THREE.Mesh[] = [];
   root.traverse((child) => {
-    if (!(child instanceof THREE.Mesh) || child instanceof THREE.SkinnedMesh) return;
+    if (!(child instanceof THREE.Mesh)) return;
     const mesh = child;
     if (!mesh.geometry?.getAttribute('position')) return;
     meshes.push(mesh);
@@ -373,11 +373,33 @@ function quadrupedClips(height: number, hips: BoneSpec): THREE.AnimationClip[] {
   });
   walkTracks.push(new THREE.VectorKeyframeTrack('Hips.position', walkTimes, hipValues));
 
-  const idleTimes = [0, 1, 2];
-  const idle = new THREE.AnimationClip('Idle', 2, [
-    trackQuat('Spine', idleTimes, [quat(AXIS_X, 0), quat(AXIS_X, 0.05), quat(AXIS_X, 0)]),
-    trackQuat('Chest', idleTimes, [quat(AXIS_X, 0), quat(AXIS_X, 0.035), quat(AXIS_X, 0)]),
-  ]);
+  const idleTimes = loopTimes(5, 1.8);
+  const idleTracks: THREE.KeyframeTrack[] = [];
+  const hipsIdleValues: number[] = [];
+  idleTimes.forEach((time) => {
+    hipsIdleValues.push(hips.x, hips.y + height * 0.012 * Math.sin(time * Math.PI * 2), hips.z);
+  });
+  idleTracks.push(new THREE.VectorKeyframeTrack('Hips.position', idleTimes, hipsIdleValues));
+
+  const spineIdle: THREE.Quaternion[] = [];
+  const chestIdle: THREE.Quaternion[] = [];
+  const headIdle: THREE.Quaternion[] = [];
+  const tailIdle: THREE.Quaternion[] = [];
+  idleTimes.forEach((time) => {
+    const s = Math.sin(time * Math.PI * 2);
+    spineIdle.push(quat(AXIS_X, 0.05 * s));
+    chestIdle.push(quat(AXIS_X, 0.04 * s));
+    headIdle.push(quat(AXIS_X, -0.06 * s));
+    tailIdle.push(quat(AXIS_Z, 0.12 * Math.sin(time * Math.PI * 2)));
+  });
+  idleTracks.push(
+    trackQuat('Spine', idleTimes, spineIdle),
+    trackQuat('Chest', idleTimes, chestIdle),
+    trackQuat('Head', idleTimes, headIdle),
+    trackQuat('Tail', idleTimes, tailIdle),
+  );
+
+  const idle = new THREE.AnimationClip('Idle', 1.8, idleTracks);
   const attackTimes = [0, 0.18, 0.5];
   const attack = new THREE.AnimationClip('Attack', 0.5, [
     trackQuat('Chest', attackTimes, [quat(AXIS_X, 0), quat(AXIS_X, 0.65), quat(AXIS_X, 0)]),
@@ -406,19 +428,21 @@ function quadrupedClips(height: number, hips: BoneSpec): THREE.AnimationClip[] {
 }
 
 function birdClips(): THREE.AnimationClip[] {
-  const idleTimes = [0, 1, 2];
+  const idleTimes = loopTimes(5, 1.2);
   const flap = (amount: number, times: number[]) => ({
     left: times.map((time) => quat(AXIS_Z, amount * Math.sin(time * Math.PI * 2))),
     right: times.map((time) => quat(AXIS_Z, -amount * Math.sin(time * Math.PI * 2))),
   });
-  const idleFlap = flap(0.18, idleTimes);
+  const idleFlap = flap(0.38, idleTimes);
   const walkTimes = loopTimes(5, 0.7);
   const walkFlap = flap(0.7, walkTimes);
   const attackTimes = [0, 0.16, 0.45];
   return [
-    new THREE.AnimationClip('Idle', 2, [
+    new THREE.AnimationClip('Idle', 1.2, [
       trackQuat('WingL', idleTimes, idleFlap.left),
       trackQuat('WingR', idleTimes, idleFlap.right),
+      trackQuat('WingL_Tip', idleTimes, idleFlap.left),
+      trackQuat('WingR_Tip', idleTimes, idleFlap.right),
     ]),
     new THREE.AnimationClip('Walk', 0.7, [
       trackQuat('WingL', walkTimes, walkFlap.left),
@@ -466,9 +490,13 @@ function replaceWithSkinned(mesh: THREE.Mesh, bones: THREE.Bone[], specs: BoneSp
  * Skin weights follow the mesh surface, so a nearby bone on the other side of a gap does not steal the vertex.
  * Authored GLB rigs are left untouched.
  */
-export function attachProceduralBeastRig(root: THREE.Object3D, archetype: BeastArchetype): THREE.AnimationClip[] {
+export function attachProceduralBeastRig(
+  root: THREE.Object3D,
+  archetype: BeastArchetype,
+  allowReskin = false,
+): THREE.AnimationClip[] {
   const plan = rigPlanForArchetype(archetype);
-  if (!plan || sceneHasSkin(root)) return [];
+  if (!plan || (!allowReskin && sceneHasSkin(root))) return [];
   const meshes = collectMeshes(root);
   if (meshes.length === 0) return [];
   const primary = meshes.reduce((best, mesh) => (

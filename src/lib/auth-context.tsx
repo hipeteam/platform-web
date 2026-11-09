@@ -166,10 +166,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           role: player.role ?? 'member',
           createdAt: new Date().toISOString(),
         });
+        setUser(imported);
         if (hasPendingSaveConflict()) {
           return { success: true, message: 'Chọn bản tiến trình để vào game.' };
         }
-        setUser(imported);
         return { success: true, message: `Chào mừng trở lại, ${player.display_name}! Tiến trình đã tải từ tài khoản.` };
       } catch (error) {
         const status = (error as { response?: { status?: number } }).response?.status;
@@ -201,10 +201,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const updatedUser = adoptCloudPlayer(cloud.player, account);
+    setUser(updatedUser);
     if (cloud.conflict) {
       return { success: true, message: 'Chọn bản tiến trình để vào game.' };
     }
-    setUser(updatedUser);
     return { success: true, message: `Chào mừng trở lại, ${updatedUser.displayName}!` };
   }, []);
 
@@ -244,10 +244,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role: cloud.player.role ?? 'member',
         createdAt: new Date().toISOString(),
       });
+      setUser(userProfile);
       if (cloud.conflict) {
         return { success: true, message: 'Chọn bản tiến trình để vào game.' };
       }
-      setUser(userProfile);
       return { success: true, message: `Tạo tài khoản thành công! Xin chào ${displayName}.` };
     },
     []

@@ -265,15 +265,27 @@ export function BeastDetailPanel({
   const [slideIndex, setSlideIndex] = useState(0);
   const portraitYaw = useRef(0);
   const drag = useRef<{ x: number; yaw: number; pointerId: number } | null>(null);
+  const holdFacingTimerRef = useRef<number | null>(null);
   const [yawOffset, setYawOffset] = useState(0);
   const [holdFacing, setHoldFacing] = useState(false);
   const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    return () => {
+      if (holdFacingTimerRef.current !== null) {
+        window.clearTimeout(holdFacingTimerRef.current);
+      }
+    };
+  }, []);
   useEffect(() => {
     const liveStar = Math.min(5, Math.max(1, beast.stars));
     const live = slides.findIndex((slide) => slide.speciesId === beast.speciesId && slide.stars === liveStar);
     setSlideIndex(live >= 0 ? live : 0);
     portraitYaw.current = 0;
     setYawOffset(0);
+    if (holdFacingTimerRef.current !== null) {
+      window.clearTimeout(holdFacingTimerRef.current);
+      holdFacingTimerRef.current = null;
+    }
     setHoldFacing(false);
   }, [beast.instanceId, beast.speciesId, beast.stars, slides]);
   const slide = slides[Math.min(slideIndex, Math.max(0, slides.length - 1))] ?? {
@@ -473,7 +485,16 @@ export function BeastDetailPanel({
                     if (delta >= formSwipe) setSlideIndex((index) => Math.max(0, index - 1));
                     return;
                   }
-                  if (Math.abs(delta) > 2) setHoldFacing(true);
+                  if (Math.abs(delta) > 2) {
+                    setHoldFacing(true);
+                    if (holdFacingTimerRef.current !== null) {
+                      window.clearTimeout(holdFacingTimerRef.current);
+                    }
+                    holdFacingTimerRef.current = window.setTimeout(() => {
+                      holdFacingTimerRef.current = null;
+                      setHoldFacing(false);
+                    }, 3000);
+                  }
                 }}
                 onPointerCancel={() => {
                   drag.current = null;

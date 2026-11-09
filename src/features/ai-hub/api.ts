@@ -17,7 +17,7 @@ client.interceptors.request.use((config) => {
   const token =
     aiHubBearerToken ||
     (typeof localStorage !== 'undefined'
-      ? localStorage.getItem('ai_hub_admin_token') || localStorage.getItem('anima_cloud_token')
+      ? localStorage.getItem('ai_hub_admin_token')
       : null)
   if (config.url?.startsWith('/ai-hub/') && token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -27,6 +27,13 @@ client.interceptors.request.use((config) => {
 
 export function setAiHubBearerToken(token: string | null): void {
   aiHubBearerToken = token
+  try {
+    if (typeof localStorage === 'undefined') return
+    if (token) localStorage.setItem('ai_hub_admin_token', token)
+    else localStorage.removeItem('ai_hub_admin_token')
+  } catch {
+    // Keep the in-memory session working when browser storage is unavailable.
+  }
 }
 
 export interface AiHubLoginResponse {

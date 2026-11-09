@@ -313,7 +313,7 @@ function CodexPortrait({ speciesId, element, stage, rarity }: { speciesId: strin
   return (
     <Box ref={hostRef} sx={{ width: 58, height: 58, flexShrink: 0, overflow: 'hidden', borderRadius: 1 }}>
       {show && (
-        <MythicBeastVisual speciesId={speciesId} element={element} stage={stage} rarity={rarity} size={58} zoom={speciesId === 'moss_slug' ? 1.55 : speciesId === 'ember_parrot' ? 1.45 : 1} holdFacing />
+        <MythicBeastVisual speciesId={speciesId} element={element} stage={stage} rarity={rarity} size={58} zoom={speciesId === 'moss_slug' ? 1.55 : speciesId === 'ember_parrot' ? 1.45 : 1} />
       )}
     </Box>
   );
@@ -343,7 +343,7 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
       <Box
         sx={{
           position: 'relative',
-          height: 150,
+          height: 185,
           width: '100%',
           touchAction: 'pan-y',
           cursor: isRotating ? 'grabbing' : 'grab',
@@ -376,10 +376,10 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
           rarity={species.rarity}
           isShiny={shownBeast?.isShiny || false}
           variant={shownBeast?.variant || 'normal'}
-          size={150}
+          size={185}
           fill
-          zoom={shownId === 'moss_slug' ? 1.55 : shownId === 'ember_parrot' ? 1.45 : 1}
-          holdFacing
+          zoom={shownId === 'moss_slug' ? 1.4 : shownId === 'ember_parrot' ? 1.3 : 1}
+          holdFacing={isRotating}
           yawOffset={dragYaw}
         />
 
@@ -677,7 +677,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     }
   });
   const codexSpecies = Object.values(BEAST_CATALOG).filter(
-    (species) => resolveBeastModelUrl(species.id) && species.stage === 1
+    (species) => resolveBeastModelUrl(species.id)
+      && species.stage === 1
+      && evolutionLine(species.id)[0] === species.id
   );
   const codexTotalCount = codexSpecies.length;
   const codexDiscoveredCount = codexSpecies.filter((entry) => ownedSpeciesIds.has(entry.id)).length;
@@ -1125,6 +1127,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       onSelectSlot={setSelectedTeamSlot}
       onSelectBeast={onSelectActiveBeast}
       onReorderSlots={reorderTeam}
+      onAutoArrange={(arranged) => {
+        onUpdateTeam(arranged.map((beast) => beast?.instanceId ?? ''));
+      }}
       onPlaceBeast={placeOnTeam}
       onRemoveFromTeam={removeFromTeam}
       compact={narrowRoster}
@@ -1768,6 +1773,17 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 800 }}>
                   {resources.shards} mảnh
                 </Typography>
+                <Button
+                  component="a"
+                  href="/beast-evolution-matrix.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="small"
+                  variant="outlined"
+                  sx={{ color: '#7dd3fc', borderColor: '#0ea5e9', fontWeight: 900, textTransform: 'none', whiteSpace: 'nowrap' }}
+                >
+                  Cây tiến hóa
+                </Button>
                 <Button size="small" variant="outlined" onClick={() => setOpenCodex(true)} sx={{ color: '#c4b5fd', borderColor: '#8b5cf6', fontWeight: 900, textTransform: 'none' }}>
                   Sổ tay {codexDiscoveredCount}/{codexTotalCount}
                 </Button>

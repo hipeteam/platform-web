@@ -19,7 +19,6 @@ const MARKED = new Set([
   'polar_bear',
   'basalt_ape',
   'rabbit_battle',
-  'rabbit_celestial',
   'void_emperor',
   'eclipse_empress',
   'caldera_tyrant',
@@ -474,19 +473,6 @@ function addStormMane(host: THREE.Object3D, materials: THREE.MeshStandardMateria
   return true;
 }
 
-function addMoonRing(host: THREE.Object3D, materials: THREE.MeshStandardMaterial[], colors: SpeciesMarkColors): boolean {
-  const neck = findNode(host, 'Neck');
-  if (!neck) return false;
-  const ringMat = solid(colors.color, colors.emissive, 0.7);
-  materials.push(ringMat);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 6, 14), ringMat);
-  ring.name = 'species-mark';
-  ring.position.set(0, 0.05, -0.12);
-  ring.rotation.y = Math.PI / 2;
-  neck.add(ring);
-  return true;
-}
-
 /** Attaches readable body parts for species that still share another creature's mesh. */
 export function attachSpeciesMarks(
   host: THREE.Object3D,
@@ -507,7 +493,6 @@ export function attachSpeciesMarks(
   if (speciesId === 'polar_bear') addTusks(host, materials, colors);
   if (speciesId === 'basalt_ape') addStoneShoulders(host, materials, colors);
   if (speciesId === 'rabbit_battle') addLeafPads(host, materials, colors);
-  if (speciesId === 'rabbit_celestial') addMoonRing(host, materials, colors);
   if (speciesId === 'void_emperor') addVoidRings(host, materials, colors);
   if (speciesId === 'eclipse_empress') addEmpressHalo(host, materials, colors);
   if (speciesId === 'caldera_tyrant') addSpinePlates(host, materials, colors, 4, 0.1);

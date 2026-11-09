@@ -28,6 +28,7 @@ describe('team slot normalization', () => {
     expect(normalizeTeamSlotIds(['a', '', '', '', 'b', 'c', 'd', ''])).toEqual(['a', '', '', '', 'b', 'c', 'd', '']); // 1 front, 3 back
     expect(normalizeTeamSlotIds(['a', 'b', 'c', '', 'd', '', '', ''])).toEqual(['a', 'b', 'c', '', 'd', '', '', '']); // 3 front, 1 back
     expect(normalizeTeamSlotIds(['a', 'b', '', '', 'c', 'd', '', ''])).toEqual(['a', 'b', '', '', 'c', 'd', '', '']); // 2 front, 2 back
+    expect(normalizeTeamSlotIds(['a', 'b', 'c', 'd'])).toEqual(['', 'a', 'b', '', 'c', '', '', 'd']); // 2 front center (1, 2), 2 back flanks (4, 7)
     expect(normalizeTeamSlotIds(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']).filter(Boolean)).toHaveLength(TEAM_BEAST_LIMIT);
   });
 });

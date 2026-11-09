@@ -8,6 +8,7 @@ import {
   computePassiveDefenseMitigation,
   isCrowdControlImmune,
 } from './passiveTraitEngine';
+import { grantBarrier } from './combatBarrier';
 
 /** Damage bonus when the skill uses the attacker's own species element. */
 export const SPECIES_ELEMENT_BONUS = 1.15;
@@ -124,10 +125,11 @@ export function applyBossRageStats<T extends { spd: number; maxHp: number; barri
   unit: T,
 ): T {
   const icons = unit.statusIcons.includes('💢') ? unit.statusIcons : [...unit.statusIcons, '💢'];
+  const barrier = grantBarrier(unit.barrierHp, unit.maxHp, Math.round(unit.maxHp * 0.18), 0);
   return {
     ...unit,
     spd: Math.round(unit.spd * 1.22),
-    barrierHp: unit.barrierHp + Math.round(unit.maxHp * 0.18),
+    ...barrier,
     atkUpTurnsLeft: Math.max(unit.atkUpTurnsLeft, 3),
     statusIcons: icons,
   };
@@ -293,13 +295,13 @@ export function calculateDamage(
   const assassinCritDmgBonus = attacker.species.role === 'assassin' ? 1.20 : 1.0;
   const critMult = isCrit ? attacker.species.baseStats.critDmg * assassinCritDmgBonus * passiveCritDmgMult : 1.0;
 
-  // Defense Mitigation: 110 / (110 + Def) + Tank Role Passive (-18% incoming damage)
+  // Defense Mitigation: 140 / (140 + Def) + Tank Role Passive (-18% incoming damage)
   const tankReduction = defender.species.role === 'tank' ? 0.82 : 1.0;
-  const defMitigation = (110 / (110 + Math.max(0, effectiveDef))) * tankReduction;
+  const defMitigation = (140 / (140 + Math.max(0, effectiveDef))) * tankReduction;
   const defMitigationPercent = Math.round((1 - defMitigation) * 100);
 
-  // Base Damage = ATK * (Power / 50)
-  const baseDmg = effectiveAtk * (skill.power / 50.0);
+  // Base Damage = ATK * (Power / 36) - Adjusted so beasts deal punchy, decisive damage preventing 30m stalls
+  const baseDmg = effectiveAtk * (skill.power / 36.0);
   const variance = 0.95 + Math.random() * 0.10;
 
   // Execute Surge:
@@ -315,7 +317,7 @@ export function calculateDamage(
   const markMult = defender.markTurnsLeft > 0 ? 1.2 : 1.0;
   const rawDmg = Math.round(baseDmg * elemMult * speciesBonus * critMult * markMult * executeBonus * missingHpUltBonus);
   let finalDamage = Math.max(
-    15,
+    Math.max(25, Math.round(effectiveAtk * 0.35)),
     Math.round(
       baseDmg *
         defMitigation *
@@ -388,9 +390,6 @@ export function calculateDamage(
   }
   if (oneShotSaved) {
     log += ' 🛡️ [HỘ MỆNH] Chống 1-Shot sống sót (duy nhất 1 lần)!';
-  }
-  if (lifestealHealed > 0) {
-    log += ` Hút ${lifestealHealed} HP sinh lực! 💚`;
   }
   if (statusApplied) {
     const vnNames: Record<string, string> = {

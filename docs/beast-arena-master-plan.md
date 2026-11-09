@@ -527,7 +527,7 @@ Nguồn chính thức được kiểm tra ngày 2026-11-06. Pattern dùng ở m�
    - *Thần Thoại (Mythic / UR):* Sở hữu **Cinematic Finisher / Ultimate Camera Zoom** — màn hình tối sầm trong 0.4s tập trung toàn bộ ánh sáng vào thú tung đòn quyết định.
 
 3. **Summoners War (Com2uS) — Cơ chế Thức Tỉnh (Awakening) & Danh Xưng Độc Quyền:**
-   - Khi tiến hóa/thức tỉnh: Màu lông và hoa văn chuyển sang tông bão hòa rực rỡ hơn (Saturation boost), mở khóa **Danh xưng Thần Thú** độc quyền (*Ngọc Thố → Nguyệt Cung Tiên Thố*, *Hỏa Khuyển → Liệt Hỏa Ma Lang*).
+   - Khi tiến hóa/thức tỉnh: Màu lông và hoa văn chuyển sang tông bão hòa rực rỡ hơn (Saturation boost), mở khóa **Danh xưng Thần Thú** độc quyền (*Ngọc Thố → Chiến Thố Hộ Vệ*, *Hỏa Khuyển → Liệt Hỏa Ma Lang*).
    - Một kỹ năng cơ bản được nâng cấp hiệu ứng (thêm khống chế, hồi máu bầy đàn hoặc xuyên thấu phòng thủ).
 
 4. **Palworld & Monster Legends — Biến Thể Boss / Alpha Khổng Lồ:**
@@ -1343,7 +1343,6 @@ Chưa làm: model silhouette riêng, backend telemetry.
 
 5. **Trùng Sinh Chí Tử & Đoạt Mạng (`Fatal Revive & Kill Hooks`)**:
    - `rebirth_flame` (Chu Tước Bất Tử Điểu): Khi nhận sát thương kết liễu, tự động Niết Bàn Trùng Sinh với 50% HP (1 lần/trận).
-   - `immortal_moon` (Nguyệt Cung Tiên Thố): Hồi sinh với 35% HP khi tử trận (1 lần/trận).
    - `shadow_frenzy` (Ám Ảnh Ma Lang): Mỗi khi kết liễu kẻ địch, lập tức hồi đầy 3 Năng lượng và nhận bùa Tăng Công Cuồng Nộ.
 
 ### Kiểm chứng nghiệm thu:
@@ -1432,7 +1431,7 @@ Mục này ghi quyết định đội hình sau khi đối chiếu game khác. C
   - Nhánh Hỏa Long Starter: `ember_lizard` (Rare, Stg 1) ➔ `flame_raptor` (Rare, Stg 2) ➔ `inferno_dragon` (Rare, Stg 3).
   - Nhánh Hải Quy Starter: `aqua_turtle` (Rare, Stg 1) ➔ `tidal_tortoise` (Rare, Stg 2).
   - Nhánh Lôi Thử Starter: `spark_rodent` (Rare, Stg 1) ➔ `thunder_monarch` (Rare, Stg 2).
-  - Nhánh Thỏ Cung Trăng: `rabbit_moon` (Rare, Stg 1) ➔ `rabbit_battle` (Rare, Stg 2) ➔ `rabbit_celestial` (Rare, Stg 3).
+  - Nhánh Thỏ: `rabbit_moon` (Common, Stage 1) ➔ `rabbit_battle` (Rare, Stage 2).
   - Nhánh Điệp Tộc Cánh Sương: `dew_moth` (Rare, Stg 1) ➔ `prism_moth` (Rare, Stg 2).
   - Nhánh Slime Thủy: `slime_hydro` (Common, Stg 1) ➔ `slime_crystal` (Common, Stg 2).
 - **Đồng nhất Tộc Hệ Nguyên Tố (Elemental Consistency):** Tuyệt đối không thay đổi hệ khi tiến hóa thuần chủng.

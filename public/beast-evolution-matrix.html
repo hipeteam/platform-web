@@ -368,23 +368,23 @@
     <!-- KPI Summary Bar -->
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-num" id="kpi-total">45</div>
+        <div class="kpi-num" id="kpi-total">0</div>
         <div class="kpi-label">Tổng Loài Linh Thú 3D</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-num" id="kpi-chains" style="color: #4ade80;">13</div>
+        <div class="kpi-num" id="kpi-chains" style="color: #4ade80;">0</div>
         <div class="kpi-label">Chuỗi Tiến Hóa Cùng Loài</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-num" id="kpi-single" style="color: #38bdf8;">12</div>
+        <div class="kpi-num" id="kpi-single" style="color: #38bdf8;">0</div>
         <div class="kpi-label">Thú Độc Lập Hoàn Chỉnh</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-num" id="kpi-apex" style="color: #f43f5e;">7</div>
+        <div class="kpi-num" id="kpi-apex" style="color: #f43f5e;">0</div>
         <div class="kpi-label">Thần Thú Tối Thượng (Apex)</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-num" id="kpi-starters" style="color: #facc15;">4/4</div>
+        <div class="kpi-num" id="kpi-starters" style="color: #facc15;">0</div>
         <div class="kpi-label">Tân Thủ Có Tiến Hóa</div>
       </div>
     </div>
@@ -432,7 +432,7 @@
     <!-- Tabs -->
     <div class="tab-row">
       <button class="tab-btn active" id="tabChains" onclick="switchTab('chains')">🌳 Xem Theo Dòng Loài & Chuỗi Tiến Hóa</button>
-      <button class="tab-btn" id="tabGrid" onclick="switchTab('grid')">📦 Xem Toàn Bộ 45 Thú (Grid Matrix)</button>
+      <button class="tab-btn" id="tabGrid" onclick="switchTab('grid')">📦 Xem toàn bộ loài (Grid Matrix)</button>
     </div>
 
     <!-- Content Sections -->
@@ -527,8 +527,6 @@
       "role": "support",
       "rarity": "Rare",
       "stage": 2,
-      "evolvesTo": "rabbit_celestial",
-      "evolveLevel": 32,
       "baseStats": {
         "hp": 650,
         "atk": 68,
@@ -579,76 +577,9 @@
       "description": "Khoác giáp ngọc bích, sử dụng quyền pháp nhanh nhẹn kết hợp ma pháp ánh trăng bảo hộ bạn đồng hành.",
       "modelUrl": "/assets/models/beasts/qm-Bunny.gltf",
       "artworkUrl": "./assets/beast-thumbnails/rabbit_battle.png",
-      "spriteGif": "./assets/beast-thumbnails/rabbit_battle.png"
-    },
-    {
-      "id": "rabbit_celestial",
-      "pokedexId": 1003,
-      "name": "Nguyệt Cung Tiên Thố",
-      "title": "Thánh Linh Cung Quảng",
-      "group": "beast",
-      "archetype": "rabbit",
-      "element": "light",
-      "role": "support",
-      "rarity": "Epic",
-      "stage": 3,
+      "spriteGif": "./assets/beast-thumbnails/rabbit_battle.png",
       "evolvesTo": null,
-      "evolveLevel": null,
-      "baseStats": {
-        "hp": 940,
-        "atk": 92,
-        "def": 95,
-        "spd": 125,
-        "critRate": 0.2,
-        "critDmg": 1.7
-      },
-      "skills": [
-        {
-          "id": "celestial_staff",
-          "name": "Ngọc Trượng Hào Quang",
-          "element": "light",
-          "power": 65,
-          "energyCost": 0,
-          "category": "special",
-          "description": "Đập trượng giải trừ hiệu ứng xấu, hồi 1 Năng lượng"
-        },
-        {
-          "id": "moonlight_sanctuary",
-          "name": "Thánh Vực Ánh Trăng",
-          "element": "light",
-          "power": 0,
-          "energyCost": 2,
-          "category": "status",
-          "description": "Tạo Khiên bằng 28% HP tối đa cho toàn đội",
-          "effectType": "barrier",
-          "barrierPercent": 0.28,
-          "effectDuration": 3
-        },
-        {
-          "id": "celestial_rebirth",
-          "name": "Nguyệt Quang Vạn Linh Trùng Sinh",
-          "element": "light",
-          "power": 160,
-          "energyCost": 3,
-          "category": "special",
-          "targeting": "all_enemies",
-          "description": "Gây sát thương toàn địch, hồi 20% HP tối đa và tăng công cho đồng minh",
-          "healPercent": 20,
-          "healTarget": "all_allies",
-          "effectType": "atk_up",
-          "effectChance": 1,
-          "effectDuration": 2
-        }
-      ],
-      "passiveTrait": {
-        "id": "immortal_moon",
-        "name": "Nguyệt Cung Bất Diệt",
-        "description": "Khi đồng đội tử trận, tự động hồi sinh với 35% HP (1 lần/trận)."
-      },
-      "description": "Thần thú ngự tại Cung Quảng Hàn, nắm giữ quyền năng chữa lành và điều khiển dòng ánh sáng tinh tú.",
-      "modelUrl": "/assets/models/beasts/rabbit.glb",
-      "artworkUrl": "./assets/beast-thumbnails/rabbit_celestial.png",
-      "spriteGif": "./assets/beast-thumbnails/rabbit_celestial.png"
+      "evolveLevel": null
     },
     {
       "id": "fox_spirit",
@@ -659,7 +590,7 @@
       "archetype": "fox",
       "element": "fire",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "fox_flame",
       "evolveLevel": 16,
@@ -782,7 +713,7 @@
       "name": "Tiểu Thủy Quy",
       "title": "Thủy Giáp Vệ Sĩ",
       "group": "beast",
-      "archetype": "ray",
+      "archetype": "turtle",
       "element": "water",
       "role": "tank",
       "rarity": "Common",
@@ -909,7 +840,7 @@
       "archetype": "turtle",
       "element": "water",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -969,13 +900,13 @@
       "name": "Tiểu Hỏa Tích",
       "title": "Hỏa Tích Rực Cháy",
       "group": "beast",
-      "archetype": "dragon",
+      "archetype": "lizard",
       "element": "fire",
       "role": "fighter",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "flame_raptor",
-      "evolveLevel": 16,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 400,
         "atk": 58,
@@ -1021,7 +952,7 @@
         "name": "Mồi Lửa",
         "description": "Khi HP dưới 40%, tăng 20% sát thương đòn đánh Hỏa."
       },
-      "description": "Ngọn lửa trên đuôi phản ánh sinh mệnh và ý chí chiến đấu quật cường của Tiểu Hỏa Tích.",
+      "description": "Ngọn lửa trên đuôi phản ánh sinh mệnh và ý chí chiến đấu quật cường của loài thằn lằn lửa bò sát.",
       "modelUrl": "/assets/models/beasts/ember-lizard.glb",
       "artworkUrl": "./assets/beast-thumbnails/ember_lizard.png",
       "spriteGif": "./assets/beast-thumbnails/ember_lizard.png"
@@ -1030,15 +961,15 @@
       "id": "flame_raptor",
       "pokedexId": 5,
       "name": "Hỏa Khủng Long",
-      "title": "Chiến Tướng Nham Thạch",
+      "title": "Thợ Săn Nham Thạch",
       "group": "beast",
-      "archetype": "dragon",
+      "archetype": "raptor",
       "element": "fire",
       "role": "fighter",
       "rarity": "Rare",
-      "stage": 2,
-      "evolvesTo": "inferno_dragon",
-      "evolveLevel": 36,
+      "stage": 1,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 610,
         "atk": 86,
@@ -1084,7 +1015,7 @@
         "name": "Nham Thạch Huyết",
         "description": "Đòn đánh thường có 25% tự tăng 20% ATK."
       },
-      "description": "Móng vuốt sắt bén phát lửa sắc bén, tính tình hung bạo và khát khao săn mồi.",
+      "description": "Loài khủng long săn mồi cổ đại kỷ Phấn trắng, móng vuốt rực lửa sắc bén và khát khao săn mồi.",
       "modelUrl": "/assets/models/beasts/raptor.glb",
       "artworkUrl": "./assets/beast-thumbnails/flame_raptor.png",
       "spriteGif": "./assets/beast-thumbnails/flame_raptor.png"
@@ -1093,13 +1024,13 @@
       "id": "inferno_dragon",
       "pokedexId": 6,
       "name": "Hắc Hỏa Thần Long",
-      "title": "Bá Chủ Viễn Cổ",
+      "title": "Bá Chủ Thần Long",
       "group": "beast",
       "archetype": "dragon",
       "element": "fire",
       "role": "fighter",
       "rarity": "Epic",
-      "stage": 3,
+      "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
       "baseStats": {
@@ -1139,6 +1070,7 @@
           "power": 185,
           "energyCost": 3,
           "category": "special",
+          "targeting": "all_enemies",
           "description": "Tuyệt kỹ tối thượng thiêu rụi toàn bộ chiến trường"
         }
       ],
@@ -1147,7 +1079,7 @@
         "name": "Thần Diễm Viễn Cổ",
         "description": "Mọi đòn đánh bạo kích tự động gây hiệu ứng Thiêu Đốt."
       },
-      "description": "Rồng cánh phương Tây. Lửa và cánh bao trời, khác long không cánh của Khởi Nguyên Long Thần.",
+      "description": "Thần Long sải cánh rực lửa phương Tây trong truyền thuyết cổ xưa, hơi thở thiêu rụi vạn vật.",
       "modelUrl": "/assets/models/beasts/dragon.glb",
       "artworkUrl": "./assets/beast-thumbnails/inferno_dragon.png",
       "spriteGif": "./assets/beast-thumbnails/inferno_dragon.png"
@@ -1265,6 +1197,7 @@
           "power": 140,
           "energyCost": 3,
           "category": "special",
+          "targeting": "all_enemies",
           "description": "Cơn bão cánh hoa sắc nhọn càn quét đội hình"
         }
       ],
@@ -1287,7 +1220,7 @@
       "archetype": "titan",
       "element": "nature",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -1478,8 +1411,8 @@
       "role": "fighter",
       "rarity": "Rare",
       "stage": 1,
-      "evolvesTo": "raptor_frost",
-      "evolveLevel": 30,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 580,
         "atk": 88,
@@ -1541,8 +1474,8 @@
       "role": "assassin",
       "rarity": "Rare",
       "stage": 2,
-      "evolvesTo": "rex_primordial",
-      "evolveLevel": 45,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 780,
         "atk": 116,
@@ -1602,10 +1535,10 @@
       "archetype": "raptor",
       "element": "earth",
       "role": "fighter",
-      "rarity": "Mythic",
-      "stage": 3,
-      "evolvesTo": null,
-      "evolveLevel": null,
+      "rarity": "Legendary",
+      "stage": 2,
+      "evolvesTo": "tyrant_rex_emperor",
+      "evolveLevel": 45,
       "baseStats": {
         "hp": 1100,
         "atk": 142,
@@ -1668,8 +1601,8 @@
       "role": "controller",
       "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "slime_crystal",
-      "evolveLevel": 20,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 480,
         "atk": 45,
@@ -1837,6 +1770,7 @@
           "power": 150,
           "energyCost": 3,
           "category": "physical",
+          "targeting": "all_enemies",
           "description": "Đập mạnh xuống đất gây chấn động Choáng toàn quân",
           "effectType": "stun",
           "effectChance": 0.6,
@@ -1925,10 +1859,10 @@
       "archetype": "phoenix",
       "element": "fire",
       "role": "support",
-      "rarity": "Mythic",
-      "stage": 3,
-      "evolvesTo": null,
-      "evolveLevel": null,
+      "rarity": "Legendary",
+      "stage": 2,
+      "evolvesTo": "eternal_phoenix_god",
+      "evolveLevel": 45,
       "baseStats": {
         "hp": 1020,
         "atk": 130,
@@ -1967,6 +1901,7 @@
           "power": 200,
           "energyCost": 3,
           "category": "special",
+          "targeting": "all_enemies",
           "description": "Bùng nổ biển lửa thiêu đốt tất cả kẻ địch",
           "effectType": "burn",
           "effectChance": 1,
@@ -1993,9 +1928,9 @@
       "element": "dark",
       "role": "assassin",
       "rarity": "Rare",
-      "stage": 2,
-      "evolvesTo": "void_emperor",
-      "evolveLevel": 50,
+      "stage": 1,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 760,
         "atk": 122,
@@ -2056,7 +1991,7 @@
       "element": "dark",
       "role": "controller",
       "rarity": "Mythic",
-      "stage": 3,
+      "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
       "baseStats": {
@@ -2118,7 +2053,7 @@
       "archetype": "phoenix",
       "element": "wind",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -2376,7 +2311,7 @@
       "archetype": "titan",
       "element": "nature",
       "role": "tank",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -2576,9 +2511,9 @@
       "element": "light",
       "role": "fighter",
       "rarity": "Legendary",
-      "stage": 1,
-      "evolvesTo": null,
-      "evolveLevel": null,
+      "stage": 2,
+      "evolvesTo": "solar_lion_king",
+      "evolveLevel": 45,
       "baseStats": {
         "hp": 760,
         "atk": 98,
@@ -2638,7 +2573,7 @@
       "archetype": "wolf",
       "element": "dark",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -2701,7 +2636,7 @@
       "archetype": "fox",
       "element": "wind",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -2760,7 +2695,7 @@
       "pokedexId": 1025,
       "name": "Lôi Ưng Dương",
       "title": "Móng Sét Trên Sóng",
-      "group": "mythic",
+      "group": "beast",
       "archetype": "phoenix",
       "element": "lightning",
       "role": "ranged",
@@ -3026,9 +2961,9 @@
       "element": "earth",
       "role": "fighter",
       "rarity": "Common",
-      "stage": 1,
-      "evolvesTo": null,
-      "evolveLevel": null,
+      "stage": 2,
+      "evolvesTo": "titan_boar_king",
+      "evolveLevel": 40,
       "baseStats": {
         "hp": 720,
         "atk": 88,
@@ -3151,13 +3086,13 @@
       "name": "Tước Tĩnh Điện",
       "title": "Tiếng Hót Có Tia",
       "group": "beast",
-      "archetype": "rodent",
+      "archetype": "phoenix",
       "element": "lightning",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "volt_osprey",
-      "evolveLevel": 20,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 390,
         "atk": 78,
@@ -3218,7 +3153,7 @@
       "archetype": "titan",
       "element": "nature",
       "role": "fighter",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -3282,7 +3217,7 @@
       "archetype": "turtle",
       "element": "water",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -3347,7 +3282,7 @@
       "archetype": "golem",
       "element": "earth",
       "role": "fighter",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -3413,7 +3348,7 @@
       "archetype": "phoenix",
       "element": "light",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -3545,9 +3480,9 @@
       "element": "light",
       "role": "fighter",
       "rarity": "Legendary",
-      "stage": 1,
-      "evolvesTo": null,
-      "evolveLevel": null,
+      "stage": 2,
+      "evolvesTo": "astral_white_tiger",
+      "evolveLevel": 45,
       "baseStats": {
         "hp": 820,
         "atk": 110,
@@ -3671,7 +3606,7 @@
       "name": "Thiềm Thán",
       "title": "Lưng Than Bùn",
       "group": "beast",
-      "archetype": "turtle",
+      "archetype": "slime",
       "element": "nature",
       "role": "controller",
       "rarity": "Rare",
@@ -3741,7 +3676,7 @@
       "archetype": "phoenix",
       "element": "wind",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -3876,8 +3811,8 @@
       "role": "support",
       "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "spore_mushnub",
-      "evolveLevel": 16,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 450,
         "atk": 40,
@@ -4005,7 +3940,7 @@
       "archetype": "slime",
       "element": "dark",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -4069,7 +4004,7 @@
       "archetype": "dragon",
       "element": "water",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -4132,7 +4067,7 @@
       "archetype": "turtle",
       "element": "water",
       "role": "tank",
-      "rarity": "Mythic",
+      "rarity": "Legendary",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -4521,7 +4456,7 @@
       "archetype": "golem",
       "element": "earth",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "golem_rune",
       "evolveLevel": 22,
@@ -4585,7 +4520,7 @@
       "archetype": "phoenix",
       "element": "fire",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -4716,7 +4651,7 @@
       "archetype": "fox",
       "element": "light",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "gleam_fox",
       "evolveLevel": 16,
@@ -4967,7 +4902,7 @@
       "name": "Kỳ Lân",
       "title": "Móng Điềm",
       "group": "mythic",
-      "archetype": "titan",
+      "archetype": "wolf",
       "element": "light",
       "role": "fighter",
       "rarity": "Legendary",
@@ -5101,7 +5036,7 @@
       "archetype": "fox",
       "element": "wind",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -5558,10 +5493,10 @@
       "archetype": "rabbit",
       "element": "light",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "rabbit_moon",
-      "evolveLevel": 16,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 410,
         "atk": 42,
@@ -5811,7 +5746,7 @@
       "archetype": "phoenix",
       "element": "light",
       "role": "fighter",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -6007,7 +5942,7 @@
       "archetype": "golem",
       "element": "dark",
       "role": "tank",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -6073,7 +6008,7 @@
       "archetype": "phoenix",
       "element": "dark",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -6137,7 +6072,7 @@
       "archetype": "slime",
       "element": "dark",
       "role": "support",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -6202,10 +6137,10 @@
       "archetype": "wolf",
       "element": "lightning",
       "role": "fighter",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
-      "evolvesTo": "aberrant_wolf",
-      "evolveLevel": 24,
+      "evolvesTo": null,
+      "evolveLevel": null,
       "baseStats": {
         "hp": 640,
         "atk": 88,
@@ -6332,7 +6267,7 @@
       "archetype": "titan",
       "element": "lightning",
       "role": "tank",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "thunder_stag",
       "evolveLevel": 24,
@@ -6464,7 +6399,7 @@
       "archetype": "golem",
       "element": "earth",
       "role": "ranged",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -6593,7 +6528,7 @@
       "archetype": "ray",
       "element": "water",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -7114,7 +7049,7 @@
       "archetype": "wolf",
       "element": "light",
       "role": "fighter",
-      "rarity": "Legendary",
+      "rarity": "Rare",
       "stage": 1,
       "evolvesTo": "dawn_lion",
       "evolveLevel": 20,
@@ -7240,7 +7175,7 @@
       "archetype": "raptor",
       "element": "earth",
       "role": "fighter",
-      "rarity": "Mythic",
+      "rarity": "Rare",
       "stage": 1,
       "evolvesTo": "rex_primordial",
       "evolveLevel": 25,
@@ -7431,7 +7366,7 @@
       "archetype": "raptor",
       "element": "earth",
       "role": "fighter",
-      "rarity": "Common",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -7497,7 +7432,7 @@
       "archetype": "wolf",
       "element": "ice",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "snow_lynx",
       "evolveLevel": 20,
@@ -7560,7 +7495,7 @@
       "archetype": "wolf",
       "element": "ice",
       "role": "assassin",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -7688,7 +7623,7 @@
       "archetype": "wolf",
       "element": "fire",
       "role": "support",
-      "rarity": "Common",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -7750,10 +7685,10 @@
       "name": "Tiểu Hỏa Giáp Cua",
       "title": "Càng Sỏi Nhỏ",
       "group": "beast",
-      "archetype": "slime",
+      "archetype": "golem",
       "element": "earth",
       "role": "tank",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "slag_crab",
       "evolveLevel": 20,
@@ -7814,10 +7749,10 @@
       "name": "Cự Nham Thần Cua",
       "title": "Cự Giáp Cua Vương",
       "group": "beast",
-      "archetype": "slime",
+      "archetype": "golem",
       "element": "earth",
       "role": "tank",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -7880,7 +7815,7 @@
       "archetype": "wolf",
       "element": "light",
       "role": "support",
-      "rarity": "Legendary",
+      "rarity": "Rare",
       "stage": 1,
       "evolvesTo": "cloud_ram",
       "evolveLevel": 20,
@@ -8004,7 +7939,7 @@
       "archetype": "slime",
       "element": "nature",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Common",
       "stage": 1,
       "evolvesTo": "peat_toad",
       "evolveLevel": 20,
@@ -8067,7 +8002,7 @@
       "archetype": "slime",
       "element": "nature",
       "role": "controller",
-      "rarity": "Rare",
+      "rarity": "Epic",
       "stage": 3,
       "evolvesTo": null,
       "evolveLevel": null,
@@ -8131,7 +8066,7 @@
       "archetype": "wolf",
       "element": "light",
       "role": "fighter",
-      "rarity": "Legendary",
+      "rarity": "Rare",
       "stage": 1,
       "evolvesTo": "obsidian_lynx",
       "evolveLevel": 20,
@@ -8260,7 +8195,7 @@
       "archetype": "phoenix",
       "element": "fire",
       "role": "ranged",
-      "rarity": "Mythic",
+      "rarity": "Rare",
       "stage": 1,
       "evolvesTo": "phoenix_solar",
       "evolveLevel": 25,
@@ -8394,161 +8329,23 @@
     let imageMode = 'artwork';
 
     // 100% PUREBRED FAMILIES & SPECIES-CONSISTENT CATEGORIES
-    const FAMILIES = [
-      {
-        id: 'wolf_void',
-        name: 'Lang Tộc Hư Không (Canine Wolves - Cùng Loài)',
-        desc: 'Đội hình Starter 1: Lang Rách ➔ Cuồng Lôi Ma Lang (Sói tiến hóa thành Sói lớn hơn)',
-        roots: ['rift_wolf']
-      },
-      {
-        id: 'turtle_water',
-        name: 'Thủy Quy Huyền Vũ (Turtles - Cùng Loài)',
-        desc: 'Đội hình Starter 2: Hải Ba Linh Quy ➔ Huyền Vũ Thần Pháo (Quy cùng loài 100% Hệ Thủy)',
-        roots: ['tidal_tortoise']
-      },
-      {
-        id: 'hare_light',
-        name: 'Linh Thố Ánh Trăng (Hares & Rabbits - Cùng Loài)',
-        desc: 'Đội hình Starter 3: Tiểu Quang Thố ➔ Ngọc Thố ➔ Chiến Thố Hộ Vệ',
-        roots: ['lumen_hare']
-      },
-      {
-        id: 'finch_osprey',
-        name: 'Điểu Tộc Lôi Điện (Thunder Birds - Cùng Loài)',
-        desc: 'Đội hình Starter 4: Tước Tĩnh Điện ➔ Lôi Ưng Dương (Chim điện cùng loài 100% Hệ Lôi)',
-        roots: ['static_finch']
-      },
-      {
-        id: 'fox_fire',
-        name: 'Linh Hồ Hỏa Hệ (Fire Foxes - Cùng Loài)',
-        desc: 'Tiểu Linh Hồ ➔ Tam Vĩ Hỏa Hồ (Cáo lửa cùng loài 100% Hệ Hỏa)',
-        roots: ['fox_spirit']
-      },
-      {
-        id: 'fox_light',
-        name: 'Linh Hồ Lôi - Quang (Thunder & Light Foxes - Cùng Loài)',
-        desc: 'Hồ Mây Sáng ➔ Hồ Lấp (Cáo quang điện cùng loài 100% Hệ Quang)',
-        roots: ['nimbus_fox']
-      },
-      {
-        id: 'sprout_titan',
-        name: 'Thảo Mộc & Thần Thụ (Botanical Plants - Cùng Loài)',
-        desc: 'Mầm Xanh Thảo Mộc ➔ Cự Thảo Nụ Hoa ➔ Vạn Cổ Thụ Thần',
-        roots: ['seed_sprout']
-      },
-      {
-        id: 'moss_spore',
-        name: '🌿 Bào Tử & Thảo Mộc (Nature Spores - Cùng Loài)',
-        desc: 'Sên Rêu ➔ Nấm Bào Tử (Sinh vật bào tử đầm lầy cùng loài 100% Hệ Mộc)',
-        roots: ['moss_slug']
-      },
-      {
-        id: 'moth_line',
-        name: 'Điệp Tộc Cánh Sương (Moths & Butterflies - Cùng Loài)',
-        desc: 'Bướm Sương Quang ➔ Bướm Lăng Kính (Bướm tiến hóa thành Bướm phát quang)',
-        roots: ['dew_moth']
-      },
-      {
-        id: 'toad_line',
-        name: 'Thiềm Thừ Thủy Băng (Mystic Toads - Cùng Loài)',
-        desc: 'Thiềm Thán (Đầm lầy Mộc) & Băng Oa Thần (Cực quang Băng) — 2 loài cóc độc lập hoàn chỉnh theo vùng sinh thái',
-        roots: ['peat_toad', 'glacier_toad']
-      },
-      {
-        id: 'crane_line',
-        name: 'Tiên Hạc Âm Dương (Sacred Cranes - Loài Độc Lập)',
-        desc: 'Hạc Chạng (Dị biến Ám) & Hạc Vầng (Thần tộc Quang) — 2 loài hạc độc lập hoàn chỉnh Âm - Dương',
-        roots: ['dusk_crane', 'halo_crane']
-      },
-      {
-        id: 'golem_line',
-        name: 'Nham Ma Phù Văn (Earth Golems - Cùng Loài)',
-        desc: 'Nham Bọt ➔ Phù Văn Nham Ma ➔ Thạch Anh Ma (Golems cùng loài 100% Hệ Thổ)',
-        roots: ['pumice_golem']
-      },
-      {
-        id: 'stag_line',
-        name: 'Lộc Linh Sấm Sét (Stags & Deer - Cùng Loài)',
-        desc: 'Lộc Sấm Nhỏ ➔ Lộc Sấm (Hươu Lôi Điện Cùng Loài 100% Hệ Sấm)',
-        roots: ['eclipse_stag']
-      },
-      {
-        id: 'lion_growth',
-        name: '☀️ Kim Sư Bình Minh (Sư Tử Hoàng Kim - Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Kim Sư (0.75x) ➔ Sư Tử Bình Minh (1.0x) ➔ Kim Sư Thần Vương (1.35x + Hào quang) — Model Sư Tử Hoàng Kim (dawn-lion.glb) với kích thước lớn dần và uy vũ chúa sơn lâm',
-        roots: ['dawn_cub']
-      },
-      {
-        id: 'rex_growth',
-        name: '🪨 Bạo Long Viễn Cổ (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Bạo Long (0.75x) ➔ Viễn Cổ Bạo Long (1.0x) ➔ Bá Chủ Bạo Long (1.35x) — Bạo long cổ đại tăng kích thước từ ấu long đến cự thú bạo chúa',
-        roots: ['rex_hatchling']
-      },
-      {
-        id: 'boar_growth',
-        name: '🪨 Thạch Trư Hoa Cương (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Thạch Trư (0.75x) ➔ Thạch Trư (1.0x) ➔ Nham Thạch Trư Vương (1.35x) — Heo đá từ con non sỏi nhỏ đến cự nanh trư vương',
-        roots: ['granite_piglet']
-      },
-      {
-        id: 'snow_tiger_growth',
-        name: '❄️ Bạch Hổ Răng Kiếm (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Tuyết Hổ (0.75x) ➔ Hổ Răng Kiếm (1.0x) ➔ Băng Nanh Hổ Vương (1.35x) — Thú săn kỷ băng hà từ hổ nanh sữa đến chúa tể nanh tuyết',
-        roots: ['snow_cub']
-      },
-      {
-        id: 'bat_growth',
-        name: '🔥 Dơi Hỏa Núi Lửa (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Dơi Muội (0.75x) ➔ Dơi Muội (1.0x) ➔ Hỏa Diệm Dơi Vương (1.35x) — Dơi hỏa ngục tiến hóa kích thước đôi cánh và khói thanh tẩy',
-        roots: ['soot_batling']
-      },
-      {
-        id: 'crab_growth',
-        name: '🪨 Hỏa Giáp Thần Cua (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Hỏa Giáp Cua (0.75x) ➔ Cua Xỉ (1.0x) ➔ Cự Nham Thần Cua (1.35x) — Cua quặng từ còng sỏi nhỏ đến cự giáp pháo đài',
-        roots: ['slag_crab_scuttle']
-      },
-      {
-        id: 'qilin_growth',
-        name: '☀️ Thần Thánh Kỳ Lân (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Kỳ Lân (0.75x) ➔ Kỳ Lân (1.0x) ➔ Hoàng Kỳ Lân Thần (1.35x) — Thần thú tường thụy hiển linh cửu sắc bảo hộ vạn linh',
-        roots: ['cloud_fawn']
-      },
-      {
-        id: 'toad_growth',
-        name: '🌿 Độc Thiềm Đầm Lầy (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Ấu Độc Thiềm (0.75x) ➔ Thiềm Thán (1.0x) ➔ Cự Độc Thiềm Vương (1.35x) — Cóc đầm lầy từ nòng nọc đến cự thần cóc',
-        roots: ['peat_tadpole']
-      },
-      {
-        id: 'white_tiger_growth',
-        name: '☀️ Tây Phương Bạch Hổ (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Tiểu Bạch Hổ (0.75x) ➔ Bạch Hổ (1.0x) ➔ Bạch Hổ Đế (1.35x) — Tứ Tượng phương Tây uy nghi bất diệt',
-        roots: ['lunar_tiger_cub']
-      },
-      {
-        id: 'phoenix_growth',
-        name: '🔥 Viêm Hoàng Chu Tước (Tiến Hóa Kích Thước: 0.75x ➔ 1.0x ➔ 1.35x)',
-        desc: 'Ấu Chu Tước (0.75x) ➔ Chu Tước Thần Điểu (1.0x) ➔ Viêm Hoàng Thần Điểu (1.35x) — Phượng hoàng thái dương niết bàn trùng sinh',
-        roots: ['solar_fledgling']
-      },
-      {
-        id: 'single_specialists',
-        name: 'Linh Thú Độc Lập Hoàn Chỉnh (Single-Stage Specialists)',
-        desc: 'Sinh vật sinh ra đã có hình thái hoàn chỉnh độc lập (như Tiểu Thủy Quy, Rắn, Cua, Vẹt, Thằn lằn, Raptor...) - Không bị lai tạp sang loài khác!',
-        roots: ['aqua_turtle', 'ember_lizard', 'flame_raptor', 'silt_serpent', 'caldera_tyrant', 'ember_parrot', 'gaia_wisp', 'mire_wisp', 'bone_sentinel', 'glacier_toad']
-      },
-      {
-        id: 'apex_guardians',
-        name: 'Thần Thú Thượng Cổ Tối Thượng (Apex Mythic & Legendary Guardians)',
-        desc: 'Chu Tước Thần Điểu, Viễn Cổ Bạo Long, Long Cực Quang, Bạch Hổ Tứ Tượng, Hư Không Siêu Thần, Hoàng Kỳ Lân, Sư Tử Bình Minh...',
-        roots: ['aurora_wyrm', 'void_emperor', 'sky_dragon', 'inferno_dragon']
-      }
-    ];
-
-    const APEX_IDS = new Set(['aurora_wyrm', 'void_emperor', 'sky_dragon']);
-    const SINGLE_IDS = new Set(['aqua_turtle', 'ember_lizard', 'flame_raptor', 'silt_serpent', 'caldera_tyrant', 'ember_parrot', 'gaia_wisp', 'mire_wisp', 'bone_sentinel', 'glacier_toad', 'dusk_crane', 'halo_crane', 'rabbit_celestial']);
+    const RARITY_ORDER = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4 };
+    const EVOLVED_IDS = new Set(BEASTS.filter(beast => beast.evolvesTo).map(beast => beast.evolvesTo));
+    const SINGLE_IDS = new Set(BEASTS.filter(beast => !beast.evolvesTo && !EVOLVED_IDS.has(beast.id)).map(beast => beast.id));
+    const APEX_IDS = new Set(BEASTS.filter(beast => beast.rarity === 'Mythic' && !beast.evolvesTo).map(beast => beast.id));
+    const FAMILIES = BEASTS
+      .filter(beast => beast.evolvesTo && !EVOLVED_IDS.has(beast.id))
+      .sort((a, b) => (
+        (RARITY_ORDER[a.rarity] ?? Number.MAX_SAFE_INTEGER) - (RARITY_ORDER[b.rarity] ?? Number.MAX_SAFE_INTEGER)
+        || a.name.localeCompare(b.name, 'vi')
+        || a.id.localeCompare(b.id)
+      ))
+      .map(root => ({
+        id: root.id,
+        name: root.name,
+        desc: root.rarity + ' - ' + root.element + ' - ' + root.role + ' - stage ' + (root.stage || 1),
+        roots: [root.id],
+      }));
 
     function getElementBadge(elem) {
       const map = {
@@ -8695,7 +8492,12 @@
         if (activeStageFilter === 'SINGLE') matchStage = SINGLE_IDS.has(b.id);
         if (activeStageFilter === 'APEX') matchStage = APEX_IDS.has(b.id);
         return matchElem && matchSearch && matchStage;
-      });
+      }).sort((a, b) => (
+        (RARITY_ORDER[a.rarity] ?? Number.MAX_SAFE_INTEGER) - (RARITY_ORDER[b.rarity] ?? Number.MAX_SAFE_INTEGER)
+        || (a.stage || 1) - (b.stage || 1)
+        || a.name.localeCompare(b.name, 'vi')
+        || a.id.localeCompare(b.id)
+      ));
 
       if (filtered.length === 0) {
         container.innerHTML = '<div style="text-align: center; padding: 40px; color: #64748b; grid-column: 1 / -1;">Không tìm thấy linh thú phù hợp.</div>';
@@ -8721,6 +8523,15 @@
       document.getElementById('btnModeGif').classList.toggle('active', mode === 'gif');
       if (currentTab === 'chains') renderChains();
       else renderGrid();
+    }
+
+    function renderSummary() {
+      const terminalCount = BEASTS.filter(beast => !beast.evolvesTo && EVOLVED_IDS.has(beast.id)).length;
+      document.getElementById('kpi-total').textContent = BEASTS.length;
+      document.getElementById('kpi-chains').textContent = FAMILIES.length;
+      document.getElementById('kpi-single').textContent = SINGLE_IDS.size;
+      document.getElementById('kpi-apex').textContent = APEX_IDS.size;
+      document.getElementById('kpi-starters').textContent = terminalCount;
     }
 
     function openDetail(id) {
@@ -8771,14 +8582,18 @@
             </div>
           ` : isApex ? `
             <div style="font-size: 0.9rem; color: #f43f5e; font-weight: 700;">
-              👑 Thần Thú Thượng Cổ Tối Thượng (Apex Guardian - Dạng tối thượng duy nhất)
+              👑 Thần thoại đỉnh chuỗi
             </div>
-          ` : `
+          ` : isSingle ? `
             <div style="font-size: 0.9rem; color: #4ade80; font-weight: 700;">
-              🛡️ Linh Thú Độc Lập Hoàn Chỉnh (Single-Stage Specialist - Không bị lai tạp)
+              🛡️ Loài độc lập, không có nhánh tiến hóa
             </div>
             <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 4px;">
               Sinh vật có hình thái tự nhiên hoàn chỉnh, tăng trưởng qua Luyện Cấp, Nâng Sao và Khảm Cổ Ngữ.
+            </div>
+          ` : `
+            <div style="font-size: 0.9rem; color: #38bdf8; font-weight: 700;">
+              Giai đoạn cuối của chuỗi tiến hóa
             </div>
           `}
         </div>
@@ -8832,6 +8647,7 @@
       if (e.target === document.getElementById('detailModal')) closeModal();
     });
 
+    renderSummary();
     renderChains();
   </script>
 </body>

@@ -12,6 +12,8 @@ import {
 import { getLiveOpsFeature } from './liveOpsCalendar';
 import { CAMPAIGN_STAGE_LAST_IDX } from '../data/campaignStages';
 import {
+  DAILY_REPLAY_GEM_LIMIT,
+  resolveDailyReplayGemReward,
   AFK_FOOD_PER_HOUR,
   AFK_GOLD_PER_HOUR,
   AFK_MAX_HOURS,
@@ -26,6 +28,7 @@ import {
   FORGE_RUNE_COST,
   type BattlePayout,
 } from './beastEconomy';
+import type { CampaignStageKind } from '../data/campaignStages';
 import { hasSuitableBeastModel } from './beastModelCatalog';
 import { getGachaEligibleSpecies } from './gachaModelPool';
 import {
@@ -92,6 +95,7 @@ const STORAGE_KEY_BIOME_LV = 'anima_beasts_biome_levels_v1';
 const STORAGE_KEY_STAGE_PROGRESS = 'anima_beasts_stage_progress_v1';
 const STORAGE_KEY_CLEARED_STAGES = 'anima_beasts_cleared_stages_v1';
 const STORAGE_KEY_FIRST_CLEAR_REWARDS = 'anima_beasts_first_clear_rewards_v1';
+const STORAGE_KEY_DAILY_REPLAY_GEMS = 'anima_beasts_daily_replay_gems_v1';
 const STORAGE_KEY_ONBOARDING = 'anima_beasts_onboarding_v1';
 const STORAGE_KEY_STARTER_WELCOME = 'anima_beasts_starter_welcome_v1';
 export const STORAGE_KEY_STARTER_CLAIMED = 'anima_beasts_starter_claimed_v1';
@@ -159,6 +163,7 @@ const SCOPED_SAVE_KEYS = [
   STORAGE_KEY_STAGE_PROGRESS,
   STORAGE_KEY_CLEARED_STAGES,
   STORAGE_KEY_FIRST_CLEAR_REWARDS,
+  STORAGE_KEY_DAILY_REPLAY_GEMS,
   STORAGE_KEY_ONBOARDING,
   STORAGE_KEY_WAY_QUESTS,
   STORAGE_KEY_STARTER_WELCOME,
@@ -189,9 +194,15 @@ export interface AnimaSaveSnapshot {
   stageProgress: number;
   clearedStages: number[];
   firstClear: string[];
+  dailyReplayGems?: DailyReplayGemProgress;
   onboardingDone: boolean;
   petCooldown: Record<string, number>;
   lastAfkTime: number | null;
+}
+
+export interface DailyReplayGemProgress {
+  date: string;
+  earned: number;
 }
 
 let activeSlot = 'guest';
@@ -266,6 +277,7 @@ function clearSlotMemory(): void {
   memoryOnboardingDone = null;
   memoryWayQuests = null;
   memoryFirstClearKeys = null;
+  memoryDailyReplayGemProgress = null;
   memoryPetCooldown = {};
 }
 
@@ -488,10 +500,10 @@ export function normalizeTeamSlotIds(ids: string[]): string[] {
   const compact = raw.filter((id) => id.length > 0).slice(0, TEAM_BEAST_LIMIT);
   const next = Array.from({ length: TEAM_SLOT_COUNT }, () => '');
   if (compact.length === 4) {
-    next[0] = compact[0];
-    next[1] = compact[1];
+    next[1] = compact[0];
+    next[2] = compact[1];
     next[4] = compact[2];
-    next[5] = compact[3];
+    next[7] = compact[3];
   } else {
     compact.forEach((id, index) => {
       next[index] = id;
@@ -564,6 +576,11 @@ let memoryBeasts: PlayerBeast[] | null = null;
 let memoryResources: UserResources | null = null;
 let memoryTeamIds: string[] | null = null;
 let memoryLastAfkTime: number | null = null;
+let memoryDailyReplayGemProgress: DailyReplayGemProgress | null = null;
+
+function utcDateKey(timestamp: number): string {
+  return new Date(timestamp).toISOString().slice(0, 10);
+}
 
 export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string, variant: BeastVariant = 'normal'): PlayerBeast {
   const species = BEAST_CATALOG[speciesId] || BEAST_CATALOG.ember_lizard;
@@ -585,6 +602,7 @@ export function createStarterBeast(speciesId = 'ember_lizard', nickname?: string
 
 const RETIRED_SPECIES: Record<string, string> = {
   fox_kitsune: 'fox_flame',
+  rabbit_celestial: 'rabbit_battle',
 };
 
 function remapRetiredSpecies(beasts: PlayerBeast[]): { beasts: PlayerBeast[]; changed: boolean } {
@@ -594,7 +612,11 @@ function remapRetiredSpecies(beasts: PlayerBeast[]): { beasts: PlayerBeast[]; ch
     const species = replacementId ? BEAST_CATALOG[replacementId] : undefined;
     if (!species) return beast;
     changed = true;
-    const keptName = beast.nickname && beast.nickname !== 'Cửu Vĩ Thiên Hồ' && beast.nickname !== 'Cửu Vĩ';
+    const retiredNames: Record<string, string> = {
+      fox_kitsune: 'Cửu Vĩ Thiên Hồ',
+      rabbit_celestial: 'Nguyệt Cung Tiên Thố',
+    };
+    const keptName = beast.nickname && beast.nickname !== retiredNames[beast.speciesId];
     return {
       ...beast,
       speciesId: species.id,
@@ -634,14 +656,14 @@ export const beastInventoryService = {
     const starters = createOpeningBeasts();
     this.saveBeasts(starters);
     this.saveActiveTeam([
+      '',
       starters[0]?.instanceId || '',
       starters[1]?.instanceId || '',
       '',
-      '',
       starters[2]?.instanceId || '',
+      '',
+      '',
       starters[3]?.instanceId || '',
-      '',
-      '',
     ]);
     return starters;
   },
@@ -680,14 +702,14 @@ export const beastInventoryService = {
     const starters = createOpeningBeasts();
     this.saveBeasts(starters);
     this.saveActiveTeam([
+      '',
       starters[0]?.instanceId || '',
       starters[1]?.instanceId || '',
       '',
-      '',
       starters[2]?.instanceId || '',
+      '',
+      '',
       starters[3]?.instanceId || '',
-      '',
-      '',
     ]);
     storageSet(STORAGE_KEY_STARTER_CLAIMED, '1');
     storageSet(STORAGE_KEY_STARTER_WELCOME, '1');
@@ -707,10 +729,10 @@ export const beastInventoryService = {
   },
 
   saveBeasts(beasts: PlayerBeast[]): void {
-    memoryBeasts = [...beasts];
+    memoryBeasts = [...remapRetiredSpecies(beasts).beasts];
     try {
       if (typeof localStorage !== 'undefined') {
-        storageSet(STORAGE_KEY_BEASTS, JSON.stringify(beasts));
+        storageSet(STORAGE_KEY_BEASTS, JSON.stringify(memoryBeasts));
       }
     } catch {
       // ignore
@@ -828,6 +850,7 @@ export const beastInventoryService = {
     memoryResources = null;
     memoryTeamIds = null;
     memoryLastAfkTime = null;
+    memoryDailyReplayGemProgress = null;
     memoryClearedStages = null;
     memoryOnboardingDone = null;
     memoryWayQuests = null;
@@ -888,6 +911,7 @@ export const beastInventoryService = {
       onboardingDone: this.hasCompletedOnboarding(),
       petCooldown: { ...memoryPetCooldown },
       lastAfkTime: memoryLastAfkTime,
+      dailyReplayGems: this.getDailyReplayGemProgress(),
     };
   },
 
@@ -912,11 +936,28 @@ export const beastInventoryService = {
       this.saveActiveTeam(snapshot.teamIds);
       memoryClearedStages = [...snapshot.clearedStages];
       memoryFirstClearKeys = [...snapshot.firstClear];
+      const dailyProgress = snapshot.dailyReplayGems;
+      const today = utcDateKey(Date.now());
+      memoryDailyReplayGemProgress = { date: today, earned: 0 };
+      if (dailyProgress) {
+        const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dailyProgress.date);
+        const validEarned =
+          Number.isInteger(dailyProgress.earned) &&
+          dailyProgress.earned >= 0 &&
+          dailyProgress.earned <= DAILY_REPLAY_GEM_LIMIT;
+        if (!validDate || !validEarned) {
+          memoryDailyReplayGemProgress.earned = DAILY_REPLAY_GEM_LIMIT;
+        } else if (dailyProgress.date === today) {
+          memoryDailyReplayGemProgress = { ...dailyProgress };
+        }
+      }
+      const importedDailyProgress = { ...memoryDailyReplayGemProgress };
       memoryOnboardingDone = snapshot.onboardingDone;
       memoryPetCooldown = { ...snapshot.petCooldown };
       memoryLastAfkTime = snapshot.lastAfkTime;
       storageSet(STORAGE_KEY_CLEARED_STAGES, JSON.stringify(snapshot.clearedStages));
       storageSet(STORAGE_KEY_FIRST_CLEAR_REWARDS, JSON.stringify(snapshot.firstClear));
+      storageSet(STORAGE_KEY_DAILY_REPLAY_GEMS, JSON.stringify(memoryDailyReplayGemProgress));
       storageSet(STORAGE_KEY_ONBOARDING, snapshot.onboardingDone ? '1' : '0');
       storageSet(STORAGE_KEY_PET_COOLDOWN, JSON.stringify(snapshot.petCooldown));
       storageSet(STORAGE_KEY_STAGE_PROGRESS, String(snapshot.stageProgress));
@@ -925,6 +966,7 @@ export const beastInventoryService = {
       if (snapshot.lastAfkTime) storageSet(STORAGE_KEY_AFK_TIME, String(snapshot.lastAfkTime));
       else storageRemove(STORAGE_KEY_AFK_TIME);
       clearSlotMemory();
+      memoryDailyReplayGemProgress = importedDailyProgress;
     } finally {
       suppressCloudPush = Math.max(0, suppressCloudPush - 1);
     }
@@ -1157,6 +1199,55 @@ export const beastInventoryService = {
       // Memory cache still records the claim for this session.
     }
     return true;
+  },
+
+  getDailyReplayGemProgress(now = Date.now()): DailyReplayGemProgress {
+    const today = utcDateKey(now);
+    if (!memoryDailyReplayGemProgress) {
+      try {
+        const raw = storageGet(STORAGE_KEY_DAILY_REPLAY_GEMS);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<DailyReplayGemProgress>;
+          if (typeof parsed.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+            memoryDailyReplayGemProgress = { date: today, earned: DAILY_REPLAY_GEM_LIMIT };
+          } else if (parsed.date !== today) {
+            memoryDailyReplayGemProgress = { date: today, earned: 0 };
+          } else if (
+            typeof parsed.earned === 'number' &&
+            Number.isInteger(parsed.earned) &&
+            parsed.earned >= 0 &&
+            parsed.earned <= DAILY_REPLAY_GEM_LIMIT
+          ) {
+            memoryDailyReplayGemProgress = { date: today, earned: parsed.earned };
+          } else {
+            memoryDailyReplayGemProgress = { date: today, earned: DAILY_REPLAY_GEM_LIMIT };
+          }
+        }
+      } catch {
+        memoryDailyReplayGemProgress = { date: today, earned: DAILY_REPLAY_GEM_LIMIT };
+      }
+      if (!memoryDailyReplayGemProgress) {
+        memoryDailyReplayGemProgress = { date: today, earned: 0 };
+      }
+    }
+
+    if (memoryDailyReplayGemProgress.date !== today) {
+      memoryDailyReplayGemProgress = { date: today, earned: 0 };
+    }
+    return { ...memoryDailyReplayGemProgress };
+  },
+
+  claimDailyReplayGemReward(
+    kind: CampaignStageKind,
+    now = Date.now(),
+  ): ReturnType<typeof resolveDailyReplayGemReward> {
+    const current = this.getDailyReplayGemProgress(now);
+    const reward = resolveDailyReplayGemReward(kind, current.earned);
+    if (reward.gems > 0) {
+      memoryDailyReplayGemProgress = { date: current.date, earned: reward.earnedToday };
+      storageSet(STORAGE_KEY_DAILY_REPLAY_GEMS, JSON.stringify(memoryDailyReplayGemProgress));
+    }
+    return reward;
   },
 
   getClearedStageIds(): number[] {
@@ -1675,11 +1766,13 @@ export const beastInventoryService = {
 
     // 6. Reset Pity & AFK Time & Pet Cooldown
     memoryLastAfkTime = null;
+    memoryDailyReplayGemProgress = null;
     memoryPetCooldown = {};
     try {
       if (typeof localStorage !== 'undefined') {
         storageSet(STORAGE_KEY_PITY, '0');
         storageRemove(STORAGE_KEY_AFK_TIME);
+        storageRemove(STORAGE_KEY_DAILY_REPLAY_GEMS);
         storageRemove(STORAGE_KEY_PET_COOLDOWN);
         storageRemove(STORAGE_KEY_ONBOARDING);
       }

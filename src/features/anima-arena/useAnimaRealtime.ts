@@ -5,17 +5,22 @@ import { pvpEloService, type PvpEloProfile } from "./services/pvpEloService";
 import { getGuestProfile } from "./guest-auth";
 import {
   createChallengeId,
+  createRoomCode,
   findOutgoingChallenge,
+  getCustomRoom,
   getOrCreatePvpSessionId,
   listLivePeers,
   listPendingChallengesFor,
+  removeCustomRoom,
   removePresence,
   resolveInviteTarget,
   saveChallenge,
+  saveCustomRoom,
   updateChallengeStatus,
   upsertPresence,
   type PvpChallenge,
   type PvpChallengePet,
+  type PvpCustomRoom,
   type PvpLobbyPeer,
 } from "./services/pvpLobbyService";
 
@@ -90,6 +95,18 @@ export function useAnimaRealtime({
   const [outgoingChallenge, setOutgoingChallenge] = useState<PvpChallenge | null>(null);
   const [serverProfile, setServerProfile] = useState<PvpEloProfile | null>(null);
   const [realtimeError, setRealtimeError] = useState("");
+  const [currentRoom, setCurrentRoom] = useState<PvpCustomRoom | null>(null);
+  const [incomingRoomInvite, setIncomingRoomInvite] = useState<{
+    roomCode: string;
+    fromName: string;
+    fromRating: number;
+    fromSessionId: string;
+    fromPet?: PvpChallengePet;
+  } | null>(null);
+  const currentRoomRef = useRef<PvpCustomRoom | null>(null);
+  useEffect(() => {
+    currentRoomRef.current = currentRoom;
+  }, [currentRoom]);
 
   const socketRef = useRef<WebSocket | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
@@ -167,6 +184,52 @@ export function useAnimaRealtime({
         setIsQueueing(false);
         setRealtimeError("Máy chủ chưa thể tạo trận với linh thú này. Hãy kết nối lại rồi thử lại.");
         break;
+
+      case "ROOM_CREATED": {
+        const room = (data.room || data) as PvpCustomRoom;
+        if (room && room.roomCode) {
+          saveCustomRoom(room);
+          setCurrentRoom(room);
+        }
+        break;
+      }
+
+      case "ROOM_INVITE_RECEIVED": {
+        setIncomingRoomInvite({
+          roomCode: String(data.roomCode || ""),
+          fromName: String(data.fromName || "Huấn luyện viên"),
+          fromRating: Number(data.fromRating || 1000),
+          fromSessionId: String(data.fromSessionId || ""),
+          fromPet: data.fromPet as PvpChallengePet | undefined,
+        });
+        break;
+      }
+
+      case "ROOM_UPDATED": {
+        const room = (data.room || data) as PvpCustomRoom;
+        if (room && room.roomCode) {
+          saveCustomRoom(room);
+          setCurrentRoom(room);
+        }
+        break;
+      }
+
+      case "ROOM_DISBANDED": {
+        setCurrentRoom(null);
+        if (data.roomCode) removeCustomRoom(String(data.roomCode));
+        setRealtimeError("Chủ phòng đã giải tán phòng đấu.");
+        break;
+      }
+
+      case "ROOM_LEFT": {
+        setCurrentRoom(null);
+        break;
+      }
+
+      case "ROOM_ERROR": {
+        setRealtimeError(String(data.message || "Lỗi thao tác phòng đấu."));
+        break;
+      }
 
       case "PRESENCE_LIST": {
         const players = (data.players || data.peers || envelope.players) as PvpLobbyPeer[] | undefined;
@@ -267,6 +330,8 @@ export function useAnimaRealtime({
 
       case "MATCH_FOUND": {
         setRealtimeError("");
+        setCurrentRoom(null);
+        setIncomingRoomInvite(null);
         if (pvpStateRef.current && !pvpStateRef.current.isFinished) break;
         setIsQueueing(false);
         const roomId = (data.roomId as string) || `pvp_${Date.now()}`;
@@ -516,6 +581,96 @@ export function useAnimaRealtime({
         });
         setLobbyPeers(listLivePeers(Date.now(), sessionId));
       }
+
+      if (msg.type === "BC_PRESENCE_QUERY" && msg.sessionId !== sessionId) {
+        bcRef.current?.postMessage({
+          type: "BC_PRESENCE",
+          sessionId,
+          guestId,
+          displayName: displayNameRef.current,
+          rating: activeRatingRef.current,
+          petName: petNameRef.current,
+          lastSeen: Date.now(),
+        });
+      }
+
+      if (msg.type === "BC_ROOM_INVITE" && msg.targetSessionId === sessionId) {
+        setIncomingRoomInvite({
+          roomCode: msg.roomCode,
+          fromName: msg.fromName,
+          fromRating: msg.fromRating,
+          fromSessionId: msg.fromSessionId,
+          fromPet: msg.fromPet,
+        });
+      }
+
+      if (msg.type === "BC_ROOM_JOIN" && currentRoomRef.current && currentRoomRef.current.roomCode === msg.roomCode) {
+        const updatedRoom: PvpCustomRoom = {
+          ...currentRoomRef.current,
+          guestSessionId: msg.guestSessionId,
+          guestGuestId: msg.guestGuestId,
+          guestName: msg.guestName,
+          guestRating: msg.guestRating,
+          guestPet: msg.guestPet,
+          guestTeam: msg.guestTeam,
+          status: "ready",
+        };
+        saveCustomRoom(updatedRoom);
+        setCurrentRoom(updatedRoom);
+        bcRef.current?.postMessage({
+          type: "BC_ROOM_UPDATED",
+          room: updatedRoom,
+        });
+      }
+
+      if (msg.type === "BC_ROOM_UPDATED" && (currentRoomRef.current?.roomCode === msg.room?.roomCode)) {
+        saveCustomRoom(msg.room);
+        setCurrentRoom(msg.room);
+      }
+
+      if (msg.type === "BC_ROOM_DISBANDED" && currentRoomRef.current?.roomCode === msg.roomCode) {
+        setCurrentRoom(null);
+        removeCustomRoom(msg.roomCode);
+        setRealtimeError("Chủ phòng đã giải tán phòng đấu.");
+      }
+
+      if (msg.type === "BC_ROOM_LEFT" && currentRoomRef.current && currentRoomRef.current.roomCode === msg.roomCode) {
+        if (currentRoomRef.current.hostSessionId === sessionId) {
+          const resetRoom: PvpCustomRoom = {
+            ...currentRoomRef.current,
+            guestSessionId: null,
+            guestGuestId: null,
+            guestName: null,
+            guestRating: null,
+            guestPet: null,
+            guestTeam: [],
+            status: "waiting",
+          };
+          saveCustomRoom(resetRoom);
+          setCurrentRoom(resetRoom);
+        }
+      }
+
+      if (msg.type === "BC_ROOM_START" && currentRoomRef.current && currentRoomRef.current.roomCode === msg.roomCode) {
+        const room = currentRoomRef.current;
+        if (room.guestSessionId === sessionId && room.hostPet) {
+          handleServerMessageRef.current({
+            type: "MATCH_FOUND",
+            data: {
+              roomId: `local_room_${room.roomCode}`,
+              ticket: "local_room",
+              opponent: {
+                playerId: room.hostSessionId,
+                guestId: room.hostGuestId,
+                rating: room.hostRating,
+                nickname: room.hostName,
+                pet: room.hostPet,
+              },
+              yourPet: room.guestPet,
+            },
+          });
+        }
+      }
     };
 
     return () => {
@@ -623,6 +778,13 @@ export function useAnimaRealtime({
           petName: snapshot.petName,
         })
       );
+      socket.send(
+        JSON.stringify({
+          protocol: "v1",
+          type: "PRESENCE_QUERY",
+          sessionId,
+        })
+      );
     }
     setLobbyPeers(listLivePeers(Date.now(), sessionId));
     setIncomingChallenge(listPendingChallengesFor(sessionId)[0] || null);
@@ -638,10 +800,15 @@ export function useAnimaRealtime({
         publishPresence();
       }
     };
+    const onFocus = () => {
+      publishPresence();
+    };
     window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
     return () => {
       if (presenceTimerRef.current) clearInterval(presenceTimerRef.current);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
       removePresence(sessionId);
     };
   }, [connect, guestId, publishPresence, sessionId]);
@@ -854,6 +1021,239 @@ export function useAnimaRealtime({
     [pvpState, sessionId]
   );
 
+  const refreshLobbyPeers = useCallback(() => {
+    publishPresence();
+    if (bcRef.current) {
+      bcRef.current.postMessage({ type: "BC_PRESENCE_QUERY", sessionId });
+    }
+  }, [publishPresence, sessionId]);
+
+  const createRoom = useCallback(
+    async (myPet: Creature, myRating = 1000, team: Creature[] = []): Promise<PvpCustomRoom> => {
+      const roomCode = createRoomCode();
+      const leadPet = creatureToChallengePet(myPet);
+      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
+      activePetRef.current = myPet;
+      activeRatingRef.current = myRating;
+      const room: PvpCustomRoom = {
+        roomCode,
+        hostSessionId: sessionId,
+        hostGuestId: guestId,
+        hostName: displayNameRef.current,
+        hostRating: myRating,
+        hostPet: leadPet,
+        hostTeam: teamPets,
+        guestSessionId: null,
+        guestGuestId: null,
+        guestName: null,
+        guestRating: null,
+        guestPet: null,
+        guestTeam: [],
+        status: "waiting",
+        createdAt: Date.now(),
+      };
+      saveCustomRoom(room);
+      setCurrentRoom(room);
+
+      if (!socketRef.current || socketRef.current.readyState >= WebSocket.CLOSING) {
+        await connect();
+      }
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            protocol: "v1",
+            type: "ROOM_CREATE",
+            sessionId,
+            guestId,
+            roomCode,
+            pet: leadPet,
+            team: teamPets,
+          })
+        );
+      }
+      if (bcRef.current) {
+        bcRef.current.postMessage({ type: "BC_ROOM_CREATE", room });
+      }
+      return room;
+    },
+    [connect, guestId, sessionId]
+  );
+
+  const inviteToRoom = useCallback(
+    async (roomCode: string, targetSessionId: string): Promise<boolean> => {
+      if (!currentRoomRef.current || currentRoomRef.current.roomCode !== roomCode) {
+        return false;
+      }
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            protocol: "v1",
+            type: "ROOM_INVITE",
+            sessionId,
+            roomCode,
+            targetSessionId,
+          })
+        );
+      }
+      if (bcRef.current) {
+        bcRef.current.postMessage({
+          type: "BC_ROOM_INVITE",
+          targetSessionId,
+          roomCode,
+          fromSessionId: sessionId,
+          fromName: displayNameRef.current,
+          fromRating: activeRatingRef.current,
+          fromPet: currentRoomRef.current.hostPet,
+        });
+      }
+      return true;
+    },
+    [sessionId]
+  );
+
+  const joinRoom = useCallback(
+    async (roomCode: string, myPet: Creature, myRating = 1000, team: Creature[] = []): Promise<boolean> => {
+      const code = roomCode.trim().toUpperCase();
+      if (!code) return false;
+      const leadPet = creatureToChallengePet(myPet);
+      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
+      activePetRef.current = myPet;
+      activeRatingRef.current = myRating;
+
+      if (!socketRef.current || socketRef.current.readyState >= WebSocket.CLOSING) {
+        await connect();
+      }
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            protocol: "v1",
+            type: "ROOM_JOIN",
+            sessionId,
+            guestId,
+            roomCode: code,
+            pet: leadPet,
+            team: teamPets,
+          })
+        );
+      }
+
+      // Also support local/BroadcastChannel room join
+      const localRoom = getCustomRoom(code);
+      if (localRoom) {
+        if (localRoom.hostSessionId === sessionId) {
+          setRealtimeError("Bạn là chủ phòng này.");
+          return false;
+        }
+        if (localRoom.status !== "waiting") {
+          setRealtimeError("Phòng đã đủ người chơi.");
+          return false;
+        }
+        const updatedRoom: PvpCustomRoom = {
+          ...localRoom,
+          guestSessionId: sessionId,
+          guestGuestId: guestId,
+          guestName: displayNameRef.current,
+          guestRating: myRating,
+          guestPet: leadPet,
+          guestTeam: teamPets,
+          status: "ready",
+        };
+        saveCustomRoom(updatedRoom);
+        setCurrentRoom(updatedRoom);
+        if (bcRef.current) {
+          bcRef.current.postMessage({
+            type: "BC_ROOM_JOIN",
+            roomCode: code,
+            guestSessionId: sessionId,
+            guestGuestId: guestId,
+            guestName: displayNameRef.current,
+            guestRating: myRating,
+            guestPet: leadPet,
+            guestTeam: teamPets,
+          });
+        }
+      }
+      return true;
+    },
+    [connect, guestId, sessionId]
+  );
+
+  const leaveRoom = useCallback(
+    (roomCode?: string) => {
+      const code = (roomCode || currentRoomRef.current?.roomCode || "").toUpperCase();
+      if (!code) return;
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            protocol: "v1",
+            type: "ROOM_LEAVE",
+            sessionId,
+            roomCode: code,
+          })
+        );
+      }
+      if (bcRef.current) {
+        if (currentRoomRef.current?.hostSessionId === sessionId) {
+          bcRef.current.postMessage({ type: "BC_ROOM_DISBANDED", roomCode: code });
+        } else {
+          bcRef.current.postMessage({ type: "BC_ROOM_LEFT", roomCode: code, guestSessionId: sessionId });
+        }
+      }
+      removeCustomRoom(code);
+      setCurrentRoom(null);
+    },
+    [sessionId]
+  );
+
+  const startRoomMatch = useCallback(
+    (roomCode: string) => {
+      const code = roomCode.trim().toUpperCase();
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            protocol: "v1",
+            type: "ROOM_START",
+            sessionId,
+            roomCode: code,
+          })
+        );
+      }
+
+      // Local / BC match start fallback
+      const room = currentRoomRef.current;
+      if (room && room.roomCode === code && room.guestSessionId && room.guestPet && room.hostPet) {
+        if (bcRef.current) {
+          bcRef.current.postMessage({ type: "BC_ROOM_START", roomCode: code });
+        }
+        handleServerMessageRef.current({
+          type: "MATCH_FOUND",
+          data: {
+            roomId: `local_room_${code}`,
+            ticket: "local_room",
+            opponent: {
+              playerId: room.guestSessionId,
+              guestId: room.guestGuestId,
+              rating: room.guestRating,
+              nickname: room.guestName,
+              pet: room.guestPet,
+            },
+            yourPet: room.hostPet,
+          },
+        });
+      }
+    },
+    [sessionId]
+  );
+
+  const declineRoomInvite = useCallback(() => {
+    setIncomingRoomInvite(null);
+  }, []);
+
   const resetMatch = useCallback(() => {
     setPvpState(null);
     setIsQueueing(false);
@@ -881,5 +1281,14 @@ export function useAnimaRealtime({
     cancelChallenge,
     submitTurnAction,
     resetMatch,
+    currentRoom,
+    incomingRoomInvite,
+    createRoom,
+    inviteToRoom,
+    joinRoom,
+    leaveRoom,
+    startRoomMatch,
+    declineRoomInvite,
+    refreshLobbyPeers,
   };
 }

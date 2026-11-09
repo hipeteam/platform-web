@@ -7,7 +7,7 @@ import {
 } from "../services/slitherCareerService";
 import { beastInventoryService } from "../services/beastInventoryService";
 import { generateRandomNickname } from "../services/nicknameService";
-import { detectSnakeHit, resolveHeadOnDeath, checkWallCollision, getCollisionBounds, getWallProximity, calculateTurnSpeed, calculateBotDifficulty, isHeadNearBodyAabb, type CollisionBounds } from "../slitherCollision";
+import { detectSnakeHit, resolveHeadOnDeath, checkWallCollision, getCollisionBounds, getWallProximity, calculateTurnSpeed, calculateBotDifficulty, isHeadNearBodyAabb, clampViewportToWorld, type CollisionBounds } from "../slitherCollision";
 import { SlitherCareerModal } from "./SlitherCareerModal";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -1818,6 +1818,9 @@ export function SlitherArena() {
       const viewH = canvas.height;
       const halfW = (viewW / 2) / zoom;
       const halfH = (viewH / 2) / zoom;
+      const clampedCamera = clampViewportToWorld(cam.x, cam.y, WORLD_SIZE, viewW, viewH, zoom);
+      cam.x = clampedCamera.x;
+      cam.y = clampedCamera.y;
 
       // Dark sci-fi arena background
       ctx.fillStyle = "#090d16";

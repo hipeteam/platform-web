@@ -41,6 +41,7 @@ import {
 } from '../services/beastCatalog';
 import { CAMPAIGN_SPECIES_IDS } from '../data/campaignStages';
 import { ELEMENT_CHART } from '../services/combatDamageEngine';
+import { AFK_MAX_HOURS } from '../services/beastEconomy';
 import {
   beastInventoryService,
   HABITAT_UNLOCK_COST,
@@ -64,6 +65,7 @@ import { MythicBeastVisual } from './MythicBeastVisual';
 import { TacticalFormationBoard } from './TacticalFormationBoard';
 import { HabitatNextStep } from './CampaignOnboarding';
 import { BeastDetailPanel, evolutionLine } from './BeastDetailPanel';
+import { speciesLore, speciesPassiveText } from '../services/beastDex';
 
 /** Screen rectangle of the yard. Inset keeps the nameplate on the grass, including the corners. */
 const PEN_MIN_X = 12;
@@ -321,7 +323,7 @@ function CodexPortrait({ speciesId, element, stage, rarity }: { speciesId: strin
 
 function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: PlayerBeast[] }) {
   const evoStages = useMemo(() => {
-    return evolutionLine(speciesId).filter((id) => resolveBeastModelUrl(id) !== null);
+    return evolutionLine(speciesId);
   }, [speciesId]);
   const [stageIndex, setStageIndex] = useState(0);
   const [dragYaw, setDragYaw] = useState(0);
@@ -462,9 +464,65 @@ function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: Playe
         )}
       </Box>
 
-      <Typography variant="caption" sx={{ display: 'block', color: '#fde68a', fontWeight: 800, textAlign: 'center' }}>
+      <Typography variant="caption" sx={{ display: 'block', color: '#fde68a', fontWeight: 800, textAlign: 'center', my: 0.5 }}>
         {showingOwned ? 'Đã có' : 'Chưa có'} · {species.name} (Bậc {species.stage}{evoStages.length > 1 ? `/${evoStages.length}` : ''}) · {shownBeast?.stars || 1} sao
       </Typography>
+
+      <Box sx={{ mt: 1, p: 1.25, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 1.5, border: '1px solid rgba(148,163,184,0.18)' }}>
+        {/* Badges: Rarity, Group, Element, Role */}
+        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>
+          <Chip label={species.rarity} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 900, bgcolor: `${RARITY_CONFIG[species.rarity].color}25`, color: RARITY_CONFIG[species.rarity].color, border: `1px solid ${RARITY_CONFIG[species.rarity].color}` }} />
+          <Chip label={`${GROUP_CONFIG[species.group].icon} ${GROUP_CONFIG[species.group].label}`} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${GROUP_CONFIG[species.group].color}25`, color: '#e2e8f0' }} />
+          <Chip label={`${ELEMENT_CONFIG[species.element].icon} ${ELEMENT_CONFIG[species.element].label}`} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${ELEMENT_CONFIG[species.element].color}25`, color: ELEMENT_CONFIG[species.element].color }} />
+          <Chip label={ROLE_CONFIG[species.role].label} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${ROLE_CONFIG[species.role].color}25`, color: ROLE_CONFIG[species.role].color }} />
+        </Box>
+
+        {/* Evolution tree breadcrumb */}
+        {evoStages.length > 1 ? (
+          <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800, mr: 0.5 }}>Tiến hóa:</Typography>
+            {evoStages.map((stId, idx) => {
+              const stSpec = BEAST_CATALOG[stId];
+              const isCurrent = stId === shownId;
+              return (
+                <Box key={stId} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <Chip
+                    clickable
+                    onClick={() => setStageIndex(idx)}
+                    label={`Bậc ${idx + 1}: ${stSpec?.name || stId}${stSpec?.evolveLevel ? ` (Lv.${stSpec.evolveLevel})` : ''}`}
+                    size="small"
+                    sx={{
+                      height: 22,
+                      fontSize: '0.68rem',
+                      fontWeight: isCurrent ? 900 : 700,
+                      bgcolor: isCurrent ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.05)',
+                      color: isCurrent ? '#38bdf8' : '#cbd5e1',
+                      border: isCurrent ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.2)',
+                    }}
+                  />
+                  {idx < evoStages.length - 1 && <Typography variant="caption" sx={{ color: '#64748b' }}>➔</Typography>}
+                </Box>
+              );
+            })}
+          </Box>
+        ) : (
+          <Box sx={{ mb: 1 }}>
+            <Typography variant="caption" sx={{ color: '#a78bfa', fontWeight: 800 }}>
+              ✦ Dạng Linh Thú Độc Lập (Không tiến hóa)
+            </Typography>
+          </Box>
+        )}
+
+        {/* Species Handbook Lore */}
+        <Typography variant="body2" sx={{ color: '#cbd5e1', fontSize: '0.78rem', fontStyle: 'italic', lineHeight: 1.45, mb: 0.75 }}>
+          "{speciesLore(species)}"
+        </Typography>
+
+        {/* Passive Trait */}
+        <Typography variant="caption" sx={{ display: 'block', color: '#fde047', fontWeight: 700 }}>
+          ⚡ {species.passiveTrait.name}: {speciesPassiveText(species)}
+        </Typography>
+      </Box>
     </Box>
   );
 }
@@ -1646,8 +1704,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   <Tooltip
                     title={
                       afkPeek.gold > 0
-                        ? `📦 Thu hoạch tài nguyên tự động: Đang tích lũy ${afkPeek.gold.toLocaleString('vi-VN')} Vàng${afkPeek.food > 0 ? ` và ${afkPeek.food} Thịt` : ''}. Chuồng tự động sản xuất tài nguyên liên tục kể cả khi bạn offline (tối đa 12 giờ).`
-                        : '📦 Tích lũy tự động (AFK): Chuồng sẽ tự động tích lũy Vàng và Thức ăn liên tục theo thời gian (kể cả khi offline, tối đa 12 giờ). Nâng cấp chuồng để tăng sản lượng.'
+                        ? `📦 Thu hoạch tài nguyên tự động: Đang tích lũy ${afkPeek.gold.toLocaleString('vi-VN')} Vàng${afkPeek.food > 0 ? ` và ${afkPeek.food} Thịt` : ''}. Chuồng tự động sản xuất tài nguyên liên tục kể cả khi bạn offline (tối đa ${AFK_MAX_HOURS} giờ).`
+                        : `📦 Tích lũy tự động (AFK): Chuồng sẽ tự động tích lũy Vàng và Thức ăn liên tục theo thời gian (kể cả khi offline, tối đa ${AFK_MAX_HOURS} giờ). Nâng cấp chuồng để tăng sản lượng.`
                     }
                     arrow
                   >

@@ -67,13 +67,13 @@ describe('gacha published rates', () => {
 
   it('weights featured species inside a rarity without changing banner rates', () => {
     expect(GACHA_BANNER.FEATURED_WEIGHT).toBe(3);
-    const pool = getGachaEligibleSpecies('Legendary');
+    const pool = getGachaEligibleSpecies('Epic');
     const featuredId = pool[0]?.id;
     expect(featuredId).toBeTruthy();
     let hits = 0;
     const n = 3000;
     for (let i = 0; i < n; i += 1) {
-      const picked = pickGachaSpecies('Legendary', [featuredId], () => (i + 0.5) / n);
+      const picked = pickGachaSpecies('Epic', [featuredId], () => (i + 0.5) / n);
       if (picked?.id === featuredId) hits += 1;
     }
     const uniform = 1 / pool.length;

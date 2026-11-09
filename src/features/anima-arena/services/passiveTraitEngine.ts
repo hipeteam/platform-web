@@ -1,5 +1,6 @@
 import type { BeastElement } from '../types/beast.types';
 import type { CombatBeastUnit } from '../components/Arena3v3Stage';
+import { grantBarrier } from './combatBarrier';
 import { BEAST_CATALOG } from './beastCatalog';
 
 export interface BattlePassiveLog {
@@ -74,7 +75,7 @@ const INCOMING_MITIGATION: Record<string, number> = {
 const SCRIPTED_PASSIVES = new Set([
   'lightning_rod', 'blaze_1', 'fox_cunning', 'pack_hunter', 'apex_predator',
   'multiscale', 'black_tortoise_aegis', 'triple_tail', 'solar_power', 'glacial_strike', 'blaze_2',
-  'thick_fat', 'static_shock', 'frozen_gel', 'rebirth_flame', 'immortal_moon', 'shadow_frenzy',
+  'thick_fat', 'static_shock', 'frozen_gel', 'rebirth_flame', 'shadow_frenzy',
   'lunar_aura', 'pressure_god',
 ]);
 
@@ -128,7 +129,10 @@ export function applyBattleStartPassives(
       const startBarrier = START_BARRIER_FRACTION[passive.id];
       if (startBarrier) {
         const shieldVal = Math.round(unit.maxHp * startBarrier);
-        unit.barrierHp += shieldVal;
+        Object.assign(
+          unit,
+          grantBarrier(unit.barrierHp, unit.maxHp, shieldVal, unit.barrierTurnsLeft),
+        );
         if (!unit.statusIcons.includes('🛡️')) {
           unit.statusIcons = [...unit.statusIcons, '🛡️'];
         }
@@ -459,23 +463,6 @@ export function checkFatalRevivePassive(unit: CombatBeastUnit): {
       survived: true,
       revivedHp,
       log: `🔥 [Nội Tại - ${passive.name}] ${unit.name} bùng cháy ngọn lửa Niết Bàn, TRÙNG SINH với ${revivedHp} HP!`,
-      updatedUnit: nextUnit,
-    };
-  }
-
-  // immortal_moon (Nguyệt Cung Tiên Thố): Hồi sinh 35% HP (1 lần/trận)
-  if (passive.id === 'immortal_moon' && !usedMap.immortal_moon) {
-    const revivedHp = Math.round(unit.maxHp * 0.35);
-    const nextUnit: CombatBeastUnit = {
-      ...unit,
-      currentHp: revivedHp,
-      isFainted: false,
-      passiveUsedOnce: { ...usedMap, immortal_moon: true },
-    };
-    return {
-      survived: true,
-      revivedHp,
-      log: `🌙 [Nội Tại - ${passive.name}] ${unit.name} thọ nhận ánh trăng bất diệt, HỒI SINH với ${revivedHp} HP!`,
       updatedUnit: nextUnit,
     };
   }

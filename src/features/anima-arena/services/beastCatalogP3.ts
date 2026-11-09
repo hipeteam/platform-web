@@ -37,7 +37,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Kỳ nhông đầm đánh dấu bằng bùn — mùa Đầm cửa ải.',
   },
   peat_toad: {
-    id: 'peat_toad', pokedexId: 1039, name: 'Thiềm Thán', title: 'Lưng Than Bùn', group: 'beast', archetype: 'turtle',
+    id: 'peat_toad', pokedexId: 1039, name: 'Thiềm Thán', title: 'Lưng Than Bùn', group: 'beast', archetype: 'slime',
     element: 'nature', role: 'controller', rarity: 'Rare', stage: 2, season: 'marsh',
     evolvesTo: 'mire_colossus_toad',
     evolveLevel: 40,
@@ -287,7 +287,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Lươn mây — khống chế Lôi cửa ải sấm.',
   },
   cloud_ram: {
-    id: 'cloud_ram', pokedexId: 1059, name: 'Kỳ Lân', title: 'Móng Điềm', group: 'mythic', archetype: 'titan',
+    id: 'cloud_ram', pokedexId: 1059, name: 'Kỳ Lân', title: 'Móng Điềm', group: 'mythic', archetype: 'wolf',
     element: 'light', role: 'fighter', rarity: 'Legendary', stage: 2, season: 'storm',
     evolvesTo: 'celestial_qilin_lord',
     evolveLevel: 40,

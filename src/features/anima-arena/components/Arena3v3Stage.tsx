@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip, Button } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
-import { ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
+import { ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastFacingYaw } from '../services/beastFacing';
 import {
@@ -50,6 +50,7 @@ export interface CombatBeastUnit {
   currentHp: number;
   maxHp: number;
   barrierHp: number;
+  barrierTurnsLeft: number;
   energy: number;
   isShiny: boolean;
   isFainted: boolean;
@@ -173,25 +174,25 @@ const STADIUM_3D_CONFIG = {
 // One arena: the player stands on +Z and the enemy stands on -Z.
 // Both lines sit inside the meadow, clear of the path and the far trees.
 const PLAYER_SLOTS: [number, number, number][] = [
-  [-4.5, 0, 2.25],
-  [-1.5, 0, 2.25],
-  [1.5, 0, 2.25],
-  [4.5, 0, 2.25],
-  [-4.5, 0, 4.7],
-  [-1.5, 0, 4.7],
-  [1.5, 0, 4.7],
-  [4.5, 0, 4.7],
+  [-4.85, 0, 3.9],
+  [-1.95, 0, 3.9],
+  [1.95, 0, 3.9],
+  [4.85, 0, 3.9],
+  [-4.85, 0, 6.5],
+  [-1.95, 0, 6.5],
+  [1.95, 0, 6.5],
+  [4.85, 0, 6.5],
 ];
 
 const OPP_SLOTS: [number, number, number][] = [
-  [-4.5, 0, -2.25],
-  [-1.5, 0, -2.25],
-  [1.5, 0, -2.25],
-  [4.5, 0, -2.25],
-  [-4.5, 0, -4.7],
-  [-1.5, 0, -4.7],
-  [1.5, 0, -4.7],
-  [4.5, 0, -4.7],
+  [-4.85, 0, -3.6],
+  [-1.95, 0, -3.6],
+  [1.95, 0, -3.6],
+  [4.85, 0, -3.6],
+  [-4.85, 0, -6.2],
+  [-1.95, 0, -6.2],
+  [1.95, 0, -6.2],
+  [4.85, 0, -6.2],
 ];
 
 const ARENA_WIDTH = 22.4;
@@ -850,9 +851,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 160);
     cameraRef.current = camera;
-    const defaultCamPos = new THREE.Vector3(0, 17.2, 15.2);
+    const defaultCamPos = new THREE.Vector3(0, 23.5, 16.5);
     const currentCamPos = defaultCamPos.clone();
-    const currentLookAt = new THREE.Vector3(0, 0.45, 0.65);
+    const currentLookAt = new THREE.Vector3(0, 0.1, 1.9);
     camera.position.copy(currentCamPos);
     camera.lookAt(currentLookAt);
 
@@ -940,13 +941,18 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     scene.add(envGroup);
 
     const perimeterSpots: [number, number, number][] = [
-      [-9.4, 0, -8.2],
-      [-4.8, 0, -9.0],
-      [0, 0, -9.2],
-      [4.8, 0, -9.0],
-      [9.4, 0, -8.2],
-      [-9.8, 0, 0],
-      [9.8, 0, 0],
+      // Cánh trái (chuyển dần sang 2 bên)
+      [-8.0, 0, -8.5],
+      [-9.8, 0, -5.5],
+      [-10.6, 0, -1.8],
+      [-10.6, 0, 2.2],
+      [-9.8, 0, 6.0],
+      // Cánh phải (chuyển dần sang 2 bên)
+      [8.0, 0, -8.5],
+      [9.8, 0, -5.5],
+      [10.6, 0, -1.8],
+      [10.6, 0, 2.2],
+      [9.8, 0, 6.0],
     ];
 
     perimeterSpots.forEach(([px, py, pz], idx) => {
@@ -1092,10 +1098,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       } else {
         targetCamPos.set(
           Math.sin(elapsed * 0.45) * 0.08,
-          (wide ? 17.2 : 14.2) + Math.cos(elapsed * 0.35) * 0.05,
-          wide ? 15.2 : 12.8
+          (wide ? 23.5 : 19.5) + Math.cos(elapsed * 0.35) * 0.05,
+          wide ? 16.5 : 14.5
         );
-        targetLookAt.set(0, 0.45, wide ? 0.65 : 0.45);
+        targetLookAt.set(0, 0.1, wide ? 1.9 : 1.4);
       }
 
       currentCamPos.lerp(targetCamPos, dt * 5.5);
@@ -1551,13 +1557,13 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           sx={{
             position: 'relative',
             width: anchored ? '100%' : 'auto',
-            minWidth: anchored ? { xs: 90, sm: 114 } : { xs: 110, sm: 130 },
-            maxWidth: anchored ? 128 : 138,
-            px: 0.6,
-            pt: 0.4,
-            pb: 0.4,
-            borderRadius: 1.8,
-            bgcolor: 'rgba(9, 13, 22, 0.92)',
+            minWidth: anchored ? { xs: 78, sm: 90 } : { xs: 86, sm: 102 },
+            maxWidth: anchored ? 106 : 114,
+            px: 0.5,
+            pt: 0.35,
+            pb: 0.35,
+            borderRadius: 1.6,
+            bgcolor: 'rgba(9, 13, 22, 0.94)',
             backdropFilter: 'blur(8px)',
             border: `1.5px solid ${
               isCurrentTurn
@@ -1578,129 +1584,107 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
         >
-          {/* Header Row: Level + Rarity Tag + Group (Tộc) + Element (Hệ) + Turn Action Badge */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.3, mb: 0.15 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35 }}>
-              <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem', whiteSpace: 'nowrap' }}>
-                Lv.{unit.level}
-              </Typography>
-              {/* Rarity Tag Badge */}
+          {/* Header Row: Element Gem Badge + Lv/Name + Stars + Status/Turn Badge */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.35, mb: 0.15 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, minWidth: 0, flex: 1 }}>
+              {/* Element Gem Badge */}
               <Box
                 component="span"
+                title={`Hệ: ${ELEMENT_CONFIG[unit.element]?.label || unit.element}`}
                 sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 13,
+                  height: 13,
+                  borderRadius: 99,
                   fontSize: '0.48rem',
-                  fontWeight: 900,
-                  px: 0.35,
-                  py: 0.02,
-                  borderRadius: 0.6,
-                  bgcolor: `${RARITY_CONFIG[unit.rarity]?.color || '#94a3b8'}22`,
-                  color: RARITY_CONFIG[unit.rarity]?.color || '#cbd5e1',
-                  border: `1px solid ${RARITY_CONFIG[unit.rarity]?.color || '#94a3b8'}55`,
-                  lineHeight: 1.1,
-                  letterSpacing: '0.01em',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {RARITY_CONFIG[unit.rarity]?.label || unit.rarity}
-              </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
-              {/* Group / Tộc Icon */}
-              {unit.group && GROUP_CONFIG[unit.group] && (
-                <Typography
-                  variant="caption"
-                  title={`Tộc: ${GROUP_CONFIG[unit.group].label}`}
-                  sx={{
-                    fontSize: '0.58rem',
-                    lineHeight: 1,
-                    filter: `drop-shadow(0 0 3px ${GROUP_CONFIG[unit.group].color})`,
-                  }}
-                >
-                  {GROUP_CONFIG[unit.group].icon}
-                </Typography>
-              )}
-              {/* Element / Hệ Icon */}
-              <Typography
-                variant="caption"
-                title={`Hệ: ${ELEMENT_CONFIG[unit.element]?.label}`}
-                sx={{
-                  color: ELEMENT_CONFIG[unit.element]?.color || '#f8fafc',
-                  fontWeight: 900,
-                  fontSize: '0.58rem',
                   lineHeight: 1,
-                  whiteSpace: 'nowrap',
+                  bgcolor: `${ELEMENT_CONFIG[unit.element]?.color || '#38bdf8'}33`,
+                  border: `1px solid ${ELEMENT_CONFIG[unit.element]?.color || '#38bdf8'}99`,
+                  boxShadow: `0 0 4px ${ELEMENT_CONFIG[unit.element]?.color || '#38bdf8'}55`,
+                  flexShrink: 0,
                 }}
               >
                 {ELEMENT_CONFIG[unit.element]?.icon}
-              </Typography>
-              {/* Role Icon */}
+              </Box>
+
               <Typography
                 variant="caption"
-                title={`Vai trò: ${ROLE_CONFIG[unit.role]?.label || unit.role}`}
-                sx={{ color: ROLE_CONFIG[unit.role]?.color || '#cbd5e1', fontSize: '0.58rem', lineHeight: 1 }}
+                title={`${unit.name} (Lv.${unit.level} · ${RARITY_CONFIG[unit.rarity]?.label || unit.rarity})`}
+                sx={{
+                  fontWeight: 900,
+                  fontSize: '0.58rem',
+                  color: '#f8fafc',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  lineHeight: 1.1,
+                }}
               >
-                {ROLE_CONFIG[unit.role]?.icon || '⚔️'}
+                {unit.name}
               </Typography>
-              {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) && (
+
+              {unit.stars > 1 && (
+                <Box component="span" sx={{ color: '#fbbf24', fontSize: '0.45rem', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
+                  {'★'.repeat(unit.stars)}
+                </Box>
+              )}
+            </Box>
+
+            {/* Turn / Target Badge OR Rarity Jewel Gem */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, flexShrink: 0 }}>
+              {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) ? (
                 <Box
                   sx={{
                     bgcolor: isCurrentTurn ? '#0284c7' : isSelectedTarget ? '#ea580c' : isHoveredAoe ? '#9333ea' : '#16a34a',
                     color: '#fff',
-                    fontSize: '0.48rem',
+                    fontSize: '0.44rem',
                     fontWeight: 900,
-                    px: 0.45,
-                    py: 0.05,
-                    borderRadius: 0.8,
+                    px: 0.35,
+                    py: 0.02,
+                    borderRadius: 0.6,
                     whiteSpace: 'nowrap',
+                    letterSpacing: '0.01em',
                   }}
                 >
                   {isCurrentTurn ? 'Lượt' : isSelectedTarget ? 'Chọn' : isHoveredAoe ? 'AOE' : 'Buff'}
                 </Box>
+              ) : (
+                <Box
+                  sx={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    bgcolor: RARITY_CONFIG[unit.rarity]?.color || '#94a3b8',
+                    boxShadow: `0 0 5px ${RARITY_CONFIG[unit.rarity]?.color || '#94a3b8'}`,
+                    border: '1px solid rgba(255,255,255,0.4)',
+                  }}
+                  title={`Độ hiếm: ${RARITY_CONFIG[unit.rarity]?.label || unit.rarity}`}
+                />
               )}
             </Box>
           </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.3, mb: 0.15 }}>
-            <Typography
-              variant="caption"
-              fontWeight={900}
-              title={unit.name}
-              sx={{
-                display: 'block',
-                overflow: 'hidden',
-                textAlign: 'center',
-                color: '#f8fafc',
-                fontSize: '0.62rem',
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {unit.name}
+
+          {/* HP Numbers & Shield */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.1 }}>
+            <Typography variant="caption" sx={{ color: '#f87171', fontSize: '0.48rem', fontWeight: 900, lineHeight: 1 }}>
+              ♥
             </Typography>
-            {unit.stars > 1 && (
-              <Box component="span" sx={{ color: '#fbbf24', fontSize: '0.52rem', fontWeight: 900, lineHeight: 1 }}>
-                {'★'.repeat(unit.stars)}
-              </Box>
-            )}
+            <Typography variant="caption" sx={{ color: '#f8fafc', fontSize: '0.48rem', fontWeight: 800, lineHeight: 1 }}>
+              {unit.currentHp.toLocaleString()}/{unit.maxHp.toLocaleString()}
+              {unit.barrierHp > 0 && <Box component="span" sx={{ color: '#7dd3fc', ml: 0.2 }}>🛡{unit.barrierHp.toLocaleString()}</Box>}
+            </Typography>
           </Box>
 
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.15 }}>
-            <Typography variant="caption" sx={{ color: '#fecaca', fontSize: '0.52rem', fontWeight: 900, lineHeight: 1 }}>
-              ♥ HP
-            </Typography>
-            <Typography variant="caption" sx={{ color: '#f8fafc', fontSize: '0.52rem', fontWeight: 800, lineHeight: 1 }}>
-              {unit.currentHp.toLocaleString()} / {unit.maxHp.toLocaleString()}
-              {unit.barrierHp > 0 && <Box component="span" sx={{ color: '#7dd3fc' }}> · 🛡 {unit.barrierHp.toLocaleString()}</Box>}
-            </Typography>
-          </Box>
+          {/* HP Progress Bar */}
           <Box
             role="progressbar"
             aria-label={`Máu ${unit.name}`}
             aria-valuenow={Math.round(hpPct)}
             aria-valuemin={0}
             aria-valuemax={100}
-            sx={{ width: '100%', height: 6, bgcolor: 'rgba(255,255,255,0.13)', borderRadius: 99, overflow: 'hidden' }}
+            sx={{ width: '100%', height: 4.5, bgcolor: 'rgba(255,255,255,0.14)', borderRadius: 99, overflow: 'hidden' }}
           >
             <Box
               sx={{
@@ -1712,21 +1696,39 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             />
           </Box>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.45 }}>
-            <Typography variant="caption" sx={{ color: '#fde68a', fontSize: '0.5rem', fontWeight: 900, whiteSpace: 'nowrap', lineHeight: 1 }}>
-              ⚡ {unit.energy}/3
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.35, alignItems: 'center' }} aria-label={`Năng lượng ${unit.energy} trên 3`}>
+          {/* Energy Battery Pips & Buffs / Role */}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.25 }}>
+            <Box sx={{ display: 'flex', gap: 0.3, alignItems: 'center' }} aria-label={`Năng lượng ${unit.energy} trên 3`}>
               {[1, 2, 3].map((pip) => (
-                <Box key={pip} sx={{ width: 7, height: 4, borderRadius: 1, bgcolor: unit.energy >= pip ? '#facc15' : 'rgba(255,255,255,0.18)', boxShadow: unit.energy >= pip ? '0 0 4px #fde047' : 'none' }} />
+                <Box
+                  key={pip}
+                  sx={{
+                    width: 7,
+                    height: 3.5,
+                    borderRadius: 0.6,
+                    bgcolor: unit.energy >= pip ? '#facc15' : 'rgba(255,255,255,0.18)',
+                    boxShadow: unit.energy >= pip ? '0 0 4px #fde047' : 'none',
+                    transition: 'all 0.2s ease',
+                  }}
+                />
               ))}
             </Box>
-            <Box sx={{ flex: 1 }} />
-            {visibleStatusIcons && (
-              <Typography variant="caption" aria-label={`Trạng thái: ${visibleStatusIcons}`} title={`Trạng thái: ${visibleStatusIcons}`} sx={{ fontSize: '0.56rem', lineHeight: 1, whiteSpace: 'nowrap' }}>
-                {visibleStatusIcons}
-              </Typography>
-            )}
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+              {visibleStatusIcons ? (
+                <Typography variant="caption" aria-label={`Trạng thái: ${visibleStatusIcons}`} title={`Trạng thái: ${visibleStatusIcons}`} sx={{ fontSize: '0.50rem', lineHeight: 1, whiteSpace: 'nowrap' }}>
+                  {visibleStatusIcons}
+                </Typography>
+              ) : (
+                <Typography
+                  variant="caption"
+                  title={`Vai trò: ${ROLE_CONFIG[unit.role]?.label || unit.role}`}
+                  sx={{ color: ROLE_CONFIG[unit.role]?.color || '#94a3b8', fontSize: '0.48rem', lineHeight: 1 }}
+                >
+                  {ROLE_CONFIG[unit.role]?.icon || '⚔️'}
+                </Typography>
+              )}
+            </Box>
           </Box>
         </Box>
 
@@ -1927,8 +1929,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
               pointerEvents: 'auto',
             }}
           >
-            <Typography sx={{ color: '#bae6fd', fontSize: '0.5rem', fontWeight: 900, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-              LƯỢT
+            <Typography sx={{ color: '#38bdf8', fontSize: '0.52rem', fontWeight: 900, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+              LƯỢT ĐI
             </Typography>
             {turnOrderQueue.slice(0, 1).map((item) => (
               <Box key={`current_${item.side}_${item.index}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.45, minWidth: 0 }}>

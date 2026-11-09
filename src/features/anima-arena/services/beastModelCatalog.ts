@@ -62,7 +62,6 @@ const SPECIES_MODEL_URLS: Record<string, string> = {
   raptor_frost: '/assets/models/beasts/raptor.glb',
   tidal_tortoise: '/assets/models/beasts/turtle.glb',
   gale_tortoise: '/assets/models/beasts/turtle.glb',
-  rabbit_celestial: '/assets/models/beasts/rabbit.glb',
   quartz_golem: '/assets/models/beasts/golem_rigged.glb',
   shade_naga: '/assets/models/beasts/demon.glb',
   storm_serpent: '/assets/models/beasts/qm-Hywirl.gltf',

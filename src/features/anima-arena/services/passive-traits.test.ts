@@ -30,6 +30,7 @@ function createDummyUnit(overrides: Partial<CombatBeastUnit> = {}): CombatBeastU
     currentHp: 500,
     maxHp: 500,
     barrierHp: 0,
+    barrierTurnsLeft: 0,
     energy: 1,
     isShiny: false,
     isFainted: false,

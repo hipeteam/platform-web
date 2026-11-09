@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
-import { FIRST_CLEAR_GEMS, resolveBattlePayout, resolveStaminaCost, evolveGoldCost, starUpShardCost, PET_GOLD_REWARD } from './beastEconomy';
+import {
+  DAILY_REPLAY_GEM_LIMIT,
+  FIRST_CLEAR_GEMS,
+  resolveBattlePayout,
+  resolveDailyReplayGemReward,
+  resolveStaminaCost,
+  evolveGoldCost,
+  starUpShardCost,
+  PET_GOLD_REWARD,
+} from './beastEconomy';
 import { beastInventoryService } from './beastInventoryService';
 import { GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
 
 describe('beastEconomy battle payouts', () => {
-  it('gives no currency on PvE or AI repeats', () => {
+  it('pays bounded gold for PvE repeats and no currency for AI repeats', () => {
     const replay = resolveBattlePayout({
       mode: 'pve',
       firstClear: false,
@@ -13,15 +22,46 @@ describe('beastEconomy battle payouts', () => {
       listedGold: 8000,
       listedGems: 480,
     });
-    expect(replay).toEqual({ gold: 0, gems: 0, shards: 0, food: 0, exp: 8 });
+    expect(replay).toEqual({ gold: 250, gems: 0, shards: 0, food: 0, exp: 8 });
     expect(
       resolveBattlePayout({
         mode: 'ai',
         firstClear: false,
         listedGold: 3000,
         listedGems: 260,
-      }).gems,
-    ).toBe(0);
+      }),
+    ).toEqual({ gold: 0, gems: 0, shards: 0, food: 0, exp: 8 });
+    expect(
+      resolveBattlePayout({
+        mode: 'pve',
+        firstClear: false,
+        kind: 'normal',
+        listedGold: 280,
+        listedGems: 0,
+      }).gold,
+    ).toBe(70);
+  });
+
+  it('limits repeatable campaign gems to 20 per day', () => {
+    expect(resolveDailyReplayGemReward('elite', 0)).toEqual({
+      gems: 3,
+      earnedToday: 3,
+      remainingToday: 17,
+      eligible: true,
+      limitReached: false,
+    });
+    expect(resolveDailyReplayGemReward('final', 18)).toEqual({
+      gems: 2,
+      earnedToday: DAILY_REPLAY_GEM_LIMIT,
+      remainingToday: 0,
+      eligible: true,
+      limitReached: true,
+    });
+    expect(resolveDailyReplayGemReward('normal', 0)).toMatchObject({
+      gems: 0,
+      eligible: false,
+      limitReached: false,
+    });
   });
 
   it('withholds gems and shards from normal first-clears', () => {
@@ -120,6 +160,32 @@ describe('beastInventoryService economy locks', () => {
     expect(first.gems).toBe(0);
     expect(beastInventoryService.getResources().gems).toBe(400);
     expect(beastInventoryService.claimFirstClearReward('ai', 0)).toBe(false);
+  });
+
+  it('caps daily replay gems and resets the allowance at the next UTC day', () => {
+    const dayOne = Date.UTC(2026, 2, 18, 12);
+    expect(beastInventoryService.claimDailyReplayGemReward('elite', dayOne).gems).toBe(3);
+    expect(beastInventoryService.claimDailyReplayGemReward('boss', dayOne).gems).toBe(5);
+    expect(beastInventoryService.claimDailyReplayGemReward('final', dayOne).gems).toBe(8);
+    expect(beastInventoryService.claimDailyReplayGemReward('final', dayOne).gems).toBe(4);
+    expect(beastInventoryService.claimDailyReplayGemReward('boss', dayOne)).toMatchObject({
+      gems: 0,
+      earnedToday: DAILY_REPLAY_GEM_LIMIT,
+      limitReached: true,
+    });
+
+    const dayTwo = Date.UTC(2026, 2, 19, 0);
+    expect(beastInventoryService.getDailyReplayGemProgress(dayTwo).earned).toBe(0);
+    expect(beastInventoryService.claimDailyReplayGemReward('elite', dayTwo).gems).toBe(3);
+  });
+
+  it('includes daily gem progress in account save snapshots', () => {
+    beastInventoryService.claimDailyReplayGemReward('elite');
+    const snapshot = beastInventoryService.exportSnapshot();
+    expect(snapshot.dailyReplayGems?.earned).toBe(3);
+
+    beastInventoryService.importSnapshot(snapshot);
+    expect(beastInventoryService.getDailyReplayGemProgress().earned).toBe(3);
   });
 
   it('does not grant fake AFK hours on first collect', () => {

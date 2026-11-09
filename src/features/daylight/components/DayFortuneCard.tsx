@@ -294,27 +294,27 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
 
         <DialogContent
           sx={{
-            px: 3,
+            px: { xs: 2, sm: 3 },
             py: 1.5,
             opacity: isCasting ? 0.45 : 1,
             transform: isCasting ? 'scale(0.99)' : 'scale(1)',
             transition: 'opacity 0.2s ease, transform 0.2s ease',
           }}
         >
-          {/* Drawn Lot Header & Core Reading */}
+          {/* Main Lot Card: Lot info, reading, and quick feng-shui indicators */}
           <Box
             sx={{
-              p: 2,
+              p: { xs: 1.6, sm: 2 },
               borderRadius: 2.5,
               bgcolor: cardBg,
               border: `1px solid ${rankColors.border}`,
-              mb: 1.8,
+              mb: 1.4,
               position: 'relative',
               overflow: 'hidden',
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap' }}>
                 <Chip
                   label={
                     lang === 'vi'
@@ -350,174 +350,171 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
               )}
             </Box>
 
-            <Typography sx={{ color: isDark ? '#e2e8f0' : '#1e293b', fontSize: '0.92rem', fontWeight: 600, lineHeight: 1.6 }}>
+            <Typography sx={{ color: isDark ? '#e2e8f0' : '#1e293b', fontSize: '0.92rem', fontWeight: 600, lineHeight: 1.55, mb: 1.2 }}>
               {fortune.detail}
             </Typography>
-          </Box>
 
-          {/* 3 Practical Micro Cards: Best Focus Hours, Auspicious Direction, Lucky Color */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.1, mb: 1.8 }}>
-            {/* Focus Hours */}
+            {/* Compact 3-in-1 Feng-shui Indicators */}
             <Box
               sx={{
-                p: 1.1,
-                textAlign: 'center',
-                borderRadius: 2,
-                bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : '#e2e8f0'}`,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 0.8,
+                pt: 1,
+                borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
               }}
             >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, display: 'block', fontSize: '0.7rem' }}>
-                ⏰ {lang === 'vi' ? 'Giờ Tập Trung' : 'Focus Hours'}
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 800, color: ink, mt: 0.2, fontSize: '0.82rem' }}>
-                {fortune.focusWindow[lang === 'vi' ? 'vi' : 'en']}
-              </Typography>
-            </Box>
-
-            {/* Direction */}
-            <Box
-              sx={{
-                p: 1.1,
-                textAlign: 'center',
-                borderRadius: 2,
-                bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : '#e2e8f0'}`,
-              }}
-            >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, display: 'block', fontSize: '0.7rem' }}>
-                🧭 {lang === 'vi' ? 'Hướng Xuất Hành' : 'Good Direction'}
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 800, color: ink, mt: 0.2, fontSize: '0.82rem' }}>
-                {fortune.auspiciousDirection}
-              </Typography>
-            </Box>
-
-            {/* Lucky Color */}
-            <Box
-              sx={{
-                p: 1.1,
-                textAlign: 'center',
-                borderRadius: 2,
-                bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : '#e2e8f0'}`,
-              }}
-            >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, display: 'block', fontSize: '0.7rem' }}>
-                🎨 {lang === 'vi' ? 'Màu Hợp Ngày' : 'Lucky Tone'}
-              </Typography>
-              <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 0.2 }}>
-                <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: fortune.luckyColorHex || fortune.accent }} />
-                <Typography variant="body2" sx={{ fontWeight: 800, color: ink, fontSize: '0.82rem', textTransform: 'capitalize' }}>
-                  {fortune.luckyColor}
+              <Box sx={{ textAlign: 'center' }}>
+                <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.68rem', display: 'block' }}>
+                  ⏰ {lang === 'vi' ? 'Giờ Vàng' : 'Prime Hours'}
                 </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: ink, fontSize: '0.78rem' }}>
+                  {fortune.focusWindow[lang === 'vi' ? 'vi' : 'en']}
+                </Typography>
+              </Box>
+              <Box sx={{ textAlign: 'center' }}>
+                <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.68rem', display: 'block' }}>
+                  🧭 {lang === 'vi' ? 'Hướng May' : 'Direction'}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: ink, fontSize: '0.78rem' }}>
+                  {fortune.auspiciousDirection}
+                </Typography>
+              </Box>
+              <Box sx={{ textAlign: 'center' }}>
+                <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.68rem', display: 'block' }}>
+                  🎨 {lang === 'vi' ? 'Màu Hợp' : 'Lucky Color'}
+                </Typography>
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4, justifyContent: 'center' }}>
+                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: fortune.luckyColorHex || fortune.accent }} />
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: ink, fontSize: '0.78rem', textTransform: 'capitalize' }}>
+                    {fortune.luckyColor}
+                  </Typography>
+                </Box>
               </Box>
             </Box>
           </Box>
 
-          {/* Practical Actionable Advice: Do, Avoid, Wellness (Always visible) */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.9, mb: 1.8 }}>
+          {/* Focused Core Advice: 2 Columns (NÊN LÀM vs NÊN NÉ) */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+              gap: 1.2,
+              mb: 1.4,
+            }}
+          >
+            {/* Nên làm / Ưu tiên */}
             <Box
               sx={{
+                p: 1.25,
+                borderRadius: 2,
+                bgcolor: isDark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(16, 185, 129, 0.07)',
+                border: `1px solid ${isDark ? 'rgba(52, 211, 153, 0.22)' : 'rgba(16, 185, 129, 0.25)'}`,
                 display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1,
-                p: 1.1,
-                borderRadius: 1.5,
-                bgcolor: isDark ? 'rgba(52, 211, 153, 0.06)' : 'rgba(16, 185, 129, 0.06)',
-                border: `1px solid ${isDark ? 'rgba(52, 211, 153, 0.16)' : 'rgba(16, 185, 129, 0.18)'}`,
+                flexDirection: 'column',
+                gap: 0.4,
               }}
             >
-              <Typography sx={{ fontSize: '0.9rem', lineHeight: 1.25 }}>✅</Typography>
-              <Typography variant="caption" sx={{ color: ink, fontWeight: 600, lineHeight: 1.45, fontSize: '0.82rem' }}>
-                <b>{lang === 'vi' ? 'Nên ưu tiên' : 'Prioritize'}:</b> {fortune.actionTips.work[lang === 'vi' ? 'vi' : 'en']}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                <Typography sx={{ fontSize: '0.9rem', lineHeight: 1 }}>🎯</Typography>
+                <Typography sx={{ fontWeight: 900, fontSize: '0.8rem', color: isDark ? '#6ee7b7' : '#065f46' }}>
+                  {lang === 'vi' ? 'NÊN LÀM HÔM NAY' : 'PRIORITIZE'}
+                </Typography>
+              </Box>
+              <Typography variant="caption" sx={{ color: ink, fontWeight: 600, lineHeight: 1.45, fontSize: '0.8rem' }}>
+                {fortune.actionTips.work[lang === 'vi' ? 'vi' : 'en']}
               </Typography>
             </Box>
 
+            {/* Nên tránh / Né bẫy */}
             <Box
               sx={{
+                p: 1.25,
+                borderRadius: 2,
+                bgcolor: isDark ? 'rgba(239, 68, 68, 0.08)' : 'rgba(239, 68, 68, 0.06)',
+                border: `1px solid ${isDark ? 'rgba(239, 68, 68, 0.22)' : 'rgba(239, 68, 68, 0.22)'}`,
                 display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1,
-                p: 1.1,
-                borderRadius: 1.5,
-                bgcolor: isDark ? 'rgba(251, 191, 36, 0.06)' : 'rgba(245, 158, 11, 0.06)',
-                border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(245, 158, 11, 0.18)'}`,
+                flexDirection: 'column',
+                gap: 0.4,
               }}
             >
-              <Typography sx={{ fontSize: '0.9rem', lineHeight: 1.25 }}>⚠️</Typography>
-              <Typography variant="caption" sx={{ color: ink, fontWeight: 600, lineHeight: 1.45, fontSize: '0.82rem' }}>
-                <b>{lang === 'vi' ? 'Nên tránh' : 'Avoid'}:</b> {fortune.actionTips.mindset[lang === 'vi' ? 'vi' : 'en']}
-              </Typography>
-            </Box>
-
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1,
-                p: 1.1,
-                borderRadius: 1.5,
-                bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : '#e2e8f0'}`,
-              }}
-            >
-              <Typography sx={{ fontSize: '0.9rem', lineHeight: 1.25 }}>🍵</Typography>
-              <Typography variant="caption" sx={{ color: ink, fontWeight: 600, lineHeight: 1.45, fontSize: '0.82rem' }}>
-                <b>{lang === 'vi' ? 'Sức khỏe & Nhịp nghỉ' : 'Wellness'}:</b> {fortune.actionTips.wellness[lang === 'vi' ? 'vi' : 'en']}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                <Typography sx={{ fontSize: '0.9rem', lineHeight: 1 }}>🚫</Typography>
+                <Typography sx={{ fontWeight: 900, fontSize: '0.8rem', color: isDark ? '#fca5a5' : '#991b1b' }}>
+                  {lang === 'vi' ? 'NÊN NÉ TRÁNH HỌA' : 'AVOID / DODGE'}
+                </Typography>
+              </Box>
+              <Typography variant="caption" sx={{ color: ink, fontWeight: 600, lineHeight: 1.45, fontSize: '0.8rem' }}>
+                {fortune.actionTips.mindset[lang === 'vi' ? 'vi' : 'en']}
               </Typography>
             </Box>
           </Box>
 
-          {/* Practical Daily Reminder */}
+          {/* Practical & Humorous Daily Reminder (Thần chú hôm nay) */}
           <Box
             sx={{
-              p: 1.25,
+              p: 1.15,
               borderRadius: 2,
               bgcolor: isDark ? 'rgba(251, 191, 36, 0.08)' : 'rgba(245, 158, 11, 0.08)',
-              border: `1px dashed ${isDark ? 'rgba(251, 191, 36, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+              border: `1px dashed ${isDark ? 'rgba(251, 191, 36, 0.35)' : 'rgba(245, 158, 11, 0.35)'}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 1,
-              mb: 1.5,
+              mb: 1.2,
             }}
           >
-            <Typography
-              variant="caption"
-              sx={{
-                color: isDark ? '#fde047' : '#92400e',
-                fontWeight: 700,
-                fontStyle: 'italic',
-                flex: 1,
-                lineHeight: 1.45,
-                fontSize: '0.8rem',
-              }}
-            >
-              “{activeQuote}”
-            </Typography>
-            <Tooltip title={lang === 'vi' ? 'Đổi câu nhắc khác' : 'Another practical reminder'} arrow>
-              <IconButton size="small" onClick={handleNextQuote} sx={{ color: isDark ? '#fbbf24' : '#b45309' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: '0.95rem', lineHeight: 1 }}>💡</Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: isDark ? '#fde047' : '#92400e',
+                  fontWeight: 700,
+                  fontStyle: 'italic',
+                  lineHeight: 1.4,
+                  fontSize: '0.8rem',
+                }}
+              >
+                “{activeQuote}”
+              </Typography>
+            </Box>
+            <Tooltip title={lang === 'vi' ? 'Đổi câu nhắc vui khác' : 'Roll another reminder'} arrow>
+              <IconButton size="small" onClick={handleNextQuote} sx={{ color: isDark ? '#fbbf24' : '#b45309', p: 0.5 }}>
                 <RefreshIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           </Box>
 
-          {/* Birth Year Selector (Works for both guests and signed-in users) */}
+          {/* Compact Birth Year Selector */}
           {editing || birthYear == null ? (
             <Box
               sx={{
-                p: 1.4,
+                p: 1.1,
                 borderRadius: 2,
                 bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
                 border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : '#e2e8f0'}`,
               }}
             >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, display: 'block', mb: 1 }}>
-                🎂 {lang === 'vi' ? 'Chọn hoặc nhập năm sinh để xem độ hợp/khắc theo tuổi:' : 'Pick or enter your birth year for zodiac alignment:'}
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.6, mb: 0.6 }}>
+                <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.72rem' }}>
+                  🎂 {lang === 'vi' ? 'Chọn nhanh năm sinh để soi tuổi:' : 'Quick year pick for zodiac alignment:'}
+                </Typography>
+                {birthYear != null && (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setEditing(false);
+                      setError('');
+                    }}
+                    sx={{ p: 0, minWidth: 0, textTransform: 'none', fontSize: '0.72rem', color: mute }}
+                  >
+                    {lang === 'vi' ? 'Đóng' : 'Close'}
+                  </Button>
+                )}
+              </Box>
 
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.6, mb: 1.2 }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
                 {QUICK_YEARS.map((yr) => (
                   <Chip
                     key={yr}
@@ -527,7 +524,8 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
                     sx={{
                       cursor: 'pointer',
                       fontWeight: 700,
-                      fontSize: '0.73rem',
+                      height: 24,
+                      fontSize: '0.72rem',
                       bgcolor: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
                       color: ink,
                       border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : '#cbd5e1'}`,
@@ -538,56 +536,54 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
                     }}
                   />
                 ))}
-              </Box>
-
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'flex-start' }}>
-                <TextField
-                  size="small"
-                  type="number"
-                  label={lang === 'vi' ? 'Năm sinh (1930–2020)' : 'Birth year (1930–2020)'}
-                  value={draft}
-                  onChange={(event) => {
-                    setDraft(event.target.value);
-                    setError('');
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      save();
-                    }
-                  }}
-                  error={Boolean(error)}
-                  helperText={error}
-                  inputProps={{ 'aria-label': lang === 'vi' ? 'Năm sinh' : 'Birth year' }}
-                  sx={{ width: { xs: '100%', sm: 200 } }}
-                />
-                <Button
-                  variant="contained"
-                  onClick={save}
-                  sx={{
-                    mt: { xs: 0, sm: 0.2 },
-                    textTransform: 'none',
-                    fontWeight: 800,
-                    bgcolor: '#fbbf24',
-                    color: '#0f172a',
-                    '&:hover': { bgcolor: '#f59e0b' },
-                  }}
-                >
-                  {lang === 'vi' ? 'Xem theo tuổi' : 'Apply year'}
-                </Button>
-                {birthYear != null && (
-                  <Button
+                <Box sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', ml: 'auto' }}>
+                  <TextField
                     size="small"
-                    onClick={() => {
-                      setEditing(false);
+                    type="number"
+                    placeholder={lang === 'vi' ? 'Năm khác' : 'Year'}
+                    value={draft}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
                       setError('');
                     }}
-                    sx={{ mt: { xs: 0, sm: 0.5 }, textTransform: 'none', color: mute }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        save();
+                      }
+                    }}
+                    error={Boolean(error)}
+                    inputProps={{ 'aria-label': lang === 'vi' ? 'Năm sinh' : 'Birth year' }}
+                    sx={{
+                      width: 90,
+                      '& .MuiInputBase-root': { height: 26, fontSize: '0.75rem' },
+                    }}
+                  />
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={save}
+                    sx={{
+                      height: 26,
+                      px: 1,
+                      minWidth: 0,
+                      textTransform: 'none',
+                      fontWeight: 800,
+                      fontSize: '0.72rem',
+                      bgcolor: '#fbbf24',
+                      color: '#0f172a',
+                      '&:hover': { bgcolor: '#f59e0b' },
+                    }}
                   >
-                    {lang === 'vi' ? 'Hủy' : 'Cancel'}
+                    {lang === 'vi' ? 'Soi' : 'Go'}
                   </Button>
-                )}
+                </Box>
               </Box>
+              {error && (
+                <Typography variant="caption" sx={{ color: 'error.main', fontSize: '0.7rem', display: 'block', mt: 0.4 }}>
+                  {error}
+                </Typography>
+              )}
             </Box>
           ) : (
             <Box
@@ -598,12 +594,12 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
                 flexWrap: 'wrap',
                 gap: 1,
                 px: 1.2,
-                py: 0.7,
+                py: 0.5,
                 borderRadius: 1.5,
                 bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
               }}
             >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700 }}>
+              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.74rem' }}>
                 {fortune.emoji} {lang === 'vi'
                   ? `Năm sinh ${birthYear} · Tuổi ${fortune.animal} · Mệnh ${fortune.elementUser} (${fortune.napAmUser})`
                   : `Born ${birthYear} · ${fortune.animalEn} · ${fortune.elementUser} Element`}
@@ -611,9 +607,9 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
               <Button
                 size="small"
                 onClick={() => setEditing(true)}
-                sx={{ px: 0.8, py: 0.2, minWidth: 0, textTransform: 'none', fontWeight: 700, fontSize: '0.75rem', color: isDark ? '#fbbf24' : '#b45309' }}
+                sx={{ px: 0.6, py: 0.1, minWidth: 0, textTransform: 'none', fontWeight: 700, fontSize: '0.72rem', color: isDark ? '#fbbf24' : '#b45309' }}
               >
-                {lang === 'vi' ? '✏️ Đổi năm sinh' : '✏️ Change year'}
+                {lang === 'vi' ? '✏️ Đổi' : '✏️ Change'}
               </Button>
             </Box>
           )}

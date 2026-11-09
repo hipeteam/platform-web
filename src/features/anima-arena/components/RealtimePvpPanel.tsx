@@ -14,12 +14,21 @@ import {
   DialogActions,
   Snackbar,
   IconButton,
+  Divider,
 } from '@mui/material';
 import {
   Wifi as WifiIcon,
   WifiOff as WifiOffIcon,
   ContentCopy as CopyIcon,
   PersonSearch as InviteIcon,
+  Add as AddIcon,
+  MeetingRoom as RoomIcon,
+  Refresh as RefreshIcon,
+  PlayArrow as PlayIcon,
+  ExitToApp as LeaveIcon,
+  SportsKabaddi as DuelIcon,
+  Group as GroupIcon,
+  CheckCircle as ReadyIcon,
 } from '@mui/icons-material';
 import { getOrCreateGuestId, resolveTrainerName, setGuestDisplayName } from '../guest-auth';
 import { useAuth } from '@/lib/auth-context';
@@ -90,9 +99,9 @@ export function RealtimePvpPanel({
   const [eloProfile, setEloProfile] = useState<PvpEloProfile>(() => pvpEloService.getProfile(guestId));
   const [loading, setLoading] = useState(true);
   const [inviteCode, setInviteCode] = useState('');
+  const [roomCodeInput, setRoomCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
   const [inviteHint, setInviteHint] = useState('');
-
 
   const handleReorderFormation = (fromSlot: number, toSlot: number) => {
     if (fromSlot === toSlot) return;
@@ -131,7 +140,6 @@ export function RealtimePvpPanel({
   const handleRemoveFromFormation = (instanceId: string) => {
     const activeCount = formation.filter(Boolean).length;
     if (activeCount <= 1) {
-      // Must keep at least 1 beast in formation
       return;
     }
     const current = formation.map((b) => (b?.instanceId === instanceId ? null : b));
@@ -224,6 +232,54 @@ export function RealtimePvpPanel({
     [eloProfile.rating, realtime, selectedCreature, teamCreatures],
   );
 
+  const handleCreateRoom = async () => {
+    if (!selectedCreature) {
+      setInviteHint('Chọn linh thú trước khi tạo phòng.');
+      return;
+    }
+    const room = await realtime.createRoom(selectedCreature, eloProfile.rating, teamCreatures);
+    setInviteHint(`Đã tạo phòng ${room.roomCode}! Hãy chia sẻ mã hoặc mời bạn bè.`);
+  };
+
+  const handleJoinRoom = async (codeToJoin: string) => {
+    if (!codeToJoin.trim()) return;
+    if (!selectedCreature) {
+      setInviteHint('Chọn linh thú trước khi vào phòng.');
+      return;
+    }
+    const ok = await realtime.joinRoom(codeToJoin, selectedCreature, eloProfile.rating, teamCreatures);
+    if (ok) {
+      setInviteHint(`Đang tham gia phòng ${codeToJoin.trim().toUpperCase()}...`);
+      setRoomCodeInput('');
+    }
+  };
+
+  const handleInviteToRoom = async (targetSessionId: string, peerName?: string) => {
+    if (!realtime.currentRoom) return;
+    await realtime.inviteToRoom(realtime.currentRoom.roomCode, targetSessionId);
+    setInviteHint(`Đã gửi lời mời vào phòng ${realtime.currentRoom.roomCode} tới ${peerName || 'đối thủ'}!`);
+  };
+
+  const handleCreateAndInvite = async (targetSessionId: string, peerName?: string) => {
+    if (!selectedCreature) {
+      setInviteHint('Chọn linh thú trước khi mời.');
+      return;
+    }
+    const room = await realtime.createRoom(selectedCreature, eloProfile.rating, teamCreatures);
+    await realtime.inviteToRoom(room.roomCode, targetSessionId);
+    setInviteHint(`Đã tạo phòng ${room.roomCode} và gửi lời mời đến ${peerName || 'đối thủ'}!`);
+  };
+
+  const copyRoomCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setInviteHint(`Đã copy mã phòng: ${code}`);
+    } catch {
+      setInviteHint(`Mã phòng: ${code}`);
+    }
+  };
+
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(realtime.sessionId);
@@ -247,6 +303,9 @@ export function RealtimePvpPanel({
     );
   }
 
+  // --------------------------------------------------------------------------
+  // ROOM LOBBY OR ROOM ACTIONS PANEL
+  // --------------------------------------------------------------------------
   const inviteSlot =
     realtime.pvpState || realtime.isQueueing ? null : (
       <Card
@@ -255,102 +314,363 @@ export function RealtimePvpPanel({
           p: 2,
           borderRadius: 2.5,
           borderColor: 'rgba(234,179,8,0.35)',
-          background: 'linear-gradient(180deg, rgba(30,24,12,0.92) 0%, rgba(12,10,6,0.96) 100%)',
-          minHeight: 240,
+          background: 'linear-gradient(180deg, rgba(30,24,12,0.95) 0%, rgba(12,10,6,0.98) 100%)',
+          minHeight: 260,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-          <InviteIcon sx={{ color: '#fbbf24', fontSize: 18 }} />
-          <Typography variant="subtitle1" fontWeight={900}>
-            Mời
-          </Typography>
-        </Box>
+        {realtime.currentRoom ? (
+          // VIEW A: Currently inside a Custom Room
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <RoomIcon sx={{ color: '#fbbf24', fontSize: 22 }} />
+                <Typography variant="subtitle1" fontWeight={900} sx={{ color: '#fef08a' }}>
+                  Phòng Đấu: {realtime.currentRoom.roomCode}
+                </Typography>
+                <IconButton
+                  size="small"
+                  onClick={() => void copyRoomCode(realtime.currentRoom!.roomCode)}
+                  sx={{ color: '#fbbf24', p: 0.5 }}
+                  title="Sao chép mã phòng"
+                >
+                  <CopyIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </Box>
+              {realtime.currentRoom.status === 'ready' ? (
+                <Chip
+                  size="small"
+                  icon={<ReadyIcon sx={{ fontSize: '14px !important', color: '#4ade80 !important' }} />}
+                  label="Sẵn sàng quyết đấu"
+                  color="success"
+                  sx={{ fontWeight: 800 }}
+                />
+              ) : (
+                <Chip
+                  size="small"
+                  label="Đang chờ đối thủ..."
+                  color="warning"
+                  sx={{ fontWeight: 800 }}
+                />
+              )}
+            </Box>
 
-        <Box sx={{ display: 'flex', gap: 0.8, mb: 1.2 }}>
-          <TextField
-            size="small"
-            fullWidth
-          placeholder="Mã phiên đối thủ"
-            value={inviteCode}
-            onChange={(event) => setInviteCode(event.target.value)}
-            inputProps={{ 'aria-label': 'Mã phiên PvP đối thủ' }}
-          />
-          <Button
-            variant="contained"
-            color="warning"
-            disabled={!inviteCode.trim()}
-            onClick={() => void inviteTarget(inviteCode)}
-            sx={{ textTransform: 'none', fontWeight: 800, whiteSpace: 'nowrap' }}
-          >
-            Mời
-          </Button>
-        </Box>
-
-        {realtime.outgoingChallenge && (
-          <Alert
-            severity="info"
-            sx={{ mb: 1.2, py: 0 }}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => realtime.cancelChallenge(realtime.outgoingChallenge!.id)}
-                sx={{ textTransform: 'none' }}
+            {/* Two player matchup cards */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
+              {/* Host Slot */}
+              <Box
+                sx={{
+                  p: 1.2,
+                  borderRadius: 1.5,
+                  border: '1px solid rgba(234,179,8,0.4)',
+                  bgcolor: 'rgba(234,179,8,0.08)',
+                }}
               >
-                Hủy
-              </Button>
-            }
-          >
-            Chờ {realtime.outgoingChallenge.toSessionId.slice(0, 8)}…
-          </Alert>
-        )}
-
-        <Box sx={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 0.8 }}>
-          {livePeers.length === 0 && (
-            <Typography variant="body2" color="text.secondary">
-              Chưa có ai online.
-            </Typography>
-          )}
-          {livePeers.map((peer) => (
-            <Box
-              key={peer.sessionId}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                p: 1,
-                borderRadius: 1.5,
-                border: '1px solid rgba(148,163,184,0.25)',
-                bgcolor: 'rgba(15,23,42,0.45)',
-              }}
-            >
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-                  <Typography variant="body2" fontWeight={800} noWrap>
-                    {peer.displayName}
-                  </Typography>
-                  <Chip
-                    size="small"
-                    label="Online"
-                    color="success"
-                    sx={{ height: 18, fontSize: '0.62rem', fontWeight: 800 }}
-                  />
-                </Box>
-                <Typography variant="caption" color="text.secondary" noWrap>
-                  {peer.rating} Elo{peer.petName ? ` · ${peer.petName}` : ''}
+                <Typography variant="caption" sx={{ color: '#fbbf24', fontWeight: 800, textTransform: 'uppercase' }}>
+                  👑 Chủ phòng
+                </Typography>
+                <Typography variant="body2" fontWeight={800} noWrap>
+                  {realtime.currentRoom.hostName}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  {realtime.currentRoom.hostRating} Elo · {realtime.currentRoom.hostPet?.name || 'Linh thú'}
                 </Typography>
               </Box>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => void inviteTarget(peer.sessionId)}
-                sx={{ textTransform: 'none', fontWeight: 800, flexShrink: 0 }}
+
+              {/* Guest Slot */}
+              <Box
+                sx={{
+                  p: 1.2,
+                  borderRadius: 1.5,
+                  border: realtime.currentRoom.guestName
+                    ? '1px solid rgba(74,222,128,0.4)'
+                    : '1px dashed rgba(148,163,184,0.3)',
+                  bgcolor: realtime.currentRoom.guestName ? 'rgba(74,222,128,0.08)' : 'rgba(15,23,42,0.4)',
+                }}
               >
-                Thách đấu
+                <Typography
+                  variant="caption"
+                  sx={{ color: realtime.currentRoom.guestName ? '#4ade80' : '#94a3b8', fontWeight: 800, textTransform: 'uppercase' }}
+                >
+                  ⚔️ Khách mời
+                </Typography>
+                {realtime.currentRoom.guestName ? (
+                  <>
+                    <Typography variant="body2" fontWeight={800} noWrap>
+                      {realtime.currentRoom.guestName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {realtime.currentRoom.guestRating} Elo · {realtime.currentRoom.guestPet?.name || 'Linh thú'}
+                    </Typography>
+                  </>
+                ) : (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, fontStyle: 'italic' }}>
+                    Chưa có đối thủ. Bấm mời ở danh sách online bên dưới!
+                  </Typography>
+                )}
+              </Box>
+            </Box>
+
+            {/* Room action buttons */}
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {realtime.currentRoom.hostSessionId === realtime.sessionId ? (
+                <>
+                  {realtime.currentRoom.status === 'ready' && (
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      color="warning"
+                      startIcon={<PlayIcon />}
+                      onClick={() => realtime.startRoomMatch(realtime.currentRoom!.roomCode)}
+                      sx={{ fontWeight: 900, textTransform: 'none', py: 1 }}
+                    >
+                      Bắt đầu trận đấu
+                    </Button>
+                  )}
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    startIcon={<LeaveIcon />}
+                    onClick={() => realtime.leaveRoom(realtime.currentRoom!.roomCode)}
+                    sx={{ textTransform: 'none', fontWeight: 800 }}
+                  >
+                    Giải tán phòng
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  startIcon={<LeaveIcon />}
+                  onClick={() => realtime.leaveRoom(realtime.currentRoom!.roomCode)}
+                  sx={{ textTransform: 'none', fontWeight: 800 }}
+                >
+                  Rời phòng
+                </Button>
+              )}
+            </Box>
+
+            <Divider sx={{ borderColor: 'rgba(148,163,184,0.15)', my: 0.5 }} />
+
+            {/* Online players list inside room to invite */}
+            <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.8 }}>
+                <Typography variant="caption" fontWeight={800} sx={{ color: '#cbd5e1' }}>
+                  Mời người chơi online vào phòng ({livePeers.length}):
+                </Typography>
+                <IconButton size="small" onClick={realtime.refreshLobbyPeers} sx={{ color: '#94a3b8', p: 0.5 }} title="Làm mới">
+                  <RefreshIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </Box>
+              <Box sx={{ maxHeight: 160, overflowY: 'auto', display: 'grid', gap: 0.8 }}>
+                {livePeers.length === 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    Chưa có người chơi online khác. Chia sẻ mã <b>{realtime.currentRoom.roomCode}</b> cho bạn bè!
+                  </Typography>
+                )}
+                {livePeers.map((peer) => (
+                  <Box
+                    key={peer.sessionId}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      p: 0.8,
+                      borderRadius: 1.5,
+                      border: '1px solid rgba(148,163,184,0.25)',
+                      bgcolor: 'rgba(15,23,42,0.45)',
+                    }}
+                  >
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" fontWeight={800} noWrap>
+                        {peer.displayName}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap>
+                        {peer.rating} Elo{peer.petName ? ` · ${peer.petName}` : ''}
+                      </Typography>
+                    </Box>
+                    {realtime.currentRoom?.hostSessionId === realtime.sessionId && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="warning"
+                        onClick={() => void handleInviteToRoom(peer.sessionId, peer.displayName)}
+                        sx={{ textTransform: 'none', fontWeight: 800, flexShrink: 0, py: 0.2, fontSize: '0.75rem' }}
+                      >
+                        Mời vào phòng
+                      </Button>
+                    )}
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </Box>
+        ) : (
+          // VIEW B: Lobby - Create Room, Join Room, or Direct Challenge
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <RoomIcon sx={{ color: '#fbbf24', fontSize: 20 }} />
+                <Typography variant="subtitle1" fontWeight={900}>
+                  Tạo phòng & Thách đấu
+                </Typography>
+              </Box>
+              <IconButton size="small" onClick={realtime.refreshLobbyPeers} sx={{ color: '#94a3b8', p: 0.5 }} title="Làm mới danh sách online">
+                <RefreshIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Box>
+
+            {/* Room Creation & Join Controls */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1.2fr' }, gap: 1 }}>
+              <Button
+                variant="contained"
+                color="warning"
+                startIcon={<AddIcon />}
+                onClick={() => void handleCreateRoom()}
+                sx={{ textTransform: 'none', fontWeight: 800, py: 0.8 }}
+              >
+                Tạo phòng mới
+              </Button>
+
+              <Box sx={{ display: 'flex', gap: 0.6 }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Mã phòng (vd: PVP-8X2A)"
+                  value={roomCodeInput}
+                  onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase())}
+                  inputProps={{ 'aria-label': 'Mã phòng PvP' }}
+                  sx={{ '& .MuiInputBase-input': { py: 0.7, fontSize: '0.85rem' } }}
+                />
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  disabled={!roomCodeInput.trim()}
+                  onClick={() => void handleJoinRoom(roomCodeInput)}
+                  sx={{ textTransform: 'none', fontWeight: 800, whiteSpace: 'nowrap' }}
+                >
+                  Vào
+                </Button>
+              </Box>
+            </Box>
+
+            {/* Quick direct challenge by ID */}
+            <Box sx={{ display: 'flex', gap: 0.8 }}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder="Mã phiên đối thủ để mời trực tiếp"
+                value={inviteCode}
+                onChange={(event) => setInviteCode(event.target.value)}
+                inputProps={{ 'aria-label': 'Mã phiên PvP đối thủ' }}
+                sx={{ '& .MuiInputBase-input': { py: 0.6, fontSize: '0.8rem' } }}
+              />
+              <Button
+                variant="outlined"
+                disabled={!inviteCode.trim()}
+                onClick={() => void inviteTarget(inviteCode)}
+                sx={{ textTransform: 'none', fontWeight: 800, whiteSpace: 'nowrap' }}
+              >
+                Mời
               </Button>
             </Box>
-          ))}
-        </Box>
+
+            {realtime.outgoingChallenge && (
+              <Alert
+                severity="info"
+                sx={{ py: 0 }}
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => realtime.cancelChallenge(realtime.outgoingChallenge!.id)}
+                    sx={{ textTransform: 'none' }}
+                  >
+                    Hủy
+                  </Button>
+                }
+              >
+                Chờ {realtime.outgoingChallenge.toSessionId.slice(0, 8)}…
+              </Alert>
+            )}
+
+            <Divider sx={{ borderColor: 'rgba(148,163,184,0.15)', my: 0.2 }} />
+
+            {/* Online Tamers List */}
+            <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.8 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                  <GroupIcon sx={{ fontSize: 16, color: '#38bdf8' }} />
+                  <Typography variant="body2" fontWeight={800}>
+                    Người chơi online ({livePeers.length})
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ maxHeight: 200, overflowY: 'auto', display: 'grid', gap: 0.8 }}>
+                {livePeers.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Chưa có ai online. Hãy mở thêm tab hoặc chia sẻ mã phiên cho bạn bè!
+                  </Typography>
+                )}
+                {livePeers.map((peer) => (
+                  <Box
+                    key={peer.sessionId}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      p: 1,
+                      borderRadius: 1.5,
+                      border: '1px solid rgba(148,163,184,0.25)',
+                      bgcolor: 'rgba(15,23,42,0.45)',
+                    }}
+                  >
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                        <Typography variant="body2" fontWeight={800} noWrap>
+                          {peer.displayName}
+                        </Typography>
+                        <Chip
+                          size="small"
+                          label="Online"
+                          color="success"
+                          sx={{ height: 18, fontSize: '0.62rem', fontWeight: 800 }}
+                        />
+                      </Box>
+                      <Typography variant="caption" color="text.secondary" noWrap>
+                        {peer.rating} Elo{peer.petName ? ` · ${peer.petName}` : ''}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="warning"
+                        onClick={() => void handleCreateAndInvite(peer.sessionId, peer.displayName)}
+                        sx={{ textTransform: 'none', fontWeight: 800, fontSize: '0.75rem', px: 1, py: 0.2 }}
+                      >
+                        Tạo phòng & Mời
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => void inviteTarget(peer.sessionId)}
+                        sx={{ textTransform: 'none', fontWeight: 800, fontSize: '0.75rem', px: 1, py: 0.2 }}
+                      >
+                        Thách đấu
+                      </Button>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </Box>
+        )}
       </Card>
     );
 
@@ -427,7 +747,7 @@ export function RealtimePvpPanel({
         </Card>
       )}
 
-      {/* MATCHMAKING & LOBBY (PRIORITY AT TOP FOR INSTANT ACTION) */}
+      {/* MATCHMAKING & LOBBY */}
       <Box sx={{ flex: 'none', display: 'flex' }}>
         <PvpDuelArena
           myPet={selectedCreature}
@@ -444,7 +764,7 @@ export function RealtimePvpPanel({
         />
       </Box>
 
-      {/* TACTICAL FORMATION BOARD (STRATEGY & PET BENCH DIRECTLY UNDERNEATH) */}
+      {/* TACTICAL FORMATION BOARD */}
       {!realtime.pvpState && !realtime.isQueueing && (
         <Box sx={{ display: 'grid', gap: 1.2 }}>
           <TacticalFormationBoard
@@ -460,8 +780,9 @@ export function RealtimePvpPanel({
         </Box>
       )}
 
+      {/* Quick Challenge Dialog */}
       <Dialog open={Boolean(realtime.incomingChallenge && !realtime.pvpState)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 900, pb: 0.5 }}>Thách đấu</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 900, pb: 0.5 }}>Thách đấu trực tiếp</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             <b>{realtime.incomingChallenge?.fromName}</b> · {realtime.incomingChallenge?.fromRating} Elo
@@ -485,6 +806,50 @@ export function RealtimePvpPanel({
             sx={{ textTransform: 'none', fontWeight: 800 }}
           >
             Nhận đấu
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Room Invitation Dialog */}
+      <Dialog open={Boolean(realtime.incomingRoomInvite && !realtime.pvpState)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 900, pb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <RoomIcon sx={{ color: '#fbbf24' }} /> Lời mời vào phòng PvP
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            Huấn luyện viên <b>{realtime.incomingRoomInvite?.fromName}</b> ({realtime.incomingRoomInvite?.fromRating} Elo) mời bạn tham gia phòng đấu <b>{realtime.incomingRoomInvite?.roomCode}</b>!
+          </Typography>
+          {realtime.incomingRoomInvite?.fromPet && (
+            <Chip
+              size="small"
+              label={`Linh thú: ${realtime.incomingRoomInvite.fromPet.name} (${realtime.incomingRoomInvite.fromPet.element})`}
+              color="warning"
+              variant="outlined"
+              sx={{ fontWeight: 700 }}
+            />
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={realtime.declineRoomInvite}
+            sx={{ textTransform: 'none' }}
+          >
+            Từ chối
+          </Button>
+          <Button
+            variant="contained"
+            color="warning"
+            disabled={!selectedCreature}
+            onClick={() => {
+              if (realtime.incomingRoomInvite && selectedCreature) {
+                const code = realtime.incomingRoomInvite.roomCode;
+                realtime.declineRoomInvite();
+                void handleJoinRoom(code);
+              }
+            }}
+            sx={{ textTransform: 'none', fontWeight: 800 }}
+          >
+            Vào phòng đấu
           </Button>
         </DialogActions>
       </Dialog>

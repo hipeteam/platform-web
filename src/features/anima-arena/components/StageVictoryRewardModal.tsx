@@ -11,7 +11,6 @@ import {
 import {
   Paid as GoldIcon,
   Diamond as DiamondIcon,
-  Bolt as BoltIcon,
   EmojiEvents as TrophyIcon,
   Replay as ReplayIcon,
   ArrowForward as ArrowForwardIcon,
@@ -25,16 +24,23 @@ import { BEAST_CATALOG } from '../services/beastCatalog';
 import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { AI_CHALLENGES } from './BeastArenaGame';
 import { MythicBeastVisual } from './MythicBeastVisual';
-import { resolveStaminaCost } from '../services/beastEconomy';
+import { DAILY_REPLAY_GEM_LIMIT, resolveStaminaCost } from '../services/beastEconomy';
 import { ELEMENT_CHART } from '../services/combatDamageEngine';
 
 export interface StageVictoryRewardModalProps {
   open: boolean;
-  outcome: 'victory' | 'defeat';
+  outcome: 'victory' | 'defeat' | 'timeout';
   mode: 'pve' | 'ai';
   stageIdx: number;
   aiChallengeIdx: number;
-  lastReward: { gold: number; gems: number; firstClear: boolean; exp?: number } | null;
+  lastReward: {
+    gold: number;
+    gems: number;
+    firstClear: boolean;
+    exp?: number;
+    dailyGems?: number;
+    dailyGemLimitReached?: boolean;
+  } | null;
   playerUnits: CombatBeastUnit[];
   playerTeam: PlayerBeast[];
   currentStamina: number;
@@ -76,8 +82,24 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
       : CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
 
   const isPve = mode === 'pve';
+  const currentStageKind = isPve
+    ? CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)]?.kind
+    : undefined;
   const hasNextPveStage = isPve && stageIdx < CAMPAIGN_STAGES.length - 1;
   const hasNextAiStage = !isPve && aiChallengeIdx < AI_CHALLENGES.length - 1;
+  const gemRewardNote = lastReward?.gems
+    ? lastReward.dailyGems
+      ? `Thưởng lặp lại · giới hạn ${DAILY_REPLAY_GEM_LIMIT}💎 mỗi ngày (reset 00:00 UTC).`
+      : undefined
+    : !isPve
+      ? 'Thử thách AI không tặng kim cương.'
+      : !lastReward?.firstClear
+        ? lastReward?.dailyGemLimitReached
+          ? `Đã đạt giới hạn ${DAILY_REPLAY_GEM_LIMIT}💎 thưởng lặp lại hôm nay.`
+          : currentStageKind === 'elite' || currentStageKind === 'boss' || currentStageKind === 'final'
+            ? `Ải tinh anh, trùm và cuối có thưởng lặp lại, tối đa ${DAILY_REPLAY_GEM_LIMIT}💎/ngày.`
+            : `Ải thường không có kim cương lặp lại; giới hạn chung là ${DAILY_REPLAY_GEM_LIMIT}💎/ngày.`
+        : 'Ải thường không có phần thưởng kim cương.';
   const hasNextStage = hasNextPveStage || hasNextAiStage;
 
   const nextStageIdx = stageIdx + 1;
@@ -102,7 +124,8 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
     ),
   );
 
-  if (outcome === 'defeat') {
+  if (outcome !== 'victory') {
+    const isTimeout = outcome === 'timeout';
     return (
       <Dialog
         open={open}
@@ -112,23 +135,31 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
           sx: {
             borderRadius: 3,
             bgcolor: '#0f172a',
-            border: '2px solid rgba(239, 68, 68, 0.45)',
-            boxShadow: '0 25px 60px rgba(0,0,0,0.9), 0 0 30px rgba(239, 68, 68, 0.25)',
+            border: isTimeout ? '2px solid rgba(251, 191, 36, 0.5)' : '2px solid rgba(239, 68, 68, 0.45)',
+            boxShadow: isTimeout
+              ? '0 25px 60px rgba(0,0,0,0.9), 0 0 30px rgba(251, 191, 36, 0.2)'
+              : '0 25px 60px rgba(0,0,0,0.9), 0 0 30px rgba(239, 68, 68, 0.25)',
             color: '#f8fafc',
             p: 2.5,
           },
         }}
       >
         <DialogContent sx={{ p: 0, textAlign: 'center' }}>
-          <Box sx={{ fontSize: '3rem', mb: 0.5 }}>💀</Box>
-          <Typography variant="h5" sx={{ fontWeight: 900, color: '#f87171', letterSpacing: '0.04em' }}>
-            CHƯA THỂ VƯỢT QUA!
+          <Box sx={{ fontSize: '3rem', mb: 0.5 }}>{isTimeout ? '⏱️' : '💀'}</Box>
+          <Typography variant="h5" sx={{ fontWeight: 900, color: isTimeout ? '#fbbf24' : '#f87171', letterSpacing: '0.04em' }}>
+            {isTimeout ? 'HẾT THỜI GIAN!' : 'CHƯA THỂ VƯỢT QUA!'}
           </Typography>
           <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5, fontWeight: 700 }}>
             {isPve ? `Ải ${stageIdx + 1}: ${currentStageDef.title}` : `Thử thách AI: ${currentStageDef.title}`}
           </Typography>
 
-          {defeatTip && (
+          {isTimeout && (
+            <Typography variant="body2" sx={{ color: '#fcd34d', mt: 1, fontWeight: 700 }}>
+              Trận đấu đã đạt giới hạn 9 phút và không được tính là vượt ải. Hãy thử lại với đội hình hoặc chiến thuật khác.
+            </Typography>
+          )}
+
+          {!isTimeout && defeatTip && (
             <Box
               sx={{
                 mt: 2,
@@ -261,17 +292,20 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
               </Box>
             </Box>
 
-            {Boolean(lastReward?.gems && lastReward.gems > 0) && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, borderRadius: 1.5, bgcolor: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
-                <DiamondIcon sx={{ color: '#38bdf8', fontSize: 24 }} />
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', fontSize: '0.68rem', fontWeight: 700 }}>Kim Cương</Typography>
-                  <Typography variant="body2" sx={{ color: '#7dd3fc', fontWeight: 900, fontSize: '0.95rem' }}>
-                    +{lastReward?.gems} 💎
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, borderRadius: 1.5, bgcolor: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+              <DiamondIcon sx={{ color: '#38bdf8', fontSize: 24, flexShrink: 0 }} />
+              <Box>
+                <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', fontSize: '0.68rem', fontWeight: 700 }}>Kim Cương</Typography>
+                <Typography variant="body2" sx={{ color: '#7dd3fc', fontWeight: 900, fontSize: '0.95rem' }}>
+                  +{lastReward?.gems || 0} 💎
+                </Typography>
+                {gemRewardNote && (
+                  <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', lineHeight: 1.25, mt: 0.25 }}>
+                    {gemRewardNote}
                   </Typography>
-                </Box>
+                )}
               </Box>
-            )}
+            </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, borderRadius: 1.5, bgcolor: 'rgba(168, 85, 247, 0.1)', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
               <ShieldIcon sx={{ color: '#c084fc', fontSize: 24 }} />

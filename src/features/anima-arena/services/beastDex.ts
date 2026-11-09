@@ -57,6 +57,12 @@ const DEX: Record<string, { lore: string; passive?: string }> = {
   bone_sentinel: { lore: 'Cốt binh hắc giáp canh lối mộ. Khi khiên xương dựng lên, cả đàn có thời gian lấy lại thế đứng.' },
   spore_mushnub: { lore: 'Nấm bào tử mọc ở chân rễ ẩm. Bụi mũ nấm làm dịu vết thương và xua lớp độc bám trên đồng đội.' },
   gaia_wisp: { lore: 'Hồn mộc cổ trôi giữa rừng sâu như bóng cây lạc rễ. Nó gọi rễ linh lên khóa bước chân kẻ lạ.' },
+  // --- Thỏ Linh ---
+  rabbit_moon: { lore: 'Ngọc Thố phàm trần thân hình nhỏ nhắn lanh lợi, hấp thụ linh khí cây cỏ thảo dược để hồi phục sinh lực cho bạn đồng hành.' },
+  rabbit_battle: { lore: 'Chiến Thố Hộ Vệ khoác ngọc giáp hộ thân, đứng vững ở tiền tuyến bảo hộ đàn linh thú bằng quyền cước ánh trăng vững vàng.' },
+  // --- Dòng Thú Viễn Cổ & Dị Biến ---
+  aberrant_wolf: { lore: 'Ám Ảnh Ma Lang là loài sói dị biến cổ xưa ngâm mình trong hắc ám vực sâu, mang sát khí cuồng nộ đoạt mạng con mồi.' },
+  void_emperor: { lore: 'Hư Không Siêu Thần là thực thể ma thuật vũ trụ tối cao, đứng trên mọi quy luật sinh học thông thường để cai quản chiều không gian hỗn mang.' },
 };
 
 export function speciesLore(species: BeastSpeciesDef): string {

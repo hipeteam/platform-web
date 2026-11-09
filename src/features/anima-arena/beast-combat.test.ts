@@ -22,8 +22,32 @@ import {
 import { createStarterBeast, beastInventoryService } from './services/beastInventoryService';
 import { BEAST_CATALOG, GROUP_CONFIG, RARITY_CONFIG, P2B_SPECIES_IDS, P3_SPECIES_IDS, P4_SPECIES_IDS, GACHA_RARITY_RATES } from './services/beastCatalog';
 import { resolveTeamSynergy } from './services/factionTraits';
+import {
+  absorbBarrierDamage,
+  grantBarrier,
+  resolveLifestealForHpDamage,
+  tickBarrier,
+} from './services/combatBarrier';
 
 describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () => {
+  it('caps barriers, expires them after their duration, and only allows lifesteal from HP damage', () => {
+    expect(grantBarrier(250, 1000, 300, 1, 2)).toEqual({ barrierHp: 400, barrierTurnsLeft: 2 });
+    expect(absorbBarrierDamage(200, 2, 150)).toEqual({
+      barrierHp: 50,
+      barrierTurnsLeft: 2,
+      remainingDamage: 0,
+    });
+    expect(absorbBarrierDamage(200, 2, 250)).toEqual({
+      barrierHp: 0,
+      barrierTurnsLeft: 0,
+      remainingDamage: 50,
+    });
+    expect(tickBarrier(100, 1)).toEqual({ barrierHp: 0, barrierTurnsLeft: 0 });
+    expect(resolveLifestealForHpDamage(100, 200, 0)).toBe(0);
+    expect(resolveLifestealForHpDamage(100, 200, 80)).toBe(40);
+    expect(resolveLifestealForHpDamage(100, 200, 250)).toBe(100);
+  });
+
   it('correctly calculates elemental advantage across the 9 elements chart', () => {
     // Fire vs Nature & Ice
     const fireVsNature = getElementMultiplier('fire', 'nature');
@@ -429,7 +453,7 @@ describe('P3 roster 50 → 75 and faction 2/3', () => {
 
 describe('P4 roster plus selected unused models', () => {
   it('adds 25 species that unlock new 3v3 cores', () => {
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(123);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(122);
     expect(P4_SPECIES_IDS).toHaveLength(29);
     expect(BEAST_CATALOG.aurora_elk.role).toBe('ranged');
     expect(BEAST_CATALOG.aurora_elk.element).toBe('light');
@@ -452,5 +476,14 @@ describe('campaign encounter size', () => {
     expect(boss[0]?.formationSlot).toBe(1);
     expect(boss[0]?.visualScale).toBeGreaterThan(1);
     expect(boss[1]?.formationSlot).toBeGreaterThanOrEqual(4);
+
+    const stage4Foes = stageEncounter({
+      ...CAMPAIGN_STAGES[6],
+      team: [
+        ...CAMPAIGN_STAGES[6].team,
+        { speciesId: 'fox_spirit', name: 'Linh Hồ', level: 12, stage: 1, rarity: 'Common' },
+      ],
+    });
+    expect(stage4Foes.map((unit) => unit.formationSlot)).toEqual([1, 2, 4, 7]);
   });
 });

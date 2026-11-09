@@ -74,7 +74,6 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   lumen_hare: {
     id: 'lumen_hare', pokedexId: 1068, name: 'Tiểu Quang Thố', title: 'Thố Nhỏ Nguyệt Tộc', group: 'beast', archetype: 'rabbit',
     element: 'light', role: 'support', rarity: 'Common', stage: 1, season: 'aurora',
-    evolvesTo: 'rabbit_moon', evolveLevel: 16,
     passiveTrait: { id: 'lumen_hop', name: 'Nhảy Sáng', description: 'Đầu trận tăng 15% Tốc độ xuất chiêu, thoăn thoắt di chuyển bảo vệ an toàn cho bản thân.' },
     baseStats: { hp: 410, atk: 42, def: 38, spd: 110, critRate: 0.12, critDmg: 1.5 },
     skills: [
@@ -194,7 +193,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   rift_wolf: {
     id: 'rift_wolf', pokedexId: 1078, name: 'Lang Rách', title: 'Nanh Khe', group: 'aberrant', archetype: 'wolf',
-    element: 'lightning', role: 'fighter', rarity: 'Common', stage: 1, evolvesTo: 'aberrant_wolf', evolveLevel: 24, season: 'eclipse',
+    element: 'lightning', role: 'fighter', rarity: 'Common', stage: 1, season: 'eclipse',
     passiveTrait: { id: 'rift_hide', name: 'Da Khe', description: 'Sói dị biến bước ra từ vết nứt hư không, toàn thân bao bọc bởi những tia lôi điện bất định.' },
     baseStats: { hp: 640, atk: 88, def: 70, spd: 92, critRate: 0.16, critDmg: 1.55 },
     skills: [

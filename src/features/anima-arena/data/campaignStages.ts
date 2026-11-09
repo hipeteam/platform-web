@@ -198,7 +198,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     team: [
       { speciesId: 'gaia_titan', name: 'Gaia', level: 40, stage: 3, rarity: 'Rare' },
       { speciesId: 'bloom_beast', name: 'Cự Thảo', level: 38, stage: 2, rarity: 'Rare' },
-      { speciesId: 'rabbit_celestial', name: 'Tiên Thố', level: 38, stage: 3, rarity: 'Epic' },
+      { speciesId: 'rabbit_battle', name: 'Chiến Thố Hộ Vệ', level: 38, stage: 2, rarity: 'Rare' },
     ],
   }),
   stage({
@@ -328,7 +328,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     team: [
       { speciesId: 'dawn_lion', name: 'Sư Tử Bình Minh', level: 63, stage: 1, rarity: 'Legendary' },
       { speciesId: 'aberrant_wolf', name: 'Ma Lang', level: 62, stage: 2, rarity: 'Rare' },
-      { speciesId: 'rabbit_celestial', name: 'Tiên Thố', level: 61, stage: 3, rarity: 'Epic' },
+      { speciesId: 'rabbit_battle', name: 'Chiến Thố Hộ Vệ', level: 61, stage: 2, rarity: 'Rare' },
     ],
   }),
   stage({
@@ -367,10 +367,10 @@ export function stageEncounter(stage: CampaignStage): Array<CampaignEnemyPreview
         ? [0, 2]
         : count === 3
           ? [0, 1, 2]
-          : [0, 1, 4, 5];
+          : [1, 2, 4, 7];
   return stage.team.slice(0, count).map((unit, index) => ({
     ...unit,
-    formationSlot: slots[index] ?? index,
+    formationSlot: ('formationSlot' in unit && typeof (unit as { formationSlot?: number }).formationSlot === 'number') ? (unit as { formationSlot: number }).formationSlot : (slots[index] ?? index),
     visualScale: 1,
   }));
 }

@@ -35,11 +35,16 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     resetTelemetryForTests();
   });
 
-  it('accepts the 103-species catalog with unique ids and skills', () => {
+  it('accepts the 122-species catalog with unique ids and skills', () => {
     const issues = validateBeastCatalog();
     expect(issues.filter((issue) => issue.level === 'error')).toEqual([]);
     expect(catalogIsReleaseReady()).toBe(true);
-    expect(Object.keys(BEAST_CATALOG)).toHaveLength(123);
+    expect(Object.keys(BEAST_CATALOG)).toHaveLength(122);
+    expect(BEAST_CATALOG.rabbit_battle.evolvesTo).toBeUndefined();
+    expect(BEAST_CATALOG.rabbit_battle.stage).toBe(2);
+    expect(BEAST_CATALOG).not.toHaveProperty('rabbit_celestial');
+    expect(BEAST_CATALOG.static_finch.evolvesTo).toBeUndefined();
+    expect(BEAST_CATALOG.volt_osprey.stage).toBe(1);
   });
 
   it('enforces pyramid rarity distribution: Common > Rare > Epic > Legendary > Mythic', () => {
@@ -51,6 +56,20 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(counts.Rare).toBeGreaterThan(counts.Epic);
     expect(counts.Epic).toBeGreaterThan(counts.Legendary);
     expect(counts.Legendary).toBeGreaterThan(counts.Mythic);
+  });
+
+  it('checks evolution tree biological rules and element consistency', () => {
+    expect(validateBeastCatalog().filter((issue) => issue.level === 'error')).toEqual([]);
+    Object.values(BEAST_CATALOG).forEach((def) => {
+      if (!def.evolvesTo) return;
+      const target = BEAST_CATALOG[def.evolvesTo];
+      expect(target).toBeDefined();
+      if (!target) return;
+      expect(target.element).toBe(def.element);
+      expect(target.group).toBe(def.group);
+      expect(target.archetype).toBe(def.archetype);
+      expect(target.stage).toBe(def.stage + 1);
+    });
   });
 
   it('rotates a live-ops feature that only lists real species', () => {

@@ -98,7 +98,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
   // 1. BEAST GROUP: Linh thú tự nhiên (Cute -> Dũng mãnh)
   // =========================================================================
 
-  // --- RABBIT LINE (Support / Healer: Ngọc Thố -> Chiến Thố -> Nguyệt Cung Tiên Thố) ---
+  // --- RABBIT LINE (Support / Healer: Ngọc Thố -> Chiến Thố) ---
   rabbit_moon: {
     id: 'rabbit_moon',
     pokedexId: 1001,
@@ -132,8 +132,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'support',
     rarity: 'Rare',
     stage: 2,
-    evolvesTo: 'rabbit_celestial',
-    evolveLevel: 32,
     passiveTrait: { id: 'lunar_aura', name: 'Hào Quang Nguyệt Linh', description: 'Giảm 15% sát thương toàn đội nhận vào.' },
     baseStats: { hp: 650, atk: 68, def: 64, spd: 105, critRate: 0.16, critDmg: 1.55 },
     skills: [
@@ -143,27 +141,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     ],
     description: 'Khoác giáp ngọc bích, sử dụng quyền pháp nhanh nhẹn kết hợp ma pháp ánh trăng bảo hộ bạn đồng hành.',
   },
-  rabbit_celestial: {
-    id: 'rabbit_celestial',
-    pokedexId: 1003,
-    name: 'Nguyệt Cung Tiên Thố',
-    title: 'Thánh Linh Cung Quảng',
-    group: 'beast',
-    archetype: 'rabbit',
-    element: 'light',
-    role: 'support',
-    rarity: 'Epic',
-    stage: 3,
-    passiveTrait: { id: 'immortal_moon', name: 'Nguyệt Cung Bất Diệt', description: 'Khi đồng đội tử trận, tự động hồi sinh với 35% HP (1 lần/trận).' },
-    baseStats: { hp: 940, atk: 92, def: 95, spd: 125, critRate: 0.20, critDmg: 1.7 },
-    skills: [
-      { id: 'celestial_staff', name: 'Ngọc Trượng Hào Quang', element: 'light', power: 65, energyCost: 0, category: 'special', description: 'Đập trượng giải trừ hiệu ứng xấu, hồi 1 Năng lượng' },
-      { id: 'moonlight_sanctuary', name: 'Thánh Vực Ánh Trăng', element: 'light', power: 0, energyCost: 2, category: 'status', description: 'Tạo Khiên bằng 28% HP tối đa cho toàn đội', effectType: 'barrier', barrierPercent: 0.28, effectDuration: 3 },
-      { id: 'celestial_rebirth', name: 'Nguyệt Quang Vạn Linh Trùng Sinh', element: 'light', power: 160, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch, hồi 20% HP tối đa và tăng công cho đồng minh', healPercent: 20, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1.0, effectDuration: 2 },
-    ],
-    description: 'Thần thú ngự tại Cung Quảng Hàn, nắm giữ quyền năng chữa lành và điều khiển dòng ánh sáng tinh tú.',
-  },
-
   // --- FOX LINE (Assassin: Linh Hồ -> Tam Vĩ Hỏa Hồ) ---
   fox_spirit: {
     id: 'fox_spirit',
@@ -215,7 +192,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     name: 'Tiểu Thủy Quy',
     title: 'Thủy Giáp Vệ Sĩ',
     group: 'beast',
-    archetype: 'ray',
+    archetype: 'turtle',
     element: 'water',
     role: 'tank',
     rarity: 'Common',
@@ -465,8 +442,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'fighter',
     rarity: 'Rare',
     stage: 1,
-    evolvesTo: 'raptor_frost',
-    evolveLevel: 30,
     passiveTrait: { id: 'pack_hunter', name: 'Săn Theo Bầy', description: 'Tăng 15% Tốc độ và Bạo kích khi có đồng đội cùng nhóm Ancient.' },
     baseStats: { hp: 580, atk: 88, def: 55, spd: 110, critRate: 0.22, critDmg: 1.7 },
     skills: [
@@ -487,8 +462,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'assassin',
     rarity: 'Rare',
     stage: 2,
-    evolvesTo: 'rex_primordial',
-    evolveLevel: 45,
     passiveTrait: { id: 'glacial_strike', name: 'Băng Phách Sát Khí', description: 'Đòn đánh bạo kích có 40% làm Đóng Băng đối thủ 1 lượt.' },
     baseStats: { hp: 780, atk: 116, def: 72, spd: 125, critRate: 0.28, critDmg: 1.9 },
     skills: [
@@ -508,7 +481,9 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'earth',
     role: 'fighter',
     rarity: 'Legendary',
-    stage: 3,
+    stage: 2,
+    evolvesTo: 'tyrant_rex_emperor',
+    evolveLevel: 45,
     passiveTrait: { id: 'apex_predator', name: 'Đỉnh Cao Chuỗi Thức Ăn', description: 'Đòn đánh bỏ qua 30% giáp của mọi đối thủ.' },
     baseStats: { hp: 1100, atk: 142, def: 105, spd: 98, critRate: 0.30, critDmg: 2.1 },
     skills: [
@@ -534,8 +509,6 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'controller',
     rarity: 'Common',
     stage: 1,
-    evolvesTo: 'slime_crystal',
-    evolveLevel: 20,
     passiveTrait: { id: 'gel_body', name: 'Thân Thể Thạch Dẻo', description: 'Giảm 25% sát thương vật lý nhận vào.' },
     baseStats: { hp: 480, atk: 45, def: 60, spd: 50, critRate: 0.10, critDmg: 1.5 },
     skills: [
@@ -622,7 +595,9 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'fire',
     role: 'support',
     rarity: 'Legendary',
-    stage: 3,
+    stage: 2,
+    evolvesTo: 'eternal_phoenix_god',
+    evolveLevel: 45,
     passiveTrait: { id: 'rebirth_flame', name: 'Niết Bàn Trùng Sinh', description: 'Khi nhận sát thương kết liễu, tự động hồi sinh với 50% HP (1 lần/trận).' },
     baseStats: { hp: 1020, atk: 130, def: 95, spd: 115, critRate: 0.25, critDmg: 1.85 },
     skills: [
@@ -647,9 +622,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'dark',
     role: 'assassin',
     rarity: 'Rare',
-    stage: 2,
-    evolvesTo: 'void_emperor',
-    evolveLevel: 50,
+    stage: 1,
     passiveTrait: { id: 'shadow_frenzy', name: 'Cuồng Nộ Bóng Đêm', description: 'Mỗi lần tiêu diệt kẻ địch, hồi đầy Năng lượng và nhận 100% Bạo kích lượt kế.' },
     baseStats: { hp: 760, atk: 122, def: 64, spd: 130, critRate: 0.32, critDmg: 2.0 },
     skills: [
@@ -669,7 +642,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'dark',
     role: 'controller',
     rarity: 'Mythic',
-    stage: 3,
+    stage: 1,
     passiveTrait: { id: 'pressure_god', name: 'Uy Áp Thần Thánh', description: 'Giảm 25% toàn bộ sát thương của phe địch đối diện.' },
     baseStats: { hp: 1150, atk: 145, def: 102, spd: 138, critRate: 0.35, critDmg: 2.2 },
     skills: [
@@ -833,7 +806,9 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'light',
     role: 'fighter',
     rarity: 'Legendary',
-    stage: 1,
+    stage: 2,
+    evolvesTo: 'solar_lion_king',
+    evolveLevel: 45,
     passiveTrait: { id: 'first_light', name: 'Ý Chí Rạng Đông', description: 'Tăng công cho đồng minh để mở nhịp phản công.' },
     baseStats: { hp: 760, atk: 98, def: 76, spd: 88, critRate: 0.18, critDmg: 1.65 },
     skills: [
@@ -892,7 +867,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     pokedexId: 1025,
     name: 'Lôi Ưng Dương',
     title: 'Móng Sét Trên Sóng',
-    group: 'mythic',
+    group: 'beast',
     archetype: 'phoenix',
     element: 'lightning',
     role: 'ranged',
@@ -977,7 +952,9 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'earth',
     role: 'fighter',
     rarity: 'Common',
-    stage: 1,
+    stage: 2,
+    evolvesTo: 'titan_boar_king',
+    evolveLevel: 40,
     passiveTrait: { id: 'stone_hide', name: 'Da Đá Phản Lực', description: 'Nhận đòn rồi trả 25% sát thương đã xuyên khiên.' },
     baseStats: { hp: 720, atk: 88, def: 92, spd: 62, critRate: 0.14, critDmg: 1.55 },
     skills: [
@@ -1013,13 +990,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     name: 'Tước Tĩnh Điện',
     title: 'Tiếng Hót Có Tia',
     group: 'beast',
-    archetype: 'rodent',
+    archetype: 'phoenix',
     element: 'lightning',
     role: 'ranged',
     rarity: 'Common',
     stage: 1,
-    evolvesTo: 'volt_osprey',
-    evolveLevel: 20,
     passiveTrait: { id: 'static_chirp', name: 'Hót Tĩnh Điện', description: 'Đòn đánh xa nhỏ, xuyên một phần giáp xạ thủ.' },
     baseStats: { hp: 390, atk: 78, def: 36, spd: 118, critRate: 0.18, critDmg: 1.6 },
     skills: [
@@ -1139,7 +1114,9 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     element: 'light',
     role: 'fighter',
     rarity: 'Legendary',
-    stage: 1,
+    stage: 2,
+    evolvesTo: 'astral_white_tiger',
+    evolveLevel: 45,
     passiveTrait: { id: 'obsidian_guard', name: 'Da Trắng', description: 'Đấu sĩ Quang phản đòn. Hổ trắng phía Tây của Tứ Tượng.' },
     baseStats: { hp: 820, atk: 110, def: 86, spd: 92, critRate: 0.2, critDmg: 1.7 },
     skills: [
@@ -1266,7 +1243,6 @@ const SHARD_SHOP_SPECIES_IDS = [
   'void_emperor',
   'phoenix_solar',
   'rex_primordial',
-  'rabbit_celestial',
   'inferno_dragon',
   'leviathan_cannon',
   'golem_rune',

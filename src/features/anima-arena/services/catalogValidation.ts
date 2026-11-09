@@ -15,6 +15,8 @@ export function validateBeastCatalog(
   const ids = new Set<string>();
   const pokedex = new Set<number>();
   const skillIds = new Set<string>();
+  const evolutionParents = new Map<string, string>();
+  const evolutionStates = new Map<string, 'visiting' | 'visited'>();
 
   if (species.length < 103) {
     issues.push({ level: 'error', message: `Catalog có ${species.length} loài, mốc tối thiểu là 103.` });
@@ -41,7 +43,43 @@ export function validateBeastCatalog(
         issues.push({ level: 'error', message: `${entry.id}.${skill.id} hệ ${skill.element}, thú hệ ${entry.element}.` });
       }
     });
+    if (entry.evolvesTo) {
+      const target = catalog[entry.evolvesTo];
+      if (!target) {
+        issues.push({ level: 'error', message: `${entry.id} tiến hóa tới loài không tồn tại ${entry.evolvesTo}.` });
+      } else {
+        if (entry.element !== target.element) {
+          issues.push({ level: 'error', message: `${entry.id} -> ${target.id} đổi hệ ${entry.element} sang ${target.element}.` });
+        }
+        if (entry.group !== target.group || entry.archetype !== target.archetype) {
+          issues.push({ level: 'error', message: `${entry.id} -> ${target.id} không cùng nhóm hoặc loài.` });
+        }
+        if (target.stage !== entry.stage + 1) {
+          issues.push({ level: 'error', message: `${entry.id} stage ${entry.stage} -> ${target.id} stage ${target.stage}, phải tăng đúng một giai đoạn.` });
+        }
+        const previousParent = evolutionParents.get(target.id);
+        if (previousParent) {
+          issues.push({ level: 'error', message: `${target.id} có nhiều loài tiến hóa cha: ${previousParent} và ${entry.id}.` });
+        } else {
+          evolutionParents.set(target.id, entry.id);
+        }
+      }
+    }
   });
+
+  const visitEvolution = (id: string): void => {
+    const state = evolutionStates.get(id);
+    if (state === 'visited') return;
+    if (state === 'visiting') {
+      issues.push({ level: 'error', message: `Phát hiện chu kỳ tiến hóa tại ${id}.` });
+      return;
+    }
+    evolutionStates.set(id, 'visiting');
+    const nextId = catalog[id]?.evolvesTo;
+    if (nextId && catalog[nextId]) visitEvolution(nextId);
+    evolutionStates.set(id, 'visited');
+  };
+  species.forEach((entry) => visitEvolution(entry.id));
 
   return issues;
 }

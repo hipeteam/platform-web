@@ -17,12 +17,29 @@ export interface BattlePayout {
   exp: number;
 }
 
+export interface DailyReplayGemReward {
+  gems: number;
+  earnedToday: number;
+  remainingToday: number;
+  eligible: boolean;
+  limitReached: boolean;
+}
+
 export const FIRST_CLEAR_GEMS: Record<CampaignStageKind, number> = {
   normal: 0,
   elite: 8,
   boss: 20,
   final: 40,
 };
+
+export const DAILY_REPLAY_GEM_LIMIT = 20;
+export const DAILY_REPLAY_GEMS: Partial<Record<CampaignStageKind, number>> = {
+  elite: 3,
+  boss: 5,
+  final: 8,
+};
+export const REPLAY_GOLD_RATE = 0.25;
+export const REPLAY_GOLD_CAP = 250;
 
 const FIRST_CLEAR_SHARDS: Record<CampaignStageKind, number> = {
   normal: 0,
@@ -55,6 +72,29 @@ export const STAMINA_COST = {
 export const STAMINA_GEM_PACK = { gems: 80, stamina: 3 };
 export const FORGE_RUNE_COST = { gold: 480, shards: 6 };
 
+export function resolveReplayGoldReward(listedGold: number): number {
+  if (!Number.isFinite(listedGold) || listedGold <= 0) return 0;
+  return Math.min(REPLAY_GOLD_CAP, Math.round(listedGold * REPLAY_GOLD_RATE));
+}
+
+export function resolveDailyReplayGemReward(
+  kind: CampaignStageKind,
+  earnedToday: number,
+): DailyReplayGemReward {
+  const stageReward = DAILY_REPLAY_GEMS[kind] ?? 0;
+  const earned = Math.min(DAILY_REPLAY_GEM_LIMIT, Math.max(0, Math.floor(earnedToday)));
+  const remaining = DAILY_REPLAY_GEM_LIMIT - earned;
+  const gems = Math.min(stageReward, remaining);
+
+  return {
+    gems,
+    earnedToday: earned + gems,
+    remainingToday: remaining - gems,
+    eligible: stageReward > 0,
+    limitReached: stageReward > 0 && remaining - gems === 0,
+  };
+}
+
 export function resolveStaminaCost(
   mode: 'pve' | 'ai',
   kind?: CampaignStageKind,
@@ -72,7 +112,13 @@ export function resolveStaminaCost(
 export function resolveBattlePayout(input: BattlePayoutInput): BattlePayout {
   const kind = input.kind || 'normal';
   if (!input.firstClear) {
-    return { gold: 0, gems: 0, shards: 0, food: 0, exp: 8 };
+    return {
+      gold: input.mode === 'pve' ? resolveReplayGoldReward(input.listedGold) : 0,
+      gems: 0,
+      shards: 0,
+      food: 0,
+      exp: 8,
+    };
   }
   if (input.mode === 'ai') {
     return {

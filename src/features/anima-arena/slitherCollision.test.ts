@@ -12,6 +12,7 @@ import {
   getWallProximity,
   calculateTurnSpeed,
   calculateBotDifficulty,
+  clampViewportToWorld,
 } from "./slitherCollision";
 
 describe("Slither snake-vs-snake collision", () => {
@@ -114,6 +115,12 @@ describe("Slither snake-vs-snake collision", () => {
     expect(proxNear.isNear).toBe(true);
     expect(proxNear.minDistance).toBe(90);
     expect(proxNear.dangerIntensity).toBeCloseTo(0.5, 2);
+  });
+
+  it('keeps the viewport camera inside the arena bounds', () => {
+    expect(clampViewportToWorld(100, 100, 3000, 1000, 1000, 1)).toEqual({ x: 500, y: 500 });
+    expect(clampViewportToWorld(2600, 2600, 3000, 1000, 1000, 1)).toEqual({ x: 2500, y: 2500 });
+    expect(clampViewportToWorld(1500, 1500, 3000, 5000, 5000, 1)).toEqual({ x: 1500, y: 1500 });
   });
 
   it('scales turn inertia progressively with snake segment length', () => {

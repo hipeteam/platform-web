@@ -49,6 +49,29 @@ export function bodySegmentRadius(index: number, length: number): number {
   return Math.max(7, 13 - (index / Math.max(length, 1)) * 4);
 }
 
+export function clampViewportToWorld(
+  cameraX: number,
+  cameraY: number,
+  worldSize: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  zoom = 1
+): { x: number; y: number } {
+  const safeZoom = Math.max(zoom, 0.0001);
+  const halfViewWidth = (viewportWidth / 2) / safeZoom;
+  const halfViewHeight = (viewportHeight / 2) / safeZoom;
+
+  const minX = Math.min(halfViewWidth, worldSize / 2);
+  const maxX = Math.max(worldSize - halfViewWidth, worldSize / 2);
+  const minY = Math.min(halfViewHeight, worldSize / 2);
+  const maxY = Math.max(worldSize - halfViewHeight, worldSize / 2);
+
+  return {
+    x: Math.min(Math.max(cameraX, minX), maxX),
+    y: Math.min(Math.max(cameraY, minY), maxY),
+  };
+}
+
 export function distSqPointToSegment(
   px: number,
   py: number,

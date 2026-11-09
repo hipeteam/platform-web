@@ -21,7 +21,14 @@ import { CampaignMap2D } from './CampaignMap2D';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import { beastInventoryService } from '../services/beastInventoryService';
-import { MAX_STAMINA, resolveBattlePayout, resolveStaminaCost, STAMINA_GEM_PACK } from '../services/beastEconomy';
+import {
+  DAILY_REPLAY_GEM_LIMIT,
+  MAX_STAMINA,
+  resolveBattlePayout,
+  resolveDailyReplayGemReward,
+  resolveStaminaCost,
+  STAMINA_GEM_PACK,
+} from '../services/beastEconomy';
 
 export interface CampaignMapNode {
   id: number;
@@ -73,8 +80,9 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
     listedGold: selected.rewardGold,
     listedGems: selected.rewardGems,
   });
-  const totalStars = Math.min(unlockedThroughId * 3, nodes.length * 3);
-
+  const dailyGemPreview = isFirstClear
+    ? null
+    : resolveDailyReplayGemReward(selected.kind || 'normal', beastInventoryService.getDailyReplayGemProgress().earned);
   return (
     <Box component="section" sx={{ color: '#e2e8f0', height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* Campaign map (left) + quick dispatch card (right) */}
@@ -151,22 +159,26 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
               {selected.title}
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#fde047', fontWeight: 800, fontSize: '0.8rem', mt: 0.3 }}>
-              {isFirstClear ? (
-                <>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
-                    <GoldIcon sx={{ fontSize: 16 }} />
-                    {stagePayout.gold}
-                  </Box>
-                  {stagePayout.gems > 0 && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, color: '#7dd3fc' }}>
-                      <DiamondIcon sx={{ fontSize: 16 }} />
-                      {stagePayout.gems}
-                    </Box>
-                  )}
-                </>
-              ) : (
-                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 800 }}>Đã vượt ải</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
+                <GoldIcon sx={{ fontSize: 16 }} />
+                {stagePayout.gold}
+              </Box>
+              {stagePayout.gems > 0 && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, color: '#7dd3fc' }}>
+                  <DiamondIcon sx={{ fontSize: 16 }} />
+                  {stagePayout.gems}
+                </Box>
               )}
+              {dailyGemPreview?.gems ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, color: '#7dd3fc' }}>
+                  <DiamondIcon sx={{ fontSize: 16 }} />
+                  {dailyGemPreview.gems}/{DAILY_REPLAY_GEM_LIMIT} ngày
+                </Box>
+              ) : !isFirstClear ? (
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 800 }}>
+                  {dailyGemPreview?.eligible ? 'Đủ giới hạn hôm nay' : 'Đã vượt ải'}
+                </Typography>
+              ) : null}
             </Box>
           </Box>
 

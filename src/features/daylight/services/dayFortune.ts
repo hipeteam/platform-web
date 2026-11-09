@@ -130,176 +130,176 @@ export const PRACTICAL_LOTS: PracticalLot[] = [
   {
     number: 1,
     rank: { vi: 'Thượng Cát', en: 'High Fortune', tone: 'great' },
-    name: { vi: 'Thuận Đà Chốt Việc', en: 'Clear Momentum' },
+    name: { vi: 'Thuận Đà Chốt Việc · Bug Tự Tan', en: 'Clear Momentum · Smooth Flow' },
     summary: {
-      vi: 'Đầu óc sáng sủa, làm việc gì cũng dễ vào guồng. Việc khó hoặc cần quyết định nên đẩy lên làm ngay trong buổi sáng.',
-      en: 'Sharp focus and smooth workflow today. Tackle your hardest task or key decision in the morning.',
+      vi: 'Hôm nay tổ nghề gánh còng lưng, đầu óc sáng láng lạ thường. Việc khó hoặc quyết định quan trọng nên đè ra xử lý ngay buổi sáng kẻo chiều lại lười.',
+      en: 'Sharp focus and strong momentum today. Knock out your hardest deliverable before lunch.',
     },
     focusWindow: { vi: '09:00 – 11:00', en: '09:00 – 11:00' },
     doTip: {
-      vi: 'Chốt dứt điểm 1–2 đầu việc quan trọng nhất trước giờ nghỉ trưa; chủ động gửi kết quả sớm.',
+      vi: 'Chốt dứt điểm 1–2 đầu việc khoai nhất trước giờ nghỉ trưa; gửi kết quả sớm để ghi điểm xử lý thần tốc.',
       en: 'Close out your 1–2 highest-priority deliverables before lunch and share updates early.',
     },
     avoidTip: {
-      vi: 'Tránh mở quá nhiều tab hoặc nhảy qua lại giữa các việc vụn vặt làm đứt mạch tập trung.',
+      vi: 'Né mở 20 tab đọc báo dạo hay lướt group hóng drama; đứt mạch tập trung là chiều cày cuốc trong nước mắt.',
       en: 'Avoid context-switching across minor tasks while your focus is peaking.',
     },
     wellnessTip: {
-      vi: 'Uống một cốc nước ấm đầu giờ sáng, đứng dậy vươn vai 3 phút sau khi xong việc chính.',
+      vi: 'Uống ngay cốc nước ấm, duỗi thẳng sống lưng; đừng để cột sống cong hơn cả biểu đồ doanh thu.',
       en: 'Start with a glass of water and stretch your back for 3 minutes after finishing your main task.',
     },
   },
   {
     number: 5,
     rank: { vi: 'Trung Cát', en: 'Good Fortune', tone: 'good' },
-    name: { vi: 'Gỡ Nút Thắt Tồn Đọng', en: 'Untangling Knots' },
+    name: { vi: 'Gỡ Rối Tơ Vò · Đả Thông Kinh Mạch', en: 'Untangling Knots · Bug Hunting' },
     summary: {
-      vi: 'Hôm nay hợp để xử lý các việc còn vướng mắc, dọn dẹp bug/tài liệu cũ hoặc làm rõ những chỗ đang hiểu lệch nhau.',
+      vi: 'Vận số rất hợp để dọn dẹp task tồn đọng, diệt bug lâu năm hoặc làm sáng tỏ những chỗ "nói mãi mà hai bên vẫn hiểu lệch nhau".',
       en: 'A practical day to clear backlog items, fix lingering issues, or align on unclear requirements.',
     },
     focusWindow: { vi: '09:30 – 11:30', en: '09:30 – 11:30' },
     doTip: {
-      vi: 'Chia việc lớn thành từng bước nhỏ, cái nào vướng quá 30 phút thì hỏi trực tiếp người liên quan ngay.',
-      en: 'Break complex work into small steps; if stuck for over 30 minutes, ask a teammate directly.',
+      vi: 'Chỗ nào mập mờ thì gọi hỏi thẳng 2 phút; chia việc lớn thành từng bước nhỏ rồi chém từng khúc một.',
+      en: 'Break complex work into small steps; if stuck for over 30 minutes, ask directly.',
     },
     avoidTip: {
-      vi: 'Đừng tự đoán yêu cầu mập mờ rồi cắm đầu làm; hỏi lại 2 phút tiết kiệm được 2 tiếng sửa lại.',
+      vi: 'Né ngồi đoán mò yêu cầu rồi tự biên tự diễn; đoán sai 2 phút là tối ngồi sửa lại mất 2 tiếng.',
       en: 'Do not guess vague requirements—spend 2 minutes clarifying to save 2 hours of rework.',
     },
     wellnessTip: {
-      vi: 'Cho mắt nghỉ ngơi 10 phút buổi trưa, hạn chế vừa ăn vừa nhìn màn hình điện thoại.',
+      vi: 'Nghỉ trưa nhớ rời màn hình, nhai cơm đàng hoàng chứ đừng vừa gõ phím vừa húp mì.',
       en: 'Rest your eyes for 10 minutes at lunch instead of scrolling through your phone while eating.',
     },
   },
   {
     number: 8,
     rank: { vi: 'Đại Cát', en: 'Great Fortune', tone: 'great' },
-    name: { vi: 'Hợp Tác Hanh Thông', en: 'Smooth Collaboration' },
+    name: { vi: 'Hợp Tác Vui Vẻ · Cả Làng Cùng Win', en: 'Smooth Teamwork · Golden Vibe' },
     summary: {
-      vi: 'Giao tiếp thuận lợi, dễ tìm được tiếng nói chung. Rất hợp để trao đổi công việc, review phương án hoặc xin phê duyệt.',
+      vi: 'Giao tiếp mượt mà như bôi mỡ, nói gì người ta cũng dễ gật đầu. Rất hợp để trao đổi phương án, xin sếp duyệt đề xuất hoặc nhờ vả đồng nghiệp.',
       en: 'Communication flows naturally today. Great for design reviews, team alignment, or approvals.',
     },
     focusWindow: { vi: '10:00 – 11:30', en: '10:00 – 11:30' },
     doTip: {
-      vi: 'Chuẩn bị sẵn 3 gạch đầu dòng ngắn gọn trước khi họp hoặc nhắn tin nhờ đồng nghiệp hỗ trợ.',
+      vi: 'Chuẩn bị sẵn 3 gạch đầu dòng ngắn gọn trước khi trình bày; nói trúng tim đen là việc thông suốt ngay.',
       en: 'Prepare 3 concise bullet points before meetings or when asking colleagues for help.',
     },
     avoidTip: {
-      vi: 'Tránh lan man trong cuộc họp; việc gì đã thống nhất nên tóm tắt lại bằng tin nhắn để khỏi quên.',
+      vi: 'Né sa đà vào các cuộc họp lan man không hồi kết; thống nhất xong là nhắn tóm tắt lại vào nhóm ngay.',
       en: 'Keep meetings on track and write down agreed action items right after.',
     },
     wellnessTip: {
-      vi: 'Rủ đồng nghiệp đi bộ vài phút sau bữa trưa hoặc đổi gió bằng một ly trà ít đường.',
+      vi: 'Rủ đồng nghiệp làm ly trà ít đường, vừa gắn kết tình anh em vừa giúp đầu óc tỉnh táo.',
       en: 'Take a short walk after lunch or switch to low-sugar tea for steady afternoon energy.',
     },
   },
   {
     number: 12,
     rank: { vi: 'Bình Hòa', en: 'Steady Balance', tone: 'steady' },
-    name: { vi: 'Chậm Mà Chắc', en: 'Steady & Thorough' },
+    name: { vi: 'Chậm Mà Chắc · Né Mọi Cú Lừa', en: 'Steady Steps · Dodge the Traps' },
     summary: {
-      vi: 'Nhịp ngày cần sự cẩn thận hơn là tốc độ. Cứ làm tuần tự từng việc, kiểm tra kỹ chi tiết thì chiều sẽ nhàn.',
+      vi: 'Nhịp ngày cần sự cẩn trọng, dục tốc là bốc dục. Cứ bình tĩnh kiểm tra kỹ từng chi tiết thì chiều về nhà rung đùi thanh thản.',
       en: 'Accuracy matters more than speed today. Work methodically and double-check details.',
     },
     focusWindow: { vi: '14:00 – 16:00', en: '14:00 – 16:00' },
     doTip: {
-      vi: 'Kiểm tra lại số liệu, đường dẫn, file đính kèm hoặc chạy test kỹ trước khi bàn giao.',
+      vi: 'Soi kỹ số liệu, đường dẫn, quyền truy cập và test lại cẩn thận trước khi ấn nút gửi bàn giao.',
       en: 'Double-check numbers, links, attachments, or test cases before handing off your work.',
     },
     avoidTip: {
-      vi: 'Không nên vội vàng chốt hoặc bấm gửi/deploy sát giờ tan làm khi chưa rà soát kỹ.',
+      vi: 'Tuyệt đối né bấm Deploy hoặc gửi file quan trọng lúc 17h30 sát giờ về kẻo ăn trọn combo OT.',
       en: 'Avoid rushing deployments or sending important files right before logging off.',
     },
     wellnessTip: {
-      vi: 'Ngồi thẳng lưng, hạ vai xuống khỏi tai và giảm bớt cà phê sau 3 giờ chiều để tối dễ ngủ.',
+      vi: 'Hạ vai xuống, bớt cau mày; sau 15h đừng nạp thêm cà phê kẻo tối đếm cừu tới sáng.',
       en: 'Check your posture, relax your shoulders, and skip late-afternoon caffeine for better sleep.',
     },
   },
   {
     number: 16,
     rank: { vi: 'Thượng Cát', en: 'High Fortune', tone: 'great' },
-    name: { vi: 'Tập Trung Một Mũi Nhọn', en: 'Single-Point Focus' },
+    name: { vi: 'Đóng Cửa Luyện Công · Một Phát Ăn Ngay', en: 'Deep Focus · Single-Point Win' },
     summary: {
-      vi: 'Năng lượng tập trung cao. Nếu tắt bớt thông báo gây xao nhãng, bạn sẽ giải quyết xong khối lượng việc của cả ngày chỉ trong một buổi.',
+      vi: 'Năng lượng tập trung cực đại. Bật chế độ Do Not Disturb, 90 phút sáng nay có thể giải quyết lượng việc của cả 2 ngày.',
       en: 'Deep-work energy is strong. Mute distractions and you can finish a full day’s core work in one block.',
     },
     focusWindow: { vi: '08:45 – 11:15', en: '08:45 – 11:15' },
     doTip: {
-      vi: 'Dành 90 phút đầu ngày không nhìn chat vụn để làm trọn vẹn đầu việc nặng ký nhất.',
+      vi: 'Khóa chat, tắt thông báo, dồn 100% công lực nuốt trọn cục việc khó nhai nhất trong ca sáng.',
       en: 'Block 90 uninterrupted minutes early on to complete your most demanding task.',
     },
     avoidTip: {
-      vi: 'Tránh nhận lời xử lý ngay lập tức những việc không gấp của người khác khi đang dở tay.',
+      vi: 'Né tiện tay nhận thêm mấy việc "nhờ tí xíu" của người khác khi đang trong dòng tập trung cao độ.',
       en: 'Do not let non-urgent requests interrupt your deep-work block; batch them for later.',
     },
     wellnessTip: {
-      vi: 'Sau mỗi chặng làm việc căng, nhìn ra xa 20 giây để mắt đỡ mỏi và uống thêm nước lọc.',
+      vi: 'Làm xong chặng căng nhớ đứng dậy vươn vai nhìn xa 20 giây; máy móc còn nóng máy huống chi con người.',
       en: 'Look away from the screen for 20 seconds after intense sprints and stay hydrated.',
     },
   },
   {
     number: 19,
     rank: { vi: 'Trung Cát', en: 'Good Fortune', tone: 'good' },
-    name: { vi: 'Lắng Nghe & Quan Sát', en: 'Listen & Observe' },
+    name: { vi: 'Lắng Nghe Quan Sát · Tránh Xa Thị Phi', en: 'Calm Observer · Zero Drama' },
     summary: {
-      vi: 'Hôm nay giữ thái độ điềm tĩnh, nghe kỹ trước khi phản hồi sẽ giúp bạn tránh được hiểu lầm không đáng có và nhìn ra cách giải quyết rất gọn.',
+      vi: 'Hôm nay im lặng là vàng, nghe kỹ trước khi gõ phím. Giữ đầu lạnh sẽ giúp bạn né trọn vẹn mấy drama công sở vô thưởng vô phạt.',
       en: 'Listening first and replying second saves time and reveals the simplest solution today.',
     },
     focusWindow: { vi: '13:30 – 15:30', en: '13:30 – 15:30' },
     doTip: {
-      vi: 'Đọc kỹ toàn bộ ngữ cảnh tin nhắn/tài liệu trước khi trả lời; ưu tiên giải pháp đơn giản, dễ làm.',
+      vi: 'Đọc kỹ toàn bộ ngữ cảnh tin nhắn/tài liệu trước khi phản hồi; ưu tiên giải pháp đơn giản, dễ làm nhất.',
       en: 'Read the full context before replying, and favor simple, practical solutions.',
     },
     avoidTip: {
-      vi: 'Tránh tranh cãi hơn thua trên nhóm chat; nếu quá 3 tin nhắn chưa hiểu nhau thì gọi trao đổi nhanh.',
+      vi: 'Né cãi nhau tay đôi trên nhóm chat chung; gõ qua lại 3 tin nhắn chưa hiểu nhau thì gọi trao đổi nhanh 1 phút.',
       en: 'Skip long chat debates—if 3 messages do not resolve it, hop on a quick call.',
     },
     wellnessTip: {
-      vi: 'Thở sâu 3 nhịp khi gặp việc phát sinh bất ngờ; chiều tan làm đúng giờ để nạp lại năng lượng.',
+      vi: 'Hít sâu 3 nhịp khi gặp việc phát sinh; công việc là của công ty còn huyết áp là của chính bạn.',
       en: 'Take 3 slow breaths when surprises pop up, and wrap up on time this evening.',
     },
   },
   {
     number: 24,
     rank: { vi: 'Trung Cát', en: 'Good Fortune', tone: 'good' },
-    name: { vi: 'Sắp Xếp Gọn Gàng', en: 'Clean Slate & Order' },
+    name: { vi: 'Gọn Gàng Ngăn Nắp · Nhẹ Cả Cõi Lòng', en: 'Order & Clarity · Declutter' },
     summary: {
-      vi: 'Mọi thứ đi vào trật tự. Rất hợp để chốt danh sách việc cần làm, dọn gọn bàn làm việc/thư mục và đóng các việc tồn từ đầu tuần.',
+      vi: 'Trật tự được thiết lập lại. Rất thích hợp để dọn sạch desktop, đóng bớt ticket thừa và lên danh sách việc rõ ràng như ban ngày.',
       en: 'A great day for structure: organize priorities, clean up pending items, and set a clear pace.',
     },
     focusWindow: { vi: '09:00 – 10:30', en: '09:00 – 10:30' },
     doTip: {
-      vi: 'Viết ra đúng 3 việc cần hoàn thành hôm nay; gạch bỏ những việc có thể dời sang ngày mai.',
+      vi: 'Viết ra đúng 3 việc then chốt cần làm hôm nay; việc nào không gấp thì dũng cảm dời sang hôm sau.',
       en: 'Write down exactly 3 must-do items for today and defer what does not need immediate action.',
     },
     avoidTip: {
-      vi: 'Tránh ôm đồm làm cùng lúc nhiều thứ khiến cuối ngày việc nào cũng chỉ xong một nửa.',
+      vi: 'Né ôm đồm cùng lúc 5 việc để rồi cuối ngày việc nào cũng "đang làm dở dang 50%".',
       en: 'Avoid starting five things at once and ending the day with five half-done tasks.',
     },
     wellnessTip: {
-      vi: 'Ăn trưa đủ chất, tránh bỏ bữa hoặc ăn qua loa tại bàn làm việc.',
+      vi: 'Dọn sạch góc bàn làm việc, bỏ bớt mấy cốc nước cũ; không gian thoáng thì đầu mới thông.',
       en: 'Have a proper lunch away from your keyboard instead of rushing through a snack.',
     },
   },
   {
     number: 27,
     rank: { vi: 'Bình Hòa', en: 'Steady Balance', tone: 'steady' },
-    name: { vi: 'Giữ Sức Đường Dài', en: 'Pace Yourself' },
+    name: { vi: 'Thong Thả Giữ Sức · Hết Giờ Là Phắn', en: 'Pace Yourself · Leave On Time' },
     summary: {
-      vi: 'Năng lượng ở mức vừa phải, không cần ép bản thân chạy quá sức. Làm chắc phần việc chính, giữ sức khỏe và đầu óc tỉnh táo là thắng lợi.',
+      vi: 'Vận khí bình ổn, làm việc theo nhịp vừa phải. Làm tròn bổn phận, bảo toàn năng lượng và về đúng giờ là chiến thắng vẻ vang.',
       en: 'Energy is steady rather than explosive. Complete your core duties without overextending yourself.',
     },
     focusWindow: { vi: '10:00 – 11:30', en: '10:00 – 11:30' },
     doTip: {
-      vi: 'Ưu tiên hoàn thành việc bắt buộc trong ca, những việc cải tiến phụ có thể lên lịch cho hôm sau.',
+      vi: 'Tập trung hoàn thành việc bắt buộc trong ca; các ý tưởng cải tiến phụ cứ thong thả lên lịch cho ngày mai.',
       en: 'Finish mandatory tasks first and schedule nice-to-have improvements for another day.',
     },
     avoidTip: {
-      vi: 'Đừng nhận thêm việc gấp cuối giờ chiều hoặc thức khuya bù việc khi cơ thể đã báo mỏi.',
+      vi: 'Né nhận "việc gấp bất đắc dĩ" lúc cuối buổi chiều hoặc thức thâu đêm vì mấy cái việc không ai nhớ tới.',
       en: 'Avoid taking on last-minute late-afternoon fire drills or burning midnight oil.',
     },
     wellnessTip: {
-      vi: 'Xoay nhẹ cổ vai gáy giữa giờ chiều, về nhà nghỉ ngơi sớm và ngủ đủ giấc.',
+      vi: 'Đến giờ tan làm là dứt khoát đóng máy; nghỉ ngơi ngủ đủ giấc mới có sức gánh team lâu dài.',
       en: 'Roll your neck and shoulders mid-afternoon, and head home on time for a full night’s rest.',
     },
   },
@@ -307,55 +307,55 @@ export const PRACTICAL_LOTS: PracticalLot[] = [
 
 export const MASTER_QUOTES = {
   vi: [
-    'Việc quan trọng nhất giải quyết xong trước 11h trưa, cả buổi chiều sẽ nhẹ đầu.',
-    'Họp 5 phút rõ việc còn hơn nhắn tin qua lại cả tiếng đồng hồ.',
-    'Yêu cầu chưa rõ thì hỏi lại ngay từ đầu, đừng làm xong rồi mới hỏi.',
-    'Bận mấy cũng nhớ uống nước và đứng dậy duỗi lưng vài phút sau mỗi giờ ngồi máy.',
-    'Một ngày hiệu quả là làm dứt điểm 3 việc cốt lõi, không phải mở 20 tab cùng lúc.',
-    'Kiểm tra kỹ thêm 1 phút trước khi bấm gửi giúp tiết kiệm cả buổi chiều sửa sai.',
-    'Ai nhờ việc phát sinh khi đang bận, cứ hẹn giờ cụ thể: "Xong việc hiện tại mình xem nhé".',
-    'Ăn trưa đàng hoàng, rời màn hình 15 phút thì buổi chiều làm việc mới tỉnh táo.',
-    'Chuyện công việc giữ ở mức rõ ràng, thực tế; đừng để cảm xúc cuốn vào tranh luận dài dòng.',
-    'Cuối giờ chiều dành 5 phút ghi lại việc cho ngày mai rồi yên tâm đóng máy về nghỉ.',
-    'Cột sống, đôi mắt và giấc ngủ tối nay quan trọng không kém bất kỳ deadline nào.',
-    'Làm ra làm, nghỉ ra nghỉ — giữ nhịp đều đặn mới đi được đường dài.',
+    'Việc khó đè ra xử trước 11h trưa, cả buổi chiều ngồi rung đùi uống trà.',
+    'Họp 5 phút giải quyết dứt điểm còn hơn nhắn 50 tin chat rồi giận hờn vu vơ.',
+    'Yêu cầu mập mờ mà không hỏi lại thì sửa bug là cái kết không thể tránh khỏi.',
+    'Bận mấy cũng nhớ uống nước, đừng để quả thận làm việc cật lực hơn cả lúc bạn cày deadline.',
+    'Hiệu quả là làm dứt điểm 2 việc cốt lõi, không phải mở 30 tab rồi ngồi ngắm màn hình.',
+    'Kiểm tra kỹ 1 phút trước khi gửi file, cứu vãn cả buổi tối không phải ăn cơm chan nước mắt.',
+    'Ai nhờ việc gấp lúc đang dở tay, cứ bảo: "Xong task này mình xem" — tự khắc việc hết gấp.',
+    'Rời màn hình 15 phút lúc ăn trưa, buổi chiều não mới hồi sinh để gánh team.',
+    'Deploy vào chiều thứ Sáu là cách nhanh nhất để có một cuối tuần bận rộn trong cay đắng.',
+    'Một cái gật đầu dễ dãi lúc 17h30 có thể đổi lấy 3 tiếng OT không người công nhận.',
+    'Cột sống là vô giá, deadline có thể dời, nhưng lưng còng thì không thể duỗi thẳng.',
+    'Làm hết sức, hết giờ là phắn — giữ sức bền mới là người chiến thắng cuối cùng.',
   ],
   en: [
-    'Finish your hardest task before 11 AM and the whole afternoon feels lighter.',
-    'A 5-minute direct conversation beats an hour of back-and-forth chat messages.',
-    'Clarify ambiguous requirements upfront instead of rebuilding after the fact.',
-    'No matter how busy, drink water and stretch your back for a couple of minutes every hour.',
-    'Productivity is finishing 3 real priorities, not keeping 20 browser tabs open.',
-    'One extra minute of review before sending saves an entire afternoon of hotfixes.',
-    'When urgent side-requests appear, protect your focus: "I will check right after this task."',
-    'Step away from your screen at lunch so your afternoon brain actually works.',
-    'Keep work discussions factual and brief; never let ego drag out a simple thread.',
-    'Spend 5 minutes at wrap-up listing tomorrow’s top tasks, then log off cleanly.',
-    'Your posture, eyesight, and sleep tonight matter just as much as any deadline.',
-    'Work with focus, rest without guilt—steady pacing wins the long game.',
+    'Crush the hardest task before 11 AM, then enjoy a peaceful afternoon.',
+    'A 5-minute call saves 50 passive-aggressive Slack messages.',
+    'Vague requirements you don’t question will haunt you in production.',
+    'Drink water—your kidneys shouldn’t work harder than your CPU.',
+    'Productivity is shipping 2 real things, not staring at 30 open browser tabs.',
+    'One minute of sanity-checking prevents an entire evening of emergency fixes.',
+    'When asked for "a quick favor" mid-flow, say: "Right after this task"—it weeds out fake urgency.',
+    'Step away from your screen at lunch so your brain actually reboots.',
+    'Never deploy on Friday afternoon unless you love crying on weekends.',
+    'Nodding politely at 17:30 is a direct ticket to 3 hours of unpaid overtime.',
+    'Your spine is priceless; deadlines can slide, but bad posture is forever.',
+    'Work with purpose, log off on time—pacing wins the marathon.',
   ],
 };
 
 export const LOT_ACCEPT_LABELS = {
   vi: [
-    '🎋 Nhận Quẻ · Vào Việc Thôi!',
-    '✨ Đã Rõ · Tập Trung Việc Chính',
-    '🍵 Nhớ Lời Dặn · Làm Vừa Sức',
-    '🚀 Chốt Quẻ · Hôm Nay Gọn Việc!',
-    '👍 Ok Quẻ Này · Triển Khai Luôn',
-    '🧘 Giữ Nhịp Đều · Chiều Về Đúng Giờ',
-    '🍀 Nhận Lộc Ngày Mới',
-    '☕ Sẵn Sàng Cho Hôm Nay',
+    '🎋 Đã Nhận Quẻ · Vào Việc Thôi!',
+    '🚀 Chốt Kèo · Hôm Nay Mượt Mà!',
+    '☕ Bỏ Bụng Lời Dặn · Hết Giờ Là Về',
+    '🔥 Triển Khai Luôn · Sếp Khen Tới Tấp',
+    '🧘 Quẻ Chuẩn Đét · Giữ Vững Cột Sống',
+    '🍵 Nhận Lộc Đầu Ngày · Tươi Không Cần Tưới',
+    '👍 Quẻ Này Hợp Gu · Chinh Phục Deadline',
+    '✨ Khắc Cốt Ghi Tâm · Chiến Thôi!',
   ],
   en: [
-    '🎋 Got It · Let’s Focus!',
-    '✨ Clear Plan · Start Strong',
-    '🍵 Noted · Pace Yourself Today',
-    '🚀 Lock It In · Productive Day Ahead',
-    '👍 Good Reading · Let’s Roll',
-    '🧘 Steady Pace · Leave On Time',
-    '🍀 Ready for Today',
-    '☕ Let’s Have a Good Workday',
+    '🎋 Got the Lot · Let’s Roll!',
+    '🚀 Locked In · Smooth Sailing!',
+    '☕ Advice Taken · Home On Time',
+    '🔥 Let’s Ship · High Velocity',
+    '🧘 Spot On · Protect the Spine',
+    '🍵 Good Omens · Fresh Energy',
+    '👍 Matches My Vibe · Beat Deadlines',
+    '✨ Noted & Ready · Let’s Do This!',
   ],
 };
 
@@ -570,25 +570,25 @@ function verdict(
   if (lang === 'vi') {
     if (kind === 'same') {
       return weekend
-        ? 'Tuổi hợp ngày, cuối tuần thong thả nghỉ ngơi lấy lại sức.'
-        : 'Tuổi hợp ngày, tập trung dứt điểm việc chính sẽ rất trôi chảy.';
+        ? 'Tuổi hợp ngày như cá gặp nước, cuối tuần cứ thong thả sạc pin, việc đời để thứ Hai tính.'
+        : 'Tuổi hợp ngày, tổ nghề độ mượt mà; tập trung dứt điểm việc chính là chiều thảnh thơi rung đùi.';
     }
     if (kind === 'day-feeds') {
       return weekend
-        ? `Ngày tương sinh nâng đỡ tuổi bạn. Ra ngoài hướng ${direction} đổi gió rất hợp.`
-        : 'Ngày tương sinh nâng đỡ, thuận lợi để chốt việc quan trọng hoặc trao đổi với đồng nghiệp.';
+        ? `Ngày tương sinh nâng đỡ tuổi bạn. Lượn sang hướng ${direction} đổi gió là vận đỏ như son.`
+        : 'Ngày tương sinh nâng đỡ, quý nhân trợ lực; chốt việc hay đi deal lương/deal task đều cực kỳ sáng cửa.';
     }
     if (kind === 'you-feed') {
       return weekend
-        ? 'Hôm nay dễ hao sức, cuối tuần nên nghỉ ngơi, bớt ôm việc vào người.'
-        : 'Ngày dễ hao sức, cứ làm tròn việc chính rồi chiều nghỉ đúng giờ.';
+        ? 'Hôm nay dễ hao sức, cuối tuần bớt ôm việc bao đồng để bảo toàn năng lượng.'
+        : 'Ngày dễ hao sức tụt pin; cứ làm tròn việc chính rồi chiều rút lui đúng giờ, đừng nhận thêm task lạ.';
     }
     if (kind === 'day-clash') {
-      return `Ngày hơi lệch nhịp với tuổi. Cứ làm chậm mà chắc, kiểm tra kỹ chi tiết, dùng tông màu ${yourColor} sẽ hài hòa hơn.`;
+      return `Ngày hơi lệch nhịp với tuổi một tẹo. Cứ làm chậm mà chắc, soi kỹ chi tiết kẻo dính bẫy, diện tông màu ${yourColor} để hóa giải nhé.`;
     }
     return weekend
-      ? 'Chủ động được nhịp ngày, nhưng giữ lời nói hòa nhã để cuối tuần vui vẻ.'
-      : 'Bạn làm chủ tình thế hôm nay; cứ giải quyết việc gọn gàng và tránh tranh cãi vụn vặt.';
+      ? 'Chủ động làm chủ ngày nghỉ; bớt bàn chuyện công việc, giữ nụ cười trên môi là an lành.'
+      : 'Bạn làm chủ tình thế hôm nay; cứ tự tin chốt việc gọn gàng và né mấy cuộc tranh luận drama vô bổ.';
   }
   if (kind === 'same') {
     return weekend
@@ -636,11 +636,11 @@ export function dayFortune(input: {
   const lot = PRACTICAL_LOTS[lotIndex];
 
   const RELATION_LABELS: Record<Relation, { vi: string; en: string }> = {
-    same: { vi: 'Tự Hòa · Thuận Nhịp', en: 'Harmony · In Sync' },
-    'day-feeds': { vi: 'Tương Sinh · Thuận Lợi', en: 'Supportive · Smooth Flow' },
-    'you-feed': { vi: 'Sinh Xuất · Giữ Sức', en: 'Draining · Pace Energy' },
-    'day-clash': { vi: 'Tương Khắc · Cẩn Trọng', en: 'Friction · Check Details' },
-    'you-clash': { vi: 'Khắc Xuất · Chủ Động', en: 'In Control · Stay Poised' },
+    same: { vi: 'Tự Hòa · Hợp Rơ', en: 'Harmony · In Sync' },
+    'day-feeds': { vi: 'Tương Sinh · Trời Độ', en: 'Supportive · Smooth Flow' },
+    'you-feed': { vi: 'Sinh Xuất · Dưỡng Sức', en: 'Draining · Pace Energy' },
+    'day-clash': { vi: 'Tương Khắc · Né Bẫy', en: 'Friction · Check Details' },
+    'you-clash': { vi: 'Khắc Xuất · Làm Chủ', en: 'In Control · Stay Poised' },
   };
 
   const actionTips = {

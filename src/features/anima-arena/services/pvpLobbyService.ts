@@ -40,11 +40,31 @@ export interface PvpChallenge {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
 }
 
+export interface PvpCustomRoom {
+  roomCode: string;
+  hostSessionId: string;
+  hostGuestId: string;
+  hostName: string;
+  hostRating: number;
+  hostPet?: PvpChallengePet;
+  hostTeam?: PvpChallengePet[];
+  guestSessionId?: string | null;
+  guestGuestId?: string | null;
+  guestName?: string | null;
+  guestRating?: number | null;
+  guestPet?: PvpChallengePet | null;
+  guestTeam?: PvpChallengePet[];
+  status: 'waiting' | 'ready' | 'in_battle';
+  createdAt: number;
+}
+
 const PRESENCE_KEY = 'anima_arena_pvp_lobby_v1';
 const CHALLENGE_KEY = 'anima_arena_pvp_challenges_v1';
+const ROOM_KEY = 'anima_arena_pvp_custom_rooms_v1';
 const SESSION_KEY = 'anima_arena_pvp_session_id';
-export const PRESENCE_TTL_MS = 10_000;
+export const PRESENCE_TTL_MS = 45_000;
 export const CHALLENGE_TTL_MS = 45_000;
+export const ROOM_TTL_MS = 15 * 60_000;
 
 const memoryStore = new Map<string, string>();
 let memorySessionId = '';
@@ -99,8 +119,10 @@ export function clearPvpLobbyStore(): void {
   const storage = getStorage();
   storage.removeItem(PRESENCE_KEY);
   storage.removeItem(CHALLENGE_KEY);
+  storage.removeItem(ROOM_KEY);
   memoryStore.delete(PRESENCE_KEY);
   memoryStore.delete(CHALLENGE_KEY);
+  memoryStore.delete(ROOM_KEY);
   memorySessionId = '';
 }
 
@@ -217,4 +239,55 @@ export function findOutgoingChallenge(fromSessionId: string, now = Date.now()): 
 
 export function createChallengeId(): string {
   return `ch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// ----------------------------------------------------------------------------
+// Custom Room Service
+// ----------------------------------------------------------------------------
+
+export function createRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let rand = '';
+  for (let i = 0; i < 4; i++) {
+    rand += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `PVP-${rand}`;
+}
+
+export function saveCustomRoom(room: PvpCustomRoom): void {
+  const map = readMap<PvpCustomRoom>(ROOM_KEY);
+  map[room.roomCode.toUpperCase()] = room;
+  writeMap(ROOM_KEY, map);
+}
+
+export function getCustomRoom(code: string, now = Date.now()): PvpCustomRoom | null {
+  const map = readMap<PvpCustomRoom>(ROOM_KEY);
+  const room = map[code.trim().toUpperCase()];
+  if (!room) return null;
+  if (now - room.createdAt > ROOM_TTL_MS) {
+    delete map[code.trim().toUpperCase()];
+    writeMap(ROOM_KEY, map);
+    return null;
+  }
+  return room;
+}
+
+export function removeCustomRoom(code: string): void {
+  const map = readMap<PvpCustomRoom>(ROOM_KEY);
+  delete map[code.trim().toUpperCase()];
+  writeMap(ROOM_KEY, map);
+}
+
+export function listCustomRooms(now = Date.now()): PvpCustomRoom[] {
+  const map = readMap<PvpCustomRoom>(ROOM_KEY);
+  const next: Record<string, PvpCustomRoom> = {};
+  const active: PvpCustomRoom[] = [];
+  for (const room of Object.values(map)) {
+    if (!room?.roomCode) continue;
+    if (now - room.createdAt > ROOM_TTL_MS) continue;
+    next[room.roomCode.toUpperCase()] = room;
+    active.push(room);
+  }
+  writeMap(ROOM_KEY, next);
+  return active.sort((a, b) => b.createdAt - a.createdAt);
 }

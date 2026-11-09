@@ -1117,10 +1117,10 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     stage: 2,
     evolvesTo: 'astral_white_tiger',
     evolveLevel: 45,
-    passiveTrait: { id: 'obsidian_guard', name: 'Da Trắng', description: 'Đấu sĩ Quang phản đòn. Hổ trắng phía Tây của Tứ Tượng.' },
+    passiveTrait: { id: 'obsidian_guard', name: 'Hộ Thể Bạch Hổ', description: 'Bạch Hổ phương Tây giữ thế phản đòn, bảo vệ đội hình.' },
     baseStats: { hp: 820, atk: 110, def: 86, spd: 92, critRate: 0.2, critDmg: 1.7 },
     skills: [
-      { id: 'lynx_claw', name: 'Vuốt Trắng', element: 'light', power: 52, energyCost: 0, category: 'physical', description: 'Quẹt móng, hồi 1 Năng lượng.' },
+      { id: 'lynx_claw', name: 'Vuốt Bạch Hổ', element: 'light', power: 52, energyCost: 0, category: 'physical', description: 'Bạch Hổ vung vuốt quang, hồi 1 Năng lượng.' },
       { id: 'glass_guard', name: 'Thế Tây', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Vào thế phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
       { id: 'eclipse_maul', name: 'Vồ Bạch Hổ', element: 'light', power: 175, energyCost: 3, category: 'physical', description: 'Vồ một mục tiêu, hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
     ],

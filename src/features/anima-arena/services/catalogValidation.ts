@@ -1,6 +1,14 @@
-import type { BeastSpeciesDef } from '../types/beast.types';
+import type { BeastRarity, BeastSpeciesDef } from '../types/beast.types';
 import { BEAST_CATALOG, GACHA_RARITY_RATES } from './beastCatalog';
 import { hasSuitableBeastModel } from './beastModelCatalog';
+
+export const EXPECTED_RARITY_COUNTS: Record<BeastRarity, number> = {
+  Common: 58,
+  Rare: 32,
+  Epic: 18,
+  Legendary: 9,
+  Mythic: 5,
+};
 
 export interface CatalogValidationIssue {
   level: 'error' | 'warning';
@@ -17,9 +25,17 @@ export function validateBeastCatalog(
   const skillIds = new Set<string>();
   const evolutionParents = new Map<string, string>();
   const evolutionStates = new Map<string, 'visiting' | 'visited'>();
+  const rarityCounts: Record<BeastRarity, number> = {
+    Common: 0,
+    Rare: 0,
+    Epic: 0,
+    Legendary: 0,
+    Mythic: 0,
+  };
 
-  if (species.length < 103) {
-    issues.push({ level: 'error', message: `Catalog có ${species.length} loài, mốc tối thiểu là 103.` });
+  const expectedSpeciesCount = Object.values(EXPECTED_RARITY_COUNTS).reduce((sum, count) => sum + count, 0);
+  if (species.length !== expectedSpeciesCount) {
+    issues.push({ level: 'error', message: `Catalog có ${species.length} loài; số lượng phải khớp phân bổ độ hiếm (${expectedSpeciesCount}).` });
   }
 
   const rateSum = GACHA_RARITY_RATES.reduce((sum, tier) => sum + tier.ratePercent, 0);
@@ -28,6 +44,7 @@ export function validateBeastCatalog(
   }
 
   species.forEach((entry) => {
+    rarityCounts[entry.rarity] += 1;
     if (!hasSuitableBeastModel(entry.id)) issues.push({ level: 'warning', message: `${entry.id} tạm ẩn: chưa có model phù hợp.` });
     if (ids.has(entry.id)) issues.push({ level: 'error', message: `Trùng id ${entry.id}.` });
     ids.add(entry.id);
@@ -80,6 +97,13 @@ export function validateBeastCatalog(
     evolutionStates.set(id, 'visited');
   };
   species.forEach((entry) => visitEvolution(entry.id));
+
+  Object.entries(EXPECTED_RARITY_COUNTS).forEach(([rarity, expected]) => {
+    const actual = rarityCounts[rarity as BeastRarity];
+    if (actual !== expected) {
+      issues.push({ level: 'error', message: `${rarity} có ${actual} loài; phân bổ hiện tại yêu cầu ${expected}.` });
+    }
+  });
 
   return issues;
 }

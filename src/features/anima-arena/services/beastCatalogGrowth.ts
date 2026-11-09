@@ -38,11 +38,11 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     passiveTrait: { id: 'solar_majesty', name: 'Uy Vũ Thái Dương', description: 'Bờm sáng rực rỡ tỏa ánh kim, tăng 25% công và miễn nhiễm giảm giáp.' },
     baseStats: { hp: 980, atk: 135, def: 98, spd: 96, critRate: 0.22, critDmg: 1.8 },
     skills: [
-      { id: 'solar_cleave', name: 'Ưng Trảo Nhật Luân', element: 'light', power: 65, energyCost: 0, category: 'physical', description: 'Trảo quang chém rách không gian, hồi 1 Năng lượng.' },
+      { id: 'solar_cleave', name: 'Sư Trảo Thái Dương', element: 'light', power: 65, energyCost: 0, category: 'physical', description: 'Vuốt sư tử rực sáng quét ngang chiến trường, hồi 1 Năng lượng.' },
       { id: 'celestial_roar', name: 'Thánh Khiếu Bình Minh', element: 'light', power: 0, energyCost: 2, category: 'status', description: 'Tăng 30% công cho toàn đội trong 2 lượt.', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
       { id: 'supernova_impact', name: 'Thái Dương Bổ Nhào', element: 'light', power: 195, energyCost: 3, category: 'physical', description: 'Ngưng tụ ánh sáng chói lọi đập nát toàn bộ phòng ngự kẻ địch.' },
     ],
-    description: 'Đại bàng thần thánh tối thượng với sải cánh hoàng kim rực rỡ, tiếng thét vang rền xua tan mọi bóng tối và tà khí.',
+    description: 'Sư tử thần thánh tối thượng với chiếc bờm hoàng kim rực rỡ, tiếng gầm vang rền xua tan bóng tối và tà khí.',
   },
 
   // 2. T-Rex Family (⛰️ Địa / ancient)

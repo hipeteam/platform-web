@@ -1242,7 +1242,7 @@ Gacha 5 bậc và pity 40 **giữ nguyên** khi thêm loài vào pool.
 | `basalt_ape` | Hắc Nham Viên | Thổ | Đấu sĩ | Sử thi | Phản đòn |
 | `prism_moth` | Bướm Lăng Kính | Quang | Hỗ trợ | Hiếm | Gột rửa |
 | `gale_hare` | Phong Thố | Phong | Sát thủ | Thường | Dấu ấn |
-| `obsidian_lynx` | Huyền Ly | Ám | Đấu sĩ | Huyền thoại | Phản đòn |
+| `obsidian_lynx` | Bạch Hổ | Quang | Đấu sĩ | Huyền thoại | Phản đòn |
 
 Combat: `cleanse` / `taunt` / `mark` (+20% sát thương nhận) / `counter` (phản 25% HP đã xuyên khiên). Passive catalog vẫn chưa chạy. Art vẫn dùng rig có sẵn (parrot/golem/fox…), chưa silhouette release.
 

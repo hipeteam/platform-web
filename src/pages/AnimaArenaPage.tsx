@@ -27,6 +27,7 @@ import {
   Paid as GoldIcon,
   Diamond as GemIcon,
   SportsEsports as SlitherIcon,
+  CardGiftcard as GiftIcon,
 } from '@mui/icons-material';
 import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
 import { useAuth } from '@/lib/auth-context';
@@ -53,6 +54,7 @@ import { GROUND_DIFF_URL } from '@/features/anima-arena/services/groundAssets';
 import { hasSuitableBeastModel } from '@/features/anima-arena/services/beastModelCatalog';
 import { MythicBeastVisual } from '@/features/anima-arena/components/MythicBeastVisual';
 import { GameGuidelineModal } from '@/features/anima-arena/components/GameGuidelineModal';
+import { DailyCheckInModal } from '@/features/anima-arena/components/DailyCheckInModal';
 import { MenuBook as HandbookIcon } from '@mui/icons-material';
 
 const BeastArenaGame = lazy(() => import('@/features/anima-arena/components/BeastArenaGame').then((module) => ({ default: module.BeastArenaGame })));
@@ -213,7 +215,26 @@ export function AnimaArenaPage() {
   const [resources, setResources] = useState(() => beastInventoryService.getResources());
   const [isGachaOpen, setIsGachaOpen] = useState(false);
   const [guidelineOpen, setGuidelineOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInStatus, setCheckInStatus] = useState(() => beastInventoryService.getDailyCheckInStatus());
   const [squishResult, setSquishResult] = useState<LevelSquishResult | null>(null);
+
+  useEffect(() => {
+    try {
+      const alreadyPrompted = sessionStorage.getItem('anima_checkin_prompted_today');
+      if (!alreadyPrompted && checkInStatus.canClaim) {
+        sessionStorage.setItem('anima_checkin_prompted_today', 'true');
+        setCheckInOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [checkInStatus.canClaim]);
+
+  const handleCheckInClaimed = () => {
+    setResources(beastInventoryService.getResources());
+    setCheckInStatus(beastInventoryService.getDailyCheckInStatus());
+  };
 
   useEffect(() => {
     resolveTrainerName(user?.displayName);
@@ -438,6 +459,38 @@ export function AnimaArenaPage() {
                   {resources.gems.toLocaleString()}
                 </Typography>
               </Box>
+            </Tooltip>
+            <Tooltip title="Điểm danh 7 ngày" arrow>
+              <IconButton
+                size="small"
+                aria-label="Điểm danh 7 ngày"
+                data-testid="daily-checkin-button"
+                onClick={() => setCheckInOpen(true)}
+                sx={{
+                  position: 'relative',
+                  color: checkInStatus.canClaim ? '#f59e0b' : '#38bdf8',
+                  bgcolor: checkInStatus.canClaim ? 'rgba(245, 158, 11, 0.15)' : 'rgba(56, 189, 248, 0.12)',
+                  border: checkInStatus.canClaim ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(56, 189, 248, 0.3)',
+                  p: 0.75,
+                  '&:hover': { bgcolor: checkInStatus.canClaim ? 'rgba(245, 158, 11, 0.25)' : 'rgba(56, 189, 248, 0.25)' },
+                }}
+              >
+                <GiftIcon sx={{ fontSize: 16 }} />
+                {checkInStatus.canClaim && (
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: 2,
+                      right: 2,
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      bgcolor: '#ef4444',
+                      boxShadow: '0 0 6px #ef4444',
+                    }}
+                  />
+                )}
+              </IconButton>
             </Tooltip>
             <Tooltip title="Cẩm nang" arrow>
               <IconButton
@@ -1001,6 +1054,11 @@ export function AnimaArenaPage() {
           </Dialog>
 
           <GameGuidelineModal open={guidelineOpen} onClose={() => setGuidelineOpen(false)} />
+          <DailyCheckInModal
+            open={checkInOpen}
+            onClose={() => setCheckInOpen(false)}
+            onClaimed={handleCheckInClaimed}
+          />
 
           {/* Season Full Wipe & Welcome Modal */}
           <Dialog open={Boolean(fullResetResult)} onClose={() => setFullResetResult(null)} maxWidth="xs" fullWidth>

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import {
   DAILY_REPLAY_GEM_LIMIT,
@@ -10,8 +10,8 @@ import {
   starUpShardCost,
   PET_GOLD_REWARD,
 } from './beastEconomy';
-import { beastInventoryService } from './beastInventoryService';
-import { GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
+import { beastInventoryService, STORAGE_KEY_DAILY_CHECKIN } from './beastInventoryService';
+import { BEAST_CATALOG, GACHA_BANNER, GACHA_RARITY_RATES } from './beastCatalog';
 
 describe('beastEconomy battle payouts', () => {
   it('pays bounded gold for PvE repeats and no currency for AI repeats', () => {
@@ -42,15 +42,15 @@ describe('beastEconomy battle payouts', () => {
     ).toBe(70);
   });
 
-  it('limits repeatable campaign gems to 20 per day', () => {
+  it('limits repeatable campaign gems to 60 per day', () => {
     expect(resolveDailyReplayGemReward('elite', 0)).toEqual({
       gems: 3,
       earnedToday: 3,
-      remainingToday: 17,
+      remainingToday: 57,
       eligible: true,
       limitReached: false,
     });
-    expect(resolveDailyReplayGemReward('final', 18)).toEqual({
+    expect(resolveDailyReplayGemReward('final', 58)).toEqual({
       gems: 2,
       earnedToday: DAILY_REPLAY_GEM_LIMIT,
       remainingToday: 0,
@@ -58,13 +58,15 @@ describe('beastEconomy battle payouts', () => {
       limitReached: true,
     });
     expect(resolveDailyReplayGemReward('normal', 0)).toMatchObject({
-      gems: 0,
-      eligible: false,
+      gems: 1,
+      earnedToday: 1,
+      remainingToday: 59,
+      eligible: true,
       limitReached: false,
     });
   });
 
-  it('withholds gems and shards from normal first-clears', () => {
+  it('rewards gems on normal first-clears', () => {
     const payout = resolveBattlePayout({
       mode: 'pve',
       firstClear: true,
@@ -73,7 +75,7 @@ describe('beastEconomy battle payouts', () => {
       listedGems: FIRST_CLEAR_GEMS.normal,
     });
     expect(payout.gold).toBe(280);
-    expect(payout.gems).toBe(0);
+    expect(payout.gems).toBe(5);
     expect(payout.shards).toBe(0);
   });
 
@@ -86,7 +88,7 @@ describe('beastEconomy battle payouts', () => {
         listedGold: 2200,
         listedGems: FIRST_CLEAR_GEMS.boss,
       }).gems,
-    ).toBe(20);
+    ).toBe(30);
     expect(
       resolveBattlePayout({
         mode: 'pve',
@@ -95,7 +97,7 @@ describe('beastEconomy battle payouts', () => {
         listedGold: 420,
         listedGems: FIRST_CLEAR_GEMS.elite,
       }).gems,
-    ).toBe(8);
+    ).toBe(15);
     expect(
       resolveBattlePayout({
         mode: 'pve',
@@ -104,7 +106,7 @@ describe('beastEconomy battle payouts', () => {
         listedGold: 8000,
         listedGems: FIRST_CLEAR_GEMS.final,
       }).gems,
-    ).toBe(40);
+    ).toBe(60);
     expect(CAMPAIGN_STAGES.every((stage) => stage.rewardGems === FIRST_CLEAR_GEMS[stage.kind])).toBe(true);
     expect(
       resolveBattlePayout({
@@ -143,6 +145,10 @@ describe('beastEconomy battle payouts', () => {
 });
 
 describe('beastInventoryService economy locks', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     beastInventoryService.resetForTests();
   });
@@ -167,6 +173,10 @@ describe('beastInventoryService economy locks', () => {
     expect(beastInventoryService.claimDailyReplayGemReward('elite', dayOne).gems).toBe(3);
     expect(beastInventoryService.claimDailyReplayGemReward('boss', dayOne).gems).toBe(5);
     expect(beastInventoryService.claimDailyReplayGemReward('final', dayOne).gems).toBe(8);
+    // 3 + 5 + 8 = 16. Add 5 * 8 = 40 => 56 gems earned.
+    for (let i = 0; i < 5; i++) {
+      beastInventoryService.claimDailyReplayGemReward('final', dayOne);
+    }
     expect(beastInventoryService.claimDailyReplayGemReward('final', dayOne).gems).toBe(4);
     expect(beastInventoryService.claimDailyReplayGemReward('boss', dayOne)).toMatchObject({
       gems: 0,
@@ -217,6 +227,26 @@ describe('beastInventoryService economy locks', () => {
     expect(starUpShardCost(beast.stars)).toBe(beast.stars * 28);
   });
 
+  it('uses the evolved species rarity after evolution', () => {
+    const beast = beastInventoryService.getBeasts()[0];
+    beast.speciesId = 'aqua_turtle';
+    beast.level = 16;
+    beastInventoryService.saveBeasts([beast]);
+    const resources = beastInventoryService.getResources();
+    resources.gold = 5000;
+    resources.shards = 24;
+    beastInventoryService.saveResources(resources);
+
+    const result = beastInventoryService.evolveBeast(beast.instanceId);
+
+    expect(result.success).toBe(true);
+    expect(result.beast?.speciesId).toBe('tidal_tortoise');
+    if (!result.beast) {
+      throw new Error('Expected evolution to return the evolved beast');
+    }
+    expect(BEAST_CATALOG[result.beast.speciesId].rarity).toBe('Rare');
+  });
+
   it('forges a rune into stock and consumes it on equip', () => {
     const goldBefore = beastInventoryService.getResources().gold;
     const forge = beastInventoryService.forgeRune('swift');
@@ -228,5 +258,70 @@ describe('beastInventoryService economy locks', () => {
     expect(equipped.success).toBe(true);
     expect(equipped.beast?.equippedRune).toBe('swift');
     expect(beastInventoryService.getResources().runeStock?.swift).toBe(0);
+  });
+
+  it('handles daily check-in rewards and streak progression', () => {
+    beastInventoryService.resetForTests();
+    const day1 = Date.UTC(2026, 2, 20, 8, 0, 0);
+    const statusBefore = beastInventoryService.getDailyCheckInStatus(day1);
+    expect(statusBefore.canClaim).toBe(true);
+    expect(statusBefore.currentDay).toBe(1);
+
+    const gemsBefore = beastInventoryService.getResources().gems;
+    const claim1 = beastInventoryService.claimDailyCheckIn(day1);
+    expect(claim1.success).toBe(true);
+    expect(claim1.reward?.day).toBe(1);
+    expect(claim1.reward?.gems).toBe(30);
+    expect(beastInventoryService.getResources().gems).toBe(gemsBefore + 30);
+
+    // Second claim on same day is rejected
+    const claimSameDay = beastInventoryService.claimDailyCheckIn(day1);
+    expect(claimSameDay.success).toBe(false);
+
+    // Day 2 (consecutive -> streak 2)
+    const day2 = Date.UTC(2026, 2, 21, 9, 0, 0);
+    const statusDay2 = beastInventoryService.getDailyCheckInStatus(day2);
+    expect(statusDay2.canClaim).toBe(true);
+    expect(statusDay2.currentDay).toBe(2);
+
+    const claim2 = beastInventoryService.claimDailyCheckIn(day2);
+    expect(claim2.success).toBe(true);
+    expect(claim2.reward?.day).toBe(2);
+    expect(claim2.reward?.gems).toBe(40);
+    expect(claim2.status.streak).toBe(2);
+
+    // Snapshot includes check-in state
+    const snapshot = beastInventoryService.exportSnapshot();
+    expect(snapshot.dailyCheckIn?.claimedDays).toBe(2);
+    expect(snapshot.dailyCheckIn?.streak).toBe(2);
+  });
+
+  it('re-reads persisted daily check-in state before awarding a claim', () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+    });
+    beastInventoryService.resetForTests();
+    const now = Date.UTC(2026, 2, 20, 8, 0, 0);
+    beastInventoryService.getDailyCheckInStatus(now);
+
+    localStorage.setItem(
+      `${STORAGE_KEY_DAILY_CHECKIN}::guest`,
+      JSON.stringify({
+        lastDate: '2026-03-20',
+        claimedDays: 1,
+        streak: 1,
+        totalClaimed: 1,
+      }),
+    );
+
+    const gemsBefore = beastInventoryService.getResources().gems;
+    const claim = beastInventoryService.claimDailyCheckIn(now);
+
+    expect(claim.success).toBe(false);
+    expect(beastInventoryService.getResources().gems).toBe(gemsBefore);
   });
 });

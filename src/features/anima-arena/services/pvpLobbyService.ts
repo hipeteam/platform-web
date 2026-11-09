@@ -23,6 +23,7 @@ export interface PvpChallengePet {
   atk: number;
   def: number;
   spd: number;
+  formationSlot?: number;
   skills?: Array<{ id: string; name: string; power?: number; energyCost?: number }>;
 }
 

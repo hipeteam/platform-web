@@ -25,6 +25,7 @@ import {
   Savings as AfkIcon,
   Group as TeamIcon,
   Favorite as PetIcon,
+  CardGiftcard as GiftIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
 } from '@mui/icons-material';
@@ -63,6 +64,7 @@ import {
 } from '../services/organicScenery';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { TacticalFormationBoard } from './TacticalFormationBoard';
+import { DailyCheckInModal } from './DailyCheckInModal';
 import { HabitatNextStep } from './CampaignOnboarding';
 import { BeastDetailPanel, evolutionLine } from './BeastDetailPanel';
 import { speciesLore, speciesPassiveText } from '../services/beastDex';
@@ -592,6 +594,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   const droppedFoodsRef = useRef(droppedFoods);
   droppedFoodsRef.current = droppedFoods;
   const [afkPeek, setAfkPeek] = useState(() => beastInventoryService.peekAfkHabitatRewards());
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInStatus, setCheckInStatus] = useState(() => beastInventoryService.getDailyCheckInStatus());
   const habitatCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const currentBiome = BIOME_CONFIG[biome];
@@ -1736,6 +1740,36 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                   </Tooltip>
 
                   <Tooltip
+                    title={
+                      checkInStatus.canClaim
+                        ? '🎁 Điểm danh 7 ngày: Hôm nay chưa nhận quà! Bấm để nhận Kim Cương ngay.'
+                        : '🎁 Điểm danh 7 ngày: Đã điểm danh hôm nay.'
+                    }
+                    arrow
+                  >
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<GiftIcon />}
+                      onClick={() => setCheckInOpen(true)}
+                      sx={{
+                        color: checkInStatus.canClaim ? '#fde047' : '#94a3b8',
+                        borderColor: checkInStatus.canClaim ? 'rgba(253, 224, 71, 0.6)' : 'rgba(148, 163, 184, 0.3)',
+                        bgcolor: checkInStatus.canClaim ? 'rgba(253, 224, 71, 0.12)' : 'rgba(9, 14, 23, 0.6)',
+                        fontWeight: 900,
+                        borderRadius: 2,
+                        textTransform: 'none',
+                        '&:hover': {
+                          borderColor: '#fde047',
+                          bgcolor: 'rgba(253, 224, 71, 0.2)',
+                        },
+                      }}
+                    >
+                      {checkInStatus.canClaim ? '🎁 Điểm Danh (Có quà!)' : 'Điểm Danh 7 Ngày'}
+                    </Button>
+                  </Tooltip>
+
+                  <Tooltip
                     title="⚔️ Bàn Cờ Trận Hình: Sắp xếp vị trí xuất chiến 4vs4 của các linh thú. Hàng trước (Hộ Vệ, Đấu Sĩ che chắn) & Hàng sau (Xạ Thủ, Hỗ Trợ gây sát thương)."
                     arrow
                   >
@@ -2479,6 +2513,15 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           {teamGhost.label}
         </Box>
       )}
+
+      <DailyCheckInModal
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        onClaimed={() => {
+          onRefreshData();
+          setCheckInStatus(beastInventoryService.getDailyCheckInStatus());
+        }}
+      />
 
       <style>{`
         @keyframes foodBounce {

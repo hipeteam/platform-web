@@ -26,14 +26,15 @@ export interface DailyReplayGemReward {
 }
 
 export const FIRST_CLEAR_GEMS: Record<CampaignStageKind, number> = {
-  normal: 0,
-  elite: 8,
-  boss: 20,
-  final: 40,
+  normal: 5,
+  elite: 15,
+  boss: 30,
+  final: 60,
 };
 
-export const DAILY_REPLAY_GEM_LIMIT = 20;
+export const DAILY_REPLAY_GEM_LIMIT = 60;
 export const DAILY_REPLAY_GEMS: Partial<Record<CampaignStageKind, number>> = {
+  normal: 1,
   elite: 3,
   boss: 5,
   final: 8,

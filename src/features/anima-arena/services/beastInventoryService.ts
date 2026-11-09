@@ -96,6 +96,7 @@ const STORAGE_KEY_STAGE_PROGRESS = 'anima_beasts_stage_progress_v1';
 const STORAGE_KEY_CLEARED_STAGES = 'anima_beasts_cleared_stages_v1';
 const STORAGE_KEY_FIRST_CLEAR_REWARDS = 'anima_beasts_first_clear_rewards_v1';
 const STORAGE_KEY_DAILY_REPLAY_GEMS = 'anima_beasts_daily_replay_gems_v1';
+export const STORAGE_KEY_DAILY_CHECKIN = 'anima_beasts_daily_checkin_v1';
 const STORAGE_KEY_ONBOARDING = 'anima_beasts_onboarding_v1';
 const STORAGE_KEY_STARTER_WELCOME = 'anima_beasts_starter_welcome_v1';
 export const STORAGE_KEY_STARTER_CLAIMED = 'anima_beasts_starter_claimed_v1';
@@ -164,6 +165,7 @@ const SCOPED_SAVE_KEYS = [
   STORAGE_KEY_CLEARED_STAGES,
   STORAGE_KEY_FIRST_CLEAR_REWARDS,
   STORAGE_KEY_DAILY_REPLAY_GEMS,
+  STORAGE_KEY_DAILY_CHECKIN,
   STORAGE_KEY_ONBOARDING,
   STORAGE_KEY_WAY_QUESTS,
   STORAGE_KEY_STARTER_WELCOME,
@@ -195,10 +197,48 @@ export interface AnimaSaveSnapshot {
   clearedStages: number[];
   firstClear: string[];
   dailyReplayGems?: DailyReplayGemProgress;
+  dailyCheckIn?: DailyCheckInState;
   onboardingDone: boolean;
   petCooldown: Record<string, number>;
   lastAfkTime: number | null;
 }
+
+export interface DailyCheckInReward {
+  day: number;
+  gems: number;
+  gold: number;
+  foodBait: number;
+  shards: number;
+  stamina: number;
+  label: string;
+}
+
+export interface DailyCheckInState {
+  lastDate: string;
+  claimedDays: number;
+  streak: number;
+  totalClaimed: number;
+}
+
+export interface DailyCheckInStatus {
+  canClaim: boolean;
+  todayClaimed: boolean;
+  currentDay: number;
+  claimedDays: number;
+  streak: number;
+  totalClaimed: number;
+  schedule: DailyCheckInReward[];
+}
+
+export const DAILY_CHECKIN_SCHEDULE: DailyCheckInReward[] = [
+  { day: 1, gems: 30, gold: 500, foodBait: 0, shards: 0, stamina: 0, label: 'Khởi đầu may mắn' },
+  { day: 2, gems: 40, gold: 0, foodBait: 3, shards: 0, stamina: 0, label: 'Thực phẩm dinh dưỡng' },
+  { day: 3, gems: 50, gold: 0, foodBait: 0, shards: 10, stamina: 0, label: 'Mảnh thần thú' },
+  { day: 4, gems: 60, gold: 1000, foodBait: 0, shards: 0, stamina: 0, label: 'Kho báu phiêu lưu' },
+  { day: 5, gems: 80, gold: 0, foodBait: 0, shards: 0, stamina: 5, label: 'Tiếp sức chiến đấu' },
+  { day: 6, gems: 100, gold: 0, foodBait: 0, shards: 15, stamina: 0, label: 'Bí bảo linh thú' },
+  { day: 7, gems: 150, gold: 2000, foodBait: 5, shards: 25, stamina: 5, label: 'Đại thưởng tuần' },
+];
 
 export interface DailyReplayGemProgress {
   date: string;
@@ -278,6 +318,7 @@ function clearSlotMemory(): void {
   memoryWayQuests = null;
   memoryFirstClearKeys = null;
   memoryDailyReplayGemProgress = null;
+  memoryDailyCheckIn = null;
   memoryPetCooldown = {};
 }
 
@@ -581,6 +622,7 @@ let memoryResources: UserResources | null = null;
 let memoryTeamIds: string[] | null = null;
 let memoryLastAfkTime: number | null = null;
 let memoryDailyReplayGemProgress: DailyReplayGemProgress | null = null;
+let memoryDailyCheckIn: DailyCheckInState | null = null;
 
 function utcDateKey(timestamp: number): string {
   return new Date(timestamp).toISOString().slice(0, 10);
@@ -855,6 +897,7 @@ export const beastInventoryService = {
     memoryTeamIds = null;
     memoryLastAfkTime = null;
     memoryDailyReplayGemProgress = null;
+    memoryDailyCheckIn = null;
     memoryClearedStages = null;
     memoryOnboardingDone = null;
     memoryWayQuests = null;
@@ -916,6 +959,7 @@ export const beastInventoryService = {
       petCooldown: { ...memoryPetCooldown },
       lastAfkTime: memoryLastAfkTime,
       dailyReplayGems: this.getDailyReplayGemProgress(),
+      dailyCheckIn: this.getDailyCheckInState(),
     };
   },
 
@@ -956,12 +1000,18 @@ export const beastInventoryService = {
         }
       }
       const importedDailyProgress = { ...memoryDailyReplayGemProgress };
+      const importedDailyCheckIn = snapshot.dailyCheckIn ? { ...snapshot.dailyCheckIn } : null;
       memoryOnboardingDone = snapshot.onboardingDone;
       memoryPetCooldown = { ...snapshot.petCooldown };
       memoryLastAfkTime = snapshot.lastAfkTime;
       storageSet(STORAGE_KEY_CLEARED_STAGES, JSON.stringify(snapshot.clearedStages));
       storageSet(STORAGE_KEY_FIRST_CLEAR_REWARDS, JSON.stringify(snapshot.firstClear));
       storageSet(STORAGE_KEY_DAILY_REPLAY_GEMS, JSON.stringify(memoryDailyReplayGemProgress));
+      if (snapshot.dailyCheckIn) {
+        storageSet(STORAGE_KEY_DAILY_CHECKIN, JSON.stringify(snapshot.dailyCheckIn));
+      } else {
+        storageRemove(STORAGE_KEY_DAILY_CHECKIN);
+      }
       storageSet(STORAGE_KEY_ONBOARDING, snapshot.onboardingDone ? '1' : '0');
       storageSet(STORAGE_KEY_PET_COOLDOWN, JSON.stringify(snapshot.petCooldown));
       storageSet(STORAGE_KEY_STAGE_PROGRESS, String(snapshot.stageProgress));
@@ -971,6 +1021,7 @@ export const beastInventoryService = {
       else storageRemove(STORAGE_KEY_AFK_TIME);
       clearSlotMemory();
       memoryDailyReplayGemProgress = importedDailyProgress;
+      memoryDailyCheckIn = importedDailyCheckIn;
     } finally {
       suppressCloudPush = Math.max(0, suppressCloudPush - 1);
     }
@@ -1252,6 +1303,118 @@ export const beastInventoryService = {
       storageSet(STORAGE_KEY_DAILY_REPLAY_GEMS, JSON.stringify(memoryDailyReplayGemProgress));
     }
     return reward;
+  },
+
+  getDailyCheckInState(): DailyCheckInState | undefined {
+    if (!memoryDailyCheckIn) {
+      try {
+        const raw = storageGet(STORAGE_KEY_DAILY_CHECKIN);
+        if (raw) {
+          memoryDailyCheckIn = JSON.parse(raw);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return memoryDailyCheckIn ? { ...memoryDailyCheckIn } : undefined;
+  },
+
+  getDailyCheckInStatus(now = Date.now()): DailyCheckInStatus {
+    const today = utcDateKey(now);
+    if (!memoryDailyCheckIn) {
+      try {
+        const raw = storageGet(STORAGE_KEY_DAILY_CHECKIN);
+        if (raw) {
+          memoryDailyCheckIn = JSON.parse(raw);
+        }
+      } catch {
+        // ignore
+      }
+      if (!memoryDailyCheckIn) {
+        memoryDailyCheckIn = {
+          lastDate: '',
+          claimedDays: 0,
+          streak: 0,
+          totalClaimed: 0,
+        };
+      }
+    }
+
+    const todayClaimed = memoryDailyCheckIn.lastDate === today;
+    const canClaim = !todayClaimed;
+    const currentDay = todayClaimed
+      ? (memoryDailyCheckIn.claimedDays === 0 ? 1 : memoryDailyCheckIn.claimedDays)
+      : ((memoryDailyCheckIn.claimedDays % 7) + 1);
+
+    return {
+      canClaim,
+      todayClaimed,
+      currentDay,
+      claimedDays: memoryDailyCheckIn.claimedDays,
+      streak: memoryDailyCheckIn.streak,
+      totalClaimed: memoryDailyCheckIn.totalClaimed,
+      schedule: DAILY_CHECKIN_SCHEDULE,
+    };
+  },
+
+  claimDailyCheckIn(now = Date.now()): {
+    success: boolean;
+    reward?: DailyCheckInReward;
+    message: string;
+    status: DailyCheckInStatus;
+  } {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        copyLegacyGuestKeys();
+        const raw = localStorage.getItem(slotKey(STORAGE_KEY_DAILY_CHECKIN));
+        memoryDailyCheckIn = raw ? JSON.parse(raw) as DailyCheckInState : null;
+      } catch {
+        // Keep the in-memory state when storage is unavailable or invalid.
+      }
+    }
+    const status = this.getDailyCheckInStatus(now);
+    if (!status.canClaim) {
+      return {
+        success: false,
+        message: 'Bạn đã điểm danh hôm nay rồi! Hãy quay lại vào ngày mai nhé.',
+        status,
+      };
+    }
+
+    const today = utcDateKey(now);
+    const yesterday = utcDateKey(now - 24 * 60 * 60 * 1000);
+    const targetDayIndex = memoryDailyCheckIn!.claimedDays % 7;
+    const reward = DAILY_CHECKIN_SCHEDULE[targetDayIndex];
+    const isConsecutive = memoryDailyCheckIn!.lastDate === yesterday;
+    const nextStreak = isConsecutive ? (memoryDailyCheckIn!.streak || 0) + 1 : 1;
+    const nextClaimedDays = targetDayIndex + 1;
+
+    memoryDailyCheckIn = {
+      lastDate: today,
+      claimedDays: nextClaimedDays,
+      streak: nextStreak,
+      totalClaimed: (memoryDailyCheckIn!.totalClaimed || 0) + 1,
+    };
+    storageSet(STORAGE_KEY_DAILY_CHECKIN, JSON.stringify(memoryDailyCheckIn));
+
+    // Award items
+    const res = this.getResources();
+    res.gems += reward.gems;
+    res.gold += reward.gold;
+    res.foodBait += reward.foodBait;
+    res.shards += reward.shards;
+    if (reward.stamina > 0) {
+      const maxStam = res.maxStamina ?? MAX_STAMINA;
+      res.stamina = Math.min(maxStam * 2, (res.stamina ?? MAX_STAMINA) + reward.stamina);
+    }
+    this.saveResources(res);
+
+    return {
+      success: true,
+      reward,
+      message: `Điểm danh Ngày ${reward.day} thành công! +${reward.gems}💎`,
+      status: this.getDailyCheckInStatus(now),
+    };
   },
 
   getClearedStageIds(): number[] {
@@ -1768,15 +1931,17 @@ export const beastInventoryService = {
       // ignore
     }
 
-    // 6. Reset Pity & AFK Time & Pet Cooldown
+    // 6. Reset Pity & AFK Time & Pet Cooldown & Daily Checkin
     memoryLastAfkTime = null;
     memoryDailyReplayGemProgress = null;
+    memoryDailyCheckIn = null;
     memoryPetCooldown = {};
     try {
       if (typeof localStorage !== 'undefined') {
         storageSet(STORAGE_KEY_PITY, '0');
         storageRemove(STORAGE_KEY_AFK_TIME);
         storageRemove(STORAGE_KEY_DAILY_REPLAY_GEMS);
+        storageRemove(STORAGE_KEY_DAILY_CHECKIN);
         storageRemove(STORAGE_KEY_PET_COOLDOWN);
         storageRemove(STORAGE_KEY_ONBOARDING);
       }

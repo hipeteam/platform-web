@@ -287,14 +287,14 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     description: 'Lươn mây — khống chế Lôi cửa ải sấm.',
   },
   cloud_ram: {
-    id: 'cloud_ram', pokedexId: 1059, name: 'Kỳ Lân', title: 'Móng Điềm', group: 'mythic', archetype: 'wolf',
+    id: 'cloud_ram', pokedexId: 1059, name: 'Kỳ Lân', title: 'Lân Đạp Mây', group: 'mythic', archetype: 'wolf',
     element: 'light', role: 'fighter', rarity: 'Legendary', stage: 2, season: 'storm',
     evolvesTo: 'celestial_qilin_lord',
     evolveLevel: 40,
     passiveTrait: { id: 'ram_front', name: 'Móng Lân', description: 'Kỳ Lân thần thú trong tứ linh phương Đông, đạp mây chở che chính đạo trừ tà bảo an thiên hạ.' },
     baseStats: { hp: 700, atk: 94, def: 78, spd: 88, critRate: 0.16, critDmg: 1.58 },
     skills: [
-      { id: 'ram_butt', name: 'Khập Móng', element: 'light', power: 48, energyCost: 0, category: 'physical', description: 'Khập móng, hồi 1 Năng lượng.' },
+      { id: 'ram_butt', name: 'Lân Đạp Vân', element: 'light', power: 48, energyCost: 0, category: 'physical', description: 'Kỳ Lân dậm móng trên mây, hồi 1 Năng lượng.' },
       { id: 'gale_guard', name: 'Thế Lân', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Phản đòn 2 lượt.', effectType: 'counter', effectChance: 1, effectDuration: 2 },
       { id: 'nimbus_charge', name: 'Xông Điềm', element: 'light', power: 154, energyCost: 3, category: 'physical', description: 'Xông hút máu.', effectType: 'lifesteal', effectChance: 1, effectDuration: 1 },
     ],

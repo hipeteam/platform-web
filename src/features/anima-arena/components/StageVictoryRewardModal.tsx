@@ -82,9 +82,6 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
       : CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)];
 
   const isPve = mode === 'pve';
-  const currentStageKind = isPve
-    ? CAMPAIGN_STAGES[Math.min(stageIdx, CAMPAIGN_STAGES.length - 1)]?.kind
-    : undefined;
   const hasNextPveStage = isPve && stageIdx < CAMPAIGN_STAGES.length - 1;
   const hasNextAiStage = !isPve && aiChallengeIdx < AI_CHALLENGES.length - 1;
   const gemRewardNote = lastReward?.gems
@@ -96,10 +93,8 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
       : !lastReward?.firstClear
         ? lastReward?.dailyGemLimitReached
           ? `Đã đạt giới hạn ${DAILY_REPLAY_GEM_LIMIT}💎 thưởng lặp lại hôm nay.`
-          : currentStageKind === 'elite' || currentStageKind === 'boss' || currentStageKind === 'final'
-            ? `Ải tinh anh, trùm và cuối có thưởng lặp lại, tối đa ${DAILY_REPLAY_GEM_LIMIT}💎/ngày.`
-            : `Ải thường không có kim cương lặp lại; giới hạn chung là ${DAILY_REPLAY_GEM_LIMIT}💎/ngày.`
-        : 'Ải thường không có phần thưởng kim cương.';
+          : `Thưởng lặp lại tối đa ${DAILY_REPLAY_GEM_LIMIT}💎/ngày.`
+        : undefined;
   const hasNextStage = hasNextPveStage || hasNextAiStage;
 
   const nextStageIdx = stageIdx + 1;

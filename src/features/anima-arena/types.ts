@@ -88,7 +88,9 @@ export interface PvpMatchResult {
 
 export interface TurnCombatEvent {
   actorId: string;
+  actorPetId?: string;
   skillId: string;
+  targetPetId?: string;
   damageDealt: number;
   targetHpRemaining: number;
   isCrit: boolean;
@@ -105,6 +107,7 @@ export interface PvpDuelState {
   myPet: Creature;
   opponentPet: {
     petId: string;
+    speciesId?: string;
     name: string;
     element: string;
     maxHp: number;
@@ -113,7 +116,26 @@ export interface PvpDuelState {
     def: number;
     spd: number;
     skills?: Array<{ id: string; name?: string; power?: number }>;
+    formationSlot?: number;
+    level?: number;
+    stars?: number;
   };
+  myTeam?: Creature[];
+  opponentTeam?: Array<{
+    petId: string;
+    speciesId?: string;
+    name: string;
+    element: string;
+    maxHp: number;
+    currentHp: number;
+    atk: number;
+    def: number;
+    spd: number;
+    skills?: Array<{ id: string; name?: string; power?: number }>;
+    formationSlot?: number;
+    level?: number;
+    stars?: number;
+  }>;
   myActionSubmitted: boolean;
   recentEvents: TurnCombatEvent[];
   combatLogs: string[];

@@ -207,7 +207,11 @@ export function RealtimePvpPanel({
   const selectedBeast =
     roster.find((beast) => beast.instanceId === selectedBeastId) || roster[0] || activeTeam[0];
   const selectedCreature = selectedBeast ? playerBeastToCreature(selectedBeast) : null;
-  const teamCreatures: Creature[] = activeTeam.map((beast) => playerBeastToCreature(beast));
+  const teamCreatures: Creature[] = formation.flatMap((beast, slot) => {
+    if (!beast) return [];
+    const creature = playerBeastToCreature(beast);
+    return [{ ...creature, formationSlot: slot }];
+  });
 
   const livePeers = realtime.lobbyPeers;
   const isRealtimeConnected = realtime.connectionStatus === 'CONNECTED';
@@ -225,9 +229,9 @@ export function RealtimePvpPanel({
 
   const handleJoinQueue = useCallback(
     (pet: Creature) => {
-      void realtime.joinQueue(pet, eloProfile.rating);
+      void realtime.joinQueue(pet, eloProfile.rating, teamCreatures);
     },
-    [realtime, eloProfile.rating],
+    [realtime, eloProfile.rating, teamCreatures],
   );
 
   const inviteTarget = useCallback(
@@ -847,6 +851,8 @@ export function RealtimePvpPanel({
       <Box sx={{ flex: 'none', display: 'flex' }}>
         <PvpDuelArena
           myPet={selectedCreature}
+          myTeam={teamCreatures}
+          formation={formation}
           isQueueing={realtime.isQueueing}
           pvpState={realtime.pvpState}
           turnSecondsLeft={realtime.turnSecondsLeft}

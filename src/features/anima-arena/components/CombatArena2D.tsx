@@ -11,12 +11,13 @@ import {
   VolumeUp as SoundOnIcon,
   VolumeOff as SoundMuteIcon,
   Timer as TimerIcon,
+  GpsFixed as ReticleIcon,
 } from '@mui/icons-material';
 import type { Creature, PetSkill, ElementType } from '../types';
 import { CreatureBattleSprite } from './CreatureBattleSprite';
 import { combatAudio } from '../services/combatAudio';
 import { GROUND_DIFF_URL } from '../services/groundAssets';
-import { BEAST_CATALOG, RARITY_CONFIG, GROUP_CONFIG, ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
+import { BEAST_CATALOG, RARITY_CONFIG, GROUP_CONFIG, ELEMENT_CONFIG } from '../services/beastCatalog';
 
 export interface CombatArena2DProps {
   playerPet: Creature;
@@ -28,22 +29,74 @@ export interface CombatArena2DProps {
     currentHp: number;
     element?: ElementType;
   };
+  playerTeam?: Creature[];
+  opponentTeam?: Array<{
+    petId: string;
+    speciesId?: string;
+    name: string;
+    element: string;
+    maxHp: number;
+    currentHp: number;
+    atk?: number;
+    def?: number;
+    spd?: number;
+    skills?: Array<{ id: string; name?: string; power?: number }>;
+    formationSlot?: number;
+    level?: number;
+    stars?: number;
+  }>;
   currentTurn: number;
   turnSecondsLeft: number;
   isActionSubmitted: boolean;
-  onSelectSkill: (skillId: string) => void;
+  onSelectSkill: (skillId: string, targetId?: string) => void;
   combatLogs?: string[];
 }
 
 export const CombatArena2D: React.FC<CombatArena2DProps> = ({
   playerPet,
   opponentPet,
+  playerTeam,
+  opponentTeam,
   currentTurn,
   turnSecondsLeft,
   isActionSubmitted,
   onSelectSkill,
   combatLogs = [],
 }) => {
+  // Auto-battle state (Default: ON)
+  const [isAuto, setIsAuto] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('anima_arena_pvp_auto_combat') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleAuto = () => {
+    setIsAuto((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('anima_arena_pvp_auto_combat', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  // Selected Target in 4vs4
+  const [selectedTargetId, setSelectedTargetId] = useState<string>(() => opponentPet.petId);
+
+  useEffect(() => {
+    if (opponentTeam && opponentTeam.length > 0) {
+      const current = opponentTeam.find((p) => p.petId === selectedTargetId);
+      if (!current || current.currentHp <= 0) {
+        const firstLiving = opponentTeam.find((p) => p.currentHp > 0);
+        if (firstLiving) setSelectedTargetId(firstLiving.petId);
+      }
+    }
+  }, [opponentTeam, selectedTargetId]);
+
   // Sound mute state
   const [isMuted, setIsMuted] = useState(() => combatAudio.getMuted());
   const toggleMute = () => {
@@ -175,8 +228,21 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
       }, 500);
     }, 400);
 
-    onSelectSkill(skill.id);
+    onSelectSkill(skill.id, selectedTargetId);
   };
+
+  // Auto-battle loop: automatically casts best skill when action is needed
+  useEffect(() => {
+    if (!isAuto || isActionSubmitted || !playerPet?.skills || playerPet.skills.length === 0) return;
+    const sorted = [...playerPet.skills].sort((a, b) => (b.power || 0) - (a.power || 0));
+    const chosen = sorted[0];
+    const timer = setTimeout(() => {
+      if (!isActionSubmitted) {
+        handleCastSkill(chosen);
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [isAuto, isActionSubmitted, currentTurn, playerPet.name, selectedTargetId]);
 
   const oppHpPct = Math.max(0, Math.min(100, (opponentPet.currentHp / opponentPet.maxHp) * 100));
   const oppGhostHpPct = Math.max(0, Math.min(100, (oppGhostHp / opponentPet.maxHp) * 100));
@@ -311,6 +377,71 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             </IconButton>
           </Tooltip>
         </Box>
+
+        {/* Opponent Squad Roster (4vs4 Team Bar) */}
+        {opponentTeam && opponentTeam.length > 1 && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 14,
+              left: 14,
+              zIndex: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.6,
+              p: 0.5,
+              borderRadius: 2,
+              bgcolor: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 900, color: '#f87171', px: 0.4 }}>
+              Địch 4v4:
+            </Typography>
+            {opponentTeam.map((unit, idx) => {
+              const isDead = unit.currentHp <= 0;
+              const isSelected = selectedTargetId === unit.petId;
+              const hpPercent = Math.max(0, Math.min(100, Math.round((unit.currentHp / unit.maxHp) * 100)));
+              return (
+                <Tooltip key={unit.petId || idx} title={`${unit.name} (${unit.currentHp}/${unit.maxHp} HP)`}>
+                  <Box
+                    role="button"
+                    onClick={() => !isDead && setSelectedTargetId(unit.petId)}
+                    sx={{
+                      cursor: isDead ? 'not-allowed' : 'pointer',
+                      opacity: isDead ? 0.35 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 0.2,
+                      px: 0.6,
+                      py: 0.3,
+                      borderRadius: 1.2,
+                      bgcolor: isSelected ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255,255,255,0.04)',
+                      border: isSelected ? '1.5px solid #ef4444' : '1px solid rgba(255,255,255,0.1)',
+                      boxShadow: isSelected ? '0 0 8px rgba(239, 68, 68, 0.5)' : 'none',
+                      transition: 'all 0.15s ease',
+                      position: 'relative',
+                    }}
+                  >
+                    {isSelected && (
+                      <Box sx={{ position: 'absolute', top: -6, right: -4, color: '#ef4444', fontSize: '0.7rem', lineHeight: 1 }}>
+                        <ReticleIcon sx={{ fontSize: 13 }} />
+                      </Box>
+                    )}
+                    <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 800, color: isDead ? '#64748b' : '#ffffff', maxWidth: 48 }} noWrap>
+                      {unit.name}
+                    </Typography>
+                    <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.5)', overflow: 'hidden' }}>
+                      <Box sx={{ width: `${hpPercent}%`, height: '100%', bgcolor: hpPercent > 40 ? '#22c55e' : '#ef4444' }} />
+                    </Box>
+                  </Box>
+                </Tooltip>
+              );
+            })}
+          </Box>
+        )}
 
         {/* Turn & Countdown Center Badge */}
         <Box
@@ -592,6 +723,61 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             {vfx.type === 'fire' ? '🔥' : vfx.type === 'lightning' ? '⚡' : vfx.type === 'water' ? '🌊' : '🪨'}
           </Box>
         )}
+
+        {/* Player Squad Roster (4vs4 Team Bar) */}
+        {playerTeam && playerTeam.length > 1 && (
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: 14,
+              right: 14,
+              zIndex: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.6,
+              p: 0.5,
+              borderRadius: 2,
+              bgcolor: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 900, color: '#38bdf8', px: 0.4 }}>
+              Đội 4v4:
+            </Typography>
+            {playerTeam.map((unit, idx) => {
+              const isDead = unit.current_hp <= 0;
+              const isLead = unit.id === playerPet.id;
+              const hpPercent = Math.max(0, Math.min(100, Math.round((unit.current_hp / unit.max_hp) * 100)));
+              return (
+                <Tooltip key={unit.id || idx} title={`${unit.nickname || unit.name} (${unit.current_hp}/${unit.max_hp} HP)`}>
+                  <Box
+                    sx={{
+                      opacity: isDead ? 0.35 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 0.2,
+                      px: 0.6,
+                      py: 0.3,
+                      borderRadius: 1.2,
+                      bgcolor: isLead ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255,255,255,0.04)',
+                      border: isLead ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
+                      boxShadow: isLead ? '0 0 8px rgba(56, 189, 248, 0.5)' : 'none',
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 800, color: isDead ? '#64748b' : '#ffffff', maxWidth: 48 }} noWrap>
+                      {unit.nickname || unit.name}
+                    </Typography>
+                    <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.5)', overflow: 'hidden' }}>
+                      <Box sx={{ width: `${hpPercent}%`, height: '100%', bgcolor: hpPercent > 40 ? '#38bdf8' : '#ef4444' }} />
+                    </Box>
+                  </Box>
+                </Tooltip>
+              );
+            })}
+          </Box>
+        )}
       </Box>
 
       {/* 2. Tactical Skill Bar & Controls (Dưới sàn đấu) */}
@@ -614,10 +800,36 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           sx={{
             display: 'flex',
             justifyContent: 'center',
+            alignItems: 'center',
             gap: 0.7,
             flexWrap: 'wrap',
           }}
         >
+          {/* Auto Fight Toggle Button */}
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={toggleAuto}
+            sx={{
+              minHeight: 36,
+              px: 1.2,
+              py: 0.4,
+              borderRadius: 1.5,
+              textTransform: 'none',
+              fontWeight: 900,
+              fontSize: '0.74rem',
+              color: isAuto ? '#fde047' : '#94a3b8',
+              bgcolor: isAuto ? 'rgba(234, 179, 8, 0.16)' : 'rgba(255,255,255,0.05)',
+              border: isAuto ? '1px solid rgba(250, 204, 21, 0.6)' : '1px solid rgba(255,255,255,0.15)',
+              boxShadow: isAuto ? '0 0 10px rgba(250, 204, 21, 0.25)' : 'none',
+              '&:hover': {
+                bgcolor: isAuto ? 'rgba(234, 179, 8, 0.25)' : 'rgba(255,255,255,0.1)',
+              },
+            }}
+          >
+            ⚡ {isAuto ? 'Tự đánh: BẬT' : 'Tự đánh: TẮT'}
+          </Button>
+
           {playerPet.skills.map((skill, idx) => {
             const isUlti = skill.type === 'ultimate';
             return (

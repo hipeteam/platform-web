@@ -116,9 +116,9 @@ export const AI_CHALLENGES = [
     rewardGems: 0,
     team: [
       { speciesId: 'aqua_turtle', name: 'Thủy Quy', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 1 },
-      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 2 },
-      { speciesId: 'fox_spirit', name: 'Linh Hồ', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
-      { speciesId: 'rabbit_moon', name: 'Ngọc Thố', level: 3, stage: 1, rarity: 'Rare' as const, formationSlot: 7 },
+      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 2 },
+      { speciesId: 'fox_spirit', name: 'Linh Hồ', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
+      { speciesId: 'rabbit_moon', name: 'Ngọc Thố', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 7 },
     ],
   },
   {
@@ -129,10 +129,10 @@ export const AI_CHALLENGES = [
     rewardGold: 750,
     rewardGems: 0,
     team: [
-      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 0 },
+      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 0 },
       { speciesId: 'golem_rune', name: 'Phù Văn Golem', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
-      { speciesId: 'flame_raptor', name: 'Hỏa Long', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 2 },
-      { speciesId: 'gale_falcon', name: 'Ưng Gió', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'flame_raptor', name: 'Hỏa Long', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 2 },
+      { speciesId: 'gale_falcon', name: 'Ưng Gió', level: 8, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
     ],
   },
   {
@@ -146,7 +146,7 @@ export const AI_CHALLENGES = [
       { speciesId: 'tidal_tortoise', name: 'Hải Quy', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
       { speciesId: 'raptor_frost', name: 'Băng Phong Raptor', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 4 },
       { speciesId: 'slime_crystal', name: 'Băng Tinh Slime', level: 15, stage: 2, rarity: 'Rare' as const, formationSlot: 5 },
-      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo', level: 16, stage: 3, rarity: 'Rare' as const, formationSlot: 6 },
+      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo', level: 16, stage: 3, rarity: 'Epic' as const, formationSlot: 6 },
     ],
   },
   {
@@ -158,8 +158,8 @@ export const AI_CHALLENGES = [
     rewardGems: 0,
     team: [
       { speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần', level: 26, stage: 3, rarity: 'Epic' as const, formationSlot: 1 },
-      { speciesId: 'obsidian_lynx', name: 'Bạch Hổ', level: 25, stage: 1, rarity: 'Legendary' as const, formationSlot: 2 },
-      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu', level: 25, stage: 3, rarity: 'Mythic' as const, formationSlot: 4 },
+      { speciesId: 'obsidian_lynx', name: 'Bạch Hổ', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
+      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 4 },
       { speciesId: 'aurora_elk', name: 'Lộc Cực Quang', level: 25, stage: 1, rarity: 'Rare' as const, formationSlot: 7 },
     ],
   },
@@ -171,9 +171,9 @@ export const AI_CHALLENGES = [
     rewardGold: 3000,
     rewardGems: 0,
     team: [
-      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần', level: 40, stage: 3, rarity: 'Mythic' as const, formationSlot: 1 },
-      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long', level: 38, stage: 3, rarity: 'Mythic' as const, formationSlot: 2 },
-      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang', level: 38, stage: 3, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần', level: 40, stage: 1, rarity: 'Mythic' as const, formationSlot: 1 },
+      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long', level: 38, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
+      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang', level: 38, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
       { speciesId: 'rabbit_battle', name: 'Chiến Thố Hộ Vệ', level: 38, stage: 2, rarity: 'Rare' as const, formationSlot: 7 },
     ],
   },
@@ -270,7 +270,25 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const [aiChallengeIdx, setAiChallengeIdx] = useState(() =>
     Math.max(0, Math.min(initialAiChallengeIdx, AI_CHALLENGES.length - 1))
   );
-  const [isAuto, setIsAuto] = useState(false);
+  const [isAuto, setIsAuto] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('anima_arena_auto_combat') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleAuto = () => {
+    setIsAuto((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('anima_arena_auto_combat', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
   const [sfxEnabled, setSfxEnabled] = useState(() => !combatAudio.getMuted());
   const [turnNumber, setTurnNumber] = useState(1);
@@ -384,7 +402,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       if (terminalOutcomeRef.current) return;
       terminalOutcomeRef.current = true;
       combatAudio.stopBattleBgm();
-      setIsAuto(false);
       setMatchPhase('finished');
       setBossAoeCharging(false);
       setBattleOutcome('timeout');
@@ -395,7 +412,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   }, [matchPhase, battleOutcome]);
 
   const syncCombatRoute = (next: { mode: 'pve' | 'ai'; stageIdx: number; aiChallengeIdx: number }) => {
-    setIsAuto(false);
     if (onCombatRouteChange) {
       onCombatRouteChange(next);
       return;
@@ -422,8 +438,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   };
 
   const initMatch = (targetStageIdx = stageIdx, targetAiChallengeIdx = aiChallengeIdx, autoStart = false) => {
-    // Always stop Auto when resetting or preparing a new match
-    setIsAuto(false);
     terminalOutcomeRef.current = false;
     setStaminaMessage('');
     setCurrentStamina(beastInventoryService.getResources().stamina ?? MAX_STAMINA);
@@ -512,8 +526,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         group: s.group,
         element: s.element,
         role: s.role,
-        stage: t.stage as 1 | 2 | 3,
-        rarity: t.rarity,
+        stage: s.stage,
+        rarity: s.rarity,
         level: effectiveLv,
         stars: mode === 'ai'
           ? resolveAiOpponentStars(
@@ -664,8 +678,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       terminalOutcomeRef.current = true;
       combatAudio.stopBattleBgm();
       playCombatSfx('victory', sfxEnabled);
-      // Automatically STOP Auto when 1 match ends!
-      setIsAuto(false);
       setMatchPhase('finished');
       setBossAoeCharging(false);
       setBattleOutcome('victory');
@@ -726,8 +738,6 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       terminalOutcomeRef.current = true;
       combatAudio.stopBattleBgm();
       playCombatSfx('defeat', sfxEnabled);
-      // Automatically STOP Auto when 1 match ends!
-      setIsAuto(false);
       setMatchPhase('finished');
       setBossAoeCharging(false);
       setBattleOutcome('defeat');
@@ -1869,7 +1879,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             size="small"
             aria-pressed={isAuto}
             aria-label={isAuto ? 'Tắt tự đánh' : 'Tự đánh'}
-            onClick={() => setIsAuto((on) => !on)}
+            onClick={handleToggleAuto}
             startIcon={
               <Box
                 component="span"

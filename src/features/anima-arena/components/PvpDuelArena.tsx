@@ -22,11 +22,14 @@ import {
   ArrowBack as BackIcon,
 } from "@mui/icons-material";
 import type { Creature, PvpDuelState, ElementType } from "../types";
+import type { PlayerBeast } from "../types/beast.types";
 import { CombatArena2D } from "./CombatArena2D";
 import { combatAudio } from "../services/combatAudio";
 
 interface PvpDuelArenaProps {
   myPet: Creature | null;
+  myTeam?: Creature[];
+  formation?: (PlayerBeast | null)[];
   isQueueing: boolean;
   pvpState: PvpDuelState | null;
   turnSecondsLeft: number;
@@ -41,6 +44,7 @@ interface PvpDuelArenaProps {
 
 export function PvpDuelArena({
   myPet,
+  myTeam,
   isQueueing,
   pvpState,
   turnSecondsLeft,
@@ -426,15 +430,18 @@ export function PvpDuelArena({
         playerPet={me}
         opponentPet={{
           petId: opp.petId,
+          speciesId: opp.speciesId,
           name: opp.name,
           maxHp: opp.maxHp,
           currentHp: opp.currentHp,
-          element: "fire",
+          element: (opp.element as ElementType) || "fire",
         }}
+        playerTeam={pvpState.myTeam || myTeam}
+        opponentTeam={pvpState.opponentTeam}
         currentTurn={pvpState.currentTurn}
         turnSecondsLeft={turnSecondsLeft}
         isActionSubmitted={pvpState.myActionSubmitted}
-        onSelectSkill={(skillId) => onSubmitAction(skillId, opp.petId)}
+        onSelectSkill={(skillId, targetId) => onSubmitAction(skillId, targetId || opp.petId)}
         combatLogs={pvpState.combatLogs}
       />
 

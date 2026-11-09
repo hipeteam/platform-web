@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { catalogIsReleaseReady, validateBeastCatalog } from './catalogValidation';
+import { catalogIsReleaseReady, EXPECTED_RARITY_COUNTS, validateBeastCatalog } from './catalogValidation';
 import { getLiveOpsFeature } from './liveOpsCalendar';
 import { getTopWinSpecies, recordTeamPick, recordTeamWin, resetTelemetryForTests } from './beastTelemetry';
 import { BEAST_CATALOG, GROUP_CONFIG, ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, SEASON_CONFIG, SEASON_ROAD, SHARD_SHOP_CATALOG, getGachaEligibleSpecies } from './beastCatalog';
@@ -9,6 +9,7 @@ import { P4_SPECIES_IDS } from './beastCatalogP4';
 import { speciesLore, speciesPassiveText } from './beastDex';
 import { beastSilhouette } from './beastSilhouette';
 import { passiveCombatLine } from './passiveTraitEngine';
+import { CAMPAIGN_STAGES } from '../data/campaignStages';
 
 describe('P4 catalog validation, live ops, telemetry', () => {
   beforeEach(() => {
@@ -56,6 +57,16 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(counts.Rare).toBeGreaterThan(counts.Epic);
     expect(counts.Epic).toBeGreaterThan(counts.Legendary);
     expect(counts.Legendary).toBeGreaterThan(counts.Mythic);
+    expect(counts).toEqual(EXPECTED_RARITY_COUNTS);
+  });
+
+  it('keeps campaign opponent rarity and stage aligned with the species catalog', () => {
+    CAMPAIGN_STAGES.flatMap((stage) => stage.team).forEach((enemy) => {
+      const species = BEAST_CATALOG[enemy.speciesId];
+      expect(species, enemy.speciesId).toBeDefined();
+      expect(enemy.stage, enemy.speciesId).toBe(species.stage);
+      expect(enemy.rarity, enemy.speciesId).toBe(species.rarity);
+    });
   });
 
   it('checks evolution tree biological rules and element consistency', () => {
@@ -171,6 +182,8 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(BEAST_CATALOG.dawn_ibis.group).toBe('beast');
     expect(BEAST_CATALOG.halo_crane.group).toBe('mythic');
     expect(BEAST_CATALOG.cloud_ram.name).toBe('Kỳ Lân');
+    expect(BEAST_CATALOG.cloud_ram.title).toBe('Lân Đạp Mây');
+    expect(BEAST_CATALOG.cloud_ram.skills[0].name).toBe('Lân Đạp Vân');
     expect(BEAST_CATALOG.cloud_ram.group).toBe('mythic');
     expect(BEAST_CATALOG.cloud_ram.element).toBe('light');
     expect(BEAST_CATALOG.cloud_ram.rarity).toBe('Legendary');
@@ -182,6 +195,8 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(BEAST_CATALOG.pumice_golem.group).toBe('arcane');
     expect(BEAST_CATALOG.frost_bison.group).toBe('beast');
     expect(BEAST_CATALOG.obsidian_lynx.name).toBe('Bạch Hổ');
+    expect(BEAST_CATALOG.obsidian_lynx.passiveTrait.name).toBe('Hộ Thể Bạch Hổ');
+    expect(BEAST_CATALOG.obsidian_lynx.skills[0].name).toBe('Vuốt Bạch Hổ');
     expect(BEAST_CATALOG.obsidian_lynx.element).toBe('light');
     expect(BEAST_CATALOG.snow_lynx.name).toBe('Hổ Răng Kiếm');
     expect(BEAST_CATALOG.snow_lynx.group).toBe('ancient');
@@ -190,6 +205,9 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(BEAST_CATALOG.gleam_fox.rarity).toBe('Rare');
     expect(BEAST_CATALOG.sky_dragon.description).toMatch(/Long phương Đông/);
     expect(BEAST_CATALOG.inferno_dragon.description).toMatch(/phương Tây/);
+    expect(BEAST_CATALOG.solar_lion_king.description).toMatch(/Sư tử thần thánh/);
+    expect(BEAST_CATALOG.solar_lion_king.description).not.toMatch(/Đại bàng/);
+    expect(BEAST_CATALOG.solar_lion_king.skills[0].name).toBe('Sư Trảo Thái Dương');
     expect(SEASON_ROAD[0].text).toMatch(/cửa nước/i);
     expect(SEASON_ROAD[4].text).toMatch(/hoàng hậu/i);
     for (const id of [...P3_SPECIES_IDS, ...P4_SPECIES_IDS]) {

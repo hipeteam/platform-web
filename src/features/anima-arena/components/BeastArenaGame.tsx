@@ -27,6 +27,7 @@ import {
   pickTauntedLivingIndex,
   resolveSingleEnemyTarget,
   resolveBarrierFraction,
+  resolveEffectiveHeal,
   bindCombatantRuntime,
   isBossRageStage,
   shouldEnterBossRage,
@@ -40,6 +41,7 @@ import {
   handleKillPassive,
 } from '../services/passiveTraitEngine';
 import { Arena3v3Stage, type CombatBeastUnit, type TurnOrderItem } from './Arena3v3Stage';
+import { StageVictoryRewardModal } from './StageVictoryRewardModal';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
 import { suggestDefeatFix } from '../services/rolePlaybook';
@@ -92,7 +94,7 @@ type CombatVfxTargetGroup = {
 };
 
 // Scripted opponents for the separate AI challenge mode. These are not PvP players.
-const AI_CHALLENGES = [
+export const AI_CHALLENGES = [
   {
     id: 0,
     shortLabel: '🥉 Tân Binh Khải · AI (2 Trước - 2 Sau)',
@@ -337,9 +339,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const [, setCombatLogs] = useState<string[]>([]);
   const [isTurnLocked, setIsTurnLocked] = useState(false);
   const [battleOutcome, setBattleOutcome] = useState<'ongoing' | 'victory' | 'defeat'>('ongoing');
-  const [lastBattleReward, setLastBattleReward] = useState<{ gold: number; gems: number; firstClear: boolean } | null>(null);
+  const [lastBattleReward, setLastBattleReward] = useState<{ gold: number; gems: number; firstClear: boolean; exp?: number } | null>(null);
   const [staminaMessage, setStaminaMessage] = useState('');
-  const [, setCurrentStamina] = useState(() => beastInventoryService.getResources().stamina ?? MAX_STAMINA);
+  const [currentStamina, setCurrentStamina] = useState(() => beastInventoryService.getResources().stamina ?? MAX_STAMINA);
   const [bossPhase, setBossPhase] = useState<1 | 2>(1);
   const [bossAoeCharging, setBossAoeCharging] = useState(false);
 
@@ -628,7 +630,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         listedGold: stageDef.rewardGold,
         listedGems: stageDef.rewardGems,
       });
-      setLastBattleReward({ gold: payout.gold, gems: payout.gems, firstClear });
+      setLastBattleReward({ gold: payout.gold, gems: payout.gems, firstClear, exp: payout.exp });
       beastInventoryService.applyBattlePayout(payout);
       nextP.forEach((u) => {
         beastInventoryService.addExpToBeast(u.instanceId, payout.exp);
@@ -772,7 +774,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     actor.energy = skill.energyCost === 0 ? Math.min(3, actor.energy + 1) : actor.energy - skill.energyCost;
     currentP[pIdx] = actor;
 
-    // Support Role Passive: Heal lowest-HP living ally for 8% Max HP at start of action
+    // Support Role Passive: Heal lowest-HP living ally for 5% Max HP at start of action with Grievous Wounds check
     if (actor.role === 'support') {
       let lowestAllyIdx = -1;
       let lowestRatio = 2;
@@ -786,13 +788,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         }
       });
       if (lowestAllyIdx !== -1) {
-        const healAmt = Math.round(currentP[lowestAllyIdx].maxHp * 0.08);
+        const ally = currentP[lowestAllyIdx];
+        const rawHeal = Math.round(ally.maxHp * 0.05);
+        const healAmt = resolveEffectiveHeal(ally.currentHp, ally.maxHp, rawHeal, ally.burnTurnsLeft > 0 || ally.markTurnsLeft > 0);
         currentP[lowestAllyIdx] = {
-          ...currentP[lowestAllyIdx],
-          currentHp: Math.min(currentP[lowestAllyIdx].maxHp, currentP[lowestAllyIdx].currentHp + healAmt),
+          ...ally,
+          currentHp: Math.min(ally.maxHp, ally.currentHp + healAmt),
         };
         setCombatLogs((prev) => [
-          `💖 Nội tại Hỗ Trợ: [${actor.name}] hồi phục +${healAmt} HP cho [${currentP[lowestAllyIdx].name}]!`,
+          `💖 Nội tại Hỗ Trợ: [${actor.name}] hồi phục +${healAmt} HP cho [${ally.name}]!`,
           ...prev,
         ]);
       }
@@ -879,7 +883,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         if (skill.healPercent) {
           healTargetIndices.forEach((index) => {
             const ally = currentP[index];
-            ally.currentHp = Math.min(ally.maxHp, ally.currentHp + Math.round(ally.maxHp * skill.healPercent! / 100));
+            const raw = Math.round((ally.maxHp * skill.healPercent!) / 100);
+            const effective = resolveEffectiveHeal(ally.currentHp, ally.maxHp, raw, ally.burnTurnsLeft > 0 || ally.markTurnsLeft > 0);
+            ally.currentHp = Math.min(ally.maxHp, ally.currentHp + effective);
             ally.statusIcons = computeStatusIcons(ally);
           });
         }
@@ -957,8 +963,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         defenderState.hasLunarAuraAlly = currentO.some((o) => !o.isFainted && (o.passiveId === 'lunar_aura' || o.speciesId.includes('rabbit_battle')));
         attackerState.hasAncientAlly = currentP.some((p) => !p.isFainted && p.group === 'ancient');
         attackerState.hasPressureGodEnemy = currentO.some((o) => !o.isFainted && (o.passiveId === 'pressure_god' || o.speciesId === 'void_emperor'));
+        defenderState.tenacityGuardUsed = Boolean(enemy.passiveUsedOnce?.tenacityGuard);
 
         const dmgRes = calculateDamage(attackerState, defenderState, skill);
+        if (dmgRes.oneShotSaved) {
+          enemy.passiveUsedOnce = { ...(enemy.passiveUsedOnce || {}), tenacityGuard: true };
+        }
         let dmg = dmgRes.finalDamage;
         enemy.firstHitTaken = true;
 
@@ -1012,6 +1022,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           isCrit: dmgRes.isCrit,
           isMelee: skill.category === 'physical',
           defenderMaxHp: enemy.maxHp,
+          defenderCurrentHp: enemy.currentHp,
         });
 
         if (postAttack.attackerEnergyGain) {
@@ -1080,7 +1091,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       if (skill.healPercent) {
         healTargetIndices.forEach((index) => {
           const ally = currentP[index];
-          ally.currentHp = Math.min(ally.maxHp, ally.currentHp + Math.round(ally.maxHp * skill.healPercent! / 100));
+          const raw = Math.round((ally.maxHp * skill.healPercent!) / 100);
+          const effective = resolveEffectiveHeal(ally.currentHp, ally.maxHp, raw, ally.burnTurnsLeft > 0 || ally.markTurnsLeft > 0);
+          ally.currentHp = Math.min(ally.maxHp, ally.currentHp + effective);
           ally.statusIcons = computeStatusIcons(ally);
         });
       }
@@ -1262,7 +1275,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 
       healTargets.forEach((index) => {
         const target = currentO[index];
-        const amount = Math.round(target.maxHp * ((chosenSkill.healPercent || 0) / 100));
+        const raw = Math.round(target.maxHp * ((chosenSkill.healPercent || 0) / 100));
+        const amount = resolveEffectiveHeal(target.currentHp, target.maxHp, raw, target.burnTurnsLeft > 0 || target.markTurnsLeft > 0);
         target.currentHp = Math.min(target.maxHp, target.currentHp + amount);
         target.statusIcons = computeStatusIcons(target);
       });
@@ -1399,8 +1413,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           });
           bindCombatantRuntime(defenderState, unit);
           if (unit.defBreakTurnsLeft > 0) defenderState.defMultiplier = 0.65;
+          defenderState.tenacityGuardUsed = Boolean(unit.passiveUsedOnce?.tenacityGuard);
 
           const damageResult = calculateDamage(bossState, defenderState, chosenSkill);
+          if (damageResult.oneShotSaved) {
+            unit.passiveUsedOnce = { ...(unit.passiveUsedOnce || {}), tenacityGuard: true };
+          }
           let damage = damageResult.finalDamage;
           if (unit.barrierHp > 0) {
             const absorbed = Math.min(unit.barrierHp, damage);
@@ -1492,8 +1510,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       pState.hasLunarAuraAlly = currentP.some((p) => !p.isFainted && (p.passiveId === 'lunar_aura' || p.speciesId.includes('rabbit_battle')));
       botState.hasAncientAlly = currentO.some((o) => !o.isFainted && o.group === 'ancient');
       botState.hasPressureGodEnemy = currentP.some((p) => !p.isFainted && (p.passiveId === 'pressure_god' || p.speciesId === 'void_emperor'));
+      pState.tenacityGuardUsed = Boolean(targetPlayer.passiveUsedOnce?.tenacityGuard);
 
       const dmgRes = calculateDamage(botState, pState, chosenSkill);
+      if (dmgRes.oneShotSaved) {
+        targetPlayer.passiveUsedOnce = { ...(targetPlayer.passiveUsedOnce || {}), tenacityGuard: true };
+      }
       let dmg = dmgRes.finalDamage;
       targetPlayer.firstHitTaken = true;
 
@@ -1545,6 +1567,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         isCrit: dmgRes.isCrit,
         isMelee: chosenSkill.category === 'physical',
         defenderMaxHp: targetPlayer.maxHp,
+        defenderCurrentHp: targetPlayer.currentHp,
       });
 
       if (postAttack.attackerEnergyGain) {
@@ -1913,81 +1936,43 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       />
       </Box>
 
-      {/* VICTORY / DEFEAT BANNER */}
-      {battleOutcome !== 'ongoing' && (
-        <Box
-          sx={{
-            position: 'absolute',
-            left: '50%',
-            top: '42%',
-            transform: 'translate(-50%, -50%)',
-            zIndex: 50,
-            p: 1.2,
-            minWidth: 280,
-            borderRadius: 2.5,
-            textAlign: 'center',
-            bgcolor: battleOutcome === 'victory' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
-            border: `1.5px solid ${battleOutcome === 'victory' ? '#22c55e' : '#ef4444'}`,
-          }}
-        >
-          <Typography variant="h6" fontWeight={900} sx={{ color: battleOutcome === 'victory' ? '#4ade80' : '#f87171' }}>
-            {battleOutcome === 'victory'
-              ? lastBattleReward?.firstClear
-                ? `Thắng · +${lastBattleReward.gold}`
-                : 'Thắng'
-              : 'Thua'}
-          </Typography>
-          {battleOutcome === 'defeat' && (
-            <Typography variant="body2" sx={{ color: '#fecaca', mt: 0.6, maxWidth: 320, mx: 'auto' }}>
-              {mode === 'ai'
-                ? 'Đổi đội rồi thử lại.'
-                : suggestDefeatFix(
-                    team,
-                    (campaignBrief?.team || [])
-                      .map((enemy) => BEAST_CATALOG[enemy.speciesId]?.element)
-                      .filter((element): element is BeastElement => Boolean(element)),
-                  )}
-            </Typography>
-          )}
-          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1.5, mt: 1.2 }}>
-            <Button
-              variant="outlined"
-              onClick={() => initMatch(stageIdx, aiChallengeIdx)}
-              sx={{ borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 900 }}
-            >
-              Đánh lại
-            </Button>
-            {battleOutcome === 'victory' && mode === 'pve' && stageIdx < CAMPAIGN_STAGES.length - 1 && (
-              <Button
-                variant="contained"
-                onClick={() => {
-                  const nextStageIdx = Math.min(CAMPAIGN_STAGES.length - 1, stageIdx + 1);
-                  if (onCombatRouteChange) {
-                    syncCombatRoute({ mode: 'pve', stageIdx: nextStageIdx, aiChallengeIdx });
-                  } else {
-                    setStageIdx(nextStageIdx);
-                    onContinueToStage?.(nextStageIdx, 'pve');
-                  }
-                }}
-                sx={{ bgcolor: '#22c55e', color: '#000', fontWeight: 900 }}
-              >
-                Ải tiếp
-              </Button>
-            )}
-            {battleOutcome === 'victory' && mode === 'ai' && aiChallengeIdx < AI_CHALLENGES.length - 1 && (
-              <Button
-                variant="contained"
-                onClick={() => {
-                  syncCombatRoute({ mode: 'ai', stageIdx, aiChallengeIdx: aiChallengeIdx + 1 });
-                }}
-                sx={{ bgcolor: '#f59e0b', color: '#000', fontWeight: 900 }}
-              >
-                AI tiếp
-              </Button>
-            )}
-          </Box>
-        </Box>
-      )}
+      {/* VICTORY REWARD & NEXT STAGE PREVIEW MODAL / DEFEAT MODAL */}
+      <StageVictoryRewardModal
+        open={battleOutcome !== 'ongoing'}
+        outcome={battleOutcome === 'victory' ? 'victory' : 'defeat'}
+        mode={mode}
+        stageIdx={stageIdx}
+        aiChallengeIdx={aiChallengeIdx}
+        lastReward={lastBattleReward}
+        playerUnits={playerUnits}
+        playerTeam={team}
+        currentStamina={currentStamina}
+        onNextStage={() => {
+          if (mode === 'pve') {
+            const nextStageIdx = Math.min(CAMPAIGN_STAGES.length - 1, stageIdx + 1);
+            if (onCombatRouteChange) {
+              syncCombatRoute({ mode: 'pve', stageIdx: nextStageIdx, aiChallengeIdx });
+            } else {
+              setStageIdx(nextStageIdx);
+              onContinueToStage?.(nextStageIdx, 'pve');
+            }
+          } else {
+            syncCombatRoute({ mode: 'ai', stageIdx, aiChallengeIdx: aiChallengeIdx + 1 });
+          }
+        }}
+        onReplayStage={() => initMatch(stageIdx, aiChallengeIdx)}
+        onBackToMap={() => onBackToCampaign?.()}
+        defeatTip={
+          mode === 'ai'
+            ? 'Đổi đội hình hoặc sắp xếp lại vị trí chiến thuật rồi thử lại.'
+            : suggestDefeatFix(
+                team,
+                (campaignBrief?.team || [])
+                  .map((enemy) => BEAST_CATALOG[enemy.speciesId]?.element)
+                  .filter((element): element is BeastElement => Boolean(element)),
+              )
+        }
+      />
 
       {matchPhase === 'fighting' && battleOutcome === 'ongoing' && (
       <Box

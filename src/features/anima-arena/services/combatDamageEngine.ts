@@ -79,16 +79,36 @@ export interface CombatantState {
   hasLunarAuraAlly?: boolean;
   hasPressureGodEnemy?: boolean;
   firstHitTaken?: boolean;
+  tenacityGuardUsed?: boolean;
+}
+
+/**
+ * Resolves incoming healing applying Grievous Wounds (Vết Thương Sâu).
+ * If target has < 40% HP (critical condition) OR is suffering from Burn / Mark,
+ * incoming healing is reduced by 40% to prevent endless red-to-green stalling.
+ */
+export function resolveEffectiveHeal(
+  targetHp: number,
+  targetMaxHp: number,
+  rawHeal: number,
+  hasDebuff: boolean,
+): number {
+  if (rawHeal <= 0) return 0;
+  const ratio = targetMaxHp > 0 ? targetHp / targetMaxHp : 1;
+  const isGrievous = ratio < 0.40 || hasDebuff;
+  const mult = isGrievous ? 0.60 : 1.0;
+  return Math.max(1, Math.round(rawHeal * mult));
 }
 
 export function bindCombatantRuntime(
   state: CombatantState,
-  runtime: { currentHp: number; maxHp: number; energy: number; barrierHp?: number },
+  runtime: { currentHp: number; maxHp: number; energy: number; barrierHp?: number; tenacityGuardUsed?: boolean },
 ): CombatantState {
   state.maxHp = runtime.maxHp;
   state.currentHp = runtime.currentHp;
   state.energy = runtime.energy;
   if (typeof runtime.barrierHp === 'number') state.barrierHp = runtime.barrierHp;
+  if (typeof runtime.tenacityGuardUsed === 'boolean') state.tenacityGuardUsed = runtime.tenacityGuardUsed;
   return state;
 }
 
@@ -282,17 +302,43 @@ export function calculateDamage(
   const baseDmg = effectiveAtk * (skill.power / 50.0);
   const variance = 0.95 + Math.random() * 0.10;
 
+  // Execute Surge:
+  // When target is in critical condition (HP < 35% Max HP):
+  // Assassin & Fighter roles receive +25% execute bonus damage to finish off weakened prey.
+  // High-energy nuke skills (3 Energy) gain up to +25% bonus damage based on missing HP.
+  const defenderHpRatio = defender.maxHp > 0 ? defender.currentHp / defender.maxHp : 1;
+  const isExecuteRange = defenderHpRatio < 0.35;
+  const executeBonus = isExecuteRange && (attacker.species.role === 'assassin' || attacker.species.role === 'fighter') ? 1.25 : 1.0;
+  const missingHpUltBonus = isExecuteRange && skill.energyCost >= 3 ? 1.0 + (1.0 - defenderHpRatio) * 0.25 : 1.0;
+  const isExecute = executeBonus > 1.0 || missingHpUltBonus > 1.0;
+
   const markMult = defender.markTurnsLeft > 0 ? 1.2 : 1.0;
-  const rawDmg = Math.round(baseDmg * elemMult * speciesBonus * critMult * markMult);
-  let finalDamage = Math.max(15, Math.round(baseDmg * defMitigation * elemMult * speciesBonus * critMult * variance * markMult * passiveDefense.mitigationMultiplier));
+  const rawDmg = Math.round(baseDmg * elemMult * speciesBonus * critMult * markMult * executeBonus * missingHpUltBonus);
+  let finalDamage = Math.max(
+    15,
+    Math.round(
+      baseDmg *
+        defMitigation *
+        elemMult *
+        speciesBonus *
+        critMult *
+        variance *
+        markMult *
+        passiveDefense.mitigationMultiplier *
+        executeBonus *
+        missingHpUltBonus,
+    ),
+  );
 
   // Anti-One-Shot Protection (Tenacity Guard):
-  // A healthy unit (HP >= 70%) cannot be completely deleted in 1 hit from full to 0.
-  // Damage is capped at 72% of maxHp to ensure tactical turn retaliation.
+  // Triggers ONLY ONCE per combat per unit, and ONLY if the unit was healthy (HP >= 85%).
+  // Prevents fresh units from being instantly 1-shot deleted before having a chance to act,
+  // but CANNOT be looped by healing back up from critical red HP.
   let oneShotSaved = false;
-  if (defender.currentHp >= defender.maxHp * 0.70 && finalDamage >= defender.currentHp) {
+  if (!defender.tenacityGuardUsed && defender.currentHp >= defender.maxHp * 0.85 && finalDamage >= defender.currentHp) {
     finalDamage = Math.max(15, Math.round(defender.maxHp * 0.72));
     oneShotSaved = true;
+    defender.tenacityGuardUsed = true;
   }
 
   let statusApplied: DamageCalculationResult['statusApplied'] | undefined = undefined;
@@ -337,8 +383,11 @@ export function calculateDamage(
   if (passiveAtk.reason) {
     log += ` [${passiveAtk.reason}]`;
   }
+  if (isExecute) {
+    log += ' ⚔️ [KẾT LIỄU] Tăng sát thương hạ gục!';
+  }
   if (oneShotSaved) {
-    log += ' 🛡️ [HỘ MỆNH] Chống 1-Shot sống sót!';
+    log += ' 🛡️ [HỘ MỆNH] Chống 1-Shot sống sót (duy nhất 1 lần)!';
   }
   if (lifestealHealed > 0) {
     log += ` Hút ${lifestealHealed} HP sinh lực! 💚`;
@@ -371,6 +420,8 @@ export function calculateDamage(
     defMitigationPercent,
     lifestealHealed,
     statusApplied,
+    oneShotSaved,
+    isExecute,
     log,
   };
 }

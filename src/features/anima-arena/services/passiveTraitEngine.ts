@@ -183,9 +183,12 @@ export function applyTurnStartPassives(unit: CombatBeastUnit): {
 
   const turnHeal = TURN_HEAL_FRACTION[passive.id];
   if (turnHeal && nextUnit.currentHp < nextUnit.maxHp) {
-    healAmount = Math.min(nextUnit.maxHp - nextUnit.currentHp, Math.round(nextUnit.maxHp * turnHeal));
+    const raw = Math.round(nextUnit.maxHp * turnHeal);
+    const isGrievous = nextUnit.currentHp < nextUnit.maxHp * 0.40 || nextUnit.burnTurnsLeft > 0 || nextUnit.markTurnsLeft > 0;
+    const effective = isGrievous ? Math.max(1, Math.round(raw * 0.60)) : raw;
+    healAmount = Math.min(nextUnit.maxHp - nextUnit.currentHp, effective);
     nextUnit.currentHp += healAmount;
-    log = `💧 [Nội Tại - ${passive.name}] ${nextUnit.name} hồi phục +${healAmount} HP!`;
+    log = `💧 [Nội Tại - ${passive.name}] ${nextUnit.name} hồi phục +${healAmount} HP${isGrievous ? ' (Vết thương sâu -40%)' : ''}!`;
   }
 
   // lightning_rod: Mỗi lượt tự tăng 6% Tốc độ SPD (cộng dồn tối đa 5 lần)
@@ -349,6 +352,7 @@ export function handlePostAttackPassives(params: {
   isCrit: boolean;
   isMelee: boolean;
   defenderMaxHp: number;
+  defenderCurrentHp?: number;
 }): PostAttackPassiveResult {
   const result: PostAttackPassiveResult = {
     attackerEnergyGain: 0,
@@ -394,9 +398,9 @@ export function handlePostAttackPassives(params: {
 
   // --- DEFENDER REACTION TRIGGERS ---
   if (defPassive && params.damageDealt > 0) {
-    // thick_fat: Khi bị tấn công chí mạng, tự động hồi ngay 18% HP
-    if (defPassive.id === 'thick_fat' && params.isCrit) {
-      const heal = Math.round(params.defenderMaxHp * 0.18);
+    // thick_fat: Khi bị tấn công chí mạng, hồi 10% HP (chỉ kích hoạt khi HP >= 30% để không cản trở kết liễu)
+    if (defPassive.id === 'thick_fat' && params.isCrit && (typeof params.defenderCurrentHp === 'number' ? params.defenderCurrentHp >= params.defenderMaxHp * 0.3 : true)) {
+      const heal = Math.round(params.defenderMaxHp * 0.10);
       result.defenderHeal = heal;
       result.logs.push(`🌿 [Nội Tại - ${defPassive.name}] ${params.defenderName} chịu đòn bạo kích, lập tức hồi phục +${heal} HP!`);
     }

@@ -153,6 +153,8 @@ export interface DamageCalculationResult {
     type: SkillEffectType;
     duration: number;
   };
+  oneShotSaved?: boolean;
+  isExecute?: boolean;
   log: string;
 }
 

@@ -3,6 +3,7 @@ import {
   Box,
   Typography,
   Button,
+  Chip,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -113,55 +114,100 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
         <Box
           sx={{
             flexShrink: 0,
-            borderRadius: 2.5,
-            border: '1px solid rgba(255,255,255,0.12)',
-            bgcolor: 'rgba(15, 23, 42, 0.94)',
-            px: 1.2,
-            py: 0.8,
+            borderRadius: 3,
+            border: '1.5px solid rgba(255,255,255,0.18)',
+            bgcolor: 'rgba(11, 18, 33, 0.96)',
+            boxShadow: '0 12px 30px rgba(0,0,0,0.65)',
+            px: { xs: 1.2, sm: 2 },
+            py: 1,
             display: 'flex',
             alignItems: 'center',
-            gap: 1.2,
-            minHeight: 64,
+            justifyContent: 'space-between',
+            gap: { xs: 1, sm: 2 },
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            minHeight: 70,
           }}
         >
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ color: '#f8fafc', fontWeight: 900, fontSize: '1rem', lineHeight: 1.1 }}>
-              {selected.shortLabel || `Ải ${selected.id + 1}`}
+          <Box sx={{ minWidth: 110, flexShrink: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+              <Typography sx={{ color: '#f8fafc', fontWeight: 900, fontSize: '1.05rem', lineHeight: 1.1 }}>
+                {selected.shortLabel || `Ải ${selected.id + 1}`}
+              </Typography>
+              <Chip
+                label={selected.kind === 'boss' ? 'Trùm' : selected.kind === 'elite' ? 'Tinh anh' : 'Thường'}
+                size="small"
+                sx={{
+                  height: 20,
+                  fontSize: '0.68rem',
+                  fontWeight: 900,
+                  bgcolor: selected.kind === 'boss' ? 'rgba(239, 68, 68, 0.2)' : selected.kind === 'elite' ? 'rgba(234, 179, 8, 0.2)' : 'rgba(56, 189, 248, 0.15)',
+                  color: selected.kind === 'boss' ? '#fca5a5' : selected.kind === 'elite' ? '#fef08a' : '#bae6fd',
+                  border: '1px solid',
+                  borderColor: selected.kind === 'boss' ? '#ef4444' : selected.kind === 'elite' ? '#eab308' : '#38bdf8',
+                }}
+              />
+            </Box>
+            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700, display: 'block', mt: 0.3 }}>
+              {selected.title}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#fef08a', fontWeight: 800 }}>
-              Sao {totalStars}/{nodes.length * 3}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#fde047', fontWeight: 800, fontSize: '0.8rem' }}>
-            {isFirstClear ? (
-              <>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
-                  <GoldIcon sx={{ fontSize: 16 }} />
-                  {stagePayout.gold}
-                </Box>
-                {stagePayout.gems > 0 && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, color: '#7dd3fc' }}>
-                    <DiamondIcon sx={{ fontSize: 16 }} />
-                    {stagePayout.gems}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#fde047', fontWeight: 800, fontSize: '0.8rem', mt: 0.3 }}>
+              {isFirstClear ? (
+                <>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
+                    <GoldIcon sx={{ fontSize: 16 }} />
+                    {stagePayout.gold}
                   </Box>
-                )}
-              </>
-            ) : (
-              <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800 }}>Đánh lại</Typography>
-            )}
+                  {stagePayout.gems > 0 && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, color: '#7dd3fc' }}>
+                      <DiamondIcon sx={{ fontSize: 16 }} />
+                      {stagePayout.gems}
+                    </Box>
+                  )}
+                </>
+              ) : (
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 800 }}>Đã vượt ải</Typography>
+              )}
+            </Box>
           </Box>
-          <Box sx={{ display: 'flex', gap: 0.6, flex: 1, minWidth: 0 }}>
+
+          {/* Enemy lineup preview */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, overflowX: 'auto', py: 0.3 }}>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 800, fontSize: '0.7rem', display: { xs: 'none', md: 'block' } }}>
+              Địch:
+            </Typography>
             {(CAMPAIGN_STAGES[selected.id] ? stageEncounter(CAMPAIGN_STAGES[selected.id]) : selected.team || []).filter((enemy) => Boolean(resolveBeastModelUrl(enemy.speciesId))).map((enemy, idx) => {
               const sp = BEAST_CATALOG[enemy.speciesId];
               return (
-                <Box key={idx} title={enemy.name} aria-label={enemy.name} sx={{ width: 44, height: 44, borderRadius: 1.5, overflow: 'hidden', bgcolor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <Box
+                  key={idx}
+                  title={`${enemy.name} (Lv.${enemy.level})`}
+                  aria-label={enemy.name}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    px: 0.6,
+                    py: 0.3,
+                    borderRadius: 1.5,
+                    bgcolor: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                  }}
+                >
                   <MythicBeastVisual
                     speciesId={enemy.speciesId}
                     element={sp?.element || 'fire'}
                     stage={(sp?.stage || 1) as 1 | 2 | 3}
                     rarity={sp?.rarity}
-                    size={44}
+                    size={38}
                   />
+                  <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                    <Typography variant="caption" sx={{ color: '#f8fafc', fontWeight: 800, fontSize: '0.72rem', display: 'block', lineHeight: 1.1 }}>
+                      {enemy.name}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 700, fontSize: '0.65rem' }}>
+                      Lv.{enemy.level}
+                    </Typography>
+                  </Box>
                 </Box>
               );
             })}

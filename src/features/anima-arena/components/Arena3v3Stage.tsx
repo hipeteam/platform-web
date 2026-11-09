@@ -172,27 +172,28 @@ const STADIUM_3D_CONFIG = {
 };
 
 // One arena: the player stands on +Z and the enemy stands on -Z.
-// Both lines sit inside the meadow, clear of the path and the far trees.
+// 4 columns evenly spaced: ΔX = 3.70 between adjacent slots.
+// Vertical gap between rows: ΔZ = 2.90 (<= ΔX 3.70, satisfying vertical <= horizontal rule).
 const PLAYER_SLOTS: [number, number, number][] = [
-  [-4.85, 0, 3.9],
-  [-1.95, 0, 3.9],
-  [1.95, 0, 3.9],
-  [4.85, 0, 3.9],
-  [-4.85, 0, 6.5],
-  [-1.95, 0, 6.5],
-  [1.95, 0, 6.5],
-  [4.85, 0, 6.5],
+  [-5.55, 0, 4.1],
+  [-1.85, 0, 4.1],
+  [1.85, 0, 4.1],
+  [5.55, 0, 4.1],
+  [-5.55, 0, 7.0],
+  [-1.85, 0, 7.0],
+  [1.85, 0, 7.0],
+  [5.55, 0, 7.0],
 ];
 
 const OPP_SLOTS: [number, number, number][] = [
-  [-4.85, 0, -3.6],
-  [-1.95, 0, -3.6],
-  [1.95, 0, -3.6],
-  [4.85, 0, -3.6],
-  [-4.85, 0, -6.2],
-  [-1.95, 0, -6.2],
-  [1.95, 0, -6.2],
-  [4.85, 0, -6.2],
+  [-5.55, 0, -3.8],
+  [-1.85, 0, -3.8],
+  [1.85, 0, -3.8],
+  [5.55, 0, -3.8],
+  [-5.55, 0, -6.7],
+  [-1.85, 0, -6.7],
+  [1.85, 0, -6.7],
+  [5.55, 0, -6.7],
 ];
 
 const ARENA_WIDTH = 22.4;
@@ -1244,8 +1245,10 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             projVec.project(camera);
             const pctX = Math.min(89, Math.max(11, (projVec.x * 0.5 + 0.5) * 100));
             const pctY = Math.min(84, Math.max(12, (-projVec.y * 0.5 + 0.5) * 100));
-            hudEl.style.left = `${pctX.toFixed(2)}%`;
-            hudEl.style.top = `${pctY.toFixed(2)}%`;
+            const initialPos = side === 'player' ? INITIAL_PLAYER_HUD[slot] : INITIAL_OPP_HUD[slot];
+            const offsetX = (pctX - Number.parseFloat(initialPos.left)) * container.clientWidth / 100;
+            const offsetY = (pctY - Number.parseFloat(initialPos.top)) * container.clientHeight / 100;
+            hudEl.style.transform = `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) translate(-50%, -100%)`;
           }
         });
       });
@@ -1543,6 +1546,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           left: anchored ? 'auto' : initPos.left,
           top: anchored ? 'auto' : initPos.top,
           transform: anchored ? 'none' : 'translate(-50%, -100%)',
+          willChange: anchored ? 'auto' : 'transform',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -1584,9 +1588,9 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
         >
-          {/* Header Row: Element Gem Badge + Lv/Name + Stars + Status/Turn Badge */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.35, mb: 0.15 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, minWidth: 0, flex: 1 }}>
+          {/* Header Row: Element Gem Badge + Lv.{unit.level} + Stars + Turn/Rarity Badge */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.3, mb: 0.2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35, minWidth: 0 }}>
               {/* Element Gem Badge */}
               <Box
                 component="span"
@@ -1609,24 +1613,36 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 {ELEMENT_CONFIG[unit.element]?.icon}
               </Box>
 
+              {/* Level Number */}
               <Typography
                 variant="caption"
-                title={`${unit.name} (Lv.${unit.level} · ${RARITY_CONFIG[unit.rarity]?.label || unit.rarity})`}
                 sx={{
+                  color: '#fde047',
                   fontWeight: 900,
-                  fontSize: '0.58rem',
-                  color: '#f8fafc',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  lineHeight: 1.1,
+                  fontSize: '0.54rem',
+                  lineHeight: 1,
+                  flexShrink: 0,
+                  letterSpacing: '0.02em',
                 }}
               >
-                {unit.name}
+                Lv.{unit.level}
               </Typography>
 
+              {/* Stars on same line as Level */}
               {unit.stars > 1 && (
-                <Box component="span" sx={{ color: '#fbbf24', fontSize: '0.45rem', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
+                <Box
+                  component="span"
+                  title={`${unit.stars} sao`}
+                  sx={{
+                    color: '#fbbf24',
+                    fontSize: '0.50rem',
+                    fontWeight: 900,
+                    lineHeight: 1,
+                    letterSpacing: '-0.05em',
+                    filter: 'drop-shadow(0 0 2px rgba(251, 191, 36, 0.6))',
+                    flexShrink: 0,
+                  }}
+                >
                   {'★'.repeat(unit.stars)}
                 </Box>
               )}
@@ -1664,6 +1680,26 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 />
               )}
             </Box>
+          </Box>
+
+          {/* Row 2: Beast Name (Unobstructed, full width, no stars crowding) */}
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.2 }}>
+            <Typography
+              variant="caption"
+              title={`${unit.name} · Lv.${unit.level} · ${RARITY_CONFIG[unit.rarity]?.label || unit.rarity}`}
+              sx={{
+                fontWeight: 900,
+                fontSize: '0.60rem',
+                color: '#f8fafc',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                lineHeight: 1.15,
+                width: '100%',
+              }}
+            >
+              {unit.name}
+            </Typography>
           </Box>
 
           {/* HP Numbers & Shield */}

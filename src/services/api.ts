@@ -6,7 +6,7 @@ interface ApiErrorPayload {
 }
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: import.meta.env.DEV ? '/api' : import.meta.env.VITE_API_URL || '/api',
   timeout: 10_000,
   headers: {
     Accept: 'application/json',

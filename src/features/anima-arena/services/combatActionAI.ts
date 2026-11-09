@@ -1,4 +1,5 @@
 import type { BeastSkill } from '../types/beast.types';
+import { MAX_BARRIER_HP_FRACTION } from './combatBarrier';
 
 export interface CombatActionUnit {
   currentHp: number;
@@ -64,7 +65,9 @@ export function isCombatSkillUseful(
         ? skill.barrierPercent / 100
         : skill.barrierPercent
       : 0.28;
-    return allies.some((unit) => isLiving(unit) && unit.barrierHp < unit.maxHp * 0.4 && amount > 0);
+    return allies.some((unit) =>
+      isLiving(unit) && unit.barrierHp < unit.maxHp * MAX_BARRIER_HP_FRACTION && amount > 0,
+    );
   }
   if (skill.effectType === 'atk_up') {
     return allies.some((unit) => isLiving(unit) && unit.atkUpTurnsLeft <= 1);

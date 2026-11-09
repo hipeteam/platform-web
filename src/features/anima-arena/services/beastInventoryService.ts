@@ -411,7 +411,7 @@ const DEFAULT_RESOURCES: UserResources = {
 /** Starter species within the opening stat band, one pool per starting role. */
 export const FAIR_STARTER_POOLS = {
   fighter: ['ember_lizard', 'granite_boar', 'rift_wolf'],
-  tank: ['aqua_turtle'],
+  tank: ['aqua_turtle', 'thorn_stag', 'slag_crab_scuttle', 'halo_bison', 'bone_sentinel'],
   support: ['rabbit_moon', 'seed_sprout', 'dew_moth', 'soot_bat', 'lumen_hare', 'spore_mushnub'],
   ranged: ['fox_spirit', 'gale_falcon', 'static_finch'],
 } as const;
@@ -423,6 +423,10 @@ const STARTER_NICKNAMES: Record<string, string> = {
   aqua_turtle: 'Tiểu Thủy Quy',
   rabbit_moon: 'Tiểu Ngọc Thố',
   fox_spirit: 'Tiểu Linh Hồ',
+  thorn_stag: 'Lộc Giáp Gai',
+  slag_crab_scuttle: 'Tiểu Hỏa Giáp Cua',
+  halo_bison: 'Linh Ngưu',
+  bone_sentinel: 'Cốt Binh',
 };
 
 const STARTER_SPECIES = new Set<string>([

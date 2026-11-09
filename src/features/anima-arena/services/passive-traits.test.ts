@@ -13,6 +13,7 @@ import {
   checkFatalRevivePassive,
   handleKillPassive,
 } from './passiveTraitEngine';
+import { BEAST_CATALOG } from './beastCatalog';
 import type { CombatBeastUnit } from '../components/Arena3v3Stage';
 
 function createDummyUnit(overrides: Partial<CombatBeastUnit> = {}): CombatBeastUnit {
@@ -63,12 +64,12 @@ describe('Passive Trait Combat Engine', () => {
   });
 
   describe('Battle Start Hook', () => {
-    it('grants 30% barrier for rune_fortress species', () => {
+    it('caps the rune_fortress start barrier at 25% of max HP', () => {
       const golem = createDummyUnit({ speciesId: 'golem_rune', maxHp: 1000, currentHp: 1000, barrierHp: 0 });
       const opp = createDummyUnit({ instanceId: 'opp_1', speciesId: 'ember_lizard' });
 
       const res = applyBattleStartPassives([golem], [opp]);
-      expect(res.updatedPlayers[0].barrierHp).toBe(300);
+      expect(res.updatedPlayers[0].barrierHp).toBe(250);
       expect(res.updatedPlayers[0].statusIcons).toContain('🛡️');
       expect(res.logs.some((l) => l.includes('khiên'))).toBe(true);
     });
@@ -88,21 +89,20 @@ describe('Passive Trait Combat Engine', () => {
   });
 
   describe('Turn Start Hook', () => {
-    it('heals 6% maxHp for rain_dish when injured', () => {
-      // We test specifically with a rain_dish species or mock species
-      // Test direct with mock if species id is different, or check catalog
+    it('heals 2% maxHp for rain_dish when injured', () => {
+      const rainSpeciesId = Object.entries(BEAST_CATALOG)
+        .find(([, species]) => species.passiveTrait?.id === 'rain_dish')?.[0];
+      expect(rainSpeciesId).toBeDefined();
+      if (!rainSpeciesId) throw new Error('Expected a species with the rain_dish passive.');
+
       const rainUnit = createDummyUnit({
+        speciesId: rainSpeciesId,
         currentHp: 700,
         maxHp: 1000,
       });
-      // Override speciesId with any rain_dish species if present
-      const p = getBeastPassive('turtle_water');
-      if (p?.id === 'rain_dish') {
-        rainUnit.speciesId = 'turtle_water';
-        const res = applyTurnStartPassives(rainUnit);
-        expect(res.healAmount).toBe(60);
-        expect(res.unit.currentHp).toBe(760);
-      }
+      const res = applyTurnStartPassives(rainUnit);
+      expect(res.healAmount).toBe(20);
+      expect(res.unit.currentHp).toBe(720);
     });
 
     it('stacks lightning_rod up to 5 times (+6% per turn)', () => {

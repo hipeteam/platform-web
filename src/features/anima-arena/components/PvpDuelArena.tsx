@@ -270,8 +270,8 @@ export function PvpDuelArena({
           display: "grid",
           gridTemplateColumns: { xs: "1fr", md: inviteSlot ? "minmax(260px, 340px) 1fr" : "1fr" },
           gap: 1.5,
-          alignItems: "stretch",
-          flex: 1,
+          alignItems: "start",
+          flex: inviteSlot ? "0 0 auto" : 1,
           minHeight: 0,
           width: "100%",
         }}
@@ -354,6 +354,9 @@ export function PvpDuelArena({
           ) : (
             <Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+                <Typography variant="caption" color="text.secondary">
+                  Linh thú đại diện:
+                </Typography>
                 <Chip size="small" label={myPet.nickname || myPet.name} color="primary" sx={{ fontWeight: 800 }} />
               </Box>
               <Button

@@ -12,6 +12,7 @@ import { grantBarrier } from './combatBarrier';
 
 /** Damage bonus when the skill uses the attacker's own species element. */
 export const SPECIES_ELEMENT_BONUS = 1.15;
+export const MAX_LIFESTEAL_FRACTION = 0.25;
 
 export function speciesElementBonus(speciesElement: BeastElement, skillElement: BeastElement, power: number): number {
   if (power <= 0 || skillElement !== speciesElement) return 1;
@@ -357,13 +358,14 @@ export function calculateDamage(
     }
   }
 
-  // Lifesteal: Skill Lifesteal (40%) + Fighter Role Passive (+15%) + Vampire Rune (+15%) + Overgrow Passive (+15%)
+  // Lifesteal bonuses stack, but total healing is capped to 25% of damage dealt.
   const overgrowBonus = attacker.species.passiveTrait?.id === 'overgrow_1' ? 0.15 : 0;
-  const lifestealRatio =
-    (skill.effectType === 'lifesteal' ? 0.40 : 0) +
+  const lifestealRatio = Math.min(MAX_LIFESTEAL_FRACTION,
+    (skill.effectType === 'lifesteal' ? 0.25 : 0) +
     (attacker.species.role === 'fighter' ? 0.15 : 0) +
     (attacker.beast.equippedRune === 'vampire' ? 0.15 : 0) +
-    overgrowBonus;
+    overgrowBonus,
+  );
   const lifestealHealed = lifestealRatio > 0 ? Math.round(finalDamage * lifestealRatio) : 0;
 
   // Generate Combat Log

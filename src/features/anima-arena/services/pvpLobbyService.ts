@@ -139,7 +139,11 @@ export function removePresence(sessionId: string): void {
   writeMap(PRESENCE_KEY, map);
 }
 
-export function listLivePeers(now = Date.now(), excludeSessionId?: string): PvpLobbyPeer[] {
+export function listLivePeers(
+  now = Date.now(),
+  excludeSessionId?: string,
+  excludeGuestId?: string,
+): PvpLobbyPeer[] {
   const map = readMap<PvpLobbyPeer>(PRESENCE_KEY);
   const next: Record<string, PvpLobbyPeer> = {};
   const live: PvpLobbyPeer[] = [];
@@ -149,7 +153,9 @@ export function listLivePeers(now = Date.now(), excludeSessionId?: string): PvpL
     const key = peer.sessionId || peer.guestId;
     const normalized = { ...peer, sessionId: key, source: 'live' as const };
     next[key] = normalized;
-    if (key !== excludeSessionId) live.push(normalized);
+    if (key !== excludeSessionId && (!excludeGuestId || normalized.guestId !== excludeGuestId)) {
+      live.push(normalized);
+    }
   }
   writeMap(PRESENCE_KEY, next);
   return live.sort((a, b) => b.rating - a.rating);
@@ -179,12 +185,13 @@ export function resolveInviteTarget(
   code: string,
   live: PvpLobbyPeer[],
   mySessionId: string,
+  myGuestId?: string,
 ): PvpLobbyPeer | null {
   const needle = code.trim().toLowerCase();
   if (!needle) return null;
   return (
     live.find((peer) => {
-      if (peer.sessionId === mySessionId) return false;
+      if (peer.sessionId === mySessionId || (myGuestId && peer.guestId === myGuestId)) return false;
       return (
         peer.sessionId.toLowerCase() === needle ||
         peer.guestId.toLowerCase() === needle ||

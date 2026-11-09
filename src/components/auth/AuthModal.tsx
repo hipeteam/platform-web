@@ -59,10 +59,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [pointerRatio, setPointerRatio] = useState<number | null>(null);
   const [activeTextValue, setActiveTextValue] = useState<string>('');
   const [typingPulseKey, setTypingPulseKey] = useState<number>(0);
-  const [loginAttempts, setLoginAttempts] = useState(0);
   const [loginShake, setLoginShake] = useState(false);
-  const [runawayOffset, setRunawayOffset] = useState({ x: 0, y: 0 });
-  const [isRunaway, setIsRunaway] = useState(false);
   const loginFormRef = useRef<HTMLFormElement>(null);
   const blurTimeoutRef = useRef<number | null>(null);
 
@@ -117,9 +114,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       clearPendingBlur();
       setMascotType(getRandomMascot());
       setErrorMsg(null);
-      setIsRunaway(false);
-      setRunawayOffset({ x: 0, y: 0 });
-      setLoginAttempts(0);
       setActiveFieldType(null);
       setCaretRatio(0);
       setPointerRatio(null);
@@ -140,9 +134,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     clearPendingBlur();
     setTab(newValue);
     setErrorMsg(null);
-    setIsRunaway(false);
-    setRunawayOffset({ x: 0, y: 0 });
-    setLoginAttempts(0);
     setActiveFieldType(null);
     setCaretRatio(0);
     setPointerRatio(null);
@@ -151,8 +142,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginIdentifier || !loginPassword) {
-      setErrorMsg(lang === 'vi' ? 'Chưa điền bài tập đầy đủ mà đòi nộp à? Nhập lại!' : 'The form is still empty. Fill it in first!');
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setErrorMsg(lang === 'vi' ? 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.' : 'Please enter your username/email and password.');
       setLoginShake(true);
       window.setTimeout(() => setLoginShake(false), 650);
       return;
@@ -161,38 +152,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await login(loginIdentifier, loginPassword);
+      const res = await login(loginIdentifier.trim(), loginPassword);
       if (res.success) {
         onClose();
       } else {
-        const nextAttempt = loginAttempts + 1;
-        setLoginAttempts(nextAttempt);
         setLoginShake(true);
         window.setTimeout(() => setLoginShake(false), 650);
-        if (nextAttempt >= 3) {
-          setIsRunaway(true);
-          setErrorMsg('Sai hoài mệt quá, tôi đi trốn đây! F5 để xin lỗi tôi thì tôi mới đứng yên!');
-        } else {
-          setErrorMsg(nextAttempt === 1
-            ? 'Ủa, mật khẩu này mà cũng nghĩ ra được hả? Sai rồi bạn ơi!'
-            : 'Vẫn sai nha. Trí nhớ của bạn bị rò rỉ bộ nhớ (memory leak) rồi à?');
-        }
+        setErrorMsg(res.message || (lang === 'vi' ? 'Đăng nhập không thành công.' : 'Login failed.'));
       }
+    } catch {
+      setLoginShake(true);
+      window.setTimeout(() => setLoginShake(false), 650);
+      setErrorMsg(lang === 'vi' ? 'Có lỗi xảy ra khi đăng nhập. Vui lòng thử lại.' : 'An error occurred during login. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
-
-  // Tính vị trí mới của nút trong vùng form, tránh để nút chạy ra ngoài modal.
-  const moveRunawayButton = () => {
-    const form = loginFormRef.current;
-    if (!form) return;
-    const maxX = Math.max(0, form.clientWidth - 150);
-    const maxY = Math.max(0, form.clientHeight - 52);
-    setRunawayOffset({
-      x: Math.round(Math.random() * maxX - maxX / 2),
-      y: Math.round(Math.random() * Math.min(maxY, 120)),
-    });
   };
 
   // Tính toán trạng thái linh vật tương tác theo trường đang nhập (Mèo / Shiba / Gấu Trúc)
@@ -246,11 +220,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             ? '0 20px 50px rgba(0, 0, 0, 0.6)'
             : '0 20px 50px rgba(15, 23, 42, 0.15)',
           overflow: 'hidden',
+          maxHeight: 'calc(100vh - 32px)',
+          m: { xs: 1.5, sm: 2 },
           p: 0,
         },
       }}
     >
-      <DialogContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+      <DialogContent
+        sx={{
+          p: { xs: 2.5, sm: 3.5 },
+          maxHeight: 'calc(100vh - 48px)',
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         {/* Header with Title and Close button */}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -442,18 +426,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <Button
               type="submit"
               variant="contained"
+              fullWidth
               disabled={loading}
-              onMouseEnter={isRunaway ? moveRunawayButton : undefined}
-              onFocus={isRunaway ? moveRunawayButton : undefined}
               sx={{
-                mt: 0.5,
-                py: 1,
+                mt: 1,
+                py: 1.2,
                 borderRadius: '12px',
                 fontWeight: 800,
+                fontSize: '0.95rem',
                 textTransform: 'none',
                 background: 'linear-gradient(135deg, #2563eb, #3b82f6)',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
-                ...(isRunaway ? { transform: `translate(${runawayOffset.x}px, ${runawayOffset.y}px)`, transition: 'transform .12s ease-out', zIndex: 2 } : {}),
+                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #1d4ed8, #2563eb)',
+                  boxShadow: '0 6px 18px rgba(37, 99, 235, 0.45)',
+                },
               }}
             >
               {loading
@@ -665,15 +652,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <Button
               type="submit"
               variant="contained"
+              fullWidth
               disabled={loading}
               sx={{
-                mt: 0.5,
-                py: 1,
+                mt: 1,
+                py: 1.2,
                 borderRadius: '12px',
                 fontWeight: 800,
+                fontSize: '0.95rem',
                 textTransform: 'none',
                 background: 'linear-gradient(135deg, #10b981, #059669)',
-                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #059669, #047857)',
+                  boxShadow: '0 6px 18px rgba(16, 185, 129, 0.45)',
+                },
               }}
             >
               {loading

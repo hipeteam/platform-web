@@ -221,7 +221,7 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
 
   it('rolls one fair common per 4v4 role and keeps the low end of the random range deterministic', () => {
     expect(rollFairStarterSpecies(() => 0)).toEqual(['ember_lizard', 'aqua_turtle', 'rabbit_moon', 'fox_spirit']);
-    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['rift_wolf', 'aqua_turtle', 'spore_mushnub', 'static_finch']);
+    expect(rollFairStarterSpecies(() => 0.999)).toEqual(['rift_wolf', 'bone_sentinel', 'spore_mushnub', 'static_finch']);
     for (let i = 0; i < 40; i += 1) {
       expect(isFairOpeningRoster(rollFairStarterSpecies())).toBe(true);
     }

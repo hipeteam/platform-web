@@ -82,7 +82,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'slug_drip', name: 'Nhỏ Rêu', element: 'nature', power: 30, energyCost: 0, category: 'special', description: 'Nhớt nhẹ, hồi 1 Năng lượng.' },
       { id: 'moss_cleanse', name: 'Rêu Tẩy', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'peat_heal', name: 'Sương Rêu', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 16% HP thấp máu nhất.', healPercent: 16, healTarget: 'lowest_hp_ally' },
+      { id: 'peat_heal', name: 'Sương Rêu', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 10% HP thấp máu nhất.', healPercent: 10, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Sên rêu phủ nhớt sạch bỏng — cleanse Đầm.',
   },
@@ -194,7 +194,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'soot_flap', name: 'Vỗ Muội', element: 'fire', power: 34, energyCost: 0, category: 'special', description: 'Vỗ, hồi 1 Năng lượng.' },
       { id: 'smoke_cleanse', name: 'Khói Tẩy', element: 'fire', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'ash_veil', name: 'Màn Tro', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP thấp máu nhất.', healPercent: 14, healTarget: 'lowest_hp_ally' },
+      { id: 'ash_veil', name: 'Màn Tro', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 9% HP thấp máu nhất.', healPercent: 9, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Dơi muội quạt khói núi lửa — Aberrant hệ Hỏa, khác dơi hắc vũ Ám.',
   },
@@ -220,7 +220,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'ibis_glow', name: 'Mỏ Hồng', element: 'fire', power: 36, energyCost: 0, category: 'special', description: 'Mỏ sáng, hồi 1 Năng lượng.' },
       { id: 'ember_cleanse', name: 'Lửa Tẩy', element: 'fire', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'hearth_song', name: 'Khúc Lò', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 12% toàn đội.', healPercent: 12, healTarget: 'all_allies' },
+      { id: 'hearth_song', name: 'Khúc Lò', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 6% toàn đội.', healPercent: 6, healTarget: 'all_allies' },
     ],
     description: 'Cò lửa của miệng lò, linh thú hỗ trợ. Phụng của bộ tứ vẫn là Chu Tước.',
   },
@@ -308,7 +308,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'ozone_dust', name: 'Bụi Tía', element: 'lightning', power: 34, energyCost: 0, category: 'special', description: 'Bụi, hồi 1 Năng lượng.' },
       { id: 'ion_cleanse', name: 'Ion Tẩy', element: 'lightning', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'afterglow', name: 'Dư Quang', element: 'lightning', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP thấp máu nhất.', healPercent: 14, healTarget: 'lowest_hp_ally' },
+      { id: 'afterglow', name: 'Dư Quang', element: 'lightning', power: 0, energyCost: 3, category: 'status', description: 'Hồi 9% HP thấp máu nhất.', healPercent: 9, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Bướm ozone — hỗ trợ Lôi, khác lăng kính quang.',
   },

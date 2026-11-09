@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { ConnectionStatus, Creature, PvpDuelState, TurnCombatEvent, PvpMatchResult, ElementType } from "./types";
 import { fetchRealtimeTicket } from "./api";
+import { resolveRealtimeWebSocketUrl } from "./services/realtimeWebSocketUrl";
 import { pvpEloService, type PvpEloProfile } from "./services/pvpEloService";
 import { getGuestProfile } from "./guest-auth";
 import {
@@ -62,19 +63,6 @@ interface ServerEnvelope {
   type: string;
   data?: Record<string, unknown>;
   [key: string]: unknown;
-}
-
-function resolveWsUrl(rawUrl: string): string {
-  if (rawUrl.startsWith("ws://") || rawUrl.startsWith("wss://")) {
-    return rawUrl;
-  }
-  if (typeof window !== "undefined") {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const host = window.location.host || "localhost:5173";
-    const cleanPath = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`;
-    return `${protocol}//${host}${cleanPath}`;
-  }
-  return rawUrl;
 }
 
 export function useAnimaRealtime({
@@ -248,7 +236,7 @@ export function useAnimaRealtime({
               });
             }
           });
-          setLobbyPeers(listLivePeers(now, sessionId));
+          setLobbyPeers(listLivePeers(now, sessionId, guestId));
         }
         break;
       }
@@ -264,7 +252,7 @@ export function useAnimaRealtime({
             petName: String(data.petName || ""),
             lastSeen: Date.now(),
           });
-          setLobbyPeers(listLivePeers(Date.now(), sessionId));
+          setLobbyPeers(listLivePeers(Date.now(), sessionId, guestId));
         }
         break;
       }
@@ -272,7 +260,7 @@ export function useAnimaRealtime({
       case "PRESENCE_LEFT": {
         const peerId = String(data.sessionId || "");
         if (peerId) removePresence(peerId);
-        setLobbyPeers(listLivePeers(Date.now(), sessionId));
+        setLobbyPeers(listLivePeers(Date.now(), sessionId, guestId));
         break;
       }
 
@@ -579,7 +567,7 @@ export function useAnimaRealtime({
           petName: msg.petName,
           lastSeen: Date.now(),
         });
-        setLobbyPeers(listLivePeers(Date.now(), sessionId));
+        setLobbyPeers(listLivePeers(Date.now(), sessionId, guestId));
       }
 
       if (msg.type === "BC_PRESENCE_QUERY" && msg.sessionId !== sessionId) {
@@ -689,28 +677,25 @@ export function useAnimaRealtime({
 
     try {
       setConnectionStatus("CONNECTING");
+      setRealtimeError("");
 
       // Attempt to obtain ticket from backend
-      let wsUrl = targetWsUrlRef.current;
-      try {
-        const ticketRes = await fetchRealtimeTicket(guestId);
-        wsUrl = ticketRes.ws_url || wsUrl;
-      } catch {
-        // Fallback to local default endpoint if ticket request fails
-        wsUrl = wsUrl || "/api/battle-pets/ws/pvp/lobby";
-      }
-
-      if (!wsUrl) {
-        wsUrl = "/api/battle-pets/ws/pvp/lobby";
-      }
+      const ticketRes = await fetchRealtimeTicket(guestId);
+      const wsUrl = ticketRes.ws_url || targetWsUrlRef.current || "/api/battle-pets/ws/pvp/lobby";
       targetWsUrlRef.current = wsUrl;
 
-      const normalizedWsUrl = resolveWsUrl(wsUrl);
+      const normalizedWsUrl = resolveRealtimeWebSocketUrl(
+        wsUrl,
+        window.location.origin,
+        import.meta.env.VITE_API_URL,
+        import.meta.env.DEV,
+      );
       const ws = new WebSocket(normalizedWsUrl);
       socketRef.current = ws;
 
       ws.onopen = () => {
         setConnectionStatus("CONNECTED");
+        setRealtimeError("");
         ws.send(JSON.stringify({
           protocol: "v1",
           type: "PRESENCE_UPDATE",
@@ -745,9 +730,11 @@ export function useAnimaRealtime({
 
       ws.onerror = () => {
         setConnectionStatus("OFFLINE");
+        setRealtimeError("Không thể kết nối WebSocket PvP. Hãy kiểm tra API URL và CORS_ORIGINS trên backend.");
       };
-    } catch {
+    } catch (error) {
       setConnectionStatus("OFFLINE");
+      setRealtimeError(error instanceof Error ? error.message : "Không thể kết nối máy chủ PvP.");
     }
   }, [guestId, sessionId]);
 
@@ -786,7 +773,7 @@ export function useAnimaRealtime({
         })
       );
     }
-    setLobbyPeers(listLivePeers(Date.now(), sessionId));
+    setLobbyPeers(listLivePeers(Date.now(), sessionId, guestId));
     setIncomingChallenge(listPendingChallengesFor(sessionId)[0] || null);
     setOutgoingChallenge(findOutgoingChallenge(sessionId));
   }, [guestId, sessionId]);
@@ -902,8 +889,8 @@ export function useAnimaRealtime({
 
   const sendChallenge = useCallback(
     async (targetCode: string, myPet: Creature, myRating = 1000, team: Creature[] = []) => {
-      const live = listLivePeers(Date.now(), sessionId);
-      const target = resolveInviteTarget(targetCode, live, sessionId);
+      const live = listLivePeers(Date.now(), sessionId, guestId);
+      const target = resolveInviteTarget(targetCode, live, sessionId, guestId);
       if (!target) return false;
       const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
       const leadPet = creatureToChallengePet(myPet);

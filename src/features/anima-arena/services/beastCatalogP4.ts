@@ -29,7 +29,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'bell_tap', name: 'Gõ Chuông', element: 'ice', power: 32, energyCost: 0, category: 'special', description: 'Gõ, hồi 1 Năng lượng.' },
       { id: 'rime_cleanse', name: 'Sương Tẩy', element: 'ice', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'cold_hymn', name: 'Thánh Ca Lạnh', element: 'ice', power: 0, energyCost: 3, category: 'status', description: 'Hồi 16% thấp máu nhất.', healPercent: 16, healTarget: 'lowest_hp_ally' },
+      { id: 'cold_hymn', name: 'Thánh Ca Lạnh', element: 'ice', power: 0, energyCost: 3, category: 'status', description: 'Hồi 10% thấp máu nhất.', healPercent: 10, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Tế sương — ô 3 của đội Băng 3.',
   },
@@ -79,7 +79,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'lumen_nip', name: 'Cắn Sáng', element: 'light', power: 38, energyCost: 0, category: 'physical', description: 'Cắn nhẹ, hồi 1 Năng lượng.' },
       { id: 'glow_dust', name: 'Bụi Phát Quang', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Bụi sáng che mờ mắt đối thủ, tăng né tránh.' },
-      { id: 'aurora_hop', name: 'Vũ Điệu Ánh Sáng', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP cho đồng minh thấp máu nhất.', healPercent: 14, healTarget: 'lowest_hp_ally' },
+      { id: 'aurora_hop', name: 'Vũ Điệu Ánh Sáng', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 9% HP cho đồng minh thấp máu nhất.', healPercent: 9, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Thỏ ánh sáng nhỏ nhắn linh động với đôi tai vểnh phát sáng, nhảy nhót tiếp thêm sinh lực cho đồng đội.',
   },
@@ -187,7 +187,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'shade_chime', name: 'Chuông Bóng', element: 'dark', power: 34, energyCost: 0, category: 'special', description: 'Chuông, hồi 1 Năng lượng.' },
       { id: 'shade_cleanse', name: 'Bóng Tẩy', element: 'dark', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'vesper', name: 'Kinh Chiều', element: 'dark', power: 0, energyCost: 3, category: 'status', description: 'Hồi 15% thấp máu nhất.', healPercent: 15, healTarget: 'lowest_hp_ally' },
+      { id: 'vesper', name: 'Kinh Chiều', element: 'dark', power: 0, energyCost: 3, category: 'status', description: 'Hồi 9% thấp máu nhất.', healPercent: 9, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Tế đêm — ô 3 đội Ám 3.',
   },
@@ -261,7 +261,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'ore_peck', name: 'Vỗ Cánh Đá', element: 'wind', power: 34, energyCost: 0, category: 'special', description: 'Vỗ cánh, hồi 1 Năng lượng.' },
       { id: 'ore_cleanse', name: 'Gió Tẩy', element: 'wind', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'vein_hymn', name: 'Khúc Gió', element: 'wind', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% thấp máu nhất.', healPercent: 14, healTarget: 'lowest_hp_ally' },
+      { id: 'vein_hymn', name: 'Khúc Gió', element: 'wind', power: 0, energyCost: 3, category: 'status', description: 'Hồi 9% thấp máu nhất.', healPercent: 9, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Thằn lằn bay thời cổ. Cánh rộng và dẹt, không phải cú.',
   },
@@ -309,7 +309,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'veil_touch', name: 'Chạm Màn', element: 'dark', power: 42, energyCost: 0, category: 'special', description: 'Chạm, hồi 1 Năng lượng.' },
       { id: 'empress_cleanse', name: 'Màn Tẩy', element: 'dark', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'corona_hymn', name: 'Khúc Nhật Hoa', element: 'dark', power: 0, energyCost: 3, category: 'status', description: 'Hồi 16% toàn đội và tăng công.', healPercent: 16, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
+      { id: 'corona_hymn', name: 'Khúc Nhật Hoa', element: 'dark', power: 0, energyCost: 3, category: 'status', description: 'Hồi 6% toàn đội và tăng công.', healPercent: 6, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
     ],
     description: 'Trùm tộc Nhật thực — hỗ trợ đỉnh, neo đội Ám 3.',
   },
@@ -345,7 +345,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
     skills: [
       { id: 'mushnub_bop', name: 'Nấm Hích', element: 'nature', power: 32, energyCost: 0, category: 'physical', description: 'Húc nhẹ bằng mũ nấm, hồi 1 Năng lượng.' },
       { id: 'spore_cleanse', name: 'Bụi Gột Rêu', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Bào tử gột hiệu ứng xấu của đồng đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'spore_bloom', name: 'Mùa Nấm Nở', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 12% HP cho toàn đội.', healPercent: 12, healTarget: 'all_allies' },
+      { id: 'spore_bloom', name: 'Mùa Nấm Nở', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 6% HP cho toàn đội.', healPercent: 6, healTarget: 'all_allies' },
     ],
     description: 'Nấm nhỏ mang bào tử chữa lành, nâng đỡ đồng đội bằng bụi nấm và nhịp hồi phục chậm.',
   },

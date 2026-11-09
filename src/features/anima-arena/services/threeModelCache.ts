@@ -417,6 +417,7 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   let clips: THREE.AnimationClip[] = [];
   let activeAction: THREE.AnimationAction | null = null;
   let currentState: BeastAnimState = 'idle';
+  let hurtFlashActive = false;
   let stateTimer = 0;
   let attackUsesClip = false;
   const reduceMotion = typeof window !== 'undefined'
@@ -617,6 +618,8 @@ export async function createBeast3DInstance(options: CreateBeast3DOptions): Prom
   };
 
   const setHurtFlash = (isHurt: boolean) => {
+    if (hurtFlashActive === isHurt) return;
+    hurtFlashActive = isHurt;
     for (const mat of meshesForFlash) {
       if ('emissive' in mat && mat.emissive) {
         if (isHurt) {

@@ -173,9 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: true, message: `Chào mừng trở lại, ${player.display_name}! Tiến trình đã tải từ tài khoản.` };
       } catch (error) {
         const status = (error as { response?: { status?: number } }).response?.status;
-        if (status === 401) return { success: false, message: 'Mật khẩu không đúng.' };
-        if (status === 404) return { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.' };
-        return { success: false, message: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra backend hoặc thử lại sau.' };
+        const fallback = status === 401
+          ? 'Mật khẩu không đúng.'
+          : status === 404
+          ? 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.'
+          : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra backend hoặc thử lại sau.';
+        return { success: false, message: getApiErrorMessage(error, fallback) };
       }
     }
 

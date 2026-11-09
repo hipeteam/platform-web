@@ -1,4 +1,4 @@
-export const MAX_BARRIER_HP_FRACTION = 0.4;
+export const MAX_BARRIER_HP_FRACTION = 0.25;
 
 export interface BarrierState {
   barrierHp: number;

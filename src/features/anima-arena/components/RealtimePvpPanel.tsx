@@ -20,13 +20,11 @@ import {
   Wifi as WifiIcon,
   WifiOff as WifiOffIcon,
   ContentCopy as CopyIcon,
-  PersonSearch as InviteIcon,
   Add as AddIcon,
   MeetingRoom as RoomIcon,
   Refresh as RefreshIcon,
   PlayArrow as PlayIcon,
   ExitToApp as LeaveIcon,
-  SportsKabaddi as DuelIcon,
   Group as GroupIcon,
   CheckCircle as ReadyIcon,
 } from '@mui/icons-material';
@@ -149,6 +147,13 @@ export function RealtimePvpPanel({
     onUpdateTeam?.(ids);
   };
 
+  const handleAutoArrangeFormation = (arranged: (PlayerBeast | null)[]) => {
+    setLocalTeam(arranged);
+    const ids = arranged.map((beast) => beast?.instanceId || '');
+    beastInventoryService.saveActiveTeam(ids);
+    onUpdateTeam?.(ids);
+  };
+
   const formation = teamProp && teamProp.length > 0 ? teamProp : localTeam;
   const activeTeam = formation.filter((beast): beast is PlayerBeast => Boolean(beast));
   const roster = beastsProp && beastsProp.length > 0 ? beastsProp : allBeasts;
@@ -205,6 +210,16 @@ export function RealtimePvpPanel({
   const teamCreatures: Creature[] = activeTeam.map((beast) => playerBeastToCreature(beast));
 
   const livePeers = realtime.lobbyPeers;
+  const isRealtimeConnected = realtime.connectionStatus === 'CONNECTED';
+  const isRealtimeConnecting = realtime.connectionStatus === 'CONNECTING';
+  const connectionColor = realtime.connectionStatus === 'OFFLINE' ? '#fb7185' : '#94a3b8';
+  const connectionLabel = isRealtimeConnected
+    ? 'PvP đã kết nối'
+    : isRealtimeConnecting
+      ? 'Đang kết nối PvP'
+      : realtime.connectionStatus === 'OFFLINE'
+        ? 'Lỗi kết nối PvP'
+        : 'Chưa kết nối PvP';
 
   void onUpdateTeam;
 
@@ -284,6 +299,7 @@ export function RealtimePvpPanel({
     try {
       await navigator.clipboard.writeText(realtime.sessionId);
       setCopied(true);
+      setInviteHint(`Đã sao chép mã PvP: ${realtime.sessionId}`);
     } catch {
       setInviteHint('Không sao chép được; hãy chép mã thủ công.');
     }
@@ -311,14 +327,13 @@ export function RealtimePvpPanel({
       <Card
         variant="outlined"
         sx={{
-          p: 2,
+          p: 1.5,
           borderRadius: 2.5,
           borderColor: 'rgba(234,179,8,0.35)',
           background: 'linear-gradient(180deg, rgba(30,24,12,0.95) 0%, rgba(12,10,6,0.98) 100%)',
-          minHeight: 260,
           display: 'flex',
           flexDirection: 'column',
-          gap: 1.5,
+          gap: 1.2,
         }}
       >
         {realtime.currentRoom ? (
@@ -466,23 +481,32 @@ export function RealtimePvpPanel({
                   <RefreshIcon sx={{ fontSize: 16 }} />
                 </IconButton>
               </Box>
-              <Box sx={{ maxHeight: 160, overflowY: 'auto', display: 'grid', gap: 0.8 }}>
+              <Box
+                role="list"
+                aria-label="Người chơi PvP đang trực tuyến"
+                sx={{ maxHeight: 200, overflowY: 'auto', overscrollBehavior: 'contain', display: 'grid', gap: 0.8, pr: 0.3 }}
+              >
                 {livePeers.length === 0 && (
                   <Typography variant="caption" color="text.secondary">
-                    Chưa có người chơi online khác. Chia sẻ mã <b>{realtime.currentRoom.roomCode}</b> cho bạn bè!
+                    {isRealtimeConnected
+                      ? <>Chưa có người chơi PvP khác đang trực tuyến. Chia sẻ mã phòng <b>{realtime.currentRoom.roomCode}</b> để mời bạn bè.</>
+                      : 'Chưa kết nối máy chủ PvP nên danh sách chưa thể cập nhật. Hãy thử kết nối lại.'}
                   </Typography>
                 )}
                 {livePeers.map((peer) => (
                   <Box
                     key={peer.sessionId}
+                    role="listitem"
                     sx={{
                       display: 'flex',
+                      flexDirection: { xs: 'column', sm: 'row' },
                       alignItems: 'center',
                       gap: 1,
                       p: 0.8,
                       borderRadius: 1.5,
                       border: '1px solid rgba(148,163,184,0.25)',
                       bgcolor: 'rgba(15,23,42,0.45)',
+                      minWidth: 0,
                     }}
                   >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -490,7 +514,7 @@ export function RealtimePvpPanel({
                         {peer.displayName}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap>
-                        {peer.rating} Elo{peer.petName ? ` · ${peer.petName}` : ''}
+                        {peer.rating} Elo{peer.petName ? ` · Linh thú: ${peer.petName}` : ''}
                       </Typography>
                     </Box>
                     {realtime.currentRoom?.hostSessionId === realtime.sessionId && (
@@ -499,7 +523,18 @@ export function RealtimePvpPanel({
                         variant="contained"
                         color="warning"
                         onClick={() => void handleInviteToRoom(peer.sessionId, peer.displayName)}
-                        sx={{ textTransform: 'none', fontWeight: 800, flexShrink: 0, py: 0.2, fontSize: '0.75rem' }}
+                        sx={{
+                          textTransform: 'none',
+                          fontWeight: 800,
+                          flexShrink: 0,
+                          py: 0.4,
+                          px: 1,
+                          fontSize: '0.75rem',
+                          width: { xs: '100%', sm: 'auto' },
+                          minWidth: 0,
+                          whiteSpace: 'normal',
+                          lineHeight: 1.2,
+                        }}
                       >
                         Mời vào phòng
                       </Button>
@@ -611,23 +646,32 @@ export function RealtimePvpPanel({
                 </Box>
               </Box>
 
-              <Box sx={{ maxHeight: 200, overflowY: 'auto', display: 'grid', gap: 0.8 }}>
+              <Box
+                role="list"
+                aria-label="Người chơi PvP đang trực tuyến"
+                sx={{ maxHeight: 240, overflowY: 'auto', overscrollBehavior: 'contain', display: 'grid', gap: 0.8, pr: 0.3 }}
+              >
                 {livePeers.length === 0 && (
                   <Typography variant="body2" color="text.secondary">
-                    Chưa có ai online. Hãy mở thêm tab hoặc chia sẻ mã phiên cho bạn bè!
+                    {isRealtimeConnected
+                      ? 'Chưa có người chơi PvP khác đang trực tuyến. Hãy mời bạn bè bằng mã PvP hoặc mã phòng.'
+                      : 'Chưa kết nối máy chủ PvP nên danh sách chưa thể cập nhật. Hãy thử kết nối lại.'}
                   </Typography>
                 )}
                 {livePeers.map((peer) => (
                   <Box
                     key={peer.sessionId}
+                    role="listitem"
                     sx={{
                       display: 'flex',
+                      flexDirection: { xs: 'column', sm: 'row' },
                       alignItems: 'center',
                       gap: 1,
                       p: 1,
                       borderRadius: 1.5,
                       border: '1px solid rgba(148,163,184,0.25)',
                       bgcolor: 'rgba(15,23,42,0.45)',
+                      minWidth: 0,
                     }}
                   >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -643,16 +687,26 @@ export function RealtimePvpPanel({
                         />
                       </Box>
                       <Typography variant="caption" color="text.secondary" noWrap>
-                        {peer.rating} Elo{peer.petName ? ` · ${peer.petName}` : ''}
+                        {peer.rating} Elo{peer.petName ? ` · Linh thú: ${peer.petName}` : ''}
                       </Typography>
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0, width: { xs: '100%', sm: 'auto' }, minWidth: 0 }}>
                       <Button
                         size="small"
                         variant="contained"
                         color="warning"
                         onClick={() => void handleCreateAndInvite(peer.sessionId, peer.displayName)}
-                        sx={{ textTransform: 'none', fontWeight: 800, fontSize: '0.75rem', px: 1, py: 0.2 }}
+                        sx={{
+                          textTransform: 'none',
+                          fontWeight: 800,
+                          fontSize: '0.75rem',
+                          px: 1,
+                          py: 0.4,
+                          flex: { xs: 1, sm: 'initial' },
+                          minWidth: 0,
+                          whiteSpace: 'normal',
+                          lineHeight: 1.2,
+                        }}
                       >
                         Tạo phòng & Mời
                       </Button>
@@ -660,7 +714,17 @@ export function RealtimePvpPanel({
                         size="small"
                         variant="outlined"
                         onClick={() => void inviteTarget(peer.sessionId)}
-                        sx={{ textTransform: 'none', fontWeight: 800, fontSize: '0.75rem', px: 1, py: 0.2 }}
+                        sx={{
+                          textTransform: 'none',
+                          fontWeight: 800,
+                          fontSize: '0.75rem',
+                          px: 1,
+                          py: 0.4,
+                          flex: { xs: 1, sm: 'initial' },
+                          minWidth: 0,
+                          whiteSpace: 'normal',
+                          lineHeight: 1.2,
+                        }}
                       >
                         Thách đấu
                       </Button>
@@ -684,6 +748,7 @@ export function RealtimePvpPanel({
             px: { xs: 1.5, sm: 2 },
             py: 1.2,
             mt: 0.5,
+            flexShrink: 0,
             borderColor: 'rgba(56,189,248,0.28)',
             background: 'linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(10,16,30,0.98) 100%)',
             boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
@@ -711,21 +776,39 @@ export function RealtimePvpPanel({
               </Typography>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-              {realtime.connectionStatus === 'CONNECTED' ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.6, flexWrap: 'wrap' }}>
+              {isRealtimeConnected ? (
                 <Chip
                   size="small"
                   icon={<WifiIcon sx={{ fontSize: '14px !important', color: '#4ade80 !important' }} />}
-                  label="Online"
+                  label={connectionLabel}
                   sx={{ height: 24, fontSize: '0.7rem', fontWeight: 800, bgcolor: 'rgba(74,222,128,0.12)', color: '#4ade80' }}
                 />
               ) : (
                 <Chip
                   size="small"
-                  icon={<WifiOffIcon sx={{ fontSize: '14px !important', color: '#94a3b8 !important' }} />}
-                  label="Offline"
-                  sx={{ height: 24, fontSize: '0.7rem', fontWeight: 800, bgcolor: 'rgba(148,163,184,0.12)', color: '#94a3b8' }}
+                  icon={isRealtimeConnecting
+                    ? <CircularProgress size={12} sx={{ color: `${connectionColor} !important` }} />
+                    : <WifiOffIcon sx={{ fontSize: '14px !important', color: `${connectionColor} !important` }} />}
+                  label={connectionLabel}
+                  sx={{
+                    height: 24,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    bgcolor: realtime.connectionStatus === 'OFFLINE' ? 'rgba(251,113,133,0.12)' : 'rgba(148,163,184,0.12)',
+                    color: connectionColor,
+                  }}
                 />
+              )}
+              {!isRealtimeConnected && !isRealtimeConnecting && (
+                <Button
+                  size="small"
+                  startIcon={<RefreshIcon />}
+                  onClick={() => void realtime.connect()}
+                  sx={{ minWidth: 0, px: 0.8, textTransform: 'none', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                >
+                  Thử lại
+                </Button>
               )}
               <TextField
                 size="small"
@@ -736,12 +819,25 @@ export function RealtimePvpPanel({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') saveName();
                 }}
-                inputProps={{ 'aria-label': 'Tên huấn luyện viên', maxLength: 24 }}
-                sx={{ width: 130, '& .MuiInputBase-input': { fontWeight: 800, py: 0.4, fontSize: '0.8rem' } }}
+                label="Tên hiển thị"
+                inputProps={{ maxLength: 24 }}
+                sx={{
+                  width: { xs: 145, sm: 155 },
+                  '& .MuiInputBase-input': { fontWeight: 800, py: 0.7, fontSize: '0.8rem' },
+                  '& .MuiInputLabel-root': { fontSize: '0.78rem' },
+                }}
               />
-              <IconButton size="small" aria-label="Sao chép mã phiên PvP" onClick={() => void copyId()} sx={{ color: '#94a3b8', '&:hover': { color: '#38bdf8' } }}>
-                <CopyIcon sx={{ fontSize: 16 }} />
-              </IconButton>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<CopyIcon />}
+                aria-label={`Sao chép mã PvP ${realtime.sessionId}`}
+                title={`Mã PvP: ${realtime.sessionId}`}
+                onClick={() => void copyId()}
+                sx={{ minWidth: 0, px: 1, textTransform: 'none', whiteSpace: 'nowrap', fontWeight: 800 }}
+              >
+                Mã PvP
+              </Button>
             </Box>
           </Box>
         </Card>
@@ -775,6 +871,7 @@ export function RealtimePvpPanel({
             onReorderSlots={handleReorderFormation}
             onPlaceBeast={handlePlaceBeastInFormation}
             onRemoveFromTeam={handleRemoveFromFormation}
+            onAutoArrange={handleAutoArrangeFormation}
             compact={false}
           />
         </Box>

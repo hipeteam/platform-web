@@ -196,7 +196,7 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'flutter_spark', name: 'Đập Cánh Đốm', element: 'fire', power: 26, energyCost: 0, category: 'special', description: 'Đập cánh tạo tia lửa, hồi 1 Năng lượng.' },
       { id: 'soot_puff', name: 'Khói Muội Ấu Thú', element: 'fire', power: 0, energyCost: 1, category: 'status', description: 'Thổi khói gột rửa hiệu ứng xấu cho 1 đồng minh.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'cinder_burst', name: 'Bộc Lửa Tàn Tro', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 10% HP cho đồng minh thấp máu nhất.', healPercent: 10, healTarget: 'lowest_hp_ally' },
+      { id: 'cinder_burst', name: 'Bộc Lửa Tàn Tro', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 8% HP cho đồng minh thấp máu nhất.', healPercent: 8, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Dơi non quạt cánh tạo ra những đốm lửa nhỏ, bay quanh miệng núi lửa tìm kiếm tro khoáng.',
   },
@@ -216,7 +216,7 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'magma_wing_gale', name: 'Cơn Lốc Cánh Nham', element: 'fire', power: 52, energyCost: 0, category: 'special', description: 'Vỗ cánh cuồng phong hỏa diệm, hồi 1 Năng lượng.' },
       { id: 'purifying_inferno', name: 'Liệt Hỏa Tịnh Hóa', element: 'fire', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa toàn bộ hiệu ứng xấu cho toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'caldera_restoration', name: 'Hồi Sinh Miệng Núi Lửa', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 22% HP tối đa cho toàn đội bằng ngọn lửa ấm áp.', healPercent: 22, healTarget: 'all_allies' },
+      { id: 'caldera_restoration', name: 'Hồi Sinh Miệng Núi Lửa', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 7% HP tối đa cho toàn đội bằng ngọn lửa ấm áp.', healPercent: 7, healTarget: 'all_allies' },
     ],
     description: 'Cự dơi nham thạch vỗ đôi cánh rực lửa khổng lồ, dùng khói ấm thanh tẩy mọi độc tố cho đồng đội.',
   },
@@ -259,7 +259,7 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 1050, atk: 88, def: 145, spd: 55, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'slag_crush', name: 'Kẹp Nham Vỡ Vụn', element: 'earth', power: 58, energyCost: 0, category: 'physical', description: 'Nghiền nát kẻ địch bằng cự càng, hồi 1 Năng lượng.' },
-      { id: 'fortress_shell', name: 'Pháo Đài Nham Giáp', element: 'earth', power: 0, energyCost: 2, category: 'status', description: 'Dựng khiên chắn hấp thụ sát thương bằng 30% HP cho toàn đội.', effectType: 'barrier', barrierPercent: 0.3, effectDuration: 2 },
+      { id: 'fortress_shell', name: 'Pháo Đài Nham Giáp', element: 'earth', power: 0, energyCost: 2, category: 'status', description: 'Dựng khiên chắn hấp thụ sát thương tối đa bằng 25% HP cho toàn đội.', effectType: 'barrier', barrierPercent: 0.25, effectDuration: 2 },
       { id: 'tectonic_quake_slam', name: 'Đại Địa Nham Thạch Đập', element: 'earth', power: 175, energyCost: 3, category: 'physical', description: 'Đập mạnh xuống mặt đất gây sát thương Thổ cực lớn.' },
     ],
     description: 'Cự cua ngàn năm mang trên lưng cả một khối quặng núi lửa, phòng thủ vững như bàn thạch.',
@@ -283,7 +283,7 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 510, atk: 62, def: 55, spd: 82, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'fawn_gallop', name: 'Phi Bước Vân Khí', element: 'light', power: 38, energyCost: 0, category: 'special', description: 'Phi nước đại trên mây, hồi 1 Năng lượng.' },
-      { id: 'sparkle_mist', name: 'Sương Mù Quang Điện', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Hồi 15% HP cho đồng minh thấp máu nhất.', healPercent: 15, healTarget: 'lowest_hp_ally' },
+      { id: 'sparkle_mist', name: 'Sương Mù Quang Điện', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Hồi 10% HP cho đồng minh thấp máu nhất.', healPercent: 10, healTarget: 'lowest_hp_ally' },
       { id: 'light_horn', name: 'Sừng Quang Non', element: 'light', power: 105, energyCost: 3, category: 'special', description: 'Húc sừng sáng gây choáng nhẹ đối phương.' },
     ],
     description: 'Kỳ lân sơ sinh dạo bước trên mây, bờm sáng mịn mang lại điềm lành bất cứ nơi nào nó qua.',
@@ -303,7 +303,7 @@ export const GROWTH_EVOLUTION_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 1120, atk: 115, def: 95, spd: 110, critRate: 0.2, critDmg: 1.75 },
     skills: [
       { id: 'sacred_gallop', name: 'Thần Bộ Đạp Mây', element: 'light', power: 62, energyCost: 0, category: 'special', description: 'Đạp mây thần thánh, hồi 1 Năng lượng.' },
-      { id: 'celestial_cleansing_rain', name: 'Mưa Tường Thụy Tịnh Hóa', element: 'light', power: 0, energyCost: 2, category: 'status', description: 'Xóa bỏ toàn bộ bất lợi và hồi 25% HP cho toàn đội.', healPercent: 25, healTarget: 'all_allies' },
+      { id: 'celestial_cleansing_rain', name: 'Mưa Tường Thụy Tịnh Hóa', element: 'light', power: 0, energyCost: 2, category: 'status', description: 'Xóa bỏ toàn bộ bất lợi và hồi 7% HP cho toàn đội.', healPercent: 7, healTarget: 'all_allies' },
       { id: 'qilin_heavenly_wrath', name: 'Kỳ Lân Giáng Thế Thần Quang', element: 'light', power: 180, energyCost: 3, category: 'special', description: 'Hào quang chiếu rọi gây sát thương diện rộng.' },
     ],
     description: 'Kỳ Lân thần thánh hiển linh giữa vầng hào quang cửu sắc, bảo hộ vạn linh thoát khỏi tai ương.',

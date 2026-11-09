@@ -113,7 +113,9 @@ frontend/
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `VITE_API_URL` | ✅ | `/api` | Backend API URL |
+| `VITE_API_URL` | ✅ | `/api` | Full backend API base URL, including `/api`. In development, requests use the Vite `/api` proxy; in production, the browser calls this URL directly. |
+
+For production, set `VITE_API_URL` to the backend HTTPS URL and set the backend's `CORS_ORIGINS` to the exact frontend origin (for example `https://hipppo.vercel.app`, without a path). PvP WebSockets use the configured API host and must be served over `wss://` on HTTPS pages.
 
 ## 🎯 API Integration
 

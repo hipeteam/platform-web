@@ -12,7 +12,6 @@ import {
   Refresh as ResetIcon,
   VolumeUp as SoundOnIcon,
   VolumeOff as SoundOffIcon,
-  Map as MapIcon,
 } from '@mui/icons-material';
 import type { PlayerBeast, BeastSkill, BeastElement, CreatureGroup } from '../types/beast.types';
 import { BEAST_CATALOG } from '../services/beastCatalog';
@@ -1820,34 +1819,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           zIndex: 40,
         }}
       >
-        {/* Top-Left Navigation: Map Back Button + Mode Tabs */}
+        {/* Top-Left Navigation: Mode Tabs (Ải / AI) */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-          {mode === 'pve' && onBackToCampaign && !fightHud && (
-            <IconButton
-              size="small"
-              aria-label="Bản đồ"
-              onClick={onBackToCampaign}
-              sx={{
-                color: '#7dd3fc',
-                bgcolor: 'rgba(8, 12, 20, 0.88)',
-                border: '1px solid rgba(125, 211, 252, 0.35)',
-                borderRadius: 2,
-                px: 1,
-                py: 0.4,
-                gap: 0.5,
-                '&:hover': {
-                  bgcolor: 'rgba(14, 165, 233, 0.22)',
-                  borderColor: '#38bdf8',
-                },
-              }}
-            >
-              <MapIcon sx={{ fontSize: 16 }} />
-              <Typography variant="caption" sx={{ display: { xs: 'none', sm: 'inline' }, fontWeight: 800, fontSize: '0.72rem', color: '#e0f2fe' }}>
-                Bản đồ
-              </Typography>
-            </IconButton>
-          )}
-
           {!fightHud && (
             <Tabs
               value={mode}

@@ -116,7 +116,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 410, atk: 45, def: 42, spd: 85, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'carrot_kick', name: 'Đạp Cỏ Nhanh', element: 'nature', power: 38, energyCost: 0, category: 'physical', description: 'Cú đạp lẹ làng hồi 1 Năng lượng' },
-      { id: 'heal_herbs', name: 'Thảo Dược Trị Liệu', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Hồi 25% HP tối đa cho đồng đội thấp máu nhất', healPercent: 25, healTarget: 'lowest_hp_ally' },
+      { id: 'heal_herbs', name: 'Thảo Dược Trị Liệu', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Hồi 10% HP tối đa cho đồng đội thấp máu nhất', healPercent: 10, healTarget: 'lowest_hp_ally' },
       { id: 'moon_blessing', name: 'Nguyệt Thảo Hộ Đội', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Ngọc thố dựng khiên lá bằng 25% HP tối đa cho toàn đội', effectType: 'barrier', barrierPercent: 0.25, effectDuration: 2 },
     ],
     description: 'Chú thỏ trắng nhanh nhẹn với đôi tai dài tinh tường, linh thú hỗ trợ đáng yêu nhưng vô cùng bền bỉ.',
@@ -136,8 +136,8 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 650, atk: 68, def: 64, spd: 105, critRate: 0.16, critDmg: 1.55 },
     skills: [
       { id: 'rapid_punch', name: 'Ngọc Thố Liên Hoàn Cước', element: 'nature', power: 55, energyCost: 0, category: 'physical', description: 'Liên hoàn cước hồi 1 Năng lượng' },
-      { id: 'moon_barrier', name: 'Khiên Ngọc Hộ Thể', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Chiến thố dựng khiên ngọc thảo bằng 30% HP tối đa', effectType: 'barrier', effectDuration: 2 },
-      { id: 'starlight_heal', name: 'Tinh Tú Trùng Sinh', element: 'nature', power: 120, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch và hồi 15% HP tối đa cho đồng minh', healPercent: 15, healTarget: 'all_allies' },
+      { id: 'moon_barrier', name: 'Khiên Ngọc Hộ Thể', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Chiến thố dựng khiên ngọc thảo bằng 25% HP tối đa', effectType: 'barrier', effectDuration: 2 },
+      { id: 'starlight_heal', name: 'Tinh Tú Trùng Sinh', element: 'nature', power: 120, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch và hồi 7% HP tối đa cho đồng minh', healPercent: 7, healTarget: 'all_allies' },
     ],
     description: 'Khoác giáp ngọc bích, sử dụng quyền pháp nhanh nhẹn kết hợp ma pháp ánh trăng bảo hộ bạn đồng hành.',
   },
@@ -221,11 +221,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     stage: 2,
     evolvesTo: 'leviathan_cannon',
     evolveLevel: 36,
-    passiveTrait: { id: 'rain_dish', name: 'Tiếp Dẫn Thủy Khí', description: 'Hồi phục 6% HP tối đa vào đầu mỗi lượt.' },
+    passiveTrait: { id: 'rain_dish', name: 'Tiếp Dẫn Thủy Khí', description: 'Hồi phục 2% HP tối đa vào đầu mỗi lượt.' },
     baseStats: { hp: 690, atk: 68, def: 96, spd: 58, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'aqua_tail', name: 'Thủy Vĩ Thần Kích', element: 'water', power: 55, energyCost: 0, category: 'physical', description: 'Quật đuôi nước hồi 1 Năng lượng' },
-      { id: 'bubble_barrier', name: 'Bong Bóng Hộ Tráo', element: 'water', power: 0, energyCost: 1, category: 'status', description: 'Tạo khiên bảo vệ 30% HP tối đa', effectType: 'barrier', effectDuration: 2 },
+      { id: 'bubble_barrier', name: 'Bong Bóng Hộ Tráo', element: 'water', power: 0, energyCost: 1, category: 'status', description: 'Tạo khiên bảo vệ 25% HP tối đa', effectType: 'barrier', effectDuration: 2 },
       { id: 'tsunami_burst', name: 'Cuồng Nộ Sóng Thần', element: 'water', power: 135, energyCost: 3, category: 'special', description: 'Nhấn chìm đối phương trong cuộn sóng khổng lồ' },
     ],
     description: 'Đôi tai lông vũ biểu trưng cho sự trường tồn và khả năng điều khiển dòng hải lưu ngầm.',
@@ -335,7 +335,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 470, atk: 49, def: 58, spd: 45, critRate: 0.10, critDmg: 1.5 },
     skills: [
       { id: 'vine_whip', name: 'Roi Mây Gai Nhọn', element: 'nature', power: 42, energyCost: 0, category: 'physical', description: 'Quất roi mây hồi 1 Năng lượng' },
-      { id: 'leech_seed', name: 'Ký Sinh Hút Máu', element: 'nature', power: 60, energyCost: 1, category: 'special', description: 'Hồi 40% sát thương gây ra', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
+      { id: 'leech_seed', name: 'Ký Sinh Hút Máu', element: 'nature', power: 60, energyCost: 1, category: 'special', description: 'Hồi 25% sát thương gây ra', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
       { id: 'solar_beam_junior', name: 'Tụ Mộc Pháo', element: 'nature', power: 115, energyCost: 3, category: 'special', description: 'Mầm xanh hút sinh khí rừng rồi bắn chùm gai' },
     ],
     description: 'Hạt mầm trên lưng lớn lên từng ngày nhờ quang hợp và năng lượng từ đất mẹ.',
@@ -373,11 +373,11 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     role: 'support',
     rarity: 'Epic',
     stage: 3,
-    passiveTrait: { id: 'thick_fat', name: 'Mộc Thần Vực Dậy', description: 'Khi bị tấn công chí mạng, tự động hồi ngay 18% HP.' },
+    passiveTrait: { id: 'thick_fat', name: 'Mộc Thần Vực Dậy', description: 'Khi bị tấn công chí mạng, tự động hồi ngay 5% HP.' },
     baseStats: { hp: 1020, atk: 106, def: 112, spd: 80, critRate: 0.18, critDmg: 1.65 },
     skills: [
       { id: 'power_whip', name: 'Thần Mộc Roi Thần', element: 'nature', power: 70, energyCost: 0, category: 'physical', description: 'Đòn quất hủy diệt hồi 1 Năng lượng' },
-      { id: 'nature_absorb', name: 'Địa Khí Hấp Thụ', element: 'nature', power: 95, energyCost: 2, category: 'special', description: 'Gây sát thương nặng và hồi 50% máu gây ra', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
+      { id: 'nature_absorb', name: 'Địa Khí Hấp Thụ', element: 'nature', power: 95, energyCost: 2, category: 'special', description: 'Gây sát thương nặng và hồi 25% máu gây ra', effectType: 'lifesteal', effectChance: 1.0, effectDuration: 1 },
       { id: 'frenzy_plant', name: 'Vạn Rễ Xuyên Tâm', element: 'nature', power: 180, energyCost: 3, category: 'special', description: 'Rễ cây cổ thụ khổng lồ trồi lên đâm xuyên mục tiêu' },
     ],
     description: 'Đóa đại hoa nở rực rỡ có khả năng điều khiển toàn bộ sinh khí của thảo mộc tự nhiên.',
@@ -551,7 +551,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     stage: 2,
     evolvesTo: 'quartz_golem',
     evolveLevel: 32,
-    passiveTrait: { id: 'rune_fortress', name: 'Trận Pháp Phù Văn', description: 'Khởi đầu trận với Khiên Chắn +30% HP tối đa.' },
+    passiveTrait: { id: 'rune_fortress', name: 'Trận Pháp Phù Văn', description: 'Khởi đầu trận với Khiên Chắn bằng 25% HP tối đa.' },
     baseStats: { hp: 960, atk: 85, def: 125, spd: 40, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'stone_fist', name: 'Cự Thạch Nắm Đấm', element: 'earth', power: 60, energyCost: 0, category: 'physical', description: 'Đấm đá nứt nẻ hồi 1 Năng lượng' },
@@ -602,7 +602,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 1020, atk: 130, def: 95, spd: 115, critRate: 0.25, critDmg: 1.85 },
     skills: [
       { id: 'solar_talon', name: 'Kim Ô Liệt Trảo', element: 'fire', power: 68, energyCost: 0, category: 'physical', description: 'Vuốt lửa thánh hồi 1 Năng lượng' },
-      { id: 'sacred_heal_flame', name: 'Thần Hỏa Trị Liệu', element: 'fire', power: 0, energyCost: 2, category: 'status', description: 'Hồi 35% HP tối đa và tăng công cho toàn đội', healPercent: 35, healTarget: 'all_allies', effectType: 'atk_up', effectDuration: 2 },
+      { id: 'sacred_heal_flame', name: 'Thần Hỏa Trị Liệu', element: 'fire', power: 0, energyCost: 3, category: 'status', description: 'Hồi 7% HP tối đa cho toàn đội.', healPercent: 7, healTarget: 'all_allies' },
         { id: 'phoenix_cataclysm', name: 'Niết Bàn Thiên Hỏa Phán Quyết', element: 'fire', power: 200, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Bùng nổ biển lửa thiêu đốt tất cả kẻ địch', effectType: 'burn', effectChance: 1.0, effectDuration: 3 },
     ],
     description: 'Phụng trong bộ long, lân, quy, phụng. Tứ Tượng phương Nam, lửa vừa thiêu vừa ban lại sinh mệnh.',
@@ -691,7 +691,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     baseStats: { hp: 680, atk: 64, def: 78, spd: 96, critRate: 0.12, critDmg: 1.5 },
     skills: [
       { id: 'mist_feather', name: 'Vũ Sương Êm Dịu', element: 'ice', power: 40, energyCost: 0, category: 'special', description: 'Lướt qua mục tiêu bằng luồng gió lạnh, hồi 1 Năng lượng.' },
-      { id: 'mist_herbs', name: 'Sương Cú Hồi Mạch', element: 'ice', power: 0, energyCost: 1, category: 'status', description: 'Cú sương thổi hơi lạnh, hồi 22% HP tối đa cho đồng minh thấp máu nhất.', healPercent: 22, healTarget: 'lowest_hp_ally' },
+      { id: 'mist_herbs', name: 'Sương Cú Hồi Mạch', element: 'ice', power: 0, energyCost: 1, category: 'status', description: 'Cú sương thổi hơi lạnh, hồi 10% HP tối đa cho đồng minh thấp máu nhất.', healPercent: 10, healTarget: 'lowest_hp_ally' },
       { id: 'owl_frost_circle', name: 'Vòng Trăng Băng Vũ', element: 'ice', power: 112, energyCost: 3, category: 'special', targeting: 'all_enemies', description: 'Gây sát thương toàn địch, có 30% đóng băng mỗi mục tiêu.', effectType: 'freeze', effectChance: 0.3, effectDuration: 1 },
     ],
     description: 'Cú ma thuật bay không tiếng động, dẫn đường cho đồng minh bằng những đốm sáng trong sương lạnh.',
@@ -918,7 +918,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'dew_dust', name: 'Phấn Sương', element: 'nature', power: 32, energyCost: 0, category: 'special', description: 'Phủ phấn nhẹ, hồi 1 Năng lượng.' },
       { id: 'mist_cleanse', name: 'Sương Tẩy', element: 'nature', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'canopy_mist', name: 'Màn Sương Tán Lá', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 18% HP đồng minh thấp máu nhất.', healPercent: 18, healTarget: 'lowest_hp_ally' },
+      { id: 'canopy_mist', name: 'Màn Sương Tán Lá', element: 'nature', power: 0, energyCost: 3, category: 'status', description: 'Hồi 8% HP đồng minh thấp máu nhất.', healPercent: 8, healTarget: 'lowest_hp_ally' },
     ],
     description: 'Bướm sương nhỏ phất cánh là đồng đội hết bỏng, hết choáng — hỗ trợ cleanse tuyến sau.',
   },
@@ -1040,7 +1040,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'carp_ripple', name: 'Gợn Kính', element: 'water', power: 34, energyCost: 0, category: 'special', description: 'Gợn nước, hồi 1 Năng lượng.' },
       { id: 'scale_cleanse', name: 'Vảy Tẩy Trần', element: 'water', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'moon_pool', name: 'Hồ Trăng', element: 'water', power: 0, energyCost: 3, category: 'status', description: 'Hồi 14% HP toàn đội.', healPercent: 14, healTarget: 'all_allies' },
+      { id: 'moon_pool', name: 'Hồ Trăng', element: 'water', power: 0, energyCost: 3, category: 'status', description: 'Hồi 6% HP toàn đội.', healPercent: 6, healTarget: 'all_allies' },
     ],
     description: 'Cá chép vảy kính gột bỏng và choáng, hỗ trợ Thủy không trùng khiên rùa.',
   },
@@ -1080,7 +1080,7 @@ export const BEAST_CATALOG: Record<string, BeastSpeciesDef> = {
     skills: [
       { id: 'prism_dust', name: 'Bụi Quang', element: 'light', power: 36, energyCost: 0, category: 'special', description: 'Bụi sáng, hồi 1 Năng lượng.' },
       { id: 'spectrum_cleanse', name: 'Phổ Sáng Tẩy', element: 'light', power: 0, energyCost: 1, category: 'status', description: 'Gột rửa hiệu ứng xấu toàn đội.', effectType: 'cleanse', effectChance: 1, effectDuration: 1 },
-      { id: 'halo_dust', name: 'Mưa Bụi Hào Quang', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 12% HP toàn đội và tăng công 2 lượt.', healPercent: 12, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
+      { id: 'halo_dust', name: 'Mưa Bụi Hào Quang', element: 'light', power: 0, energyCost: 3, category: 'status', description: 'Hồi 6% HP toàn đội và tăng công 2 lượt.', healPercent: 6, healTarget: 'all_allies', effectType: 'atk_up', effectChance: 1, effectDuration: 2 },
     ],
     description: 'Bướm lăng kính gột rửa bằng ánh sáng, hỗ trợ Quang khác thỏ trăng (khiên).',
   },

@@ -18,6 +18,7 @@ import {
   shouldEnterBossRage,
   applyBossRageStats,
   isBossRageStage,
+  MAX_LIFESTEAL_FRACTION,
 } from './services/combatDamageEngine';
 import { createStarterBeast, beastInventoryService } from './services/beastInventoryService';
 import { BEAST_CATALOG, GROUP_CONFIG, RARITY_CONFIG, P2B_SPECIES_IDS, P3_SPECIES_IDS, P4_SPECIES_IDS, GACHA_RARITY_RATES } from './services/beastCatalog';
@@ -31,7 +32,8 @@ import {
 
 describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () => {
   it('caps barriers, expires them after their duration, and only allows lifesteal from HP damage', () => {
-    expect(grantBarrier(250, 1000, 300, 1, 2)).toEqual({ barrierHp: 400, barrierTurnsLeft: 2 });
+    expect(grantBarrier(250, 1000, 300, 1, 2)).toEqual({ barrierHp: 250, barrierTurnsLeft: 2 });
+    expect(MAX_LIFESTEAL_FRACTION).toBe(0.25);
     expect(absorbBarrierDamage(200, 2, 150)).toEqual({
       barrierHp: 50,
       barrierTurnsLeft: 2,
@@ -126,12 +128,31 @@ describe('Beast Arena Combat & Damage Engine v3 (5 Groups × 9 Elements)', () =>
     // Offensive skill: Súng Nước Áp Lực (power: 40)
     const attackSkill = BEAST_CATALOG.aqua_turtle.skills[0];
     const attackResult = calculateDamage(attackerState, defenderState, attackSkill);
+    const lifestealResult = calculateDamage(attackerState, defenderState, {
+      ...attackSkill,
+      effectType: 'lifesteal',
+    });
 
     expect(attackResult.isStatusOnly).toBe(false);
     expect(attackResult.finalDamage).toBeGreaterThan(0);
     expect(attackResult.elementMultiplier).toBe(1.4);
     expect(attackResult.elementRating).toBe('super_effective');
     expect(attackResult.speciesElementBonus).toBe(1.15);
+    expect(lifestealResult.lifestealHealed).toBeLessThanOrEqual(
+      Math.round(lifestealResult.finalDamage * MAX_LIFESTEAL_FRACTION),
+    );
+  });
+
+  it('keeps direct healing skills within the reduced single-target and team limits', () => {
+    const healingSkills = Object.values(BEAST_CATALOG).flatMap((species) =>
+      species.skills.filter((skill) => typeof skill.healPercent === 'number'),
+    );
+
+    expect(healingSkills.length).toBeGreaterThan(0);
+    for (const skill of healingSkills) {
+      const limit = skill.healTarget === 'all_allies' ? 7 : 10;
+      expect(skill.healPercent).toBeLessThanOrEqual(limit);
+    }
   });
 
   it('treats a fire dragon and a water dragon as two species, and pays the matching-element bonus only once', () => {

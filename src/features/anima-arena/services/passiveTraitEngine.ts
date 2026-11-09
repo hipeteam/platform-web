@@ -42,13 +42,13 @@ const START_SPD_MULT: Record<string, number> = {
 };
 
 const TURN_HEAL_FRACTION: Record<string, number> = {
-  rain_dish: 0.06,
-  moss_wash: 0.05,
-  rime_bell: 0.05,
-  shade_bell: 0.05,
-  ore_preen: 0.05,
-  flare_preen: 0.05,
-  empress_veil: 0.06,
+  rain_dish: 0.02,
+  moss_wash: 0.02,
+  rime_bell: 0.02,
+  shade_bell: 0.02,
+  ore_preen: 0.02,
+  flare_preen: 0.02,
+  empress_veil: 0.02,
 };
 
 const REFLECT_FRACTION: Record<string, number> = {
@@ -402,9 +402,9 @@ export function handlePostAttackPassives(params: {
 
   // --- DEFENDER REACTION TRIGGERS ---
   if (defPassive && params.damageDealt > 0) {
-    // thick_fat: Khi bị tấn công chí mạng, hồi 10% HP (chỉ kích hoạt khi HP >= 30% để không cản trở kết liễu)
+    // thick_fat: Khi bị tấn công chí mạng, hồi 5% HP (chỉ kích hoạt khi HP >= 30% để không cản trở kết liễu)
     if (defPassive.id === 'thick_fat' && params.isCrit && (typeof params.defenderCurrentHp === 'number' ? params.defenderCurrentHp >= params.defenderMaxHp * 0.3 : true)) {
-      const heal = Math.round(params.defenderMaxHp * 0.10);
+      const heal = Math.round(params.defenderMaxHp * 0.05);
       result.defenderHeal = heal;
       result.logs.push(`🌿 [Nội Tại - ${defPassive.name}] ${params.defenderName} chịu đòn bạo kích, lập tức hồi phục +${heal} HP!`);
     }

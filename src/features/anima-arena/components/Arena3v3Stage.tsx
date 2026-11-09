@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Chip, Button } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
-import { ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
+import { ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
 import { MythicBeastVisual } from './MythicBeastVisual';
 import { beastFacingYaw } from '../services/beastFacing';
 import {
@@ -224,6 +224,14 @@ const INITIAL_OPP_HUD = [
   { left: '60%', top: '16%' },
   { left: '82%', top: '16%' },
 ];
+
+const RARITY_3D_HEX: Record<BeastRarity, number> = {
+  Common: 0x94a3b8,
+  Rare: 0x38bdf8,
+  Epic: 0xc084fc,
+  Legendary: 0xf59e0b,
+  Mythic: 0xef4444,
+};
 
 interface PedestalRig {
   group: THREE.Group;
@@ -1158,9 +1166,20 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             ped.beamMat.color.setHex(0xf97316);
             ped.beamMat.opacity = 0.14;
           } else {
-            const elemHex = (ELEMENT_3D_COLORS[unit.element] || ELEMENT_3D_COLORS.fire).main;
-            ped.ringMat.color.setHex(elemHex);
-            ped.beamMat.opacity = 0;
+            const rarityHex = RARITY_3D_HEX[unit.rarity] || 0x94a3b8;
+            ped.ringMat.color.setHex(rarityHex);
+            if (unit.rarity === 'Mythic') {
+              ped.beamMat.color.setHex(0xef4444);
+              ped.beamMat.opacity = 0.12 + Math.sin(elapsed * 2.5) * 0.04;
+            } else if (unit.rarity === 'Legendary') {
+              ped.beamMat.color.setHex(0xf59e0b);
+              ped.beamMat.opacity = 0.09 + Math.sin(elapsed * 2.0) * 0.03;
+            } else if (unit.rarity === 'Epic') {
+              ped.beamMat.color.setHex(0xc084fc);
+              ped.beamMat.opacity = 0.06;
+            } else {
+              ped.beamMat.opacity = 0;
+            }
           }
 
           const entry = beastInstancesRef.current.get(slotKey);
@@ -1532,15 +1551,15 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
           sx={{
             position: 'relative',
             width: anchored ? '100%' : 'auto',
-            minWidth: anchored ? { xs: 86, sm: 108 } : { xs: 106, sm: 122 },
-            maxWidth: anchored ? 120 : 128,
-            px: 0.55,
-            pt: 0.35,
-            pb: 0.35,
-            borderRadius: 1.5,
-            bgcolor: 'rgba(9, 13, 22, 0.90)',
-            backdropFilter: 'blur(6px)',
-            border: `1.4px solid ${
+            minWidth: anchored ? { xs: 90, sm: 114 } : { xs: 110, sm: 130 },
+            maxWidth: anchored ? 128 : 138,
+            px: 0.6,
+            pt: 0.4,
+            pb: 0.4,
+            borderRadius: 1.8,
+            bgcolor: 'rgba(9, 13, 22, 0.92)',
+            backdropFilter: 'blur(8px)',
+            border: `1.5px solid ${
               isCurrentTurn
                 ? '#38bdf8'
                 : isHoveredAoe
@@ -1549,75 +1568,122 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                 ? '#4ade80'
                 : isSelectedTarget
                 ? '#f97316'
-                : 'rgba(255,255,255,0.18)'
+                : (RARITY_CONFIG[unit.rarity]?.color || 'rgba(255,255,255,0.18)')
             }`,
             boxShadow: isCurrentTurn
-              ? '0 0 12px rgba(56, 189, 248, 0.6)'
+              ? '0 0 14px rgba(56, 189, 248, 0.75)'
               : isSelectedTarget
-              ? '0 0 10px rgba(249, 115, 22, 0.5)'
-              : '0 3px 10px rgba(0,0,0,0.65)',
+              ? '0 0 12px rgba(249, 115, 22, 0.65)'
+              : `0 3px 12px rgba(0,0,0,0.75), 0 0 8px ${RARITY_CONFIG[unit.rarity]?.glow || 'transparent'}`,
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
         >
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.3, mb: 0.1 }}>
-            <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem', whiteSpace: 'nowrap' }}>
-              Lv.{unit.level}
-            </Typography>
-            <Typography
-              variant="caption"
-              title={ELEMENT_CONFIG[unit.element]?.label}
-              sx={{
-                color: ELEMENT_CONFIG[unit.element]?.color || '#f8fafc',
-                fontWeight: 900,
-                fontSize: '0.58rem',
-                lineHeight: 1,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {ELEMENT_CONFIG[unit.element]?.icon}
-            </Typography>
-            <Typography
-              variant="caption"
-              title={ROLE_CONFIG[unit.role]?.label || unit.role}
-              sx={{ color: ROLE_CONFIG[unit.role]?.color || '#cbd5e1', fontSize: '0.58rem', lineHeight: 1 }}
-            >
-              {ROLE_CONFIG[unit.role]?.icon || '⚔️'}
-            </Typography>
-            {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) && (
+          {/* Header Row: Level + Rarity Tag + Group (Tộc) + Element (Hệ) + Turn Action Badge */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.3, mb: 0.15 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35 }}>
+              <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.56rem', whiteSpace: 'nowrap' }}>
+                Lv.{unit.level}
+              </Typography>
+              {/* Rarity Tag Badge */}
               <Box
+                component="span"
                 sx={{
-                  bgcolor: isCurrentTurn ? '#0284c7' : isSelectedTarget ? '#ea580c' : isHoveredAoe ? '#9333ea' : '#16a34a',
-                  color: '#fff',
                   fontSize: '0.48rem',
                   fontWeight: 900,
-                  px: 0.45,
-                  py: 0.05,
-                  borderRadius: 0.8,
+                  px: 0.35,
+                  py: 0.02,
+                  borderRadius: 0.6,
+                  bgcolor: `${RARITY_CONFIG[unit.rarity]?.color || '#94a3b8'}22`,
+                  color: RARITY_CONFIG[unit.rarity]?.color || '#cbd5e1',
+                  border: `1px solid ${RARITY_CONFIG[unit.rarity]?.color || '#94a3b8'}55`,
+                  lineHeight: 1.1,
+                  letterSpacing: '0.01em',
                   whiteSpace: 'nowrap',
                 }}
               >
-                {isCurrentTurn ? 'Lượt' : isSelectedTarget ? 'Chọn' : isHoveredAoe ? 'AOE' : 'Buff'}
+                {RARITY_CONFIG[unit.rarity]?.label || unit.rarity}
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
+              {/* Group / Tộc Icon */}
+              {unit.group && GROUP_CONFIG[unit.group] && (
+                <Typography
+                  variant="caption"
+                  title={`Tộc: ${GROUP_CONFIG[unit.group].label}`}
+                  sx={{
+                    fontSize: '0.58rem',
+                    lineHeight: 1,
+                    filter: `drop-shadow(0 0 3px ${GROUP_CONFIG[unit.group].color})`,
+                  }}
+                >
+                  {GROUP_CONFIG[unit.group].icon}
+                </Typography>
+              )}
+              {/* Element / Hệ Icon */}
+              <Typography
+                variant="caption"
+                title={`Hệ: ${ELEMENT_CONFIG[unit.element]?.label}`}
+                sx={{
+                  color: ELEMENT_CONFIG[unit.element]?.color || '#f8fafc',
+                  fontWeight: 900,
+                  fontSize: '0.58rem',
+                  lineHeight: 1,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {ELEMENT_CONFIG[unit.element]?.icon}
+              </Typography>
+              {/* Role Icon */}
+              <Typography
+                variant="caption"
+                title={`Vai trò: ${ROLE_CONFIG[unit.role]?.label || unit.role}`}
+                sx={{ color: ROLE_CONFIG[unit.role]?.color || '#cbd5e1', fontSize: '0.58rem', lineHeight: 1 }}
+              >
+                {ROLE_CONFIG[unit.role]?.icon || '⚔️'}
+              </Typography>
+              {(isCurrentTurn || isSelectedTarget || isHoveredAoe || isHoveredBuff) && (
+                <Box
+                  sx={{
+                    bgcolor: isCurrentTurn ? '#0284c7' : isSelectedTarget ? '#ea580c' : isHoveredAoe ? '#9333ea' : '#16a34a',
+                    color: '#fff',
+                    fontSize: '0.48rem',
+                    fontWeight: 900,
+                    px: 0.45,
+                    py: 0.05,
+                    borderRadius: 0.8,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isCurrentTurn ? 'Lượt' : isSelectedTarget ? 'Chọn' : isHoveredAoe ? 'AOE' : 'Buff'}
+                </Box>
+              )}
+            </Box>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.3, mb: 0.15 }}>
+            <Typography
+              variant="caption"
+              fontWeight={900}
+              title={unit.name}
+              sx={{
+                display: 'block',
+                overflow: 'hidden',
+                textAlign: 'center',
+                color: '#f8fafc',
+                fontSize: '0.62rem',
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {unit.name}
+            </Typography>
+            {unit.stars > 1 && (
+              <Box component="span" sx={{ color: '#fbbf24', fontSize: '0.52rem', fontWeight: 900, lineHeight: 1 }}>
+                {'★'.repeat(unit.stars)}
               </Box>
             )}
           </Box>
-          <Typography
-            variant="caption"
-            fontWeight={900}
-            title={unit.name}
-            sx={{
-              display: 'block',
-              overflow: 'hidden',
-              textAlign: 'center',
-              color: '#f8fafc',
-              fontSize: '0.6rem',
-              lineHeight: 1.1,
-              mb: 0.2,
-              whiteSpace: 'nowrap',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {unit.name}
-          </Typography>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.15 }}>
             <Typography variant="caption" sx={{ color: '#fecaca', fontSize: '0.52rem', fontWeight: 900, lineHeight: 1 }}>

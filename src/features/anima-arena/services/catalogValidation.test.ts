@@ -42,6 +42,17 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(Object.keys(BEAST_CATALOG)).toHaveLength(123);
   });
 
+  it('enforces pyramid rarity distribution: Common > Rare > Epic > Legendary > Mythic', () => {
+    const counts: Record<string, number> = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 };
+    Object.values(BEAST_CATALOG).forEach((b) => {
+      counts[b.rarity] = (counts[b.rarity] || 0) + 1;
+    });
+    expect(counts.Common).toBeGreaterThan(counts.Rare);
+    expect(counts.Rare).toBeGreaterThan(counts.Epic);
+    expect(counts.Epic).toBeGreaterThan(counts.Legendary);
+    expect(counts.Legendary).toBeGreaterThan(counts.Mythic);
+  });
+
   it('rotates a live-ops feature that only lists real species', () => {
     const feature = getLiveOpsFeature(new Date('2026-11-06T10:00:00+07:00'));
     expect(feature.speciesIds.length).toBeGreaterThan(0);

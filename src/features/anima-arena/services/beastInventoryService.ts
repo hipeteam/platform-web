@@ -651,8 +651,29 @@ export const beastInventoryService = {
     if (storageGet(STORAGE_KEY_STARTER_CLAIMED) === '1' || localStorage.getItem(STORAGE_KEY_STARTER_CLAIMED) === '1') {
       return true;
     }
-    const raw = storageGet(STORAGE_KEY_BEASTS);
-    return raw !== null && raw.length > 2;
+    try {
+      const snapshot = this.exportSnapshot();
+      if (saveHasProgress(snapshot)) {
+        storageSet(STORAGE_KEY_STARTER_CLAIMED, '1');
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  },
+
+  markStarterClaimed(claimed = true): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      if (claimed) {
+        storageSet(STORAGE_KEY_STARTER_CLAIMED, '1');
+      } else {
+        storageRemove(STORAGE_KEY_STARTER_CLAIMED);
+      }
+    } catch {
+      // ignore
+    }
   },
 
   claimStarterBeasts(): PlayerBeast[] {

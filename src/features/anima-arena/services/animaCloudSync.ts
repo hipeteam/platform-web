@@ -19,6 +19,7 @@ export interface CloudPlayer {
   email: string;
   display_name: string;
   role?: 'admin' | 'developer' | 'member';
+  starter_claimed?: boolean;
 }
 
 export interface SaveConflict {
@@ -118,12 +119,19 @@ function applyAccountSave(accountId: string, snapshot: AnimaSaveSnapshot, revisi
   if (beastInventoryService.getActiveSlot() !== slot) beastInventoryService.switchSlot(slot);
   writeRevision(slot, revision);
   setActiveAccountGuestId(accountId);
+  const player = getCloudPlayer();
+  if (player && typeof player.starter_claimed === 'boolean') {
+    beastInventoryService.markStarterClaimed(player.starter_claimed);
+  }
   saveListener?.();
 }
 
 function storeCloudSession(token: string, player: CloudPlayer): void {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
+  if (typeof player.starter_claimed === 'boolean') {
+    beastInventoryService.markStarterClaimed(player.starter_claimed);
+  }
 }
 
 function discardCloudSession(): void {

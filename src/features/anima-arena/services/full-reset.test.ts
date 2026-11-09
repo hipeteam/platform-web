@@ -226,4 +226,24 @@ describe('Safe Full Season Wipe & Starter Reset for New Deploy', () => {
       expect(isFairOpeningRoster(rollFairStarterSpecies())).toBe(true);
     }
   });
+
+  it('shows starter summon modal for brand new users and marks claimed once redeemed', () => {
+    localStorage.clear();
+    beastInventoryService.switchSlot('guest');
+    beastInventoryService.checkAndApplyFullDeployReset();
+    expect(beastInventoryService.hasClaimedStarterBeasts()).toBe(false);
+
+    const starters = beastInventoryService.claimStarterBeasts();
+    expect(starters).toHaveLength(4);
+    expect(beastInventoryService.hasClaimedStarterBeasts()).toBe(true);
+  });
+
+  it('recognizes legacy players with gameplay progress as already claimed without bothering them', () => {
+    localStorage.clear();
+    beastInventoryService.switchSlot('guest');
+    const veteran = createStarterBeast('ember_lizard', 'Cựu Binh');
+    veteran.level = 5;
+    beastInventoryService.saveBeasts([veteran]);
+    expect(beastInventoryService.hasClaimedStarterBeasts()).toBe(true);
+  });
 });

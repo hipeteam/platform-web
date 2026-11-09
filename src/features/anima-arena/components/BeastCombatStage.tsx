@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
-import type { BeastElement } from '../types/beast.types';
-import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl } from '../services/beastCatalog';
+import type { BeastElement, BeastRarity, CreatureGroup } from '../types/beast.types';
+import { getBeastBackSpriteUrl, getBeastFrontSpriteUrl, RARITY_CONFIG, GROUP_CONFIG, ELEMENT_CONFIG } from '../services/beastCatalog';
 import { GROUND_DIFF_URL, type GroundKind } from '../services/groundAssets';
 
 export interface BeastCombatStageProps {
@@ -15,6 +15,8 @@ export interface BeastCombatStageProps {
   playerBarrierHp?: number;
   playerIsShiny?: boolean;
   playerStatusIcons?: string[];
+  playerRarity?: BeastRarity;
+  playerGroup?: CreatureGroup;
 
   oppSpeciesId: number;
   oppName: string;
@@ -26,6 +28,8 @@ export interface BeastCombatStageProps {
   oppBarrierHp?: number;
   oppIsShiny?: boolean;
   oppStatusIcons?: string[];
+  oppRarity?: BeastRarity;
+  oppGroup?: CreatureGroup;
 
   playerState: 'idle' | 'attacking' | 'hurt' | 'fainted';
   oppState: 'idle' | 'attacking' | 'hurt' | 'fainted';
@@ -93,6 +97,8 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   playerBarrierHp = 0,
   playerIsShiny = false,
   playerStatusIcons = [],
+  playerRarity,
+  playerGroup,
 
   oppSpeciesId,
   oppName,
@@ -104,6 +110,8 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
   oppBarrierHp = 0,
   oppIsShiny = false,
   oppStatusIcons = [],
+  oppRarity,
+  oppGroup,
 
   playerState,
   oppState,
@@ -286,15 +294,67 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         {/* Opponent Info Box */}
         <Box
           sx={{
-            background: 'rgba(15, 23, 42, 0.88)',
-            border: `1px solid ${ELEMENT_COLOR_MAP[oppElement]}88`,
+            background: 'rgba(15, 23, 42, 0.90)',
+            border: `1.5px solid ${oppRarity ? RARITY_CONFIG[oppRarity]?.color : ELEMENT_COLOR_MAP[oppElement]}`,
             borderRadius: 2,
             p: 1.4,
-            minWidth: { xs: 175, sm: 230 },
+            minWidth: { xs: 185, sm: 245 },
             backdropFilter: 'blur(10px)',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+            boxShadow: `0 4px 20px rgba(0,0,0,0.6), 0 0 10px ${oppRarity ? RARITY_CONFIG[oppRarity]?.glow : 'transparent'}`,
           }}
         >
+          {/* Rarity & Group Header Tag */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              {oppRarity && (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: '0.55rem',
+                    fontWeight: 900,
+                    px: 0.45,
+                    py: 0.05,
+                    borderRadius: 0.6,
+                    bgcolor: `${RARITY_CONFIG[oppRarity]?.color || '#94a3b8'}22`,
+                    color: RARITY_CONFIG[oppRarity]?.color || '#cbd5e1',
+                    border: `1px solid ${RARITY_CONFIG[oppRarity]?.color || '#94a3b8'}66`,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {RARITY_CONFIG[oppRarity]?.label || oppRarity}
+                </Box>
+              )}
+              {oppGroup && GROUP_CONFIG[oppGroup] && (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: '0.55rem',
+                    fontWeight: 800,
+                    px: 0.45,
+                    py: 0.05,
+                    borderRadius: 0.6,
+                    bgcolor: `${GROUP_CONFIG[oppGroup].color}25`,
+                    color: '#e2e8f0',
+                    border: `1px solid ${GROUP_CONFIG[oppGroup].color}55`,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {GROUP_CONFIG[oppGroup].icon} {GROUP_CONFIG[oppGroup].label}
+                </Box>
+              )}
+            </Box>
+            <Box
+              component="span"
+              sx={{
+                fontSize: '0.55rem',
+                fontWeight: 900,
+                color: ELEMENT_CONFIG[oppElement]?.color || ELEMENT_COLOR_MAP[oppElement],
+              }}
+            >
+              {ELEMENT_CONFIG[oppElement]?.icon} {ELEMENT_CONFIG[oppElement]?.label}
+            </Box>
+          </Box>
+
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc', fontSize: '0.88rem' }}>
               {oppName} {oppIsShiny && '✨'}
@@ -518,14 +578,66 @@ export const BeastCombatStage: React.FC<BeastCombatStageProps> = ({
         <Box
           sx={{
             background: 'rgba(15, 23, 42, 0.90)',
-            border: `1px solid ${ELEMENT_COLOR_MAP[playerElement]}aa`,
+            border: `1.5px solid ${playerRarity ? RARITY_CONFIG[playerRarity]?.color : ELEMENT_COLOR_MAP[playerElement]}`,
             borderRadius: 2,
             p: 1.4,
-            minWidth: { xs: 180, sm: 240 },
+            minWidth: { xs: 190, sm: 250 },
             backdropFilter: 'blur(10px)',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+            boxShadow: `0 4px 20px rgba(0,0,0,0.6), 0 0 10px ${playerRarity ? RARITY_CONFIG[playerRarity]?.glow : 'transparent'}`,
           }}
         >
+          {/* Rarity & Group Header Tag */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              {playerRarity && (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: '0.55rem',
+                    fontWeight: 900,
+                    px: 0.45,
+                    py: 0.05,
+                    borderRadius: 0.6,
+                    bgcolor: `${RARITY_CONFIG[playerRarity]?.color || '#94a3b8'}22`,
+                    color: RARITY_CONFIG[playerRarity]?.color || '#cbd5e1',
+                    border: `1px solid ${RARITY_CONFIG[playerRarity]?.color || '#94a3b8'}66`,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {RARITY_CONFIG[playerRarity]?.label || playerRarity}
+                </Box>
+              )}
+              {playerGroup && GROUP_CONFIG[playerGroup] && (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: '0.55rem',
+                    fontWeight: 800,
+                    px: 0.45,
+                    py: 0.05,
+                    borderRadius: 0.6,
+                    bgcolor: `${GROUP_CONFIG[playerGroup].color}25`,
+                    color: '#e2e8f0',
+                    border: `1px solid ${GROUP_CONFIG[playerGroup].color}55`,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {GROUP_CONFIG[playerGroup].icon} {GROUP_CONFIG[playerGroup].label}
+                </Box>
+              )}
+            </Box>
+            <Box
+              component="span"
+              sx={{
+                fontSize: '0.55rem',
+                fontWeight: 900,
+                color: ELEMENT_CONFIG[playerElement]?.color || ELEMENT_COLOR_MAP[playerElement],
+              }}
+            >
+              {ELEMENT_CONFIG[playerElement]?.icon} {ELEMENT_CONFIG[playerElement]?.label}
+            </Box>
+          </Box>
+
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc', fontSize: '0.92rem' }}>
               {playerName} {playerIsShiny && '✨'}

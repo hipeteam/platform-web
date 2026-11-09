@@ -73,7 +73,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   lumen_hare: {
     id: 'lumen_hare', pokedexId: 1068, name: 'Tiểu Quang Thố', title: 'Thố Nhỏ Nguyệt Tộc', group: 'beast', archetype: 'rabbit',
-    element: 'light', role: 'support', rarity: 'Rare', stage: 1, season: 'aurora',
+    element: 'light', role: 'support', rarity: 'Common', stage: 1, season: 'aurora',
     evolvesTo: 'rabbit_moon', evolveLevel: 16,
     passiveTrait: { id: 'lumen_hop', name: 'Nhảy Sáng', description: 'Đầu trận tăng 15% Tốc độ xuất chiêu, thoăn thoắt di chuyển bảo vệ an toàn cho bản thân.' },
     baseStats: { hp: 410, atk: 42, def: 38, spd: 110, critRate: 0.12, critDmg: 1.5 },
@@ -122,7 +122,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   dawn_ibis: {
     id: 'dawn_ibis', pokedexId: 1072, name: 'Cốc Bình Minh', title: 'Mỏ Rạng', group: 'beast', archetype: 'phoenix',
-    element: 'light', role: 'fighter', rarity: 'Rare', stage: 1, season: 'aurora',
+    element: 'light', role: 'fighter', rarity: 'Common', stage: 1, season: 'aurora',
     passiveTrait: { id: 'dawn_guard', name: 'Thế Rạng', description: 'Linh điểu thức dậy đón ánh bình minh đầu tiên, mang theo năng lượng phản công rực rỡ.' },
     baseStats: { hp: 680, atk: 92, def: 74, spd: 90, critRate: 0.16, critDmg: 1.58 },
     skills: [
@@ -158,7 +158,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   umbral_ox: {
     id: 'umbral_ox', pokedexId: 1075, name: 'Ám Ngưu', title: 'Sừng Bóng', group: 'beast', archetype: 'golem',
-    element: 'dark', role: 'tank', rarity: 'Rare', stage: 1, season: 'eclipse',
+    element: 'dark', role: 'tank', rarity: 'Common', stage: 1, season: 'eclipse',
     passiveTrait: { id: 'umbra_wall', name: 'Tường Bóng', description: 'Hắc ngưu ma trướng sinh ra từ bóng đêm vực thẳm, uy dũng kiên cố không thể lay chuyển.' },
     baseStats: { hp: 960, atk: 64, def: 118, spd: 46, critRate: 0.08, critDmg: 1.4 },
     skills: [
@@ -170,7 +170,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   void_moth: {
     id: 'void_moth', pokedexId: 1076, name: 'Bướm Hư', title: 'Cánh Rách Không', group: 'arcane', archetype: 'phoenix',
-    element: 'dark', role: 'ranged', rarity: 'Rare', stage: 1, season: 'eclipse',
+    element: 'dark', role: 'ranged', rarity: 'Common', stage: 1, season: 'eclipse',
     passiveTrait: { id: 'rift_dust', name: 'Bụi Rách', description: 'Bướm ma hư không vỗ đôi cánh rách rưới giữa ranh giới các chiều không gian bí ẩn.' },
     baseStats: { hp: 500, atk: 100, def: 46, spd: 108, critRate: 0.2, critDmg: 1.65 },
     skills: [
@@ -182,7 +182,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   shade_priest: {
     id: 'shade_priest', pokedexId: 1077, name: 'Ám Tế', title: 'Chuông Đêm', group: 'arcane', archetype: 'slime',
-    element: 'dark', role: 'support', rarity: 'Rare', stage: 1, season: 'eclipse',
+    element: 'dark', role: 'support', rarity: 'Common', stage: 1, season: 'eclipse',
     passiveTrait: { id: 'shade_bell', name: 'Chuông Bóng', description: 'Tế ti bóng đêm tụng niệm chú ngữ thanh tẩy trong màn sương huyền bí cứu độ đồng loại.' },
     baseStats: { hp: 520, atk: 50, def: 56, spd: 86, critRate: 0.1, critDmg: 1.45 },
     skills: [
@@ -194,7 +194,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   rift_wolf: {
     id: 'rift_wolf', pokedexId: 1078, name: 'Lang Rách', title: 'Nanh Khe', group: 'aberrant', archetype: 'wolf',
-    element: 'lightning', role: 'fighter', rarity: 'Rare', stage: 1, evolvesTo: 'aberrant_wolf', evolveLevel: 24, season: 'eclipse',
+    element: 'lightning', role: 'fighter', rarity: 'Common', stage: 1, evolvesTo: 'aberrant_wolf', evolveLevel: 24, season: 'eclipse',
     passiveTrait: { id: 'rift_hide', name: 'Da Khe', description: 'Sói dị biến bước ra từ vết nứt hư không, toàn thân bao bọc bởi những tia lôi điện bất định.' },
     baseStats: { hp: 640, atk: 88, def: 70, spd: 92, critRate: 0.16, critDmg: 1.55 },
     skills: [
@@ -218,7 +218,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   eclipse_stag: {
     id: 'eclipse_stag', pokedexId: 1080, name: 'Lộc Sấm Nhỏ', title: 'Gạc Tia Nhỏ', group: 'beast', archetype: 'titan',
-    element: 'lightning', role: 'tank', rarity: 'Rare', stage: 1, season: 'storm',
+    element: 'lightning', role: 'tank', rarity: 'Common', stage: 1, season: 'storm',
     evolvesTo: 'thunder_stag',
     evolveLevel: 24,
     passiveTrait: { id: 'eclipse_antler', name: 'Gạc Thu Lôi Nhỏ', description: 'Hươu sấm non mang cặp gạc tích điện, thu hút tia điện dựng khiên lôi giáp bảo vệ bản thân.' },
@@ -244,7 +244,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   quartz_golem: {
     id: 'quartz_golem', pokedexId: 1082, name: 'Thạch Anh Ma', title: 'Tay Lăng Kính', group: 'arcane', archetype: 'golem',
-    element: 'earth', role: 'ranged', rarity: 'Rare', stage: 3, season: 'eclipse',
+    element: 'earth', role: 'ranged', rarity: 'Epic', stage: 3, season: 'eclipse',
     passiveTrait: { id: 'prism_shot', name: 'Bắn Lăng', description: 'Khối thạch anh khổng lồ mang linh hồn cổ xưa, có khả năng khúc xạ năng lượng đất bắn xa.' },
     baseStats: { hp: 640, atk: 104, def: 80, spd: 54, critRate: 0.18, critDmg: 1.62 },
     skills: [
@@ -268,7 +268,7 @@ export const P4_CATALOG: Record<(typeof P4_SPECIES_IDS)[number], BeastSpeciesDef
   },
   mangrove_ray: {
     id: 'mangrove_ray', pokedexId: 1084, name: 'Cá Đuối Rừng Đước', title: 'Vây Rễ', group: 'beast', archetype: 'ray',
-    element: 'water', role: 'controller', rarity: 'Rare', stage: 1, season: 'eclipse',
+    element: 'water', role: 'controller', rarity: 'Common', stage: 1, season: 'eclipse',
     passiveTrait: { id: 'root_bind', name: 'Rễ Trói', description: 'Cá đuối khổng lồ ẩn mình dưới bùn rừng đước ngập mặn, điều khiển mạng lưới rễ cây trói địch.' },
     baseStats: { hp: 560, atk: 76, def: 70, spd: 74, critRate: 0.12, critDmg: 1.5 },
     skills: [

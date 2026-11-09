@@ -16,6 +16,7 @@ import type { Creature, PetSkill, ElementType } from '../types';
 import { CreatureBattleSprite } from './CreatureBattleSprite';
 import { combatAudio } from '../services/combatAudio';
 import { GROUND_DIFF_URL } from '../services/groundAssets';
+import { BEAST_CATALOG, RARITY_CONFIG, GROUP_CONFIG, ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
 
 export interface CombatArena2DProps {
   playerPet: Creature;
@@ -183,6 +184,16 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
   const myHpPct = Math.max(0, Math.min(100, (playerPet.current_hp / playerPet.max_hp) * 100));
   const myGhostHpPct = Math.max(0, Math.min(100, (playerGhostHp / playerPet.max_hp) * 100));
 
+  const playerSpecies = BEAST_CATALOG[playerPet.species_id];
+  const playerRarityCfg = (playerSpecies ? RARITY_CONFIG[playerSpecies.rarity] : null) || RARITY_CONFIG.Common;
+  const playerGroupCfg = playerSpecies ? GROUP_CONFIG[playerSpecies.group] : null;
+  const playerElemCfg = ELEMENT_CONFIG[playerSpecies?.element || (playerPet.element as unknown as keyof typeof ELEMENT_CONFIG)] || ELEMENT_CONFIG.fire;
+
+  const oppSpecies = opponentPet.speciesId ? BEAST_CATALOG[opponentPet.speciesId] : null;
+  const oppRarityCfg = (oppSpecies ? RARITY_CONFIG[oppSpecies.rarity] : null) || RARITY_CONFIG.Rare;
+  const oppGroupCfg = oppSpecies ? GROUP_CONFIG[oppSpecies.group] : null;
+  const oppElemCfg = ELEMENT_CONFIG[oppSpecies?.element || (opponentPet.element as unknown as keyof typeof ELEMENT_CONFIG)] || ELEMENT_CONFIG.water;
+
   return (
     <Box
       sx={{
@@ -250,7 +261,7 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
           }}
         />
 
-        {/* Perspective Combat Stage Rings (Ground) */}
+        {/* Perspective Combat Stage Rings (Ground with Rarity Aura) */}
         {/* Opponent Ground Ring (Top-Right) */}
         <Box
           sx={{
@@ -260,10 +271,10 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             width: { xs: 130, sm: 160 },
             height: { xs: 45, sm: 55 },
             borderRadius: '50%',
-            border: '2px solid rgba(239, 68, 68, 0.4)',
-            background: 'radial-gradient(ellipse, rgba(239, 68, 68, 0.25) 0%, transparent 70%)',
+            border: `2px solid ${oppRarityCfg.color}`,
+            background: `radial-gradient(ellipse, ${oppRarityCfg.glow} 0%, transparent 70%)`,
             transform: 'rotateX(60deg)',
-            boxShadow: '0 0 25px rgba(239, 68, 68, 0.3)',
+            boxShadow: `0 0 25px ${oppRarityCfg.color}88`,
           }}
         />
 
@@ -276,10 +287,10 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             width: { xs: 150, sm: 190 },
             height: { xs: 55, sm: 65 },
             borderRadius: '50%',
-            border: '2px solid rgba(56, 189, 248, 0.5)',
-            background: 'radial-gradient(ellipse, rgba(56, 189, 248, 0.3) 0%, transparent 70%)',
+            border: `2px solid ${playerRarityCfg.color}`,
+            background: `radial-gradient(ellipse, ${playerRarityCfg.glow} 0%, transparent 70%)`,
             transform: 'rotateX(60deg)',
-            boxShadow: '0 0 30px rgba(56, 189, 248, 0.4)',
+            boxShadow: `0 0 30px ${playerRarityCfg.color}88`,
           }}
         />
 
@@ -345,10 +356,65 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             position: 'absolute',
             top: { xs: 55, sm: 60 },
             right: { xs: 16, sm: 30 },
-            width: { xs: 180, sm: 240 },
+            width: { xs: 200, sm: 260 },
             zIndex: 11,
+            p: 1,
+            borderRadius: 2,
+            bgcolor: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(8px)',
+            border: `1.5px solid ${oppRarityCfg.color}`,
+            boxShadow: `0 4px 16px rgba(0,0,0,0.65), 0 0 12px ${oppRarityCfg.glow}`,
           }}
         >
+          {/* Header Row: Rarity Badge + Group (Tộc) + Element (Hệ) */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box
+                component="span"
+                sx={{
+                  fontSize: '0.58rem',
+                  fontWeight: 900,
+                  px: 0.5,
+                  py: 0.05,
+                  borderRadius: 0.6,
+                  bgcolor: `${oppRarityCfg.color}22`,
+                  color: oppRarityCfg.color,
+                  border: `1px solid ${oppRarityCfg.color}66`,
+                  lineHeight: 1.1,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                {oppRarityCfg.label}
+              </Box>
+              {oppGroupCfg && (
+                <Chip
+                  size="small"
+                  label={`${oppGroupCfg.icon} ${oppGroupCfg.label}`}
+                  sx={{
+                    height: 18,
+                    fontSize: '0.58rem',
+                    fontWeight: 800,
+                    bgcolor: `${oppGroupCfg.color}25`,
+                    color: '#e2e8f0',
+                    border: `1px solid ${oppGroupCfg.color}55`,
+                  }}
+                />
+              )}
+            </Box>
+            <Chip
+              size="small"
+              label={`${oppElemCfg.icon} ${oppElemCfg.label}`}
+              sx={{
+                height: 18,
+                fontSize: '0.58rem',
+                fontWeight: 900,
+                bgcolor: `${oppElemCfg.color}25`,
+                color: oppElemCfg.color,
+                border: `1px solid ${oppElemCfg.color}55`,
+              }}
+            />
+          </Box>
+
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Typography variant="body2" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.9rem' }}>
               {opponentPet.name}
@@ -392,10 +458,65 @@ export const CombatArena2D: React.FC<CombatArena2DProps> = ({
             position: 'absolute',
             bottom: { xs: 80, sm: 90 },
             left: { xs: 16, sm: 30 },
-            width: { xs: 190, sm: 260 },
+            width: { xs: 210, sm: 270 },
             zIndex: 11,
+            p: 1,
+            borderRadius: 2,
+            bgcolor: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(8px)',
+            border: `1.5px solid ${playerRarityCfg.color}`,
+            boxShadow: `0 4px 16px rgba(0,0,0,0.65), 0 0 12px ${playerRarityCfg.glow}`,
           }}
         >
+          {/* Header Row: Rarity Badge + Group (Tộc) + Element (Hệ) */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box
+                component="span"
+                sx={{
+                  fontSize: '0.58rem',
+                  fontWeight: 900,
+                  px: 0.5,
+                  py: 0.05,
+                  borderRadius: 0.6,
+                  bgcolor: `${playerRarityCfg.color}22`,
+                  color: playerRarityCfg.color,
+                  border: `1px solid ${playerRarityCfg.color}66`,
+                  lineHeight: 1.1,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                {playerRarityCfg.label}
+              </Box>
+              {playerGroupCfg && (
+                <Chip
+                  size="small"
+                  label={`${playerGroupCfg.icon} ${playerGroupCfg.label}`}
+                  sx={{
+                    height: 18,
+                    fontSize: '0.58rem',
+                    fontWeight: 800,
+                    bgcolor: `${playerGroupCfg.color}25`,
+                    color: '#e2e8f0',
+                    border: `1px solid ${playerGroupCfg.color}55`,
+                  }}
+                />
+              )}
+            </Box>
+            <Chip
+              size="small"
+              label={`${playerElemCfg.icon} ${playerElemCfg.label}`}
+              sx={{
+                height: 18,
+                fontSize: '0.58rem',
+                fontWeight: 900,
+                bgcolor: `${playerElemCfg.color}25`,
+                color: playerElemCfg.color,
+                border: `1px solid ${playerElemCfg.color}55`,
+              }}
+            />
+          </Box>
+
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
               <Typography variant="body2" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.92rem' }}>

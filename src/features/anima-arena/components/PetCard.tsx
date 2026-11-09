@@ -19,6 +19,7 @@ import {
   FitnessCenter as TrainIcon,
 } from "@mui/icons-material";
 import type { Creature, ElementType } from "../types";
+import { BEAST_CATALOG, RARITY_CONFIG, GROUP_CONFIG } from "../services/beastCatalog";
 
 interface PetCardProps {
   pet: Creature;
@@ -48,10 +49,66 @@ export function PetCard({ pet, onTrain, isTraining }: PetCardProps) {
   };
 
   const xpRequired = pet.level * 60;
+  const species = BEAST_CATALOG[pet.species_id];
+  const rarityCfg = species ? RARITY_CONFIG[species.rarity] : RARITY_CONFIG.Common;
+  const groupCfg = species ? GROUP_CONFIG[species.group] : null;
 
   return (
-    <Card variant="outlined" sx={{ borderRadius: 2 }}>
+    <Card
+      variant="outlined"
+      sx={{
+        borderRadius: 2.5,
+        border: `1.5px solid ${rarityCfg.color}`,
+        boxShadow: `0 4px 16px rgba(0,0,0,0.4), 0 0 10px ${rarityCfg.glow}`,
+        transition: "transform 0.2s, box-shadow 0.2s",
+        "&:hover": {
+          transform: "translateY(-2px)",
+          boxShadow: `0 8px 24px rgba(0,0,0,0.5), 0 0 14px ${rarityCfg.glow}`,
+        },
+      }}
+    >
       <CardContent>
+        {/* Rarity & Group Header Tag */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+            <Box
+              component="span"
+              sx={{
+                fontSize: "0.62rem",
+                fontWeight: 900,
+                px: 0.6,
+                py: 0.1,
+                borderRadius: 0.8,
+                bgcolor: `${rarityCfg.color}22`,
+                color: rarityCfg.color,
+                border: `1px solid ${rarityCfg.color}66`,
+                letterSpacing: "0.02em",
+              }}
+            >
+              {rarityCfg.label}
+            </Box>
+            {groupCfg && (
+              <Chip
+                size="small"
+                label={`${groupCfg.icon} ${groupCfg.label}`}
+                sx={{
+                  height: 20,
+                  fontSize: "0.62rem",
+                  fontWeight: 800,
+                  bgcolor: `${groupCfg.color}22`,
+                  color: "#e2e8f0",
+                  border: `1px solid ${groupCfg.color}55`,
+                }}
+              />
+            )}
+          </Box>
+          {pet.stars && pet.stars > 1 && (
+            <Typography variant="caption" sx={{ color: "#fbbf24", fontWeight: 900, fontSize: "0.75rem" }}>
+              {"★".repeat(pet.stars)}
+            </Typography>
+          )}
+        </Box>
+
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
           <Box>
             <Typography variant="h6" fontWeight="bold">

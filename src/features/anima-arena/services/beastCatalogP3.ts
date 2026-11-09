@@ -52,7 +52,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   reed_heron: {
     id: 'reed_heron', pokedexId: 1040, name: 'Diệc Sậy', title: 'Mỏ Gió Đầm', group: 'beast', archetype: 'phoenix',
-    element: 'wind', role: 'controller', rarity: 'Rare', stage: 1, season: 'marsh',
+    element: 'wind', role: 'controller', rarity: 'Common', stage: 1, season: 'marsh',
     passiveTrait: { id: 'reed_aim', name: 'Im Sậy', description: 'Diệc sậy kiên nhẫn ẩn mình giữa bãi sậy đầm lầy, sải cánh tạo luồng gió tĩnh khóa chặt mục tiêu.' },
     baseStats: { hp: 540, atk: 78, def: 52, spd: 96, critRate: 0.14, critDmg: 1.5 },
     skills: [
@@ -100,7 +100,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   mire_wisp: {
     id: 'mire_wisp', pokedexId: 1044, name: 'Hồn Đầm', title: 'Lửa Xanh Lầy', group: 'arcane', archetype: 'slime',
-    element: 'dark', role: 'controller', rarity: 'Rare', stage: 1, season: 'marsh',
+    element: 'dark', role: 'controller', rarity: 'Common', stage: 1, season: 'marsh',
     passiveTrait: { id: 'wisp_brand', name: 'Ấn Xanh', description: 'Hồn đầm là ngọn lửa ma trơi xanh biếc giữa lầy lội, đóng ấn định vị trước khi bộc phát năng lượng.' },
     baseStats: { hp: 500, atk: 78, def: 50, spd: 102, critRate: 0.14, critDmg: 1.55 },
     skills: [
@@ -112,7 +112,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   silt_serpent: {
     id: 'silt_serpent', pokedexId: 1045, name: 'Xà Bùn', title: 'Vảy Lắng', group: 'aberrant', archetype: 'dragon',
-    element: 'water', role: 'assassin', rarity: 'Rare', stage: 1, season: 'marsh',
+    element: 'water', role: 'assassin', rarity: 'Common', stage: 1, season: 'marsh',
     passiveTrait: { id: 'silt_coil', name: 'Quấn Lắng', description: 'Xà bùn trườn theo mạch nước ngầm, luồn lách qua hàng phòng ngự đối phương để ám sát bất ngờ.' },
     baseStats: { hp: 540, atk: 108, def: 52, spd: 108, critRate: 0.22, critDmg: 1.7 },
     skills: [
@@ -124,7 +124,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   marsh_leviathan: {
     id: 'marsh_leviathan', pokedexId: 1046, name: 'Thủy Tể Đầm', title: 'Trùm tộc Đầm', group: 'mythic', archetype: 'turtle',
-    element: 'water', role: 'tank', rarity: 'Mythic', stage: 3, season: 'marsh',
+    element: 'water', role: 'tank', rarity: 'Legendary', stage: 3, season: 'marsh',
     passiveTrait: { id: 'marsh_crown', name: 'Vương Miện Rêu', description: 'Chúa tể đầm lầy mang vương miện rêu phong khổng lồ, khi nổi lên che kín cả mặt nước ngăn mọi hiểm nguy.' },
     baseStats: { hp: 1020, atk: 72, def: 122, spd: 46, critRate: 0.1, critDmg: 1.45 },
     skills: [
@@ -200,7 +200,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   pumice_golem: {
     id: 'pumice_golem', pokedexId: 1052, name: 'Nham Bọt', title: 'Tay Đá Bọt', group: 'arcane', archetype: 'golem',
-    element: 'earth', role: 'controller', rarity: 'Rare', stage: 1, season: 'caldera',
+    element: 'earth', role: 'controller', rarity: 'Common', stage: 1, season: 'caldera',
     evolvesTo: 'golem_rune',
     evolveLevel: 22,
     passiveTrait: { id: 'pumice_brand', name: 'Ấn Bọt', description: 'Khổng nhân cấu thành từ đá bọt xốp nhẹ nhưng bền bỉ, phóng ra các khối đá phong ấn mục tiêu.' },
@@ -214,7 +214,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   flare_ibis: {
     id: 'flare_ibis', pokedexId: 1053, name: 'Cốc Hồng', title: 'Mỏ Bình Minh Lò', group: 'beast', archetype: 'phoenix',
-    element: 'fire', role: 'support', rarity: 'Rare', stage: 1, season: 'caldera',
+    element: 'fire', role: 'support', rarity: 'Common', stage: 1, season: 'caldera',
     passiveTrait: { id: 'flare_preen', name: 'Chải Lửa', description: 'Cò lửa hồng tuyệt mỹ chải chuốt bộ lông rực rỡ, mang lại sự ấm áp hồi sinh cho toàn đội.' },
     baseStats: { hp: 520, atk: 56, def: 52, spd: 98, critRate: 0.12, critDmg: 1.5 },
     skills: [
@@ -238,7 +238,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   nimbus_fox: {
     id: 'nimbus_fox', pokedexId: 1055, name: 'Hồ Mây Sáng', title: 'Đuôi Quang Điện', group: 'beast', archetype: 'fox',
-    element: 'light', role: 'assassin', rarity: 'Rare', stage: 1,
+    element: 'light', role: 'assassin', rarity: 'Common', stage: 1,
     evolvesTo: 'gleam_fox',
     evolveLevel: 16, season: 'aurora',
     passiveTrait: { id: 'nimbus_pounce', name: 'Vồ Quang', description: 'Đầu trận tăng 15% Tốc độ xuất chiêu và gia tăng 10% tỉ lệ đòn bạo kích.' },
@@ -314,7 +314,7 @@ export const P3_CATALOG: Record<(typeof P3_SPECIES_IDS)[number], BeastSpeciesDef
   },
   storm_lynx: {
     id: 'storm_lynx', pokedexId: 1061, name: 'Ly Bão', title: 'Mắt Lốc', group: 'beast', archetype: 'fox',
-    element: 'wind', role: 'ranged', rarity: 'Rare', stage: 1, season: 'storm',
+    element: 'wind', role: 'ranged', rarity: 'Common', stage: 1, season: 'storm',
     passiveTrait: { id: 'storm_sight', name: 'Mắt Lốc', description: 'Linh miêu phong bão thoắt ẩn thoắt hiện trong tâm bão, tấn công tầm xa với độ chuẩn xác tuyệt đối.' },
     baseStats: { hp: 550, atk: 106, def: 50, spd: 114, critRate: 0.21, critDmg: 1.68 },
     skills: [

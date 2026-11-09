@@ -2,7 +2,7 @@ import React, { useState, useRef, useMemo } from 'react';
 import { Box, Button, Typography, Chip, Tooltip, IconButton } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
 import type { PlayerBeast, BeastElement } from '../types/beast.types';
-import { BEAST_CATALOG, ELEMENT_CONFIG, ROLE_CONFIG } from '../services/beastCatalog';
+import { BEAST_CATALOG, ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, GROUP_CONFIG } from '../services/beastCatalog';
 import { ELEMENT_CHART } from '../services/combatDamageEngine';
 import { evaluateSlotPlacement, autoArrangeTeam } from '../services/tacticalPositionEvaluator';
 import { MythicBeastVisual } from './MythicBeastVisual';
@@ -178,6 +178,7 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
     const species = beast ? BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard : null;
     const elemCfg = species ? ELEMENT_CONFIG[species.element] : null;
     const roleCfg = species ? ROLE_CONFIG[species.role] : null;
+    const rarityCfg = species ? RARITY_CONFIG[species.rarity] : null;
     const slotEval = species ? evaluateSlotPlacement(species, slotIdx) : null;
 
     return (
@@ -217,18 +218,18 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
             : isSelected
               ? '1.5px solid #facc15'
               : beast
-                ? `1px solid ${elemCfg?.color || 'rgba(56, 189, 248, 0.4)'}`
+                ? `1.5px solid ${rarityCfg?.color || elemCfg?.color || 'rgba(56, 189, 248, 0.4)'}`
                 : '1px dashed rgba(148, 163, 184, 0.25)',
           boxShadow: isHovered
             ? '0 0 16px rgba(74, 222, 128, 0.45)'
             : isSelected
               ? '0 0 14px rgba(250, 204, 21, 0.35)'
               : beast
-                ? `0 2px 10px rgba(0,0,0,0.4)`
+                ? `0 2px 10px rgba(0,0,0,0.5), 0 0 10px ${rarityCfg?.glow || 'transparent'}`
                 : 'none',
           minHeight: compact ? 66 : { xs: 102, sm: 118 },
           '&:hover': {
-            borderColor: isHovered ? '#4ade80' : isSelected ? '#facc15' : beast ? (elemCfg?.color || '#38bdf8') : 'rgba(255,255,255,0.45)',
+            borderColor: isHovered ? '#4ade80' : isSelected ? '#facc15' : beast ? (rarityCfg?.color || elemCfg?.color || '#38bdf8') : 'rgba(255,255,255,0.45)',
             bgcolor: beast ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.05)',
             transform: 'translateY(-1px)',
           },
@@ -354,6 +355,35 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
             >
               {beast.nickname || species.name}
             </Typography>
+
+            {/* Rarity & Group Badge */}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.3, my: 0.1 }}>
+              <Box
+                component="span"
+                sx={{
+                  fontSize: '0.48rem',
+                  fontWeight: 900,
+                  px: 0.35,
+                  py: 0.02,
+                  borderRadius: 0.5,
+                  bgcolor: `${RARITY_CONFIG[species.rarity]?.color || '#94a3b8'}22`,
+                  color: RARITY_CONFIG[species.rarity]?.color || '#cbd5e1',
+                  border: `1px solid ${RARITY_CONFIG[species.rarity]?.color || '#94a3b8'}55`,
+                  lineHeight: 1.1,
+                }}
+              >
+                {RARITY_CONFIG[species.rarity]?.label || species.rarity}
+              </Box>
+              {species.group && GROUP_CONFIG[species.group] && (
+                <Typography
+                  variant="caption"
+                  title={`Tộc: ${GROUP_CONFIG[species.group].label}`}
+                  sx={{ fontSize: '0.55rem', lineHeight: 1 }}
+                >
+                  {GROUP_CONFIG[species.group].icon}
+                </Typography>
+              )}
+            </Box>
 
             {/* Role & Element Badge with Tooltip */}
             <Tooltip
@@ -562,12 +592,13 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
                       }
                     }}
                     sx={{
-                      minWidth: 76,
-                      maxWidth: 88,
+                      minWidth: 78,
+                      maxWidth: 90,
                       p: 0.6,
                       borderRadius: 1.8,
-                      bgcolor: isDragging ? 'rgba(56, 189, 248, 0.2)' : 'rgba(8, 12, 20, 0.8)',
-                      border: isDragging ? '1.5px dashed #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                      bgcolor: isDragging ? 'rgba(56, 189, 248, 0.2)' : 'rgba(8, 12, 20, 0.88)',
+                      border: isDragging ? '1.5px dashed #38bdf8' : `1.2px solid ${RARITY_CONFIG[sp.rarity]?.color || 'rgba(148, 163, 184, 0.25)'}`,
+                      boxShadow: isDragging ? 'none' : `0 2px 8px rgba(0,0,0,0.4), 0 0 6px ${RARITY_CONFIG[sp.rarity]?.glow || 'transparent'}`,
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
@@ -578,11 +609,30 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
                       transition: 'transform 150ms ease, border-color 150ms ease',
                       '&:hover': {
                         transform: 'translateY(-2px)',
-                        borderColor: '#38bdf8',
-                        bgcolor: 'rgba(15, 23, 42, 0.9)',
+                        borderColor: RARITY_CONFIG[sp.rarity]?.color || '#38bdf8',
+                        bgcolor: 'rgba(15, 23, 42, 0.95)',
                       },
                     }}
                   >
+                    {/* Mini Rarity Tag */}
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: '0.45rem',
+                        fontWeight: 900,
+                        px: 0.35,
+                        py: 0.02,
+                        borderRadius: 0.5,
+                        bgcolor: `${RARITY_CONFIG[sp.rarity]?.color || '#94a3b8'}22`,
+                        color: RARITY_CONFIG[sp.rarity]?.color || '#cbd5e1',
+                        border: `1px solid ${RARITY_CONFIG[sp.rarity]?.color || '#94a3b8'}55`,
+                        lineHeight: 1.1,
+                        mb: 0.2,
+                        alignSelf: 'flex-start',
+                      }}
+                    >
+                      {RARITY_CONFIG[sp.rarity]?.label || sp.rarity}
+                    </Box>
                     <Box sx={{ height: 38, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
                       <MythicBeastVisual
                         speciesId={b.speciesId}

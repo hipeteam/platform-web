@@ -1587,11 +1587,12 @@ export function SlitherArena() {
           setFinalScore(player.score);
           setFinalKills(player.kills);
 
-          // Reward meat & gold to Sanctuary inventory
-          const foodGained = Math.min(30, Math.max(1, Math.floor(player.score / 120)));
-          const goldGained = Math.floor(player.score / 25) + player.kills * 40;
-          beastInventoryService.addFoodBait(foodGained);
-          beastInventoryService.addGold(goldGained);
+          // Reward meat & gold to Sanctuary inventory (rebalanced to prevent economy inflation)
+          const rawGold = Math.floor(player.score / 120) + player.kills * 10;
+          const goldGained = player.score >= 80 ? Math.min(120, Math.max(5, rawGold)) : 0;
+          const foodGained = player.score >= 150 ? Math.min(6, Math.max(1, Math.floor(player.score / 400))) : 0;
+          if (foodGained > 0) beastInventoryService.addFoodBait(foodGained);
+          if (goldGained > 0) beastInventoryService.addGold(goldGained);
           setEarnedReward({ food: foodGained, gold: goldGained });
 
           const currentCareer = gameStateRef.current.careerStats;

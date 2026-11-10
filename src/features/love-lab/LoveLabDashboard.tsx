@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
+  Alert,
   Typography,
   Tabs,
   Tab,
@@ -28,35 +29,48 @@ import {
 } from '@/services/loveLabApi';
 import { useLanguage } from '@/lib/language-context';
 import { useAuth } from '@/lib/auth-context';
+import { getApiErrorMessage } from '@/services/api';
 
 export function LoveLabDashboard() {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, status } = useAuth();
 
   const [unlocked, setUnlocked] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [currentTab, setCurrentTab] = useState(0);
   const [experiences, setExperiences] = useState<LoveExperienceSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (status === 'loading') return;
     // Automatically unlock for logged-in admin user
     if (user && user.role === 'admin') {
       setUnlocked(true);
       setCheckingAuth(false);
       return;
     }
-    checkLoveLabSession().then((auth) => {
-      setUnlocked(auth);
-      setCheckingAuth(false);
-    });
-  }, [user]);
+    setCheckingAuth(true);
+    checkLoveLabSession()
+      .then(setUnlocked)
+      .catch((error: unknown) => {
+        setUnlocked(false);
+        setAuthError(getApiErrorMessage(error, 'Không thể xác minh phiên quản trị.'));
+      })
+      .finally(() => setCheckingAuth(false));
+  }, [status, user]);
 
   const loadExperiences = useCallback(async () => {
     setLoading(true);
-    const data = await fetchLoveExperiences();
-    setExperiences(data);
-    setLoading(false);
+    setAuthError(null);
+    try {
+      const data = await fetchLoveExperiences();
+      setExperiences(data);
+    } catch (error) {
+      setAuthError(getApiErrorMessage(error, 'Không tải được dữ liệu Love Lab.'));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -66,16 +80,20 @@ export function LoveLabDashboard() {
   }, [unlocked, loadExperiences]);
 
   const handleLock = () => {
-    lockLoveLab();
-    setUnlocked(false);
+    void lockLoveLab()
+      .then(() => setUnlocked(false))
+      .catch((error: unknown) => {
+        setUnlocked(false);
+        setAuthError(getApiErrorMessage(error, 'Không thể kết thúc phiên đăng nhập.'));
+      });
   };
 
   // Explicitly hide / block route for member user role
-  if (user && user.role === 'member') {
+  if (status !== 'loading' && user && user.role !== 'admin') {
     return <Navigate to="/" replace />;
   }
 
-  if (checkingAuth) {
+  if (checkingAuth || status === 'loading') {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
         <CircularProgress sx={{ color: '#f43f5e' }} />
@@ -84,7 +102,17 @@ export function LoveLabDashboard() {
   }
 
   if (!unlocked) {
-    return <LoveLabLockScreen onUnlocked={() => setUnlocked(true)} />;
+    return (
+      <Box>
+        {authError && <Alert severity="error" sx={{ mb: 2 }}>{authError}</Alert>}
+        <LoveLabLockScreen
+          onUnlocked={() => {
+            setAuthError(null);
+            setUnlocked(true);
+          }}
+        />
+      </Box>
+    );
   }
 
   const confessionList = experiences.filter((e) => e.type === 'confession');
@@ -127,6 +155,8 @@ export function LoveLabDashboard() {
             </Typography>
           </Box>
         </Box>
+
+        {authError && <Alert severity="error" sx={{ mb: 2 }}>{authError}</Alert>}
 
         <Button
           variant="outlined"

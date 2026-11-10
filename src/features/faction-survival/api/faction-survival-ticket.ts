@@ -3,10 +3,8 @@
  * Calls FastAPI POST /api/realtime/games/faction-survival/ticket
  */
 
-import { api } from '@/services/api';
+import { api, getAccessToken } from '@/services/api';
 import type { PreferredRole } from '../types/protocol';
-
-export const ANIMA_CLOUD_TOKEN_KEY = 'anima_cloud_token';
 
 export interface FactionSurvivalTicketRequest {
   room_id: string;
@@ -29,8 +27,7 @@ export async function fetchFactionSurvivalTicket(
   roomId: string,
   preferredRole?: PreferredRole
 ): Promise<FactionSurvivalTicketResponse> {
-  const token = localStorage.getItem(ANIMA_CLOUD_TOKEN_KEY);
-  if (!token) {
+  if (!getAccessToken()) {
     throw new Error('Authentication required: please log in to Anima account');
   }
 
@@ -43,12 +40,7 @@ export async function fetchFactionSurvivalTicket(
 
   const response = await api.post<FactionSurvivalTicketResponse>(
     '/realtime/games/faction-survival/ticket',
-    payload,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
+    payload
   );
 
   return response.data;

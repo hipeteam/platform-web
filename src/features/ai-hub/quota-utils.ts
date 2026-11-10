@@ -55,25 +55,74 @@ export function getResetUrgency(iso: string | null, nowMs = Date.now()): ResetUr
   return { status: 'NORMAL', labelVi: `Còn ${diffDays} ngày`, labelEn: `${diffDays}d left`, color: 'success' }
 }
 
-export function getRecommendedResetPeriod(platformKey: string, planTier: string): { days: number; labelVi: string; labelEn: string } {
+export type RecommendedResetPeriod =
+  | { kind: 'interval'; days: number; labelVi: string; labelEn: string }
+  | { kind: 'monthly'; dayOfMonth: number; labelVi: string; labelEn: string }
+
+export function getRecommendedResetPeriod(platformKey: string, planTier: string): RecommendedResetPeriod {
   const p = (platformKey || '').trim().toLowerCase()
   const tier = (planTier || '').trim().toLowerCase()
   const isPro = tier.includes('pro') || tier.includes('ultra') || tier.includes('plus') || tier.includes('paid') || tier.includes('team')
 
   if (p === 'antigravity') {
-    return { days: 7, labelVi: '1 tuần / lần', labelEn: 'Weekly (7 days)' }
+    return { kind: 'interval', days: 7, labelVi: '1 tuần / lần', labelEn: 'Weekly (7 days)' }
   }
   if (['codex', 'cursor', 'copilot'].includes(p)) {
     if (isPro) {
-      return { days: 7, labelVi: 'Pro: 1 tuần', labelEn: 'Pro: 1 week' }
+      return { kind: 'interval', days: 7, labelVi: 'Pro: 1 tuần', labelEn: 'Pro: 1 week' }
     }
-    return { days: 30, labelVi: 'Free: 1 tháng', labelEn: 'Free: 1 month' }
+    if (p === 'copilot') {
+      return { kind: 'monthly', dayOfMonth: 1, labelVi: 'Free: ngày 1 hằng tháng', labelEn: 'Free: on the 1st of each month' }
+    }
+    return { kind: 'interval', days: 30, labelVi: 'Free: 1 tháng', labelEn: 'Free: 1 month' }
   }
-  return { days: 7, labelVi: '1 tuần', labelEn: '1 week' }
+  return { kind: 'interval', days: 7, labelVi: '1 tuần', labelEn: '1 week' }
 }
 
 export function computeRecommendedResetDate(platformKey: string, planTier: string, fromDate = new Date()): string {
-  const { days } = getRecommendedResetPeriod(platformKey, planTier)
-  const target = new Date(fromDate.getTime() + days * 24 * 60 * 60 * 1000)
+  const period = getRecommendedResetPeriod(platformKey, planTier)
+  if (period.kind === 'monthly') {
+    const target = new Date(
+      fromDate.getFullYear(),
+      fromDate.getMonth() + 1,
+      period.dayOfMonth
+    )
+    return toLocalInput(target.toISOString())
+  }
+  const target = new Date(fromDate.getTime() + period.days * 24 * 60 * 60 * 1000)
   return toLocalInput(target.toISOString())
 }
+
+export type QuotaSortField = 'account' | 'plan'
+export type QuotaSortOrder = 'asc' | 'desc'
+
+export function compareQuotaAccounts<T extends { account_name: string; user_email?: string | null; plan_tier?: string; platform_key?: string }>(
+  a: T,
+  b: T,
+  sortField: QuotaSortField = 'account',
+  sortOrder: QuotaSortOrder = 'asc'
+): number {
+  let result = 0
+  if (sortField === 'account') {
+    const valA = (a.account_name || a.user_email || '').toLowerCase()
+    const valB = (b.account_name || b.user_email || '').toLowerCase()
+    result = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' })
+    if (result === 0) {
+      const emailA = (a.user_email || '').toLowerCase()
+      const emailB = (b.user_email || '').toLowerCase()
+      result = emailA.localeCompare(emailB, undefined, { numeric: true, sensitivity: 'base' })
+    }
+    if (result === 0 && a.platform_key && b.platform_key) {
+      result = a.platform_key.localeCompare(b.platform_key)
+    }
+  } else if (sortField === 'plan') {
+    result = (a.plan_tier || '').localeCompare(b.plan_tier || '', undefined, { sensitivity: 'base' })
+    if (result === 0) {
+      const valA = (a.account_name || a.user_email || '').toLowerCase()
+      const valB = (b.account_name || b.user_email || '').toLowerCase()
+      result = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' })
+    }
+  }
+  return sortOrder === 'asc' ? result : -result
+}
+

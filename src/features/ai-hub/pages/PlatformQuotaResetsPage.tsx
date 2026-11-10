@@ -26,6 +26,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TableSortLabel,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -45,6 +46,7 @@ import {
   ScheduleOutlined,
   SearchOutlined,
   SmartToyOutlined,
+  SortOutlined,
   TableRowsOutlined,
 } from '@mui/icons-material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -93,12 +95,15 @@ type UserQuotaDraft = {
 }
 
 import {
+  compareQuotaAccounts,
   computeRecommendedResetDate,
   format24hReset,
   formatCompactReset,
   getRecommendedResetPeriod,
   getResetUrgency,
   toLocalInput,
+  type QuotaSortField,
+  type QuotaSortOrder,
 } from '../quota-utils'
 export { computeRecommendedResetDate, getRecommendedResetPeriod }
 
@@ -134,6 +139,17 @@ export function PlatformQuotaResetsPage() {
   const [platformFilter, setPlatformFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [viewMode, setViewMode] = useState<'matrix' | 'cards'>('matrix')
+  const [sortField, setSortField] = useState<QuotaSortField>('account')
+  const [sortOrder, setSortOrder] = useState<QuotaSortOrder>('asc')
+
+  const handleRequestSort = (field: QuotaSortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortField(field)
+      setSortOrder('asc')
+    }
+  }
 
   // Platform Query (for labels & marks)
   const platformQuery = usePlatformQuotaResets()
@@ -142,6 +158,7 @@ export function PlatformQuotaResetsPage() {
   const userQuotasQuery = useUserQuotas()
   const [userQuotaDialogOpen, setUserQuotaDialogOpen] = useState(false)
   const [userQuotaDraft, setUserQuotaDraft] = useState<UserQuotaDraft | null>(null)
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false)
   // tracks the account_name we're "quick-adding" a provider for (null = normal add/edit)
   const [quickAddSourceAccount, setQuickAddSourceAccount] = useState<string | null>(null)
   const [expandedQuotaDetails, setExpandedQuotaDetails] = useState<Set<number>>(() => new Set())
@@ -269,8 +286,8 @@ export function PlatformQuotaResetsPage() {
         (item.user_email && item.user_email.toLowerCase().includes(q))
       )
     }
-    return list
-  }, [userQuotasQuery.data, platformFilter, searchQuery])
+    return [...list].sort((a, b) => compareQuotaAccounts(a, b, sortField, sortOrder))
+  }, [userQuotasQuery.data, platformFilter, searchQuery, sortField, sortOrder])
 
   type AccountMatrixRow = {
     account_name: string
@@ -310,8 +327,11 @@ export function PlatformQuotaResetsPage() {
         (r.user_email && r.user_email.toLowerCase().includes(q))
       )
     }
+
+    rows.sort((a, b) => compareQuotaAccounts(a, b, sortField, sortOrder))
+
     return rows
-  }, [userQuotasQuery.data, platformFilter, searchQuery])
+  }, [userQuotasQuery.data, platformFilter, searchQuery, sortField, sortOrder])
 
   /** Open the form to add a brand-new provider for an existing account (pre-fills name/email/plan). */
   const openQuickAddForAccount = (
@@ -328,6 +348,7 @@ export function PlatformQuotaResetsPage() {
     const defaultPlan = source.plan_tier
     const recReset = computeRecommendedResetDate(selectedPlatform, defaultPlan)
     setQuickAddSourceAccount(source.account_name)
+    setShowOptionalDetails(Boolean(source.user_email))
     setUserQuotaDraft({
       platform_key: selectedPlatform,
       account_name: source.account_name,
@@ -353,6 +374,7 @@ export function PlatformQuotaResetsPage() {
   const openUserQuotaEditor = (quota?: UserQuotaRecord) => {
     setQuickAddSourceAccount(null)
     if (quota) {
+      setShowOptionalDetails(Boolean(quota.user_email || quota.note))
       const existingWindows = quota.quota_windows ?? []
       const windows = existingWindows.length
         ? existingWindows.map(toWindowDraft)
@@ -380,6 +402,7 @@ export function PlatformQuotaResetsPage() {
         }],
       })
     } else {
+      setShowOptionalDetails(false)
       const defaultPlatform = 'codex'
       const defaultPlan = 'Free'
       const recReset = computeRecommendedResetDate(defaultPlatform, defaultPlan)
@@ -484,8 +507,8 @@ export function PlatformQuotaResetsPage() {
         sx={{ py: 0.6, px: 1.5, borderRadius: 2.5, fontSize: '0.82rem', alignItems: 'center' }}
       >
         {t(
-          '💡 Chu kỳ reset chuẩn: OpenAI Codex, Cursor, GitHub Copilot (Free: 1 tháng · Pro: 1 tuần) | Google Antigravity: 1 tuần / lần.',
-          '💡 Standard reset cycles: OpenAI Codex, Cursor, GitHub Copilot (Free: 1 month · Pro: 1 week) | Google Antigravity: Every 1 week.'
+          '💡 GitHub Copilot Free: reset ngày 1 hằng tháng · Pro: mỗi tuần. Codex/Cursor Free: mỗi 30 ngày · Pro: mỗi tuần. Google Antigravity: mỗi tuần.',
+          '💡 GitHub Copilot Free: resets on the 1st of each month · Pro: weekly. Codex/Cursor Free: every 30 days · Pro: weekly. Google Antigravity: weekly.'
         )}
       </Alert>
 
@@ -534,21 +557,63 @@ export function PlatformQuotaResetsPage() {
           ))}
         </Stack>
 
-        <ToggleButtonGroup
-          value={viewMode}
-          exclusive
-          onChange={(_, next) => next && setViewMode(next)}
-          size="small"
-        >
-          <ToggleButton value="matrix" sx={{ py: 0.35, px: 1.25, textTransform: 'none', fontSize: '0.8rem', fontWeight: 700 }}>
-            <TableRowsOutlined sx={{ fontSize: 16, mr: 0.5 }} />
-            {t('Bảng ma trận', 'Matrix table')}
-          </ToggleButton>
-          <ToggleButton value="cards" sx={{ py: 0.35, px: 1.25, textTransform: 'none', fontSize: '0.8rem', fontWeight: 700 }}>
-            <GridViewOutlined sx={{ fontSize: 16, mr: 0.5 }} />
-            {t('Dạng thẻ', 'Cards')}
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
+          <TextField
+            select
+            size="small"
+            value={`${sortField}-${sortOrder}`}
+            onChange={(e) => {
+              const [field, order] = e.target.value.split('-') as [QuotaSortField, QuotaSortOrder]
+              setSortField(field)
+              setSortOrder(order)
+            }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SortOutlined sx={{ fontSize: 18, color: 'text.secondary' }} />
+                </InputAdornment>
+              ),
+            }}
+            sx={{
+              minWidth: { xs: '100%', sm: 195 },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '10px',
+                bgcolor: 'action.hover',
+                fontSize: '0.8rem',
+                height: 36,
+              },
+            }}
+          >
+            <MenuItem value="account-asc" sx={{ fontSize: '0.82rem' }}>
+              {t('Tài khoản: A → Z', 'Account: A → Z')}
+            </MenuItem>
+            <MenuItem value="account-desc" sx={{ fontSize: '0.82rem' }}>
+              {t('Tài khoản: Z → A', 'Account: Z → A')}
+            </MenuItem>
+            <MenuItem value="plan-asc" sx={{ fontSize: '0.82rem' }}>
+              {t('Gói: A → Z', 'Plan: A → Z')}
+            </MenuItem>
+            <MenuItem value="plan-desc" sx={{ fontSize: '0.82rem' }}>
+              {t('Gói: Z → A', 'Plan: Z → A')}
+            </MenuItem>
+          </TextField>
+
+          <ToggleButtonGroup
+            value={viewMode}
+            exclusive
+            onChange={(_, next) => next && setViewMode(next)}
+            size="small"
+          >
+            <ToggleButton value="matrix" sx={{ py: 0.35, px: 1.25, textTransform: 'none', fontSize: '0.8rem', fontWeight: 700 }}>
+              <TableRowsOutlined sx={{ fontSize: 16, mr: 0.5 }} />
+              {t('Bảng ma trận', 'Matrix table')}
+            </ToggleButton>
+            <ToggleButton value="cards" sx={{ py: 0.35, px: 1.25, textTransform: 'none', fontSize: '0.8rem', fontWeight: 700 }}>
+              <GridViewOutlined sx={{ fontSize: 16, mr: 0.5 }} />
+              {t('Dạng thẻ', 'Cards')}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
       </Box>
 
           {/* User Quotas Content */}
@@ -569,10 +634,22 @@ export function PlatformQuotaResetsPage() {
                 <TableHead sx={{ bgcolor: 'action.hover' }}>
                   <TableRow>
                     <TableCell sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
-                      {t('Tài khoản / Email', 'Account / Email')}
+                      <TableSortLabel
+                        active={sortField === 'account'}
+                        direction={sortField === 'account' ? sortOrder : 'asc'}
+                        onClick={() => handleRequestSort('account')}
+                      >
+                        {t('Tài khoản / Email', 'Account / Email')}
+                      </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, fontSize: '0.84rem', width: 95 }}>
-                      {t('Gói', 'Plan')}
+                      <TableSortLabel
+                        active={sortField === 'plan'}
+                        direction={sortField === 'plan' ? sortOrder : 'asc'}
+                        onClick={() => handleRequestSort('plan')}
+                      >
+                        {t('Gói', 'Plan')}
+                      </TableSortLabel>
                     </TableCell>
                     {platforms.map((p) => (
                       <TableCell key={p.key} align="center" sx={{ fontWeight: 800, fontSize: '0.84rem', minWidth: 145 }}>
@@ -1103,29 +1180,18 @@ export function PlatformQuotaResetsPage() {
       >
         <DialogTitle sx={{ fontWeight: 800, fontSize: '1.2rem', pb: 1 }}>
           {userQuotaDraft?.id
-            ? t('Cập nhật Thông Tin AI Agent & Quota', 'Edit AI Agent & Quota')
-            : t('Thêm AI Agent & Quota Mới', 'Add New AI Agent & Quota')}
+            ? t('Cập nhật quota', 'Edit quota')
+            : t('Thêm quota', 'Add quota')}
         </DialogTitle>
         {userQuotaDraft && (
           <>
             <DialogContent>
-              <Stack spacing={2.2} sx={{ pt: 1 }}>
-                {/* Quick-add banner / hint */}
+              <Stack spacing={1.75} sx={{ pt: 1 }}>
                 {quickAddSourceAccount ? (
                   <Alert severity="success" sx={{ py: 0.75, px: 1.5, borderRadius: 2, fontSize: '0.82rem', fontWeight: 600 }}>
-                    📋 {t(
-                      `Thêm provider mới cho tài khoản: ${quickAddSourceAccount}`,
-                      `Adding a new provider for account: ${quickAddSourceAccount}`
-                    )}
+                    {t(`Tài khoản: ${quickAddSourceAccount}`, `Account: ${quickAddSourceAccount}`)}
                   </Alert>
-                ) : (
-                  <Alert severity="info" sx={{ py: 0.75, px: 1.5, borderRadius: 2, fontSize: '0.8rem' }}>
-                    {t(
-                      '💡 Cơ chế reset: Codex, Cursor, Copilot (Free: 1 tháng reset · Pro: 1 tuần reset) | Google Antigravity: 1 tuần reset 1 lần',
-                      '💡 Reset rules: Codex, Cursor, Copilot (Free: 1 month · Pro: 1 week) | Google Antigravity: Every 1 week'
-                    )}
-                  </Alert>
-                )}
+                ) : null}
 
                 <TextField
                   select
@@ -1137,7 +1203,11 @@ export function PlatformQuotaResetsPage() {
                     setUserQuotaDraft({
                       ...userQuotaDraft,
                       platform_key: nextPlatform,
-                      quota_windows: userQuotaDraft.quota_windows.map((w, idx) => idx === 0 && !w.resets_at ? { ...w, resets_at: calculated } : w),
+                      reset_at: calculated,
+                      quota_windows: userQuotaDraft.quota_windows.map((window) => ({
+                        ...window,
+                        resets_at: calculated,
+                      })),
                     })
                   }}
                   helperText={quickAddSourceAccount
@@ -1156,24 +1226,12 @@ export function PlatformQuotaResetsPage() {
 
                 <TextField
                   fullWidth
-                  label={t('Tên nhận biết tài khoản *', 'Account label *')}
+                  label={t('Tên tài khoản *', 'Account name *')}
                   value={userQuotaDraft.account_name}
                   onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, account_name: e.target.value })}
                   required
                   disabled={Boolean(quickAddSourceAccount)}
-                  placeholder={t('Codex cá nhân, Cursor công ty', 'Example: Personal Codex, Work Cursor')}
-                  helperText={quickAddSourceAccount
-                    ? t('Tài khoản đã xác định, không thể đổi khi nhập nhanh.', 'Account is locked when quick-adding.')
-                    : t('Đây là tên bạn tự đặt để phân biệt tài khoản, không cần lấy mã từ IDE/CLI.', 'Choose a label to tell accounts apart; no ID is required from the IDE/CLI.')}
-                />
-
-                <TextField
-                  fullWidth
-                  label={t('Email liên kết (tuỳ chọn)', 'Linked Email (optional)')}
-                  type="email"
-                  value={userQuotaDraft.user_email}
-                  onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, user_email: e.target.value })}
-                  placeholder="user@example.com"
+                  placeholder={t('Ví dụ: Copilot cá nhân', 'Example: Personal Copilot')}
                 />
 
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
@@ -1192,59 +1250,8 @@ export function PlatformQuotaResetsPage() {
                           quota_windows: userQuotaDraft.quota_windows.map((w) => ({ ...w, resets_at: calculated })),
                         })
                       }}
-                      placeholder={t('Free, Pro, Ultra', 'Example: Free, Pro, Ultra')}
+                      placeholder={t('Free, Pro, Team…', 'Free, Pro, Team…')}
                     />
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.75, flexWrap: 'wrap' }}>
-                      <Chip
-                        size="small"
-                        label="Free"
-                        clickable
-                        variant={userQuotaDraft.plan_tier.toLowerCase() === 'free' ? 'filled' : 'outlined'}
-                        color={userQuotaDraft.plan_tier.toLowerCase() === 'free' ? 'primary' : 'default'}
-                        onClick={() => {
-                          const calculated = computeRecommendedResetDate(userQuotaDraft.platform_key, 'Free')
-                          setUserQuotaDraft({
-                            ...userQuotaDraft,
-                            plan_tier: 'Free',
-                            reset_at: calculated,
-                            quota_windows: userQuotaDraft.quota_windows.map((w) => ({ ...w, resets_at: calculated })),
-                          })
-                        }}
-                        sx={{ fontSize: '0.72rem', height: 22 }}
-                      />
-                      <Chip
-                        size="small"
-                        label="Pro"
-                        clickable
-                        variant={userQuotaDraft.plan_tier.toLowerCase() === 'pro' ? 'filled' : 'outlined'}
-                        color={userQuotaDraft.plan_tier.toLowerCase() === 'pro' ? 'primary' : 'default'}
-                        onClick={() => {
-                          const calculated = computeRecommendedResetDate(userQuotaDraft.platform_key, 'Pro')
-                          setUserQuotaDraft({
-                            ...userQuotaDraft,
-                            plan_tier: 'Pro',
-                            reset_at: calculated,
-                            quota_windows: userQuotaDraft.quota_windows.map((w) => ({ ...w, resets_at: calculated })),
-                          })
-                        }}
-                        sx={{ fontSize: '0.72rem', height: 22 }}
-                      />
-                      <Button
-                        size="small"
-                        variant="text"
-                        onClick={() => {
-                          const calculated = computeRecommendedResetDate(userQuotaDraft.platform_key, userQuotaDraft.plan_tier)
-                          setUserQuotaDraft({
-                            ...userQuotaDraft,
-                            reset_at: calculated,
-                            quota_windows: userQuotaDraft.quota_windows.map((w) => ({ ...w, resets_at: calculated })),
-                          })
-                        }}
-                        sx={{ fontSize: '0.72rem', py: 0, px: 0.5, minWidth: 0, textTransform: 'none' }}
-                      >
-                        ⚡ {t('Tính ngày chuẩn', 'Standard reset')}
-                      </Button>
-                    </Stack>
                   </Box>
 
                   <TextField
@@ -1259,9 +1266,9 @@ export function PlatformQuotaResetsPage() {
                       })
                     }
                   >
-                    <MenuItem value="ACTIVE">ACTIVE (Khả dụng)</MenuItem>
-                    <MenuItem value="COOLDOWN">COOLDOWN (Đang hạ nhiệt)</MenuItem>
-                    <MenuItem value="EXHAUSTED">EXHAUSTED (Hết quota)</MenuItem>
+                    <MenuItem value="ACTIVE">{t('Khả dụng', 'Available')}</MenuItem>
+                    <MenuItem value="COOLDOWN">{t('Tạm nghỉ', 'On cooldown')}</MenuItem>
+                    <MenuItem value="EXHAUSTED">{t('Hết quota', 'Quota exhausted')}</MenuItem>
                   </TextField>
                 </Box>
 
@@ -1283,7 +1290,7 @@ export function PlatformQuotaResetsPage() {
                         })
                       }}
                       inputProps={{ min: 0, max: 100, step: 1 }}
-                      helperText={t('Để trống nếu chưa rõ % sử dụng', 'Leave empty if unknown')}
+                      helperText={t('Để trống nếu chưa biết quota còn lại.', 'Leave blank if unknown.')}
                     />
                     <Stack direction="row" spacing={0.75} sx={{ mt: 0.75, flexWrap: 'wrap' }}>
                       {['100', '75', '50', '25', '0'].map((pct) => (
@@ -1314,11 +1321,6 @@ export function PlatformQuotaResetsPage() {
                       value={userQuotaDraft.reset_at}
                       onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, reset_at: e.target.value })}
                       InputLabelProps={{ shrink: true }}
-                      helperText={
-                        userQuotaDraft.reset_at
-                          ? `📅 ${t('Định dạng 24h:', '24h format:')} ${format24hReset(userQuotaDraft.reset_at)}`
-                          : t('Chưa đặt ngày reset', 'No reset date set')
-                      }
                     />
                     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.75, flexWrap: 'wrap' }}>
                       <Button
@@ -1336,6 +1338,40 @@ export function PlatformQuotaResetsPage() {
                   </Box>
                 </Box>
 
+                <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 0.75 }}>
+                  <Button
+                    size="small"
+                    variant="text"
+                    endIcon={<ExpandMoreOutlined sx={{ transform: showOptionalDetails ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 150ms ease' }} />}
+                    onClick={() => setShowOptionalDetails((open) => !open)}
+                    aria-expanded={showOptionalDetails}
+                    sx={{ textTransform: 'none', color: 'text.secondary', fontSize: '0.8rem', px: 0 }}
+                  >
+                    {t('Thông tin thêm (email, ghi chú)', 'More details (email, note)')}
+                  </Button>
+                  <Collapse in={showOptionalDetails}>
+                    <Stack spacing={1.5} sx={{ pt: 1 }}>
+                      <TextField
+                        fullWidth
+                        label={t('Email liên kết', 'Linked email')}
+                        type="email"
+                        value={userQuotaDraft.user_email}
+                        onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, user_email: e.target.value })}
+                        placeholder="user@example.com"
+                      />
+                      <TextField
+                        fullWidth
+                        label={t('Ghi chú', 'Note')}
+                        value={userQuotaDraft.note}
+                        onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, note: e.target.value })}
+                        multiline
+                        minRows={2}
+                        inputProps={{ maxLength: 500 }}
+                      />
+                    </Stack>
+                  </Collapse>
+                </Box>
+
                 {/* Advanced Multi-window Section (Collapsible) */}
                 <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1 }}>
                   <Button
@@ -1346,8 +1382,8 @@ export function PlatformQuotaResetsPage() {
                     sx={{ textTransform: 'none', color: 'text.secondary', fontSize: '0.8rem', px: 0 }}
                   >
                     {userQuotaDraft.show_advanced
-                      ? t('Ẩn cấu hình nhiều cửa sổ quota nâng cao', 'Hide advanced quota windows')
-                      : t('⚙️ Nâng cao: Cấu hình chia nhỏ cửa sổ quota (Gemini, Claude, GPT...)', '⚙️ Advanced: Multi-window quota breakdown')}
+                      ? t('Ẩn cửa sổ quota', 'Hide quota windows')
+                      : t('Nhiều cửa sổ quota', 'Multiple quota windows')}
                   </Button>
 
                   <Collapse in={userQuotaDraft.show_advanced}>
@@ -1461,16 +1497,6 @@ export function PlatformQuotaResetsPage() {
                     </Box>
                   </Collapse>
                 </Box>
-
-                <TextField
-                  fullWidth
-                  label={t('Ghi chú', 'Note')}
-                  value={userQuotaDraft.note}
-                  onChange={(e) => setUserQuotaDraft({ ...userQuotaDraft, note: e.target.value })}
-                  multiline
-                  minRows={2}
-                  inputProps={{ maxLength: 500 }}
-                />
 
                 {saveUserQuotaMutation.isError && (
                   <Alert severity="error">{t('Không thể lưu quota. Vui lòng thử lại.', 'Failed to save quota. Please try again.')}</Alert>

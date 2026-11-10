@@ -1,5 +1,6 @@
 import { Box, Button, Chip, Stack, useTheme } from '@mui/material'
 import {
+  DashboardOutlined as DashboardIcon,
   SmartToyOutlined as SmartToyIcon,
   ManageAccountsOutlined as ManageAccountsIcon,
   LogoutOutlined as LogoutIcon,
@@ -9,6 +10,14 @@ import { useAiHubAuth } from './auth-context'
 import { useAiHubWorkspace } from './workspace-context'
 import { AiHubLoadingState } from './components/AiHubState'
 import { useLanguage } from '@/lib/language-context'
+import { useAuth } from '@/lib/auth-context'
+
+/** Chỉ cho phép redirect về các route nội bộ của admin, tránh open-redirect attack */
+const ALLOWED_RETURN_PREFIXES = ['/admin/ai-hub']
+
+function isSafeReturnPath(pathname: string): boolean {
+  return ALLOWED_RETURN_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
 
 interface NavLinkItem {
   path: string
@@ -18,6 +27,12 @@ interface NavLinkItem {
 }
 
 const adminNavLinks: NavLinkItem[] = [
+  {
+    path: '/admin/ai-hub',
+    labelVi: 'Tổng quan',
+    labelEn: 'Overview',
+    icon: <DashboardIcon sx={{ fontSize: 18 }} />,
+  },
   {
     path: '/admin/ai-hub/quota-resets',
     labelVi: 'AI Agent & Quota',
@@ -39,12 +54,26 @@ export function ProtectedAiHubRoute() {
   const navigate = useNavigate()
   const { lang } = useLanguage()
   const { status, isAdmin: isAiHubAdmin, logout } = useAiHubAuth()
+  const { user, isAuthenticated } = useAuth()
   const { setWorkspaceId } = useAiHubWorkspace()
 
-  const isAuthorized = isAiHubAdmin
+  const isAuthorized = isAiHubAdmin || (isAuthenticated && user?.role === 'admin')
 
-  if (status === 'loading') return <AiHubLoadingState />
-  if (!isAuthorized) return <Navigate to="/admin/login" replace state={{ reason: 'authentication_required' }} />
+  if (status === 'loading' && !isAuthorized) return <AiHubLoadingState />
+  if (!isAuthorized) {
+    // Lưu lại URL hiện tại để sau khi login xong redirect về đúng trang.
+    // Chỉ lưu khi đây là route an toàn (nội bộ admin), tránh open-redirect.
+    const returnTo = isSafeReturnPath(location.pathname)
+      ? location.pathname + location.search
+      : '/admin/ai-hub'
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{ reason: 'authentication_required', returnTo }}
+      />
+    )
+  }
 
   return (
     <Stack spacing={3}>

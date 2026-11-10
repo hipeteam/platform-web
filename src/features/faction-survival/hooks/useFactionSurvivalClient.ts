@@ -15,6 +15,7 @@ import type {
   FsStateSnapshot,
   PreferredRole,
   ActionType,
+  ActiveSkillId,
 } from '../types/protocol';
 import { resolveRealtimeWebSocketUrl } from '@/features/anima-arena/services/realtimeWebSocketUrl';
 
@@ -32,10 +33,17 @@ export interface UseFactionSurvivalClientResult {
   lastEvent: FsMatchEvent | null;
   lastActionAck: FsActionAcknowledgement | null;
   lobby: FsLobbyState | null;
-  connect: () => Promise<void>;
+  connect: (overrideRoomId?: string) => Promise<void>;
   disconnect: () => void;
+  leaveMatch: () => void;
   sendInput: (input: { dx: number; dy: number; facing: 'LEFT' | 'RIGHT'; isRunning?: boolean }) => void;
-  sendAction: (action: { actionType: ActionType; targetX?: number; targetY?: number; targetEntityId?: string }) => string;
+  sendAction: (action: {
+    actionType: ActionType;
+    skillId?: ActiveSkillId;
+    targetX?: number;
+    targetY?: number;
+    targetEntityId?: string;
+  }) => string;
   setReady: (ready: boolean) => void;
   startMatch: () => void;
 }
@@ -55,6 +63,7 @@ export function useFactionSurvivalClient({
 
   const clientRef = useRef<FactionSurvivalClient | null>(null);
   const connectionAttemptRef = useRef(0);
+  const activeRoomIdRef = useRef<string | null>(null);
 
   const disconnect = useCallback(() => {
     connectionAttemptRef.current += 1;
@@ -64,7 +73,26 @@ export function useFactionSurvivalClient({
     setStatus('DISCONNECTED');
   }, []);
 
-  const connect = useCallback(async () => {
+  const leaveMatch = useCallback(() => {
+    const client = clientRef.current;
+    if (!client) return;
+    client.leaveMatch();
+    clientRef.current = null;
+    connectionAttemptRef.current += 1;
+    setStatus('DISCONNECTED');
+  }, []);
+
+  const connect = useCallback(async (overrideRoomId?: string) => {
+    const activeRoomId = (overrideRoomId ?? roomId).trim();
+    if (!activeRoomId) return;
+    if (activeRoomIdRef.current !== activeRoomId) {
+      activeRoomIdRef.current = activeRoomId;
+      setPlayerId(null);
+      setSnapshot(null);
+      setLastEvent(null);
+      setLastActionAck(null);
+      setLobby(null);
+    }
     const previousClient = clientRef.current;
     clientRef.current = null;
     previousClient?.disconnect();
@@ -74,7 +102,7 @@ export function useFactionSurvivalClient({
 
     try {
       // 1. Fetch ticket from FastAPI
-      const ticketRes = await fetchFactionSurvivalTicket(roomId, preferredRole);
+      const ticketRes = await fetchFactionSurvivalTicket(activeRoomId, preferredRole);
       if (connectionAttempt !== connectionAttemptRef.current) return;
       setPlayerId(ticketRes.player_id);
 
@@ -90,7 +118,7 @@ export function useFactionSurvivalClient({
       // 3. Instantiate client
       const client = new FactionSurvivalClient({
         wsUrl: resolvedWsUrl,
-        roomId,
+        roomId: activeRoomId,
         ticket: ticketRes.ticket,
         preferredRole,
         onStatusChange: (newStatus, err) => {
@@ -136,7 +164,13 @@ export function useFactionSurvivalClient({
   );
 
   const sendAction = useCallback(
-    (action: { actionType: ActionType; targetX?: number; targetY?: number; targetEntityId?: string }) => {
+    (action: {
+      actionType: ActionType;
+      skillId?: ActiveSkillId;
+      targetX?: number;
+      targetY?: number;
+      targetEntityId?: string;
+    }) => {
       if (!clientRef.current) return '';
       return clientRef.current.sendActionIntent(action);
     },
@@ -170,6 +204,7 @@ export function useFactionSurvivalClient({
     lobby,
     connect,
     disconnect,
+    leaveMatch,
     sendInput,
     sendAction,
     setReady,

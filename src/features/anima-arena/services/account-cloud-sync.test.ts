@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { post, get, put, patch } = vi.hoisted(() => ({
-  post: vi.fn(),
-  get: vi.fn(),
-  put: vi.fn(),
-  patch: vi.fn(),
-}));
+const { post, get, put, patch, getAccessToken, setAccessToken } = vi.hoisted(() => {
+  let token: string | null = null;
+  return {
+    post: vi.fn(),
+    get: vi.fn(),
+    put: vi.fn(),
+    patch: vi.fn(),
+    getAccessToken: vi.fn(() => token),
+    setAccessToken: vi.fn((value: string | null) => { token = value; }),
+  };
+});
 
 vi.mock('@/services/api', () => ({
   api: { post, get, put, patch },
+  getAccessToken,
+  setAccessToken,
   getApiErrorMessage: (error: { response?: { data?: { detail?: unknown } } }, fallback: string) => {
     const detail = error.response?.data?.detail;
     return typeof detail === 'string' && detail.trim() ? detail : fallback;
@@ -167,7 +174,7 @@ describe('account cloud sync', () => {
   });
 
   it('writes a profile change onto the signed-in cloud session', async () => {
-    localStorage.setItem('anima_cloud_token', 'tok');
+    setAccessToken('tok');
     patch.mockResolvedValueOnce({
       data: { ...player, display_name: 'Nova Hai', email: 'nova2@example.com' },
     });
@@ -175,11 +182,10 @@ describe('account cloud sync', () => {
     const updated = await updateCloudProfile({ displayName: 'Nova Hai', email: 'nova2@example.com' });
 
     expect(updated.display_name).toBe('Nova Hai');
-    expect(patch).toHaveBeenCalledWith(
+    expect(patch.mock.calls[0]).toEqual([
       '/auth/profile',
       { display_name: 'Nova Hai', email: 'nova2@example.com' },
-      { headers: { Authorization: 'Bearer tok' } },
-    );
+    ]);
     expect(JSON.parse(localStorage.getItem('anima_cloud_player') || '{}').email).toBe('nova2@example.com');
   });
 });

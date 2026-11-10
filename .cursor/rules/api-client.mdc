@@ -1,0 +1,14 @@
+---
+description: Frontend API calls, Axios client, TanStack Query contracts, backend integration
+globs: src/services/**/*, src/types/**/*, src/lib/query-client.ts, src/hooks/use*Query*
+---
+
+# API Client & Backend Contracts
+
+- Keep Axios base URL as `import.meta.env.VITE_API_URL || '/api'`.
+- Keep endpoint paths aligned with backend routes (`/api/realtime/*`, `/api/health`, `/api/versions`).
+- Keep shared API and domain types in `src/types/`.
+- Prefer strongly typed API functions returning data directly with explicit error throwing.
+- Server state caching and invalidation must use TanStack Query (`src/lib/query-client.ts`).
+- Never hardcode production credentials, access tokens, or account IDs in source files.
+- Preserve request IDs and provide user-friendly error messages when requests fail.

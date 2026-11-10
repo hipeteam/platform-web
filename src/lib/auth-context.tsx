@@ -1,18 +1,21 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import axios from 'axios';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  api,
+  getApiErrorMessage,
+  refreshAuthSession,
+  setAccessToken,
+  type AuthSessionResponse,
+} from '@/services/api';
 import {
   connectCloudAccount,
-  hasPendingSaveConflict,
-  loginExistingCloud,
   logoutCloudAccount,
-  updateCloudProfile,
   onAccountSessionReady,
   resumeCloudSave,
+  setCloudPlayer,
+  updateCloudProfile,
   type CloudPlayer,
 } from '@/features/anima-arena/services/animaCloudSync';
 import { validateProfile, validateRegistration } from '@/lib/account-policy';
-import { getApiErrorMessage } from '@/services/api';
-import { hashNewPassword, upgradedPasswordHash } from '@/lib/password-storage';
 
 export interface UserProfile {
   id: string;
@@ -25,13 +28,12 @@ export interface UserProfile {
   lastLoginAt: string;
 }
 
-interface StoredAccount extends UserProfile {
-  passwordHash: string;
-}
+export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
 
 export interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
+  status: AuthStatus;
   login: (usernameOrEmail: string, password: string) => Promise<{ success: boolean; message: string }>;
   register: (data: {
     username: string;
@@ -39,311 +41,239 @@ export interface AuthContextType {
     email: string;
     password: string;
   }) => Promise<{ success: boolean; message: string }>;
-  logout: () => void;
+  establishSession: (token: string) => Promise<UserProfile>;
+  clearSession: () => void;
+  logout: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => void;
   saveProfile: (input: { displayName: string; email: string }) => Promise<{ success: boolean; message: string }>;
 }
 
-const CURRENT_USER_KEY = 'devnexus_auth_current_user';
-const ACCOUNTS_DB_KEY = 'devnexus_accounts_db';
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function isRemovedDemoAccount(account: { id?: string; username?: string; email?: string } | null | undefined): boolean {
-  if (!account) return false;
-  return account.id === 'usr_demo_1997'
-    || account.username?.toLowerCase() === 'demo'
-    || account.email?.toLowerCase() === 'explorer@workspace.local';
-}
-
-function getAccountsDB(): StoredAccount[] {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const accounts = parsed.filter((account) => account && !isRemovedDemoAccount(account));
-    if (accounts.length !== parsed.length) saveAccountsDB(accounts);
-    return accounts;
-  } catch {
-    return [];
-  }
-}
-
-function saveAccountsDB(accounts: StoredAccount[]): void {
-  try {
-    localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(accounts));
-  } catch {
-    // ignore
-  }
-}
-
-function adoptCloudPlayer(player: CloudPlayer, seed?: Partial<StoredAccount>): UserProfile {
-  const accounts = getAccountsDB();
-  const existing = accounts.find(
-    (acc) => acc.id === player.id || acc.username.toLowerCase() === player.username.toLowerCase()
-  );
-  const stored: StoredAccount = {
+function profileFromPlayer(player: CloudPlayer): UserProfile {
+  return {
     id: player.id,
     username: player.username,
     displayName: player.display_name,
     email: player.email,
-    avatarUrl: existing?.avatarUrl ?? seed?.avatarUrl,
-    role: player.role ?? existing?.role ?? seed?.role ?? 'member',
-    createdAt: existing?.createdAt ?? seed?.createdAt ?? new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
-    passwordHash: existing?.passwordHash || seed?.passwordHash || '',
-  };
-  const next = accounts.filter(
-    (acc) => acc.id !== existing?.id && acc.id !== player.id && acc.username.toLowerCase() !== player.username.toLowerCase()
-  );
-  next.push(stored);
-  saveAccountsDB(next);
-  return {
-    id: stored.id,
-    username: stored.username,
-    displayName: stored.displayName,
-    email: stored.email,
-    avatarUrl: stored.avatarUrl,
-    role: stored.role,
-    createdAt: stored.createdAt,
-    lastLoginAt: stored.lastLoginAt,
+    role: player.role ?? 'member',
+    createdAt: player.created_at ?? new Date().toISOString(),
+    lastLoginAt: player.last_login_at ?? new Date().toISOString(),
   };
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+function removeLegacyAuthCaches(): void {
+  try {
+    localStorage.removeItem('devnexus_auth_current_user');
+    localStorage.removeItem('devnexus_accounts_db');
+  } catch {
+    // Authentication is still verified by the backend if browser storage is unavailable.
+  }
+}
+
+async function loadCurrentPlayer(session?: AuthSessionResponse): Promise<CloudPlayer> {
+  if (session?.player) return session.player;
+  const { data } = await api.get<CloudPlayer>('/auth/me');
+  return data;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    try {
-      const raw = localStorage.getItem(CURRENT_USER_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (isRemovedDemoAccount(parsed)) {
-          localStorage.removeItem(CURRENT_USER_KEY);
-          return null;
-        }
-        return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [status, setStatus] = useState<AuthStatus>('loading');
 
-  // Sync current user to localStorage
-  useEffect(() => {
-    try {
-      if (user) {
-        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(CURRENT_USER_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
-    void resumeCloudSave();
-  }, [user]);
-
-  useEffect(() => onAccountSessionReady((player) => {
-    setUser(adoptCloudPlayer(player));
-  }), []);
-
-  const login = useCallback(async (usernameOrEmail: string, password: string): Promise<{ success: boolean; message: string }> => {
-    const query = usernameOrEmail.trim().toLowerCase();
-    const accounts = getAccountsDB();
-    const account = accounts.find(
-      (acc) => acc.username.toLowerCase() === query || acc.email.toLowerCase() === query
-    );
-
-    if (!account) {
-      try {
-        const player = await loginExistingCloud(query, password);
-        const imported = adoptCloudPlayer(player, {
-          passwordHash: await hashNewPassword(password),
-          role: player.role ?? 'member',
-          createdAt: new Date().toISOString(),
-        });
-        setUser(imported);
-        if (hasPendingSaveConflict()) {
-          return { success: true, message: 'Chọn bản tiến trình để vào game.' };
-        }
-        return { success: true, message: `Chào mừng trở lại, ${player.display_name}! Tiến trình đã tải từ tài khoản.` };
-      } catch (error) {
-        const status = (error as { response?: { status?: number } }).response?.status;
-        const fallback = status === 401
-          ? 'Mật khẩu không đúng.'
-          : status === 404
-          ? 'Tài khoản không tồn tại. Vui lòng kiểm tra lại hoặc Đăng ký mới.'
-          : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra backend hoặc thử lại sau.';
-        return { success: false, message: getApiErrorMessage(error, fallback) };
-      }
-    }
-
-    // Bản ghi local có thể giữ hash cũ sau khi server đổi mật khẩu qua migration.
-    // Backend mới là nguồn xác thực cuối cùng, vì vậy cache cũ không được chặn request đăng nhập.
-    const cloud = await connectCloudAccount({
-      mode: 'login',
-      username: account.username,
-      email: account.email,
-      displayName: account.displayName,
-      password,
-    });
-    if (!cloud.ok || !cloud.player) {
-      return { success: false, message: cloud.message };
-    }
-
-    const upgraded = await upgradedPasswordHash(password, account.passwordHash);
-    if (upgraded) {
-      account.passwordHash = upgraded;
-      saveAccountsDB(accounts.map((item) => (
-        item.id === account.id ? { ...item, passwordHash: upgraded } : item
-      )));
-    }
-
-    const updatedUser = adoptCloudPlayer(cloud.player, account);
-    setUser(updatedUser);
-    if (cloud.conflict) {
-      return { success: true, message: 'Chọn bản tiến trình để vào game.' };
-    }
-    return { success: true, message: `Chào mừng trở lại, ${updatedUser.displayName}!` };
-  }, []);
-
-  const register = useCallback(
-    async (data: {
-      username: string;
-      displayName: string;
-      email: string;
-      password: string;
-    }): Promise<{ success: boolean; message: string }> => {
-      const checked = validateRegistration(data);
-      if (!checked.ok) return { success: false, message: checked.message };
-      const { username, email, displayName, password } = checked.value;
-
-      const accounts = getAccountsDB();
-      if (accounts.some((acc) => acc.username.toLowerCase() === username)) {
-        return { success: false, message: 'Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên khác.' };
-      }
-      if (accounts.some((acc) => acc.email.toLowerCase() === email)) {
-        return { success: false, message: 'Email này đã được đăng ký. Vui lòng đăng nhập.' };
-      }
-
-      const passwordHash = await hashNewPassword(password);
-      const cloud = await connectCloudAccount({
-        mode: 'register',
-        username,
-        email,
-        displayName,
-        password,
-      });
-      if (!cloud.ok || !cloud.player) {
-        return { success: false, message: cloud.message };
-      }
-
-      const userProfile = adoptCloudPlayer(cloud.player, {
-        passwordHash,
-        role: cloud.player.role ?? 'member',
-        createdAt: new Date().toISOString(),
-      });
-      setUser(userProfile);
-      if (cloud.conflict) {
-        return { success: true, message: 'Chọn bản tiến trình để vào game.' };
-      }
-      return { success: true, message: `Tạo tài khoản thành công! Xin chào ${displayName}.` };
-    },
-    []
-  );
-
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
+    setAccessToken(null);
     logoutCloudAccount();
     setUser(null);
+    setStatus('anonymous');
   }, []);
+
+  const establishSession = useCallback(async (token: string) => {
+    setAccessToken(token);
+    try {
+      const player = await loadCurrentPlayer();
+      setCloudPlayer(player);
+      const profile = profileFromPlayer(player);
+      setUser(profile);
+      setStatus('authenticated');
+      return profile;
+    } catch (error) {
+      clearSession();
+      throw error;
+    }
+  }, [clearSession]);
+
+  useEffect(() => {
+    let cancelled = false;
+    removeLegacyAuthCaches();
+
+    refreshAuthSession()
+      .then(async (session) => {
+        const player = await loadCurrentPlayer(session);
+        if (cancelled) return;
+        setCloudPlayer(player);
+        setUser(profileFromPlayer(player));
+        setStatus('authenticated');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAccessToken(null);
+        setUser(null);
+        setStatus('anonymous');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    void resumeCloudSave();
+  }, [status]);
+
+  useEffect(() => onAccountSessionReady((player) => {
+    setCloudPlayer(player);
+    setUser(profileFromPlayer(player));
+    setStatus('authenticated');
+  }), []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setAccessToken(null);
+      logoutCloudAccount();
+      setUser(null);
+      setStatus('anonymous');
+    };
+    const handleSessionRefreshed = (event: Event) => {
+      const detail = (event as CustomEvent<{ player?: CloudPlayer }>).detail;
+      if (!detail?.player) return;
+      setCloudPlayer(detail.player);
+      setUser(profileFromPlayer(detail.player));
+      setStatus('authenticated');
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    window.addEventListener('auth:session-refreshed', handleSessionRefreshed);
+    return () => {
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
+      window.removeEventListener('auth:session-refreshed', handleSessionRefreshed);
+    };
+  }, []);
+
+  const login = useCallback(async (usernameOrEmail: string, password: string) => {
+    const query = usernameOrEmail.trim().toLowerCase();
+    try {
+      const result = await connectCloudAccount({
+        mode: 'login',
+        username: query,
+        email: query,
+        displayName: query,
+        password,
+      });
+      if (!result.ok || !result.player) {
+        return { success: false, message: result.message };
+      }
+      setUser(profileFromPlayer(result.player));
+      setStatus('authenticated');
+      return {
+        success: true,
+        message: result.conflict
+          ? 'Chọn bản tiến trình để vào game.'
+          : `Chào mừng trở lại, ${result.player.display_name}!`,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: getApiErrorMessage(error, 'Không thể đăng nhập. Vui lòng thử lại.'),
+      };
+    }
+  }, []);
+
+  const register = useCallback(async (data: {
+    username: string;
+    displayName: string;
+    email: string;
+    password: string;
+  }) => {
+    const checked = validateRegistration(data);
+    if (!checked.ok) return { success: false, message: checked.message };
+
+    const { username, email, displayName, password } = checked.value;
+    const result = await connectCloudAccount({
+      mode: 'register',
+      username,
+      email,
+      displayName,
+      password,
+    });
+    if (!result.ok || !result.player) return { success: false, message: result.message };
+
+    setUser(profileFromPlayer(result.player));
+    setStatus('authenticated');
+    return {
+      success: true,
+      message: result.conflict
+        ? 'Chọn bản tiến trình để vào game.'
+        : `Tạo tài khoản thành công! Xin chào ${displayName}.`,
+    };
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      clearSession();
+    }
+  }, [clearSession]);
 
   const saveProfile = useCallback(async (input: { displayName: string; email: string }) => {
     if (!user) return { success: false, message: 'Chưa đăng nhập.' };
     const checked = validateProfile(input);
     if (!checked.ok) return { success: false, message: checked.message };
-    const taken = getAccountsDB().some(
-      (account) => account.id !== user.id && account.email.toLowerCase() === checked.value.email
-    );
-    if (taken) return { success: false, message: 'Email này đã được đăng ký. Vui lòng dùng email khác.' };
+
     try {
       const player = await updateCloudProfile(checked.value);
-      setUser((prev) => {
-        if (!prev) return null;
-        const updated = { ...prev, displayName: player.display_name, email: player.email };
-        const nextAccounts = getAccountsDB().map((account) => (
-          account.id === prev.id ? { ...account, displayName: updated.displayName, email: updated.email } : account
-        ));
-        saveAccountsDB(nextAccounts);
-        return updated;
-      });
+      setCloudPlayer(player);
+      setUser((previous) => previous ? {
+        ...previous,
+        displayName: player.display_name,
+        email: player.email,
+      } : null);
       return { success: true, message: 'Đã lưu hồ sơ thành công.' };
     } catch (error) {
-      const isNetworkIssue = axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || !error.response);
-      if (isNetworkIssue) {
-        setUser((prev) => {
-          if (!prev) return null;
-          const updated = { ...prev, displayName: checked.value.displayName, email: checked.value.email };
-          const nextAccounts = getAccountsDB().map((account) => (
-            account.id === prev.id ? { ...account, displayName: updated.displayName, email: updated.email } : account
-          ));
-          saveAccountsDB(nextAccounts);
-          return updated;
-        });
-        return { success: true, message: 'Đã lưu hồ sơ cục bộ (Máy chủ backend đang ngoại tuyến, sẽ đồng bộ khi kết nối).' };
-      }
-      if (error instanceof Error && error.message.startsWith('Phiên đồng bộ')) {
-        return { success: false, message: error.message };
-      }
-      return { success: false, message: getApiErrorMessage(error, 'Chưa lưu được hồ sơ. Thử lại sau.') };
+      return {
+        success: false,
+        message: getApiErrorMessage(error, 'Chưa lưu được hồ sơ. Thử lại sau.'),
+      };
     }
   }, [user]);
 
   const updateProfile = useCallback((updates: Partial<UserProfile>) => {
-    setUser((prev) => {
-      if (!prev) return null;
-      const updated = { ...prev, ...updates };
-      // Also sync to accounts DB
-      const accounts = getAccountsDB();
-      const nextAccounts = accounts.map((acc) => (acc.id === prev.id ? { ...acc, ...updates } : acc));
-      saveAccountsDB(nextAccounts);
-      return updated;
-    });
+    setUser((previous) => previous ? { ...previous, ...updates } : null);
   }, []);
 
   const value = useMemo(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
+      isAuthenticated: status === 'authenticated',
+      status,
       login,
       register,
+      establishSession,
+      clearSession,
       logout,
       updateProfile,
       saveProfile,
     }),
-    [user, login, register, logout, updateProfile, saveProfile]
+    [user, status, login, register, establishSession, clearSession, logout, updateProfile, saveProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-const defaultAuthContext: AuthContextType = {
-  user: null,
-  isAuthenticated: false,
-  login: async () => ({ success: false, message: 'Đang tải phiên...' }),
-  register: async () => ({ success: false, message: 'Đang tải phiên...' }),
-  logout: () => {},
-  updateProfile: () => {},
-  saveProfile: async () => ({ success: false, message: 'Đang tải phiên...' }),
-};
-
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
-  if (!context) {
-    return defaultAuthContext;
-  }
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
 }

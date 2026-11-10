@@ -31,7 +31,7 @@ import {
 } from '@mui/icons-material';
 import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
 import { useAuth } from '@/lib/auth-context';
-import { api } from '@/services/api';
+import { api, getAccessToken } from '@/services/api';
 import { resolveTrainerName } from '@/features/anima-arena/guest-auth';
 import { onAccountSaveApplied } from '@/features/anima-arena/services/animaCloudSync';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -51,6 +51,7 @@ import {
   RARITY_CONFIG,
 } from '@/features/anima-arena/services/beastCatalog';
 import { GROUND_DIFF_URL } from '@/features/anima-arena/services/groundAssets';
+import { gamePalette } from '@/lib/design-tokens';
 import { hasSuitableBeastModel } from '@/features/anima-arena/services/beastModelCatalog';
 import { MythicBeastVisual } from '@/features/anima-arena/components/MythicBeastVisual';
 import { GameGuidelineModal } from '@/features/anima-arena/components/GameGuidelineModal';
@@ -305,13 +306,11 @@ export function AnimaArenaPage() {
         setResources(beastInventoryService.getResources());
         setStarterClaimStep('revealed');
         try {
-          const token = localStorage.getItem('anima_cloud_token');
-          if (token) {
-            const headers = { Authorization: `Bearer ${token}` };
-            void api.post('/accounts/claim-starter', {}, { headers }).catch((err) => {
+          if (getAccessToken()) {
+            void api.post('/accounts/claim-starter', {}).catch((err) => {
               const status = (err as { response?: { status?: number } })?.response?.status;
               if (status === 404) {
-                void api.post('/anima/accounts/claim-starter', {}, { headers }).catch(() => {});
+                void api.post('/anima/accounts/claim-starter', {}).catch(() => {});
               }
             });
           }
@@ -370,14 +369,14 @@ export function AnimaArenaPage() {
         px: 0.6,
         py: 0.35,
         borderRadius: 0,
-          bgcolor: 'rgba(15, 23, 42, 0.92)',
-          borderBottom: '1px solid rgba(56, 189, 248, 0.22)',
+          bgcolor: gamePalette.hud,
+          borderBottom: `1px solid ${gamePalette.hudBorder}`,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'nowrap',
-          gap: 0.6,
-          minHeight: 44,
+          gap: { xs: 0.4, sm: 0.8 },
+          minHeight: 46,
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, flexShrink: 0 }}>
@@ -406,23 +405,29 @@ export function AnimaArenaPage() {
             scrollButtons={false}
             onChange={(_, val: 'campaign' | 'combat' | 'sanctuary' | 'beasts' | 'pvp' | 'gacha') => goToGameSection(val)}
             sx={{
-              minHeight: 36,
+              minHeight: 40,
               flex: 1,
               '& .MuiTab-root': {
-                minHeight: 36,
-                minWidth: 44,
-                py: 0.2,
-                px: { xs: 0.7, sm: 1 },
+                minHeight: 40,
+                minWidth: { xs: 36, sm: 54 },
+                py: 0.4,
+                px: { xs: 0.6, sm: 1.2 },
                 color: '#94a3b8',
-                fontSize: '0.68rem',
+                fontSize: { xs: '0.72rem', sm: '0.8rem' },
                 fontWeight: 800,
                 textTransform: 'none',
-                gap: 0.4,
-                '& .MuiTab-iconWrapper': { mb: '0 !important', mr: { xs: 0, sm: 0.4 } },
+                gap: 0.5,
+                borderRadius: '8px',
+                transition: 'all 0.15s ease',
+                '&:hover': { color: '#e2e8f0', bgcolor: 'rgba(255, 255, 255, 0.05)' },
+                '& .MuiTab-iconWrapper': { mb: '0 !important', mr: { xs: 0, sm: 0.3 } },
                 '& .MuiTab-iconWrapper + *': { display: { xs: 'none', sm: 'inline' } },
               },
-              '& .Mui-selected': { color: '#38bdf8' },
-              '& .MuiTabs-indicator': { bgcolor: '#38bdf8', height: 2 },
+              '& .Mui-selected': {
+                color: '#38bdf8',
+                '& svg': { filter: 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.6))' },
+              },
+              '& .MuiTabs-indicator': { bgcolor: '#38bdf8', height: 2.5, borderRadius: '2px' },
             }}
           >
             <Tab icon={<MapIcon sx={{ fontSize: 18 }} />} iconPosition="start" aria-label="Bản đồ" label="Bản đồ" value="campaign" />

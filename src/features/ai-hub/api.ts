@@ -1,5 +1,5 @@
-﻿import { useQuery } from '@tanstack/react-query'
-import { api as client } from '@/services/api'
+import { useQuery } from '@tanstack/react-query'
+import { api as client, setAccessToken } from '@/services/api'
 import type {
   AiHubAccount,
   AiHubGatewayKeyCreateResponse,
@@ -12,36 +12,8 @@ import type {
   UserQuotaAgentToken,
 } from './types'
 
-let aiHubBearerToken: string | null = null
-client.interceptors.request.use((config) => {
-  const token =
-    aiHubBearerToken ||
-    (typeof localStorage !== 'undefined'
-      ? localStorage.getItem('ai_hub_admin_token')
-      : null)
-  if (config.url?.startsWith('/ai-hub/') && token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('ai-hub:token-refreshed', ((e: CustomEvent<{ token: string }>) => {
-    if (e.detail?.token) {
-      aiHubBearerToken = e.detail.token
-    }
-  }) as EventListener)
-}
-
 export function setAiHubBearerToken(token: string | null): void {
-  aiHubBearerToken = token
-  try {
-    if (typeof localStorage === 'undefined') return
-    if (token) localStorage.setItem('ai_hub_admin_token', token)
-    else localStorage.removeItem('ai_hub_admin_token')
-  } catch {
-    // Keep the in-memory session working when browser storage is unavailable.
-  }
+  setAccessToken(token)
 }
 
 export interface AiHubLoginResponse {

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const roomId = 'room-realtime-e2e';
+const nextRoomId = 'room-realtime-e2e-next';
 const playerId = 'player-blue';
 
 test('joins a realtime lobby, starts a match and renders server-authoritative state', async ({ page }) => {
@@ -42,10 +43,11 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
       clientMessages.push(message);
 
       if (message.type === 'FS_JOIN') {
+        const joinedRoomId = String(message.roomId ?? roomId);
         socket.send(JSON.stringify({
           protocol: 'v1',
           type: 'FS_ROOM_JOINED',
-          roomId,
+          roomId: joinedRoomId,
           playerId,
           hostPlayerId: playerId,
           isHost: true,
@@ -53,7 +55,7 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
         socket.send(JSON.stringify({
           protocol: 'v1',
           type: 'FS_LOBBY_STATE',
-          roomId,
+          roomId: joinedRoomId,
           hostPlayerId: playerId,
           players: [
             { playerId, isReady: false },
@@ -61,7 +63,7 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
           ],
           canStart: false,
         }));
-        if (connectionNumber > 1) {
+        if (joinedRoomId === roomId && connectionNumber > 1) {
           socket.send(JSON.stringify({
             protocol: 'v1',
             type: 'FS_STATE_SNAPSHOT',
@@ -191,21 +193,55 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
   });
 
   await page.goto('/games/faction-survival');
-  await page.evaluate(() => window.localStorage.setItem('anima_cloud_token', 'e2e-test-token'));
+  await page.evaluate(() => {
+    window.localStorage.setItem('devnexus_auth_current_user', JSON.stringify({
+      id: 'player-blue',
+      username: 'player-blue',
+      displayName: 'Player Blue',
+      email: 'player-blue@example.test',
+      role: 'member',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastLoginAt: '2026-01-01T00:00:00.000Z',
+    }));
+    window.localStorage.setItem('anima_cloud_token', 'e2e-test-token');
+  });
+  await page.reload();
+  await expect(page.getByLabel(/signed in|đã đăng nhập/i)).toBeVisible();
+  await page.getByRole('button', { name: /practice with bots|luyện tập với bot/i }).click();
+  await expect(page.locator('.fs-bot-setup')).toBeVisible();
+  await expect(page.getByText(/does not create an online room|không tạo phòng online/i)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /room code|mã phòng/i })).toHaveCount(0);
+  await page.getByRole('button', { name: /play with friends|chơi cùng bạn/i }).click();
+  expect(await page.locator('.fs-hero').evaluate((element) => getComputedStyle(element).backgroundImage))
+    .toContain('sky-island-background.png');
+  await expect(
+    page.getByRole('list', { name: /three match factions|ba phe trong trận đấu/i })
+      .locator('.fs-faction-strip__name-full')
+  ).toHaveText(['Liên Minh Bình Minh', 'Đạo Quân Xác Sống', 'Giáo Đoàn Huyết Nguyệt']);
   await page.getByRole('textbox', { name: /room code|mã phòng/i }).fill(roomId);
-  await page.getByRole('button', { name: /connect to room|kết nối phòng/i }).click();
+  await page.getByRole('button', { name: /join room|vào phòng|connect to room|kết nối phòng/i }).click();
   await expect(page.getByRole('heading', { name: /lobby|sảnh chờ/i })).toBeVisible();
   await expect(page.getByText('player-red')).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`copy room code ${roomId}|sao chép mã phòng ${roomId}`, 'i') })).toBeVisible();
 
   await page.getByRole('button', { name: /ready|sẵn sàng/i }).click();
   await expect(page.getByRole('button', { name: /start match|bắt đầu trận/i })).toBeEnabled();
   await page.getByRole('button', { name: /start match|bắt đầu trận/i }).click();
 
-  await expect(page.getByRole('heading', { name: /authoritative match state|trạng thái trận authoritative/i })).toBeVisible();
-  await expect(page.getByRole('group', { name: /player positions|vị trí người chơi/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /match in progress|trận đấu/i })).toBeVisible();
+  const game = page.getByTestId('faction-survival-game');
+  await expect(game).toBeVisible({ timeout: 15_000 });
+  await expect(game).toHaveAccessibleName(
+    /Faction Survival Warfare 2D battlefield|Chiến trường 2D Faction Survival Warfare/i
+  );
+  await expect(game).toHaveAttribute('data-scene-status', 'ready', { timeout: 20_000 });
+  await expect(page.locator('.fs-game-frame canvas')).toHaveCount(1);
   await expect(page.getByText('1000/1000 HP').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /move up|di chuyển lên/i })).toBeVisible();
-  await expect(page.locator('main canvas')).toHaveCount(0);
+  if (test.info().project.name === 'mobile-320') {
+    await expect(page.locator('nav')).not.toBeVisible();
+    await expect(page.getByRole('link', { name: /game hub|trung tâm trò chơi/i })).toBeVisible();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const accessibility = await new AxeBuilder({ page }).include('main').analyze();
   expect(accessibility.violations).toEqual([]);
@@ -218,9 +254,16 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
   await page.getByRole('option', { name: /player-red/i }).click();
   await page.getByRole('button', { name: /attack opposing target|tấn công mục tiêu/i }).click();
   await expect(page.getByRole('alert')).toContainText(/server accepted|máy chủ đã nhận/i);
-  await expect(page.getByRole('img', { name: /player-blue, Blue, x 118, y 510/i })).toBeVisible();
+  await expect(page.getByText(/x 118 · y 510/i)).toBeAttached();
   await expect.poll(() => clientMessages.some(
     (message) => message.type === 'FS_ACTION_INTENT' && message.targetEntityId === 'player-red'
+  )).toBe(true);
+  await page.getByRole('button', { name: /heavy strike|trọng kích/i }).click();
+  await expect.poll(() => clientMessages.some(
+    (message) => message.type === 'FS_ACTION_INTENT' &&
+      message.actionType === 'USE_SKILL' &&
+      message.skillId === 'HEAVY_STRIKE' &&
+      message.targetEntityId === 'player-red'
   )).toBe(true);
 
   if (test.info().project.name === 'mobile-320') {
@@ -235,7 +278,16 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
   closeFirstSocket?.();
   await expect(page.getByText(/connection lost|mất kết nối/i)).toBeVisible();
   await expect.poll(() => ticketRequests).toBeGreaterThan(1);
-  await expect(page.getByRole('img', { name: /player-blue, Blue, x 333, y 400/i })).toBeVisible();
+  await expect(page.getByText(/x 333 · y 400/i)).toBeAttached();
   await expect(page.getByText(/kết nối: đã kết nối|connection: connected/i)).toBeVisible();
+
+  await page.locator('.fs-connection-status').getByRole('button', { name: /leave match|rời trận/i }).click();
+  const roomCodeInput = page.getByRole('textbox', { name: /room code|mã phòng/i });
+  await expect(roomCodeInput).toBeEnabled();
+  await roomCodeInput.fill(nextRoomId);
+  await page.getByRole('button', { name: /join room|vào phòng|connect to room|kết nối phòng/i }).click();
+  await expect(page.getByRole('heading', { name: /lobby|sảnh chờ/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /match in progress|trận đấu/i })).toHaveCount(0);
+  await expect(page.getByText(/x 333 · y 400/i)).toHaveCount(0);
   expect(muiWarnings).toEqual([]);
 });

@@ -1,42 +1,64 @@
-import { useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
-import { Visibility as VisibilityIcon, VisibilityOff as VisibilityOffIcon } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { loginAiHubAdmin } from '../api';
-import { useAiHubAuth } from '../auth-context';
-import { useAiHubWorkspace } from '../workspace-context';
-import { AiHubLoadingState } from '../components/AiHubState';
-import { useLanguage } from '@/lib/language-context';
+import { useState } from 'react'
+import { Alert, Box, Button, Card, CardContent, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material'
+import { Visibility as VisibilityIcon, VisibilityOff as VisibilityOffIcon } from '@mui/icons-material'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { loginAiHubAdmin } from '../api'
+import { useAiHubAuth } from '../auth-context'
+import { useAiHubWorkspace } from '../workspace-context'
+import { AiHubLoadingState } from '../components/AiHubState'
+import { useLanguage } from '@/lib/language-context'
+import { useAuth } from '@/lib/auth-context'
+
+/** Các prefix route hợp lệ để redirect sau khi đăng nhập, tránh open-redirect */
+const SAFE_RETURN_PREFIXES = ['/admin/ai-hub']
+
+function getSafeReturnPath(candidate: unknown): string {
+  if (typeof candidate !== 'string') return '/admin/ai-hub'
+  const trimmed = candidate.trim()
+  if (SAFE_RETURN_PREFIXES.some((prefix) => trimmed.startsWith(prefix))) {
+    return trimmed
+  }
+  return '/admin/ai-hub'
+}
 
 export function AiHubLoginPage() {
-  const navigate = useNavigate();
-  const { establishSession, isAdmin, status } = useAiHubAuth();
-  const { setWorkspaceId } = useAiHubWorkspace();
-  const { t } = useLanguage();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { establishSession, isAdmin, status } = useAiHubAuth()
+  const { user, isAuthenticated } = useAuth()
+  const { setWorkspaceId } = useAiHubWorkspace()
+  const { t } = useLanguage()
+  const [username, setUsername] = useState('admin')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const isAlreadyAdmin = isAdmin || (isAuthenticated && user?.role === 'admin')
+
+  // Lấy returnTo từ state do ProtectedAiHubRoute truyền vào khi redirect
+  const locationState = location.state as { returnTo?: unknown; reason?: string } | null
+  const returnTo = getSafeReturnPath(locationState?.returnTo)
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setLoading(true);
-    setError(null);
+    event.preventDefault()
+    setLoading(true)
+    setError(null)
     try {
-      const result = await loginAiHubAdmin(username, password);
-      await establishSession(result.access_token, result.expires_in);
-      setWorkspaceId(result.workspace_id);
-      navigate('/admin/ai-hub', { replace: true });
+      const result = await loginAiHubAdmin(username, password)
+      await establishSession(result.access_token, result.expires_in)
+      setWorkspaceId(result.workspace_id)
+      navigate(returnTo, { replace: true })
     } catch {
-      setError(t('Đăng nhập thất bại. Vui lòng kiểm tra tài khoản và mật khẩu.', 'Login failed. Check your username and password.'));
+      setError(t('Đăng nhập thất bại. Vui lòng kiểm tra tài khoản và mật khẩu.', 'Login failed. Check your username and password.'))
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
-  if (status === 'loading') return <AiHubLoadingState />;
-  if (isAdmin) return <Navigate to="/admin/ai-hub" replace />;
+  if (status === 'loading') return <AiHubLoadingState />
+  // Đã đăng nhập rồi → đi thẳng đến returnTo (hoặc dashboard mặc định)
+  if (isAlreadyAdmin) return <Navigate to={returnTo} replace />
 
   return (
     <Box sx={{ maxWidth: 440, mx: 'auto', mt: 8 }}>
@@ -71,5 +93,5 @@ export function AiHubLoginPage() {
         </CardContent>
       </Card>
     </Box>
-  );
+  )
 }

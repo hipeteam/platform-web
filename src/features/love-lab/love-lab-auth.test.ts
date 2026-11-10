@@ -1,80 +1,74 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, clearAccessToken, getAccessToken } from '../../services/api';
+import {
+  checkLoveLabSession,
+  lockLoveLab,
+  unlockLoveLab,
+} from '../../services/loveLabApi';
 
-// Mock storage for Node environment in vitest BEFORE importing the module
-const storageMock: Record<string, string> = {};
-const customStorage: Storage = {
-  length: 0,
-  getItem: (key: string) => storageMock[key] ?? null,
-  setItem: (key: string, val: string) => {
-    storageMock[key] = String(val);
+const adminSession = {
+  data: {
+    token: 'admin-session-token',
+    player: {
+      id: 'admin-1',
+      username: 'admin',
+      email: 'admin@example.com',
+      display_name: 'Admin',
+      role: 'admin' as const,
+    },
   },
-  removeItem: (key: string) => {
-    delete storageMock[key];
-  },
-  clear: () => {
-    for (const k in storageMock) delete storageMock[k];
-  },
-  key: (index: number) => Object.keys(storageMock)[index] ?? null,
 };
 
-Object.defineProperty(globalThis, 'sessionStorage', {
-  value: customStorage,
-  writable: true,
-  configurable: true,
-});
-
-import {
-  getExpectedLoveLabPassword,
-  checkLoveLabSession,
-  unlockLoveLab,
-  lockLoveLab,
-} from '../../services/loveLabApi';
-import { api } from '../../services/api';
-
-describe('Love Lab Frontend Auth & ENV Validation', () => {
+describe('Love Lab shared authentication', () => {
   beforeEach(() => {
-    globalThis.sessionStorage.clear();
-    vi.spyOn(api, 'get').mockResolvedValue({ data: { authenticated: false } });
+    clearAccessToken();
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { authenticated: true } });
+    vi.spyOn(api, 'post').mockResolvedValue(adminSession);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('retrieves expected password from environment or defaults to 1997', () => {
-    const pass = getExpectedLoveLabPassword();
-    expect(pass).toBeDefined();
-    expect(pass.length).toBeGreaterThan(0);
-  });
-
-  it('unlocks successfully on Frontend with correct password', async () => {
-    const expected = getExpectedLoveLabPassword();
-    const result = await unlockLoveLab(expected);
+  it('authenticates through the shared login endpoint', async () => {
+    const result = await unlockLoveLab('secret', 'admin');
 
     expect(result.success).toBe(true);
-    expect(globalThis.sessionStorage.getItem('devnexus_love_unlocked')).toBe('true');
-
-    const isUnlocked = await checkLoveLabSession();
-    expect(isUnlocked).toBe(true);
+    expect(api.post).toHaveBeenCalledWith('/auth/login', {
+      username: 'admin',
+      password: 'secret',
+    });
+    expect(getAccessToken()).toBe('admin-session-token');
+    expect(await checkLoveLabSession()).toBe(true);
   });
 
-  it('rejects incorrect password on Frontend', async () => {
-    const result = await unlockLoveLab('wrong_password_9999');
+  it('rejects a valid session without the admin role', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        ...adminSession.data,
+        player: { ...adminSession.data.player, role: 'member' },
+      },
+    });
+
+    const result = await unlockLoveLab('secret', 'member');
 
     expect(result.success).toBe(false);
-    expect(globalThis.sessionStorage.getItem('devnexus_love_unlocked')).toBeNull();
-
-    const isUnlocked = await checkLoveLabSession();
-    expect(isUnlocked).toBe(false);
+    expect(result.message).toContain('quyền quản trị viên');
+    expect(api.post).toHaveBeenLastCalledWith('/auth/logout');
+    expect(getAccessToken()).toBeNull();
   });
 
-  it('locks session on lockLoveLab() call', async () => {
-    const expected = getExpectedLoveLabPassword();
-    await unlockLoveLab(expected);
-    expect(await checkLoveLabSession()).toBe(true);
+  it('treats a forbidden session check as unauthenticated', async () => {
+    vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
 
-    await lockLoveLab();
-    expect(globalThis.sessionStorage.getItem('devnexus_love_unlocked')).toBeNull();
     expect(await checkLoveLabSession()).toBe(false);
+  });
+
+  it('clears the in-memory token even when logout fails', async () => {
+    await unlockLoveLab('secret', 'admin');
+    vi.mocked(api.post).mockRejectedValueOnce(new Error('network failure'));
+
+    await expect(lockLoveLab()).rejects.toThrow('network failure');
+    expect(getAccessToken()).toBeNull();
   });
 });

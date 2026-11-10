@@ -579,11 +579,18 @@ export function RealtimePvpPanel({
                 <TextField
                   size="small"
                   fullWidth
-                  placeholder="Mã phòng (vd: PVP-8X2A)"
+                  placeholder="Mã phòng (vd: K9W4B)"
                   value={roomCodeInput}
-                  onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase())}
+                  onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase().slice(0, 16))}
                   inputProps={{ 'aria-label': 'Mã phòng PvP' }}
-                  sx={{ '& .MuiInputBase-input': { py: 0.7, fontSize: '0.85rem' } }}
+                  sx={{
+                    '& .MuiInputBase-input': {
+                      py: 0.7,
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                    },
+                  }}
                 />
                 <Button
                   variant="outlined"

@@ -115,6 +115,33 @@ describe('FactionSurvivalClient', () => {
     expect(onStatusChange).not.toHaveBeenLastCalledWith('CLOSED');
   });
 
+  it('eliminates the player on voluntary leave and waits for the server acknowledgement', () => {
+    const client = new FactionSurvivalClient({
+      wsUrl: 'ws://localhost:4000/ws',
+      roomId: 'room_leave',
+      ticket: 'ticket_leave',
+    });
+
+    client.connect();
+    const ws = MockWebSocket.instances[0];
+    ws.triggerOpen();
+    ws.triggerMessage({ type: 'FS_ROOM_JOINED', roomId: 'room_leave' });
+    client.leaveMatch();
+
+    const leaveMessage = ws.sentMessages.map((message) => JSON.parse(message))
+      .find((message) => message.type === 'FS_LEAVE_MATCH');
+    expect(leaveMessage).toMatchObject({
+      protocol: 'v1',
+      roomId: 'room_leave',
+    });
+    expect(client.currentStatus).toBe('CONNECTED');
+
+    ws.triggerMessage({ type: 'FS_LEAVE_ACK', roomId: 'room_leave' });
+
+    expect(client.currentStatus).toBe('DISCONNECTED');
+    expect(ws.readyState).toBe(MockWebSocket.CLOSED);
+  });
+
   it('sends clamped input intent and action intent when connected', () => {
     const client = new FactionSurvivalClient({
       wsUrl: 'ws://localhost:4000/ws',
@@ -146,6 +173,18 @@ describe('FactionSurvivalClient', () => {
     expect(actionMsg).toBeDefined();
     expect(actionMsg.actionType).toBe('HEAVY_STRIKE');
     expect(actionMsg.targetEntityId).toBe('mob_1');
+
+    client.sendActionIntent({
+      actionType: 'USE_SKILL',
+      skillId: 'WHIRLWIND',
+    });
+    const skillMsg = ws.sentMessages
+      .map((message) => JSON.parse(message))
+      .find((message) => message.actionType === 'USE_SKILL');
+    expect(skillMsg).toMatchObject({
+      actionType: 'USE_SKILL',
+      skillId: 'WHIRLWIND',
+    });
 
     client.setReady(true);
     client.startMatch();

@@ -17,6 +17,7 @@ import { DailyGoalsView } from '../components/utility/DailyGoalsView';
 import { LocationPickerModal } from '../components/LocationPickerModal';
 import { WeatherAtmosphereCanvas } from '../components/background/WeatherAtmosphereCanvas';
 import { DynamicSkyGradient } from '../components/background/DynamicSkyGradient';
+import { surfaceTokens, borderTokens, shadowTokens } from '@/lib/design-tokens';
 
 export const DaylightPage: React.FC = () => {
   // Theme & Language context
@@ -138,7 +139,7 @@ export const DaylightPage: React.FC = () => {
 
         <Grid container spacing={2} sx={{ mb: 2 }} alignItems="stretch">
           {/* Cột Trái 50%: Thời tiết trực tiếp & Chuỗi dự báo xu hướng 24h & 7 ngày */}
-          <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
+          <Grid item xs={12} md={6} sx={{ display: 'flex', minWidth: 0 }}>
             <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', flex: 1 }}>
               <WeatherCard
                 weather={weather}
@@ -153,7 +154,7 @@ export const DaylightPage: React.FC = () => {
           </Grid>
 
           {/* Cột Phải 50%: Top 3 Ưu Tiên Hôm Nay (Daily Priorities) */}
-          <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
+          <Grid item xs={12} md={6} sx={{ display: 'flex', minWidth: 0 }}>
             <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <DailyGoalsView lang={lang} onGoalsCountChange={setGoalsCount} />
             </Card>
@@ -161,13 +162,13 @@ export const DaylightPage: React.FC = () => {
         </Grid>
 
         <Grid container spacing={2} alignItems="stretch">
-          <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
+          <Grid item xs={12} md={6} sx={{ display: 'flex', minWidth: 0 }}>
             <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <WaterTrackerView lang={lang} />
             </Card>
           </Grid>
 
-          <Grid item xs={12} md={6} sx={{ display: 'flex' }}>
+          <Grid item xs={12} md={6} sx={{ display: 'flex', minWidth: 0 }}>
             <Card elevation={0} sx={{ ...cardGlassStyle, width: '100%' }}>
               <EyeErgoView lang={lang} />
             </Card>

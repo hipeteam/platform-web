@@ -24,6 +24,7 @@ import {
   DashboardOutlined as DashboardIcon,
 } from '@mui/icons-material';
 import { useAuth } from '@/lib/auth-context';
+import { useAiHubAuth } from '@/features/ai-hub/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { useNavigate } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
@@ -34,6 +35,7 @@ export const UserAccountMenu: React.FC = () => {
   const { lang } = useLanguage();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
+  const { isAdmin: isAiHubAdmin } = useAiHubAuth();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
@@ -154,7 +156,7 @@ export const UserAccountMenu: React.FC = () => {
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             PaperProps={{
               sx: {
-                width: 295,
+                width: 300,
                 p: 2,
                 borderRadius: '20px',
                 bgcolor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
@@ -282,7 +284,7 @@ export const UserAccountMenu: React.FC = () => {
                 <PersonIcon sx={{ fontSize: 18 }} />
               </ListItemIcon>
               <ListItemText
-            primary={lang === 'vi' ? 'Hồ sơ & bảo mật' : 'Profile & Security'}
+                primary={lang === 'vi' ? 'Hồ sơ & bảo mật' : 'Profile & Security'}
                 primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
               />
             </MenuItem>
@@ -290,22 +292,35 @@ export const UserAccountMenu: React.FC = () => {
             {user.role === 'admin' && (
               <>
                 <Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
-                <Typography
-                  variant="caption"
-                  sx={{
-                    px: 1,
-                    pt: 0.5,
-                    pb: 0.4,
-                    display: 'block',
-                    fontWeight: 800,
-                    fontSize: '0.68rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    color: '#f87171',
-                  }}
-                >
-                  {lang === 'vi' ? 'Quản trị' : 'Administration'}
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 1, pt: 0.5, pb: 0.4 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: 'block',
+                      fontWeight: 800,
+                      fontSize: '0.68rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      color: '#f87171',
+                    }}
+                  >
+                    {lang === 'vi' ? 'Quản trị' : 'Administration'}
+                  </Typography>
+                  {!isAiHubAdmin && (
+                    <Chip
+                      size="small"
+                      label={lang === 'vi' ? 'Cần xác thực' : 'Auth required'}
+                      sx={{
+                        height: 18,
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        bgcolor: 'rgba(239, 68, 68, 0.14)',
+                        color: '#ef4444',
+                        border: '1px solid rgba(239, 68, 68, 0.3)',
+                      }}
+                    />
+                  )}
+                </Box>
 
                 {/* Quản lý AI Agent & Quota */}
                 <MenuItem
@@ -325,9 +340,17 @@ export const UserAccountMenu: React.FC = () => {
                   </ListItemIcon>
                   <ListItemText
                     primary={lang === 'vi' ? 'AI Agent & Quota' : 'AI Agents & Quota'}
-                    secondary={lang === 'vi' ? 'Codex · Antigravity · Cursor' : 'Schedules & telemetry'}
+                    secondary={
+                      isAiHubAdmin
+                        ? (lang === 'vi' ? 'Codex · Antigravity · Cursor' : 'Schedules & telemetry')
+                        : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
+                    }
                     primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
-                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                    secondaryTypographyProps={{
+                      fontSize: '0.7rem',
+                      color: isAiHubAdmin ? (isDark ? '#94a3b8' : '#64748b') : '#ef4444',
+                      fontWeight: isAiHubAdmin ? 400 : 600,
+                    }}
                   />
                 </MenuItem>
 
@@ -349,9 +372,17 @@ export const UserAccountMenu: React.FC = () => {
                   </ListItemIcon>
                   <ListItemText
                     primary={lang === 'vi' ? 'Người dùng & vai trò' : 'Users & Access Control'}
-                    secondary={lang === 'vi' ? 'Phân quyền, khóa/mở khóa' : 'Roles & player state'}
+                    secondary={
+                      isAiHubAdmin
+                        ? (lang === 'vi' ? 'Phân quyền, khóa/mở khóa' : 'Roles & player state')
+                        : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
+                    }
                     primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
-                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                    secondaryTypographyProps={{
+                      fontSize: '0.7rem',
+                      color: isAiHubAdmin ? (isDark ? '#94a3b8' : '#64748b') : '#ef4444',
+                      fontWeight: isAiHubAdmin ? 400 : 600,
+                    }}
                   />
                 </MenuItem>
 
@@ -373,9 +404,17 @@ export const UserAccountMenu: React.FC = () => {
                   </ListItemIcon>
                   <ListItemText
                     primary={lang === 'vi' ? 'Tổng quan AI Hub' : 'AI Hub Dashboard'}
-                    secondary={lang === 'vi' ? 'Nhà cung cấp · Tài khoản · Gateway' : 'Providers · Accounts · Gateway'}
+                    secondary={
+                      isAiHubAdmin
+                        ? (lang === 'vi' ? 'Nhà cung cấp · Tài khoản · Gateway' : 'Providers · Accounts · Gateway')
+                        : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
+                    }
                     primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
-                    secondaryTypographyProps={{ fontSize: '0.7rem', color: isDark ? '#94a3b8' : '#64748b' }}
+                    secondaryTypographyProps={{
+                      fontSize: '0.7rem',
+                      color: isAiHubAdmin ? (isDark ? '#94a3b8' : '#64748b') : '#ef4444',
+                      fontWeight: isAiHubAdmin ? 400 : 600,
+                    }}
                   />
                 </MenuItem>
 

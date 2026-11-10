@@ -4,8 +4,8 @@ Updated for the full Beast Arena game space (`AnimaArenaPage`), dedicated game s
 
 ## Scope and keep/delete list
 
-- **Keep:** all existing routes and route-level pages (`/`, `/daylight`, `/hub`, `/tablesnap`, `/table-schema`, `/backlog2redmine`, `/life-guide`, `/love-lab`, `/love-lab/view/:slug`, `/admin/login`, protected `/admin/ai-hub/*`, `/anima-arena*`, `/arena`, and `*` not-found). No route or backend endpoint is deleted.
-- **Delete:** none in this task.
+- **Keep:** existing routes and game features, including `/`, `/daylight`, `/hub`, `/games`, `/games/birdie-bash`, `/games/faction-survival`, `/backlog2redmine`, `/anima-arena*`, `/arena`, and the existing admin and utility routes. Faction Survival Warfare files and behavior are out of scope and remain intact.
+- **Delete:** Capital Flow Radar frontend routes (`/overview`, `/flows`, `/themes/:slug`, `/countries/vietnam`, `/graph`, `/evidence/:claimId`, `/research`), its navigation item, API/types/fixture/page code, and Capital Flow-specific documentation and build configuration. No backend endpoint or game code is deleted.
 - **Scope isolation:** Global `Layout` (`src/components/Layout.tsx`) preserves its exact header, floating sidebar, and mobile bottom bar on all non-game routes. When the active pathname is inside the Anima Arena game space (`/anima-arena*` or `/arena`), `Layout` suppresses the global floating quote topbar, desktop sidebar, and mobile bottom bar so the dedicated Beast Arena game shell has full viewport space without overlapping floating controls.
 
 ## Verified frontend stack

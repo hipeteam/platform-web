@@ -9,9 +9,11 @@ export type Faction = 'BLUE' | 'RED' | 'ZOMBIE';
 export type HumanClass = 'WARRIOR' | 'RANGER' | 'TANK';
 export type PreferredRole = 'BLUE' | 'RED' | 'VOLUNTEER_ZOMBIE' | 'AUTO';
 export type CharacterClass = HumanClass | 'ZOMBIE_DEFAULT';
+export type ControlMode = 'mouse-aim' | 'keyboard-aim';
 export type FlagState = 'AT_BASE' | 'CARRIED' | 'DROPPED';
 export type StructureType = 'GATE' | 'WALL' | 'DEFENSIVE_TURRET';
 export type ActionType =
+  | 'USE_SKILL'
   | 'LIGHT_ATTACK'
   | 'HEAVY_STRIKE'
   | 'WHIRLWIND'
@@ -28,6 +30,16 @@ export type ActionType =
   | 'USE_POTION'
   | 'USE_ANTIDOTE'
   | 'INTERACT_FLAG';
+export type ActiveSkillId =
+  | 'HEAVY_STRIKE'
+  | 'WHIRLWIND'
+  | 'CHARGE'
+  | 'MULTI_SHOT'
+  | 'EXPLOSIVE_ARROW'
+  | 'SNARE_TRAP'
+  | 'SHIELD_WALL'
+  | 'TAUNT'
+  | 'FORTIFY';
 
 export interface FsPlayerSnapshot {
   playerId: string;
@@ -38,8 +50,10 @@ export interface FsPlayerSnapshot {
   vx: number;
   vy: number;
   facing: 'left' | 'right';
+  aimAngle?: number;
   hp: number;
   maxHp: number;
+  shieldHp?: number;
   infectionMeter: number;
   isDowned: boolean;
   downedTimeRemainingSec?: number;

@@ -1,0 +1,27 @@
+---
+description: 2D Game Development, Phaser 3, WebGL Canvas, and Pixel Art standards
+globs: src/features/faction-survival/**/*, src/features/anima-arena/**/*, **/*game*/**/*, **/*scene*/**/*, **/*canvas*/**/*
+---
+
+# 2D Game Development & Pixel Art Rules
+
+When modifying, creating, or reviewing 2D game components, Phaser scenes, spritesheets, or canvas rendering:
+
+1. **Rendering & Scaling**:
+   - Always enforce nearest-neighbor texture filtering: `Phaser.Textures.FilterMode.NEAREST` or CSS `image-rendering: pixelated;`.
+   - Prevent subpixel blurriness by enabling pixel snapping (`roundPixels: true`).
+   - Keep native pixel art textures at 1x resolution, never stretch or downsample with bilinear filtering.
+
+2. **Top-Down Perspective & Y-Sorting**:
+   - Dynamic entities (characters, projectiles, obstacles) must sort render order by Y coordinate: `sprite.setDepth(sprite.y)`.
+   - Set sprite origin / pivot to feet center: `origin = (0.5, 0.9)`.
+
+3. **Hitbox & Combat Calculations**:
+   - Melee attacks use sector/cone checks (110° cone) matching 360° cursor angle.
+   - 8-direction movement must normalize diagonal vectors by `0.7071`.
+   - Synchronize hit detection and player HP with the server state authoritative protocol.
+
+4. **Game Juice & Polish**:
+   - Spawn floating combat damage/heal numbers drifting upwards.
+   - Trigger camera shake and directional slash particles on combat interactions.
+   - Maintain pre-match Armory loadout slots (Keys 1, 2, 3) and inventory persistence.

@@ -1,0 +1,16 @@
+---
+description: Vite React UI, React Router, Material UI (MUI v5) components, theme, and layouts
+globs: src/pages/**/*, src/components/**/*, src/App.tsx, src/routes/**/*, src/theme.ts, src/styles/**/*
+---
+
+# Frontend UI & MUI Guidelines
+
+- Stack: React 18, Vite, TypeScript, Material UI (MUI v5).
+- Keep route-level screens in `src/pages/` and reusable pieces in `src/components/`.
+- App routing belongs in `src/routes/app-router.tsx` and `src/App.tsx`.
+- Use `@/` alias configured in `vite.config.ts` and `tsconfig.json`.
+- Prefer MUI components and theme tokens (`useTheme()`) over one-off custom CSS.
+- Preserve `ThemeProviderWrapper`, `QueryClientProvider`, and `Layout` provider structure.
+- Support both Light and Dark themes seamlessly.
+- Support responsive viewport down to 320px width without horizontal scrollbars.
+- Do not introduce Tailwind, shadcn, or alternative CSS/component frameworks without explicit instruction.

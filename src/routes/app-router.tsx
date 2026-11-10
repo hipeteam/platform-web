@@ -89,7 +89,6 @@ const UserAccountPage = lazy(() =>
 const ProtectedAiHubRoute = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
 );
-
 function RouteLoadingFallback() {
   return (
     <Box
@@ -106,6 +105,12 @@ function RouteLoadingFallback() {
   );
 }
 
+/**
+ * Guard cho Love Lab: chặn role 'member' (không có quyền), các role khác
+ * (kể cả chưa đăng nhập) thấy lock screen password của Love Lab.
+ * Logic member-block đã có song song trong LoveLabDashboard; giữ ở đây để
+ * tránh render component trước khi redirect.
+ */
 function ProtectedLoveLabRoute() {
   const { user } = useAuth();
   if (user && user.role === 'member') {
@@ -159,6 +164,8 @@ export const appRouter = createBrowserRouter([
       { path: 'account', element: <UserAccountPage /> },
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
+        // ProtectedAiHubRoute kiểm tra AiHubAuthContext và chuyển hướng về
+        // /admin/login kèm state.returnTo nếu chưa xác thực.
         element: <ProtectedAiHubRoute />,
         children: [
           { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },

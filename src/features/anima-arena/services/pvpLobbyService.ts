@@ -254,12 +254,14 @@ export function createChallengeId(): string {
 // ----------------------------------------------------------------------------
 
 export function createRoomCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  // Mã phòng 5 ký tự (chuẩn 4 - 6 ký tự như các game Among Us / Jackbox)
+  // Loại trừ các ký tự dễ gây nhầm lẫn: 0, O, 1, I, L
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let rand = '';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     rand += chars.charAt(Math.floor(Math.random() * chars.length));
   }
-  return `PVP-${rand}`;
+  return rand;
 }
 
 export function saveCustomRoom(room: PvpCustomRoom): void {

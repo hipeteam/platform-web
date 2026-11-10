@@ -1,0 +1,13 @@
+---
+description: Advanced UI/UX design intelligence, typography, responsive layouts, accessible forms and design systems
+globs: src/pages/**/*, src/components/**/*, src/theme.ts, src/styles/**/*
+---
+
+# UI/UX Pro Max Guidelines
+
+- Form follows function with high intentionality: ensure visual hierarchy guiding the user's eye from primary to secondary actions.
+- Spacing & Rhythm: use 8px spacing increments (`theme.spacing(1)`, `theme.spacing(2)` = 8px, 16px).
+- Typography scale: maintain clear distinctions between Display, H1-H6, Body, and Caption text.
+- Accessible Contrast: ensure WCAG AA contrast ratio (4.5:1 for normal text, 3:1 for large text). Never rely on color alone to convey state.
+- Interactive Feedback: every clickable element must have distinct hover, active, focus, and disabled states.
+- Micro-states: always account for loading skeleton, empty state, partial data, and error boundaries.

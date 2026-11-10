@@ -1,0 +1,16 @@
+---
+description: Web interface guidelines, accessibility compliance, keyboard navigation, and web standards
+globs: src/pages/**/*, src/components/**/*, src/routes/**/*
+---
+
+# Web Interface & Accessibility Guidelines
+
+- Semantic HTML: use `<header>`, `<main>`, `<nav>`, `<section>`, `<article>`, `<button>` appropriately.
+- Keyboard Navigation:
+  - All interactive elements must be focusable via `Tab` key.
+  - Visible focus ring / outline (`:focus-visible`) must never be suppressed without an accessible alternative.
+  - Dialogs must trap focus and close on `Escape` key.
+- Forms & Controls:
+  - Form inputs must have connected `<label>` elements or `aria-label`.
+  - Error states must have clear error descriptions announced to assistive tech via `aria-describedby` or `role="alert"`.
+- Responsive layout: maintain 320px CSS width compliance without page-level horizontal scroll.

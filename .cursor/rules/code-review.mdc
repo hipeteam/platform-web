@@ -1,0 +1,19 @@
+---
+description: Frontend code review, safety auditing, API contract compliance, and architecture sanity checks
+globs: src/**/*, package.json, vite.config.ts, tsconfig*.json
+---
+
+# Frontend Code Review Rules
+
+- Review changed files with `git diff` before inspecting the broader codebase.
+- Verify guardrails: React 18, Vite, TypeScript, MUI, TanStack Query, Axios.
+- Flag risks:
+  - Unauthorized new dependencies in `package.json`.
+  - Secret tokens or hardcoded endpoints.
+  - `any` casts circumventing type safety.
+  - Mock/static data masquerading as production data without fallback adapters.
+  - Missing accessibility attributes (`aria-label`, role).
+- Validation:
+  - `npm run typecheck` must pass with 0 errors.
+  - `npm test` must pass all test suites.
+  - Production build must succeed cleanly.

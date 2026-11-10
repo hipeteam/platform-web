@@ -1,0 +1,14 @@
+---
+description: Design polish, UX review, component hardening, edge case handling, and eliminating visual defects
+globs: src/pages/**/*, src/components/**/*
+---
+
+# Impeccable Design Polish Rules
+
+- Scrutinize visual defects: look for unintended layout shifts, misaligned icons, awkward line wraps, and inconsistent padding.
+- Component Hardening:
+  - Text overflow: handle long strings with ellipsis or graceful multi-line wrapping.
+  - Image failure: always provide fallback placeholder or alt text.
+  - Button state: disable buttons during pending async actions to prevent double submission.
+- Zero Jitter: enforce layout stability with fixed skeleton loaders matching final element dimensions.
+- Respect Reduced Motion: wrap animations in `@media (prefers-reduced-motion: reduce)` checks.

@@ -1,4 +1,4 @@
-import { api, getApiErrorMessage } from '@/services/api';
+import { api, getAccessToken, getApiErrorMessage, setAccessToken } from '@/services/api';
 import { setActiveAccountGuestId } from '../guest-auth';
 import {
   animaSnapshotsEqual,
@@ -9,7 +9,6 @@ import {
   type AnimaSaveSnapshot,
 } from './beastInventoryService';
 
-const TOKEN_KEY = 'anima_cloud_token';
 const PLAYER_KEY = 'anima_cloud_player';
 const REVISION_PREFIX = 'anima_save_revision::';
 
@@ -20,6 +19,8 @@ export interface CloudPlayer {
   display_name: string;
   role?: 'admin' | 'developer' | 'member';
   starter_claimed?: boolean;
+  created_at?: string;
+  last_login_at?: string;
 }
 
 export interface SaveConflict {
@@ -66,21 +67,15 @@ function writeRevision(slot: string, revision: number): void {
   }
 }
 
-function authHeaders() {
-  const token = localStorage.getItem(TOKEN_KEY);
-  return token ? { Authorization: `Bearer ${token}` } : undefined;
-}
-
 async function readCloud(): Promise<{ revision: number; snapshot: AnimaSaveSnapshot | null }> {
-  const headers = authHeaders();
-  if (!headers) return { revision: 0, snapshot: null };
+  if (!getAccessToken()) return { revision: 0, snapshot: null };
   let data: { revision: number; snapshot: AnimaSaveSnapshot | null };
   try {
-    ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/accounts/save', { headers }));
+    ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/accounts/save'));
   } catch (error) {
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404) {
-      ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/anima/accounts/save', { headers }));
+      ({ data } = await api.get<{ revision: number; snapshot: AnimaSaveSnapshot | null }>('/anima/accounts/save'));
     } else {
       throw error;
     }
@@ -89,21 +84,20 @@ async function readCloud(): Promise<{ revision: number; snapshot: AnimaSaveSnaps
 }
 
 async function writeCloud(snapshot: AnimaSaveSnapshot, baseRevision: number): Promise<number> {
-  const headers = authHeaders();
-  if (!headers) throw new Error('Chưa có phiên đồng bộ.');
+  if (!getAccessToken()) throw new Error('Chưa có phiên đồng bộ.');
   let data: { revision: number };
   try {
     ({ data } = await api.put<{ revision: number }>('/accounts/save', {
       base_revision: baseRevision,
       snapshot,
-    }, { headers }));
+    }));
   } catch (error) {
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404) {
       ({ data } = await api.put<{ revision: number }>('/anima/accounts/save', {
         base_revision: baseRevision,
         snapshot,
-      }, { headers }));
+      }));
     } else {
       throw error;
     }
@@ -127,7 +121,15 @@ function applyAccountSave(accountId: string, snapshot: AnimaSaveSnapshot, revisi
 }
 
 function storeCloudSession(token: string, player: CloudPlayer): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  setAccessToken(token);
+  localStorage.removeItem('anima_cloud_token');
+  localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
+  if (typeof player.starter_claimed === 'boolean') {
+    beastInventoryService.markStarterClaimed(player.starter_claimed);
+  }
+}
+
+export function setCloudPlayer(player: CloudPlayer): void {
   localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
   if (typeof player.starter_claimed === 'boolean') {
     beastInventoryService.markStarterClaimed(player.starter_claimed);
@@ -135,7 +137,8 @@ function storeCloudSession(token: string, player: CloudPlayer): void {
 }
 
 function discardCloudSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  setAccessToken(null);
+  localStorage.removeItem('anima_cloud_token');
   localStorage.removeItem(PLAYER_KEY);
   setActiveAccountGuestId(null);
   if (beastInventoryService.getActiveSlot() !== 'guest') {
@@ -144,14 +147,12 @@ function discardCloudSession(): void {
 }
 
 export async function updateCloudProfile(input: { displayName: string; email: string }): Promise<CloudPlayer> {
-  const headers = authHeaders();
-  if (!headers) throw new Error('Phiên đồng bộ đã hết. Đăng nhập lại rồi sửa hồ sơ.');
+  if (!getAccessToken()) throw new Error('Phiên đồng bộ đã hết. Đăng nhập lại rồi sửa hồ sơ.');
   const { data } = await api.patch<CloudPlayer>('/auth/profile', {
     display_name: input.displayName,
     email: input.email,
-  }, { headers });
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) storeCloudSession(token, data);
+  });
+  setCloudPlayer(data);
   return data;
 }
 
@@ -326,7 +327,8 @@ export async function resolveSaveConflict(choice: 'account' | 'device'): Promise
 }
 
 export function logoutCloudAccount(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  setAccessToken(null);
+  localStorage.removeItem('anima_cloud_token');
   localStorage.removeItem(PLAYER_KEY);
   setActiveAccountGuestId(null);
   if (beastInventoryService.getActiveSlot() !== 'guest') {
@@ -339,7 +341,7 @@ export function logoutCloudAccount(): void {
 
 export async function resumeCloudSave(): Promise<void> {
   const player = getCloudPlayer();
-  if (!player || !localStorage.getItem(TOKEN_KEY) || activeConflict) return;
+  if (!player || !getAccessToken() || activeConflict) return;
   const slot = slotFor(player.id);
   if (beastInventoryService.getActiveSlot() !== slot) {
     beastInventoryService.switchSlot(slot);

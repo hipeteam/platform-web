@@ -1,0 +1,16 @@
+---
+description: Emil Kowalski UI engineering philosophy: micro-interactions, animation feel, and tactile feedback
+globs: src/components/effects/**/*, src/pages/**/*, src/components/**/*
+---
+
+# Emil Design Engineering Philosophy
+
+- Invisible Polish: great UI feels smooth and natural without calling attention to itself.
+- Animation Pacing:
+  - Micro-interactions (hover, click, active): 150ms – 200ms ease-out.
+  - Modals & Drawers: 250ms – 300ms spring or cubic-bezier(0.16, 1, 0.3, 1).
+  - Never slow the user down: animations must feel responsive, not like a forced video cutscene.
+- Gestures & Feel:
+  - Add active tap scale effect (`transform: scale(0.98)`) for tactile responsiveness.
+  - Coordinate stagger delays for list items (15–30ms per item) to make lists enter fluidly.
+- Feedback before latency: provide optimistic UI state where safe, reverting gracefully on network failure.

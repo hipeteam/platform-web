@@ -24,6 +24,7 @@ import { useLanguage } from '@/lib/language-context';
 import { AmbientAtmosphere } from '@/components/effects/AmbientAtmosphere';
 import { DaylightQuoteCard } from '@/features/daylight/components/DaylightQuoteCard';
 import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
+import { surfaceTokens, borderTokens, shadowTokens } from '@/lib/design-tokens';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -104,16 +105,16 @@ export function Layout({ children }: LayoutProps) {
   const activeItem = menuItems.find((item) => isActive(item.path)) || menuItems[0];
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
   const isArenaImmersive = location.pathname.startsWith('/anima-arena');
+  const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
+  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame;
 
   // Shared glass surface styling tokens
   const glassSurface = {
     backdropFilter: 'blur(20px)',
     WebkitBackdropFilter: 'blur(20px)',
-    bgcolor: isDark ? 'rgba(19, 29, 46, 0.78)' : 'rgba(255, 255, 255, 0.80)',
-    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.85)'}`,
-    boxShadow: isDark
-      ? '0 10px 30px -5px rgba(0, 0, 0, 0.5)'
-      : '0 10px 30px -5px rgba(148, 163, 184, 0.22)',
+    bgcolor: surfaceTokens.glass[isDark ? 'dark' : 'light'],
+    border: `1px solid ${borderTokens.default[isDark ? 'dark' : 'light']}`,
+    boxShadow: shadowTokens.panel[isDark ? 'dark' : 'light'],
     borderRadius: '16px',
   };
 
@@ -129,7 +130,7 @@ export function Layout({ children }: LayoutProps) {
       {/* 1. Global Floating Glass Topbar (Synchronized width with Main Content) */}
       <Box
         sx={{
-          display: isArenaImmersive ? 'none' : 'block',
+          display: isImmersiveGame ? 'none' : 'block',
           position: 'sticky',
           top: { xs: 8, md: 16 },
           zIndex: 90,
@@ -315,7 +316,7 @@ export function Layout({ children }: LayoutProps) {
         data-testid="global-platform-sidebar"
         sx={{
           ...glassSurface,
-          display: isArenaImmersive ? 'none' : { xs: 'none', md: 'flex' },
+          display: isImmersiveGame ? 'none' : { xs: 'none', md: 'flex' },
           position: 'fixed',
           left: '16px',
           top: '16px',
@@ -556,7 +557,7 @@ export function Layout({ children }: LayoutProps) {
       <Box
         component="nav"
         sx={{
-          display: isArenaImmersive ? 'none' : { xs: 'flex', md: 'none' },
+          display: isImmersiveGame ? 'none' : { xs: 'flex', md: 'none' },
           position: 'fixed',
           bottom: 0,
           left: 0,
@@ -647,21 +648,21 @@ export function Layout({ children }: LayoutProps) {
         component="main"
         sx={{
           flex: 1,
-          ml: isArenaImmersive ? 0 : { xs: 0, md: '96px' },
-          px: isArenaImmersive ? 0 : { xs: 1.5, sm: 2.5, md: 3 },
+          ml: isImmersiveGame ? 0 : { xs: 0, md: '96px' },
+          px: isImmersiveGame ? 0 : { xs: 1.5, sm: 2.5, md: 3 },
           pt: 0,
-          pb: isArenaImmersive ? 0 : { xs: '84px', md: '36px' },
+          pb: isImmersiveGame ? 0 : { xs: '84px', md: '36px' },
           minWidth: 0,
-          minHeight: isArenaImmersive ? '100dvh' : undefined,
+          minHeight: isImmersiveGame ? '100dvh' : undefined,
           position: 'relative',
         }}
       >
-        <Box sx={{ width: '100%', maxWidth: isArenaImmersive ? 'none' : 1536, mx: 'auto', height: isArenaImmersive ? '100%' : undefined }}>
+        <Box sx={{ width: '100%', maxWidth: isImmersiveGame ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
           {children}
         </Box>
       </Box>
     </Box>
   );
 
-  return isDaylightPage ? content : <AmbientAtmosphere>{content}</AmbientAtmosphere>;
+  return isDaylightPage || isFactionSurvivalGame ? content : <AmbientAtmosphere>{content}</AmbientAtmosphere>;
 }

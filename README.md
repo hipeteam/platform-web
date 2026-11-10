@@ -53,8 +53,6 @@ npm run lint
 npm run format
 ```
 
-Capital Flow Radar routes, states, and verification are documented in `../docs/capital-flow-radar-implementation-report.md`. Use `VITE_CAPITAL_FLOW_SOURCE=api` for persisted backend data; fixture mode is deterministic development/test data only.
-
 ## 🏗️ Cấu trúc
 
 ```

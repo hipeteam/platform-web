@@ -13,6 +13,7 @@ import {
   type FsStateSnapshot,
   type PreferredRole,
   type ActionType,
+  type ActiveSkillId,
 } from '../types/protocol';
 
 const INPUT_SEND_INTERVAL_MS = 1000 / 30;
@@ -45,6 +46,7 @@ export class FactionSurvivalClient {
   private lastInputSentAtMs = Number.NEGATIVE_INFINITY;
   private lastSeenSequenceNumber = 0;
   private awaitingSnapshot = false;
+  private leaving = false;
 
   constructor(private readonly options: FactionSurvivalClientOptions) {}
 
@@ -83,7 +85,8 @@ export class FactionSurvivalClient {
         if (this.ws !== socket) return;
         this.stopHeartbeat();
         this.ws = null;
-        this.setStatus('CLOSED');
+        this.setStatus(this.leaving ? 'DISCONNECTED' : 'CLOSED');
+        this.leaving = false;
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to instantiate WebSocket';
@@ -93,11 +96,26 @@ export class FactionSurvivalClient {
   }
 
   public disconnect(): void {
+    this.leaving = false;
     this.stopHeartbeat();
     const socket = this.ws;
     this.ws = null;
     socket?.close();
     this.setStatus('DISCONNECTED');
+  }
+
+  public leaveMatch(): void {
+    if (this.status !== 'CONNECTED' || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.disconnect();
+      return;
+    }
+
+    this.leaving = true;
+    this.ws.send(JSON.stringify({
+      protocol: FS_PROTOCOL_VERSION,
+      type: 'FS_LEAVE_MATCH',
+      roomId: this.options.roomId,
+    }));
   }
 
   /**
@@ -141,6 +159,7 @@ export class FactionSurvivalClient {
    */
   public sendActionIntent(action: {
     actionType: ActionType;
+    skillId?: ActiveSkillId;
     targetX?: number;
     targetY?: number;
     targetEntityId?: string;
@@ -158,6 +177,7 @@ export class FactionSurvivalClient {
       actionId,
       timestamp: new Date().toISOString(),
       actionType: action.actionType,
+      skillId: action.skillId,
       targetX: action.targetX,
       targetY: action.targetY,
       targetEntityId: action.targetEntityId,
@@ -228,6 +248,13 @@ export class FactionSurvivalClient {
 
       if (data.type === 'FS_ROOM_JOINED') {
         this.setStatus('CONNECTED');
+      } else if (data.type === 'FS_LEAVE_ACK') {
+        this.leaving = false;
+        this.stopHeartbeat();
+        const socket = this.ws;
+        this.ws = null;
+        this.setStatus('DISCONNECTED');
+        socket?.close();
       } else if (data.type === 'FS_LOBBY_STATE') {
         this.options.onLobbyState?.(data as FsLobbyState);
       } else if (data.type === 'FS_ERROR') {

@@ -33,18 +33,18 @@ function AppContent() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AiHubAuthProvider>
-        <AiHubWorkspaceProvider>
-          <ThemeProviderWrapper>
-            <LanguageProviderWrapper>
-              <AuthProvider>
+      <AuthProvider>
+        <AiHubAuthProvider>
+          <AiHubWorkspaceProvider>
+            <ThemeProviderWrapper>
+              <LanguageProviderWrapper>
                 <AccountSaveConflictDialog />
                 <AppContent />
-              </AuthProvider>
-            </LanguageProviderWrapper>
-          </ThemeProviderWrapper>
-        </AiHubWorkspaceProvider>
-      </AiHubAuthProvider>
+              </LanguageProviderWrapper>
+            </ThemeProviderWrapper>
+          </AiHubWorkspaceProvider>
+        </AiHubAuthProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

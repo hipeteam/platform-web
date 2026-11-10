@@ -26,11 +26,12 @@ Verify these paths before editing and update this section if the repository diff
 ## Skill Routing
 
 - UI, layout, pages, and MUI theme: `.agents/skills/frontend-ui/SKILL.md`
+- 2D Game Development, Phaser 3, Pixel Art, and Combat: `.agents/skills/pixel-art-gamedev/SKILL.md`
 - Axios client, TanStack Query contracts, and frontend-backend integration: `.agents/skills/api-client/SKILL.md`
 - Reviews: `.agents/skills/code-review/SKILL.md`
 - Large or unclear tasks: `.agents/skills/token-optimization/SKILL.md`
 
-Load only the required skill. If a listed skill is missing, report it and follow existing repository patterns when safe.
+Load the full `SKILL.md` for the relevant listed skill before specialized work; skill routing is not a substitute for loading it. Do not install a duplicate skill when one already exists. If a reusable skill is genuinely missing and directly needed, add it under `.agents/skills/` and document its routing here.
 
 ## Frontend Discovery
 
@@ -54,7 +55,7 @@ Before production UI changes:
 
 ## Legacy Page Cleanup
 
-The required legacy end state is to keep `Backlog2Redmine` and remove every other existing route-level page before adding the Capital Flow Radar screens.
+When performing legacy-page cleanup, preserve `Backlog2Redmine` and do not remove other route-level pages without explicit scope approval.
 
 Before deletion:
 
@@ -106,20 +107,6 @@ Do not delete a backend endpoint as part of this cleanup. Record apparently unus
 - Charts and graphs require an accessible name, text summary, and equivalent table or list.
 - Support 320 CSS pixels without page-level horizontal scrolling, except inside a labeled graph or two-dimensional table region.
 - Respect reduced-motion preferences, including components under `src/components/effects/`.
-
-## Capital Flow Radar Routes
-
-Map these defaults to the existing route structure during discovery:
-
-- Overview: `/overview` or the approved home route.
-- Capital Flow: `/flows`.
-- Theme Explorer: `/themes/:slug`.
-- Vietnam: `/countries/vietnam`.
-- Flow Graph: `/graph`.
-- Evidence: `/evidence/:claimId`.
-- AI Research: `/research`.
-
-Do not register a route until its loading, error, not-found, and authorization behavior are decided.
 
 ## Testing and Commands
 

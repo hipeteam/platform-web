@@ -8,6 +8,8 @@ test.describe("Anima Arena Slither game", () => {
       window.localStorage.setItem("anima_beasts_starter_welcome_v1", "1");
       window.localStorage.setItem("anima_beasts_starter_claimed_v1::guest", "1");
       window.localStorage.setItem("anima_beasts_starter_welcome_v1::guest", "1");
+      window.localStorage.setItem("anima_beasts_full_deploy_reset_v6_migrated::guest", "true");
+      window.sessionStorage.setItem("anima_checkin_prompted_today", "true");
     });
   });
 

@@ -24,50 +24,35 @@ export function ExtensionHubPage() {
 
   return (
     <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
-      {/* Hero Header */}
-      <Box sx={{ mb: { xs: 4, md: 6 } }}>
-        <Chip
-          label={t('KHO TIỆN ÍCH DEV CHUYÊN DỤNG', 'DEVELOPER EXTENSION HUB')}
-          color="primary"
-          size="small"
-          sx={{
-            mb: 2,
-            fontWeight: 700,
-            letterSpacing: '0.05em',
-            borderRadius: '8px',
-          }}
-        />
+      {/* Compact Header - Minimal height so extension cards are immediately visible */}
+      <Box sx={{ mb: { xs: 2, md: 2.5 } }}>
         <Typography
           variant="h1"
           component="h1"
           sx={{
             fontWeight: 800,
-            maxWidth: 780,
-            mb: 1.5,
-            fontSize: { xs: '2.1rem', sm: '2.6rem', md: '3rem' },
-            letterSpacing: '-0.025em',
+            mb: 0.5,
+            fontSize: { xs: '1.6rem', sm: '1.9rem', md: '2.1rem' },
+            letterSpacing: '-0.02em',
             background: isDark
-              ? 'linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%)'
+              ? 'linear-gradient(135deg, #ffffff 0%, #cbd5e1 60%, #94a3b8 100%)'
               : 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #3e5ba3 100%)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
           }}
         >
-          {t('Công cụ tối ưu cho công việc lặp lại.', 'Focused tools for repeatable work.')}
+          {t('Kho tiện ích phát triển', 'Developer Extension Hub')}
         </Typography>
         <Typography
-          variant="h6"
+          variant="body2"
           sx={{
-            maxWidth: 720,
-            fontWeight: 400,
-            lineHeight: 1.6,
             color: isDark ? 'rgba(255, 255, 255, 0.72)' : theme.palette.text.secondary,
-            fontSize: { xs: '1rem', md: '1.15rem' },
+            lineHeight: 1.5,
           }}
         >
           {t(
-            'Quản lý phiên bản phát hành, tra cứu changelog, thử nghiệm các kịch bản trích xuất và cập nhật các tiện ích trình duyệt dễ dàng.',
-            'Manage releases, inspect changelogs, test capture workflows, and keep your browser extensions up to date.'
+            'Quản lý phiên bản phát hành, tra cứu changelog và cập nhật các tiện ích trình duyệt dễ dàng.',
+            'Manage releases, inspect changelogs, test capture workflows, and keep browser extensions up to date.'
           )}
         </Typography>
       </Box>

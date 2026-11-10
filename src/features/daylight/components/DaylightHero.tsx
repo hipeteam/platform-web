@@ -12,6 +12,7 @@ import {
 } from '@mui/icons-material';
 import { CurrentWeather, Language } from '../types/daylight.types';
 import { DayFortuneCard } from './DayFortuneCard';
+import { lunarDateLabel } from '../services/dayFortune';
 import { commuteOutlookLine, isWeekendRest, vietnamWeekday, workdayLead } from '../services/remainingWorkLine';
 import { WorkdayChase } from './WorkdayChase';
 import { DaylightQuoteCard } from './DaylightQuoteCard';
@@ -347,6 +348,15 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
     day: 'numeric',
   });
 
+  const formattedDateCompact = currentTime.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const lunarLabel = lunarDateLabel(currentTime);
+
   // Clamp the scene progress so the shared human/dog marker stays on the track.
   const mascotPositionPercent = Math.max(0, Math.min(100, workProgressPercent));
   const chaseSceneSize = 112;
@@ -427,27 +437,66 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
             flexDirection: 'column',
             alignItems: { xs: 'flex-start', sm: 'flex-end' },
             flexShrink: 0,
+            gap: 0.6,
           }}
         >
-          <Typography
-            variant="h3"
-            sx={{
-              fontWeight: 800,
-              fontSize: { xs: '1.55rem', sm: '1.85rem' },
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              letterSpacing: '-0.03em',
-              lineHeight: 1,
-              color: ink,
-              fontFeatureSettings: '"tnum"',
-            }}
-          >
-            {formattedTime}
-          </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.45, flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
-            <Typography variant="caption" sx={{ color: mute, fontWeight: 600 }}>
-              {formattedDate}
+          {/* Hàng 1: Giờ đồng hồ + Nút Gieo Quẻ nằm ngang cân đối */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+            <Typography
+              variant="h3"
+              sx={{
+                fontWeight: 800,
+                fontSize: { xs: '1.6rem', sm: '1.95rem' },
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                letterSpacing: '-0.03em',
+                lineHeight: 1,
+                color: ink,
+                fontFeatureSettings: '"tnum"',
+              }}
+            >
+              {formattedTime}
             </Typography>
             <DayFortuneCard lang={lang} variant="badge" />
+          </Box>
+
+          {/* Hàng 2: Lịch tây + Lịch âm rút gọn tinh tế */}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.7,
+              flexWrap: 'nowrap',
+              justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+            }}
+            title={`${formattedDate} · Âm lịch: ${lunarLabel.vi}`}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                color: mute,
+                fontWeight: 650,
+                fontSize: '0.78rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formattedDateCompact}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isAtmosphereDark ? '#fbbf24' : '#b45309',
+                fontWeight: 700,
+                fontSize: '0.74rem',
+                px: 0.7,
+                py: 0.1,
+                borderRadius: '6px',
+                bgcolor: isAtmosphereDark ? 'rgba(251, 191, 36, 0.12)' : 'rgba(245, 158, 11, 0.1)',
+                border: `1px solid ${isAtmosphereDark ? 'rgba(251, 191, 36, 0.25)' : 'rgba(245, 158, 11, 0.25)'}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              🌙 {lang === 'vi' ? `${lunarLabel.vi} ÂL` : lunarLabel.en}
+            </Typography>
           </Box>
         </Box>
       </Box>

@@ -211,7 +211,7 @@ describe('playful day fortune', () => {
       birthYear: 1991,
     });
     expect(fortune.title).toMatch(/gieo quẻ hôm nay/i);
-    expect(fortune.detail).toMatch(/29 tháng 9/);
+    expect(fortune.detail).toMatch(/29 Tháng 9/);
     expect(fortune.detail).toMatch(/tuổi Mùi/);
     expect(fortune.detail).not.toMatch(/1991|Tên/);
     expect(fortune.detail).toMatch(/ngày hơi lệch/i);
@@ -223,9 +223,9 @@ describe('playful day fortune', () => {
   });
 
   it('speaks the Vietnam lunar date instead of the stem-branch name', () => {
-    expect(lunarDateLabel(new Date('2026-11-07T03:00:00Z')).vi).toBe('29 tháng 9');
-    expect(lunarDateLabel(new Date('2026-02-17T03:00:00Z')).vi).toBe('mùng 1 tháng 1');
-    expect(lunarDateLabel(new Date('2025-07-25T04:00:00Z')).vi).toBe('mùng 1 tháng 6 nhuận');
+    expect(lunarDateLabel(new Date('2026-11-07T03:00:00Z')).vi).toBe('29 Tháng 9');
+    expect(lunarDateLabel(new Date('2026-02-17T03:00:00Z')).vi).toBe('Mùng 1 Tháng 1');
+    expect(lunarDateLabel(new Date('2025-07-25T04:00:00Z')).vi).toBe('Mùng 1 Tháng 6 nhuận');
   });
 
   it('keys the welcome popup to the Vietnam calendar day', () => {
@@ -235,15 +235,15 @@ describe('playful day fortune', () => {
   it('provides a complete practical lot and action tips even without a birth year', () => {
     const fortune = dayFortune({ lang: 'vi', date: new Date('2026-11-07T03:00:00Z') });
     expect(fortune.title).toMatch(/gieo quẻ hôm nay/i);
-    expect(fortune.detail).toMatch(/29 tháng 9/);
-    expect(fortune.detail).toMatch(/màu hợp ngày: xanh lá/i);
+    expect(fortune.lunarLabel).toMatch(/29 Tháng 9/);
+    expect(fortune.luckyColor).toMatch(/xanh lá/i);
     expect(fortune.lotNumber).toBeGreaterThan(0);
     expect(fortune.lotName.vi.length).toBeGreaterThan(3);
     expect(fortune.actionTips.work.vi.length).toBeGreaterThan(10);
     expect(fortune.actionTips.mindset.vi.length).toBeGreaterThan(10);
     expect(fortune.actionTips.wellness.vi.length).toBeGreaterThan(10);
     expect(fortune.detail).not.toMatch(/ất dậu/i);
-    expect(fortune.note).toMatch(/nhập năm sinh/i);
+    expect(fortune.note).toMatch(/gieo quẻ đầu ngày/i);
   });
 
   it('draws a new lot when castOffset increments and supports guest birth year storage', () => {

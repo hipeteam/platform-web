@@ -338,87 +338,62 @@ export function TableSchemaPage() {
           </Tabs>
         </Paper>
 
-        {/* Hero Header */}
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
-            <Chip label={t('T2C • TIỆN ÍCH TABLESNAP CHROME', 'T2C • TABLESNAP CHROME EXTENSION')} color="primary" size="small" sx={{ fontWeight: 700 }} />
-            <Chip label={t('Xử lý cục bộ • Riêng tư 100%', 'Local-First • 100% Private')} size="small" variant="outlined" color="secondary" />
-          </Box>
-          <Typography variant="h1" sx={{ maxWidth: 900, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem' }, lineHeight: 1.15 }}>
-            {t('Xuất báo cáo chuẩn xác từ mọi bảng web động.', 'Reliable reports from changing web tables.')}
-          </Typography>
-          <Typography color="text.secondary" sx={{ maxWidth: 760, fontSize: { xs: '1rem', md: '1.15rem' } }}>
-            {t(
-              'Chọn bất kỳ bảng nào trên trang, chuẩn hóa theo schema định sẵn và xuất file CSV sạch sẽ. Chỉ kích hoạt khi bạn yêu cầu, dữ liệu lưu giữ an toàn ngay trên trình duyệt.',
-              'Select a rendered table, validate it against a reusable schema, and export a clean CSV. Capture starts only when you ask, and table data stays in your browser.'
-            )}
-          </Typography>
-          <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mt: 3 }}>
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<StorefrontIcon />}
-              href="https://chromewebstore.google.com/detail/table-snap/agjgppcegocmhdhdfpkpaabpgipeifhb"
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{ fontWeight: 700 }}
-            >
-              {t('Cửa hàng Chrome', 'Chrome Web Store')}
-            </Button>
-            {latestVersion?.download_url && (
+        {/* Compact Header - Minimal height with quick CTA actions */}
+        <Box sx={{ mb: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 1 }}>
+            <Box sx={{ flex: 1, minWidth: 260 }}>
+              <Typography
+                variant="h1"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: { xs: '1.4rem', sm: '1.75rem' },
+                  letterSpacing: '-0.02em',
+                  mb: 0.5,
+                }}
+              >
+                {t('Xuất báo cáo chuẩn xác từ mọi bảng web động.', 'Reliable reports from changing web tables.')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t(
+                  'Chọn bảng bất kỳ, chuẩn hóa theo schema định sẵn và xuất file CSV sạch sẽ.',
+                  'Select a rendered table, validate against a reusable schema, and export clean CSV.'
+                )}
+              </Typography>
+            </Box>
+
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               <Button
-                variant="outlined"
-                startIcon={<DownloadIcon />}
-                href={latestVersion.download_url}
+                size="small"
+                variant="contained"
+                color="primary"
+                startIcon={<StorefrontIcon />}
+                href="https://chromewebstore.google.com/detail/table-snap/agjgppcegocmhdhdfpkpaabpgipeifhb"
                 target="_blank"
                 rel="noopener noreferrer"
+                sx={{ fontWeight: 700, borderRadius: '10px' }}
               >
-                {t('Tải về', 'Download')} v{latestVersion.version_number}
+                {t('Cửa hàng Chrome', 'Chrome Web Store')}
               </Button>
-            )}
-            <Button variant="outlined" onClick={() => setActiveTab('extension')} href="#releases">
-              {t('Lịch sử phiên bản', 'Release History')}
-            </Button>
-            <Button variant="outlined" color="inherit" onClick={() => setActiveTab('studio')} href="#test-cases">
-              {t('Thử nghiệm kịch bản', 'Try Test Cases')}
-            </Button>
-            <Button variant="outlined" color="secondary" onClick={() => setActiveTab('store')} href="#store-kit">
-              {t('Bộ nhận diện Store', 'Chrome Store Kit')}
-            </Button>
-          </Stack>
+              {latestVersion?.download_url && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<DownloadIcon />}
+                  href={latestVersion.download_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  sx={{ fontWeight: 700, borderRadius: '10px' }}
+                >
+                  {t('Tải về', 'Download')} v{latestVersion.version_number}
+                </Button>
+              )}
+            </Stack>
+          </Box>
         </Box>
-
-        {/* Feature Highlights */}
-        {(activeTab === 'all' || activeTab === 'extension') && (
-          <Grid container spacing={2}>
-            {[
-              t('Chỉ trích xuất khi bạn chọn', 'Select only when you ask'),
-              t('Kiểm tra schema trước khi xuất', 'Validate before export'),
-              t('Dữ liệu bảng lưu cục bộ', 'Keep table content local'),
-            ].map((item, index) => (
-              <Grid item xs={12} md={4} key={item}>
-                <Card sx={{ height: '100%' }}>
-                  <CardContent>
-                    <Chip label={`0${index + 1}`} size="small" color="primary" />
-                    <Typography variant="h6" sx={{ mt: 1.5 }}>{item}</Typography>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        )}
 
         {/* Releases Section */}
         {(activeTab === 'all' || activeTab === 'extension') && (
           <Box id="releases" sx={{ scrollMarginTop: 20 }}>
-            <Typography variant="overline" color="primary">{t('PHIÊN BẢN & TẢI VỀ', 'RELEASES & DOWNLOADS')}</Typography>
-            <Typography variant="h2" sx={{ mb: 1 }}>{t('Quản lý phiên bản', 'Version Management')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-              {t(
-                'Tải gói nén zip mới nhất, kiểm tra so sánh với tiện ích đang cài hoặc xem changelog các bản trước.',
-                'Download the latest release zip, compare with your installed version, or inspect past changelogs.'
-              )}
-            </Typography>
 
           {isLoadingVersions ? (
             <Box sx={{ display: 'grid', gap: 3 }}>

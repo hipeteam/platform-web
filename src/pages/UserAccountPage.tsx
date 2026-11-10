@@ -32,14 +32,11 @@ import {
   Fingerprint as FingerprintIcon,
   Visibility as VisibilityIcon,
   VisibilityOff as VisibilityOffIcon,
-  Cake as CakeIcon,
-  AutoAwesome as AutoAwesomeIcon,
 } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
 import { api, getApiErrorMessage } from '@/services/api';
 import { validateProfile } from '@/lib/account-policy';
-import { readBirthDate, saveBirthDate, birthProfile } from '@/features/daylight/services/dayFortune';
 
 export const UserAccountPage: React.FC = () => {
   const theme = useTheme();
@@ -50,9 +47,6 @@ export const UserAccountPage: React.FC = () => {
   // Profile Edit state
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [email, setEmail] = useState(user?.email || '');
-  const [birthDay, setBirthDay] = useState('');
-  const [birthMonth, setBirthMonth] = useState('');
-  const [birthYear, setBirthYear] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -71,10 +65,6 @@ export const UserAccountPage: React.FC = () => {
     if (user) {
       setDisplayName(user.displayName || '');
       setEmail(user.email || '');
-      const birth = readBirthDate(user.id);
-      setBirthDay(birth.day != null ? String(birth.day) : '');
-      setBirthMonth(birth.month != null ? String(birth.month) : '');
-      setBirthYear(birth.year != null ? String(birth.year) : '');
     }
   }, [user]);
 
@@ -88,47 +78,12 @@ export const UserAccountPage: React.FC = () => {
       return;
     }
 
-    // Kiểm tra tính hợp lệ của ngày, tháng, năm sinh nếu có nhập (tùy chọn)
-    const numDay = birthDay.trim() ? Number(birthDay.trim()) : null;
-    const numMonth = birthMonth.trim() ? Number(birthMonth.trim()) : null;
-    const numYear = birthYear.trim() ? Number(birthYear.trim()) : null;
-
-    if (numDay !== null && (isNaN(numDay) || numDay < 1 || numDay > 31)) {
-      setProfileMsg({ type: 'error', text: 'Ngày sinh không hợp lệ (nhập từ 1 đến 31 hoặc để trống).' });
-      return;
-    }
-    if (numMonth !== null && (isNaN(numMonth) || numMonth < 1 || numMonth > 12)) {
-      setProfileMsg({ type: 'error', text: 'Tháng sinh không hợp lệ (nhập từ 1 đến 12 hoặc để trống).' });
-      return;
-    }
-    if (numYear !== null && (isNaN(numYear) || numYear < 1900 || numYear > 2026)) {
-      setProfileMsg({ type: 'error', text: 'Năm sinh không hợp lệ (nhập từ 1900 đến 2026 hoặc để trống).' });
-      return;
-    }
-    if (numDay !== null && numMonth !== null) {
-      const checkYear = numYear ?? 2024;
-      const maxDaysInMonth = new Date(checkYear, numMonth, 0).getDate();
-      if (numDay > maxDaysInMonth) {
-        setProfileMsg({ type: 'error', text: `Tháng ${numMonth}${numYear ? `/${numYear}` : ''} chỉ có tối đa ${maxDaysInMonth} ngày.` });
-        return;
-      }
-    }
-
     try {
       setProfileSaving(true);
       const result = await saveProfile(checked.value);
       if (!result.success) {
         setProfileMsg({ type: 'error', text: result.message });
         return;
-      }
-
-      // Lưu ngày tháng năm sinh vào storage đồng bộ với hệ thống gieo quẻ
-      if (user) {
-        saveBirthDate(user.id, {
-          day: numDay,
-          month: numMonth,
-          year: numYear,
-        });
       }
 
       setProfileMsg({ type: 'success', text: 'Cập nhật thông tin hồ sơ cá nhân thành công!' });
@@ -358,133 +313,6 @@ export const UserAccountPage: React.FC = () => {
                     }}
                     helperText="Dùng cho thông báo và khôi phục tài khoản"
                   />
-
-                  {/* Nhóm Ngày / Tháng / Năm sinh (Tùy chọn - Dùng cho Gieo quẻ & Tử vi) */}
-                  <Box
-                    sx={{
-                      p: 2,
-                      borderRadius: '14px',
-                      bgcolor: isDark ? 'rgba(30, 41, 59, 0.45)' : 'rgba(241, 245, 249, 0.65)',
-                      border: `1px dashed ${isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(148, 163, 184, 0.4)'}`,
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <CakeIcon sx={{ color: '#f59e0b', fontSize: 20 }} />
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: isDark ? '#f8fafc' : '#0f172a' }}>
-                          Ngày, tháng, năm sinh
-                        </Typography>
-                        <Chip
-                          size="small"
-                          label="Tùy chọn"
-                          sx={{
-                            height: 20,
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            bgcolor: isDark ? 'rgba(148,163,184,0.15)' : 'rgba(100,116,139,0.12)',
-                            color: isDark ? '#94a3b8' : '#64748b',
-                          }}
-                        />
-                      </Box>
-                      {birthYear.trim() && birthProfile(Number(birthYear)) && (() => {
-                        const prof = birthProfile(Number(birthYear))!;
-                        return (
-                          <Chip
-                            size="small"
-                            icon={<AutoAwesomeIcon sx={{ fontSize: '13px !important', color: '#f59e0b !important' }} />}
-                            label={`Tuổi ${prof.animal} ${prof.emoji} • Mệnh ${prof.element} (${prof.napAm})`}
-                            sx={{
-                              height: 22,
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              bgcolor: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.12)',
-                              color: isDark ? '#fbbf24' : '#b45309',
-                              border: `1px solid ${isDark ? 'rgba(245, 158, 11, 0.3)' : 'rgba(245, 158, 11, 0.25)'}`,
-                            }}
-                          />
-                        );
-                      })()}
-                    </Box>
-
-                    <Grid container spacing={1.5}>
-                      <Grid item xs={4}>
-                        <TextField
-                          label="Ngày sinh"
-                          placeholder="VD: 15"
-                          size="small"
-                          fullWidth
-                          value={birthDay}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').slice(0, 2);
-                            setBirthDay(val);
-                          }}
-                          inputProps={{ inputMode: 'numeric', maxLength: 2 }}
-                          sx={{
-                            '& .MuiInputLabel-root': { fontSize: '0.82rem', fontWeight: 600 },
-                            '& .MuiOutlinedInput-root': {
-                              borderRadius: '10px',
-                              bgcolor: isDark ? 'rgba(15, 23, 42, 0.5)' : '#ffffff',
-                            },
-                          }}
-                        />
-                      </Grid>
-                      <Grid item xs={4}>
-                        <TextField
-                          label="Tháng sinh"
-                          placeholder="VD: 8"
-                          size="small"
-                          fullWidth
-                          value={birthMonth}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').slice(0, 2);
-                            setBirthMonth(val);
-                          }}
-                          inputProps={{ inputMode: 'numeric', maxLength: 2 }}
-                          sx={{
-                            '& .MuiInputLabel-root': { fontSize: '0.82rem', fontWeight: 600 },
-                            '& .MuiOutlinedInput-root': {
-                              borderRadius: '10px',
-                              bgcolor: isDark ? 'rgba(15, 23, 42, 0.5)' : '#ffffff',
-                            },
-                          }}
-                        />
-                      </Grid>
-                      <Grid item xs={4}>
-                        <TextField
-                          label="Năm sinh"
-                          placeholder="VD: 1996"
-                          size="small"
-                          fullWidth
-                          value={birthYear}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').slice(0, 4);
-                            setBirthYear(val);
-                          }}
-                          inputProps={{ inputMode: 'numeric', maxLength: 4 }}
-                          sx={{
-                            '& .MuiInputLabel-root': { fontSize: '0.82rem', fontWeight: 600 },
-                            '& .MuiOutlinedInput-root': {
-                              borderRadius: '10px',
-                              bgcolor: isDark ? 'rgba(15, 23, 42, 0.5)' : '#ffffff',
-                            },
-                          }}
-                        />
-                      </Grid>
-                    </Grid>
-
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        display: 'block',
-                        mt: 1.2,
-                        fontSize: '0.74rem',
-                        lineHeight: 1.45,
-                        color: isDark ? '#94a3b8' : '#64748b',
-                      }}
-                    >
-                      💡 Không bắt buộc nhập cả 3 trường. Bạn có thể chỉ nhập năm sinh để xem Can Chi & Ngũ hành, nhập ngày/tháng để gieo quẻ vận khí hàng ngày, hoặc để trống.
-                    </Typography>
-                  </Box>
 
                   <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
                     <Button

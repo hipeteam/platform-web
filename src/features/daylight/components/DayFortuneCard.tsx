@@ -6,7 +6,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  TextField,
   Typography,
   Chip,
   IconButton,
@@ -17,11 +16,8 @@ import { Close as CloseIcon, Refresh as RefreshIcon } from '@mui/icons-material'
 import { useAuth } from '@/lib/auth-context';
 import type { Language } from '../types/daylight.types';
 import {
-  birthProfile,
   dayFortune,
   fortuneSeenKey,
-  readBirthYear,
-  saveBirthYear,
   MASTER_QUOTES,
   LOT_ACCEPT_LABELS,
 } from '../services/dayFortune';
@@ -31,7 +27,6 @@ export type DayFortuneCardProps = {
   variant?: 'badge' | 'button';
 };
 
-const QUICK_YEARS = [1992, 1994, 1996, 1998, 2000, 2002];
 
 function markFortuneSeen(date: Date) {
   try {
@@ -55,17 +50,11 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
   const { user } = useAuth();
   const [now] = useState(() => new Date());
   const [open, setOpen] = useState(false);
-  const [birthYear, setBirthYear] = useState<number | null>(null);
-  const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [error, setError] = useState('');
   const [castOffset, setCastOffset] = useState(0);
   const [isCasting, setIsCasting] = useState(false);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * 12));
   const [acceptLabelIdx, setAcceptLabelIdx] = useState(() => Math.floor(Math.random() * 8));
-  const editingRef = useRef(false);
   const castTimerRef = useRef<number | null>(null);
-  editingRef.current = editing;
 
   useEffect(() => {
     if (fortuneAlreadySeen(now)) return undefined;
@@ -88,26 +77,12 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
     }
   }, [open]);
 
-  useEffect(() => {
-    const reload = (resetDraft: boolean) => {
-      const saved = readBirthYear(user?.id);
-      setBirthYear(saved);
-      if (!resetDraft && editingRef.current) return;
-      setDraft(saved ? String(saved) : '');
-      setError('');
-      if (resetDraft) setEditing(false);
-    };
-    reload(true);
-    const onYear = () => reload(false);
-    window.addEventListener('daylight-birth-year', onYear);
-    return () => window.removeEventListener('daylight-birth-year', onYear);
-  }, [user?.id]);
+
 
   const fortune = dayFortune({
     lang,
     date: now,
     displayName: user?.displayName || user?.username,
-    birthYear,
     castOffset,
   });
 
@@ -116,22 +91,7 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
     setOpen(false);
   };
 
-  const applyYear = (yearValue: number) => {
-    if (!birthProfile(yearValue)) {
-      setError(lang === 'vi' ? 'Năm sinh từ 1930 đến 2020.' : 'Use a birth year from 1930 to 2020.');
-      return;
-    }
-    saveBirthYear(user?.id, yearValue);
-    setBirthYear(yearValue);
-    setDraft(String(yearValue));
-    setEditing(false);
-    setError('');
-  };
 
-  const save = () => {
-    const year = Number(draft);
-    applyYear(year);
-  };
 
   const handleCastAnotherLot = () => {
     if (isCasting) return;
@@ -486,169 +446,66 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
             </Tooltip>
           </Box>
 
-          {/* Compact Birth Year Selector */}
-          {editing || birthYear == null ? (
-            <Box
-              sx={{
-                p: 1.1,
-                borderRadius: 2,
-                bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : '#e2e8f0'}`,
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.6, mb: 0.6 }}>
-                <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.72rem' }}>
-                  🎂 {lang === 'vi' ? 'Chọn nhanh năm sinh để soi tuổi:' : 'Quick year pick for zodiac alignment:'}
-                </Typography>
-                {birthYear != null && (
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setEditing(false);
-                      setError('');
-                    }}
-                    sx={{ p: 0, minWidth: 0, textTransform: 'none', fontSize: '0.72rem', color: mute }}
-                  >
-                    {lang === 'vi' ? 'Đóng' : 'Close'}
-                  </Button>
-                )}
-              </Box>
-
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
-                {QUICK_YEARS.map((yr) => (
-                  <Chip
-                    key={yr}
-                    label={yr}
-                    size="small"
-                    onClick={() => applyYear(yr)}
-                    sx={{
-                      cursor: 'pointer',
-                      fontWeight: 700,
-                      height: 24,
-                      fontSize: '0.72rem',
-                      bgcolor: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                      color: ink,
-                      border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : '#cbd5e1'}`,
-                      '&:hover': {
-                        bgcolor: isDark ? 'rgba(251, 191, 36, 0.2)' : 'rgba(245, 158, 11, 0.14)',
-                        borderColor: '#fbbf24',
-                      },
-                    }}
-                  />
-                ))}
-                <Box sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', ml: 'auto' }}>
-                  <TextField
-                    size="small"
-                    type="number"
-                    placeholder={lang === 'vi' ? 'Năm khác' : 'Year'}
-                    value={draft}
-                    onChange={(event) => {
-                      setDraft(event.target.value);
-                      setError('');
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        save();
-                      }
-                    }}
-                    error={Boolean(error)}
-                    inputProps={{ 'aria-label': lang === 'vi' ? 'Năm sinh' : 'Birth year' }}
-                    sx={{
-                      width: 90,
-                      '& .MuiInputBase-root': { height: 26, fontSize: '0.75rem' },
-                    }}
-                  />
-                  <Button
-                    size="small"
-                    variant="contained"
-                    onClick={save}
-                    sx={{
-                      height: 26,
-                      px: 1,
-                      minWidth: 0,
-                      textTransform: 'none',
-                      fontWeight: 800,
-                      fontSize: '0.72rem',
-                      bgcolor: '#fbbf24',
-                      color: '#0f172a',
-                      '&:hover': { bgcolor: '#f59e0b' },
-                    }}
-                  >
-                    {lang === 'vi' ? 'Soi' : 'Go'}
-                  </Button>
-                </Box>
-              </Box>
-              {error && (
-                <Typography variant="caption" sx={{ color: 'error.main', fontSize: '0.7rem', display: 'block', mt: 0.4 }}>
-                  {error}
-                </Typography>
-              )}
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 1,
-                px: 1.2,
-                py: 0.5,
-                borderRadius: 1.5,
-                bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-              }}
-            >
-              <Typography variant="caption" sx={{ color: mute, fontWeight: 700, fontSize: '0.74rem' }}>
-                {fortune.emoji} {lang === 'vi'
-                  ? `Năm sinh ${birthYear} · Tuổi ${fortune.animal} · Mệnh ${fortune.elementUser} (${fortune.napAmUser})`
-                  : `Born ${birthYear} · ${fortune.animalEn} · ${fortune.elementUser} Element`}
-              </Typography>
-              <Button
-                size="small"
-                onClick={() => setEditing(true)}
-                sx={{ px: 0.6, py: 0.1, minWidth: 0, textTransform: 'none', fontWeight: 700, fontSize: '0.72rem', color: isDark ? '#fbbf24' : '#b45309' }}
-              >
-                {lang === 'vi' ? '✏️ Đổi' : '✏️ Change'}
-              </Button>
-            </Box>
-          )}
         </DialogContent>
 
-        <DialogActions sx={{ px: 3, pb: 2.5, pt: 0.5, justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+        <DialogActions
+          sx={{
+            px: { xs: 2, sm: 3 },
+            pb: 2.5,
+            pt: 1,
+            display: 'flex',
+            flexDirection: { xs: 'column-reverse', sm: 'row' },
+            alignItems: 'stretch',
+            justifyContent: 'space-between',
+            gap: 1.2,
+          }}
+        >
           <Button
-            size="small"
+            variant="outlined"
             startIcon={<RefreshIcon sx={{ animation: isCasting ? 'spin 0.4s linear infinite' : 'none' }} />}
             onClick={handleCastAnotherLot}
             disabled={isCasting}
             sx={{
               textTransform: 'none',
               fontWeight: 800,
+              height: 42,
+              px: 2,
+              borderRadius: 2,
+              fontSize: '0.84rem',
               color: isDark ? '#fbbf24' : '#b45309',
+              borderColor: isDark ? 'rgba(251, 191, 36, 0.35)' : 'rgba(245, 158, 11, 0.35)',
               bgcolor: isDark ? 'rgba(251, 191, 36, 0.08)' : 'rgba(245, 158, 11, 0.08)',
-              border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.25)' : 'rgba(245, 158, 11, 0.25)'}`,
-              px: 1.5,
-              borderRadius: 1.8,
-              fontSize: '0.8rem',
+              flexShrink: 0,
               '&:hover': {
                 bgcolor: isDark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(245, 158, 11, 0.15)',
+                borderColor: '#fbbf24',
               },
             }}
           >
-            {lang === 'vi' ? '🎋 Gieo Thêm Quẻ Mới' : '🎋 Cast New Lot'}
+            {lang === 'vi' ? '🎋 Gieo Quẻ Khác' : '🎋 Cast Another'}
           </Button>
 
           <Button
             onClick={close}
             variant="contained"
             sx={{
+              flex: 1,
+              height: 42,
               textTransform: 'none',
               fontWeight: 800,
+              fontSize: '0.88rem',
               bgcolor: '#fbbf24',
               color: '#0f172a',
               borderRadius: 2,
               px: 2.5,
-              '&:hover': { bgcolor: '#f59e0b' },
+              boxShadow: '0 4px 14px rgba(251, 191, 36, 0.3)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              '&:hover': {
+                bgcolor: '#f59e0b',
+                boxShadow: '0 6px 18px rgba(245, 158, 11, 0.4)',
+              },
             }}
           >
             {activeAcceptLabel}

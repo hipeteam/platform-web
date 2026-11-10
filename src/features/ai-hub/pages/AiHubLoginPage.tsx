@@ -25,7 +25,7 @@ export function AiHubLoginPage() {
     setError(null);
     try {
       const result = await loginAiHubAdmin(username, password);
-      await establishSession(result.access_token);
+      await establishSession(result.access_token, result.expires_in);
       setWorkspaceId(result.workspace_id);
       navigate('/admin/ai-hub', { replace: true });
     } catch {

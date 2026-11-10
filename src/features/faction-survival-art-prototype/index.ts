@@ -1,0 +1,1 @@
+export { ArtPrototypePage } from './ArtPrototypePage';

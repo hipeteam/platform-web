@@ -2,12 +2,6 @@ import { Box, Button, Chip, Stack, useTheme } from '@mui/material'
 import {
   SmartToyOutlined as SmartToyIcon,
   ManageAccountsOutlined as ManageAccountsIcon,
-  DashboardOutlined as DashboardIcon,
-  CloudQueueOutlined as CloudIcon,
-  HubOutlined as HubIcon,
-  InsightsOutlined as InsightsIcon,
-  VpnKeyOutlined as KeyIcon,
-  AltRouteOutlined as RouteIcon,
   LogoutOutlined as LogoutIcon,
 } from '@mui/icons-material'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -35,42 +29,6 @@ const adminNavLinks: NavLinkItem[] = [
     labelVi: 'Người dùng',
     labelEn: 'Users & Roles',
     icon: <ManageAccountsIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub',
-    labelVi: 'Tổng quan',
-    labelEn: 'Dashboard',
-    icon: <DashboardIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub/providers',
-    labelVi: 'Nhà cung cấp',
-    labelEn: 'Providers',
-    icon: <CloudIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub/accounts',
-    labelVi: 'Tài khoản kết nối',
-    labelEn: 'Accounts',
-    icon: <HubIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub/usage',
-    labelVi: 'Lượt dùng',
-    labelEn: 'Usage',
-    icon: <InsightsIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub/routing',
-    labelVi: 'Định tuyến',
-    labelEn: 'Routing',
-    icon: <RouteIcon sx={{ fontSize: 18 }} />,
-  },
-  {
-    path: '/admin/ai-hub/gateway-keys',
-    labelVi: 'API key',
-    labelEn: 'Gateway Keys',
-    icon: <KeyIcon sx={{ fontSize: 18 }} />,
   },
 ]
 

@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { getAiHubCurrentIdentity, logoutAiHub, setAiHubBearerToken } from './api'
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { getAiHubCurrentIdentity, logoutAiHub, refreshAiHubSession, setAiHubBearerToken } from './api'
 import { isAiHubAdminIdentity } from './auth'
 import type { AiHubIdentity } from './types'
 
@@ -11,18 +11,57 @@ interface AiHubAuthContextValue {
   status: AiHubAuthStatus
   isAuthenticated: boolean
   isAdmin: boolean
-  establishSession: (token: string) => Promise<void>
+  establishSession: (token: string, expiresIn?: number) => Promise<void>
   clearToken: () => void
   logout: () => Promise<void>
 }
 
 const AiHubAuthContext = createContext<AiHubAuthContextValue | undefined>(undefined)
 
+const TOKEN_STORAGE_KEY = 'ai_hub_admin_token'
+const TOKEN_EXPIRY_KEY = 'ai_hub_admin_token_expires_at'
+/** Refresh khi còn dưới X giây để hết hạn */
+const REFRESH_THRESHOLD_SECONDS = 300 // 5 phút
+
 function readStoredAiHubToken(): string | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem('ai_hub_admin_token')
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(TOKEN_STORAGE_KEY)
   } catch {
     return null
+  }
+}
+
+function readStoredExpiresAt(): number | null {
+  try {
+    const raw = localStorage.getItem(TOKEN_EXPIRY_KEY)
+    if (!raw) return null
+    const val = Number(raw)
+    return Number.isFinite(val) ? val : null
+  } catch {
+    return null
+  }
+}
+
+function persistTokenWithExpiry(token: string, expiresIn: number): void {
+  const expiresAt = Date.now() + expiresIn * 1000
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token)
+      localStorage.setItem(TOKEN_EXPIRY_KEY, String(expiresAt))
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function clearStoredToken(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      localStorage.removeItem(TOKEN_EXPIRY_KEY)
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -37,6 +76,7 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearToken = useCallback(() => {
     setAiHubBearerToken(null)
+    clearStoredToken()
     setTokenState(null)
     setIdentity(null)
     setStatus('anonymous')
@@ -52,9 +92,10 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearToken])
 
-  const establishSession = useCallback(async (nextToken: string) => {
+  const establishSession = useCallback(async (nextToken: string, expiresIn?: number) => {
     setAiHubBearerToken(nextToken)
-    setTokenState('bearer')
+    setTokenState(nextToken)
+    if (expiresIn) persistTokenWithExpiry(nextToken, expiresIn)
     setStatus('loading')
     try {
       const nextIdentity = await getAiHubCurrentIdentity()
@@ -88,9 +129,52 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearToken])
 
   useEffect(() => {
+    const handleTokenRefreshed = (e: Event) => {
+      const custom = e as CustomEvent<{ token: string }>
+      if (custom.detail?.token) {
+        setTokenState(custom.detail.token)
+      }
+    }
     window.addEventListener('ai-hub:unauthorized', clearToken)
-    return () => window.removeEventListener('ai-hub:unauthorized', clearToken)
+    window.addEventListener('ai-hub:token-refreshed', handleTokenRefreshed)
+    return () => {
+      window.removeEventListener('ai-hub:unauthorized', clearToken)
+      window.removeEventListener('ai-hub:token-refreshed', handleTokenRefreshed)
+    }
   }, [clearToken])
+
+  // Proactive silent token refresh: khi token còn dưới REFRESH_THRESHOLD_SECONDS giây
+  useEffect(() => {
+    if (status !== 'authenticated') return
+
+    const expiresAt = readStoredExpiresAt()
+    if (!expiresAt) return
+
+    const msUntilThreshold = expiresAt - REFRESH_THRESHOLD_SECONDS * 1000 - Date.now()
+    if (msUntilThreshold <= 0) {
+      // Đã qua ngưỡng, refresh ngay
+      refreshAiHubSession()
+        .then((result) => {
+          setAiHubBearerToken(result.access_token)
+          setTokenState(result.access_token)
+          persistTokenWithExpiry(result.access_token, result.expires_in)
+        })
+        .catch(() => clearToken())
+      return
+    }
+
+    const timerId = window.setTimeout(() => {
+      refreshAiHubSession()
+        .then((result) => {
+          setAiHubBearerToken(result.access_token)
+          setTokenState(result.access_token)
+          persistTokenWithExpiry(result.access_token, result.expires_in)
+        })
+        .catch(() => clearToken())
+    }, msUntilThreshold)
+
+    return () => window.clearTimeout(timerId)
+  }, [status, token, clearToken])
 
   const value = useMemo(() => ({
     token,

@@ -25,6 +25,8 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { validateRegistration } from '@/lib/account-policy';
+import { api, getApiErrorMessage } from '@/services/api';
+import { ArrowBack as ArrowBackIcon, MarkEmailReadOutlined as OtpIcon } from '@mui/icons-material';
 import { AuthInteractiveMascot, computeSensitiveGazeRatio, MascotType } from './AuthInteractiveMascot';
 
 const MASCOT_TYPES: MascotType[] = ['cat', 'shiba', 'panda'];
@@ -98,6 +100,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     setPointerRatio(ratio);
   };
 
+  // Forgot password OTP state
+  const [isForgotMode, setIsForgotMode] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
+  const [showForgotConfirmPassword, setShowForgotConfirmPassword] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown > 0) {
+      const timer = window.setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [resendCooldown]);
+
   // Login form state
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -118,6 +139,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       setCaretRatio(0);
       setPointerRatio(null);
       setActiveTextValue('');
+      setIsForgotMode(false);
+      setForgotStep('request');
+      setResendCooldown(0);
     }
     return () => clearPendingBlur();
   }, [open]);
@@ -138,6 +162,67 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     setCaretRatio(0);
     setPointerRatio(null);
     setActiveTextValue('');
+  };
+
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!forgotEmail.trim()) {
+      setErrorMsg(lang === 'vi' ? 'Vui lòng nhập địa chỉ email của bạn.' : 'Please enter your email.');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await api.post('/auth/forgot-password', { email: forgotEmail.trim() });
+      setSuccessMsg(res.data?.message || (lang === 'vi' ? 'Mã OTP 6 số đã được gửi qua email.' : 'OTP sent to your email.'));
+      setForgotStep('verify');
+      setResendCooldown(60);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, lang === 'vi' ? 'Không thể gửi mã OTP. Vui lòng kiểm tra lại email.' : 'Failed to send OTP.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotOtp.trim() || forgotOtp.trim().length !== 6) {
+      setErrorMsg(lang === 'vi' ? 'Mã OTP phải gồm 6 chữ số.' : 'OTP must be 6 digits.');
+      return;
+    }
+    if (forgotNewPassword.length < 8) {
+      setErrorMsg(lang === 'vi' ? 'Mật khẩu mới cần tối thiểu 8 ký tự.' : 'New password must be at least 8 characters.');
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setErrorMsg(lang === 'vi' ? 'Mật khẩu xác nhận không trùng khớp.' : 'Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await api.post('/auth/reset-password', {
+        email: forgotEmail.trim(),
+        otp: forgotOtp.trim(),
+        new_password: forgotNewPassword,
+      });
+      setSuccessMsg(res.data?.message || (lang === 'vi' ? 'Đặt lại mật khẩu thành công! Đang chuyển về đăng nhập...' : 'Password reset successful!'));
+      setLoginIdentifier(forgotEmail.trim());
+      setLoginPassword('');
+      window.setTimeout(() => {
+        setIsForgotMode(false);
+        setForgotStep('request');
+        setTab('login');
+        setSuccessMsg(null);
+        setErrorMsg(null);
+      }, 1600);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, lang === 'vi' ? 'Không thể đặt lại mật khẩu.' : 'Failed to reset password.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -264,9 +349,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         </Box>
 
         {/* Tabs: Login vs Register */}
-        <Tabs
-          value={tab}
-          onChange={handleTabChange}
+        {isForgotMode ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+            <Button
+              startIcon={<ArrowBackIcon />}
+              size="small"
+              onClick={() => {
+                setIsForgotMode(false);
+                setTab('login');
+                setForgotStep('request');
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              sx={{ textTransform: 'none', fontWeight: 700, color: isDark ? '#94a3b8' : '#64748b' }}
+            >
+              {lang === 'vi' ? 'Quay lại đăng nhập' : 'Back to Sign In'}
+            </Button>
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#0f172a' }}>
+              {lang === 'vi' ? '🔐 Lấy lại mật khẩu' : '🔐 Reset Password'}
+            </Typography>
+          </Box>
+        ) : (
+          <Tabs
+            value={tab}
+            onChange={handleTabChange}
           variant="fullWidth"
           sx={{
             mb: 2.5,
@@ -308,6 +414,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             }}
           />
         </Tabs>
+        )}
 
         {/* Linh vật tương tác (Random mỗi lần mở: Mèo Mướp Vàng / Cún Shiba / Gấu Trúc) */}
         <AuthInteractiveMascot
@@ -321,6 +428,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
           typingPulseKey={typingPulseKey}
           hasError={Boolean(errorMsg)}
         />
+
+        {successMsg && (
+          <Alert
+            severity="success"
+            sx={{
+              mb: 2,
+              borderRadius: '12px',
+              fontSize: '0.82rem',
+              bgcolor: isDark ? 'rgba(6, 78, 59, 0.25)' : undefined,
+              border: isDark ? '1px solid rgba(52, 211, 153, 0.3)' : undefined,
+            }}
+          >
+            {successMsg}
+          </Alert>
+        )}
 
         {errorMsg && (
           <Alert
@@ -341,8 +463,124 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
           </Alert>
         )}
 
-        {/* Tab 1: Login Form */}
-        {tab === 'login' ? (
+        {isForgotMode ? (
+          <Box
+            component="form"
+            onSubmit={forgotStep === 'request' ? handleRequestOtp : handleResetPasswordSubmit}
+            sx={{ display: 'flex', flexDirection: 'column', gap: 1.8 }}
+          >
+            <TextField
+              size="small"
+              fullWidth
+              required
+              type="email"
+              autoComplete="email"
+              label="Email"
+              value={forgotEmail}
+              disabled={forgotStep === 'verify' || loading}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <EmailIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            {forgotStep === 'verify' && (
+              <>
+                <TextField
+                  size="small"
+                  fullWidth
+                  required
+                  label={lang === 'vi' ? 'Mã OTP 6 chữ số' : '6-digit OTP'}
+                  autoComplete="one-time-code"
+                  inputProps={{ inputMode: 'numeric', maxLength: 6, pattern: '[0-9]{6}' }}
+                  value={forgotOtp}
+                  onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <OtpIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  required
+                  type={showForgotNewPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  inputProps={{ maxLength: 128 }}
+                  label={lang === 'vi' ? 'Mật khẩu mới' : 'New password'}
+                  helperText={lang === 'vi' ? 'Tối thiểu 8 ký tự.' : 'At least 8 characters.'}
+                  value={forgotNewPassword}
+                  onChange={(e) => setForgotNewPassword(e.target.value)}
+                  InputProps={{
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          size="small"
+                          aria-label={showForgotNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          onClick={() => setShowForgotNewPassword((value) => !value)}
+                        >
+                          {showForgotNewPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  required
+                  type={showForgotConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  inputProps={{ maxLength: 128 }}
+                  label={lang === 'vi' ? 'Xác nhận mật khẩu mới' : 'Confirm new password'}
+                  value={forgotConfirmPassword}
+                  onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                  InputProps={{
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          size="small"
+                          aria-label={showForgotConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          onClick={() => setShowForgotConfirmPassword((value) => !value)}
+                        >
+                          {showForgotConfirmPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="small"
+                  variant="text"
+                  disabled={loading || resendCooldown > 0}
+                  onClick={() => void handleRequestOtp()}
+                  sx={{ alignSelf: 'flex-end', textTransform: 'none' }}
+                >
+                  {resendCooldown > 0
+                    ? (lang === 'vi' ? `Gửi lại mã sau ${resendCooldown}s` : `Resend code in ${resendCooldown}s`)
+                    : (lang === 'vi' ? 'Gửi lại mã OTP' : 'Resend OTP')}
+                </Button>
+              </>
+            )}
+
+            <Button type="submit" variant="contained" fullWidth disabled={loading}>
+              {loading
+                ? (lang === 'vi' ? 'Đang xử lý...' : 'Processing...')
+                : forgotStep === 'request'
+                  ? (lang === 'vi' ? 'Gửi mã OTP' : 'Send OTP')
+                  : (lang === 'vi' ? 'Đặt lại mật khẩu' : 'Reset password')}
+            </Button>
+          </Box>
+        ) : tab === 'login' ? (
+          /* Tab 1: Login Form */
           <Box ref={loginFormRef} component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, position: 'relative', ...(loginShake ? { animation: 'authModalShake 0.55s ease-in-out' } : {}), '@keyframes authModalShake': { '0%, 100%': { transform: 'translateX(0)' }, '15%, 45%, 75%': { transform: 'translateX(-9px) rotate(-1deg)' }, '30%, 60%, 90%': { transform: 'translateX(9px) rotate(1deg)' } } }}>
             <TextField
               size="small"
@@ -422,6 +660,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ),
               }}
             />
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: -0.5, mb: 0.5 }}>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                  setForgotStep('request');
+                  setTab('login');
+                  setIsForgotMode(true);
+                  setForgotEmail(loginIdentifier.includes('@') ? loginIdentifier.trim() : '');
+                }}
+                sx={{
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  color: isDark ? '#93c5fd' : '#2563eb',
+                  p: 0,
+                  minWidth: 0,
+                  '&:hover': { background: 'transparent', textDecoration: 'underline' },
+                }}
+              >
+                {lang === 'vi' ? 'Quên mật khẩu?' : 'Forgot password?'}
+              </Button>
+            </Box>
 
             <Button
               type="submit"
@@ -648,6 +912,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                 ),
               }}
             />
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: -0.5, mb: 0.5 }}>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                  setForgotStep('request');
+                  setTab('login');
+                  setIsForgotMode(true);
+                  setForgotEmail(loginIdentifier.includes('@') ? loginIdentifier.trim() : '');
+                }}
+                sx={{
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  color: isDark ? '#93c5fd' : '#2563eb',
+                  p: 0,
+                  minWidth: 0,
+                  '&:hover': { background: 'transparent', textDecoration: 'underline' },
+                }}
+              >
+                {lang === 'vi' ? 'Quên mật khẩu?' : 'Forgot password?'}
+              </Button>
+            </Box>
 
             <Button
               type="submit"

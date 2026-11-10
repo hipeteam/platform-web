@@ -19,6 +19,27 @@ const LifeGuidePage = lazy(() =>
 const ExtensionHubPage = lazy(() =>
   import('@/pages/ExtensionHubPage').then((m) => ({ default: m.ExtensionHubPage }))
 );
+const GameHubPage = lazy(() =>
+  import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
+);
+const FactionSurvivalPage = lazy(() =>
+  import('@/features/faction-survival/FactionSurvivalPage').then((m) => ({ default: m.FactionSurvivalPage }))
+);
+const FactionSurvivalArtPrototypePage = import.meta.env.DEV
+  ? lazy(() =>
+    import('@/features/faction-survival-art-prototype').then((m) => ({ default: m.ArtPrototypePage }))
+  )
+  : null;
+const FactionSurvivalMapBlockoutPage = import.meta.env.DEV
+  ? lazy(() =>
+    import('@/features/faction-survival-map-blockout').then((m) => ({ default: m.MapBlockoutPage }))
+  )
+  : null;
+const FactionSurvivalHudPrototypePage = import.meta.env.DEV
+  ? lazy(() =>
+    import('@/features/faction-survival-hud-prototype').then((m) => ({ default: m.HudPrototypePage }))
+  )
+  : null;
 const TableSchemaPage = lazy(() =>
   import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
 );
@@ -108,6 +129,19 @@ export const appRouter = createBrowserRouter([
       { index: true, element: <DaylightPage /> },
       { path: 'daylight', element: <DaylightPage /> },
       { path: 'hub', element: <ExtensionHubPage /> },
+      { path: 'games', element: <GameHubPage /> },
+      { path: 'games/birdie-bash', element: <GameHubPage /> },
+      { path: 'games/faction-survival', element: <FactionSurvivalPage /> },
+      ...(FactionSurvivalArtPrototypePage
+        ? [{ path: '__prototypes/faction-survival-art', element: <FactionSurvivalArtPrototypePage /> }]
+        : []),
+      ...(FactionSurvivalMapBlockoutPage
+        ? [{ path: '__prototypes/faction-survival-map', element: <FactionSurvivalMapBlockoutPage /> }]
+        : []),
+      ...(FactionSurvivalHudPrototypePage
+        ? [{ path: '__prototypes/faction-survival-hud', element: <FactionSurvivalHudPrototypePage /> }]
+        : []),
+      { path: 'birdie-bash', element: <Navigate to="/games/birdie-bash" replace /> },
       { path: 'table-schema', element: <TableSchemaPage /> },
       { path: 'tablesnap', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },

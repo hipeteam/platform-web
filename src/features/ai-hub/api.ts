@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+﻿import { useQuery } from '@tanstack/react-query'
 import { api as client } from '@/services/api'
 import type {
   AiHubAccount,
@@ -24,6 +24,14 @@ client.interceptors.request.use((config) => {
   }
   return config
 })
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('ai-hub:token-refreshed', ((e: CustomEvent<{ token: string }>) => {
+    if (e.detail?.token) {
+      aiHubBearerToken = e.detail.token
+    }
+  }) as EventListener)
+}
 
 export function setAiHubBearerToken(token: string | null): void {
   aiHubBearerToken = token
@@ -55,6 +63,17 @@ export async function getAiHubCurrentIdentity(): Promise<AiHubIdentity> {
 
 export async function logoutAiHub(): Promise<void> {
   await client.post('/ai-hub/auth/logout')
+}
+
+export interface AiHubRefreshResponse {
+  access_token: string
+  token_type: 'bearer'
+  expires_in: number
+}
+
+export async function refreshAiHubSession(): Promise<AiHubRefreshResponse> {
+  const { data } = await client.post<AiHubRefreshResponse>('/ai-hub/auth/refresh')
+  return data
 }
 
 export async function getAiHubProviders(): Promise<AiHubProvider[]> {
@@ -106,6 +125,11 @@ export async function updateUserQuota(quotaId: number, payload: Partial<UserQuot
 
 export async function deleteUserQuota(quotaId: number): Promise<void> {
   await client.delete(`/ai-hub/user-quotas/${quotaId}`)
+}
+
+export async function rolloverUserQuotaResets(): Promise<{ ok: boolean; updated_count: number; evaluated_at: string }> {
+  const { data } = await client.post<{ ok: boolean; updated_count: number; evaluated_at: string }>('/ai-hub/user-quotas/rollover-resets')
+  return data
 }
 
 export async function createUserQuotaAgentToken(quotaId: number): Promise<UserQuotaAgentToken> {

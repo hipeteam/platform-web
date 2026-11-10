@@ -34,6 +34,7 @@ interface MenuItem {
   label: string;
   shortLabel: string;
   icon: React.ReactElement;
+  isExternal?: boolean;
 }
 
 export function Layout({ children }: LayoutProps) {
@@ -52,9 +53,9 @@ export function Layout({ children }: LayoutProps) {
       icon: <DaylightIcon />,
     },
     {
-      path: '/anima-arena',
-      label: lang === 'vi' ? 'Đấu trường trực tuyến' : 'Online Arena',
-      shortLabel: lang === 'vi' ? 'Đấu trường' : 'Arena',
+      path: '/games',
+      label: lang === 'vi' ? 'Trung tâm trò chơi' : 'Game Hub',
+      shortLabel: lang === 'vi' ? 'Trò chơi' : 'Games',
       icon: <GameIcon />,
     },
     {
@@ -90,6 +91,9 @@ export function Layout({ children }: LayoutProps) {
     }
     if (path === '/hub') {
       return location.pathname === '/hub';
+    }
+    if (path === '/games') {
+      return location.pathname.startsWith('/games') || location.pathname.startsWith('/anima-arena') || location.pathname === '/arena';
     }
     if (path === '/tablesnap') {
       return location.pathname.startsWith('/tablesnap') || location.pathname === '/table-schema';
@@ -374,11 +378,14 @@ export function Layout({ children }: LayoutProps) {
         >
           {menuItems.map((item) => {
             const active = isActive(item.path);
+            const isExt = Boolean(item.isExternal);
             return (
               <Tooltip key={item.path} title={item.label} placement="right" arrow>
                 <Box
-                  component={Link}
-                  to={item.path}
+                  component={isExt ? 'a' : Link}
+                  {...(isExt
+                    ? { href: item.path, target: '_blank', rel: 'noopener noreferrer' }
+                    : { to: item.path })}
                   aria-label={item.label}
                   sx={{
                     position: 'relative',
@@ -573,11 +580,14 @@ export function Layout({ children }: LayoutProps) {
       >
         {menuItems.map((item) => {
           const active = isActive(item.path);
+          const isExt = Boolean(item.isExternal);
           return (
             <Box
               key={item.path}
-              component={Link}
-              to={item.path}
+              component={isExt ? 'a' : Link}
+              {...(isExt
+                ? { href: item.path, target: '_blank', rel: 'noopener noreferrer' }
+                : { to: item.path })}
               sx={{
                 display: 'flex',
                 flexDirection: 'column',

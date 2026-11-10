@@ -387,7 +387,7 @@ export function julianDay(year: number, month: number, day: number): number {
     - 32045;
 }
 
-/** Spoken lunar date. Day 1–10 uses “mùng”; a leap month is marked nhuận. */
+/** Spoken lunar date. Day 1–10 uses “Mùng”; a leap month is marked nhuận. */
 export function lunarDateLabel(date: Date): { vi: string; en: string } {
   const parts = new Intl.DateTimeFormat('en-u-ca-chinese', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -398,8 +398,8 @@ export function lunarDateLabel(date: Date): { vi: string; en: string } {
   const monthRaw = parts.find((part) => part.type === 'month')?.value ?? '';
   const leap = monthRaw.endsWith('bis');
   const month = Number.parseInt(monthRaw, 10);
-  const dayVi = day <= 10 ? `mùng ${day}` : String(day);
-  const monthVi = leap ? `tháng ${month} nhuận` : `tháng ${month}`;
+  const dayVi = day <= 10 ? `Mùng ${day}` : String(day);
+  const monthVi = leap ? `Tháng ${month} nhuận` : `Tháng ${month}`;
   return {
     vi: `${dayVi} ${monthVi}`,
     en: leap ? `lunar day ${day} of leap month ${month}` : `lunar day ${day} of month ${month}`,
@@ -656,8 +656,8 @@ export function dayFortune(input: {
         ? `${lot.summary.vi} (Âm lịch: ${lunar.vi} · Màu hợp ngày: ${dayColor.vi}, hướng ${direction.vi}).`
         : `${lot.summary.en} (Lunar: ${lunar.en} · Day color: ${dayColor.en}, direction ${direction.en}).`,
       note: input.lang === 'vi'
-        ? 'Nhập năm sinh bên dưới nếu muốn xem thêm độ hợp/khắc theo tuổi của bạn.'
-        : 'Enter your birth year below to see how today aligns with your zodiac sign.',
+        ? 'Gieo quẻ đầu ngày để tham khảo xu hướng năng lượng và phong thủy làm việc.'
+        : 'Daily fortune for mindful workflow and workplace harmony.',
       accent: dayColor.accent,
       lunarLabel: input.lang === 'vi' ? lunar.vi : lunar.en,
       dayElement: pillar.element,

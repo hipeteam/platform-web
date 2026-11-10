@@ -1,0 +1,241 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+const roomId = 'room-realtime-e2e';
+const playerId = 'player-blue';
+
+test('joins a realtime lobby, starts a match and renders server-authoritative state', async ({ page }) => {
+  const clientMessages: Array<Record<string, unknown>> = [];
+  let guestReady = false;
+  let ticketRequests = 0;
+  let socketConnections = 0;
+  let closeFirstSocket: (() => void) | null = null;
+  const muiWarnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning' && message.text().startsWith('MUI:')) {
+      muiWarnings.push(message.text());
+    }
+  });
+
+  await page.route('**/api/realtime/games/faction-survival/ticket', async (route) => {
+    ticketRequests += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ticket: 'e2e-ticket',
+        ws_url: 'ws://127.0.0.1:3000/api/realtime/games/faction-survival/ws',
+        player_id: playerId,
+        room_id: roomId,
+        expires_at: Date.now() + 60_000,
+      }),
+    });
+  });
+  await page.routeWebSocket('**/api/realtime/games/faction-survival/ws', (socket) => {
+    socketConnections += 1;
+    const connectionNumber = socketConnections;
+    if (connectionNumber === 1) {
+      closeFirstSocket = () => socket.close({ code: 1001, reason: 'Simulated network interruption' });
+    }
+    socket.onMessage((data) => {
+      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      clientMessages.push(message);
+
+      if (message.type === 'FS_JOIN') {
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_ROOM_JOINED',
+          roomId,
+          playerId,
+          hostPlayerId: playerId,
+          isHost: true,
+        }));
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_LOBBY_STATE',
+          roomId,
+          hostPlayerId: playerId,
+          players: [
+            { playerId, isReady: false },
+            { playerId: 'player-red', isReady: guestReady },
+          ],
+          canStart: false,
+        }));
+        if (connectionNumber > 1) {
+          socket.send(JSON.stringify({
+            protocol: 'v1',
+            type: 'FS_STATE_SNAPSHOT',
+            roomId,
+            serverTick: 10,
+            sequenceNumber: 3,
+            timestamp: new Date().toISOString(),
+            matchTimeRemainingSec: 1190,
+            isOvertime: false,
+            status: 'ACTIVE',
+            scores: { blue: 0, red: 0, zombieConversions: 0 },
+            players: [
+              {
+                playerId,
+                faction: 'BLUE',
+                characterClass: 'WARRIOR',
+                x: 333,
+                y: 400,
+                vx: 0,
+                vy: 0,
+                facing: 'right',
+                hp: 1000,
+                maxHp: 1000,
+                infectionMeter: 0,
+                isDowned: false,
+                carriedFlag: null,
+                isAlive: true,
+                inGraveyardHabitat: false,
+              },
+            ],
+            structures: [],
+            flags: {
+              blue: { faction: 'BLUE', state: 'AT_BASE', carrierPlayerId: null, x: 118, y: 510, baseX: 118, baseY: 510 },
+              red: { faction: 'RED', state: 'AT_BASE', carrierPlayerId: null, x: 1482, y: 510, baseX: 1482, baseY: 510 },
+            },
+          }));
+        }
+      } else if (message.type === 'FS_SET_READY') {
+        guestReady = true;
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_LOBBY_STATE',
+          roomId,
+          hostPlayerId: playerId,
+          players: [
+            { playerId, isReady: true },
+            { playerId: 'player-red', isReady: guestReady },
+          ],
+          canStart: true,
+        }));
+      } else if (message.type === 'FS_START_MATCH') {
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_MATCH_EVENT',
+          roomId,
+          sequenceNumber: 1,
+          timestamp: new Date().toISOString(),
+          eventType: 'MATCH_START',
+          payload: {},
+        }));
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_STATE_SNAPSHOT',
+          roomId,
+          serverTick: 0,
+          sequenceNumber: 2,
+          timestamp: new Date().toISOString(),
+          matchTimeRemainingSec: 1200,
+          isOvertime: false,
+          status: 'ACTIVE',
+          scores: { blue: 0, red: 0, zombieConversions: 0 },
+          players: [
+            {
+              playerId,
+              faction: 'BLUE',
+              characterClass: 'WARRIOR',
+              x: 118,
+              y: 510,
+              vx: 0,
+              vy: 0,
+              facing: 'right',
+              hp: 1000,
+              maxHp: 1000,
+              infectionMeter: 0,
+              isDowned: false,
+              carriedFlag: null,
+              isAlive: true,
+              inGraveyardHabitat: false,
+            },
+            {
+              playerId: 'player-red',
+              faction: 'RED',
+              characterClass: 'RANGER',
+              x: 1482,
+              y: 510,
+              vx: 0,
+              vy: 0,
+              facing: 'left',
+              hp: 1000,
+              maxHp: 1000,
+              infectionMeter: 0,
+              isDowned: false,
+              carriedFlag: null,
+              isAlive: true,
+              inGraveyardHabitat: false,
+            },
+          ],
+          structures: [
+            { structureId: 'blue_castle_gate', structureType: 'GATE', ownerFaction: 'BLUE', currentHp: 2000, maxHp: 2000, isBreached: false },
+            { structureId: 'red_castle_gate', structureType: 'GATE', ownerFaction: 'RED', currentHp: 2000, maxHp: 2000, isBreached: false },
+          ],
+          flags: {
+            blue: { faction: 'BLUE', state: 'AT_BASE', carrierPlayerId: null, x: 118, y: 510, baseX: 118, baseY: 510 },
+            red: { faction: 'RED', state: 'AT_BASE', carrierPlayerId: null, x: 1482, y: 510, baseX: 1482, baseY: 510 },
+          },
+        }));
+      } else if (message.type === 'FS_ACTION_INTENT') {
+        socket.send(JSON.stringify({
+          protocol: 'v1',
+          type: 'FS_ACTION_ACK',
+          roomId,
+          actionId: message.actionId,
+          success: true,
+        }));
+      }
+    });
+  });
+
+  await page.goto('/games/faction-survival');
+  await page.evaluate(() => window.localStorage.setItem('anima_cloud_token', 'e2e-test-token'));
+  await page.getByRole('textbox', { name: /room code|mã phòng/i }).fill(roomId);
+  await page.getByRole('button', { name: /connect to room|kết nối phòng/i }).click();
+  await expect(page.getByRole('heading', { name: /lobby|sảnh chờ/i })).toBeVisible();
+  await expect(page.getByText('player-red')).toBeVisible();
+
+  await page.getByRole('button', { name: /ready|sẵn sàng/i }).click();
+  await expect(page.getByRole('button', { name: /start match|bắt đầu trận/i })).toBeEnabled();
+  await page.getByRole('button', { name: /start match|bắt đầu trận/i }).click();
+
+  await expect(page.getByRole('heading', { name: /authoritative match state|trạng thái trận authoritative/i })).toBeVisible();
+  await expect(page.getByRole('group', { name: /player positions|vị trí người chơi/i })).toBeVisible();
+  await expect(page.getByText('1000/1000 HP').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /move up|di chuyển lên/i })).toBeVisible();
+  await expect(page.locator('main canvas')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const accessibility = await new AxeBuilder({ page }).include('main').analyze();
+  expect(accessibility.violations).toEqual([]);
+
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => clientMessages.some((message) => message.type === 'FS_INPUT_INTENT' && message.dx === 1)).toBe(true);
+  await page.keyboard.up('ArrowRight');
+
+  await page.getByLabel(/target|mục tiêu/i).click();
+  await page.getByRole('option', { name: /player-red/i }).click();
+  await page.getByRole('button', { name: /attack opposing target|tấn công mục tiêu/i }).click();
+  await expect(page.getByRole('alert')).toContainText(/server accepted|máy chủ đã nhận/i);
+  await expect(page.getByRole('img', { name: /player-blue, Blue, x 118, y 510/i })).toBeVisible();
+  await expect.poll(() => clientMessages.some(
+    (message) => message.type === 'FS_ACTION_INTENT' && message.targetEntityId === 'player-red'
+  )).toBe(true);
+
+  if (test.info().project.name === 'mobile-320') {
+    const moveLeft = page.getByRole('button', { name: /move left|di chuyển trái/i });
+    await moveLeft.dispatchEvent('pointerdown');
+    await expect.poll(() => clientMessages.some(
+      (message) => message.type === 'FS_INPUT_INTENT' && message.dx === -1
+    )).toBe(true);
+    await moveLeft.dispatchEvent('pointerup');
+  }
+
+  closeFirstSocket?.();
+  await expect(page.getByText(/connection lost|mất kết nối/i)).toBeVisible();
+  await expect.poll(() => ticketRequests).toBeGreaterThan(1);
+  await expect(page.getByRole('img', { name: /player-blue, Blue, x 333, y 400/i })).toBeVisible();
+  await expect(page.getByText(/kết nối: đã kết nối|connection: connected/i)).toBeVisible();
+  expect(muiWarnings).toEqual([]);
+});

@@ -116,6 +116,22 @@ describe('beastEconomy battle payouts', () => {
         listedGems: 260,
       }).gems,
     ).toBe(0);
+    expect(
+      resolveBattlePayout({
+        mode: 'ai',
+        firstClear: true,
+        listedGold: 3000,
+        listedGems: 0,
+      }).gold,
+    ).toBe(3000);
+    expect(
+      resolveBattlePayout({
+        mode: 'ai',
+        firstClear: true,
+        listedGold: 500,
+        listedGems: 0,
+      }).gold,
+    ).toBe(500);
   });
 
   it('charges 1, 2, and 3 stamina on a bar of 10', () => {

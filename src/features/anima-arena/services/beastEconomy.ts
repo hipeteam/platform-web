@@ -123,7 +123,7 @@ export function resolveBattlePayout(input: BattlePayoutInput): BattlePayout {
   }
   if (input.mode === 'ai') {
     return {
-      gold: Math.min(input.listedGold, 180),
+      gold: input.listedGold,
       gems: 0,
       shards: 0,
       food: 1,

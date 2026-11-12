@@ -1,0 +1,371 @@
+{
+  "phase": "6D-1",
+  "screen": "Anima Arena - Sanctuary / Habitat",
+  "route": "/anima-arena/sanctuary",
+  "sourceFiles": [
+    "src/pages/AnimaArenaPage.tsx",
+    "src/features/anima-arena/components/BeastSanctuary.tsx",
+    "src/features/anima-arena/components/BeastDetailPanel.tsx",
+    "src/features/anima-arena/components/CampaignOnboarding.tsx",
+    "src/features/anima-arena/components/DailyCheckInModal.tsx",
+    "src/features/anima-arena/services/beastInventoryService.ts",
+    "src/features/anima-arena/types/beast.types.ts",
+    "src/features/anima-arena/services/beastCatalog.ts"
+  ],
+  "states": [
+    {
+      "id": "SANC_ROUTE_ENTRY",
+      "name": "Sanctuary Route Entry",
+      "type": "navigation",
+      "trigger": "User navigates to /anima-arena/sanctuary or HUD tab 'Chuồng'",
+      "ui": "AnimaArenaPage sets beastSubTab='sanctuary' and renders BeastSanctuary view='habitat' in full-bleed non-scrolling pane",
+      "dataDependencies": [
+        "router location/pathname",
+        "beasts",
+        "activeBeast",
+        "teamSlots",
+        "resources"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Sanctuary and beasts roster share BeastSanctuary component with different view prop."
+    },
+    {
+      "id": "SANC_BIOME_UNLOCKED_ACTIVE",
+      "name": "Biome Unlocked Active",
+      "type": "biome",
+      "trigger": "Selected biome is included in unlockedBiomes (getUnlockedBiomes)",
+      "ui": "Header shows biome short name, level/capacity chip, optional upgrade button (level < 5), biome switcher; habitat field interactive; bottom action bar shows unlocked actions",
+      "dataDependencies": [
+        "unlockedBiomes",
+        "biomeLevels",
+        "current biome config",
+        "beasts.length",
+        "maxRoamingCapacity"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Default unlocked biome includes forest; persisted in storage via service."
+    },
+    {
+      "id": "SANC_BIOME_LOCKED_PREVIEW",
+      "name": "Biome Locked Preview",
+      "type": "biome",
+      "trigger": "User selects a biome not in unlockedBiomes via biome switcher; isCurrentBiomeUnlocked becomes false",
+      "ui": "3D scene updates to selected biome; centered lock overlay displays biome icon/name/cost, current resource sufficiency, and 'Mở Khóa Ngay' unlock CTA; bottom bar shows locked helper strip",
+      "dataDependencies": [
+        "HABITAT_UNLOCK_COST",
+        "resources.gold",
+        "resources.gems",
+        "selected biome"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Preview selection is local UI state; unlock executed directly from overlay handler (no confirm dialog)."
+    },
+    {
+      "id": "SANC_BIOME_UNLOCK_ACTION",
+      "name": "Biome Unlock Action",
+      "type": "action",
+      "trigger": "User activates unlock CTA in locked overlay (enabled when resources sufficient)",
+      "ui": "Calls unlockBiome; on success refreshes unlocked biomes, selects biome, refreshes data and sets actionFeedback; on failure sets actionFeedback",
+      "dataDependencies": [
+        "beastInventoryService.unlockBiome",
+        "resources",
+        "HABITAT_UNLOCK_COST"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Direct unlock path differs from upgrade confirm flow."
+    },
+    {
+      "id": "SANC_BIOME_UPGRADE_AVAILABLE",
+      "name": "Biome Upgrade Available",
+      "type": "progression",
+      "trigger": "Current biome unlocked and biome level < 5",
+      "ui": "Header shows upgrade button with cost tooltip/current biome context; clicking opens habitat confirm dialog (upgrade)",
+      "dataDependencies": [
+        "biomeLevels[currentBiome]",
+        "resources.gold"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Upgrade cost in UI derived as currentBiomeLevel * 800 gold; service enforces max level 5 and cost."
+    },
+    {
+      "id": "SANC_BIOME_UPGRADE_MAX",
+      "name": "Biome Upgrade Max Level",
+      "type": "progression",
+      "trigger": "Current biome unlocked and biome level >= 5",
+      "ui": "No upgrade button shown in header",
+      "dataDependencies": [
+        "biomeLevels[currentBiome]"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Max-level messaging only implicit by absence of CTA."
+    },
+    {
+      "id": "SANC_BIOME_CONFIRM_DIALOG",
+      "name": "Habitat Confirm Dialog",
+      "type": "dialog",
+      "trigger": "habitatConfirm set to {type:'upgrade', biome} (or {type:'unlock', biome} if used)",
+      "ui": "Dialog shows target biome, action-specific copy/cost preview and Confirm/Cancel actions; confirm executes upgrade or unlock and closes dialog",
+      "dataDependencies": [
+        "habitatConfirm",
+        "BIOME_CONFIG",
+        "HABITAT_UNLOCK_COST",
+        "biomeLevels"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Upgrade uses this dialog; unlock dialog branch exists but current primary unlock path is overlay direct call."
+    },
+    {
+      "id": "SANC_HABITAT_SCENE_READY",
+      "name": "3D Habitat Scene Rendered",
+      "type": "presentation",
+      "trigger": "Habitat view mounted and biome selected; canvas ref available",
+      "ui": "Three.js canvas renders sky/island/pen/props based on biome palette; resize observer syncs canvas; viewport registration and cleanup on unmount/biome change",
+      "dataDependencies": [
+        "habitatCanvasRef",
+        "biome",
+        "threeModelCache/organicScenery loaders"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "3D prop load failures are caught and ignored; no explicit user-facing error state."
+    },
+    {
+      "id": "SANC_SCENE_ASSET_ERROR",
+      "name": "3D Scene Asset Load Issue",
+      "type": "error",
+      "trigger": "Environment prop/model load promise rejects during habitat scene setup",
+      "ui": "No explicit UI error or fallback message; failed prop omitted silently",
+      "dataDependencies": [
+        "loadEnvironmentProp3D"
+      ],
+      "implementationStatus": "NOT FOUND IN CURRENT IMPLEMENTATION",
+      "notes": "Catch block ignores errors; marked as missing explicit state handling."
+    },
+    {
+      "id": "SANC_ROAMING_AGENTS_SYNCED",
+      "name": "Roaming Agents Synced",
+      "type": "population",
+      "trigger": "Beasts/capacity change; allowed beasts = first maxRoamingCapacity beasts",
+      "ui": "Roaming agents created/retained in pen with positions/mood bubbles; DOM nodes represent roaming beasts in habitat field",
+      "dataDependencies": [
+        "beasts",
+        "maxRoamingCapacity",
+        "penMotionRef",
+        "roamingAgents"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Roaming selection is implicit slice order; no user assignment UI."
+    },
+    {
+      "id": "SANC_ROAMING_MOTION_ACTIVE",
+      "name": "Roaming Motion Active",
+      "type": "interaction",
+      "trigger": "Habitat view active and prefers-reduced-motion is false",
+      "ui": "RAF loop updates agent motion, collision/avoidance, wandering/idle turns, food chase/eat behavior, and direct DOM positioning/facing",
+      "dataDependencies": [
+        "prefersReducedMotion",
+        "penMotionRef",
+        "droppedFoodsRef"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Motion logic is presentation/gamefeel in UI layer; not gameplay simulation contract."
+    },
+    {
+      "id": "SANC_ROAMING_MOTION_REDUCED",
+      "name": "Roaming Motion Reduced",
+      "type": "accessibility",
+      "trigger": "prefers-reduced-motion is true",
+      "ui": "RAF motion loop not started; agents remain placed without animated roaming updates",
+      "dataDependencies": [
+        "prefersReducedMotion"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Static interaction/selection still available; food-bounce animation separately reduced via CSS media query."
+    },
+    {
+      "id": "SANC_BEAST_SELECT_AND_PET",
+      "name": "Roaming Beast Select + Pet",
+      "type": "care",
+      "trigger": "User clicks/taps a roaming beast in habitat",
+      "ui": "Selects active beast, calls petBeast, updates selected beast/mood bubble feedback and global data refresh based on service result",
+      "dataDependencies": [
+        "onSelectActiveBeast",
+        "beastInventoryService.petBeast",
+        "PET_COOLDOWN_MS (service)"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Selection and pet are coupled in same click; cooldown timing not displayed as timer."
+    },
+    {
+      "id": "SANC_FEED_ACTION",
+      "name": "Feed / Drop Food Action",
+      "type": "care",
+      "trigger": "User activates 'Cho ăn' in bottom bar or feed action path for active beast",
+      "ui": "Consumes 1 food bait via feedBeast for activeBeast when available, drops visual food in pen, sets actionFeedback, refreshes data; disabled/blocked when no food bait",
+      "dataDependencies": [
+        "resources.foodBait",
+        "activeBeast",
+        "beastInventoryService.feedBeast"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Dropped food can be consumed by roaming agent logic; bond gain handled by service."
+    },
+    {
+      "id": "SANC_PET_ACTIVE_BEAST_ACTION",
+      "name": "Pet Active Beast Action",
+      "type": "care",
+      "trigger": "User activates bottom bar 'Vuốt ve' button",
+      "ui": "Invokes handleClickHabitatBeast(activeBeast) to select/pet active beast and show service feedback",
+      "dataDependencies": [
+        "activeBeast",
+        "beastInventoryService.petBeast"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Target is active beast, not explicitly user-reselected in this control."
+    },
+    {
+      "id": "SANC_AFK_PENDING",
+      "name": "AFK Rewards Pending",
+      "type": "economy",
+      "trigger": "peekAfkHabitatRewards returns gold > 0 (or pending rewards available)",
+      "ui": "Bottom bar collect CTA shows accumulated reward amounts and enabled collect affordance styling/label",
+      "dataDependencies": [
+        "peekAfkHabitatRewards",
+        "unlockedBiomes",
+        "biomeLevels",
+        "AFK_MAX_HOURS",
+        "AFK_GOLD_PER_HOUR",
+        "AFK_FOOD_PER_HOUR"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Peek polled every 15s and on mount; first visit initializes AFK clock."
+    },
+    {
+      "id": "SANC_AFK_WAITING",
+      "name": "AFK Rewards Waiting / None Pending",
+      "type": "economy",
+      "trigger": "peekAfkHabitatRewards returns gold == 0 (or no collectable amount)",
+      "ui": "Collect CTA shows waiting label/state; action still callable and reports 'Chưa có gì để thu.' when collected empty",
+      "dataDependencies": [
+        "peekAfkHabitatRewards"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "No ETA/progress indicator beyond waiting label."
+    },
+    {
+      "id": "SANC_AFK_COLLECT_ACTION",
+      "name": "AFK Collect Action",
+      "type": "economy",
+      "trigger": "User activates AFK collect CTA",
+      "ui": "Calls collectAfkHabitatRewards, resets local AFK peek to zero, shows actionFeedback with collected amounts or empty message, refreshes data",
+      "dataDependencies": [
+        "beastInventoryService.collectAfkHabitatRewards",
+        "resources"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Rewards and scaling are service-defined."
+    },
+    {
+      "id": "SANC_WAY_QUEST_PROMPT_READY",
+      "name": "Way Quest Prompt Ready",
+      "type": "onboarding",
+      "trigger": "HabitatNextStep finds next incomplete way quest with state 'ready'",
+      "ui": "Absolute button shows claimable reward/task label; click claims quest, triggers refresh callbacks",
+      "dataDependencies": [
+        "beastInventoryService.wayQuestState",
+        "beastInventoryService.claimWayQuest"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Tasks: team/clear/summon; completion after all claimed handled in service."
+    },
+    {
+      "id": "SANC_WAY_QUEST_PROMPT_WAITING",
+      "name": "Way Quest Prompt Waiting",
+      "type": "onboarding",
+      "trigger": "Next way quest exists but state is not ready",
+      "ui": "Absolute button shows task label and navigates to target place (roster/map/summon) on click",
+      "dataDependencies": [
+        "HabitatNextStep",
+        "onOpenRoster/onOpenCampaign/onOpenSummon callbacks"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "No prompt shown when all way quests done."
+    },
+    {
+      "id": "SANC_ACTION_FEEDBACK",
+      "name": "Transient Action Feedback",
+      "type": "feedback",
+      "trigger": "Handlers set actionFeedback after care, biome, team, codex/detail actions or service responses",
+      "ui": "Caption text rendered above bottom action bar in habitat view",
+      "dataDependencies": [
+        "actionFeedback local state",
+        "service result messages"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Not a structured notification system; no live-region semantics found in source."
+    },
+    {
+      "id": "SANC_DAILY_CHECKIN_MODAL",
+      "name": "Daily Check-in Modal",
+      "type": "dialog",
+      "trigger": "User activates habitat check-in button or other entry points; modal open state controlled locally",
+      "ui": "DailyCheckInModal opens/closes; on claimed refreshes data and local check-in status",
+      "dataDependencies": [
+        "checkInOpen",
+        "DailyCheckInModal",
+        "beastInventoryService.getDailyCheckInStatus"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Modal component internals audited only at integration boundary."
+    },
+    {
+      "id": "SANC_TEAM_FORMATION_MODAL",
+      "name": "Team Formation Modal",
+      "type": "dialog",
+      "trigger": "User activates formation/team CTA when onOpenRoster not used (or team modal path in habitat)",
+      "ui": "Dialog with TacticalFormationBoard and roster interactions/drag affordances; close updates local modal state",
+      "dataDependencies": [
+        "openTeamModal",
+        "teamSlots/beasts",
+        "TacticalFormationBoard",
+        "onUpdateTeam"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Habitat passes onOpenRoster to navigate to beasts tab in page; modal remains available in component implementation."
+    },
+    {
+      "id": "SANC_CODEX_DIALOG",
+      "name": "Codex / Handbook Dialog",
+      "type": "dialog",
+      "trigger": "Codex open action in BeastSanctuary UI state (component-owned; entry points depend on view/controls)",
+      "ui": "Filter/search/sort/list and form look/detail presentation for discovered/owned species",
+      "dataDependencies": [
+        "openCodex",
+        "BEAST_CATALOG",
+        "owned/modeled beasts",
+        "filters/search state"
+      ],
+      "implementationStatus": "IMPLEMENTED",
+      "notes": "Large internal surface inside BeastSanctuary; sanctuary habitat primary flow does not center codex but component provides it."
+    },
+    {
+      "id": "SANC_HABITAT_ASSIGNMENT",
+      "name": "Explicit Habitat Assignment / Per-Biome Inhabitants",
+      "type": "management",
+      "trigger": "NOT FOUND IN CURRENT IMPLEMENTATION",
+      "ui": "No UI for assigning specific beasts to specific biomes or managing per-biome residents",
+      "dataDependencies": [],
+      "implementationStatus": "NOT FOUND IN CURRENT IMPLEMENTATION",
+      "notes": "Potential redesign need but requires product/data support if beyond current model."
+    },
+    {
+      "id": "SANC_PERSISTENT_NEEDS_METERS",
+      "name": "Persistent Hunger/Happiness/Cleanliness Needs",
+      "type": "care",
+      "trigger": "NOT FOUND IN CURRENT IMPLEMENTATION",
+      "ui": "No persistent meters/decay indicators; only transient mood bubbles and feed/pet interactions",
+      "dataDependencies": [],
+      "implementationStatus": "NOT FOUND IN CURRENT IMPLEMENTATION",
+      "notes": "Any real needs system would REQUIRE GAMEPLAY SUPPORT."
+    }
+  ]
+}

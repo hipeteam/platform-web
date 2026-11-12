@@ -13,7 +13,6 @@ import {
   Alert,
   Divider,
   Stack,
-  Tooltip,
   ButtonGroup,
 } from '@mui/material';
 import {
@@ -27,7 +26,6 @@ import {
   FlashOn as FlashOnIcon,
   Shield as ShieldIcon,
   CheckCircle as CheckCircleIcon,
-  SportsKabaddi as SportsKabaddiIcon,
 } from '@mui/icons-material';
 
 import {
@@ -35,7 +33,6 @@ import {
   ARMORY_CATALOG,
   type ArmoryItem,
   type PlayerArmoryProfile,
-  type ArmoryCategory,
 } from '../services/factionArmoryService';
 import { CharacterLoadoutPreview } from './CharacterLoadoutPreview';
 

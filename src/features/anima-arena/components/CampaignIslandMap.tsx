@@ -18,7 +18,7 @@ import type { PlayerBeast } from '../types/beast.types';
 import { BEAST_CATALOG } from '../services/beastCatalog';
 import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { CampaignMap2D } from './CampaignMap2D';
-import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import { beastInventoryService } from '../services/beastInventoryService';
 import {
@@ -205,12 +205,11 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
                     border: '1px solid rgba(255,255,255,0.12)',
                   }}
                 >
-                  <MythicBeastVisual
+                  <BeastThumbnail
                     speciesId={enemy.speciesId}
                     element={sp?.element || 'fire'}
-                    stage={(sp?.stage || 1) as 1 | 2 | 3}
-                    rarity={sp?.rarity}
                     size={38}
+                    alt={enemy.name}
                   />
                   <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
                     <Typography variant="caption" sx={{ color: '#f8fafc', fontWeight: 800, fontSize: '0.72rem', display: 'block', lineHeight: 1.1 }}>
@@ -269,7 +268,7 @@ export const CampaignIslandMap: React.FC<CampaignIslandMapProps> = ({
               </Button>
               {onOpenSanctuary && (
                 <Button onClick={onOpenSanctuary} sx={{ color: '#e2e8f0', fontWeight: 800, textTransform: 'none' }}>
-                  Sửa đội
+                  Chuồng & đội hình
                 </Button>
               )}
               </>

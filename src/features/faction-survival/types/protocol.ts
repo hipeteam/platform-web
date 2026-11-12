@@ -12,6 +12,8 @@ export type CharacterClass = HumanClass | 'ZOMBIE_DEFAULT';
 export type ControlMode = 'mouse-aim' | 'keyboard-aim';
 export type FlagState = 'AT_BASE' | 'CARRIED' | 'DROPPED';
 export type StructureType = 'GATE' | 'WALL' | 'DEFENSIVE_TURRET';
+export type MatchMode = 'CTF' | 'CONTROL';
+export type MapVariantId = 'PLAINS_VALLEY' | 'ROCKY_HIGHLANDS' | 'FOREST_EDGE' | 'GRAVEYARD_FOG';
 export type ActionType =
   | 'USE_SKILL'
   | 'LIGHT_ATTACK'
@@ -91,6 +93,8 @@ export interface FsStateSnapshot {
   matchTimeRemainingSec: number;
   isOvertime: boolean;
   status: 'WAITING' | 'STARTING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  matchMode: MatchMode;
+  mapVariantId: MapVariantId;
   scores: { blue: number; red: number; zombieConversions: number };
   players: FsPlayerSnapshot[];
   structures: FsStructureSnapshot[];

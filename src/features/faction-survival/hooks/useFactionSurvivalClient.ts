@@ -16,6 +16,8 @@ import type {
   PreferredRole,
   ActionType,
   ActiveSkillId,
+  MatchMode,
+  MapVariantId,
 } from '../types/protocol';
 import { resolveRealtimeWebSocketUrl } from '@/features/anima-arena/services/realtimeWebSocketUrl';
 
@@ -45,7 +47,7 @@ export interface UseFactionSurvivalClientResult {
     targetEntityId?: string;
   }) => string;
   setReady: (ready: boolean) => void;
-  startMatch: () => void;
+  startMatch: (matchMode?: MatchMode, mapVariant?: MapVariantId) => void;
 }
 
 export function useFactionSurvivalClient({
@@ -181,8 +183,8 @@ export function useFactionSurvivalClient({
     clientRef.current?.setReady(ready);
   }, []);
 
-  const startMatch = useCallback(() => {
-    clientRef.current?.startMatch();
+  const startMatch = useCallback((matchMode?: MatchMode, mapVariant?: MapVariantId) => {
+    clientRef.current?.startMatch(matchMode, mapVariant);
   }, []);
 
   useEffect(() => {

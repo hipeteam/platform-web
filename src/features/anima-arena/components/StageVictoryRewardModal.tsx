@@ -23,7 +23,7 @@ import type { PlayerBeast, BeastElement } from '../types/beast.types';
 import { BEAST_CATALOG } from '../services/beastCatalog';
 import { CAMPAIGN_STAGES, stageEncounter } from '../data/campaignStages';
 import { AI_CHALLENGES } from './BeastArenaGame';
-import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 import { DAILY_REPLAY_GEM_LIMIT, resolveStaminaCost } from '../services/beastEconomy';
 import { ELEMENT_CHART } from '../services/combatDamageEngine';
 
@@ -135,11 +135,11 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
               ? '0 25px 60px rgba(0,0,0,0.9), 0 0 30px rgba(251, 191, 36, 0.2)'
               : '0 25px 60px rgba(0,0,0,0.9), 0 0 30px rgba(239, 68, 68, 0.25)',
             color: '#f8fafc',
-            p: 2.5,
+            maxHeight: '92vh',
           },
         }}
       >
-        <DialogContent sx={{ p: 0, textAlign: 'center' }}>
+        <DialogContent sx={{ p: { xs: 2, sm: 2.5 }, textAlign: 'center', overflowY: 'auto' }}>
           <Box sx={{ fontSize: '3rem', mb: 0.5 }}>{isTimeout ? '⏱️' : '💀'}</Box>
           <Typography variant="h5" sx={{ fontWeight: 900, color: isTimeout ? '#fbbf24' : '#f87171', letterSpacing: '0.04em' }}>
             {isTimeout ? 'HẾT THỜI GIAN!' : 'CHƯA THỂ VƯỢT QUA!'}
@@ -228,12 +228,11 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
           border: '2px solid rgba(74, 222, 128, 0.5)',
           boxShadow: '0 25px 65px rgba(0,0,0,0.92), 0 0 35px rgba(34, 197, 94, 0.28)',
           color: '#f8fafc',
-          p: { xs: 2, sm: 2.5 },
-          overflow: 'hidden',
+          maxHeight: '92vh',
         },
       }}
     >
-      <DialogContent sx={{ p: 0 }}>
+      <DialogContent sx={{ p: { xs: 1.5, sm: 2.5 }, overflowY: 'auto' }}>
         {/* HEADER: VICTORY & STAGE NAME */}
         <Box sx={{ textAlign: 'center', mb: 2 }}>
           <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: '50%', bgcolor: 'rgba(34, 197, 94, 0.15)', border: '2px solid #4ade80', mb: 1, boxShadow: '0 0 20px rgba(74, 222, 128, 0.4)' }}>
@@ -332,7 +331,7 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
                   border: '1px solid rgba(255,255,255,0.1)',
                 }}
               >
-                <MythicBeastVisual speciesId={unit.speciesId} element={unit.element} size={24} />
+                <BeastThumbnail speciesId={unit.speciesId} element={unit.element} size={24} alt={unit.name} />
                 <Typography variant="caption" sx={{ color: '#f1f5f9', fontWeight: 800, fontSize: '0.72rem' }}>
                   {unit.name} <span style={{ color: '#38bdf8' }}>Lv.{unit.level}</span>
                 </Typography>
@@ -400,7 +399,7 @@ export const StageVictoryRewardModal: React.FC<StageVictoryRewardModalProps> = (
                       border: '1px solid rgba(255,255,255,0.15)',
                     }}
                   >
-                    <MythicBeastVisual speciesId={enemy.speciesId} element={sp?.element || 'fire'} size={28} />
+                    <BeastThumbnail speciesId={enemy.speciesId} element={sp?.element || 'fire'} size={28} alt={enemy.name} />
                     <Box>
                       <Typography variant="caption" sx={{ color: '#f8fafc', fontWeight: 800, fontSize: '0.75rem', display: 'block' }}>
                         {enemy.name}

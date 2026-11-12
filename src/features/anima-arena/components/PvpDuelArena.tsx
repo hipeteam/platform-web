@@ -400,7 +400,7 @@ export function PvpDuelArena({
                   },
                 }}
               >
-                Xếp hạng · một thú hàng trước
+                Xếp hạng · Đội hình 4v4
               </Button>
             </Box>
           )}
@@ -415,6 +415,11 @@ export function PvpDuelArena({
   // --------------------------------------------------------------------------
   const opp = pvpState.opponentPet;
   const me = pvpState.myPet;
+  const duelPrompt = pvpState.opponentDisconnected && !pvpState.isFinished
+    ? 'Đối thủ mất kết nối — chờ kết nối lại hoặc kết quả hòa/hủy.'
+    : pvpState.myActionSubmitted
+    ? 'Đã gửi hành động · đang chờ đối thủ/giải quyết.'
+    : 'Lượt của bạn — chọn kỹ năng và mục tiêu (nếu có).';
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -424,6 +429,24 @@ export function PvpDuelArena({
           Mất kết nối · {reconnectCountdown}s · hòa nếu không về.
         </Alert>
       )}
+
+      <Box
+        data-testid="pvp-duel-prompt"
+        sx={{
+          px: 1.2,
+          py: 0.8,
+          borderRadius: 2,
+          bgcolor: "rgba(8,12,22,0.72)",
+          border: "1px solid rgba(56,189,248,0.28)",
+        }}
+      >
+        <Typography variant="caption" sx={{ fontWeight: 900, color: "#e2e8f0", display: "block" }}>
+          Hiệp {pvpState.currentTurn} · {turnSecondsLeft}s {pvpState.myActionSubmitted ? '· Đã khóa' : '· Chờ hành động'}
+        </Typography>
+        <Typography variant="caption" sx={{ color: "#cbd5e1", display: "block" }}>
+          {duelPrompt}
+        </Typography>
+      </Box>
 
       {/* 2D Combat Arena */}
       <CombatArena2D
@@ -471,7 +494,12 @@ export function PvpDuelArena({
       </Card>
 
       {/* Match Settlement Dialog */}
-      <Dialog open={pvpState.isFinished} maxWidth="xs" fullWidth>
+      <Dialog
+        open={pvpState.isFinished}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { maxHeight: '90vh' } }}
+      >
         <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
           <TrophyIcon color="warning" sx={{ fontSize: 48, mb: 1 }} />
           <Typography variant="h5" fontWeight="bold">
@@ -481,8 +509,15 @@ export function PvpDuelArena({
               ? "Hủy"
               : "Thua"}
           </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {pvpState.result?.status === "ANNULLED"
+              ? "Trận đấu bị hủy/không tính kết quả theo máy chủ."
+              : pvpState.result?.winnerId === pvpState.myPlayerId
+              ? "Bạn đã giành chiến thắng."
+              : "Bạn đã thua trận đấu."}
+          </Typography>
         </DialogTitle>
-        <DialogContent sx={{ textAlign: "center" }}>
+        <DialogContent sx={{ textAlign: "center", overflowY: "auto" }}>
           {pvpState.result?.ratingChanges.map((change) => {
             if (change.playerId === pvpState.myPlayerId) {
               const deltaPrefix = change.delta > 0 ? "+" : "";
@@ -510,7 +545,7 @@ export function PvpDuelArena({
           {pvpState.result?.rewards.map((r) => {
             if (r.playerId === pvpState.myPlayerId && (r.gold > 0 || r.exp > 0)) {
               return (
-                <Box key={r.playerId} sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 1 }}>
+                <Box key={r.playerId} sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 1, flexWrap: 'wrap' }}>
                   <Chip label={`+${r.gold} Vàng`} color="warning" size="small" />
                   <Chip label={`+${r.exp} XP`} color="info" size="small" />
                 </Box>
@@ -519,9 +554,9 @@ export function PvpDuelArena({
             return null;
           })}
         </DialogContent>
-        <DialogActions sx={{ justifyContent: "center", pb: 3 }}>
-          <Button variant="contained" startIcon={<RefreshIcon />} onClick={onResetMatch} sx={{ px: 4 }}>
-            Sảnh
+        <DialogActions sx={{ justifyContent: "center", pb: 3, px: 2 }}>
+          <Button variant="contained" startIcon={<RefreshIcon />} onClick={onResetMatch} sx={{ px: 4, fontWeight: 800 }}>
+            Về sảnh
           </Button>
         </DialogActions>
       </Dialog>

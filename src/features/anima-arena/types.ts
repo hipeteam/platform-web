@@ -11,6 +11,10 @@ export interface PetSkill {
   energy_cost?: number;
   cooldownTurns?: number;
   desc?: string;
+  healPercent?: number;
+  category?: string;
+  healTarget?: string;
+  effectType?: string;
 }
 
 export interface StarterSpecies {
@@ -90,8 +94,11 @@ export interface TurnCombatEvent {
   actorId: string;
   actorPetId?: string;
   skillId: string;
+  actionType?: "attack" | "heal" | "support";
   targetPetId?: string;
   damageDealt: number;
+  healAmount?: number;
+  elementMultiplier?: number;
   targetHpRemaining: number;
   isCrit: boolean;
 }

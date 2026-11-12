@@ -1,0 +1,267 @@
+[
+  {
+    "component": "Layout (Global Shell: topbar, sidebar, mobile bottom nav)",
+    "locations": [
+      "src/components/Layout.tsx",
+      "src/routes/app-router.tsx (wraps all routes under /)"
+    ],
+    "variants": [
+      "Desktop floating glass sidebar + sticky top header",
+      "Mobile bottom navigation bar with icon+label",
+      "Immersive suppression mode for /anima-arena* and /games/faction-survival"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Theme system (MUI theme + design tokens)",
+    "locations": [
+      "src/theme.ts",
+      "src/lib/design-tokens.ts",
+      "src/lib/theme-context.tsx",
+      "src/App.tsx"
+    ],
+    "variants": [
+      "Light/dark palette modes",
+      "Global component overrides (Button, Card, Paper, Chip, Dialog, TextField, Table, Tooltip, Alert, LinearProgress)",
+      "Game-specific palette tokens (gamePalette) for immersive screens"
+    ],
+    "consistency": "GOOD",
+    "recommendation": "KEEP"
+  },
+  {
+    "component": "Button (MUI Button / IconButton CTAs)",
+    "locations": [
+      "src/theme.ts (overrides)",
+      "src/components/Layout.tsx",
+      "src/pages/*.tsx",
+      "src/features/**/*.tsx"
+    ],
+    "variants": [
+      "Contained primary/secondary",
+      "Outlined and text",
+      "Icon-only IconButtons in headers/HUDs",
+      "Custom gradient/heavy game CTAs (Anima Arena flows)"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Card / Paper surfaces",
+    "locations": [
+      "src/theme.ts",
+      "src/pages/GameHubPage.tsx",
+      "src/pages/ExtensionHubPage.tsx",
+      "src/pages/Backlog2RedminePage.tsx",
+      "src/pages/TableSchemaPage.tsx",
+      "src/pages/UserAccountPage.tsx",
+      "src/features/anima-arena/components/*.tsx"
+    ],
+    "variants": [
+      "Glassmorphism cards (platform pages)",
+      "Dense game HUD/panel surfaces with custom borders and gradients",
+      "Outlined utility cards and history blocks"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "SPECIALIZE"
+  },
+  {
+    "component": "Chip / Badge indicators",
+    "locations": [
+      "src/theme.ts",
+      "src/pages/*.tsx",
+      "src/components/Layout.tsx",
+      "src/features/anima-arena/components/*.tsx"
+    ],
+    "variants": [
+      "Status/version/availability chips",
+      "Resource and rarity/element/role chips in game UI",
+      "Small pill labels in HUD and maps"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Tabs / segmented navigation",
+    "locations": [
+      "src/pages/AnimaArenaPage.tsx",
+      "src/pages/TableSchemaPage.tsx",
+      "src/features/anima-arena/components/BeastGachaModal.tsx",
+      "src/features/anima-arena/components/BeastArenaGame.tsx",
+      "src/features/love-lab/LoveLabDashboard.tsx"
+    ],
+    "variants": [
+      "Icon+label game sub-navigation",
+      "Content-section tabs in utility/admin-like pages",
+      "Modal-internal tabs for summon/relics/shop"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Dialog / Modal",
+    "locations": [
+      "src/theme.ts",
+      "src/pages/AnimaArenaPage.tsx (starter/welcome/reset/check-in flows)",
+      "src/features/anima-arena/components/BeastSanctuary.tsx",
+      "src/features/anima-arena/components/BeastDetailPanel.tsx",
+      "src/features/anima-arena/components/BeastGachaModal.tsx",
+      "src/features/anima-arena/components/RealtimePvpPanel.tsx",
+      "src/components/auth/AuthModal.tsx"
+    ],
+    "variants": [
+      "Standard MUI dialogs for confirmations and forms",
+      "Full-screen-like/game-themed modal content for gacha/rewards",
+      "Nested/stacked modal flows in Anima Arena"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "SPECIALIZE"
+  },
+  {
+    "component": "Data tables / list rows",
+    "locations": [
+      "src/pages/TableSchemaPage.tsx",
+      "src/features/ai-hub/pages/*.tsx (expected admin tables/lists; detailed audit INVESTIGATE)"
+    ],
+    "variants": [
+      "MUI Table for schema scenarios and structured data",
+      "History/release list cards and expandable sections",
+      "Admin data presentations (not fully audited)"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "INVESTIGATE"
+  },
+  {
+    "component": "Form inputs and validation feedback",
+    "locations": [
+      "src/pages/UserAccountPage.tsx",
+      "src/pages/Backlog2RedminePage.tsx",
+      "src/pages/TableSchemaPage.tsx",
+      "src/features/ai-hub/pages/*.tsx",
+      "src/components/auth/AuthModal.tsx"
+    ],
+    "variants": [
+      "TextField forms with helper/error text",
+      "Search/filter inputs in codex and utility pages",
+      "Inline alerts/snackbars for submit feedback"
+    ],
+    "consistency": "GOOD",
+    "recommendation": "KEEP"
+  },
+  {
+    "component": "Alert / Snackbar / inline feedback",
+    "locations": [
+      "src/pages/RouteErrorPage.tsx",
+      "src/pages/UserAccountPage.tsx",
+      "src/pages/Backlog2RedminePage.tsx",
+      "src/pages/TableSchemaPage.tsx",
+      "src/features/anima-arena/components/*.tsx",
+      "src/features/ai-hub/components/AiHubState.tsx"
+    ],
+    "variants": [
+      "Page-level alerts for errors/empty/guidance",
+      "Snackbars/toast-like transient feedback",
+      "In-game textual feedback bubbles/messages"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Loading states (skeletons / progress)",
+    "locations": [
+      "src/App.tsx (LinearProgress suspense fallback)",
+      "src/routes/app-router.tsx (CircularProgress route fallback)",
+      "src/pages/AnimaArenaPage.tsx (GameSectionLoading)",
+      "src/pages/Backlog2RedminePage.tsx",
+      "src/features/ai-hub/pages/*.tsx"
+    ],
+    "variants": [
+      "Global route/suspense loaders",
+      "Skeleton placeholders in data pages",
+      "Game-section loading placeholders"
+    ],
+    "consistency": "GOOD",
+    "recommendation": "KEEP"
+  },
+  {
+    "component": "Creature visual/presentation components",
+    "locations": [
+      "src/features/anima-arena/components/MythicBeastVisual.tsx",
+      "src/features/anima-arena/components/BeastThumbnail.tsx",
+      "src/features/anima-arena/components/CreaturePresentation.tsx",
+      "src/features/anima-arena/components/CreatureBattleSprite.tsx",
+      "src/features/anima-arena/components/PetCard.tsx"
+    ],
+    "variants": [
+      "3D/model-driven visuals and thumbnails",
+      "2D battle sprites and presentation cards",
+      "Size/rarity/element-dependent rendering modes"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "SPECIALIZE"
+  },
+  {
+    "component": "Campaign map and node visualization",
+    "locations": [
+      "src/features/anima-arena/components/CampaignIslandMap.tsx",
+      "src/features/anima-arena/components/CampaignMap2D.tsx",
+      "src/features/anima-arena/components/CampaignMap3DCanvas.tsx"
+    ],
+    "variants": [
+      "2D topographic/SVG map (default)",
+      "3D diorama canvas prototype/optional view",
+      "Interactive node markers with state (locked/selected/completed)"
+    ],
+    "consistency": "GOOD",
+    "recommendation": "KEEP"
+  },
+  {
+    "component": "Combat HUD and arena stage components",
+    "locations": [
+      "src/features/anima-arena/components/BeastArenaGame.tsx",
+      "src/features/anima-arena/components/Arena3v3Stage.tsx",
+      "src/features/anima-arena/components/CombatArena2D.tsx",
+      "src/features/anima-arena/components/BeastCombatStage.tsx",
+      "src/features/anima-arena/components/StageVictoryRewardModal.tsx"
+    ],
+    "variants": [
+      "Pre-battle ready, active turn, and result/reward states",
+      "Skill bars, target selection, HP/status indicators, floating text/VFX hooks",
+      "PvE and AI challenge presentation paths"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "UNIFY"
+  },
+  {
+    "component": "Formation and team management UI",
+    "locations": [
+      "src/features/anima-arena/components/TacticalFormationBoard.tsx",
+      "src/features/anima-arena/components/RealtimePvpPanel.tsx",
+      "src/features/anima-arena/components/BeastSanctuary.tsx"
+    ],
+    "variants": [
+      "Front/back slot grid with drag/tap interactions",
+      "Reserve bench/roster placement flows",
+      "Read-only or contextual usage in PvP/combat prep"
+    ],
+    "consistency": "GOOD",
+    "recommendation": "KEEP"
+  },
+  {
+    "component": "Atmospheric/background effects",
+    "locations": [
+      "src/components/effects/AtmosphericBackground.tsx",
+      "src/components/effects/AmbientAtmosphere.tsx",
+      "src/components/effects/DevNexusCosmicBackground.tsx",
+      "src/features/daylight/components/WeatherAtmosphereCanvas.tsx",
+      "src/features/daylight/components/DynamicSkyGradient.tsx"
+    ],
+    "variants": [
+      "Canvas particle atmospheres",
+      "CSS/gradient ambient wrappers",
+      "Feature-specific sky/weather canvases"
+    ],
+    "consistency": "MIXED",
+    "recommendation": "SPECIALIZE"
+  }
+]

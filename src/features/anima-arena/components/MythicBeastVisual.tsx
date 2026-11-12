@@ -6,6 +6,8 @@ import { BEAST_CATALOG } from '../services/beastCatalog';
 import { createBeast3DInstance, registerBeast3DViewport, ELEMENT_3D_COLORS, type Beast3DInstance } from '../services/threeModelCache';
 import { beastFacingYaw } from '../services/beastFacing';
 import { disposeScene, isWebGLAvailable, setupWebGLContextLossHandlers } from '../services/threeDisposeUtils';
+import { hasSuitableBeastModel } from '../services/beastModelCatalog';
+import { BeastThumbnail } from './BeastThumbnail';
 
 export interface MythicBeastVisualProps {
   speciesId: string;
@@ -88,6 +90,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   const stage = stageProp || (species ? species.stage : 1);
   const rarity = rarityProp || (species ? species.rarity : 'Rare');
   const variant: BeastVariant = variantProp || (isShiny ? 'shiny' : 'normal');
+  const hasModel = hasSuitableBeastModel(speciesId);
 
   // Update 3D animation state reactively
   useEffect(() => {
@@ -108,7 +111,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
   }, [isHurt, isAttacking, isFainted, isWalking]);
 
   useEffect(() => {
-    if (force2D) {
+    if (force2D || !hasModel) {
       setWebglUnavailable(true);
       return;
     }
@@ -307,8 +310,24 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
         transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
       }}
     >
-      {webglUnavailable ? (
-        <Box role="img" aria-label={`${species?.name || speciesId} ? kh?ng c? m? h?nh 3D kh? d?ng`} sx={{ width: fill ? '100%' : size, height: fill ? '100%' : size }} />
+      {webglUnavailable || !hasModel ? (
+        <Box
+          role="img"
+          aria-label={undiscovered ? 'Bóng dáng linh thú chưa khám phá' : `${species?.name || speciesId}`}
+          sx={{
+            width: fill ? '100%' : size,
+            height: fill ? '100%' : size,
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          <BeastThumbnail
+            speciesId={speciesId}
+            element={element}
+            size={fill ? Math.min(size * 0.65, 240) : Math.min(size, 160)}
+            alt={species?.name || speciesId}
+          />
+        </Box>
       ) : (
         <canvas
           ref={canvasRef}

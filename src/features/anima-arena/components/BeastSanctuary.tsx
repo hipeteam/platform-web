@@ -22,7 +22,6 @@ import {
 } from '@mui/material';
 import {
   Restaurant as FeedIcon,
-  Savings as AfkIcon,
   Group as TeamIcon,
   Favorite as PetIcon,
   CardGiftcard as GiftIcon,
@@ -63,6 +62,7 @@ import {
   placeNaturalProp,
 } from '../services/organicScenery';
 import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 import { TacticalFormationBoard } from './TacticalFormationBoard';
 import { DailyCheckInModal } from './DailyCheckInModal';
 import { HabitatNextStep } from './CampaignOnboarding';
@@ -299,26 +299,10 @@ function CodexSelect<T extends string>({
   );
 }
 
-function CodexPortrait({ speciesId, element, stage, rarity }: { speciesId: string; element: BeastElement; stage: 1 | 2 | 3; rarity: BeastRarity }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host || typeof IntersectionObserver === 'undefined') {
-      setShow(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      setShow(entries.some((entry) => entry.isIntersecting));
-    }, { rootMargin: '160px' });
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, []);
+function CodexPortrait({ speciesId, element }: { speciesId: string; element: BeastElement; stage?: 1 | 2 | 3; rarity?: BeastRarity }) {
   return (
-    <Box ref={hostRef} sx={{ width: 58, height: 58, flexShrink: 0, overflow: 'hidden', borderRadius: 1 }}>
-      {show && (
-        <MythicBeastVisual speciesId={speciesId} element={element} stage={stage} rarity={rarity} size={58} zoom={speciesId === 'moss_slug' ? 1.55 : speciesId === 'ember_parrot' ? 1.45 : 1} />
-      )}
+    <Box sx={{ width: 58, height: 58, flexShrink: 0, overflow: 'hidden', borderRadius: 1, display: 'grid', placeItems: 'center' }}>
+      <BeastThumbnail speciesId={speciesId} element={element} size={58} />
     </Box>
   );
 }
@@ -560,6 +544,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   }, [team, onUpdateTeam]);
   const narrowRoster = useMediaQuery('(max-width:599.95px)');
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [inspectedRoamingId, setInspectedRoamingId] = useState<string | null>(null);
   const [wayTick, setWayTick] = useState(0);
   const [openTeamModal, setOpenTeamModal] = useState(false);
   const [selectedTeamSlot, setSelectedTeamSlot] = useState(0);
@@ -907,6 +892,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   }, [prefersReducedMotion]);
 
   const handleClickHabitatBeast = (b: PlayerBeast) => {
+    setInspectedRoamingId(b.instanceId);
     onSelectActiveBeast(b);
     const res = beastInventoryService.petBeast(b.instanceId);
     if (res.beast) onSelectActiveBeast(res.beast);
@@ -999,14 +985,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     setBiome(bKey);
   };
 
-  const handleUnlockCurrentBiome = (bKey: HabitatBiome) => {
-    const res = beastInventoryService.unlockBiome(bKey);
-    setActionFeedback(res.message);
-    if (res.success) {
-      setUnlockedBiomes(res.unlocked);
-      setBiome(bKey);
-      onRefreshData();
-    }
+  const requestUnlockBiome = (bKey: HabitatBiome) => {
+    setHabitatConfirm({ type: 'unlock', biome: bKey });
   };
 
   const handleConfirmHabitatAction = () => {
@@ -1198,648 +1178,254 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     />
   );
 
+  const roamingVisibleCount = Math.min(beasts.length, maxRoamingCapacity);
+  const afkReady = afkPeek.gold > 0 || afkPeek.food > 0;
+  const afkProgress = Math.min(1, afkPeek.hours / AFK_MAX_HOURS);
+  const upgradeCost = currentBiomeLevel * 800;
+  const canAffordUnlock = resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0);
+  const primaryAction = !isCurrentBiomeUnlocked
+    ? { key: 'unlock' as const, label: 'Mở khóa chuồng', onClick: () => requestUnlockBiome(biome), disabled: !canAffordUnlock }
+    : afkReady
+      ? { key: 'afk' as const, label: `Thu hoạch +${afkPeek.gold} vàng${afkPeek.food > 0 ? ` +${afkPeek.food} thịt` : ''}`, onClick: handleCollectAfk, disabled: false }
+      : currentBiomeLevel < 5
+        ? { key: 'upgrade' as const, label: `Nâng cấp Lv.${currentBiomeLevel + 1}`, onClick: handleUpgradeBiome, disabled: false }
+        : resources.foodBait >= 1
+          ? { key: 'feed' as const, label: `Cho ${activeBeast.nickname} ăn`, onClick: handleDropFoodInHabitat, disabled: false }
+          : { key: 'pet' as const, label: `Vuốt ve ${activeBeast.nickname}`, onClick: () => handleClickHabitatBeast(activeBeast), disabled: false };
+  const habitatSummary = `Chuồng ${currentBiome.name}, ${isCurrentBiomeUnlocked ? `mở khóa, cấp ${currentBiomeLevel}, sức chứa ${roamingVisibleCount}/${maxRoamingCapacity}` : 'đang xem trước, chưa mở khóa'}. Thú đang chăm: ${activeBeast.nickname}. AFK: ${afkReady ? `${afkPeek.gold} vàng${afkPeek.food > 0 ? `, ${afkPeek.food} thịt` : ''}, ${afkPeek.hours.toFixed(1)}/${AFK_MAX_HOURS} giờ` : `chưa có thưởng, ${afkPeek.hours.toFixed(1)}/${AFK_MAX_HOURS} giờ`}.`;
+
   return (
     <Box sx={{ width: '100%', height: view === 'habitat' || view === 'roster' ? '100%' : undefined, minHeight: 0, py: view === 'habitat' || view === 'roster' ? 0 : 1, display: 'flex', flexDirection: 'column' }}>
       {view === 'habitat' && (
-      <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          borderRadius: 0,
-          overflow: 'hidden',
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          bgcolor: '#090e17',
-        }}
-      >
-        {/* Top Habitat Control Header */}
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 8,
-            left: 8,
-            right: 8,
-            zIndex: 40,
-            p: 1,
-            borderRadius: 2,
-            background: 'linear-gradient(90deg, rgba(15,23,42,0.82) 0%, rgba(30,41,59,0.78) 100%)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography variant="subtitle1" fontWeight={900} sx={{ color: currentBiome.accentColor }}>
-              {currentBiome.shortName}
-            </Typography>
-            {isCurrentBiomeUnlocked ? (
-              <>
-                <Tooltip
-                  title={`Sức chứa chuồng: Tối đa ${maxRoamingCapacity} linh thú tự do dạo chơi. Nâng cấp chuồng để tăng thêm sức chứa và sản lượng tài nguyên tự động.`}
-                  arrow
-                >
-                  <Chip
-                    label={`Lv.${currentBiomeLevel} · ${Math.min(beasts.length, maxRoamingCapacity)}/${maxRoamingCapacity} thú`}
-                    size="small"
-                    sx={{
-                      bgcolor: 'rgba(255,255,255,0.08)',
-                      color: currentBiome.accentColor,
-                      fontWeight: 800,
-                      border: `1px solid ${currentBiome.fenceColor}`,
-                      cursor: 'help',
-                    }}
-                  />
-                </Tooltip>
-                {currentBiomeLevel < 5 && (
-                  <Tooltip
-                    title={`Nâng cấp ${currentBiome.name} lên Cấp ${currentBiomeLevel + 1} (Tốn ${(currentBiomeLevel * 800).toLocaleString('vi-VN')} Vàng). Tăng sức chứa linh thú và +20% sản lượng tài nguyên tự động mỗi giờ.`}
-                    arrow
-                  >
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={handleUpgradeBiome}
-                      sx={{
-                        py: 0.2,
-                        px: 1,
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        borderColor: '#fde047',
-                        color: '#fde047',
-                        textTransform: 'none',
-                      }}
-                    >
-                      Nâng cấp · {currentBiomeLevel * 800} vàng
-                    </Button>
-                  </Tooltip>
-                )}
-              </>
-            ) : (
-              <Chip
-                label="Đang Xem Trước (Chưa Mở Khóa)"
-                size="small"
-                sx={{
-                  bgcolor: 'rgba(250, 204, 21, 0.15)',
-                  color: '#fde047',
-                  fontWeight: 900,
-                  border: '1px solid rgba(250, 204, 21, 0.4)',
-                }}
-              />
-            )}
-          </Box>
-
-          {/* Biome Switcher & Unlock Buttons with Explanatory Tooltips */}
-          <Box sx={{ display: 'flex', gap: 0.8, flexWrap: 'wrap' }}>
-            {(Object.keys(BIOME_CONFIG) as HabitatBiome[]).map((bKey) => {
-              const cfg = BIOME_CONFIG[bKey];
-              const active = biome === bKey;
-              const isUnlocked = unlockedBiomes.includes(bKey);
-              const cost = HABITAT_UNLOCK_COST[bKey];
-              const tooltipText = isUnlocked
-                ? `${cfg.name} (Cấp ${biomeLevels[bKey] || 1}) · Chuồng đang hoạt động. Bấm để chuyển sang chuồng này.`
-                : `${cfg.name} (Chưa mở khóa) · Chi phí: ${cost ? `${cost.gold.toLocaleString('vi-VN')} Vàng` : 'Xem chi tiết'}. Bấm để xem trước cảnh quan 3D!`;
-
-              return (
-                <Tooltip key={bKey} title={tooltipText} arrow>
-                  <Button
-                    size="small"
-                    variant={active ? 'contained' : 'outlined'}
-                    onClick={() => handleSelectOrUnlockBiome(bKey)}
-                    sx={{
-                      fontWeight: 800,
-                      fontSize: '0.7rem',
-                      borderRadius: 2,
-                      textTransform: 'none',
-                      bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.7)' : 'rgba(15,23,42,0.9)',
-                      color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047',
-                      borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250, 204, 21, 0.45)',
-                      '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' },
-                    }}
-                  >
-                    {isUnlocked
-                      ? `${cfg.shortName} ${biomeLevels[bKey] || 1}`
-                      : active
-                        ? `Xem: ${cfg.shortName}`
-                        : `Mở ${cfg.shortName}`}
-                  </Button>
-                </Tooltip>
-              );
-            })}
-          </Box>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', bgcolor: '#090e17', overflow: 'hidden' }}>
+        <Box aria-label="Tóm tắt chuồng" sx={{ position: 'absolute', width: 1, height: 1, p: 0, m: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
+          {habitatSummary}
         </Box>
 
-        {/* Visual Interactive 3D WebGL Habitat Field where Beasts Roam & Eat */}
-        <Box
-          sx={{
-            position: 'relative',
-            flex: 1,
-            minHeight: 0,
-            width: '100%',
-            background: currentBiome.skyBg,
-            overflow: 'hidden',
-            userSelect: 'none',
-          }}
-        >
-          {/* 3D WebGL Sanctuary Biome Scenery Canvas (Real .glb Trees, Rocks, Pillars, Totems & Crystals) */}
+        {/* 3D viewport zone */}
+        <Box sx={{ position: 'relative', flex: 1, minHeight: 0, width: '100%', background: currentBiome.skyBg, overflow: 'hidden', userSelect: 'none' }}>
           <canvas
             ref={habitatCanvasRef}
             width={1600}
             height={900}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-              zIndex: 1,
-            }}
+            aria-label={habitatSummary}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}
           />
 
-          {/* Center Purchase / Unlock Overlay for Locked Biomes (Allows 3D preview behind it) */}
-          {!isCurrentBiomeUnlocked && (
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 40,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                bgcolor: 'rgba(9, 14, 23, 0.42)',
-                backdropFilter: 'blur(3px)',
-                p: 2,
-              }}
-            >
-              <Box
-                sx={{
-                  maxWidth: 440,
-                  width: '100%',
-                  p: { xs: 2.5, sm: 3 },
-                  textAlign: 'center',
-                  borderRadius: 3,
-                  bgcolor: 'rgba(15, 23, 42, 0.94)',
-                  border: `2px solid ${currentBiome.fenceColor}`,
-                  boxShadow: `0 24px 60px rgba(0,0,0,0.85), 0 0 40px ${currentBiome.fenceColor}40`,
-                  color: '#f8fafc',
-                }}
-              >
-                <Typography aria-hidden sx={{ fontSize: { xs: 42, sm: 50 }, lineHeight: 1, mb: 1.2 }}>
-                  {HABITAT_PREVIEW_ICON[biome]}
-                </Typography>
-
-                <Typography variant="h6" fontWeight={900} sx={{ color: currentBiome.accentColor, mb: 0.5 }}>
-                  {currentBiome.name}
-                </Typography>
-
-                <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 2, fontSize: '0.82rem', lineHeight: 1.5 }}>
-                  {HABITAT_UNLOCK_COST[biome]?.label || currentBiome.name} · Mở chuồng để nuôi thêm thú và tăng thưởng AFK.
-                </Typography>
-
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.2, mb: 2.5, py: 1.2, px: 2, bgcolor: 'rgba(255,255,255,0.06)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.1)' }}>
-                  <Typography variant="body2" fontWeight={800} sx={{ color: '#94a3b8' }}>
-                    Giá:
-                  </Typography>
-                  <Typography variant="h6" fontWeight={900} sx={{ color: '#fde047' }}>
-                    {HABITAT_UNLOCK_COST[biome]?.gold.toLocaleString()} 🪙
-                  </Typography>
-                  {(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 && (
-                    <Typography variant="h6" fontWeight={900} sx={{ color: '#38bdf8' }}>
-                      + {HABITAT_UNLOCK_COST[biome]?.gems} 💎
-                    </Typography>
+          {/* Status/header zone */}
+          <Box sx={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 50, display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: { xs: 'calc(100% - 16px)', sm: 'none' }, overflowY: { xs: 'auto', sm: 'visible' }, pr: { xs: 0.25, sm: 0 } }}>
+            <Box sx={{ p: { xs: 0.75, sm: 1 }, borderRadius: 2, background: 'linear-gradient(90deg, rgba(15,23,42,0.9) 0%, rgba(30,41,59,0.84) 100%)', border: '1px solid rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.4, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: currentBiome.accentColor }}>{currentBiome.name}</Typography>
+                  <Chip size="small" label={isCurrentBiomeUnlocked ? `Lv.${currentBiomeLevel}` : 'Chưa mở khóa'} sx={{ bgcolor: isCurrentBiomeUnlocked ? 'rgba(255,255,255,0.08)' : 'rgba(250,204,21,0.15)', color: isCurrentBiomeUnlocked ? currentBiome.accentColor : '#fde047', fontWeight: 900 }} />
+                  {isCurrentBiomeUnlocked && (
+                    <Chip size="small" label={`Sức chứa ${roamingVisibleCount}/${maxRoamingCapacity}`} sx={{ bgcolor: 'rgba(15,23,42,0.75)', color: '#e2e8f0', fontWeight: 800, border: `1px solid ${currentBiome.fenceColor}` }} />
                   )}
                 </Box>
-
-                <Tooltip
-                  title={
-                    resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)
-                      ? `Bấm để mở khóa vĩnh viễn ${currentBiome.name}. Nuôi thêm tối đa 8 linh thú và tăng tốc độ tích lũy tài nguyên AFK!`
-                      : `Chưa đủ tài nguyên. Cần ${(HABITAT_UNLOCK_COST[biome]?.gold ?? 0).toLocaleString('vi-VN')} Vàng (Đang có: ${resources.gold.toLocaleString('vi-VN')}) ${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? `và ${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0)} Ngọc (Đang có: ${resources.gems})` : ''}`
-                  }
-                  arrow
-                >
-                  <span>
+                <Typography variant="caption" sx={{ color: '#cbd5e1', fontWeight: 700 }}>
+                  {isCurrentBiomeUnlocked
+                    ? `Chuồng đang hoạt động · tối đa ${maxRoamingCapacity} thú dạo chơi (Lv.${currentBiomeLevel}).${currentBiomeLevel < 5 ? ` Nâng Lv.${currentBiomeLevel + 1}: ${upgradeCost.toLocaleString('vi-VN')} vàng, sức chứa ${3 + currentBiomeLevel + 1}.` : ' Đã đạt cấp tối đa.'}`
+                    : `Xem trước ${currentBiome.shortName} · mở khóa để tăng sức chứa và thưởng AFK theo dữ liệu chuồng hiện có.`}
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#7dd3fc', fontWeight: 800 }}>
+                  Đang chăm: {activeBeast.nickname} (Lv.{activeBeast.level}){inspectedRoamingId && inspectedRoamingId !== activeBeast.instanceId ? ` · Đang xem: ${beasts.find((b) => b.instanceId === inspectedRoamingId)?.nickname || 'thú'}` : ''}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: { xs: 'flex-start', sm: 'flex-end' }, minWidth: 0 }}>
+                <Box sx={{ px: 1, py: 0.5, borderRadius: 1.5, bgcolor: afkReady ? 'rgba(34,197,94,0.18)' : 'rgba(15,23,42,0.72)', border: `1px solid ${afkReady ? 'rgba(74,222,128,0.55)' : 'rgba(148,163,184,0.3)'}` }}>
+                  <Typography variant="caption" sx={{ color: afkReady ? '#86efac' : '#cbd5e1', fontWeight: 900, display: 'block' }}>
+                    {afkReady ? `AFK sẵn sàng: +${afkPeek.gold} vàng${afkPeek.food > 0 ? ` +${afkPeek.food} thịt` : ''}` : 'AFK: chưa có thưởng để thu'}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+                    Tích lũy {afkPeek.hours.toFixed(1)}/{AFK_MAX_HOURS} giờ (dữ liệu hiện có)
+                  </Typography>
+                  <Box sx={{ mt: 0.4, height: 6, borderRadius: 999, bgcolor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                    <Box sx={{ width: `${afkProgress * 100}%`, height: '100%', bgcolor: afkReady ? '#22c55e' : '#38bdf8' }} />
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap' }} role="group" aria-label="Chọn hoặc xem trước chuồng">
+              {(Object.keys(BIOME_CONFIG) as HabitatBiome[]).map((bKey) => {
+                const cfg = BIOME_CONFIG[bKey];
+                const active = biome === bKey;
+                const isUnlocked = unlockedBiomes.includes(bKey);
+                const cost = HABITAT_UNLOCK_COST[bKey];
+                const tooltipText = isUnlocked
+                  ? `${cfg.name} (Cấp ${biomeLevels[bKey] || 1}) · Bấm để chuyển`
+                  : `${cfg.name} · Chưa mở khóa, chi phí ${cost ? `${cost.gold.toLocaleString('vi-VN')} vàng${cost.gems ? ` + ${cost.gems} ngọc` : ''}` : 'xem chi tiết'}. Bấm để xem trước.`;
+                return (
+                  <Tooltip key={bKey} title={tooltipText} arrow>
                     <Button
-                      fullWidth
-                      variant="contained"
-                      size="large"
-                      disabled={resources.gold < (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) || resources.gems < (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)}
-                      onClick={() => handleUnlockCurrentBiome(biome)}
-                      sx={{
-                        py: 1.2,
-                        borderRadius: 2,
-                        fontWeight: 900,
-                        fontSize: '0.95rem',
-                        bgcolor: currentBiome.accentColor,
-                        color: '#000',
-                        boxShadow: `0 4px 20px ${currentBiome.accentColor}60`,
-                        '&:hover': { bgcolor: currentBiome.fenceColor },
-                        '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' },
-                      }}
+                      size="small"
+                      variant={active ? 'contained' : 'outlined'}
+                      onClick={() => handleSelectOrUnlockBiome(bKey)}
+                      aria-label={isUnlocked ? `Chuồng ${cfg.shortName}, cấp ${biomeLevels[bKey] || 1}` : `Xem trước chuồng ${cfg.shortName}, chưa mở khóa`}
+                      sx={{ minHeight: 34, fontWeight: 800, fontSize: '0.72rem', borderRadius: 2, textTransform: 'none', bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.78)' : 'rgba(15,23,42,0.92)', color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047', borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250,204,21,0.45)', '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' } }}
                     >
-                      {resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0)
-                        ? `Mở Khóa Ngay (${HABITAT_UNLOCK_COST[biome]?.gold.toLocaleString()} 🪙${(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? ` + ${HABITAT_UNLOCK_COST[biome]?.gems} 💎` : ''})`
-                        : `Chưa đủ tài nguyên để mở khóa`}
+                      {isUnlocked ? `${cfg.shortName} Lv.${biomeLevels[bKey] || 1}` : active ? `Xem: ${cfg.shortName}` : cfg.shortName}
                     </Button>
-                  </span>
-                </Tooltip>
+                  </Tooltip>
+                );
+              })}
+            </Box>
+            <HabitatNextStep
+              key={wayTick}
+              onClaimed={() => { setWayTick((value) => value + 1); onRefreshData(); }}
+              onGo={(place) => {
+                if (place === 'roster') onOpenRoster?.();
+                if (place === 'map') onOpenCampaign?.();
+                if (place === 'summon') onOpenSummon?.();
+              }}
+            />
+          </Box>
+
+          {/* Locked preview / unlock zone */}
+          {!isCurrentBiomeUnlocked && (
+            <Box sx={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(9,14,23,0.42)', backdropFilter: 'blur(3px)', p: 2 }}>
+              <Box sx={{ maxWidth: 460, width: '100%', p: { xs: 2, sm: 2.5 }, textAlign: 'center', borderRadius: 3, bgcolor: 'rgba(15,23,42,0.95)', border: `2px solid ${currentBiome.fenceColor}`, boxShadow: `0 24px 60px rgba(0,0,0,0.85), 0 0 40px ${currentBiome.fenceColor}40`, color: '#f8fafc' }}>
+                <Typography aria-hidden sx={{ fontSize: { xs: 40, sm: 48 }, lineHeight: 1, mb: 1 }}>{HABITAT_PREVIEW_ICON[biome]}</Typography>
+                <Typography variant="h6" fontWeight={900} sx={{ color: currentBiome.accentColor, mb: 0.25 }}>{currentBiome.name}</Typography>
+                <Chip size="small" label="Đang xem trước · Chưa mở khóa" sx={{ mb: 1.25, bgcolor: 'rgba(250,204,21,0.14)', color: '#fde047', fontWeight: 900 }} />
+                <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 1.25, fontSize: '0.84rem' }}>
+                  {HABITAT_UNLOCK_COST[biome]?.label || currentBiome.name} · Mở khóa để chuồng hoạt động (sức chứa Lv.1: 4 thú). Thưởng AFK/sức chứa thực tế theo logic hiện có.
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1.25, py: 1, px: 1.5, bgcolor: 'rgba(255,255,255,0.06)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.1)', flexWrap: 'wrap' }}>
+                  <Typography variant="body2" fontWeight={900} sx={{ color: '#fde047' }}>{(HABITAT_UNLOCK_COST[biome]?.gold ?? 0).toLocaleString('vi-VN')} vàng</Typography>
+                  {(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 && <Typography variant="body2" fontWeight={900} sx={{ color: '#38bdf8' }}>+ {HABITAT_UNLOCK_COST[biome]?.gems} ngọc</Typography>}
+                  <Typography variant="caption" sx={{ color: '#94a3b8' }}>Đang có: {resources.gold.toLocaleString('vi-VN')} vàng{(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? ` · ${resources.gems} ngọc` : ''}</Typography>
+                </Box>
+                {!canAffordUnlock && (
+                  <Typography variant="caption" sx={{ display: 'block', mb: 1, color: '#fda4af', fontWeight: 800 }}>
+                    Chưa đủ tài nguyên để mở khóa chuồng này.
+                  </Typography>
+                )}
+                <Button fullWidth variant="contained" size="large" onClick={() => requestUnlockBiome(biome)} aria-label={`Mở khóa ${currentBiome.name}`} sx={{ py: 1.1, borderRadius: 2, fontWeight: 900, bgcolor: currentBiome.accentColor, color: '#000', '&:hover': { bgcolor: currentBiome.fenceColor } }}>
+                  Mở khóa {currentBiome.shortName}
+                </Button>
               </Box>
             </Box>
           )}
 
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 10,
-              overflow: 'visible',
-            }}
-          >
-          {droppedFoods.map((food) => (
-            <Box
-              key={food.id}
-              aria-hidden
-              sx={{
-                position: 'absolute',
-                left: `${food.x}%`,
-                top: `${food.y}%`,
-                transform: 'translate(-50%, -50%)',
-                zIndex: 15,
-                width: 16,
-                height: 16,
-                borderRadius: '50% 46% 48% 52%',
-                background: 'radial-gradient(circle at 32% 28%, #fde68a 0%, #ea580c 58%, #7c2d12 100%)',
-                boxShadow: '0 3px 6px rgba(0,0,0,0.55)',
-                animation: 'foodBounce 0.8s ease-in-out infinite alternate',
-                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-              }}
-            />
-          ))}
-
-          {/* Roaming Owned Beasts inside the Habitat */}
-          {roamingAgents.map((agent) => {
-            const b = beasts.find((item) => item.instanceId === agent.instanceId);
-            if (!b) return null;
-            const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
-            const isSelected = b.instanceId === activeBeast.instanceId;
-            const isInTeam = team.some((t) => t?.instanceId === b.instanceId);
-
-            return (
-              <Box
-                key={b.instanceId}
-                ref={(node: HTMLDivElement | null) => {
-                  if (!node) {
-                    penNodeRef.current.delete(b.instanceId);
-                    return;
-                  }
-                  const spot = penMotionRef.current.get(b.instanceId);
-                  const current = penNodeRef.current.get(b.instanceId);
-                  penNodeRef.current.set(b.instanceId, { root: node, face: current?.face ?? null });
-                  if (spot && node.dataset.placed !== '1') {
-                    node.style.left = `${spot.x}%`;
-                    node.style.top = `${spot.y}%`;
-                    node.dataset.placed = '1';
-                  }
-                }}
-                onClick={() => handleClickHabitatBeast(b)}
-                sx={{
-                  position: 'absolute',
-                  transform: 'translate(-50%, -50%)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  '&:hover': { filter: 'brightness(1.2)' },
-                }}
-              >
-                {/* Mood / Coin / Heart Bubble */}
-                {agent.moodBubble && (
-                  <Box
-                    sx={{
-                      mb: -0.5,
-                      px: 0.8,
-                      py: 0.1,
-                      borderRadius: 2,
-                      bgcolor: 'rgba(15, 23, 42, 0.9)',
-                      border: `1px solid ${currentBiome.fenceColor}`,
-                      fontSize: '0.68rem',
-                      fontWeight: 900,
-                      color: '#fde047',
-                      whiteSpace: 'nowrap',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.6)',
-                    }}
-                  >
-                    {agent.moodBubble}
-                  </Box>
-                )}
-
-                {/* Custom Mythic Beast 3D Model Walking (with Biological Growth Stage) */}
+          {/* Roaming viewport layer */}
+          <Box sx={{ position: 'absolute', inset: 0, zIndex: 10, overflow: 'visible' }}>
+            {droppedFoods.map((food) => (
+              <Box key={food.id} aria-hidden sx={{ position: 'absolute', left: `${food.x}%`, top: `${food.y}%`, transform: 'translate(-50%, -50%)', zIndex: 15, width: 16, height: 16, borderRadius: '50% 46% 48% 52%', background: 'radial-gradient(circle at 32% 28%, #fde68a 0%, #ea580c 58%, #7c2d12 100%)', boxShadow: '0 3px 6px rgba(0,0,0,0.55)', animation: 'foodBounce 0.8s ease-in-out infinite alternate', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
+            ))}
+            {roamingAgents.map((agent) => {
+              const b = beasts.find((item) => item.instanceId === agent.instanceId);
+              if (!b) return null;
+              const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
+              const isCareTarget = b.instanceId === activeBeast.instanceId;
+              const isInspected = inspectedRoamingId === b.instanceId;
+              const isInTeam = team.some((t) => t?.instanceId === b.instanceId);
+              return (
                 <Box
+                  key={b.instanceId}
                   ref={(node: HTMLDivElement | null) => {
+                    if (!node) {
+                      penNodeRef.current.delete(b.instanceId);
+                      return;
+                    }
+                    const spot = penMotionRef.current.get(b.instanceId);
+                    const current = penNodeRef.current.get(b.instanceId);
+                    penNodeRef.current.set(b.instanceId, { root: node, face: current?.face ?? null });
+                    if (spot && node.dataset.placed !== '1') {
+                      node.style.left = `${spot.x}%`;
+                      node.style.top = `${spot.y}%`;
+                      node.dataset.placed = '1';
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${b.nickname}, Lv.${b.level}${isCareTarget ? ', mục tiêu chăm sóc hiện tại' : ''}${isInTeam ? ', trong đội' : ''}`}
+                  onClick={() => handleClickHabitatBeast(b)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClickHabitatBeast(b); } }}
+                  sx={{ position: 'absolute', transform: 'translate(-50%, -50%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', filter: isInspected ? 'drop-shadow(0 0 10px rgba(125,211,252,0.8))' : undefined, '&:hover': { filter: 'brightness(1.15)' }, '&:focus-visible': { outline: '2px solid #7dd3fc', outlineOffset: 2, borderRadius: 2 } }}
+                >
+                  {agent.moodBubble && (
+                    <Box aria-hidden sx={{ mb: -0.5, px: 0.8, py: 0.1, borderRadius: 2, bgcolor: 'rgba(15,23,42,0.9)', border: `1px solid ${currentBiome.fenceColor}`, fontSize: '0.68rem', fontWeight: 900, color: '#fde047', whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(0,0,0,0.6)' }}>
+                      {agent.moodBubble}
+                    </Box>
+                  )}
+                  <Box ref={(node: HTMLDivElement | null) => {
                     const current = penNodeRef.current.get(b.instanceId);
                     if (current) current.face = node;
                     else if (node) penNodeRef.current.set(b.instanceId, { root: node, face: node });
-                  }}
-                  sx={{ display: 'flex', justifyContent: 'center' }}
-                >
-                  <MythicBeastVisual
-                    speciesId={b.speciesId}
-                    element={bSpecies.element}
-                    stage={bSpecies.stage}
-                    level={b.level}
-                    rarity={bSpecies.rarity}
-                    isShiny={b.isShiny}
-                    variant={b.variant}
-                    size={84}
-                    isWalking={true}
-                    facingDirection="right"
-                  />
+                  }} sx={{ display: 'flex', justifyContent: 'center' }}>
+                    <MythicBeastVisual speciesId={b.speciesId} element={bSpecies.element} stage={bSpecies.stage} level={b.level} rarity={bSpecies.rarity} isShiny={b.isShiny} variant={b.variant} size={84} isWalking={true} facingDirection="right" />
+                  </Box>
+                  <Box sx={{ mt: -0.6, minWidth: 76, maxWidth: 112, px: 0.7, py: 0.3, borderRadius: 1.2, bgcolor: isCareTarget ? 'rgba(248,250,252,0.96)' : 'rgba(9,14,23,0.9)', border: `1px solid ${isCareTarget ? '#38bdf8' : 'rgba(255,255,255,0.38)'}`, textAlign: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.55)' }}>
+                    <Typography variant="caption" noWrap sx={{ display: 'block', fontSize: '0.7rem', fontWeight: 900, color: isCareTarget ? '#0f172a' : '#f8fafc', lineHeight: 1.15 }}>{b.nickname}</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', fontSize: '0.58rem', fontWeight: 800, color: isCareTarget ? '#0369a1' : '#cbd5e1', lineHeight: 1.15 }}>
+                      Lv.{b.level}{isInTeam ? ' · Đội' : ''}{isCareTarget ? ' · Đang chăm' : isInspected ? ' · Đang xem' : ''}
+                    </Typography>
+                  </Box>
                 </Box>
-
-                <Box
-                  sx={{
-                    mt: -0.6,
-                    minWidth: 72,
-                    maxWidth: 108,
-                    px: 0.7,
-                    py: 0.25,
-                    borderRadius: 1.2,
-                    bgcolor: isSelected ? 'rgba(248, 250, 252, 0.95)' : 'rgba(9, 14, 23, 0.88)',
-                    border: '1px solid rgba(255,255,255,0.38)',
-                    textAlign: 'center',
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.55)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    noWrap
-                    sx={{
-                      display: 'block',
-                      fontSize: '0.7rem',
-                      fontWeight: 900,
-                      color: isSelected ? '#0f172a' : '#f8fafc',
-                      lineHeight: 1.15,
-                    }}
-                  >
-                    {b.nickname}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      display: 'block',
-                      fontSize: '0.58rem',
-                      fontWeight: 800,
-                      color: isSelected ? '#0369a1' : '#cbd5e1',
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    Lv.{b.level}
-                    {isInTeam ? ' · Đội' : ''}
-                  </Typography>
-                </Box>
-              </Box>
-            );
-          })}
+              );
+            })}
           </Box>
 
-          <HabitatNextStep
-            key={wayTick}
-            onClaimed={() => {
-              setWayTick((value) => value + 1);
-              onRefreshData();
-            }}
-            onGo={(place) => {
-              if (place === 'roster') onOpenRoster?.();
-              if (place === 'map') onOpenCampaign?.();
-              if (place === 'summon') onOpenSummon?.();
-            }}
-          />
+        </Box>
 
-          {/* Bottom Habitat Action Bar */}
-          <Box
-            sx={{
-              position: 'absolute',
-              bottom: 10,
-              left: 16,
-              right: 16,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 1,
-              zIndex: 90,
-            }}
-          >
-            {actionFeedback && (
-              <Typography
-                variant="caption"
-                fontWeight={800}
-                sx={{
-                  position: 'absolute',
-                  bottom: 48,
-                  left: 0,
-                  color: '#fde047',
-                  textShadow: '0 1px 4px #000',
-                }}
-              >
-                {actionFeedback}
-              </Typography>
-            )}
-            {isCurrentBiomeUnlocked ? (
-              <>
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  <Tooltip
-                    title={
-                      resources.foodBait >= 1
-                        ? '🥩 Cho Linh thú ăn: Tăng +5 Điểm Thân Mật. Khi Thân Mật tăng sẽ cộng tối đa +10% toàn bộ chỉ số chiến đấu và mở khóa điều kiện Tiến Hóa.'
-                        : '🥩 Bạn đã hết Thức ăn (Thịt). Hãy vào "Săn Thức Ăn" (Rắn Săn Mồi) để kiếm thêm thịt hoàn toàn miễn phí!'
-                    }
-                    arrow
-                  >
-                    <span>
-                      <Button
-                        size="small"
-                        variant="contained"
-                        startIcon={<FeedIcon />}
-                        onClick={handleDropFoodInHabitat}
-                        disabled={resources.foodBait < 1}
-                        sx={{
-                          bgcolor: '#f97316',
-                          color: '#000',
-                          fontWeight: 900,
-                          borderRadius: 2,
-                          boxShadow: '0 4px 14px rgba(249, 115, 22, 0.4)',
-                          '&:hover': { bgcolor: '#ea580c' },
-                          '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' },
-                        }}
-                      >
-                        Cho ăn (🥩 x1) · Còn {resources.foodBait}
-                      </Button>
-                    </span>
-                  </Tooltip>
+        {/* Feedback zone */}
+        <Box aria-live="polite" aria-atomic="true" sx={{ px: { xs: 1, sm: 1.5 }, pt: 0.75, pb: 0.25, bgcolor: 'rgba(2,6,23,0.96)', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+          <Typography variant="caption" sx={{ color: actionFeedback ? '#fde047' : '#94a3b8', fontWeight: 800, display: 'block', minHeight: 18 }}>
+            {actionFeedback || `Mục tiêu chăm sóc: ${activeBeast.nickname}. Bấm một thú trong chuồng để chọn và vuốt ve.`}
+          </Typography>
+        </Box>
 
-                  <Tooltip
-                    title="❤️ Vuốt ve Linh thú: Tăng +2 Điểm Thân Mật ngay lập tức. Hồi chiêu 30 giây giữa mỗi lần tương tác."
-                    arrow
-                  >
-                    <Button
-                      size="small"
-                      variant="contained"
-                      startIcon={<PetIcon />}
-                      onClick={() => handleClickHabitatBeast(activeBeast)}
-                      sx={{
-                        bgcolor: '#ec4899',
-                        color: '#fff',
-                        fontWeight: 900,
-                        borderRadius: 2,
-                        '&:hover': { bgcolor: '#db2777' },
-                      }}
-                    >
-                      Vuốt ve (+2 Thân Mật)
-                    </Button>
-                  </Tooltip>
-                </Box>
-
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  <Tooltip
-                    title={
-                      afkPeek.gold > 0
-                        ? `📦 Thu hoạch tài nguyên tự động: Đang tích lũy ${afkPeek.gold.toLocaleString('vi-VN')} Vàng${afkPeek.food > 0 ? ` và ${afkPeek.food} Thịt` : ''}. Chuồng tự động sản xuất tài nguyên liên tục kể cả khi bạn offline (tối đa ${AFK_MAX_HOURS} giờ).`
-                        : `📦 Tích lũy tự động (AFK): Chuồng sẽ tự động tích lũy Vàng và Thức ăn liên tục theo thời gian (kể cả khi offline, tối đa ${AFK_MAX_HOURS} giờ). Nâng cấp chuồng để tăng sản lượng.`
-                    }
-                    arrow
-                  >
-                    <Button
-                      size="small"
-                      variant="contained"
-                      startIcon={<AfkIcon />}
-                      onClick={handleCollectAfk}
-                      aria-label={
-                        afkPeek.gold > 0
-                          ? `Thu hoạch tự động ${afkPeek.gold} vàng và ${afkPeek.food} thức ăn`
-                          : 'Tích luỹ tự động, chưa có phần thưởng'
-                      }
-                      sx={{
-                        background: afkPeek.gold > 0
-                          ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
-                          : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
-                        color: '#000',
-                        fontWeight: 900,
-                        borderRadius: 2,
-                        textTransform: 'none',
-                      }}
-                    >
-                      {afkPeek.gold > 0
-                        ? `Thu Hoạch Tự Động · +${afkPeek.gold} 🪙${afkPeek.food > 0 ? ` +${afkPeek.food} 🥩` : ''}`
-                        : 'Tích Lũy Tự Động · Đang chờ'}
-                    </Button>
-                  </Tooltip>
-
-                  <Tooltip
-                    title={
-                      checkInStatus.canClaim
-                        ? '🎁 Điểm danh 7 ngày: Hôm nay chưa nhận quà! Bấm để nhận Kim Cương ngay.'
-                        : '🎁 Điểm danh 7 ngày: Đã điểm danh hôm nay.'
-                    }
-                    arrow
-                  >
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<GiftIcon />}
-                      onClick={() => setCheckInOpen(true)}
-                      sx={{
-                        color: checkInStatus.canClaim ? '#fde047' : '#94a3b8',
-                        borderColor: checkInStatus.canClaim ? 'rgba(253, 224, 71, 0.6)' : 'rgba(148, 163, 184, 0.3)',
-                        bgcolor: checkInStatus.canClaim ? 'rgba(253, 224, 71, 0.12)' : 'rgba(9, 14, 23, 0.6)',
-                        fontWeight: 900,
-                        borderRadius: 2,
-                        textTransform: 'none',
-                        '&:hover': {
-                          borderColor: '#fde047',
-                          bgcolor: 'rgba(253, 224, 71, 0.2)',
-                        },
-                      }}
-                    >
-                      {checkInStatus.canClaim ? '🎁 Điểm Danh (Có quà!)' : 'Điểm Danh 7 Ngày'}
-                    </Button>
-                  </Tooltip>
-
-                  <Tooltip
-                    title="⚔️ Bàn Cờ Trận Hình: Sắp xếp vị trí xuất chiến 4vs4 của các linh thú. Hàng trước (Hộ Vệ, Đấu Sĩ che chắn) & Hàng sau (Xạ Thủ, Hỗ Trợ gây sát thương)."
-                    arrow
-                  >
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<TeamIcon />}
-                      onClick={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))}
-                      sx={{
-                        bgcolor: 'rgba(9, 14, 23, 0.85)',
-                        borderColor: '#38bdf8',
-                        color: '#38bdf8',
-                        fontWeight: 900,
-                        borderRadius: 2,
-                        textTransform: 'none',
-                      }}
-                    >
-                      ⚔️ Trận hình 4vs4
-                    </Button>
-                  </Tooltip>
-
-                  {onOpenSlither && (
-                    <Tooltip
-                      title="🎮 Mini-Game Săn Mồi: Điều khiển Rắn Săn Mồi thu thập thức ăn và ngọc quý để kiếm Thịt (cho ăn) và Vàng hoàn toàn miễn phí!"
-                      arrow
-                    >
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={onOpenSlither}
-                        sx={{
-                          bgcolor: 'rgba(9, 14, 23, 0.85)',
-                          borderColor: 'rgba(56, 189, 248, 0.4)',
-                          color: '#7dd3fc',
-                          fontWeight: 900,
-                          borderRadius: 2,
-                          textTransform: 'none',
-                          '&:hover': { borderColor: '#38bdf8', bgcolor: 'rgba(56,189,248,0.1)' },
-                        }}
-                      >
-                        🎮 Kiếm Thịt (Săn Mồi)
-                      </Button>
-                    </Tooltip>
-                  )}
-                </Box>
-              </>
-            ) : (
-              <Box
-                sx={{
-                  width: '100%',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  py: 0.9,
-                  px: 2,
-                  bgcolor: 'rgba(15,23,42,0.92)',
-                  borderRadius: 2,
-                  border: `1px dashed ${currentBiome.fenceColor}`,
-                }}
-              >
-                <Typography variant="body2" sx={{ color: '#e2e8f0', fontWeight: 800, fontSize: '0.85rem' }}>
-                  👀 Bạn đang xem trước {currentBiome.name}. Bấm nút "Mở Khóa Ngay" ở khung chính giữa để sở hữu chuồng này!
+        {/* Primary + secondary action zones */}
+        <Box sx={{ px: { xs: 1, sm: 1.5 }, py: 1, bgcolor: 'rgba(2,6,23,0.98)', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          {isCurrentBiomeUnlocked ? (
+            <>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
+                <Button variant="contained" color={primaryAction.key === 'afk' ? 'success' : 'primary'} onClick={primaryAction.onClick} disabled={primaryAction.disabled} aria-label={primaryAction.label} sx={{ minHeight: 40, fontWeight: 900, textTransform: 'none', flex: { xs: '1 1 100%', sm: '0 0 auto' } }}>
+                  {primaryAction.label}
+                </Button>
+                {currentBiomeLevel < 5 && primaryAction.key !== 'upgrade' && (
+                  <Button variant="outlined" onClick={handleUpgradeBiome} aria-label={`Nâng cấp ${currentBiome.name} lên cấp ${currentBiomeLevel + 1}, chi phí ${upgradeCost} vàng`} sx={{ minHeight: 40, fontWeight: 800, textTransform: 'none', color: '#fde047', borderColor: 'rgba(253,224,71,0.45)' }}>
+                    Nâng Lv.{currentBiomeLevel + 1} · {upgradeCost.toLocaleString('vi-VN')} vàng
+                  </Button>
+                )}
+                <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+                  {isCurrentBiomeUnlocked ? `Lv.${currentBiomeLevel}→${Math.min(5, currentBiomeLevel + 1)} · Sức chứa ${maxRoamingCapacity}${currentBiomeLevel < 5 ? `→${3 + currentBiomeLevel + 1}` : ''}` : ''}
                 </Typography>
               </Box>
-            )}
-          </Box>
+              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                <Button size="small" variant="contained" startIcon={<FeedIcon />} onClick={handleDropFoodInHabitat} disabled={resources.foodBait < 1} aria-label={`Cho ${activeBeast.nickname} ăn, còn ${resources.foodBait} thức ăn`} sx={{ minHeight: 36, bgcolor: '#f97316', color: '#000', fontWeight: 900, textTransform: 'none', '&:hover': { bgcolor: '#ea580c' }, '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' } }}>
+                  Cho ăn ({activeBeast.nickname}) · {resources.foodBait}🥩
+                </Button>
+                <Button size="small" variant="contained" startIcon={<PetIcon />} onClick={() => handleClickHabitatBeast(activeBeast)} aria-label={`Vuốt ve ${activeBeast.nickname}`} sx={{ minHeight: 36, bgcolor: '#ec4899', color: '#fff', fontWeight: 900, textTransform: 'none', '&:hover': { bgcolor: '#db2777' } }}>
+                  Vuốt ve ({activeBeast.nickname})
+                </Button>
+                <Button size="small" variant="outlined" startIcon={<GiftIcon />} onClick={() => setCheckInOpen(true)} aria-label={checkInStatus.canClaim ? 'Mở điểm danh, có quà' : 'Mở điểm danh'} sx={{ minHeight: 36, color: checkInStatus.canClaim ? '#fde047' : '#94a3b8', borderColor: checkInStatus.canClaim ? 'rgba(253,224,71,0.6)' : 'rgba(148,163,184,0.3)', bgcolor: checkInStatus.canClaim ? 'rgba(253,224,71,0.12)' : 'transparent', fontWeight: 900, textTransform: 'none' }}>
+                  {checkInStatus.canClaim ? 'Điểm danh (có quà)' : 'Điểm danh'}
+                </Button>
+                <Button size="small" variant="outlined" startIcon={<TeamIcon />} onClick={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))} aria-label="Mở đội hình 4vs4" sx={{ minHeight: 36, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 900, textTransform: 'none' }}>
+                  Đội hình 4vs4
+                </Button>
+                {onOpenSlither && (
+                  <Button size="small" variant="outlined" onClick={onOpenSlither} aria-label="Mở săn mồi để kiếm thức ăn" sx={{ minHeight: 36, borderColor: 'rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 900, textTransform: 'none' }}>
+                    Kiếm thịt (Săn mồi)
+                  </Button>
+                )}
+              </Box>
+            </>
+          ) : (
+            <Box sx={{ width: '100%', display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 1, py: 0.5 }}>
+              <Typography variant="body2" sx={{ color: '#e2e8f0', fontWeight: 800 }}>
+                Đang xem trước {currentBiome.name}. Mở khóa để sử dụng chuồng và thưởng AFK theo logic hiện có.
+              </Typography>
+              <Button variant="contained" onClick={() => requestUnlockBiome(biome)} sx={{ minHeight: 40, fontWeight: 900, textTransform: 'none', bgcolor: currentBiome.accentColor, color: '#000' }}>
+                Mở khóa {currentBiome.shortName}
+              </Button>
+            </Box>
+          )}
         </Box>
       </Box>
       )}
-
       {view === 'roster' && (
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.2, overflow: { xs: 'auto', sm: 'hidden' } }}>
         <Box sx={{ width: { sm: 460, md: 500, lg: 540 }, flex: { xs: '0 1 auto', sm: '0 0 460px', md: '0 0 500px', lg: '0 0 540px' }, maxHeight: { xs: '45%', sm: 'none' }, minHeight: 0, minWidth: 0, display: 'flex' }}>
@@ -2479,8 +2065,8 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                       {posIndex + 1}
                     </Box>
                   )}
-                  <Box sx={{ pointerEvents: 'none' }}>
-                    <MythicBeastVisual speciesId={b.speciesId} element={bSpecies.element} rarity={bSpecies.rarity} isShiny={b.isShiny} variant={b.variant} size={56} />
+                  <Box sx={{ pointerEvents: 'none', display: 'flex', justifyContent: 'center' }}>
+                    <BeastThumbnail speciesId={b.speciesId} element={bSpecies.element} size={56} alt={b.nickname} />
                   </Box>
                   <Typography variant="caption" sx={{ display: 'block', color: '#f8fafc', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {b.nickname}

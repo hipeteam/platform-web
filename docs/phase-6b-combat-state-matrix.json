@@ -1,0 +1,371 @@
+[
+  {
+    "state": "BATTLE_READY",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Mode (PvE campaign or AI challenge; PvP lobby handled separately)",
+      "Selected stage or AI challenge and encounter context",
+      "Stamina cost/availability and start eligibility",
+      "Start battle affordance"
+    ],
+    "primaryAction": "Start battle (Vào trận) when eligible",
+    "currentUI": [
+      "BeastArenaGame ready phase with mode tabs (non-fight)",
+      "PvE stage banner or AI challenge boss dock",
+      "Stamina message/alert area",
+      "Centered start CTA over arena preview",
+      "Arena3v3Stage rendered as backdrop"
+    ],
+    "problems": [
+      "Preparation context, cost, and start CTA are fragmented",
+      "Primary action competes with selectors and arena visuals",
+      "Insufficient consolidated pre-battle readiness summary"
+    ],
+    "recommendedUI": [
+      "Consolidated pre-battle context strip/panel (Zone A/E): mode, encounter, stamina/cost, blockers",
+      "Single dominant Start CTA with inline disabled reason when blocked",
+      "Progressive disclosure for secondary selectors/details"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "TURN_START",
+    "existsInCurrentImplementation": false,
+    "playerCanAct": false,
+    "primaryInformation": [
+      "Turn boundary and incoming actor (desired)",
+      "Start-of-turn effects/ticks if surfaced (desired)"
+    ],
+    "primaryAction": "None",
+    "currentUI": [
+      "No explicit turn-start state/UI; advanceTurn and passive/tick logic update internal state",
+      "Active actor/turn strip updates after transition"
+    ],
+    "problems": [
+      "Turn boundary and start-of-turn effects are not explicitly communicated",
+      "Implicit transition can be missed during animations"
+    ],
+    "recommendedUI": [
+      "Brief, non-blocking turn-start cue in Turn Order/Context zones if event/state is exposed",
+      "Optional start-of-turn effect summary in combat feedback region"
+    ],
+    "implementationImpact": "REQUIRES GAMEPLAY SUPPORT"
+  },
+  {
+    "state": "ACTION_SELECTION",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Active acting unit and side",
+      "Unit HP/barrier/energy/critical statuses",
+      "Available skills, costs, and usability",
+      "Current target/selection context",
+      "Auto/manual and lock/speed state"
+    ],
+    "primaryAction": "Choose and cast an available skill (manual) or observe auto-battle state",
+    "currentUI": [
+      "Bottom manual skill bar with energy pips, name/cost, tooltip description (shown when player turn, not auto, not locked)",
+      "Arena3v3Stage projected unit HUDs and turn-order strip",
+      "Top utility controls (auto, speed, sound/reset in non-fight contexts as applicable)",
+      "Target highlighting/selection cues on stage"
+    ],
+    "problems": [
+      "Skill metadata and disabled reasons are limited in-place",
+      "Decision context split across bottom bar, 3D HUDs, and utilities",
+      "Auto/manual state can obscure what input is expected"
+    ],
+    "recommendedUI": [
+      "Stable Action Area (Zone E) with explicit interaction prompt and one primary action focus",
+      "Skill cards/buttons showing cost, scope, key effect tags, and disabled reasons",
+      "Visible auto/manual/locked status indicator; progressive disclosure for utilities"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "TARGET_SELECTION",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Valid and invalid targets",
+      "Currently selected/forced target",
+      "Intended hit scope (single/AoE/ally/support)",
+      "Acting unit and pending skill intent"
+    ],
+    "primaryAction": "Select or change a valid target before committing the action",
+    "currentUI": [
+      "Enemy selection via projected HUD/canvas click in Arena3v3Stage",
+      "selectedTargetIdx logic with role/taunt/single-target resolution and auto-correction",
+      "Hover skill type cues (AOE/buff) influencing highlights",
+      "PvP/CombatArena2D target/ally selection affordances"
+    ],
+    "problems": [
+      "Target validity, forced targeting, and scope are not always explicit",
+      "No consolidated target summary/confirmation context",
+      "Scope preview for AoE/support can be ambiguous"
+    ],
+    "recommendedUI": [
+      "Targeting zone/panel (Zone F) summarizing selected target and hit scope",
+      "Clear valid/invalid/forced target highlights and labels",
+      "Persistent target identity through commit and resolution"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "ACTION_RESOLUTION",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": false,
+    "primaryInformation": [
+      "Action in progress (actor, skill/intent, targets)",
+      "Resolution/locked status",
+      "Immediate outcome cues as they occur"
+    ],
+    "primaryAction": "Wait for resolution to complete",
+    "currentUI": [
+      "isTurnLocked during skill execution and bot turns",
+      "Attacking/hurt unit states, 3D VFX/projectiles/shockwaves, camera behavior",
+      "Floating skill-name and outcome popups",
+      "Speed-scaled delays (x1/x2)"
+    ],
+    "problems": [
+      "No stable 'resolving' status area; inputs appear unavailable without unified explanation",
+      "Critical information competes with motion and effects",
+      "Outcomes are transient and easy to miss"
+    ],
+    "recommendedUI": [
+      "Explicit resolving/locked indicator in Action/Context zones",
+      "Prioritized, coalesced outcome feedback in Zone G with reduced clutter",
+      "Optional compact event summary updates during/after resolution"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "REACTION / HIT",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": false,
+    "primaryInformation": [
+      "Damage/heal amounts and recipients",
+      "Criticals, barrier absorb, status application/changes",
+      "Down/revive and key passive/counter reactions"
+    ],
+    "primaryAction": "None",
+    "currentUI": [
+      "Floating combat text/subtext and unit HUD updates (HP/barrier/status/energy)",
+      "Hurt/death animations and visual flashes/shake/VFX",
+      "Internal combat logs captured (PvE UI not rendered); PvP/practice shows log terminal"
+    ],
+    "problems": [
+      "Feedback is transient and can overlap densely on 8-unit fights",
+      "PvE lacks readable event history for attribution and learning",
+      "Decorative and critical feedback not consistently prioritized"
+    ],
+    "recommendedUI": [
+      "Critical-first feedback layering with attribution and short persistence/coalescing",
+      "Compact combat event summary/log region (progressive disclosure), especially for PvE/AI",
+      "Maintain readable HP/status deltas during impact windows"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "TURN_END",
+    "existsInCurrentImplementation": false,
+    "playerCanAct": false,
+    "primaryInformation": [
+      "End-of-action/turn transition and next actor handoff (desired)",
+      "Between-round effects timing cues if surfaced (desired)"
+    ],
+    "primaryAction": "None",
+    "currentUI": [
+      "No explicit turn-end state/UI; advanceTurn selects next actor/side and updates markers",
+      "Barrier ticks and round transitions handled internally"
+    ],
+    "problems": [
+      "Transition timing and reasons are opaque",
+      "Players may not perceive handoff before next action begins"
+    ],
+    "recommendedUI": [
+      "Clear handoff cue to next actor in Turn Order/Context zones if explicit event/state is exposed",
+      "Brief feedback note for between-round effects when relevant"
+    ],
+    "implementationImpact": "REQUIRES GAMEPLAY SUPPORT"
+  },
+  {
+    "state": "CREATURE_DOWN",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": false,
+    "primaryInformation": [
+      "Which unit is downed",
+      "Revive/survival outcome if triggered",
+      "Impact on available targets/team state"
+    ],
+    "primaryAction": "None",
+    "currentUI": [
+      "isFainted/unit death states, reduced opacity and death animations in stage components",
+      "Revive/passive handling in combat logic with transient text/log entries",
+      "Targeting excludes/adjusts for living units"
+    ],
+    "problems": [
+      "Down/revive events are transient and not summarized prominently",
+      "Tactical implication (loss of unit/role) not clearly reinforced"
+    ],
+    "recommendedUI": [
+      "Persistent downed marker and immediate critical feedback entry for down/revive",
+      "Clear update to team/target availability indicators in Zones B/C/F"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "BATTLE_VICTORY",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Victory outcome",
+      "Rewards and progression notes (gold/gems/EXP, first-clear/replay context)",
+      "Available next actions (continue/replay/back as supported)"
+    ],
+    "primaryAction": "Continue/next stage or replay/back to map (mode-dependent, supported actions only)",
+    "currentUI": [
+      "StageVictoryRewardModal victory view",
+      "Reward summary, team summary, first-clear indicator",
+      "PvE next-stage preview with enemies/counter tips and stamina context",
+      "Action buttons for next/replay/back (conditional)"
+    ],
+    "problems": [
+      "Outcome, rewards, preview, and CTAs compete within a dense modal",
+      "Primary next action can be less prominent than supporting content"
+    ],
+    "recommendedUI": [
+      "Result hierarchy: outcome -> primary CTA -> rewards/details/preview (progressive disclosure)",
+      "Inline reasons for unavailable next actions (e.g. stamina/no next stage)",
+      "Scroll-safe, focus-managed layout for small heights"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "BATTLE_DEFEAT",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Defeat or timeout outcome",
+      "Failure context/tactical tip when available",
+      "Recovery actions (retry/back)"
+    ],
+    "primaryAction": "Retry battle or return to map",
+    "currentUI": [
+      "StageVictoryRewardModal defeat and timeout views",
+      "Outcome-specific copy and optional defeat tip",
+      "Retry and back-to-map actions"
+    ],
+    "problems": [
+      "Limited in-battle historical feedback in PvE reduces learning context",
+      "Timeout treated as non-victory but explanation/next-step emphasis can be clearer"
+    ],
+    "recommendedUI": [
+      "Clear outcome reason and prominent Retry CTA",
+      "Actionable tip plus optional link/context to recent critical events summary",
+      "Consistent result layout with victory state"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "REWARD",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Claimed/applied rewards (gold, gems, EXP as applicable)",
+      "First-clear or replay-limit notes",
+      "Continuation choices"
+    ],
+    "primaryAction": "Acknowledge rewards and proceed (continue/replay/back)",
+    "currentUI": [
+      "Reward details embedded within StageVictoryRewardModal victory flow",
+      "Reward application performed in combat logic/services"
+    ],
+    "problems": [
+      "Reward step is not a distinct progressive state/screen",
+      "Reward details can compete with next progression decision"
+    ],
+    "recommendedUI": [
+      "Clearly separated reward section/step within result flow with progressive disclosure",
+      "Keep primary progression CTA dominant after outcome acknowledgment"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "PVP_MATCHMAKING_LOBBY_QUEUE",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Connection status and identity/Elo context",
+      "Queue/room/invite/challenge availability",
+      "Selected team/formation readiness context"
+    ],
+    "primaryAction": "Connect, queue, create/join room, or respond to invite/challenge (as supported)",
+    "currentUI": [
+      "RealtimePvpPanel lobby/queue/room/invite UI",
+      "Connection indicators, peer/room controls, formation interactions",
+      "PvpDuelArena lobby/queue states when no active pvpState"
+    ],
+    "problems": [
+      "Multiple async states and actions are dense in one surface",
+      "Primary next action can be unclear across connection/room/queue transitions"
+    ],
+    "recommendedUI": [
+      "Stepwise state presentation with persistent status strip (Zone A)",
+      "Single dominant CTA per sub-state and explicit blockers/errors",
+      "Progressive disclosure for secondary room/invite details"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "PVP_DUEL_IN_PROGRESS",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Current turn/timer and submission state",
+      "Own/opponent unit HP/status/targets",
+      "Available actions/skills and connection health"
+    ],
+    "primaryAction": "Submit valid action/target within turn constraints (server-authoritative)",
+    "currentUI": [
+      "PvpDuelArena with CombatArena2D",
+      "Turn/countdown badge, squad rosters, skill/target controls, auto toggle",
+      "Live combat log terminal and disconnect/reconnect alert"
+    ],
+    "problems": [
+      "Information density across 4v4 rosters, controls, and log",
+      "Parity gaps with PvE HUD conventions and action hierarchy"
+    ],
+    "recommendedUI": [
+      "Apply shared HUD zones/hierarchy: acting state, target/scope, action availability, prioritized feedback",
+      "Keep timer/connection/submission states prominent and stable",
+      "Maintain log as secondary review aid with critical events emphasized"
+    ],
+    "implementationImpact": "UI ONLY"
+  },
+  {
+    "state": "PVP_MATCH_RESULT",
+    "existsInCurrentImplementation": true,
+    "playerCanAct": true,
+    "primaryInformation": [
+      "Match outcome (win/lose/annulled/disconnect-related as reported)",
+      "Elo/rating changes and rewards",
+      "Return/reset options"
+    ],
+    "primaryAction": "Acknowledge result and return/reset to supported PvP state",
+    "currentUI": [
+      "PvpDuelArena settlement dialog with outcome, rating delta, rewards, and reset action",
+      "Combat log/history visible from duel context"
+    ],
+    "problems": [
+      "Outcome reasons and next actions may be compact for complex disconnect/annul cases",
+      "Visual hierarchy varies from PvE result modal patterns"
+    ],
+    "recommendedUI": [
+      "Consistent result hierarchy (outcome -> primary CTA -> details)",
+      "Explicit reason labels for annul/disconnect outcomes from provided state",
+      "Accessible, scroll-safe dialog with clear focus management"
+    ],
+    "implementationImpact": "UI ONLY"
+  }
+]

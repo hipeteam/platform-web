@@ -20,6 +20,7 @@ const SPECIES_MODEL_URLS: Record<string, string> = {
   ember_parrot: '/assets/models/beasts/parrot.glb',
   bone_sentinel: '/assets/models/beasts/skeleton.glb',
   spore_mushnub: '/assets/models/beasts/qm-Mushnub.gltf',
+  gaia_titan: '/assets/models/beasts/gaia-titan.glb',
   gaia_wisp: '/assets/models/beasts/gaia-titan.glb',
   rex_primordial: '/assets/models/beasts/rex-primordial.glb',
   flame_raptor: '/assets/models/beasts/raptor.glb',

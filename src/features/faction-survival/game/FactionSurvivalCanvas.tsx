@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 
 import { useLanguage } from '@/lib/language-context';
 import type { ActionType, ActiveSkillId, ControlMode, FsMatchEvent, FsStateSnapshot } from '../types/protocol';
+import type { BotPracticeSnapshot } from '../services/faction-survival-bot-match';
 import { FactionSurvivalScene } from './FactionSurvivalScene';
 
 interface SkillActivationSignal {
@@ -15,6 +16,7 @@ interface SkillActivationSignal {
 
 interface FactionSurvivalCanvasProps {
   snapshot: FsStateSnapshot;
+  practiceObjectiveCapture?: BotPracticeSnapshot['objectiveCapture'] | null;
   playerId: string | null;
   controlMode: ControlMode;
   lastEvent: FsMatchEvent | null;
@@ -32,6 +34,7 @@ interface FactionSurvivalCanvasProps {
 
 export function FactionSurvivalCanvas({
   snapshot,
+  practiceObjectiveCapture = null,
   playerId,
   controlMode,
   lastEvent,
@@ -47,6 +50,7 @@ export function FactionSurvivalCanvas({
   const handledEventRef = useRef<FsMatchEvent | null>(null);
   const latestPropsRef = useRef({
     snapshot,
+    practiceObjectiveCapture,
     playerId,
     controlMode,
     lastEvent,
@@ -60,6 +64,7 @@ export function FactionSurvivalCanvas({
 
   latestPropsRef.current = {
     snapshot,
+    practiceObjectiveCapture,
     playerId,
     controlMode,
     lastEvent,
@@ -82,7 +87,7 @@ export function FactionSurvivalCanvas({
       readyScene.onSendInput = current.onSendInput;
       readyScene.setControlMode(current.controlMode);
       readyScene.selectedTargetPlayerId = current.selectedTargetPlayerId || '';
-      readyScene.setSnapshot(current.snapshot, current.playerId);
+      readyScene.setSnapshot(current.snapshot, current.playerId, current.practiceObjectiveCapture);
       if (current.lastEvent) {
         readyScene.handleMatchEvent(current.lastEvent);
         handledEventRef.current = current.lastEvent;
@@ -118,8 +123,8 @@ export function FactionSurvivalCanvas({
   }, []);
 
   useEffect(() => {
-    sceneRef.current?.setSnapshot(snapshot, playerId);
-  }, [playerId, snapshot]);
+    sceneRef.current?.setSnapshot(snapshot, playerId, practiceObjectiveCapture);
+  }, [playerId, practiceObjectiveCapture, snapshot]);
 
   useEffect(() => {
     sceneRef.current?.setControlMode(controlMode);
@@ -143,8 +148,7 @@ export function FactionSurvivalCanvas({
     if (!skillActivation) return;
     sceneRef.current?.playSkillActivation(
       skillActivation.actionType,
-      skillActivation.skillId,
-      skillActivation.targetEntityId
+      skillActivation.skillId
     );
   }, [skillActivation]);
 

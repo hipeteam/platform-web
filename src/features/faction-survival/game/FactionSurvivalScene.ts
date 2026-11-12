@@ -7,7 +7,26 @@ import {
   undeadSpriteSheets,
   warriorSpriteSheets,
 } from '@/features/faction-survival-art-prototype/art-prototype-assets';
-import { clampCameraScroll, clampToPlayableWorld, WORLD_HEIGHT, WORLD_WIDTH } from './factionSurvivalCollision';
+import {
+  BOT_PRACTICE_FLAG_CAPTURE_DURATION_MS,
+  BOT_PRACTICE_FLAG_CAPTURE_RADIUS,
+  BOT_PRACTICE_FLAG_INTERACTION_RADIUS,
+} from '../services/faction-survival-bot-match';
+import {
+  FACTION_BASES,
+  clampCameraScroll,
+  clampToPlayableWorld,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  getCurrentMapDefinition,
+  getBlockedZoneRects,
+  getFactionBases,
+  getControlPoints,
+} from './factionSurvivalCollision';
+import { MAP_VARIANT_PALETTES, MapVariantId } from './factionSurvivalMaps';
+import { getCameraFollowAlpha, getCombatImpactProfile } from './factionSurvivalGameFeel';
+import { calculateNameplateOffsets } from './factionSurvivalNameplates';
+import type { BotPracticeSnapshot } from '../services/faction-survival-bot-match';
 import type {
   ActionType,
   ControlMode,
@@ -35,11 +54,19 @@ const PLAYER_RING_COLORS = [
 const MINIMAP_WIDTH = 184;
 const MINIMAP_HEIGHT = 104;
 const MINIMAP_MARGIN = 14;
+const NAMEPLATE_MAX_DISTANCE = 620;
+const SELECTED_NAMEPLATE_HORIZONTAL_OFFSET = 128;
 const PLAYER_SPRITE_LAYOUT: Record<SpriteClass, { frameHeight: number; visibleHeight: number; footY: number }> = {
   warrior: { frameHeight: 200, visibleHeight: 52, footY: 122 },
   ranger: { frameHeight: 32, visibleHeight: 31, footY: 32 },
   tank: { frameHeight: 32, visibleHeight: 25, footY: 28 },
   zombie: { frameHeight: 64, visibleHeight: 48, footY: 64 },
+};
+const PLAYER_ROLE_SCALE: Record<SpriteClass, number> = {
+  warrior: 1,
+  ranger: 0.9,
+  tank: 1.16,
+  zombie: 1.05,
 };
 
 interface PlayerObjects {
@@ -52,6 +79,7 @@ interface PlayerObjects {
   spriteClass: SpriteClass;
   targetX: number;
   targetY: number;
+  baseSpriteScale: number;
   animation: string;
   facing: 'left' | 'right';
   aimAngle: number;
@@ -60,7 +88,9 @@ interface PlayerObjects {
   hitOffsetY: number;
   lastHitAt: number;
   isDowned: boolean;
+  labelPresentation: string;
   flashTimer?: Phaser.Time.TimerEvent;
+  hitPauseTimer?: Phaser.Time.TimerEvent;
 }
 
 interface StructureObjects {
@@ -115,6 +145,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
   private readonly playerRingColors = new Map<string, number>();
   private readonly structures = new Map<string, StructureObjects>();
   private flags = new Map<'BLUE' | 'RED', Phaser.GameObjects.Container>();
+  private readonly flagStatusLabels = new Map<'BLUE' | 'RED', Phaser.GameObjects.Text>();
+  private readonly flagCaptureIndicators = new Map<
+    'BLUE' | 'RED',
+    { graphics: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }
+  >();
   private cameraPlayerId: string | null = null;
   private followedPlayerId: string | null = null;
   private assetsFailed = false;
@@ -207,7 +242,6 @@ export class FactionSurvivalScene extends Phaser.Scene {
     this.game.canvas.addEventListener('contextmenu', this.preventContextMenu);
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.cameras.main.setZoom(1);
-    this.cameras.main.setLerp(0.12, 0.12);
     this.cameras.main.roundPixels = true;
     this.game.canvas.setAttribute('aria-hidden', 'true');
     this.readyCallback?.(this);
@@ -233,7 +267,8 @@ export class FactionSurvivalScene extends Phaser.Scene {
       );
     }
 
-    this.updateCameraViewport();
+    this.updateCameraViewport(delta);
+    this.updateNameplateLayout();
     this.updateTargetReticle();
     this.updateInCanvasHud();
     this.updateMiniMap();
@@ -243,35 +278,51 @@ export class FactionSurvivalScene extends Phaser.Scene {
     this.controlMode = mode;
   }
 
-  setSnapshot(snapshot: FsStateSnapshot, playerId: string | null): void {
+  setSnapshot(
+    snapshot: FsStateSnapshot,
+    playerId: string | null,
+    objectiveCapture?: BotPracticeSnapshot['objectiveCapture'] | null
+  ): void {
+    // Update map variant if it changed
+    if (snapshot.mapVariantId && snapshot.mapVariantId !== this.currentMapVariant) {
+      this.currentMapVariant = snapshot.mapVariantId;
+      // Redraw world with new variant
+      this.drawWorld();
+      this.drawStructures();
+      this.drawFlags();
+    }
     this.cameraPlayerId = playerId;
     this.updatePlayers(snapshot.players);
     this.updateStructures(snapshot);
-    this.updateFlags(snapshot);
+    this.updateFlags(snapshot, objectiveCapture);
     this.followLocalPlayer();
   }
 
-  playSkillActivation(actionType: ActionType, skillId?: string, targetPlayerId?: string): void {
+  playSkillActivation(actionType: ActionType, skillId?: string): void {
     if (!this.cameraPlayerId) return;
     const player = this.players.get(this.cameraPlayerId);
     if (!player) return;
 
-    const target = targetPlayerId ? this.players.get(targetPlayerId) : undefined;
-    const angle = target
-      ? Phaser.Math.Angle.Between(player.container.x, player.container.y, target.container.x, target.container.y)
-      : player.aimAngle;
     const activeSkill = skillId || actionType;
-    if (['HEAVY_STRIKE', 'WHIRLWIND', 'MULTI_SHOT', 'EXPLOSIVE_ARROW', 'ZOMBIE_POUNCE'].includes(activeSkill)) {
+    if ([
+      'LIGHT_ATTACK',
+      'HEAVY_STRIKE',
+      'RANGED_SHOT',
+      'ZOMBIE_CLAW',
+      'WHIRLWIND',
+      'MULTI_SHOT',
+      'EXPLOSIVE_ARROW',
+      'ZOMBIE_POUNCE',
+    ].includes(activeSkill)) {
       this.playPlayerAnimation(player, 'attack');
     }
 
     switch (activeSkill) {
       case 'HEAVY_STRIKE':
         this.playCastRing(player.container.x, player.container.y - 20, 0xfbbf24, 30);
-        this.playDirectionalSlash(player.container.x, player.container.y - 36, angle);
         break;
       case 'WHIRLWIND':
-        this.playWhirlwindEffect(player.container.x, player.container.y - 20, false);
+        this.playCastRing(player.container.x, player.container.y - 20, 0xfbbf24, 34);
         break;
       case 'MULTI_SHOT':
         this.playCastRing(player.container.x, player.container.y - 22, 0x38bdf8, 24);
@@ -281,21 +332,20 @@ export class FactionSurvivalScene extends Phaser.Scene {
         this.playCastRing(player.container.x, player.container.y - 22, 0xfb923c, 28);
         this.spawnFloatingText(player.container.x, player.container.y - 52, 'FIRE!', '#fdba74', 13);
         break;
+      case 'RANGED_SHOT':
+        this.playCastRing(player.container.x, player.container.y - 22, 0x7dd3fc, 20);
+        break;
       case 'SHIELD_WALL':
-        this.playShieldEffect(player.container.x, player.container.y);
+        this.playCastRing(player.container.x, player.container.y - 18, 0x38bdf8, 30);
         this.spawnFloatingText(player.container.x, player.container.y - 34, 'SHIELD', '#7dd3fc', 14);
         break;
       case 'FORTIFY': {
-        const structureX = player.data.faction === 'RED' ? WORLD_WIDTH - 116 : 116;
-        this.playFortifyEffect(structureX, 510);
-        this.spawnFloatingText(structureX, 468, 'FORTIFY', '#fde68a', 14);
+        this.playCastRing(player.container.x, player.container.y - 18, 0xfbbf24, 28);
+        this.spawnFloatingText(player.container.x, player.container.y - 42, 'FORTIFY', '#fde68a', 14);
         break;
       }
       case 'ZOMBIE_POUNCE':
         this.playCastRing(player.container.x, player.container.y - 18, 0xa3e635, 27);
-        if (target) {
-          this.playPounceTrail(player.container.x, player.container.y, target.container.x, target.container.y, 0xa3e635);
-        }
         break;
       case 'SCENT_PULSE':
         this.playScentPulse(player.container.x, player.container.y);
@@ -310,6 +360,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     if (!event.actorPlayerId) return;
     const player = this.players.get(event.actorPlayerId);
     if (!player) return;
+    if (event.eventType.startsWith('FLAG_')) {
+      this.handleFlagObjectiveEvent(event, player);
+      return;
+    }
     const targetPlayerIds = Array.isArray(event.payload.targetPlayerIds)
       ? event.payload.targetPlayerIds.filter((targetId): targetId is string => typeof targetId === 'string')
       : typeof event.payload.targetPlayerId === 'string' ? [event.payload.targetPlayerId] : [];
@@ -322,28 +376,62 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const actionType = typeof event.payload.actionType === 'string' ? event.payload.actionType : '';
     const isPounce = actionType === 'ZOMBIE_POUNCE';
     const isCombatEvent = /attack|hit|knockout|strike|claw|pounce|shot/i.test(event.eventType);
+    const botAttacks = event.eventType === 'BOT_ATTACK' && Array.isArray(event.payload.attacks)
+      ? event.payload.attacks.filter(isUnknownRecord).flatMap((attack) => {
+        const attacker = typeof attack.attackerPlayerId === 'string'
+          ? this.players.get(attack.attackerPlayerId)
+          : undefined;
+        const target = typeof attack.targetPlayerId === 'string'
+          ? this.players.get(attack.targetPlayerId)
+          : undefined;
+        return attacker && target ? [{ attacker, target }] : [];
+      })
+      : [];
 
+    let localImpactFeedbackApplied = false;
     if (targets.length > 0 && isCombatEvent) {
       for (const target of targets) {
-        this.playHitReaction(target, player, skillId === 'HEAVY_STRIKE' || isPounce ? 14 : 9);
+        const attacker = botAttacks.find(({ target: attacked }) => attacked === target)?.attacker ?? player;
+        const impact = getCombatImpactProfile({
+          actionType,
+          skillId,
+          attackerClass: attacker.data.characterClass,
+          targetDowned: target.data.isDowned,
+        });
+        this.playHitReaction(target, attacker, impact.knockback);
+        if (
+          !localImpactFeedbackApplied
+          && (target.data.playerId === this.cameraPlayerId || attacker.data.playerId === this.cameraPlayerId)
+        ) {
+          const localPlayer = target.data.playerId === this.cameraPlayerId ? target : attacker;
+          this.playHitPause(localPlayer, impact.hitPauseMs);
+          this.playCameraImpact(
+            impact.cameraShakeIntensity * (target.data.playerId === this.cameraPlayerId ? 1 : 0.65),
+            impact.cameraShakeDurationMs
+          );
+          localImpactFeedbackApplied = true;
+        }
         if (skillId === 'HEAVY_STRIKE') {
           this.playDirectionalSlash(
             target.container.x,
             target.container.y - 36,
             Phaser.Math.Angle.Between(player.container.x, player.container.y, target.container.x, target.container.y)
           );
-          this.playImpactBurst(target.container.x, target.container.y - 24, 0xfbbf24);
+          this.playImpactBurst(target.container.x, target.container.y - 24, 0xfbbf24, impact.burstScale);
         } else if (skillId === 'WHIRLWIND') {
           this.playShockwave(target.container.x, target.container.y - 20, 0xfbbf24);
+          this.playImpactBurst(target.container.x, target.container.y - 22, 0xfbbf24, impact.burstScale);
         } else if (skillId === 'MULTI_SHOT') {
-          this.playImpactBurst(target.container.x, target.container.y - 24, 0x38bdf8);
+          this.playImpactBurst(target.container.x, target.container.y - 24, 0x38bdf8, impact.burstScale);
         } else if (skillId === 'EXPLOSIVE_ARROW') {
           this.playExplosionEffect(target.container.x, target.container.y - 16);
           this.playShockwave(target.container.x, target.container.y - 20, 0xfb923c);
+          this.playImpactBurst(target.container.x, target.container.y - 22, 0xfb923c, impact.burstScale);
         } else if (isPounce) {
-          this.playImpactBurst(target.container.x, target.container.y - 22, 0xa3e635);
-        } else {
+          this.playImpactBurst(target.container.x, target.container.y - 22, 0xa3e635, impact.burstScale);
+        } else if (event.eventType !== 'BOT_ATTACK') {
           this.playSlashEffect(target.container.x, target.container.y - 36, target.facing === 'left');
+          this.playImpactBurst(target.container.x, target.container.y - 22, 0xe2e8f0, impact.burstScale);
         }
         const damageByTarget = isUnknownRecord(event.payload.damageByTarget)
           ? event.payload.damageByTarget[target.data.playerId]
@@ -361,24 +449,57 @@ export class FactionSurvivalScene extends Phaser.Scene {
     }
 
     if (isCombatEvent) {
-      this.playPlayerAnimation(player, 'attack');
-      if (skillId === 'HEAVY_STRIKE') {
-        this.playShockwave(player.container.x, player.container.y - 18, 0xfbbf24);
-      } else if (skillId === 'WHIRLWIND') {
-        this.playWhirlwindEffect(player.container.x, player.container.y - 20, true);
-      } else if (skillId === 'MULTI_SHOT' && target) {
-        this.playArrowVolley(player.container.x, player.container.y - 34, target.container.x, target.container.y - 30, 0x7dd3fc);
-      } else if (skillId === 'EXPLOSIVE_ARROW' && target) {
-        this.playArrowVolley(player.container.x, player.container.y - 34, target.container.x, target.container.y - 30, 0xfb923c);
-      } else if (isPounce) {
-        const originX = typeof event.payload.originX === 'number' ? event.payload.originX : player.container.x;
-        const originY = typeof event.payload.originY === 'number' ? event.payload.originY : player.container.y;
-        const impactX = typeof event.payload.impactX === 'number' ? event.payload.impactX : player.container.x;
-        const impactY = typeof event.payload.impactY === 'number' ? event.payload.impactY : player.container.y;
-        this.playPounceTrail(originX, originY, impactX, impactY, 0xa3e635);
-        this.playShockwave(impactX, impactY - 18, 0xa3e635);
+      if (botAttacks.length > 0) {
+        for (const { attacker, target: hitTarget } of botAttacks) {
+          this.playPlayerAnimation(attacker, 'attack');
+          const angle = Phaser.Math.Angle.Between(
+            attacker.container.x,
+            attacker.container.y,
+            hitTarget.container.x,
+            hitTarget.container.y
+          );
+          if (attacker.data.characterClass === 'RANGER') {
+            this.playArrowVolley(
+              attacker.container.x,
+              attacker.container.y - 34,
+              hitTarget.container.x,
+              hitTarget.container.y - 30,
+              0x7dd3fc
+            );
+          } else if (attacker.data.characterClass === 'TANK') {
+            this.playDirectionalSlash(hitTarget.container.x, hitTarget.container.y - 34, angle);
+            const impact = getCombatImpactProfile({ actionType, attackerClass: attacker.data.characterClass });
+            this.playImpactBurst(hitTarget.container.x, hitTarget.container.y - 22, 0xcbd5e1, impact.burstScale);
+          } else if (attacker.data.characterClass === 'ZOMBIE_DEFAULT') {
+            this.playDirectionalSlash(hitTarget.container.x, hitTarget.container.y - 34, angle);
+            const impact = getCombatImpactProfile({ actionType, attackerClass: attacker.data.characterClass });
+            this.playImpactBurst(hitTarget.container.x, hitTarget.container.y - 22, 0xa3e635, impact.burstScale);
+          } else {
+            this.playDirectionalSlash(hitTarget.container.x, hitTarget.container.y - 34, angle);
+            const impact = getCombatImpactProfile({ actionType, attackerClass: attacker.data.characterClass });
+            this.playImpactBurst(hitTarget.container.x, hitTarget.container.y - 22, 0xfbbf24, impact.burstScale);
+          }
+        }
       } else {
-        this.playSlashEffect(player.container.x, player.container.y - 36, player.facing === 'left');
+        this.playPlayerAnimation(player, 'attack');
+        if (skillId === 'HEAVY_STRIKE') {
+          this.playShockwave(player.container.x, player.container.y - 18, 0xfbbf24);
+        } else if (skillId === 'WHIRLWIND') {
+          this.playWhirlwindEffect(player.container.x, player.container.y - 20, true);
+        } else if (skillId === 'MULTI_SHOT' && target) {
+          this.playArrowVolley(player.container.x, player.container.y - 34, target.container.x, target.container.y - 30, 0x7dd3fc);
+        } else if (skillId === 'EXPLOSIVE_ARROW' && target) {
+          this.playArrowVolley(player.container.x, player.container.y - 34, target.container.x, target.container.y - 30, 0xfb923c);
+        } else if (isPounce) {
+          const originX = typeof event.payload.originX === 'number' ? event.payload.originX : player.container.x;
+          const originY = typeof event.payload.originY === 'number' ? event.payload.originY : player.container.y;
+          const impactX = typeof event.payload.impactX === 'number' ? event.payload.impactX : player.container.x;
+          const impactY = typeof event.payload.impactY === 'number' ? event.payload.impactY : player.container.y;
+          this.playPounceTrail(originX, originY, impactX, impactY, 0xa3e635);
+          this.playShockwave(impactX, impactY - 18, 0xa3e635);
+        } else {
+          this.playSlashEffect(player.container.x, player.container.y - 36, player.facing === 'left');
+        }
       }
       if (!target && !skillId && !isPounce) this.spawnFloatingText(player.container.x, player.container.y - 30, 'ATTACK!', '#f87171', 18);
     } else if (/heal|potion/i.test(event.eventType)) {
@@ -388,9 +509,9 @@ export class FactionSurvivalScene extends Phaser.Scene {
       this.playPoisonEffect(player.container.x, player.container.y);
       this.spawnFloatingText(player.container.x, player.container.y - 30, '-30% INFECTION', '#38bdf8', 18);
     } else if (/repair|fortif/i.test(event.eventType)) {
-      const structureX = player.data.faction === 'RED' ? WORLD_WIDTH - 116 : 116;
-      this.playFortifyEffect(structureX, 510);
-      this.spawnFloatingText(structureX, 468, '+300 STRUCTURE', '#fde68a', 16);
+      const gate = FACTION_BASES[player.data.faction === 'RED' ? 'RED' : 'BLUE'];
+      this.playFortifyEffect(gate.gateX, gate.centerY);
+      this.spawnFloatingText(gate.gateX, gate.centerY - 42, '+300 STRUCTURE', '#fde68a', 16);
     } else if (/flag/i.test(event.eventType)) {
       this.spawnFloatingText(player.container.x, player.container.y - 30, 'FLAG CONTEST!', '#a855f7', 18);
     } else if (event.eventType === 'PLAYER_SHIELDED') {
@@ -409,6 +530,92 @@ export class FactionSurvivalScene extends Phaser.Scene {
     if (/miss|out_of_range/i.test(event.eventType)) {
       const message = /out_of_range/i.test(event.eventType) ? 'OUT OF RANGE' : 'MISS';
       this.spawnFloatingText(player.container.x, player.container.y - 30, message, '#fbbf24', 14);
+    }
+  }
+
+  private handleFlagObjectiveEvent(event: FsMatchEvent, player: PlayerObjects): void {
+    const flagFaction = event.payload.flagFaction === 'BLUE' || event.payload.flagFaction === 'RED'
+      ? event.payload.flagFaction
+      : null;
+    const scoringFaction = event.payload.scoringFaction === 'BLUE' || event.payload.scoringFaction === 'RED'
+      ? event.payload.scoringFaction
+      : null;
+    const flagPosition = flagFaction ? this.flags.get(flagFaction) : undefined;
+    const objectivePosition = scoringFaction ? this.flags.get(scoringFaction) : undefined;
+    switch (event.eventType) {
+      case 'FLAG_PICKED_UP':
+        this.playCastRing(player.container.x, player.container.y - 8, flagFaction ? FACTION_COLORS[flagFaction] : 0xe879f9, 36);
+        this.spawnFloatingText(player.container.x, player.container.y - 36, 'FLAG TAKEN', '#f0abfc', 17);
+        break;
+      case 'FLAG_DROPPED':
+        this.playImpactBurst(player.container.x, player.container.y - 10, 0xfb7185);
+        this.spawnFloatingText(player.container.x, player.container.y - 36, 'FLAG DROPPED', '#fca5a5', 16);
+        break;
+      case 'FLAG_RETURNED':
+        if (flagPosition) {
+          this.playCastRing(
+            flagPosition.x,
+            flagPosition.y,
+            flagFaction ? FACTION_COLORS[flagFaction] : 0x86efac,
+            34
+          );
+        }
+        this.spawnFloatingText(player.container.x, player.container.y - 30, 'FLAG RETURNED', '#86efac', 16);
+        break;
+      case 'FLAG_CAPTURE_STARTED':
+      case 'FLAG_CAPTURE_RESUMED':
+      case 'FLAG_CAPTURE_CHANNELING':
+        if (objectivePosition) {
+          this.playCastRing(objectivePosition.x, objectivePosition.y, scoringFaction ? FACTION_COLORS[scoringFaction] : 0xa855f7, 42);
+          this.spawnFloatingText(
+            objectivePosition.x,
+            objectivePosition.y + 66,
+            event.eventType === 'FLAG_CAPTURE_RESUMED' ? 'CAPTURE RESUMED' : 'CAPTURING FLAG',
+            '#f8fafc',
+            15
+          );
+        }
+        break;
+      case 'FLAG_CAPTURE_PROGRESS':
+        break;
+      case 'FLAG_CONTESTED':
+        if (objectivePosition) {
+          this.playImpactBurst(objectivePosition.x, objectivePosition.y, 0xe879f9);
+          this.spawnFloatingText(objectivePosition.x, objectivePosition.y + 66, 'CONTESTED!', '#f0abfc', 17);
+        }
+        break;
+      case 'FLAG_CAPTURE_INTERRUPTED':
+        if (objectivePosition) {
+          this.spawnFloatingText(objectivePosition.x, objectivePosition.y + 66, 'CAPTURE INTERRUPTED', '#fca5a5', 15);
+        }
+        break;
+      case 'FLAG_CAPTURED':
+        if (objectivePosition) {
+          this.playShockwave(objectivePosition.x, objectivePosition.y, scoringFaction ? FACTION_COLORS[scoringFaction] : 0xfbbf24);
+          this.playImpactBurst(objectivePosition.x, objectivePosition.y - 8, 0xfbbf24);
+          this.spawnFloatingText(objectivePosition.x, objectivePosition.y + 66, 'FLAG CAPTURED · +1', '#fde68a', 18);
+        }
+        break;
+      case 'FLAG_INTERACTION_REJECTED': {
+        const reason = event.payload.reason;
+        const message = reason === 'no_flag_in_range'
+          ? 'MOVE CLOSER TO A FLAG'
+          : reason === 'own_flag_already_home'
+            ? 'YOUR FLAG IS SAFE'
+            : reason === 'own_flag_not_at_base'
+              ? 'RETURN YOUR FLAG FIRST'
+              : reason === 'player_unavailable'
+                ? 'CANNOT INTERACT WHILE DOWN'
+                : reason === 'faction_cannot_capture_flags'
+                  ? 'ZOMBIES CANNOT CARRY FLAGS'
+                  : 'FLAG UNAVAILABLE';
+        this.spawnFloatingText(player.container.x, player.container.y - 36, message, '#fbbf24', 14);
+        break;
+      }
+      default:
+        if (flagPosition) {
+          this.spawnFloatingText(flagPosition.x, flagPosition.y + 36, 'FLAG UPDATE', '#f0abfc', 14);
+        }
     }
   }
 
@@ -499,235 +706,219 @@ export class FactionSurvivalScene extends Phaser.Scene {
     });
   }
 
+  private currentMapVariant: MapVariantId = 'PLAINS_VALLEY';
+
   private drawWorld(): void {
+    const mapDef = getCurrentMapDefinition();
+    const palette = MAP_VARIANT_PALETTES[this.currentMapVariant] || MAP_VARIANT_PALETTES.PLAINS_VALLEY;
     this.cameras.main.setBackgroundColor('#0e1b1f');
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.cameras.main.setDeadzone(220, 180);
     const terrain = this.add.graphics().setDepth(0);
-    terrain.fillStyle(0x142532, 1);
+    terrain.fillStyle(palette.sky, 1);
     terrain.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-    terrain.fillStyle(0x1c3b4d, 0.96);
-    terrain.fillRect(12, 12, 500, WORLD_HEIGHT - 24);
-    terrain.fillStyle(0x4a2d38, 0.94);
-    terrain.fillRect(WORLD_WIDTH - 512, 12, 500, WORLD_HEIGHT - 24);
-    terrain.fillStyle(0x2f3936, 0.98);
-    terrain.fillRect(512, 12, WORLD_WIDTH - 1024, WORLD_HEIGHT - 24);
+    terrain.fillStyle(palette.ground, 0.92);
+    terrain.fillRoundedRect(22, 24, WORLD_WIDTH - 44, WORLD_HEIGHT - 48, 42);
+    terrain.fillStyle(palette.far, 0.68);
+    terrain.fillEllipse(264, 484, 470, 650);
+    terrain.fillStyle(palette.grave, 0.62);
+    terrain.fillEllipse(WORLD_WIDTH - 264, 484, 470, 650);
+    terrain.fillStyle(palette.ground, 0.84);
+    terrain.fillRoundedRect(456, 48, 688, WORLD_HEIGHT - 96, 42);
+    terrain.fillStyle(palette.far, 0.36);
+    terrain.fillEllipse(800, 450, 480, 650);
 
-    terrain.fillStyle(0xcbe7ff, 0.08);
-    terrain.fillRoundedRect(58, 430, 270, 160, 28);
-    terrain.fillStyle(0xf3d68b, 0.12);
-    terrain.fillRoundedRect(520, 300, 560, 230, 30);
-    terrain.fillStyle(0xffc4cf, 0.08);
-    terrain.fillRoundedRect(1272, 430, 270, 160, 28);
-
-    terrain.lineStyle(1, 0xdfe8d6, 0.1);
-    for (let x = 0; x <= WORLD_WIDTH; x += 96) terrain.lineBetween(x, 0, x, WORLD_HEIGHT);
-    for (let y = 0; y <= WORLD_HEIGHT; y += 96) terrain.lineBetween(0, y, WORLD_WIDTH, y);
-
+    this.drawBattleRoutes(terrain);
     this.drawTerrainDetails(terrain);
-
-    terrain.fillStyle(0x5d5f4f, 1);
-    terrain.fillRoundedRect(150, 446, WORLD_WIDTH - 300, 120, 34);
-    terrain.fillStyle(0x8e6b40, 1);
-    terrain.fillRoundedRect(220, 488, WORLD_WIDTH - 440, 34, 14);
     this.drawCentralArena(terrain);
-
+    this.drawMapLandmarks();
     this.drawFactionScenery(terrain);
 
-    terrain.fillStyle(0x0c171d, 0.9);
-    terrain.fillRect(0, 0, WORLD_WIDTH, 10);
-    terrain.fillRect(0, WORLD_HEIGHT - 10, WORLD_WIDTH, 10);
-    terrain.fillRect(0, 0, 10, WORLD_HEIGHT);
-    terrain.fillRect(WORLD_WIDTH - 10, 0, 10, WORLD_HEIGHT);
+    terrain.lineStyle(12, 0x10191d, 0.92);
+    terrain.strokeRoundedRect(12, 12, WORLD_WIDTH - 24, WORLD_HEIGHT - 24, 34);
+    terrain.lineStyle(2, 0x9aa78b, 0.34);
+    terrain.strokeRoundedRect(24, 24, WORLD_WIDTH - 48, WORLD_HEIGHT - 48, 28);
+    for (let x = 80; x < WORLD_WIDTH - 40; x += 80) {
+      terrain.fillStyle(0xcab77e, 0.65);
+      terrain.fillRect(x, 22, 5, 4);
+      terrain.fillRect(x, WORLD_HEIGHT - 26, 5, 4);
+    }
     this.drawMapLabels();
   }
 
-  private drawCentralArena(terrain: Phaser.GameObjects.Graphics): void {
-    terrain.fillStyle(0x2d342e, 1);
-    terrain.fillCircle(800, 450, 182);
-    terrain.fillStyle(0x1a1d1a, 0.42);
-    terrain.fillCircle(800, 450, 158);
-    terrain.lineStyle(6, 0xd9b77a, 0.9);
-    terrain.strokeCircle(800, 450, 184);
-    terrain.lineStyle(3, 0xf0d9a5, 0.85);
-    terrain.strokeCircle(800, 450, 166);
-    terrain.lineStyle(2, 0x8a7856, 0.8);
-    terrain.strokeCircle(800, 450, 136);
+  private drawBattleRoutes(terrain: Phaser.GameObjects.Graphics): void {
+    const routes = [
+      { y: 198, height: 56, color: 0x4d5545, inset: 0x69705a },
+      { y: 412, height: 82, color: 0x545044, inset: 0x776747 },
+      { y: 684, height: 58, color: 0x4b5143, inset: 0x62654d },
+    ] as const;
 
-    for (let i = 0; i < 14; i += 1) {
-      const x = 690 + (i % 5) * 55 + (Math.floor(i / 5) % 2) * 18;
-      const y = 372 + Math.floor(i / 5) * 62;
-      terrain.fillStyle(0x202521, 0.78);
-      terrain.fillEllipse(x + 2, y + 3, 26, 13);
-      terrain.fillStyle(0x9e8d6d, 0.92);
-      terrain.fillRoundedRect(x - 6, y - 20, 12, 28, 3);
-      terrain.fillStyle(0xd7c392, 0.65);
-      terrain.fillRect(x - 4, y - 18, 3, 16);
+    for (const route of routes) {
+      terrain.fillStyle(0x10191c, 0.46);
+      terrain.fillRoundedRect(170, route.y + 5, WORLD_WIDTH - 340, route.height, 26);
+      terrain.fillStyle(route.color, 0.94);
+      terrain.fillRoundedRect(170, route.y, WORLD_WIDTH - 340, route.height, 26);
+      terrain.lineStyle(2, 0xb8a77b, 0.26);
+      terrain.strokeRoundedRect(178, route.y + 7, WORLD_WIDTH - 356, route.height - 14, 20);
+      terrain.fillStyle(route.inset, 0.5);
+      terrain.fillRoundedRect(192, route.y + route.height * 0.36, WORLD_WIDTH - 384, route.height * 0.28, 12);
+      for (let x = 226; x < WORLD_WIDTH - 220; x += 92) {
+        terrain.fillStyle(0xd0c49d, 0.18);
+        terrain.fillRect(x, route.y + 8, 24, 3);
+        terrain.fillRect(x + 32, route.y + route.height - 11, 18, 3);
+      }
     }
 
-    for (let i = 0; i < 20; i += 1) {
-      const angle = (Math.PI * 2 * i) / 20;
-      const radius = 150 + (i % 4) * 9;
+    terrain.lineStyle(42, 0x515747, 0.78);
+    terrain.lineBetween(248, 226, 318, 452);
+    terrain.lineBetween(248, 716, 318, 462);
+    terrain.lineBetween(WORLD_WIDTH - 248, 226, WORLD_WIDTH - 318, 452);
+    terrain.lineBetween(WORLD_WIDTH - 248, 716, WORLD_WIDTH - 318, 462);
+    terrain.lineStyle(2, 0xb8a77b, 0.2);
+    terrain.lineBetween(248, 226, 318, 452);
+    terrain.lineBetween(248, 716, 318, 462);
+    terrain.lineBetween(WORLD_WIDTH - 248, 226, WORLD_WIDTH - 318, 452);
+    terrain.lineBetween(WORLD_WIDTH - 248, 716, WORLD_WIDTH - 318, 462);
+  }
+
+  private drawCentralArena(terrain: Phaser.GameObjects.Graphics): void {
+    terrain.fillStyle(0x111b1b, 0.46);
+    terrain.fillCircle(800, 450, 190);
+    terrain.fillStyle(0x42483c, 0.98);
+    terrain.fillCircle(800, 450, 174);
+    terrain.fillStyle(0x30372f, 0.94);
+    terrain.fillCircle(800, 450, 154);
+    terrain.lineStyle(8, 0x8c7951, 0.94);
+    terrain.strokeCircle(800, 450, 180);
+    terrain.lineStyle(3, 0xd2bd85, 0.82);
+    terrain.strokeCircle(800, 450, 160);
+    terrain.lineStyle(2, 0x8d8a70, 0.55);
+    terrain.strokeCircle(800, 450, 132);
+    terrain.lineStyle(2, 0xb9a777, 0.22);
+    terrain.strokeCircle(800, 450, 96);
+
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (Math.PI * 2 * i) / 16;
+      const radius = i % 2 === 0 ? 168 : 142;
       const x = 800 + Math.cos(angle) * radius;
       const y = 450 + Math.sin(angle) * radius;
-      terrain.fillStyle((i % 2 === 0 ? 0xf1d08e : 0x8d775b), 0.86);
-      terrain.fillRect(x - 2, y - 2, 4, 4);
+      terrain.fillStyle(i % 2 === 0 ? 0xe6cb8b : 0x8c7951, 0.84);
+      terrain.fillCircle(x, y, i % 2 === 0 ? 4 : 3);
     }
+
+    terrain.lineStyle(2, 0xcbb882, 0.24);
+    terrain.strokeCircle(800, 450, 54);
+    terrain.fillStyle(0x25312d, 0.88);
+    terrain.fillCircle(800, 450, 42);
+    terrain.lineStyle(3, 0xcbb882, 0.72);
+    terrain.strokeCircle(800, 450, 34);
+    terrain.fillStyle(0xb9a777, 0.75);
+    terrain.fillCircle(800, 450, 5);
   }
 
   private drawTerrainDetails(terrain: Phaser.GameObjects.Graphics): void {
-    const pinePositions = [
-      [56, 114], [178, 206], [396, 126], [463, 730], [92, 794], [412, 822],
+    const mossPatches = [
+      [432, 112, 82, 26], [514, 322, 108, 30], [416, 604, 88, 30],
+      [1080, 310, 120, 34], [1104, 610, 94, 28], [344, 790, 110, 30],
+      [1248, 116, 100, 30], [342, 318, 70, 22], [1258, 624, 74, 26],
     ] as const;
-    for (const [x, y] of pinePositions) {
-      terrain.fillStyle(0x162b31, 0.68);
-      terrain.fillTriangle(x - 32, y + 24, x, y - 40, x + 32, y + 24);
-      terrain.fillStyle(0x3e7481, 0.55);
-      terrain.fillTriangle(x - 23, y + 4, x, y - 46, x + 23, y + 4);
-      terrain.fillStyle(0x9ac1b2, 0.3);
-      terrain.fillTriangle(x - 12, y - 17, x, y - 44, x + 8, y - 17);
-      terrain.fillStyle(0x241e1b, 0.8);
-      terrain.fillRect(x - 4, y + 18, 8, 18);
+    for (const [x, y, width, height] of mossPatches) {
+      terrain.fillStyle(0x72815a, 0.13);
+      terrain.fillEllipse(x, y, width, height);
+      terrain.fillStyle(0xa0a274, 0.1);
+      terrain.fillEllipse(x + width * 0.18, y - 4, width * 0.54, height * 0.55);
     }
 
-    const deadTreePositions = [
-      [594, 137], [694, 204], [906, 120], [1000, 224],
-      [572, 746], [700, 798], [908, 744], [1012, 815],
+    const rubbleMarks = [
+      [470, 170], [552, 336], [1046, 336], [1144, 170], [460, 624], [1140, 622],
+      [540, 792], [1060, 790], [370, 280], [1240, 286], [418, 738], [1184, 740],
     ] as const;
-    for (let index = 0; index < deadTreePositions.length; index += 1) {
-      const [x, y] = deadTreePositions[index];
-      const height = 48 + (index % 3) * 12;
-      terrain.lineStyle(7, 0x262522, 0.84);
-      terrain.lineBetween(x, y + 22, x + 3, y - height);
-      terrain.lineStyle(4, 0x332a27, 0.9);
-      terrain.lineBetween(x + 2, y - 8, x - 18, y - 28);
-      terrain.lineBetween(x + 2, y - 16, x + 21, y - 38);
-      terrain.lineBetween(x - 11, y - 21, x - 16, y - 39);
-      terrain.lineBetween(x + 13, y - 29, x + 18, y - 48);
-      terrain.fillStyle(0x141b1a, 0.42);
-      terrain.fillEllipse(x + 4, y + 25, 52, 12);
-    }
-
-    for (let index = 0; index < 18; index += 1) {
-      const x = 1088 + index * 27;
-      const y = index % 2 === 0 ? 188 + (index % 5) * 11 : 700 + (index % 4) * 17;
-      terrain.fillStyle(0xb24e5c, 0.54);
-      terrain.fillCircle(x, y, index % 3 === 0 ? 3 : 2);
-      terrain.fillStyle(0xe28a73, 0.35);
-      terrain.fillCircle(x + 4, y - 5, 1.5);
-    }
-
-    for (let index = 0; index < 6; index += 1) {
-      const x = 310 + index * 110;
-      const y = 450 + ((index % 2) * 40) - 20;
-      terrain.fillStyle(0xa6b28a, 0.18);
-      terrain.fillEllipse(x, y, 62, 22);
-      terrain.fillEllipse(x + 14, y - 7, 36, 18);
-    }
-
-    for (let index = 0; index < 9; index += 1) {
-      const x = 1240 + index * 48;
-      const y = 454 + ((index % 3) * 44) - 22;
-      terrain.fillStyle(0x3e2126, 0.32);
-      terrain.fillEllipse(x, y, 42, 18);
-      terrain.fillStyle(0x734544, 0.58);
-      terrain.fillTriangle(x - 12, y + 6, x, y - 24, x + 12, y + 6);
-    }
-
-    terrain.fillStyle(0x96a188, 0.24);
-    for (let index = 0; index < 12; index += 1) {
-      const x = 548 + index * 44;
-      const y = index % 2 === 0 ? 318 : 618;
+    for (let index = 0; index < rubbleMarks.length; index += 1) {
+      const [x, y] = rubbleMarks[index];
+      terrain.fillStyle(index % 3 === 0 ? 0x161f20 : 0x827d67, index % 3 === 0 ? 0.4 : 0.32);
       terrain.fillPoints([
-        { x: x - 13, y: y + 6 },
-        { x: x - 7, y: y - 5 },
-        { x: x + 8, y: y - 7 },
-        { x: x + 16, y: y + 4 },
+        { x: x - 16, y: y + 5 },
+        { x: x - 9, y: y - 7 },
+        { x: x + 4, y: y - 11 },
+        { x: x + 17, y: y - 2 },
+        { x: x + 12, y: y + 7 },
       ], true);
+      terrain.lineStyle(1, 0xc2b893, 0.22);
+      terrain.lineBetween(x - 7, y - 3, x + 4, y + 3);
     }
 
-    terrain.lineStyle(3, 0x9bc7ce, 0.14);
-    terrain.strokeEllipse(164, 500, 300, 260);
-    terrain.lineStyle(3, 0xc27a79, 0.14);
-    terrain.strokeEllipse(WORLD_WIDTH - 164, 500, 300, 260);
-
-    for (const x of [520, 1080]) {
-      terrain.lineStyle(3, 0xc8b588, 0.5);
-      terrain.lineBetween(x, 40, x, WORLD_HEIGHT - 40);
-      terrain.fillStyle(0xd0bb83, 0.76);
-      terrain.fillTriangle(x - 8, 460, x + 8, 460, x, 478);
-      terrain.fillTriangle(x - 8, 554, x + 8, 554, x, 536);
-    }
+    terrain.lineStyle(2, 0x9ba78a, 0.14);
+    terrain.strokeEllipse(164, 506, 320, 278);
+    terrain.strokeEllipse(WORLD_WIDTH - 164, 506, 320, 278);
   }
 
   private drawFactionScenery(terrain: Phaser.GameObjects.Graphics): void {
-    const dawnShrubs = [[62, 348], [282, 328], [450, 662], [272, 694], [468, 312]] as const;
-    for (const [x, y] of dawnShrubs) {
-      terrain.fillStyle(0x152a27, 0.78);
-      terrain.fillEllipse(x, y + 7, 42, 16);
-      terrain.fillStyle(0x456a52, 0.8);
-      terrain.fillCircle(x - 10, y, 13);
-      terrain.fillStyle(0x64815b, 0.86);
-      terrain.fillCircle(x + 5, y - 4, 15);
-      terrain.fillStyle(0x8fa875, 0.55);
-      terrain.fillCircle(x + 14, y + 1, 8);
-    }
-
-    for (const [x, y] of [[250, 360], [434, 676], [72, 704]] as const) {
-      terrain.fillStyle(0x222a2b, 0.84);
+    const crystalClumps = [[368, 162], [414, 730], [520, 286]] as const;
+    for (const [x, y] of crystalClumps) {
+      terrain.fillStyle(0x14232a, 0.44);
+      terrain.fillEllipse(x + 8, y + 18, 58, 18);
+      terrain.fillStyle(0x275b67, 0.68);
       terrain.fillPoints([
-        { x: x - 18, y: y + 10 },
-        { x: x - 12, y: y - 5 },
-        { x: x + 7, y: y - 12 },
-        { x: x + 20, y: y + 4 },
+        { x: x - 14, y: y + 12 },
+        { x: x - 7, y: y - 12 },
+        { x: x, y: y + 12 },
       ], true);
-      terrain.lineStyle(2, 0x7b8b7b, 0.46);
-      terrain.lineBetween(x - 8, y + 2, x + 5, y - 6);
-      terrain.lineBetween(x + 5, y - 6, x + 12, y + 1);
-    }
-
-    const centerRubble = [[594, 284], [1000, 330], [590, 646], [1012, 676]] as const;
-    for (const [x, y] of centerRubble) {
-      terrain.fillStyle(0x252722, 0.8);
-      terrain.fillEllipse(x + 4, y + 8, 48, 13);
-      terrain.fillStyle(0x777566, 0.78);
+      terrain.fillStyle(0x42a4b4, 0.64);
       terrain.fillPoints([
-        { x: x - 19, y: y + 5 },
-        { x: x - 13, y: y - 9 },
-        { x: x - 3, y: y - 15 },
-        { x: x + 5, y: y - 8 },
-        { x: x + 17, y: y - 5 },
-        { x: x + 20, y: y + 5 },
+        { x: x - 2, y: y + 10 },
+        { x: x + 8, y: y - 22 },
+        { x: x + 18, y: y + 10 },
       ], true);
-      terrain.lineStyle(2, 0xb3a78a, 0.38);
-      terrain.lineBetween(x - 10, y - 7, x + 2, y + 2);
+      terrain.fillStyle(0xa4e4db, 0.34);
+      terrain.lineStyle(2, 0x9edce0, 0.52);
+      terrain.lineBetween(x + 8, y - 16, x + 8, y + 4);
     }
 
-    const bloodmoonThorns = [[1114, 344], [1266, 324], [1516, 350], [1150, 668], [1320, 694], [1522, 652]] as const;
-    for (let index = 0; index < bloodmoonThorns.length; index += 1) {
-      const [x, y] = bloodmoonThorns[index];
-      const height = 28 + (index % 3) * 9;
-      terrain.fillStyle(0x201c24, 0.84);
-      terrain.fillEllipse(x + 2, y + 8, 38, 12);
-      terrain.lineStyle(5, 0x38252c, 0.92);
-      terrain.lineBetween(x, y + 5, x + (index % 2 === 0 ? 2 : -3), y - height);
-      terrain.lineStyle(3, 0x5a303b, 0.94);
-      terrain.lineBetween(x, y - 8, x - 15, y - 21);
-      terrain.lineBetween(x + 1, y - 15, x + 16, y - 28);
-      terrain.lineBetween(x - 8, y - 17, x - 11, y - 29);
-      terrain.lineBetween(x + 10, y - 23, x + 13, y - 35);
+    const thornGroves = [[1190, 146], [1240, 750], [1088, 302]] as const;
+    for (const [x, y] of thornGroves) {
+      terrain.fillStyle(0x211d24, 0.44);
+      terrain.fillEllipse(x + 4, y + 16, 54, 18);
+      terrain.lineStyle(4, 0x56353e, 0.76);
+      terrain.lineBetween(x, y + 10, x + 2, y - 24);
+      terrain.lineBetween(x + 2, y - 6, x - 15, y - 20);
+      terrain.lineBetween(x + 2, y - 12, x + 18, y - 28);
+      terrain.fillStyle(0xd06a70, 0.54);
+      terrain.fillCircle(x + 2, y - 14, 3);
     }
+  }
 
-    for (const [x, y] of [[1180, 294], [1430, 700]] as const) {
-      terrain.fillStyle(0x2a2022, 0.82);
-      terrain.fillEllipse(x, y + 7, 36, 12);
-      terrain.fillStyle(0x63424a, 0.95);
-      terrain.fillRect(x - 7, y - 12, 14, 18);
-      terrain.fillStyle(0xfb7185, 0.72);
-      terrain.fillTriangle(x - 6, y - 10, x, y - 33, x + 6, y - 10);
-      terrain.fillStyle(0xffc28b, 0.8);
-      terrain.fillCircle(x, y - 13, 4);
+  private drawMapLandmarks(): void {
+    const graphics = this.add.graphics().setDepth(9);
+    const blockedRects = getBlockedZoneRects();
+    for (const obstacle of blockedRects) {
+      const { x, y, width, height, kind } = obstacle;
+      // Skip base walls (those with faction property)
+      if (obstacle.faction) continue;
+      graphics.fillStyle(0x101719, 0.62);
+      graphics.fillRoundedRect(x + 5, y + 7, width, height, 9);
+      if (kind === 'wreck') {
+        graphics.fillStyle(0x49382b, 0.98);
+        graphics.fillRoundedRect(x, y + 6, width, height - 12, 7);
+        graphics.lineStyle(5, 0x231f1b, 0.92);
+        graphics.strokeCircle(x + 8, y + height / 2, height * 0.34);
+        graphics.strokeCircle(x + width - 8, y + height / 2, height * 0.34);
+        graphics.lineStyle(3, 0xb28a56, 0.82);
+        graphics.lineBetween(x + 12, y + height * 0.34, x + width - 12, y + height * 0.68);
+        graphics.lineBetween(x + 15, y + height * 0.68, x + width - 15, y + height * 0.34);
+        continue;
+      }
+
+      graphics.fillStyle(0x615e50, 0.98);
+      graphics.fillRoundedRect(x, y, width, height, 8);
+      graphics.lineStyle(2, 0xaaa184, 0.72);
+      graphics.strokeRoundedRect(x + 2, y + 2, width - 4, height - 4, 6);
+      graphics.lineStyle(2, 0x373a35, 0.72);
+      graphics.lineBetween(x + 10, y + height * 0.42, x + width - 10, y + height * 0.42);
+      graphics.lineBetween(x + width * 0.5, y + 5, x + width * 0.5, y + height - 5);
+      graphics.fillStyle(0xc1b48e, 0.72);
+      graphics.fillRect(x + 9, y + 8, 10, 4);
+      graphics.fillRect(x + width - 22, y + height - 13, 12, 4);
     }
   }
 
@@ -739,13 +930,12 @@ export class FactionSurvivalScene extends Phaser.Scene {
         .setShadow(0, 0, '#000000', 2, true, true);
     };
 
-    labelText(800, 220, 'UNDEAD GRAVEYARD', '#f3e4b7');
-    labelText(800, 660, 'THE ASHEN ROAD', '#ebd498');
-    labelText(164, 630, 'DAWN ALLIANCE', '#bfeaff');
-    labelText(WORLD_WIDTH - 164, 630, 'BLOODMOON ORDER', '#ffd6df');
-    labelText(190, 390, 'SPAWN AREA', '#d4efff');
-    labelText(800, 285, 'COMBAT ZONE', '#fde4a7');
-    labelText(1410, 390, 'OBJECTIVE / EXTRACT', '#ffd8df');
+    labelText(800, 116, 'BROKEN AQUEDUCT', '#d9cfad');
+    labelText(800, 282, 'NORTH FLANK', '#c4c9a7');
+    labelText(800, 321, 'THE CONTESTED CIRCLE', '#fde4a7');
+    labelText(800, 813, 'SOUTH FLANK · SIEGE WRECK', '#d6c69d');
+    labelText(164, 368, 'DAWN BASTION', '#bfeaff');
+    labelText(WORLD_WIDTH - 164, 368, 'BLOODMOON KEEP', '#ffd6df');
   }
 
   private drawStructures(): void {
@@ -755,110 +945,71 @@ export class FactionSurvivalScene extends Phaser.Scene {
 
   private drawCastle(faction: 'BLUE' | 'RED'): void {
     const color = FACTION_COLORS[faction];
-    const centerX = faction === 'BLUE' ? 164 : WORLD_WIDTH - 164;
-    const facingRight = faction === 'BLUE';
-    const direction = facingRight ? 1 : -1;
+    const base = FACTION_BASES[faction];
+    const centerX = base.centerX;
     const graphics = this.add.graphics().setDepth(9.5);
     const stone = faction === 'BLUE' ? 0x426575 : 0x674653;
     const shadow = faction === 'BLUE' ? 0x1c3440 : 0x39252e;
     const trim = faction === 'BLUE' ? 0x7aa3b2 : 0xa06675;
     const gateAccent = faction === 'BLUE' ? 0x9ad7ea : 0xffb4b4;
 
-    graphics.fillStyle(0x101719, 0.52);
-    graphics.fillEllipse(centerX, 587, 230, 34);
+    graphics.fillStyle(0x101719, 0.5);
+    graphics.fillEllipse(centerX, base.centerY + 36, 250, 54);
+    graphics.fillStyle(faction === 'BLUE' ? 0x344c47 : 0x483a3a, 0.96);
+    graphics.fillRoundedRect(centerX - 92, 420, 144, 170, 15);
+    graphics.lineStyle(2, faction === 'BLUE' ? 0x7da29c : 0xa26b70, 0.48);
+    graphics.strokeRoundedRect(centerX - 84, 428, 128, 154, 11);
 
-    graphics.fillStyle(shadow, 1);
-    graphics.fillRect(centerX - 140, 420, 280, 185);
-    graphics.fillStyle(stone, 1);
-    graphics.fillRect(centerX - 118, 438, 236, 160);
-    graphics.fillStyle(trim, 1);
-    graphics.fillRect(centerX - 118, 438, 236, 14);
-    graphics.lineStyle(4, color, 0.92);
-    graphics.strokeRect(centerX - 118, 438, 236, 160);
-
-    for (const towerOffset of [-104, 104]) {
-      graphics.fillStyle(shadow, 1);
-      graphics.fillRect(centerX + towerOffset - 26, 386, 52, 206);
+    for (const wall of getBlockedZoneRects().filter(r => r.faction === faction)) {
+      graphics.fillStyle(shadow, 0.96);
+      graphics.fillRoundedRect(wall.x + 4, wall.y + 5, wall.width, wall.height, 5);
       graphics.fillStyle(stone, 1);
-      graphics.fillRect(centerX + towerOffset - 20, 392, 40, 182);
-      graphics.fillStyle(trim, 1);
-      graphics.fillRect(centerX + towerOffset - 24, 382, 48, 12);
-      graphics.fillStyle(color, 0.92);
-      for (let merlon = -1; merlon <= 1; merlon += 1) {
-        graphics.fillRect(centerX + towerOffset + merlon * 18 - 5, 370, 10, 12);
+      graphics.fillRoundedRect(wall.x, wall.y, wall.width, wall.height, 4);
+      graphics.lineStyle(2, color, 0.9);
+      graphics.strokeRoundedRect(wall.x + 1, wall.y + 1, wall.width - 2, wall.height - 2, 3);
+      graphics.fillStyle(trim, 0.95);
+      graphics.fillRect(wall.x + 3, wall.y + 3, Math.max(4, wall.width - 6), Math.min(5, wall.height - 4));
+      if (wall.width > 40) {
+        graphics.lineStyle(1, shadow, 0.7);
+        graphics.lineBetween(wall.x + wall.width * 0.34, wall.y + 10, wall.x + wall.width * 0.34, wall.y + wall.height - 5);
+        graphics.lineBetween(wall.x + wall.width * 0.68, wall.y + 10, wall.x + wall.width * 0.68, wall.y + wall.height - 5);
       }
-      graphics.fillStyle(0x1d2427, 1);
-      graphics.fillRoundedRect(centerX + towerOffset - 7, 440, 14, 28, 6);
-      graphics.fillStyle(gateAccent, 0.8);
-      graphics.fillRect(centerX + towerOffset - 2, 444, 4, 18);
     }
 
-    graphics.fillStyle(0x111a1d, 1);
-    graphics.fillRect(centerX - 58, 504, 116, 82);
-    graphics.fillStyle(stone, 1);
-    graphics.fillRect(centerX - 48, 516, 96, 66);
-    graphics.fillStyle(faction === 'BLUE' ? 0xe8d39a : 0xd9a067, 0.95);
-    graphics.fillRect(centerX - 58, 500, 116, 10);
-    graphics.fillStyle(color, 0.85);
-    graphics.fillRect(centerX - 5, 522, 10, 52);
-    graphics.fillStyle(faction === 'BLUE' ? 0x9ae1ef : 0xff8686, 1);
-    graphics.fillRect(centerX - 38, 532, 76, 44);
-    graphics.fillStyle(0x121a1d, 0.9);
-    graphics.fillRect(centerX - 28, 540, 56, 30);
-    graphics.fillStyle(gateAccent, 0.8);
-    graphics.fillRect(centerX - 12, 546, 24, 24);
+    const gateX = base.gateX;
+    graphics.fillStyle(0x151b1c, 0.92);
+    graphics.fillRoundedRect(gateX - 15, base.centerY - 28, 30, 58, 8);
+    graphics.lineStyle(3, gateAccent, 0.84);
+    graphics.strokeRoundedRect(gateX - 15, base.centerY - 28, 30, 58, 8);
+    graphics.lineStyle(3, 0xdbc99d, 0.82);
+    graphics.lineBetween(gateX - 7, base.centerY - 22, gateX - 7, base.centerY + 22);
+    graphics.lineBetween(gateX + 7, base.centerY - 22, gateX + 7, base.centerY + 22);
 
-    graphics.fillStyle(color, 0.9);
-    graphics.fillRect(centerX - 128, 470, 14, 5);
-    graphics.fillRect(centerX + 114, 470, 14, 5);
-    for (const x of [centerX - 92, centerX - 60, centerX + 60, centerX + 92]) {
-      graphics.fillStyle(faction === 'BLUE' ? 0xbdeaff : 0xfec5c5, 0.85);
-      graphics.fillRect(x, 468, 16, 8);
-    }
+    graphics.fillStyle(0x192326, 0.7);
+    graphics.fillEllipse(base.flagX, base.flagY + 4, 72, 30);
+    graphics.fillStyle(0x8e7950, 0.74);
+    graphics.fillCircle(base.flagX, base.flagY, 20);
+    graphics.lineStyle(2, faction === 'BLUE' ? 0x7dd3fc : 0xfda4af, 0.88);
+    graphics.strokeCircle(base.flagX, base.flagY, 25);
 
-    const bannerX = centerX + direction * 34;
-    graphics.lineStyle(4, 0xd6c49c, 0.9);
-    graphics.lineBetween(bannerX, 388, bannerX, 458);
+    const bannerX = faction === 'BLUE' ? centerX + 64 : centerX - 64;
+    graphics.lineStyle(4, 0xd6c49c, 0.94);
+    graphics.lineBetween(bannerX, 390, bannerX, 446);
     graphics.fillStyle(color, 1);
     graphics.fillPoints([
-      { x: bannerX, y: 392 },
-      { x: bannerX + direction * 42, y: 401 },
-      { x: bannerX + direction * 26, y: 418 },
-      { x: bannerX + direction * 42, y: 434 },
-      { x: bannerX, y: 440 },
+      { x: bannerX, y: 394 },
+      { x: bannerX + (faction === 'BLUE' ? 30 : -30), y: 400 },
+      { x: bannerX + (faction === 'BLUE' ? 21 : -21), y: 415 },
+      { x: bannerX + (faction === 'BLUE' ? 30 : -30), y: 429 },
+      { x: bannerX, y: 434 },
     ], true);
-    graphics.fillStyle(faction === 'BLUE' ? 0xffd77b : 0xffd3a0, 1);
-    graphics.fillCircle(bannerX + direction * 16, 418, 5);
+    graphics.fillStyle(gateAccent, 0.92);
+    graphics.fillCircle(bannerX, 415, 4);
 
-    this.add.text(centerX, 360, faction === 'BLUE' ? 'SKY KEEP · DAWN ALLIANCE' : 'ASHEN FORTRESS · BLOODMOON', this.labelStyle(faction === 'BLUE' ? '#bdeeff' : '#ffd1d5'))
-      .setOrigin(0.5)
-      .setDepth(12);
-
-    if (faction === 'RED') {
-      graphics.fillStyle(0x3e2127, 1);
-      graphics.fillTriangle(centerX - 108, 436, centerX - 72, 394, centerX - 36, 436);
-      graphics.fillTriangle(centerX + 36, 436, centerX + 72, 394, centerX + 108, 436);
-      graphics.fillStyle(0xfb7185, 0.82);
-      graphics.fillTriangle(centerX - 90, 430, centerX - 72, 408, centerX - 54, 430);
-      graphics.fillTriangle(centerX + 54, 430, centerX + 72, 408, centerX + 90, 430);
-      graphics.fillStyle(0xfca5a5, 0.92);
-      graphics.fillCircle(centerX, 484, 15);
-      graphics.fillStyle(stone, 1);
-      graphics.fillCircle(centerX + 9, 478, 16);
-    } else {
-      graphics.fillStyle(0xffd77b, 0.95);
-      graphics.fillCircle(centerX, 484, 14);
-      graphics.lineStyle(3, 0xffd77b, 0.78);
-      for (let ray = 0; ray < 8; ray += 1) {
-        const angle = (Math.PI * 2 * ray) / 8;
-        graphics.lineBetween(
-          centerX + Math.cos(angle) * 19,
-          484 + Math.sin(angle) * 19,
-          centerX + Math.cos(angle) * 26,
-          484 + Math.sin(angle) * 26,
-        );
-      }
-    }
+    graphics.fillStyle(faction === 'BLUE' ? 0xbdeaff : 0xfec5c5, 0.92);
+    graphics.fillCircle(centerX, 440, 7);
+    graphics.lineStyle(2, gateAccent, 0.82);
+    graphics.strokeCircle(centerX, 440, 13);
   }
 
   private drawFlags(): void {
@@ -884,6 +1035,29 @@ export class FactionSurvivalScene extends Phaser.Scene {
       pole.fillCircle(direction * 13, -31, 4);
       flag.add(pole);
       this.flags.set(faction, flag);
+
+      const captureGraphics = this.add.graphics().setDepth(18);
+      const captureLabel = this.add.text(0, 0, '', {
+        color: '#f8fafc',
+        backgroundColor: '#111827',
+        fontFamily: 'Arial, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        padding: { x: 6, y: 3 },
+        align: 'center',
+      }).setOrigin(0.5).setDepth(31).setVisible(false);
+      this.flagCaptureIndicators.set(faction, { graphics: captureGraphics, label: captureLabel });
+
+      const statusLabel = this.add.text(0, 0, '', {
+        color: '#f8fafc',
+        backgroundColor: '#111827',
+        fontFamily: 'Arial, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        padding: { x: 5, y: 2 },
+        align: 'center',
+      }).setOrigin(0.5).setDepth(31).setVisible(false);
+      this.flagStatusLabels.set(faction, statusLabel);
     }
   }
 
@@ -896,6 +1070,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
         assignedColors.add(currentColor);
         continue;
       }
+
       let hash = 0;
       for (const character of playerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
       let colorIndex = hash % PLAYER_RING_COLORS.length;
@@ -913,6 +1088,8 @@ export class FactionSurvivalScene extends Phaser.Scene {
     for (const [playerId, objects] of this.players) {
       if (visibleIds.has(playerId)) continue;
       objects.flashTimer?.remove(false);
+      objects.hitPauseTimer?.remove(false);
+      this.tweens.killTweensOf(objects.sprite);
       objects.container.destroy(true);
       this.players.delete(playerId);
     }
@@ -927,11 +1104,83 @@ export class FactionSurvivalScene extends Phaser.Scene {
     }
   }
 
+  private updateNameplateLayout(): void {
+    const localPlayer = this.players.get(this.cameraPlayerId ?? '');
+    const candidates = [...this.players.values()]
+      .filter((objects) => {
+        const isLocal = objects.data.playerId === this.cameraPlayerId;
+        const isSelected = objects.data.playerId === this.selectedTargetPlayerId;
+        const distance = localPlayer
+          ? Phaser.Math.Distance.Between(
+            localPlayer.container.x,
+            localPlayer.container.y,
+            objects.container.x,
+            objects.container.y
+          )
+          : 0;
+        const isNear = distance <= NAMEPLATE_MAX_DISTANCE;
+        objects.label.setVisible(isLocal || isSelected || isNear);
+        objects.healthBar.setVisible(isLocal || isSelected || isNear);
+        return isLocal || isSelected || isNear;
+      })
+      .map((objects) => {
+        const isLocal = objects.data.playerId === this.cameraPlayerId;
+        const isSelected = objects.data.playerId === this.selectedTargetPlayerId;
+        const distance = localPlayer
+          ? Phaser.Math.Distance.Between(
+            localPlayer.container.x,
+            localPlayer.container.y,
+            objects.container.x,
+            objects.container.y
+          )
+          : 0;
+        const isDowned = objects.isDowned;
+        const identity = isLocal
+          ? `YOU · ${objects.data.playerId}`
+          : isSelected
+            ? `TARGET · ${objects.data.playerId}`
+            : objects.data.playerId;
+        const labelText = isDowned ? `${identity} · DOWN` : identity;
+        const backgroundColor = isLocal ? '#075985' : isSelected ? '#7f1d1d' : '#111827';
+        const presentation = `${labelText}|${backgroundColor}`;
+        if (objects.labelPresentation !== presentation) {
+          objects.label
+            .setText(labelText)
+            .setColor(isDowned ? '#fde68a' : '#f8fafc')
+            .setBackgroundColor(backgroundColor);
+          objects.labelPresentation = presentation;
+        }
+        return {
+          playerId: objects.data.playerId,
+          x: objects.container.x,
+          y: objects.container.y,
+          width: objects.label.width,
+          height: objects.label.height,
+          priority: isLocal ? 0 : isSelected ? 1 : 2,
+          distance,
+          horizontalOffset: isSelected ? SELECTED_NAMEPLATE_HORIZONTAL_OFFSET : 0,
+          label: objects.label,
+        };
+      });
+
+    const offsets = calculateNameplateOffsets(candidates);
+    for (const candidate of candidates) {
+      candidate.label.setPosition(
+        candidate.horizontalOffset ?? 0,
+        -88 - (offsets.get(candidate.playerId) ?? 0)
+      );
+    }
+  }
+
   private createPlayer(player: FsPlayerSnapshot): PlayerObjects {
     const spriteClass = getSpriteClass(player);
     const sprite = this.createPlayerSprite(spriteClass);
     const ring = this.add.graphics();
-    this.drawPlayerRing(ring, this.playerRingColors.get(player.playerId) ?? FACTION_COLORS[player.faction]);
+    this.drawPlayerRing(
+      ring,
+      this.playerRingColors.get(player.playerId) ?? FACTION_COLORS[player.faction],
+      spriteClass
+    );
     const healthBar = this.add.graphics();
     const label = this.add.text(0, -88, '', {
       color: '#f8fafc',
@@ -954,6 +1203,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
       spriteClass,
       targetX: player.x,
       targetY: player.y,
+      baseSpriteScale: sprite.scale,
       animation: '',
       facing: player.facing,
       aimAngle: player.aimAngle ?? (player.facing === 'left' ? Math.PI : 0),
@@ -962,6 +1212,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
       hitOffsetY: 0,
       lastHitAt: Number.NEGATIVE_INFINITY,
       isDowned: false,
+      labelPresentation: '',
     };
 
     this.playPlayerAnimation(objects, player.vx || player.vy ? 'run' : 'idle');
@@ -988,8 +1239,13 @@ export class FactionSurvivalScene extends Phaser.Scene {
     objects.isDowned = isDowned;
     const spriteClass = getSpriteClass(player);
     if (objects.spriteClass !== spriteClass) {
+      objects.flashTimer?.remove(false);
+      objects.flashTimer = undefined;
+      objects.hitPauseTimer?.remove(false);
+      this.tweens.killTweensOf(objects.sprite);
       objects.sprite.destroy();
       objects.sprite = this.createPlayerSprite(spriteClass);
+      objects.baseSpriteScale = objects.sprite.scale;
       objects.container.addAt(objects.sprite, 1);
       objects.spriteClass = spriteClass;
       objects.animation = '';
@@ -998,7 +1254,8 @@ export class FactionSurvivalScene extends Phaser.Scene {
       objects.ring,
       isDowned
         ? 0x94a3b8
-        : this.playerRingColors.get(player.playerId) ?? FACTION_COLORS[player.faction]
+        : this.playerRingColors.get(player.playerId) ?? FACTION_COLORS[player.faction],
+      spriteClass
     );
 
     const boundedPosition = this.constrainPlayerToWorld(player.x, player.y);
@@ -1010,24 +1267,65 @@ export class FactionSurvivalScene extends Phaser.Scene {
     }
     objects.sprite.setFlipX(player.facing === 'right');
     objects.container.setDepth(30 + objects.targetY / 1000);
-    objects.label.setText(`${player.playerId}${isDowned ? ' · DOWN' : ''}`);
-    objects.label.setColor(isDowned ? '#fde68a' : '#f8fafc');
     this.drawHealthBar(objects);
 
     if (isDowned) {
       if (justDowned) {
         this.spawnFloatingText(objects.targetX, objects.targetY - 30, 'DOWN', '#facc15', 20);
+        objects.flashTimer?.remove(false);
+        objects.flashTimer = undefined;
+        objects.hitPauseTimer?.remove(false);
+        objects.hitPauseTimer = undefined;
+        this.tweens.killTweensOf(objects.sprite);
+        objects.sprite.anims.stop();
+        objects.sprite.setFrame(0).setTint(0x9ca3af);
+        this.playImpactBurst(objects.targetX, objects.targetY - 8, 0x94a3b8, 0.9);
+        if (this.prefersReducedMotion()) {
+          objects.sprite
+            .setScale(objects.baseSpriteScale, objects.baseSpriteScale * 0.86)
+            .setRotation(player.facing === 'left' ? -0.3 : 0.3)
+            .setAlpha(0.82);
+        } else {
+          this.tweens.add({
+            targets: objects.sprite,
+            scaleX: objects.baseSpriteScale * 1.12,
+            scaleY: objects.baseSpriteScale * 0.72,
+            rotation: player.facing === 'left' ? -Math.PI / 3 : Math.PI / 3,
+            alpha: 0.8,
+            duration: 145,
+            ease: 'Sine.easeOut',
+          });
+        }
       }
-      objects.sprite.anims.stop();
       objects.animation = '';
-      objects.sprite.setFrame(0);
-      objects.sprite
-        .setRotation(player.facing === 'left' ? -Math.PI / 3 : Math.PI / 3)
-        .setAlpha(0.8)
-        .setTint(0x9ca3af);
     } else {
       if (recovered) {
-        objects.sprite.setRotation(0).clearTint().setAlpha(1);
+        objects.flashTimer?.remove(false);
+        objects.flashTimer = undefined;
+        objects.hitPauseTimer?.remove(false);
+        objects.hitPauseTimer = undefined;
+        this.tweens.killTweensOf(objects.sprite);
+        objects.sprite
+          .clearTint()
+          .setScale(
+            this.prefersReducedMotion() ? objects.baseSpriteScale : objects.baseSpriteScale * 0.82,
+            this.prefersReducedMotion() ? objects.baseSpriteScale : objects.baseSpriteScale * 1.1
+          )
+          .setAlpha(0.84);
+        if (this.prefersReducedMotion()) {
+          objects.sprite.setRotation(0).setAlpha(1);
+        } else {
+          this.tweens.add({
+            targets: objects.sprite,
+            scaleX: objects.baseSpriteScale,
+            scaleY: objects.baseSpriteScale,
+            rotation: 0,
+            alpha: 1,
+            duration: 190,
+            ease: 'Sine.easeOut',
+          });
+          this.playCastRing(objects.targetX, objects.targetY - 7, 0x86efac, 28);
+        }
         objects.hitOffsetX = 0;
         objects.hitOffsetY = 0;
       } else {
@@ -1042,14 +1340,16 @@ export class FactionSurvivalScene extends Phaser.Scene {
 
   private drawHealthBar(objects: PlayerObjects): void {
     const ratio = healthRatio(objects.data.hp, objects.data.maxHp);
-    const width = 46;
+    const isPriorityPlayer = objects.data.playerId === this.cameraPlayerId
+      || objects.data.playerId === this.selectedTargetPlayerId;
+    const width = isPriorityPlayer ? 58 : 46;
     const top = -76;
     objects.healthBar.clear();
     objects.healthBar.fillStyle(0x111827, 0.92);
-    objects.healthBar.fillRoundedRect(-width / 2, top, width, 7, 3);
+    objects.healthBar.fillRoundedRect(-width / 2, top, width, 8, 3);
     const healthColor = ratio > 0.55 ? 0x4ade80 : ratio > 0.25 ? 0xfacc15 : 0xfb7185;
     objects.healthBar.fillStyle(healthColor, 1);
-    objects.healthBar.fillRoundedRect(-width / 2 + 1, top + 1, (width - 2) * ratio, 5, 2);
+    objects.healthBar.fillRoundedRect(-width / 2 + 1, top + 1, (width - 2) * ratio, 6, 2);
     const shieldRatio = Phaser.Math.Clamp((objects.data.shieldHp ?? 0) / 250, 0, 1);
     if (shieldRatio > 0) {
       objects.healthBar.fillStyle(0x111827, 0.92);
@@ -1067,19 +1367,48 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const key = `${spriteClass}-${spriteClass === 'zombie' ? 'walk' : 'idle'}`;
     const layout = PLAYER_SPRITE_LAYOUT[spriteClass];
     const sprite = this.add.sprite(0, 0, key).setOrigin(0.5, layout.footY / layout.frameHeight);
-    const scale = PLAYER_SPRITE_TARGET_HEIGHT / layout.visibleHeight;
+    const scale = (PLAYER_SPRITE_TARGET_HEIGHT / layout.visibleHeight) * PLAYER_ROLE_SCALE[spriteClass];
     return sprite.setScale(scale);
   }
 
   private drawPlayerRing(
     ring: Phaser.GameObjects.Graphics,
-    color: number
+    color: number,
+    spriteClass: SpriteClass
   ): void {
     ring.clear();
-    ring.lineStyle(4, color, 0.92);
-    ring.strokeEllipse(0, -5, 68, 22);
+    if (spriteClass === 'tank') {
+      ring.lineStyle(5, color, 0.95);
+      ring.strokePoints([
+        { x: -27, y: -7 }, { x: -22, y: -15 }, { x: 0, y: -20 },
+        { x: 22, y: -15 }, { x: 27, y: -7 },
+      ], false);
+      ring.lineStyle(3, 0xf8fafc, 0.72);
+      ring.strokePoints([
+        { x: -17, y: -7 }, { x: -13, y: -12 }, { x: 0, y: -16 },
+        { x: 13, y: -12 }, { x: 17, y: -7 },
+      ], false);
+      return;
+    }
+    ring.lineStyle(spriteClass === 'zombie' ? 5 : 4, color, 0.92);
+    ring.strokeEllipse(0, -5, spriteClass === 'zombie' ? 74 : 68, 22);
+    if (spriteClass === 'ranger') {
+      ring.lineStyle(3, 0xf8fafc, 0.78);
+      ring.lineBetween(-34, -5, -25, -10);
+      ring.lineBetween(-34, -5, -25, 0);
+      ring.lineBetween(34, -5, 25, -10);
+      ring.lineBetween(34, -5, 25, 0);
+      return;
+    }
     ring.lineStyle(2, 0xf8fafc, 0.72);
     ring.strokeEllipse(0, -5, 50, 16);
+    if (spriteClass === 'zombie') {
+      ring.lineStyle(2, 0xa3e635, 0.9);
+      ring.lineBetween(-30, -13, -35, -18);
+      ring.lineBetween(30, -13, 35, -18);
+      ring.lineBetween(-30, 3, -35, 8);
+      ring.lineBetween(30, 3, 35, 8);
+    }
   }
 
   private playPlayerAnimation(player: PlayerObjects, state: AnimationState): void {
@@ -1101,17 +1430,48 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const direction = attacker
       ? Phaser.Math.Angle.Between(attacker.container.x, attacker.container.y, target.container.x, target.container.y)
       : target.facing === 'left' ? 0 : Math.PI;
-    target.hitOffsetX = Math.cos(direction) * force;
-    target.hitOffsetY = Math.sin(direction) * (force * 0.56);
+    target.hitOffsetX = this.prefersReducedMotion() ? 0 : Math.cos(direction) * force;
+    target.hitOffsetY = this.prefersReducedMotion() ? 0 : Math.sin(direction) * (force * 0.56);
+    this.tweens.killTweensOf(target.sprite);
+    if (this.prefersReducedMotion()) {
+      target.sprite.setScale(target.baseSpriteScale);
+    } else {
+      target.sprite.setScale(target.baseSpriteScale * 1.12, target.baseSpriteScale * 0.88);
+      this.tweens.add({
+        targets: target.sprite,
+        scaleX: target.baseSpriteScale,
+        scaleY: target.baseSpriteScale,
+        duration: 110,
+        ease: 'Sine.easeOut',
+      });
+    }
     target.flashTimer?.remove(false);
     target.sprite.setTintFill(0xffffff);
     target.flashTimer = this.time.delayedCall(95, () => {
       target.flashTimer = undefined;
       if (target.sprite.active && !target.isDowned) target.sprite.clearTint();
     });
-    if (target.data.playerId === this.cameraPlayerId) {
-      this.cameras.main.shake(100, force >= 12 ? 0.004 : 0.0025);
-    }
+  }
+
+  private playHitPause(player: PlayerObjects, durationMs: number): void {
+    if (durationMs <= 0 || this.prefersReducedMotion()) return;
+    player.hitPauseTimer?.remove(false);
+    player.sprite.anims.pause();
+    player.hitPauseTimer = this.time.delayedCall(durationMs, () => {
+      player.hitPauseTimer = undefined;
+      if (player.sprite.active && !player.isDowned) player.sprite.anims.resume();
+    });
+  }
+
+  private playCameraImpact(intensity: number, durationMs: number): void {
+    if (intensity <= 0 || this.prefersReducedMotion()) return;
+    this.cameras.main.shake(durationMs, intensity);
+  }
+
+  private prefersReducedMotion(): boolean {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   private updateStructures(snapshot: FsStateSnapshot): void {
@@ -1126,9 +1486,9 @@ export class FactionSurvivalScene extends Phaser.Scene {
     for (const structure of snapshot.structures) {
       let objects = this.structures.get(structure.structureId);
       if (!objects) {
-        const x = structure.ownerFaction === 'BLUE' ? 116 : WORLD_WIDTH - 116;
+        const x = FACTION_BASES[structure.ownerFaction].gateX;
         const healthBar = this.add.graphics().setDepth(26);
-        const label = this.add.text(x, 500, '', {
+        const label = this.add.text(x, FACTION_BASES[structure.ownerFaction].centerY, '', {
           color: '#f8fafc',
           backgroundColor: '#111827',
           fontFamily: 'Arial, sans-serif',
@@ -1139,27 +1499,84 @@ export class FactionSurvivalScene extends Phaser.Scene {
         objects = { healthBar, label };
         this.structures.set(structure.structureId, objects);
       }
-      const x = structure.ownerFaction === 'BLUE' ? 116 : WORLD_WIDTH - 116;
+      const base = FACTION_BASES[structure.ownerFaction];
+      const x = base.gateX;
       const ratio = healthRatio(structure.currentHp, structure.maxHp);
-      objects.label.setPosition(x, 500).setText(
+      objects.label.setPosition(x, base.centerY - 5).setText(
         `${structure.structureType}${structure.isBreached ? ' · BREACHED' : ''}`
       );
       objects.healthBar.clear();
       objects.healthBar.fillStyle(0x111827, 0.92);
-      objects.healthBar.fillRoundedRect(x - 44, 516, 88, 8, 3);
+      objects.healthBar.fillRoundedRect(x - 44, base.centerY + 13, 88, 8, 3);
       objects.healthBar.fillStyle(structure.isBreached ? 0xfb7185 : FACTION_COLORS[structure.ownerFaction], 1);
-      objects.healthBar.fillRoundedRect(x - 43, 517, 86 * ratio, 6, 2);
+      objects.healthBar.fillRoundedRect(x - 43, base.centerY + 14, 86 * ratio, 6, 2);
     }
   }
 
-  private updateFlags(snapshot: FsStateSnapshot): void {
+  private updateFlags(
+    snapshot: FsStateSnapshot,
+    objectiveCapture?: BotPracticeSnapshot['objectiveCapture'] | null
+  ): void {
     for (const faction of ['BLUE', 'RED'] as const) {
       const flagSnapshot = faction === 'BLUE' ? snapshot.flags.blue : snapshot.flags.red;
       this.flags.get(faction)?.setPosition(flagSnapshot.x, flagSnapshot.y);
+      const statusLabel = this.flagStatusLabels.get(faction);
+      if (flagSnapshot.state === 'CARRIED' && flagSnapshot.carrierPlayerId) {
+        statusLabel?.setPosition(flagSnapshot.x, flagSnapshot.y + 20)
+          .setText(`CARRIED · ${flagSnapshot.carrierPlayerId}`)
+          .setColor('#fde68a')
+          .setVisible(true);
+      } else if (flagSnapshot.state === 'DROPPED') {
+        statusLabel?.setPosition(flagSnapshot.x, flagSnapshot.y + 20)
+          .setText('DROPPED · RETURN')
+          .setColor('#fca5a5')
+          .setVisible(true);
+      } else {
+        statusLabel?.setVisible(false);
+      }
+
+      const indicator = this.flagCaptureIndicators.get(faction);
+      const capture = objectiveCapture?.[faction];
+      if (!indicator || !capture?.isCapturing) {
+        indicator?.graphics.clear();
+        indicator?.label.setVisible(false);
+        continue;
+      }
+
+      const color = capture.isContested ? 0xe879f9 : FACTION_COLORS[faction];
+      const progress = Phaser.Math.Clamp(
+        capture.captureProgressMs / BOT_PRACTICE_FLAG_CAPTURE_DURATION_MS,
+        0,
+        1
+      );
+      const centerX = flagSnapshot.baseX;
+      const centerY = flagSnapshot.baseY;
+      indicator.graphics.clear();
+      indicator.graphics.lineStyle(3, color, 0.58);
+      indicator.graphics.strokeCircle(centerX, centerY, BOT_PRACTICE_FLAG_CAPTURE_RADIUS);
+      indicator.graphics.lineStyle(capture.isContested ? 8 : 7, color, 1);
+      const segmentCount = Math.ceil(progress * 48);
+      for (let segment = 0; segment < segmentCount; segment += 1) {
+        const startAngle = -Math.PI / 2 + (Math.PI * 2 * segment) / 48;
+        const endAngle = -Math.PI / 2 + (Math.PI * 2 * (segment + 1)) / 48;
+        indicator.graphics.lineBetween(
+          centerX + Math.cos(startAngle) * (BOT_PRACTICE_FLAG_CAPTURE_RADIUS - 10),
+          centerY + Math.sin(startAngle) * (BOT_PRACTICE_FLAG_CAPTURE_RADIUS - 10),
+          centerX + Math.cos(endAngle) * (BOT_PRACTICE_FLAG_CAPTURE_RADIUS - 10),
+          centerY + Math.sin(endAngle) * (BOT_PRACTICE_FLAG_CAPTURE_RADIUS - 10)
+        );
+      }
+      const percent = Math.round(progress * 100);
+      indicator.label.setPosition(centerX, centerY + 40)
+        .setText(capture.isContested
+          ? `CONTESTED · ${percent}%`
+          : `CAPTURING · ${percent}%`)
+        .setColor(capture.isContested ? '#f0abfc' : '#f8fafc')
+        .setVisible(true);
     }
   }
 
-  private updateCameraViewport(): void {
+  private updateCameraViewport(deltaMs = 0): void {
     const camera = this.cameras.main;
     const player = this.cameraPlayerId ? this.players.get(this.cameraPlayerId) : null;
     if (!player) return;
@@ -1169,7 +1586,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const centerX = player.container.x - viewportWidth / 2;
     const centerY = player.container.y - viewportHeight / 2;
     const clamped = clampCameraScroll(centerX, centerY, viewportWidth, viewportHeight);
-    camera.setScroll(clamped.x, clamped.y);
+    const alpha = deltaMs === 0 ? 1 : getCameraFollowAlpha(deltaMs);
+    camera.setScroll(
+      Phaser.Math.Linear(camera.scrollX, clamped.x, alpha),
+      Phaser.Math.Linear(camera.scrollY, clamped.y, alpha)
+    );
   }
 
   private followLocalPlayer(): void {
@@ -1181,8 +1602,9 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const player = this.players.get(this.cameraPlayerId);
     if (player) {
       this.cameras.main.stopFollow();
+      const shouldSnap = this.followedPlayerId !== this.cameraPlayerId;
       this.followedPlayerId = this.cameraPlayerId;
-      this.updateCameraViewport();
+      this.updateCameraViewport(shouldSnap ? 0 : 16);
     } else {
       this.cameras.main.stopFollow();
       this.followedPlayerId = null;
@@ -1191,6 +1613,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
 
   private playSlashEffect(x: number, y: number, flip: boolean): void {
     if (!this.anims.exists('vfx-sword-slash')) return;
+    if (this.prefersReducedMotion()) return;
     const effect = this.add.sprite(x, y, 'vfx-sword-slash')
       .setDepth(40)
       .setScale(1.6)
@@ -1201,6 +1624,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
 
   private playDirectionalSlash(x: number, y: number, angle: number): void {
     if (!this.anims.exists('vfx-sword-slash')) return;
+    if (this.prefersReducedMotion()) return;
     const distance = 38;
     const spawnX = x + Math.cos(angle) * distance;
     const spawnY = y + Math.sin(angle) * distance;
@@ -1216,6 +1640,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const effect = this.add.circle(x, y, radius, color, 0.12)
       .setStrokeStyle(3, color, 0.95)
       .setDepth(43);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     this.tweens.add({
       targets: effect,
       scale: 1.6,
@@ -1242,6 +1670,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
     color: number,
     count = 3
   ): void {
+    if (this.prefersReducedMotion()) return;
     const distance = Phaser.Math.Distance.Between(startX, startY, targetX, targetY);
     if (distance < 1) return;
     const angle = Phaser.Math.Angle.Between(startX, startY, targetX, targetY);
@@ -1264,8 +1693,8 @@ export class FactionSurvivalScene extends Phaser.Scene {
         targets: arrow,
         x: destinationX,
         y: destinationY,
-        duration: Phaser.Math.Clamp(distance * 1.15, 150, 420),
-        delay: index * 45,
+        duration: Phaser.Math.Clamp(distance * 0.28, 90, 160),
+        delay: index * 24,
         ease: 'Sine.easeIn',
         onComplete: () => arrow.destroy(true),
       });
@@ -1278,6 +1707,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     trail.lineBetween(fromX, fromY - 12, toX, toY - 12);
     trail.lineStyle(2, 0xf7fee7, 0.9);
     trail.lineBetween(fromX, fromY - 12, toX, toY - 12);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => trail.destroy());
+      return;
+    }
     this.tweens.add({
       targets: trail,
       alpha: 0,
@@ -1295,6 +1728,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     for (const offset of [-24, 0, 24]) {
       beams.lineBetween(x + offset, y + 22, x + offset, y - 52);
     }
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => beams.destroy());
+      return;
+    }
     this.tweens.add({
       targets: beams,
       alpha: 0,
@@ -1308,7 +1745,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const pulse = this.add.circle(x, y, 42, 0xa3e635, 0.045)
       .setStrokeStyle(4, 0xa3e635, 0.82)
       .setDepth(37)
-      .setScale(0.2);
+      .setScale(this.prefersReducedMotion() ? 1 : 0.2);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => pulse.destroy());
+      return;
+    }
     this.tweens.add({
       targets: pulse,
       scale: 10,
@@ -1323,6 +1764,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const marker = this.add.circle(x, y - 25, 28, 0xa3e635, 0.08)
       .setStrokeStyle(3, 0xbef264, 0.95)
       .setDepth(47);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => marker.destroy());
+      return;
+    }
     this.tweens.add({
       targets: marker,
       scale: 1.4,
@@ -1333,7 +1778,7 @@ export class FactionSurvivalScene extends Phaser.Scene {
     });
   }
 
-  private playImpactBurst(x: number, y: number, color: number): void {
+  private playImpactBurst(x: number, y: number, color: number, scale = 1): void {
     const burst = this.add.graphics().setPosition(x, y).setDepth(48);
     burst.lineStyle(3, color, 1);
     burst.strokeCircle(0, 0, 8);
@@ -1346,9 +1791,15 @@ export class FactionSurvivalScene extends Phaser.Scene {
         Math.sin(angle) * 23
       );
     }
+    burst.setScale(scale);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => burst.destroy());
+      return;
+    }
     this.tweens.add({
       targets: burst,
-      scale: 1.65,
+      scaleX: scale * 1.65,
+      scaleY: scale * 1.65,
       alpha: 0,
       duration: 230,
       ease: 'Cubic.easeOut',
@@ -1362,6 +1813,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
       .setDepth(42)
       .setScale(1.2);
     effect.play('vfx-healing-ring');
+    if (this.prefersReducedMotion()) {
+      effect.anims.stop();
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     effect.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => effect.destroy());
   }
 
@@ -1371,6 +1827,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
       .setDepth(42)
       .setScale(1.4);
     effect.play('vfx-poison-cloud');
+    if (this.prefersReducedMotion()) {
+      effect.anims.stop();
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     effect.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => effect.destroy());
   }
 
@@ -1380,6 +1841,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
       .setDepth(45)
       .setScale(1.5);
     effect.play('vfx-small-explosion');
+    if (this.prefersReducedMotion()) {
+      effect.anims.stop();
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     effect.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => effect.destroy());
   }
 
@@ -1387,6 +1853,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const effect = this.add.circle(x, y, 34, color, 0.12)
       .setStrokeStyle(4, color, 0.95)
       .setDepth(44);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     this.tweens.add({
       targets: effect,
       scale: 2.8,
@@ -1401,6 +1871,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const effect = this.add.circle(x, y - 28, 38, 0x38bdf8, 0.18)
       .setStrokeStyle(3, 0x7dd3fc, 0.95)
       .setDepth(44);
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(150, () => effect.destroy());
+      return;
+    }
     this.tweens.add({
       targets: effect,
       scale: 1.35,
@@ -1421,6 +1895,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0.5, 1).setDepth(60);
 
+    if (this.prefersReducedMotion()) {
+      this.time.delayedCall(450, () => textObject.destroy());
+      return;
+    }
     this.tweens.add({
       targets: textObject,
       y: y - 85,
@@ -1498,12 +1976,15 @@ export class FactionSurvivalScene extends Phaser.Scene {
       const distBlue = blueFlag ? Phaser.Math.Distance.Between(localPlayer.container.x, localPlayer.container.y, blueFlag.x, blueFlag.y) : 9999;
       const distRed = redFlag ? Phaser.Math.Distance.Between(localPlayer.container.x, localPlayer.container.y, redFlag.x, redFlag.y) : 9999;
 
-      if (distBlue < 140 || distRed < 140) {
+      if (
+        distBlue < BOT_PRACTICE_FLAG_INTERACTION_RADIUS
+        || distRed < BOT_PRACTICE_FLAG_INTERACTION_RADIUS
+      ) {
         this.spawnFloatingText(localPlayer.container.x, localPlayer.container.y, 'INTERACT FLAG!', '#a855f7', 18);
         this.onSendAction?.({ actionType: 'INTERACT_FLAG' });
       } else {
-        const nearBlueGate = Math.abs(localPlayer.container.x - 116) < 160;
-        const nearRedGate = Math.abs(localPlayer.container.x - (WORLD_WIDTH - 116)) < 160;
+        const nearBlueGate = Math.abs(localPlayer.container.x - FACTION_BASES.BLUE.gateX) < 160;
+        const nearRedGate = Math.abs(localPlayer.container.x - FACTION_BASES.RED.gateX) < 160;
         if (nearBlueGate || nearRedGate) {
           this.spawnFloatingText(localPlayer.container.x, localPlayer.container.y, 'REPAIR GATE!', '#facc15', 18);
           this.onSendAction?.({ actionType: 'REPAIR_STRUCTURE' });
@@ -1561,25 +2042,55 @@ export class FactionSurvivalScene extends Phaser.Scene {
     const scaleX = mapWidth / WORLD_WIDTH;
     const scaleY = mapHeight / WORLD_HEIGHT;
     const cameraView = this.cameras.main.worldView;
+    const bases = getFactionBases();
+    const blockedRects = getBlockedZoneRects();
     graphics.clear();
     graphics.fillStyle(0x07111c, 0.9);
     graphics.fillRoundedRect(left, top, MINIMAP_WIDTH, MINIMAP_HEIGHT, 8);
     graphics.lineStyle(1.5, 0x94a3b8, 0.72);
     graphics.strokeRoundedRect(left, top, MINIMAP_WIDTH, MINIMAP_HEIGHT, 8);
-    graphics.fillStyle(0x294455, 0.95);
-    graphics.fillRect(mapLeft, mapTop, mapWidth / 3, mapHeight);
-    graphics.fillStyle(0x3b4034, 0.95);
-    graphics.fillRect(mapLeft + mapWidth / 3, mapTop, mapWidth / 3, mapHeight);
-    graphics.fillStyle(0x472d3a, 0.95);
-    graphics.fillRect(mapLeft + (mapWidth * 2) / 3, mapTop, mapWidth / 3, mapHeight);
-    graphics.fillStyle(0x95815a, 0.88);
-    graphics.fillRect(mapLeft, mapTop + mapHeight * 0.51, mapWidth, mapHeight * 0.055);
+    graphics.fillStyle(0x263a32, 0.98);
+    graphics.fillRect(mapLeft, mapTop, mapWidth, mapHeight);
+    graphics.fillStyle(0x294455, 0.88);
+    graphics.fillRect(mapLeft, mapTop, mapWidth * 0.22, mapHeight);
+    graphics.fillStyle(0x472d3a, 0.88);
+    graphics.fillRect(mapLeft + mapWidth * 0.78, mapTop, mapWidth * 0.22, mapHeight);
+    graphics.fillStyle(0x64705a, 0.92);
+    for (const routeY of [0.23, 0.5, 0.78]) {
+      graphics.fillRoundedRect(
+        mapLeft + mapWidth * 0.1,
+        mapTop + mapHeight * routeY - 2,
+        mapWidth * 0.8,
+        4,
+        2
+      );
+    }
     graphics.fillStyle(0x31372f, 0.96);
     graphics.fillCircle(mapLeft + mapWidth / 2, mapTop + mapHeight / 2, Math.min(mapWidth, mapHeight) * 0.16);
+    graphics.lineStyle(1, 0xd2bd85, 0.84);
+    graphics.strokeCircle(mapLeft + mapWidth / 2, mapTop + mapHeight / 2, Math.min(mapWidth, mapHeight) * 0.16);
+    for (const obstacle of blockedRects) {
+      graphics.fillStyle(obstacle.kind === 'wall' ? 0x8c9aa0 : 0xaaa184, 0.9);
+      graphics.fillRect(
+        mapLeft + obstacle.x * scaleX,
+        mapTop + obstacle.y * scaleY,
+        Math.max(1, obstacle.width * scaleX),
+        Math.max(1, obstacle.height * scaleY)
+      );
+    }
     graphics.fillStyle(0x38bdf8, 1);
-    graphics.fillRect(mapLeft + 5, mapTop + mapHeight / 2 - 4, 7, 8);
+    graphics.fillRect(mapLeft + bases.BLUE.flagX * scaleX - 2, mapTop + bases.BLUE.flagY * scaleY - 3, 5, 6);
     graphics.fillStyle(0xfb7185, 1);
-    graphics.fillRect(mapLeft + mapWidth - 12, mapTop + mapHeight / 2 - 4, 7, 8);
+    graphics.fillRect(mapLeft + bases.RED.flagX * scaleX - 2, mapTop + bases.RED.flagY * scaleY - 3, 5, 6);
+
+    // Draw control points for Control mode
+    const controlPoints = getControlPoints();
+    for (const cp of controlPoints) {
+      graphics.fillStyle(0xfbbf24, 0.6);
+      graphics.fillCircle(mapLeft + cp.x * scaleX, mapTop + cp.y * scaleY, cp.radius * Math.min(scaleX, scaleY));
+      graphics.lineStyle(1, 0xfbbf24, 1);
+      graphics.strokeCircle(mapLeft + cp.x * scaleX, mapTop + cp.y * scaleY, cp.radius * Math.min(scaleX, scaleY));
+    }
 
     graphics.lineStyle(1.5, 0xffffff, 0.95);
     graphics.strokeRect(
@@ -1598,6 +2109,11 @@ export class FactionSurvivalScene extends Phaser.Scene {
       if (playerId === this.cameraPlayerId) {
         graphics.lineStyle(1, 0xffffff, 0.95);
         graphics.strokeCircle(x, y, 5);
+      } else if (playerId === this.selectedTargetPlayerId) {
+        graphics.lineStyle(2, 0xffffff, 1);
+        graphics.strokeCircle(x, y, 7);
+        graphics.fillStyle(0xef4444, 1);
+        graphics.fillTriangle(x, y - 10, x - 3, y - 6, x + 3, y - 6);
       }
     }
   }
@@ -1753,8 +2269,10 @@ export class FactionSurvivalScene extends Phaser.Scene {
       if (target && target.data.isAlive && !target.data.isDowned) {
         const x = target.container.x;
         const y = target.container.y - 28;
-        const radius = 28 + 2 + Math.sin(this.time.now * 0.008) * 3;
-        this.targetReticleGraphics.lineStyle(2, 0xef4444, 0.9);
+        const radius = 32 + Math.sin(this.time.now * 0.008) * 3;
+        this.targetReticleGraphics.lineStyle(2, 0xffffff, 0.95);
+        this.targetReticleGraphics.strokeCircle(x, y, radius + 4);
+        this.targetReticleGraphics.lineStyle(3, 0xef4444, 1);
         this.targetReticleGraphics.strokeCircle(x, y, radius);
         this.targetReticleGraphics.fillStyle(0xef4444, 0.95);
         this.targetReticleGraphics.fillTriangle(x, y - radius - 2, x - 5, y - radius - 10, x + 5, y - radius - 10);

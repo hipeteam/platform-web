@@ -1,80 +1,133 @@
+import {
+  MAP_DEFINITIONS,
+  MapVariantId,
+  getMapDefinition,
+  MapDefinition,
+  FactionBase,
+  SpawnPoints,
+} from './factionSurvivalMaps';
+
 export const WORLD_WIDTH = 1600;
 export const WORLD_HEIGHT = 900;
 export const PLAYER_RADIUS = 18;
 
-export const BLUE_SPAWN_POINTS = [
-  { x: 256, y: 456 },
-  { x: 310, y: 520 },
-  { x: 240, y: 596 },
-  { x: 326, y: 644 },
-] as const;
+export interface MapCollisionRect {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  kind: 'wall' | 'ruin' | 'wreck';
+  faction?: 'BLUE' | 'RED';
+}
 
-export const RED_SPAWN_POINTS = [
-  { x: 1344, y: 456 },
-  { x: 1288, y: 520 },
-  { x: 1360, y: 596 },
-  { x: 1274, y: 644 },
-] as const;
+let currentMapDefinition: MapDefinition = getMapDefinition();
 
-export const ZOMBIE_SPAWN_POINTS = [
-  { x: 740, y: 390 },
-  { x: 812, y: 420 },
-  { x: 868, y: 466 },
-  { x: 794, y: 536 },
-  { x: 860, y: 612 },
-  { x: 738, y: 658 },
-] as const;
+export function setCurrentMapVariant(variant: MapVariantId): void {
+  currentMapDefinition = getMapDefinition(variant);
+}
 
-export const FACTION_SPAWN_POINTS = {
-  BLUE: BLUE_SPAWN_POINTS,
-  RED: RED_SPAWN_POINTS,
-  ZOMBIE: ZOMBIE_SPAWN_POINTS,
+export function getCurrentMapDefinition(): MapDefinition {
+  return currentMapDefinition;
+}
+
+export function getFactionBases(): Record<'BLUE' | 'RED', FactionBase> {
+  return currentMapDefinition.bases;
+}
+
+export function getBlockedZoneRects(): readonly MapCollisionRect[] {
+  return currentMapDefinition.collisionRects;
+}
+
+export function getFactionSpawnPoints(): SpawnPoints {
+  return currentMapDefinition.spawnPoints;
+}
+
+export function getControlPoints() {
+  return currentMapDefinition.controlPoints;
+}
+
+export function getFactionSpawnPoint(faction: 'BLUE' | 'RED' | 'ZOMBIE', index: number) {
+  const points = getFactionSpawnPoints()[faction];
+  return points[Math.abs(Math.floor(index)) % points.length];
+}
+
+export const FACTION_BASES = {
+  BLUE: { centerX: 164, centerY: 505, gateX: 220, flagX: 118, flagY: 510 },
+  RED: {
+    centerX: WORLD_WIDTH - 164,
+    centerY: 505,
+    gateX: WORLD_WIDTH - 220,
+    flagX: WORLD_WIDTH - 118,
+    flagY: 510,
+  },
 } as const;
 
-export const BLOCKED_ZONE_RECTS = [
-  { x: 94, y: 370, width: 180, height: 180 },
-  { x: 1326, y: 370, width: 180, height: 180 },
-  { x: 490, y: 330, width: 620, height: 220 },
-] as const;
-
-export function clampToPlayableWorld(x: number, y: number): { x: number; y: number } {
-  let nextX = Math.min(Math.max(x, PLAYER_RADIUS), WORLD_WIDTH - PLAYER_RADIUS);
-  let nextY = Math.min(Math.max(y, PLAYER_RADIUS), WORLD_HEIGHT - PLAYER_RADIUS);
-
-  for (const zone of BLOCKED_ZONE_RECTS) {
-    const centerX = zone.x + zone.width / 2;
-    const centerY = zone.y + zone.height / 2;
-    const dx = nextX - centerX;
-    const dy = nextY - centerY;
-    const overlapWidth = zone.width / 2 + PLAYER_RADIUS - Math.abs(dx);
-    const overlapHeight = zone.height / 2 + PLAYER_RADIUS - Math.abs(dy);
-
-    if (overlapWidth > 0 && overlapHeight > 0) {
-      if (overlapWidth < overlapHeight) {
-        nextX = nextX < centerX ? zone.x - PLAYER_RADIUS : zone.x + zone.width + PLAYER_RADIUS;
-      } else {
-        nextY = nextY < centerY ? zone.y - PLAYER_RADIUS : zone.y + zone.height + PLAYER_RADIUS;
-      }
-    }
-  }
-
-  nextX = Math.min(Math.max(nextX, PLAYER_RADIUS), WORLD_WIDTH - PLAYER_RADIUS);
-  nextY = Math.min(Math.max(nextY, PLAYER_RADIUS), WORLD_HEIGHT - PLAYER_RADIUS);
-
-  return { x: nextX, y: nextY };
+function clampWorldPosition(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.min(Math.max(x, PLAYER_RADIUS), WORLD_WIDTH - PLAYER_RADIUS),
+    y: Math.min(Math.max(y, PLAYER_RADIUS), WORLD_HEIGHT - PLAYER_RADIUS),
+  };
 }
 
 export function isPositionBlocked(x: number, y: number): boolean {
-  for (const zone of BLOCKED_ZONE_RECTS) {
-    const centerX = zone.x + zone.width / 2;
-    const centerY = zone.y + zone.height / 2;
-    const dx = x - centerX;
-    const dy = y - centerY;
-    if (Math.abs(dx) <= zone.width / 2 + PLAYER_RADIUS && Math.abs(dy) <= zone.height / 2 + PLAYER_RADIUS) {
-      return true;
-    }
+  return getBlockedZoneRects().some((zone) =>
+    x >= zone.x - PLAYER_RADIUS
+    && x <= zone.x + zone.width + PLAYER_RADIUS
+    && y >= zone.y - PLAYER_RADIUS
+    && y <= zone.y + zone.height + PLAYER_RADIUS
+  );
+}
+
+export function clampToPlayableWorld(x: number, y: number): { x: number; y: number } {
+  const bounded = clampWorldPosition(x, y);
+  if (!isPositionBlocked(bounded.x, bounded.y)) return bounded;
+
+  const candidates = getBlockedZoneRects().flatMap((zone) => {
+    const minX = zone.x - PLAYER_RADIUS - 1;
+    const maxX = zone.x + zone.width + PLAYER_RADIUS + 1;
+    const minY = zone.y - PLAYER_RADIUS - 1;
+    const maxY = zone.y + zone.height + PLAYER_RADIUS + 1;
+    return [
+      clampWorldPosition(minX, Math.min(Math.max(bounded.y, minY), maxY)),
+      clampWorldPosition(maxX, Math.min(Math.max(bounded.y, minY), maxY)),
+      clampWorldPosition(Math.min(Math.max(bounded.x, minX), maxX), minY),
+      clampWorldPosition(Math.min(Math.max(bounded.x, minX), maxX), maxY),
+    ];
+  }).filter((candidate) => !isPositionBlocked(candidate.x, candidate.y));
+
+  if (candidates.length === 0) return bounded;
+  return candidates.reduce((nearest, candidate) =>
+    Math.hypot(candidate.x - bounded.x, candidate.y - bounded.y)
+      < Math.hypot(nearest.x - bounded.x, nearest.y - bounded.y)
+      ? candidate
+      : nearest
+  );
+}
+
+export function moveToPlayableWorld(
+  currentX: number,
+  currentY: number,
+  targetX: number,
+  targetY: number,
+): { x: number; y: number } {
+  const start = clampToPlayableWorld(currentX, currentY);
+  const target = clampWorldPosition(targetX, targetY);
+  const distance = Math.max(Math.abs(target.x - start.x), Math.abs(target.y - start.y));
+  const steps = Math.max(1, Math.ceil(distance / 8));
+  const stepX = (target.x - start.x) / steps;
+  const stepY = (target.y - start.y) / steps;
+  let x = start.x;
+  let y = start.y;
+
+  for (let step = 0; step < steps; step += 1) {
+    const nextX = x + stepX;
+    const nextY = y + stepY;
+    if (!isPositionBlocked(nextX, y)) x = nextX;
+    if (!isPositionBlocked(x, nextY)) y = nextY;
   }
-  return false;
+
+  return { x, y };
 }
 
 export function clampCameraScroll(
@@ -91,3 +144,6 @@ export function clampCameraScroll(
     y: Math.min(Math.max(scrollY, 0), maxScrollY),
   };
 }
+
+// Re-export types
+export type { MapDefinition, FactionBase, SpawnPoints } from './factionSurvivalMaps';

@@ -14,6 +14,8 @@ import {
   type PreferredRole,
   type ActionType,
   type ActiveSkillId,
+  type MatchMode,
+  type MapVariantId,
 } from '../types/protocol';
 
 const INPUT_SEND_INTERVAL_MS = 1000 / 30;
@@ -209,11 +211,11 @@ export class FactionSurvivalClient {
     this.sendRoomCommand({ type: 'FS_SET_READY', ready });
   }
 
-  public startMatch(): void {
-    this.sendRoomCommand({ type: 'FS_START_MATCH' });
+  public startMatch(matchMode?: MatchMode, mapVariant?: MapVariantId): void {
+    this.sendRoomCommand({ type: 'FS_START_MATCH', matchMode, mapVariant });
   }
 
-  private sendRoomCommand(command: { type: 'FS_SET_READY'; ready: boolean } | { type: 'FS_START_MATCH' }): void {
+  private sendRoomCommand(command: { type: 'FS_SET_READY'; ready: boolean } | { type: 'FS_START_MATCH'; matchMode?: MatchMode; mapVariant?: MapVariantId }): void {
     if (this.status !== 'CONNECTED' || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return;
     }

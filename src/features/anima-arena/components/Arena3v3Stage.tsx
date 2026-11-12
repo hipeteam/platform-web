@@ -3,7 +3,7 @@ import { Box, Typography, Chip, Button } from '@mui/material';
 import * as THREE from 'three';
 import type { BeastElement, BeastRole, CreatureGroup, BeastRarity, SpiritRuneType } from '../types/beast.types';
 import { ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG } from '../services/beastCatalog';
-import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 import { beastFacingYaw } from '../services/beastFacing';
 import {
   createBeast3DInstance,
@@ -1971,7 +1971,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
             {turnOrderQueue.slice(0, 1).map((item) => (
               <Box key={`current_${item.side}_${item.index}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.45, minWidth: 0 }}>
                 <Box sx={{ width: 31, height: 31, flex: '0 0 auto', borderRadius: 1, overflow: 'hidden', border: `2px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`, boxShadow: '0 0 0 2px rgba(56,189,248,0.55)' }}>
-                  <MythicBeastVisual speciesId={item.speciesId} element={item.element} size={31} />
+                  <BeastThumbnail speciesId={item.speciesId} element={item.element} size={31} alt={item.name} />
                 </Box>
                 <Typography title={`Đang lượt: ${item.name}`} sx={{ maxWidth: { xs: 58, sm: 88 }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#fff', fontSize: '0.58rem', fontWeight: 900 }}>
                   {item.name}
@@ -1987,7 +1987,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
                   aria-label={`Lượt ${index + 1} tiếp theo: ${item.name}, ${item.side === 'player' ? 'đội bạn' : 'đối thủ'}`}
                   sx={{ width: { xs: 23, sm: 27 }, height: { xs: 23, sm: 27 }, flex: '0 0 auto', borderRadius: 0.8, overflow: 'hidden', border: `1.5px solid ${item.side === 'player' ? '#22c55e' : '#ef4444'}`, opacity: 0.78 }}
                 >
-                  <MythicBeastVisual speciesId={item.speciesId} element={item.element} size={27} />
+                  <BeastThumbnail speciesId={item.speciesId} element={item.element} size={27} alt={item.name} />
                 </Box>
               ))}
               {turnOrderQueue.length > 5 && (

@@ -8,6 +8,10 @@ import {
   Chip,
   Container,
   Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
   InputAdornment,
   InputLabel,
@@ -49,8 +53,11 @@ import { factionArmoryService, ARMORY_CATALOG, type PlayerArmoryProfile } from '
 import { useFactionSurvivalClient } from './hooks/useFactionSurvivalClient';
 import { useFactionSurvivalBotMatch } from './hooks/useFactionSurvivalBotMatch';
 import {
+  BOT_PRACTICE_FLAG_CAPTURE_DURATION_MS,
   DEFAULT_BOT_PRACTICE_CONFIG,
   MAX_BOT_PRACTICE_BOTS,
+  type BotPracticeDurationSec,
+  type BotPracticeObjectiveCapture,
   type BotPracticeConfig,
 } from './services/faction-survival-bot-match';
 import type {
@@ -62,6 +69,8 @@ import type {
   FsPlayerSnapshot,
   HumanClass,
   PreferredRole,
+  MatchMode,
+  MapVariantId,
 } from './types/protocol';
 import './FactionSurvivalPage.css';
 
@@ -291,12 +300,15 @@ export function FactionSurvivalPage() {
   const [roomInput, setRoomInput] = useState('');
   const [controlMode, setControlMode] = useState<ControlMode>(getStoredControlMode);
   const [preferredRole, setPreferredRole] = useState<PreferredRole>('AUTO');
+  const [matchMode, setMatchMode] = useState<MatchMode>('CTF');
+  const [mapVariant, setMapVariant] = useState<MapVariantId>('PLAINS_VALLEY');
   const [targetPlayerId, setTargetPlayerId] = useState('');
   const [setupMode, setSetupMode] = useState<'online' | 'practice'>('online');
   const [controlModeStorageError, setControlModeStorageError] = useState(false);
   const [skillActivation, setSkillActivation] = useState<SkillActivation | null>(null);
   const [skillCooldowns, setSkillCooldowns] = useState<Record<string, SkillCooldown>>({});
   const [readySkillFeedback, setReadySkillFeedback] = useState<Record<string, number>>({});
+  const [matchRewardGold, setMatchRewardGold] = useState<number | null>(null);
   const [cooldownNow, setCooldownNow] = useState(() => Date.now());
   const [botPracticeConfig, setBotPracticeConfig] = useState<BotPracticeConfig>(() => ({
     ...DEFAULT_BOT_PRACTICE_CONFIG,
@@ -324,6 +336,7 @@ export function FactionSurvivalPage() {
   const skillCooldownsRef = useRef<Record<string, SkillCooldown>>({});
   const pendingSkillActionsRef = useRef(new Map<string, { key: string; duration: number }>());
   const skillActivationIdRef = useRef(0);
+  const rewardedMatchIdsRef = useRef(new Set<string>());
   const armoryProfileRef = useRef<PlayerArmoryProfile>(armoryProfile);
   armoryProfileRef.current = armoryProfile;
 
@@ -349,7 +362,12 @@ export function FactionSurvivalPage() {
   const snapshot = botSnapshot ?? serverSnapshot;
   const playerId = botPlayerId ?? serverPlayerId;
   const lastEvent = botModeActive ? botLastEvent : serverLastEvent;
-  const activeMatch = botModeActive || (connected && snapshot?.status === 'ACTIVE');
+  const isMatchConcluded = snapshot?.status === 'COMPLETED' || lastEvent?.eventType === 'MATCH_CONCLUDED';
+  const activeMatch = !isMatchConcluded && (
+    botModeActive
+      ? botSnapshot?.status === 'ACTIVE'
+      : connected && snapshot?.status === 'ACTIVE'
+  );
   const currentPlayer = snapshot?.players.find((player) => player.playerId === playerId);
   const currentPlayerRef = useRef(currentPlayer);
   currentPlayerRef.current = currentPlayer;
@@ -403,9 +421,10 @@ export function FactionSurvivalPage() {
   }, [activeMatch]);
 
   const sendInput = useCallback((input: { dx: number; dy: number; facing: 'LEFT' | 'RIGHT'; isRunning?: boolean }) => {
+    if (!activeMatch) return;
     if (botModeActive) sendBotPracticeInput(input);
     else sendServerInput(input);
-  }, [botModeActive, sendBotPracticeInput, sendServerInput]);
+  }, [activeMatch, botModeActive, sendBotPracticeInput, sendServerInput]);
 
   const sendGameAction = useCallback((action: {
     actionType: ActionType;
@@ -414,9 +433,10 @@ export function FactionSurvivalPage() {
     targetX?: number;
     targetY?: number;
   }) => {
+    if (!activeMatch) return;
     if (botModeActive) sendBotPracticeAction(action);
     else sendServerAction(action);
-  }, [botModeActive, sendBotPracticeAction, sendServerAction]);
+  }, [activeMatch, botModeActive, sendBotPracticeAction, sendServerAction]);
 
   useEffect(() => {
     const handleArmoryUpdate = (event: Event) => {
@@ -430,12 +450,18 @@ export function FactionSurvivalPage() {
   }, []);
 
   useEffect(() => {
-    if (lastEvent?.eventType === 'MATCH_CONCLUDED') {
-      const winner = lastEvent.payload?.winner;
-      const isWinner = Boolean(winner && currentPlayer?.faction === winner);
-      factionArmoryService.addMatchReward(isWinner);
-    }
-  }, [lastEvent, currentPlayer?.faction]);
+    if (lastEvent?.eventType !== 'MATCH_CONCLUDED' || !currentPlayer) return;
+    const winner = lastEvent.payload?.winner;
+    if (winner !== 'BLUE' && winner !== 'RED' && winner !== 'ZOMBIE') return;
+
+    const matchId = typeof lastEvent.payload.matchId === 'string'
+      ? lastEvent.payload.matchId
+      : `${lastEvent.roomId}:${lastEvent.sequenceNumber}:${lastEvent.timestamp}`;
+    if (rewardedMatchIdsRef.current.has(matchId)) return;
+    rewardedMatchIdsRef.current.add(matchId);
+    const reward = factionArmoryService.addMatchReward(currentPlayer.faction === winner);
+    setMatchRewardGold(reward.goldEarned);
+  }, [lastEvent, currentPlayer]);
 
   useEffect(() => {
     if (!lastActionAck) return;
@@ -700,7 +726,7 @@ export function FactionSurvivalPage() {
     ? targetPlayerId
     : '';
   const sendAction = (actionType: ActionType, skillId?: ActiveSkillId) => {
-    if (!currentPlayer) return;
+    if (!activeMatch || !currentPlayer) return;
     const action = {
       actionType,
       targetEntityId: ['LIGHT_ATTACK', 'USE_SKILL', 'ZOMBIE_POUNCE'].includes(actionType)
@@ -738,14 +764,94 @@ export function FactionSurvivalPage() {
       return;
     }
 
+    if (['LIGHT_ATTACK', 'HEAVY_STRIKE', 'RANGED_SHOT', 'CHARGE', 'ZOMBIE_CLAW'].includes(actionType)) {
+      setSkillActivation({
+        id: ++skillActivationIdRef.current,
+        actionType,
+        targetEntityId: action.targetEntityId,
+      });
+    }
     sendGameAction(action);
   };
   sendActionRef.current = sendAction;
+
+  const startPracticeMatch = () => {
+    heldDirectionRef.current = null;
+    pressedKeysRef.current = [];
+    movementPointerIdRef.current = null;
+    skillCooldownsRef.current = {};
+    pendingSkillActionsRef.current.clear();
+    setSkillCooldowns({});
+    setReadySkillFeedback({});
+    setCooldownNow(Date.now());
+    setSkillActivation(null);
+    setTargetPlayerId('');
+    setMatchRewardGold(null);
+    startBotPractice(botPracticeConfig);
+  };
+  const returnToPracticeSetup = () => {
+    stopBotPractice();
+    setSetupMode('practice');
+    setTargetPlayerId('');
+    setSkillActivation(null);
+    setMatchRewardGold(null);
+  };
+
+  const rawDeclaredWinner = lastEvent?.eventType === 'MATCH_CONCLUDED'
+    ? lastEvent.payload.winner
+    : undefined;
+  const declaredWinner: Faction | 'DRAW' | undefined =
+    rawDeclaredWinner === 'BLUE'
+    || rawDeclaredWinner === 'RED'
+    || rawDeclaredWinner === 'ZOMBIE'
+    || rawDeclaredWinner === 'DRAW'
+      ? rawDeclaredWinner
+      : undefined;
+  const computedWinner: Faction | 'DRAW' | null = snapshot
+    ? snapshot.scores.blue === snapshot.scores.red
+      ? 'DRAW'
+      : snapshot.scores.blue > snapshot.scores.red ? 'BLUE' : 'RED'
+    : null;
+  const resultWinner = declaredWinner ?? computedWinner;
+  const matchResult = isMatchConcluded && snapshot && resultWinner
+    ? {
+      winner: resultWinner,
+      outcome: resultWinner === 'DRAW'
+        ? 'DRAW'
+        : resultWinner === currentPlayer?.faction ? 'VICTORY' : 'DEFEAT',
+      reason: typeof lastEvent?.payload.reason === 'string'
+        ? lastEvent.payload.reason
+        : 'MATCH_COMPLETE',
+      blueScore: snapshot.scores.blue,
+      redScore: snapshot.scores.red,
+    }
+    : null;
 
   const playersByFaction: Record<Faction, FsPlayerSnapshot[]> = {
     BLUE: snapshot?.players.filter((player) => player.faction === 'BLUE') ?? [],
     RED: snapshot?.players.filter((player) => player.faction === 'RED') ?? [],
     ZOMBIE: snapshot?.players.filter((player) => player.faction === 'ZOMBIE') ?? [],
+  };
+  const captureFaction = currentPlayer?.faction === 'BLUE' || currentPlayer?.faction === 'RED'
+    ? currentPlayer.faction
+    : null;
+  const currentObjectiveCapture: BotPracticeObjectiveCapture | undefined = botModeActive && captureFaction
+    ? botSnapshot?.objectiveCapture[captureFaction]
+    : undefined;
+  const objectiveProgress = currentObjectiveCapture
+    ? Math.round(
+      currentObjectiveCapture.captureProgressMs
+      / BOT_PRACTICE_FLAG_CAPTURE_DURATION_MS
+      * 100
+    )
+    : 0;
+  const flagStatusText = (faction: 'BLUE' | 'RED') => {
+    const flag = snapshot?.flags[faction.toLowerCase() as 'blue' | 'red'];
+    if (!flag) return '';
+    const carrier = flag.carrierPlayerId
+      ? ` · ${t('người mang', 'carrier')}: ${flag.carrierPlayerId}`
+      : '';
+    return `${factionLabel(faction, t)} ${t('cờ', 'flag')}: ${flag.state}${carrier}`;
   };
 
   const connectionStatusText = {
@@ -1148,6 +1254,60 @@ export function FactionSurvivalPage() {
                       )}
                     </Select>
                   </FormControl>
+                  <FormControl fullWidth>
+                    <InputLabel id="practice-match-duration-label">
+                      {t('Thời lượng trận', 'Match duration')}
+                    </InputLabel>
+                    <Select
+                      labelId="practice-match-duration-label"
+                      value={botPracticeConfig.matchDurationSec ?? 1200}
+                      label={t('Thời lượng trận', 'Match duration')}
+                      onChange={(event) => setBotPracticeConfig((current) => ({
+                        ...current,
+                        matchDurationSec: Number(event.target.value) as BotPracticeDurationSec,
+                      }))}
+                    >
+                      <MenuItem value={30}>{t('30 giây · trận nhanh', '30 seconds · quick match')}</MenuItem>
+                      <MenuItem value={60}>{t('1 phút · trận nhanh', '1 minute · quick match')}</MenuItem>
+                      <MenuItem value={1200}>{t('20 phút', '20 minutes')}</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <FormControl fullWidth>
+                    <InputLabel id="practice-match-mode-label">
+                      {t('Chế độ chơi', 'Match Mode')}
+                    </InputLabel>
+                    <Select
+                      labelId="practice-match-mode-label"
+                      value={botPracticeConfig.matchMode ?? 'CTF'}
+                      label={t('Chế độ chơi', 'Match Mode')}
+                      onChange={(event) => setBotPracticeConfig((current) => ({
+                        ...current,
+                        matchMode: event.target.value as MatchMode,
+                      }))}
+                    >
+                      <MenuItem value="CTF">{t('Cướp cờ (CTF)', 'Capture the Flag (CTF)')}</MenuItem>
+                      <MenuItem value="CONTROL">{t('Kiểm soát (Control)', 'Control Point')}</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <FormControl fullWidth>
+                    <InputLabel id="practice-map-variant-label">
+                      {t('Bản đồ', 'Map Variant')}
+                    </InputLabel>
+                    <Select
+                      labelId="practice-map-variant-label"
+                      value={botPracticeConfig.mapVariant ?? 'PLAINS_VALLEY'}
+                      label={t('Bản đồ', 'Map Variant')}
+                      onChange={(event) => setBotPracticeConfig((current) => ({
+                        ...current,
+                        mapVariant: event.target.value as MapVariantId,
+                      }))}
+                    >
+                      <MenuItem value="PLAINS_VALLEY">{t('Thung lũng bằng phẳng', 'Plains Valley')}</MenuItem>
+                      <MenuItem value="ROCKY_HIGHLANDS">{t('Cao nguyên đá', 'Rocky Highlands')}</MenuItem>
+                      <MenuItem value="FOREST_EDGE">{t('Lisi rừng', 'Forest Edge')}</MenuItem>
+                      <MenuItem value="GRAVEYARD_FOG">{t('Sương mù nghĩa trang', 'Graveyard Fog')}</MenuItem>
+                    </Select>
+                  </FormControl>
                   <Box className="fs-bot-setup__teams">
                     {(['BLUE', 'RED', 'ZOMBIE'] as const).map((faction) => {
                       const otherBots = botCount - botPracticeConfig.botCounts[faction];
@@ -1189,9 +1349,7 @@ export function FactionSurvivalPage() {
                       variant="contained"
                       startIcon={<BotIcon />}
                       disabled={!canStartBotPractice}
-                      onClick={() => {
-                        startBotPractice(botPracticeConfig);
-                      }}
+                      onClick={startPracticeMatch}
                     >
                       {t('Bắt đầu trận', 'Start match')}
                     </Button>
@@ -1317,7 +1475,7 @@ export function FactionSurvivalPage() {
                         {lobby?.hostPlayerId === playerId && (
                           <Button
                             variant="contained"
-                            onClick={startMatch}
+                            onClick={() => startMatch(matchMode, mapVariant)}
                             disabled={!lobby.canStart}
                             sx={{ minHeight: 48, fontWeight: 800 }}
                           >
@@ -1331,6 +1489,36 @@ export function FactionSurvivalPage() {
 
                 {!snapshot && (
                   <>
+                  <Stack direction="row" spacing={2} flexWrap="wrap" sx={{ mt: 1 }}>
+                    <FormControl size="small" sx={{ minWidth: 180 }}>
+                      <InputLabel id="match-mode-label">{t('Chế độ chơi', 'Match Mode')}</InputLabel>
+                      <Select
+                        labelId="match-mode-label"
+                        value={matchMode}
+                        label={t('Chế độ chơi', 'Match Mode')}
+                        onChange={(e) => setMatchMode(e.target.value as MatchMode)}
+                        sx={{ minWidth: 180 }}
+                      >
+                        <MenuItem value="CTF">{t('Cướp cờ (CTF)', 'Capture the Flag (CTF)')}</MenuItem>
+                        <MenuItem value="CONTROL">{t('Kiểm soát (Control)', 'Control Point')}</MenuItem>
+                      </Select>
+                    </FormControl>
+                    <FormControl size="small" sx={{ minWidth: 180 }}>
+                      <InputLabel id="map-variant-label">{t('Bản đồ', 'Map Variant')}</InputLabel>
+                      <Select
+                        labelId="map-variant-label"
+                        value={mapVariant}
+                        label={t('Bản đồ', 'Map Variant')}
+                        onChange={(e) => setMapVariant(e.target.value as MapVariantId)}
+                        sx={{ minWidth: 180 }}
+                      >
+                        <MenuItem value="PLAINS_VALLEY">{t('Thung lũng bằng phẳng', 'Plains Valley')}</MenuItem>
+                        <MenuItem value="ROCKY_HIGHLANDS">{t('Cao nguyên đá', 'Rocky Highlands')}</MenuItem>
+                        <MenuItem value="FOREST_EDGE">{t('Lisi rừng', 'Forest Edge')}</MenuItem>
+                        <MenuItem value="GRAVEYARD_FOG">{t('Sương mù nghĩa trang', 'Graveyard Fog')}</MenuItem>
+                      </Select>
+                    </FormControl>
+                  </Stack>
                   <Box className="fs-lobby-invite">
                     <Box>
                       <Typography variant="caption" color="text.secondary">
@@ -1468,7 +1656,9 @@ export function FactionSurvivalPage() {
                   )}
                 >
                   <FactionSurvivalCanvas
+                    key={botModeActive ? botSnapshot?.matchId : snapshot.roomId}
                     snapshot={snapshot}
+                    practiceObjectiveCapture={botModeActive ? botSnapshot?.objectiveCapture : null}
                     playerId={playerId}
                     lastEvent={lastEvent}
                     skillActivation={skillActivation}
@@ -1479,6 +1669,54 @@ export function FactionSurvivalPage() {
                     onSendInput={sendInput}
                   />
                 </Suspense>
+                {botModeActive && currentPlayer && (
+                  <Alert
+                    className="fs-objective-status"
+                    severity={currentObjectiveCapture?.isContested ? 'warning' : 'info'}
+                    icon={false}
+                    role="status"
+                    sx={{ mt: 1 }}
+                  >
+                    <Stack spacing={0.5}>
+                      <Typography variant="body2" fontWeight={800}>
+                        {t(
+                          'Mục tiêu: lấy cờ đối phương, mang về căn cứ của bạn; cờ phe bạn phải ở căn cứ. Giữ vùng 4 giây để ghi điểm. Đối thủ trong vùng sẽ tranh chấp.',
+                          'Objective: take the opposing flag to your base while your flag is home. Hold the zone for 4 seconds to score; opponents inside contest it.'
+                        )}
+                      </Typography>
+                      <Typography variant="caption">
+                        {t('Nhấn F/E gần cờ để lấy hoặc trả cờ rơi.', 'Press F/E near a flag to take it or return a dropped home flag.')}
+                        {currentPlayer.carriedFlag
+                          ? ` · ${t('Bạn đang mang cờ', 'You carry the flag')}: ${factionLabel(currentPlayer.carriedFlag, t)}`
+                          : ''}
+                      </Typography>
+                      <Typography variant="caption">
+                        {flagStatusText('BLUE')} · {flagStatusText('RED')}
+                      </Typography>
+                      {currentObjectiveCapture?.isCapturing && (
+                        <Box>
+                          <Typography
+                            variant="caption"
+                            fontWeight={800}
+                            color={currentObjectiveCapture.isContested ? 'warning.dark' : 'primary.dark'}
+                          >
+                            {currentObjectiveCapture.isContested
+                              ? t('CONTESTED · ', 'CONTESTED · ')
+                              : t('CAPTURING · ', 'CAPTURING · ')}
+                            {objectiveProgress}%
+                          </Typography>
+                          <LinearProgress
+                            variant="determinate"
+                            value={objectiveProgress}
+                            color={currentObjectiveCapture.isContested ? 'secondary' : 'primary'}
+                            aria-label={t('Tiến độ chiếm cờ', 'Flag capture progress')}
+                            sx={{ mt: 0.5, height: 6, borderRadius: 3 }}
+                          />
+                        </Box>
+                      )}
+                    </Stack>
+                  </Alert>
+                )}
                 <Box
                   className="fs-position-list"
                   component="ul"
@@ -1721,6 +1959,130 @@ export function FactionSurvivalPage() {
         onClose={() => setArmoryOpen(false)}
         onProfileChange={setArmoryProfile}
       />
+      <Dialog
+        open={Boolean(matchResult)}
+        fullWidth
+        maxWidth="sm"
+        disableEscapeKeyDown
+        aria-labelledby="fs-match-result-title"
+        PaperProps={{
+          sx: {
+            border: '1px solid',
+            borderColor: matchResult?.outcome === 'VICTORY'
+              ? 'success.main'
+              : matchResult?.outcome === 'DEFEAT' ? 'error.main' : 'warning.main',
+            borderRadius: 3,
+            backgroundImage: 'none',
+            backgroundColor: 'rgba(8, 15, 29, 0.98)',
+            boxShadow: '0 24px 80px rgba(0, 0, 0, 0.56)',
+          },
+        }}
+      >
+        {matchResult && (
+          <>
+            <DialogTitle id="fs-match-result-title" sx={{ textAlign: 'center', pt: 4, pb: 1 }}>
+              <Typography
+                component="span"
+                sx={{
+                  display: 'block',
+                  color: matchResult.outcome === 'VICTORY'
+                    ? 'success.light'
+                    : matchResult.outcome === 'DEFEAT' ? 'error.light' : 'warning.light',
+                  fontSize: { xs: '2.2rem', sm: '3rem' },
+                  fontWeight: 950,
+                  letterSpacing: '0.08em',
+                  lineHeight: 1.1,
+                }}
+              >
+                {matchResult.outcome === 'VICTORY'
+                  ? t('CHIẾN THẮNG', 'VICTORY')
+                  : matchResult.outcome === 'DEFEAT'
+                    ? t('THẤT BẠI', 'DEFEAT')
+                    : t('HÒA', 'DRAW')}
+              </Typography>
+              <Typography component="span" sx={{ display: 'block', mt: 1, color: 'text.secondary', fontWeight: 800 }}>
+                {matchResult.winner === 'DRAW'
+                  ? t('Hai phe hòa điểm', 'The factions are tied')
+                  : `${factionLabel(matchResult.winner, t)} · ${t('chiến thắng', 'wins')}`}
+              </Typography>
+            </DialogTitle>
+            <DialogContent sx={{ px: { xs: 2, sm: 4 }, textAlign: 'center' }}>
+              <Stack
+                direction="row"
+                justifyContent="center"
+                alignItems="center"
+                spacing={{ xs: 2, sm: 4 }}
+                sx={{
+                  my: 2,
+                  px: { xs: 1.5, sm: 3 },
+                  py: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 2,
+                  backgroundColor: 'rgba(148, 163, 184, 0.06)',
+                }}
+                aria-label={t(
+                  `Tỷ số: Liên Minh Bình Minh ${matchResult.blueScore}, Giáo Đoàn Huyết Nguyệt ${matchResult.redScore}`,
+                  `Final score: Blue ${matchResult.blueScore}, Red ${matchResult.redScore}`
+                )}
+              >
+                <Stack alignItems="center" spacing={0.5} sx={{ minWidth: 0, color: 'info.light' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.05em' }}>
+                    {factionShortLabel('BLUE', t)}
+                  </Typography>
+                  <Typography component="strong" sx={{ fontSize: { xs: '2.5rem', sm: '3.5rem' }, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                    {matchResult.blueScore}
+                  </Typography>
+                </Stack>
+                <Typography component="span" sx={{ color: 'text.secondary', fontSize: '1.5rem', fontWeight: 800 }}>
+                  —
+                </Typography>
+                <Stack alignItems="center" spacing={0.5} sx={{ minWidth: 0, color: 'error.light' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.05em' }}>
+                    {factionShortLabel('RED', t)}
+                  </Typography>
+                  <Typography component="strong" sx={{ fontSize: { xs: '2.5rem', sm: '3.5rem' }, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                    {matchResult.redScore}
+                  </Typography>
+                </Stack>
+              </Stack>
+              <Typography color="text.secondary">
+                {matchResult.reason === 'TIME_LIMIT'
+                  ? t('Thời gian trận đấu đã hết.', 'The match time limit was reached.')
+                  : t('Trận đấu đã kết thúc.', 'The match has concluded.')}
+              </Typography>
+              {matchRewardGold !== null && (
+                <Typography sx={{ mt: 1, color: 'warning.light', fontWeight: 800 }}>
+                  {t(`Thưởng trận: +${matchRewardGold} vàng`, `Match reward: +${matchRewardGold} gold`)}
+                </Typography>
+              )}
+            </DialogContent>
+            <DialogActions sx={{ px: { xs: 2, sm: 4 }, pb: 3 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ width: '100%' }}>
+                {botModeActive && (
+                  <>
+                    <Button variant="contained" onClick={startPracticeMatch} sx={{ minHeight: 48, flex: 1, fontWeight: 850 }}>
+                      {t('CHƠI LẠI', 'PLAY AGAIN')}
+                    </Button>
+                    <Button variant="outlined" onClick={returnToPracticeSetup} sx={{ minHeight: 48, flex: 1, fontWeight: 800 }}>
+                      {t('CẤU HÌNH TRẬN MỚI', 'PRACTICE SETUP')}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  component={RouterLink}
+                  to="/games"
+                  onClick={botModeActive ? stopBotPractice : undefined}
+                  variant={botModeActive ? 'text' : 'contained'}
+                  sx={{ minHeight: 48, flex: 1, fontWeight: 800 }}
+                >
+                  {t('THOÁT VỀ GAME', 'EXIT TO GAMES')}
+                </Button>
+              </Stack>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Container>
   );
 }

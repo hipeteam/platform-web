@@ -52,7 +52,7 @@ import {
 } from '../services/passiveTraitEngine';
 import { Arena3v3Stage, type CombatBeastUnit, type TurnOrderItem } from './Arena3v3Stage';
 import { StageVictoryRewardModal } from './StageVictoryRewardModal';
-import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 import { beastInventoryService, type UserResources } from '../services/beastInventoryService';
 import { suggestDefeatFix } from '../services/rolePlaybook';
 import { MAX_STAMINA, resolveBattlePayout, resolveStaminaCost } from '../services/beastEconomy';
@@ -109,72 +109,72 @@ type CombatVfxTargetGroup = {
 export const AI_CHALLENGES = [
   {
     id: 0,
-    shortLabel: '🥉 Tân Binh Khải · AI (2 Trước - 2 Sau)',
-    title: 'Thử thách AI 4v4: Tân Binh Khải',
+    shortLabel: 'ðŸ¥‰ TÃ¢n Binh Kháº£i Â· AI (2 TrÆ°á»›c - 2 Sau)',
+    title: 'Thá»­ thÃ¡ch AI 4v4: TÃ¢n Binh Kháº£i',
     theme: 'forest' as const,
     rewardGold: 500,
     rewardGems: 0,
     team: [
-      { speciesId: 'aqua_turtle', name: 'Thủy Quy', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 1 },
-      { speciesId: 'ember_lizard', name: 'Hỏa Tích', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 2 },
-      { speciesId: 'fox_spirit', name: 'Linh Hồ', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
-      { speciesId: 'rabbit_moon', name: 'Ngọc Thố', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 7 },
+      { speciesId: 'aqua_turtle', name: 'Thá»§y Quy', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 1 },
+      { speciesId: 'ember_lizard', name: 'Há»a TÃ­ch', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 2 },
+      { speciesId: 'fox_spirit', name: 'Linh Há»“', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
+      { speciesId: 'rabbit_moon', name: 'Ngá»c Thá»‘', level: 3, stage: 1, rarity: 'Common' as const, formationSlot: 7 },
     ],
   },
   {
     id: 1,
-    shortLabel: '🥈 Chiến Tướng Sơn · AI (3 Trước - 1 Sau)',
-    title: 'Thử thách AI 4v4: Chiến Tướng Sơn',
+    shortLabel: 'ðŸ¥ˆ Chiáº¿n TÆ°á»›ng SÆ¡n Â· AI (3 TrÆ°á»›c - 1 Sau)',
+    title: 'Thá»­ thÃ¡ch AI 4v4: Chiáº¿n TÆ°á»›ng SÆ¡n',
     theme: 'volcano' as const,
     rewardGold: 750,
     rewardGems: 0,
     team: [
-      { speciesId: 'raptor_ancient', name: 'Tật Phong Raptor', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 0 },
-      { speciesId: 'golem_rune', name: 'Phù Văn Golem', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
-      { speciesId: 'flame_raptor', name: 'Hỏa Long', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 2 },
-      { speciesId: 'gale_falcon', name: 'Ưng Gió', level: 8, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
+      { speciesId: 'raptor_ancient', name: 'Táº­t Phong Raptor', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 0 },
+      { speciesId: 'golem_rune', name: 'PhÃ¹ VÄƒn Golem', level: 8, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
+      { speciesId: 'flame_raptor', name: 'Há»a Long', level: 8, stage: 1, rarity: 'Rare' as const, formationSlot: 2 },
+      { speciesId: 'gale_falcon', name: 'Æ¯ng GiÃ³', level: 8, stage: 1, rarity: 'Common' as const, formationSlot: 4 },
     ],
   },
   {
     id: 2,
-    shortLabel: '🥇 Huyền Nữ Băng Tâm · AI (1 Trước - 3 Sau)',
-    title: 'Thử thách AI 4v4: Huyền Nữ Băng Tâm',
+    shortLabel: 'ðŸ¥‡ Huyá»n Ná»¯ BÄƒng TÃ¢m Â· AI (1 TrÆ°á»›c - 3 Sau)',
+    title: 'Thá»­ thÃ¡ch AI 4v4: Huyá»n Ná»¯ BÄƒng TÃ¢m',
     theme: 'ocean' as const,
     rewardGold: 1100,
     rewardGems: 0,
     team: [
-      { speciesId: 'tidal_tortoise', name: 'Hải Quy', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
-      { speciesId: 'raptor_frost', name: 'Băng Phong Raptor', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 4 },
-      { speciesId: 'slime_crystal', name: 'Băng Tinh Slime', level: 15, stage: 2, rarity: 'Rare' as const, formationSlot: 5 },
-      { speciesId: 'leviathan_cannon', name: 'Huyền Vũ Thần Pháo', level: 16, stage: 3, rarity: 'Epic' as const, formationSlot: 6 },
+      { speciesId: 'tidal_tortoise', name: 'Háº£i Quy', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 1 },
+      { speciesId: 'raptor_frost', name: 'BÄƒng Phong Raptor', level: 16, stage: 2, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'slime_crystal', name: 'BÄƒng Tinh Slime', level: 15, stage: 2, rarity: 'Rare' as const, formationSlot: 5 },
+      { speciesId: 'leviathan_cannon', name: 'Huyá»n VÅ© Tháº§n PhÃ¡o', level: 16, stage: 3, rarity: 'Epic' as const, formationSlot: 6 },
     ],
   },
   {
     id: 3,
-    shortLabel: '💎 Long Vương Kiệt · AI (2 Trước - 2 Sau)',
-    title: 'Thử thách AI 4v4: Long Vương Kiệt',
+    shortLabel: 'ðŸ’Ž Long VÆ°Æ¡ng Kiá»‡t Â· AI (2 TrÆ°á»›c - 2 Sau)',
+    title: 'Thá»­ thÃ¡ch AI 4v4: Long VÆ°Æ¡ng Kiá»‡t',
     theme: 'volcano' as const,
     rewardGold: 1800,
     rewardGems: 0,
     team: [
-      { speciesId: 'sky_dragon', name: 'Khởi Nguyên Long Thần', level: 26, stage: 3, rarity: 'Epic' as const, formationSlot: 1 },
-      { speciesId: 'obsidian_lynx', name: 'Bạch Hổ', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
-      { speciesId: 'phoenix_solar', name: 'Chu Tước Điểu', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 4 },
-      { speciesId: 'aurora_elk', name: 'Lộc Cực Quang', level: 25, stage: 1, rarity: 'Rare' as const, formationSlot: 7 },
+      { speciesId: 'sky_dragon', name: 'Khá»Ÿi NguyÃªn Long Tháº§n', level: 26, stage: 3, rarity: 'Epic' as const, formationSlot: 1 },
+      { speciesId: 'obsidian_lynx', name: 'Báº¡ch Há»•', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
+      { speciesId: 'phoenix_solar', name: 'Chu TÆ°á»›c Äiá»ƒu', level: 25, stage: 2, rarity: 'Legendary' as const, formationSlot: 4 },
+      { speciesId: 'aurora_elk', name: 'Lá»™c Cá»±c Quang', level: 25, stage: 1, rarity: 'Rare' as const, formationSlot: 7 },
     ],
   },
   {
     id: 4,
-    shortLabel: '👑 Hư Không Ma Đế · AI (2 Trước - 2 Sau)',
-    title: 'Thử thách AI 4v4: Hư Không Ma Đế',
+    shortLabel: 'ðŸ‘‘ HÆ° KhÃ´ng Ma Äáº¿ Â· AI (2 TrÆ°á»›c - 2 Sau)',
+    title: 'Thá»­ thÃ¡ch AI 4v4: HÆ° KhÃ´ng Ma Äáº¿',
     theme: 'void' as const,
     rewardGold: 3000,
     rewardGems: 0,
     team: [
-      { speciesId: 'void_emperor', name: 'Hư Không Siêu Thần', level: 40, stage: 1, rarity: 'Mythic' as const, formationSlot: 1 },
-      { speciesId: 'rex_primordial', name: 'Viễn Cổ Bạo Long', level: 38, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
-      { speciesId: 'aberrant_wolf', name: 'Ám Ảnh Ma Lang', level: 38, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
-      { speciesId: 'rabbit_battle', name: 'Chiến Thố Hộ Vệ', level: 38, stage: 2, rarity: 'Rare' as const, formationSlot: 7 },
+      { speciesId: 'void_emperor', name: 'HÆ° KhÃ´ng SiÃªu Tháº§n', level: 40, stage: 1, rarity: 'Mythic' as const, formationSlot: 1 },
+      { speciesId: 'rex_primordial', name: 'Viá»…n Cá»• Báº¡o Long', level: 38, stage: 2, rarity: 'Legendary' as const, formationSlot: 2 },
+      { speciesId: 'aberrant_wolf', name: 'Ãm áº¢nh Ma Lang', level: 38, stage: 1, rarity: 'Rare' as const, formationSlot: 4 },
+      { speciesId: 'rabbit_battle', name: 'Chiáº¿n Thá»‘ Há»™ Vá»‡', level: 38, stage: 2, rarity: 'Rare' as const, formationSlot: 7 },
     ],
   },
 ];
@@ -239,15 +239,15 @@ function markActiveActor(
 
 function computeStatusIcons(u: CombatBeastUnit): string[] {
   const icons: string[] = [];
-  if (u.barrierHp > 0) icons.push('🛡️');
-  if (u.atkUpTurnsLeft > 0) icons.push('⚔️');
-  if (u.defBreakTurnsLeft > 0) icons.push('💔');
-  if (u.burnTurnsLeft > 0) icons.push('🔥');
-  if (u.freezeTurnsLeft > 0) icons.push('❄️');
-  if (u.isStunned) icons.push('⚡');
-  if (u.tauntTurnsLeft > 0) icons.push('🪧');
-  if (u.markTurnsLeft > 0) icons.push('🎯');
-  if (u.counterTurnsLeft > 0) icons.push('↩️');
+  if (u.barrierHp > 0) icons.push('ðŸ›¡ï¸');
+  if (u.atkUpTurnsLeft > 0) icons.push('âš”ï¸');
+  if (u.defBreakTurnsLeft > 0) icons.push('ðŸ’”');
+  if (u.burnTurnsLeft > 0) icons.push('ðŸ”¥');
+  if (u.freezeTurnsLeft > 0) icons.push('â„ï¸');
+  if (u.isStunned) icons.push('âš¡');
+  if (u.tauntTurnsLeft > 0) icons.push('ðŸª§');
+  if (u.markTurnsLeft > 0) icons.push('ðŸŽ¯');
+  if (u.counterTurnsLeft > 0) icons.push('â†©ï¸');
   return icons;
 }
 
@@ -366,7 +366,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     id: number;
   } | null>(null);
 
-  const [, setCombatLogs] = useState<string[]>([]);
+  const [combatLogs, setCombatLogs] = useState<string[]>([]);
+  const [showEventLog, setShowEventLog] = useState(false);
   const [isTurnLocked, setIsTurnLocked] = useState(false);
   const [battleOutcome, setBattleOutcome] = useState<'ongoing' | 'victory' | 'defeat' | 'timeout'>('ongoing');
   const terminalOutcomeRef = useRef(false);
@@ -406,7 +407,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setBossAoeCharging(false);
       setBattleOutcome('timeout');
       setIsTurnLocked(false);
-      setCombatLogs((prev) => ['⏱️ Hết thời gian: trận đấu không được tính là vượt ải.', ...prev]);
+      setCombatLogs((prev) => ['â±ï¸ Háº¿t thá»i gian: tráº­n Ä‘áº¥u khÃ´ng Ä‘Æ°á»£c tÃ­nh lÃ  vÆ°á»£t áº£i.', ...prev]);
     }, MAX_BATTLE_DURATION_MS);
     return () => window.clearTimeout(timeout);
   }, [matchPhase, battleOutcome]);
@@ -491,7 +492,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         tauntTurnsLeft: 0,
         markTurnsLeft: 0,
         counterTurnsLeft: 0,
-        statusIcons: startBarrier > 0 ? ['🛡️'] : [],
+        statusIcons: startBarrier > 0 ? ['ðŸ›¡ï¸'] : [],
         equippedRune: b.equippedRune,
         bond: b.bond,
         formationSlot: idx,
@@ -727,7 +728,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       }
 
       setCombatLogs((prev) => [
-        `+${payout.exp} EXP${payout.gold ? ` · +${payout.gold} vàng` : ''}${payout.gems ? ` · +${payout.gems}💎` : ''}`,
+        `+${payout.exp} EXP${payout.gold ? ` Â· +${payout.gold} vÃ ng` : ''}${payout.gems ? ` Â· +${payout.gems}ðŸ’Ž` : ''}`,
         ...prev,
       ]);
       return;
@@ -761,7 +762,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         setOppUnits([...nextO]);
         setBossPhase(2);
         setCombatLogs((prev) => [
-          `💢 ${leader.name} bước vào pha 2: tăng tốc, khiên, tụ đòn diện rộng.`,
+          `ðŸ’¢ ${leader.name} bÆ°á»›c vÃ o pha 2: tÄƒng tá»‘c, khiÃªn, tá»¥ Ä‘Ã²n diá»‡n rá»™ng.`,
           ...prev,
         ]);
       }
@@ -809,7 +810,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     if (!actor || actor.isFainted || actor.currentHp <= 0) return;
     if (actor.energy < skill.energyCost) return;
     if (!isCombatSkillUseful(skill, currentP, currentO, pIdx)) {
-      setCombatLogs((prev) => [`[${skill.name}] không cần dùng lúc này: chưa có đồng minh cần hỗ trợ.`, ...prev]);
+      setCombatLogs((prev) => [`[${skill.name}] khÃ´ng cáº§n dÃ¹ng lÃºc nÃ y: chÆ°a cÃ³ Ä‘á»“ng minh cáº§n há»— trá»£.`, ...prev]);
       return;
     }
 
@@ -826,7 +827,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       const burnDmg = Math.max(1, Math.round(actor.maxHp * 0.08));
       actor.currentHp = Math.max(0, actor.currentHp - burnDmg);
       actor.burnTurnsLeft -= 1;
-      setCombatLogs((prev) => [`🔥 ${actor.name} chịu ${burnDmg} sát thương Thiêu đốt!`, ...prev]);
+      setCombatLogs((prev) => [`ðŸ”¥ ${actor.name} chá»‹u ${burnDmg} sÃ¡t thÆ°Æ¡ng ThiÃªu Ä‘á»‘t!`, ...prev]);
       if (actor.currentHp <= 0) {
         actor.isFainted = true;
         actor.statusIcons = computeStatusIcons(actor);
@@ -855,11 +856,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setFloatingText({
         targetSide: 'player',
         targetIdx: pIdx,
-        text: '❄️ BỊ ĐÓNG BĂNG / CHOÁNG!',
+        text: 'â„ï¸ Bá»Š ÄÃ“NG BÄ‚NG / CHOÃNG!',
         color: '#38bdf8',
         id: Date.now(),
       });
-      setCombatLogs((prev) => [`❄️ ${actor.name} bị khống chế mất lượt!`, ...prev]);
+      setCombatLogs((prev) => [`â„ï¸ ${actor.name} bá»‹ khá»‘ng cháº¿ máº¥t lÆ°á»£t!`, ...prev]);
       setTimeout(() => advanceTurn(currentP, currentO, 'player', pIdx), 450);
       return;
     }
@@ -895,7 +896,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           currentHp: Math.min(ally.maxHp, ally.currentHp + healAmt),
         };
         setCombatLogs((prev) => [
-          `💖 Nội tại Hỗ Trợ: [${actor.name}] hồi phục +${healAmt} HP cho [${ally.name}]!`,
+          `ðŸ’– Ná»™i táº¡i Há»— Trá»£: [${actor.name}] há»“i phá»¥c +${healAmt} HP cho [${ally.name}]!`,
           ...prev,
         ]);
       }
@@ -1004,18 +1005,18 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           targetSide: 'player',
           targetIdx: pIdx,
           text: [
-            skill.healPercent ? 'HỒI MÁU' : '',
-            skill.effectType === 'barrier' ? 'KHIÊN' : '',
-            skill.effectType === 'atk_up' ? 'TĂNG CÔNG' : '',
-            skill.effectType === 'cleanse' ? 'GỘT RỬA' : '',
-            skill.effectType === 'taunt' ? 'KHIÊU KHÍCH' : '',
-            skill.effectType === 'counter' ? 'PHẢN ĐÒN' : '',
-          ].filter(Boolean).join(' + ') || 'HỖ TRỢ',
+            skill.healPercent ? 'Há»’I MÃU' : '',
+            skill.effectType === 'barrier' ? 'KHIÃŠN' : '',
+            skill.effectType === 'atk_up' ? 'TÄ‚NG CÃ”NG' : '',
+            skill.effectType === 'cleanse' ? 'Gá»˜T Rá»¬A' : '',
+            skill.effectType === 'taunt' ? 'KHIÃŠU KHÃCH' : '',
+            skill.effectType === 'counter' ? 'PHáº¢N ÄÃ’N' : '',
+          ].filter(Boolean).join(' + ') || 'Há»– TRá»¢',
           color: '#38bdf8',
           isCrit: true,
           id: Date.now(),
         });
-        setCombatLogs((prev) => [`✨ ${actor.name} thi triển [${skill.name}] hỗ trợ đội hình 3v3!`, ...prev]);
+        setCombatLogs((prev) => [`âœ¨ ${actor.name} thi triá»ƒn [${skill.name}] há»— trá»£ Ä‘á»™i hÃ¬nh 3v3!`, ...prev]);
 
         setTimeout(() => advanceTurn(currentP, currentO, 'player', pIdx), animDelay);
         return;
@@ -1171,20 +1172,20 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           actor.currentHp = Math.max(0, actor.currentHp - reflect);
           if (actor.currentHp <= 0) actor.isFainted = true;
           currentP[pIdx] = actor;
-          setCombatLogs((prev) => [`↩️ ${enemy.name} phản ${reflect} sát thương!`, ...prev]);
+          setCombatLogs((prev) => [`â†©ï¸ ${enemy.name} pháº£n ${reflect} sÃ¡t thÆ°Æ¡ng!`, ...prev]);
         }
         enemy.statusIcons = computeStatusIcons(enemy);
         currentO[enemyIdx] = enemy;
 
         if (enemyIdx === tIdx || !primaryPopupText) {
-          primaryPopupText = isAoe ? `💥 AOE -${dmgRes.finalDamage}` : `-${dmgRes.finalDamage}`;
+          primaryPopupText = isAoe ? `ðŸ’¥ AOE -${dmgRes.finalDamage}` : `-${dmgRes.finalDamage}`;
           primaryCrit = dmgRes.isCrit;
           const elementNotes: string[] = [];
-          if (dmgRes.elementRating === 'super_effective') elementNotes.push('🔥 KHẮC HỆ x1.4');
-          else if (dmgRes.elementRating === 'resisted') elementNotes.push('🛡️ BỊ KHÁNG x0.75');
-          if (dmgRes.speciesElementBonus > 1) elementNotes.push('ĐÚNG HỆ x1.15');
-          if (elementNotes.length > 0) primarySubText = elementNotes.join(' · ');
-          else if (dmgRes.statusApplied) primarySubText = `⚡ +${dmgRes.statusApplied.type.toUpperCase()}`;
+          if (dmgRes.elementRating === 'super_effective') elementNotes.push('ðŸ”¥ KHáº®C Há»† x1.4');
+          else if (dmgRes.elementRating === 'resisted') elementNotes.push('ðŸ›¡ï¸ Bá»Š KHÃNG x0.75');
+          if (dmgRes.speciesElementBonus > 1) elementNotes.push('ÄÃšNG Há»† x1.15');
+          if (elementNotes.length > 0) primarySubText = elementNotes.join(' Â· ');
+          else if (dmgRes.statusApplied) primarySubText = `âš¡ +${dmgRes.statusApplied.type.toUpperCase()}`;
         }
 
         setCombatLogs((prev) => [dmgRes.log, ...prev]);
@@ -1196,7 +1197,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         actor.currentHp += actualHeal;
         currentP[pIdx] = actor;
         if (actualHeal > 0) {
-          setCombatLogs((prev) => [`💚 ${actor.name} hút lại ${actualHeal} HP.`, ...prev]);
+          setCombatLogs((prev) => [`ðŸ’š ${actor.name} hÃºt láº¡i ${actualHeal} HP.`, ...prev]);
         }
       }
 
@@ -1218,7 +1219,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         });
       }
       if (skill.healPercent || skill.effectType === 'atk_up') {
-        setCombatLogs((prev) => [`✨ [${skill.name}] hồi máu/tăng công cho đồng minh.`, ...prev]);
+        setCombatLogs((prev) => [`âœ¨ [${skill.name}] há»“i mÃ¡u/tÄƒng cÃ´ng cho Ä‘á»“ng minh.`, ...prev]);
       }
 
       setPlayerUnits([...currentP]);
@@ -1268,7 +1269,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         bot.isFainted = true;
         currentO[botIdx] = bot;
         setOppUnits(currentO);
-        setCombatLogs((prev) => [`🔥 ${bot.name} gục ngã vì Thiêu Đốt!`, ...prev]);
+        setCombatLogs((prev) => [`ðŸ”¥ ${bot.name} gá»¥c ngÃ£ vÃ¬ ThiÃªu Äá»‘t!`, ...prev]);
         advanceTurn(currentP, currentO, 'opp', botIdx);
         return;
       }
@@ -1292,11 +1293,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setFloatingText({
         targetSide: 'opp',
         targetIdx: botIdx,
-        text: '❄️ MẤT LƯỢT!',
+        text: 'â„ï¸ Máº¤T LÆ¯á»¢T!',
         color: '#38bdf8',
         id: Date.now(),
       });
-      setCombatLogs((prev) => [`❄️ ${bot.name} bị Đóng Băng/Choáng, mất quyền hành động!`, ...prev]);
+      setCombatLogs((prev) => [`â„ï¸ ${bot.name} bá»‹ ÄÃ³ng BÄƒng/ChoÃ¡ng, máº¥t quyá»n hÃ nh Ä‘á»™ng!`, ...prev]);
       setTimeout(() => advanceTurn(currentP, currentO, 'opp', botIdx), 420);
       return;
     }
@@ -1310,12 +1311,12 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setFloatingText({
         targetSide: 'opp',
         targetIdx: botIdx,
-        text: '☄️ ĐANG TỤ LỰC!',
-        subText: 'Đòn diện rộng ở lượt kế tiếp',
+        text: 'â˜„ï¸ ÄANG Tá»¤ Lá»°C!',
+        subText: 'ÄÃ²n diá»‡n rá»™ng á»Ÿ lÆ°á»£t káº¿ tiáº¿p',
         color: '#d8b4fe',
         id: Date.now(),
       });
-      setCombatLogs((prev) => ['Boss tụ AOE lượt sau.', ...prev]);
+      setCombatLogs((prev) => ['Boss tá»¥ AOE lÆ°á»£t sau.', ...prev]);
       const chargeDelay = speedMultiplier === 2 ? 180 : 320;
       setTimeout(() => advanceTurn(currentP, currentO, 'opp', botIdx), chargeDelay);
       return;
@@ -1463,7 +1464,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         durationMs: speedMultiplier === 2 ? 300 : 640,
         id: Date.now(),
       });
-      setCombatLogs((prev) => [`${bot.name} dùng [${chosenSkill.name}] hỗ trợ đội hình!`, ...prev]);
+      setCombatLogs((prev) => [`${bot.name} dÃ¹ng [${chosenSkill.name}] há»— trá»£ Ä‘á»™i hÃ¬nh!`, ...prev]);
       playCombatSfx('buff', sfxEnabled);
       const delay = speedMultiplier === 2 ? 420 : 880;
       setTimeout(() => advanceTurn(currentP, currentO, 'opp', botIdx), delay);
@@ -1578,7 +1579,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             const revive = checkFatalRevivePassive(unit);
             if (revive.survived) {
               unit.currentHp = revive.revivedHp;
-              hitSummaries.push(`✨ ${unit.name} hồi sinh!`);
+              hitSummaries.push(`âœ¨ ${unit.name} há»“i sinh!`);
             } else {
               unit.isFainted = true;
             }
@@ -1589,8 +1590,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
             setFloatingText({
               targetSide: 'player',
               targetIdx: index,
-              text: damage === 0 ? '🛡️ KHIÊN CHẮN!' : `-${damage}`,
-              subText: '☄️ VỰC THẲM TOÀN ĐỘI',
+              text: damage === 0 ? 'ðŸ›¡ï¸ KHIÃŠN CHáº®N!' : `-${damage}`,
+              subText: 'â˜„ï¸ Vá»°C THáº²M TOÃ€N Äá»˜I',
               color: '#d8b4fe',
               id: Date.now(),
             });
@@ -1601,14 +1602,14 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           const actualHeal = Math.min(bot.maxHp - bot.currentHp, totalLifeSteal);
           bot.currentHp += actualHeal;
           currentO[botIdx] = bot;
-          setCombatLogs((prev) => [`💚 ${bot.name} hút lại ${actualHeal} HP từ đòn diện rộng.`, ...prev]);
+          setCombatLogs((prev) => [`ðŸ’š ${bot.name} hÃºt láº¡i ${actualHeal} HP tá»« Ä‘Ã²n diá»‡n rá»™ng.`, ...prev]);
         }
         setPlayerUnits(updatedPlayers);
         setOppUnits(currentO);
         if (isBossAoe) setBossAoeCharging(false);
         setCombatLogs((prev) => [isBossAoe
-          ? `☄️ Vực Thẳm giáng xuống toàn đội: ${hitSummaries.join(' · ')}`
-          : `💥 [${chosenSkill.name}] đánh trúng toàn đội: ${hitSummaries.join(' · ')}`, ...prev]);
+          ? `â˜„ï¸ Vá»±c Tháº³m giÃ¡ng xuá»‘ng toÃ n Ä‘á»™i: ${hitSummaries.join(' Â· ')}`
+          : `ðŸ’¥ [${chosenSkill.name}] Ä‘Ã¡nh trÃºng toÃ n Ä‘á»™i: ${hitSummaries.join(' Â· ')}`, ...prev]);
         const impactDelay = speedMultiplier === 2 ? 190 : 360;
         setTimeout(() => {
           setHurtUnit(null);
@@ -1685,7 +1686,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         bot.currentHp += actualHeal;
         currentO[botIdx] = bot;
         if (actualHeal > 0) {
-          setCombatLogs((prev) => [`💚 ${bot.name} hút lại ${actualHeal} HP.`, ...prev]);
+          setCombatLogs((prev) => [`ðŸ’š ${bot.name} hÃºt láº¡i ${actualHeal} HP.`, ...prev]);
         }
       }
 
@@ -1760,7 +1761,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         bot.currentHp = Math.max(0, bot.currentHp - reflect);
         if (bot.currentHp <= 0) bot.isFainted = true;
         currentO[botIdx] = bot;
-        setCombatLogs((prev) => [`↩️ ${targetPlayer.name} phản ${reflect} sát thương!`, ...prev]);
+        setCombatLogs((prev) => [`â†©ï¸ ${targetPlayer.name} pháº£n ${reflect} sÃ¡t thÆ°Æ¡ng!`, ...prev]);
       }
       targetPlayer.statusIcons = computeStatusIcons(targetPlayer);
       currentP[targetPIdx] = targetPlayer;
@@ -1771,7 +1772,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       setFloatingText({
         targetSide: 'player',
         targetIdx: targetPIdx,
-        text: dmg === 0 ? '🛡️ KHIÊN CHẮN!' : `-${dmg}`,
+        text: dmg === 0 ? 'ðŸ›¡ï¸ KHIÃŠN CHáº®N!' : `-${dmg}`,
         isCrit: dmgRes.isCrit,
         id: Date.now(),
       });
@@ -1797,7 +1798,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     const result = beastInventoryService.consumeStamina(battleStaminaCost);
     setCurrentStamina(result.currentStamina);
     if (!result.success) {
-      setStaminaMessage(result.message || 'Hết thể lực.');
+      setStaminaMessage(result.message || 'Háº¿t thá»ƒ lá»±c.');
       return;
     }
     setStaminaMessage('');
@@ -1812,6 +1813,22 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     playerUnits[0];
   const activePSpecies = BEAST_CATALOG[activePUnit?.speciesId || 'ember_lizard'] || BEAST_CATALOG.ember_lizard;
   const fightHud = matchPhase === 'fighting';
+  const selectedOppUnit = oppUnits[selectedTargetIdx] || oppUnits.find((u) => !u.isFainted && u.currentHp > 0) || null;
+  const isPlayerManualTurn = fightHud && battleOutcome === 'ongoing' && activeUnit.side === 'player' && !isAuto && !isTurnLocked;
+  const interactionPrompt = !fightHud && matchPhase === 'ready' && battleOutcome === 'ongoing'
+    ? { title: 'Sẵn sàng', detail: staminaMessage || 'Kiểm tra đội hình, thể lực và nhấn Vào trận.', tone: 'info' as const }
+    : battleOutcome === 'victory'
+    ? { title: 'Chiến thắng', detail: 'Chọn hành động tiếp theo ở bảng kết quả.', tone: 'success' as const }
+    : battleOutcome === 'defeat' || battleOutcome === 'timeout'
+    ? { title: battleOutcome === 'timeout' ? 'Hết thời gian' : 'Thất bại', detail: 'Xem kết quả: thử lại hoặc về bản đồ.', tone: 'danger' as const }
+    : isTurnLocked || (fightHud && activeUnit.side === 'player' && isAuto)
+    ? { title: isAuto ? 'Tự động' : 'Đang xử lý', detail: isAuto ? 'Đội bạn đang tự hành động. Tắt Tự đánh để điều khiển.' : 'Đang giải quyết kỹ năng, vui lòng chờ.', tone: 'neutral' as const }
+    : fightHud && activeUnit.side === 'opp'
+    ? { title: 'Lượt đối thủ', detail: 'Quan sát mục tiêu, HP và hiệu ứng.', tone: 'warning' as const }
+    : fightHud && activeUnit.side === 'player'
+    ? { title: 'Lượt của bạn', detail: selectedOppUnit ? `Chọn kỹ năng cho ${activePUnit?.name || 'thú'} · Mục tiêu: ${selectedOppUnit.name}` : 'Chọn mục tiêu rồi dùng kỹ năng.', tone: 'success' as const }
+    : { title: 'Trận đấu', detail: '', tone: 'neutral' as const };
+  const recentCombatEvents = combatLogs.slice(0, 8);
 
   return (
     <Box sx={{ width: '100%', height: '100%', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
@@ -1829,7 +1846,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           zIndex: 40,
         }}
       >
-        {/* Top-Left Navigation: Mode Tabs (Ải / AI) */}
+        {/* Top-Left Navigation: Mode Tabs (áº¢i / AI) */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
           {!fightHud && (
             <Tabs
@@ -1856,7 +1873,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                 '& .MuiTabs-indicator': { bgcolor: '#38bdf8', height: 2 },
               }}
             >
-              <Tab label="Ải" value="pve" />
+              <Tab label="áº¢i" value="pve" />
               <Tab icon={<BotIcon sx={{ fontSize: 16 }} />} aria-label="AI" value="ai" />
             </Tabs>
           )}
@@ -1878,7 +1895,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           <Button
             size="small"
             aria-pressed={isAuto}
-            aria-label={isAuto ? 'Tắt tự đánh' : 'Tự đánh'}
+            aria-label={isAuto ? 'Táº¯t tá»± Ä‘Ã¡nh' : 'Tá»± Ä‘Ã¡nh'}
             onClick={handleToggleAuto}
             startIcon={
               <Box
@@ -1890,7 +1907,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                   color: isAuto ? '#fde047' : '#94a3b8',
                 }}
               >
-                ⚡
+                âš¡
               </Box>
             }
             sx={{
@@ -1912,11 +1929,11 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
               },
             }}
           >
-            {isAuto ? 'Tự đánh' : 'Tự đánh'}
+            {isAuto ? 'Tá»± Ä‘Ã¡nh' : 'Tá»± Ä‘Ã¡nh'}
           </Button>
           <IconButton
             size="small"
-            aria-label={`Tốc độ x${speedMultiplier}`}
+            aria-label={`Tá»‘c Ä‘á»™ x${speedMultiplier}`}
             onClick={() => setSpeedMultiplier(speedMultiplier === 1 ? 2 : 1)}
             sx={{ color: '#fde047', fontWeight: 900, fontSize: '0.72rem', borderRadius: 2 }}
           >
@@ -1925,7 +1942,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           {!fightHud && (
             <IconButton
               size="small"
-              aria-label={sfxEnabled ? 'Tắt âm' : 'Bật âm'}
+              aria-label={sfxEnabled ? 'Táº¯t Ã¢m' : 'Báº­t Ã¢m'}
               onClick={() => setSfxEnabled(!sfxEnabled)}
               sx={{ color: sfxEnabled ? '#7dd3fc' : '#e2e8f0' }}
             >
@@ -1935,7 +1952,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           {!fightHud && (
             <IconButton
               size="small"
-              aria-label="Đánh lại"
+              aria-label="ÄÃ¡nh láº¡i"
               onClick={() => initMatch(stageIdx, aiChallengeIdx)}
               sx={{ color: '#f8fafc' }}
             >
@@ -1966,15 +1983,15 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           }}
         >
           <Typography variant="caption" sx={{ fontWeight: 900, fontSize: '0.78rem', color: '#f8fafc' }}>
-            ⚔️ Ải {stageIdx + 1}: {currentStageDef.title}
+            âš”ï¸ áº¢i {stageIdx + 1}: {currentStageDef.title}
           </Typography>
           <Box component="span" sx={{ color: 'rgba(255,255,255,0.25)' }}>|</Box>
           <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.72rem', color: '#facc15' }}>
-            🪙 +{currentStageDef.rewardGold.toLocaleString()} Vàng
+            ðŸª™ +{currentStageDef.rewardGold.toLocaleString()} VÃ ng
           </Typography>
           <Box component="span" sx={{ color: 'rgba(255,255,255,0.25)' }}>|</Box>
           <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.70rem', color: '#7dd3fc' }}>
-            ⚡ {battleStaminaCost} Thể lực
+            âš¡ {battleStaminaCost} Thá»ƒ lá»±c
           </Typography>
         </Box>
       )}
@@ -2005,9 +2022,9 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
           {AI_CHALLENGES.map((riv, idx) => {
             const isSelected = aiChallengeIdx === idx;
             const leadBeast = riv.team[0];
-            const medal = riv.shortLabel.split(' ')[0] || '🥉';
-            const shortName = riv.title.replace('Thử thách AI 4v4: ', '');
-            const formationStr = riv.shortLabel.match(/\(([^)]+)\)/)?.[1] || '2 Trước - 2 Sau';
+            const medal = riv.shortLabel.split(' ')[0] || 'ðŸ¥‰';
+            const shortName = riv.title.replace('Thá»­ thÃ¡ch AI 4v4: ', '');
+            const formationStr = riv.shortLabel.match(/\(([^)]+)\)/)?.[1] || '2 TrÆ°á»›c - 2 Sau';
 
             return (
               <Box
@@ -2015,7 +2032,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                 role="button"
                 tabIndex={0}
                 onClick={() => syncCombatRoute({ mode: 'ai', stageIdx, aiChallengeIdx: idx })}
-                aria-label={`${riv.title} (đối thủ AI)`}
+                aria-label={`${riv.title} (Ä‘á»‘i thá»§ AI)`}
                 aria-pressed={isSelected}
                 sx={{
                   display: 'flex',
@@ -2055,7 +2072,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                       justifyContent: 'center',
                     }}
                   >
-                    <MythicBeastVisual speciesId={leadBeast.speciesId} size={26} />
+                    <BeastThumbnail speciesId={leadBeast.speciesId} size={26} alt={leadBeast.name} />
                   </Box>
                   <Box
                     sx={{
@@ -2126,7 +2143,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      🪙 {riv.rewardGold.toLocaleString()}
+                      ðŸª™ {riv.rewardGold.toLocaleString()}
                     </Typography>
                   </Box>
                 </Box>
@@ -2136,58 +2153,88 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         </Box>
       )}
 
-      {/* PRE-MATCH READY BAR (Streamlined, Minimal Height, Single-Screen Friendly) */}
-      {matchPhase === 'ready' && battleOutcome === 'ongoing' && staminaMessage && (
-        <Typography
-          role="alert"
-          variant="caption"
+      {/* Combat interaction prompt & target context (P0 B/C) */}
+      {fightHud && battleOutcome === 'ongoing' && (
+        <Box
+          data-testid="combat-interaction-prompt"
           sx={{
             position: 'absolute',
-            top: 40,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 41,
-            color: '#fecaca',
-            fontWeight: 800,
-            px: 1.2,
-            py: 0.45,
-            borderRadius: 999,
-            bgcolor: 'rgba(8, 12, 20, 0.88)',
-            border: '1px solid rgba(252,165,165,0.45)',
-            textShadow: '0 1px 2px #000',
+            top: 44,
+            left: 8,
+            zIndex: 42,
+            maxWidth: { xs: 'calc(100% - 16px)', sm: 360 },
+            pointerEvents: 'none',
           }}
         >
-          {staminaMessage}
-        </Typography>
+          <Box
+            sx={{
+              pointerEvents: 'auto',
+              px: 1,
+              py: 0.7,
+              borderRadius: 2,
+              bgcolor: 'rgba(8, 12, 22, 0.86)',
+              border: `1px solid ${interactionPrompt.tone === 'danger' ? 'rgba(248,113,113,0.45)' : interactionPrompt.tone === 'warning' ? 'rgba(251,191,36,0.4)' : interactionPrompt.tone === 'success' ? 'rgba(74,222,128,0.4)' : 'rgba(56,189,248,0.35)'}`,
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <Typography variant="caption" sx={{ fontWeight: 900, color: '#f8fafc', display: 'block', lineHeight: 1.2 }}>
+              {interactionPrompt.title}
+            </Typography>
+            {interactionPrompt.detail && (
+              <Typography variant="caption" sx={{ color: '#cbd5e1', display: 'block', lineHeight: 1.25, mt: 0.2 }}>
+                {interactionPrompt.detail}
+              </Typography>
+            )}
+            {selectedOppUnit && (
+              <Typography variant="caption" sx={{ color: '#fed7aa', display: 'block', mt: 0.35, fontWeight: 800 }}>
+                🎯 Mục tiêu: {selectedOppUnit.name} · HP {selectedOppUnit.currentHp}/{selectedOppUnit.maxHp}
+                {selectedOppUnit.barrierHp > 0 ? ` · Khiên ${selectedOppUnit.barrierHp}` : ''}
+              </Typography>
+            )}
+          </Box>
+        </Box>
       )}
 
-      {mode === 'pve' && bossAoeCharging && (
-        <Typography
-          role="status"
-          aria-live="assertive"
+      {/* Compact PvE event summary (reuse existing combatLogs) */}
+      {fightHud && recentCombatEvents.length > 0 && (
+        <Box
+          data-testid="combat-event-summary"
           sx={{
             position: 'absolute',
-            top: '38%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            zIndex: 46,
-            px: 2,
-            py: 1,
-            borderRadius: 2,
-            bgcolor: 'rgba(88, 28, 135, 0.92)',
-            color: '#f5f3ff',
-            fontWeight: 900,
-            fontSize: '1.35rem',
-            textAlign: 'center',
-            boxShadow: '0 12px 30px rgba(0,0,0,0.45)',
+            top: 44,
+            right: 8,
+            zIndex: 41,
+            width: { xs: 'min(46vw, 220px)', sm: 260 },
+            pointerEvents: 'none',
           }}
         >
-          Sắp đánh cả hàng
-        </Typography>
+          <Box sx={{ pointerEvents: 'auto', bgcolor: 'rgba(8,12,22,0.78)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 2, overflow: 'hidden' }}>
+            <Button
+              size="small"
+              onClick={() => setShowEventLog((v) => !v)}
+              aria-expanded={showEventLog}
+              aria-label={showEventLog ? 'Ẩn nhật ký trận' : 'Hiện nhật ký trận'}
+              sx={{ width: '100%', justifyContent: 'space-between', color: '#e2e8f0', textTransform: 'none', fontWeight: 800, fontSize: '0.68rem', py: 0.35, px: 0.8, minHeight: 32 }}
+            >
+              <span>Nhật ký</span>
+              <span>{showEventLog ? '▲' : '▼'}</span>
+            </Button>
+            {showEventLog && (
+              <Box sx={{ px: 0.8, pb: 0.6, maxHeight: 140, overflowY: 'auto' }}>
+                {recentCombatEvents.map((log, i) => (
+                  <Typography key={`${i}-${log.slice(0, 16)}`} variant="caption" sx={{ display: 'block', color: '#cbd5e1', fontSize: '0.62rem', lineHeight: 1.3, py: 0.15, borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                    {log}
+                  </Typography>
+                ))}
+              </Box>
+            )}
+          </Box>
+        </Box>
       )}
 
       {matchPhase === 'ready' && battleOutcome === 'ongoing' && (
         <Box
+          data-testid="combat-ready-panel"
           sx={{
             position: 'absolute',
             top: '40.8%',
@@ -2229,7 +2276,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
               },
             }}
           >
-            ⚔️ Vào trận
+            âš”ï¸ VÃ o tráº­n
           </Button>
         </Box>
       )}
@@ -2283,7 +2330,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         onBackToMap={() => onBackToCampaign?.()}
         defeatTip={
           mode === 'ai'
-            ? 'Đổi đội hình hoặc sắp xếp lại vị trí chiến thuật rồi thử lại.'
+            ? 'Äá»•i Ä‘á»™i hÃ¬nh hoáº·c sáº¯p xáº¿p láº¡i vá»‹ trÃ­ chiáº¿n thuáº­t rá»“i thá»­ láº¡i.'
             : suggestDefeatFix(
                 team,
                 (campaignBrief?.team || [])
@@ -2293,92 +2340,121 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
         }
       />
 
-      {matchPhase === 'fighting' && battleOutcome === 'ongoing' && activeUnit.side === 'player' && !isAuto && (
+      {matchPhase === 'fighting' && battleOutcome === 'ongoing' && (
       <Box
+        data-testid="combat-action-bar"
         sx={{
           position: 'absolute',
           left: '50%',
-          bottom: 12,
+          bottom: 8,
           transform: 'translateX(-50%)',
           zIndex: 40,
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
-          gap: 0.6,
+          gap: 0.4,
           px: 1,
-          py: 0.45,
-          borderRadius: 999,
-          bgcolor: 'rgba(9, 14, 23, 0.90)',
+          py: 0.5,
+          borderRadius: 2,
+          bgcolor: 'rgba(9, 14, 23, 0.92)',
           border: '1px solid rgba(56, 189, 248, 0.35)',
           boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
-          maxWidth: 'min(420px, 94vw)',
+          width: 'min(560px, calc(100% - 16px))',
+          maxWidth: 'calc(100% - 16px)',
         }}
       >
-        <Box sx={{ display: 'flex', gap: 0.3, mr: 0.3 }} aria-label={`Năng lượng ${activePUnit?.energy || 0} trên 3`}>
-          {[1, 2, 3].map((pip) => (
-            <Box
-              key={pip}
-              sx={{
-                width: 8,
-                height: 8,
-                borderRadius: 0.6,
-                bgcolor: (activePUnit?.energy || 0) >= pip ? '#facc15' : 'rgba(255,255,255,0.18)',
-                boxShadow: (activePUnit?.energy || 0) >= pip ? '0 0 6px #fde047' : 'none',
-              }}
-            />
-          ))}
+        <Box sx={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+          <Typography variant="caption" sx={{ color: '#e2e8f0', fontWeight: 800, fontSize: '0.68rem' }}>
+            {interactionPrompt.title}{interactionPrompt.detail ? ` — ${interactionPrompt.detail}` : ''}
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4 }}>
+            {activeUnit.side === 'player' && (
+              <Box sx={{ display: 'flex', gap: 0.25 }} aria-label={`Năng lượng ${activePUnit?.energy || 0} trên 3`}>
+                {[1, 2, 3].map((pip) => (
+                  <Box key={pip} sx={{ width: 8, height: 8, borderRadius: 0.6, bgcolor: (activePUnit?.energy || 0) >= pip ? '#facc15' : 'rgba(255,255,255,0.18)', boxShadow: (activePUnit?.energy || 0) >= pip ? '0 0 6px #fde047' : 'none' }} />
+                ))}
+              </Box>
+            )}
+            {selectedOppUnit && isPlayerManualTurn && (
+              <Typography variant="caption" sx={{ color: '#fed7aa', fontWeight: 800, fontSize: '0.64rem' }}>
+                🎯 {selectedOppUnit.name}
+              </Typography>
+            )}
+          </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 0.45 }}>
-          {activePSpecies.skills.map((skill) => {
-            const canUse =
-              (activePUnit?.energy || 0) >= skill.energyCost &&
-              !isTurnLocked &&
-              battleOutcome === 'ongoing' &&
-              activeUnit.side === 'player';
-            const isAoeSkill = skill.targeting === 'all_enemies';
-            const isUlt = skill.energyCost >= 3;
-            const isBuff = skill.power === 0;
-            return (
-              <Button
-                key={skill.id}
-                disabled={!canUse}
-                onClick={() => handleExecuteSkill(skill)}
-                onMouseEnter={() => setHoveredSkillType(isAoeSkill ? 'aoe' : isBuff ? 'buff' : 'single')}
-                onMouseLeave={() => setHoveredSkillType(null)}
-                title={skill.description}
-                sx={{
-                  minWidth: 72,
-                  maxWidth: 92,
-                  minHeight: { xs: 44, sm: 38 },
-                  px: 0.7,
-                  py: 0.15,
-                  borderRadius: 1.2,
-                  textTransform: 'none',
-                  color: '#f8fafc',
-                  border: '1px solid',
-                  borderColor: canUse ? (isBuff ? '#22c55e' : isUlt ? '#c084fc' : '#38bdf8') : 'rgba(255,255,255,0.1)',
-                  bgcolor: canUse
-                    ? isUlt
-                      ? 'rgba(168,85,247,0.28)'
-                      : isBuff
-                        ? 'rgba(34,197,94,0.16)'
-                        : 'rgba(56,189,248,0.12)'
-                    : 'rgba(255,255,255,0.04)',
-                }}
-              >
-                <Box sx={{ width: '100%', minWidth: 0 }}>
-                  <Typography variant="caption" fontWeight={900} noWrap sx={{ display: 'block', fontSize: '0.62rem', lineHeight: 1.15 }}>
-                    {skill.name}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 800, fontSize: '0.55rem' }}>
-                    {skill.energyCost === 0 ? '+1⚡' : `${skill.energyCost}⚡`}
-                  </Typography>
-                </Box>
-              </Button>
-            );
-          })}
-        </Box>
+
+        {isPlayerManualTurn ? (
+          <Box sx={{ display: 'flex', gap: 0.45, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
+            {activePSpecies.skills.map((skill) => {
+              const affordable = (activePUnit?.energy || 0) >= skill.energyCost;
+              const canUse =
+                affordable &&
+                !isTurnLocked &&
+                battleOutcome === 'ongoing' &&
+                activeUnit.side === 'player';
+              const isAoeSkill = skill.targeting === 'all_enemies';
+              const isUlt = skill.energyCost >= 3;
+              const isBuff = skill.power === 0;
+              const scopeLabel = isAoeSkill ? 'AOE' : isBuff ? 'Hỗ trợ' : (skill.healTarget === 'all_allies' || skill.healTarget === 'lowest_hp_ally') ? 'Đồng minh' : 'Đơn mục tiêu';
+              const disabledReason = !canUse
+                ? (!affordable ? 'Không đủ năng lượng' : isTurnLocked ? 'Đang xử lý' : 'Không thể dùng')
+                : '';
+              return (
+                <Button
+                  key={skill.id}
+                  disabled={!canUse}
+                  onClick={() => handleExecuteSkill(skill)}
+                  onMouseEnter={() => setHoveredSkillType(isAoeSkill ? 'aoe' : isBuff ? 'buff' : 'single')}
+                  onMouseLeave={() => setHoveredSkillType(null)}
+                  aria-label={`${skill.name}, ${scopeLabel}, ${skill.energyCost === 0 ? 'tăng 1 năng lượng' : `tốn ${skill.energyCost} năng lượng`}${disabledReason ? `, ${disabledReason}` : ''}`}
+                  title={`${skill.name} · ${scopeLabel} · ${skill.description}${disabledReason ? ` · ${disabledReason}` : ''}`}
+                  sx={{
+                    minWidth: { xs: 74, sm: 88 },
+                    maxWidth: 120,
+                    flex: { xs: '1 1 45%', sm: '0 0 auto' },
+                    minHeight: { xs: 44, sm: 40 },
+                    px: 0.7,
+                    py: 0.25,
+                    borderRadius: 1.2,
+                    textTransform: 'none',
+                    color: '#f8fafc',
+                    border: '1px solid',
+                    borderColor: canUse ? (isBuff ? '#22c55e' : isUlt ? '#c084fc' : '#38bdf8') : 'rgba(255,255,255,0.12)',
+                    bgcolor: canUse
+                      ? isUlt
+                        ? 'rgba(168,85,247,0.28)'
+                        : isBuff
+                          ? 'rgba(34,197,94,0.16)'
+                          : 'rgba(56,189,248,0.12)'
+                      : 'rgba(255,255,255,0.04)',
+                    opacity: canUse ? 1 : 0.72,
+                  }}
+                >
+                  <Box sx={{ width: '100%', minWidth: 0, textAlign: 'left' }}>
+                    <Typography variant="caption" fontWeight={900} noWrap sx={{ display: 'block', fontSize: '0.62rem', lineHeight: 1.15 }}>
+                      {skill.name}
+                    </Typography>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.4, alignItems: 'center' }}>
+                      <Typography variant="caption" sx={{ color: isAoeSkill ? '#f0abfc' : isBuff ? '#86efac' : '#bae6fd', fontWeight: 800, fontSize: '0.52rem' }}>
+                        {scopeLabel}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: '#fde047', fontWeight: 800, fontSize: '0.54rem' }}>
+                        {skill.energyCost === 0 ? '+1⚡' : `${skill.energyCost}⚡`}
+                      </Typography>
+                    </Box>
+                  </Box>
+                </Button>
+              );
+            })}
+          </Box>
+        ) : (
+          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700, textAlign: 'center' }}>
+            {isAuto && activeUnit.side === 'player' ? 'Đang ở chế độ Tự đánh — thao tác tay tạm ẩn.' : activeUnit.side === 'opp' ? 'Đối thủ đang hành động…' : 'Đang chờ xử lý lượt…'}
+          </Typography>
+        )}
       </Box>
       )}
     </Box>
   );
 };
+

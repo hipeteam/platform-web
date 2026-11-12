@@ -128,7 +128,7 @@ describe('P4 catalog validation, live ops, telemetry', () => {
     expect(resolveBeastGlbUrl('dawn_lion', 'wolf')).toBe('/assets/models/beasts/dawn-lion.glb');
     expect(resolveBeastGlbUrl('aurora_wyrm', 'dragon')).toBe('/assets/models/beasts/dragon.glb');
     expect(resolveBeastGlbUrl('caldera_tyrant', 'dragon')).toBe('/assets/models/beasts/caldera-tyrant.glb');
-    expect(resolveBeastGlbUrl('gaia_titan', 'titan')).toBeNull();
+    expect(resolveBeastGlbUrl('gaia_titan', 'titan')).toBe('/assets/models/beasts/gaia-titan.glb');
     expect(resolveBeastGlbUrl('silt_serpent', 'dragon')).toBe('/assets/models/beasts/aurora-wyrm.glb');
     expect(resolveBeastGlbUrl('leech_ray', 'turtle')).toBeNull();
     expect(resolveBeastGlbUrl('mangrove_ray', 'turtle')).toBeNull();

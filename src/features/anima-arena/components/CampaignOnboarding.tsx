@@ -37,14 +37,12 @@ export function HabitatNextStep({
         onGo(task.place);
       }}
       sx={{
-        position: 'absolute',
-        left: 12,
-        top: 72,
-        zIndex: 40,
+        alignSelf: 'flex-start',
         textTransform: 'none',
         fontWeight: 900,
         color: '#0f172a',
         bgcolor: ready ? '#fde047' : '#f8fafc',
+        boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
         '&:hover': { bgcolor: '#fef9c3' },
       }}
     >

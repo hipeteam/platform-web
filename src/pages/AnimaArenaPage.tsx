@@ -558,7 +558,7 @@ export function AnimaArenaPage() {
               onSelectNode={setSelectedCampaignStageIdx}
               onStartStage={openCombat}
               team={team}
-              onOpenSanctuary={() => navigate('/anima-arena/beasts')}
+              onOpenSanctuary={() => navigate('/anima-arena/sanctuary')}
             />
             </Box>
           )}
@@ -1095,7 +1095,7 @@ export function AnimaArenaPage() {
                 </Box>
               </Box>
               <Typography variant="caption" sx={{ color: '#4ade80', fontWeight: 700, display: 'block' }}>
-                4 thú cấp 1 · 100 thể lực
+                4 thú cấp 1 · {MAX_STAMINA} thể lực
               </Typography>
               <Box sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
                 {(fullResetResult?.starterBeasts ?? []).map((beast) => (

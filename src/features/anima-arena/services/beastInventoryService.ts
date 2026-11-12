@@ -2425,15 +2425,11 @@ export const beastInventoryService = {
       }
       const pool = gachaPools.get(targetRarity) ?? [];
       if (!pool.length) {
-        const availableRarities = (['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] as BeastRarity[]).filter((rarity) => gachaPools.get(rarity)?.length);
-        const rarityOrder: BeastRarity[] = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'];
-        const targetRank = rarityOrder.indexOf(targetRarity);
-        const replacementRarity = availableRarities.find((rarity) => rarityOrder.indexOf(rarity) >= targetRank) ?? availableRarities[availableRarities.length - 1];
-        const replacementPool = gachaPools.get(replacementRarity) ?? [];
-        const species = replacementPool[Math.floor(Math.random() * replacementPool.length)];
-        if (!species) return { success: false, pulls: [], message: 'Chưa có thú phù hợp để triệu hồi.' };
-        rolls.push({ rarity: species.rarity, species, variant: rollGachaVariant(species.rarity, Math.random()) });
-        continue;
+        return {
+          success: false,
+          pulls: [],
+          message: 'Bể phần thưởng tương ứng tạm thời chưa khả dụng. Lượt triệu hồi đã được bảo toàn.',
+        };
       }
       const species = pickGachaSpecies(targetRarity, featuredIds);
       if (!species) return { success: false, pulls: [], message: 'Chưa có thú phù hợp để triệu hồi.' };

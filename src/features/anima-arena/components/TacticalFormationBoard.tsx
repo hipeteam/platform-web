@@ -6,6 +6,7 @@ import { BEAST_CATALOG, ELEMENT_CONFIG, ROLE_CONFIG, RARITY_CONFIG, GROUP_CONFIG
 import { ELEMENT_CHART } from '../services/combatDamageEngine';
 import { evaluateSlotPlacement, autoArrangeTeam } from '../services/tacticalPositionEvaluator';
 import { MythicBeastVisual } from './MythicBeastVisual';
+import { BeastThumbnail } from './BeastThumbnail';
 
 function getElementAdvantageTooltip(element: BeastElement): string {
   const chart = ELEMENT_CHART[element];
@@ -634,15 +635,11 @@ export const TacticalFormationBoard: React.FC<TacticalFormationBoardProps> = ({
                       {RARITY_CONFIG[sp.rarity]?.label || sp.rarity}
                     </Box>
                     <Box sx={{ height: 38, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-                      <MythicBeastVisual
+                      <BeastThumbnail
                         speciesId={b.speciesId}
                         element={sp.element}
-                        stage={sp.stage}
-                        level={b.level}
-                        rarity={sp.rarity}
-                        isShiny={b.isShiny}
-                        variant={b.variant}
                         size={38}
+                        alt={b.nickname || sp.name}
                       />
                     </Box>
                     <Typography

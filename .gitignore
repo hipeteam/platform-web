@@ -36,3 +36,8 @@ test-results/
 
 *.db
 *.sqlite3
+
+# Graphify
+graphify-out/
+.graphifyrc
+.graphifyignore

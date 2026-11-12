@@ -489,17 +489,48 @@ export function useAnimaRealtime({
             const actorName = isMe
               ? (updatedMyTeam.find((pet) => pet.id === ev.actorPetId)?.nickname || prev.myPet.name)
               : (updatedOpponentTeam.find((pet) => pet.petId === ev.actorPetId)?.name || prev.opponentPet.name);
-            const critText = ev.isCrit ? " [CHÍ MẠNG! 🔥]" : "";
-            newLogs.push(`${actorName} tung chiêu! Gây ${ev.damageDealt} sát thương!${critText}`);
 
-            if (isMe) {
-              updatedOpponentTeam = updatedOpponentTeam.map((pet) => (
-                pet.petId === ev.targetPetId ? { ...pet, currentHp: ev.targetHpRemaining } : pet
-              ));
+            const isHeal = ev.actionType === "heal" || (typeof ev.healAmount === "number" && ev.healAmount > 0 && ev.damageDealt === 0);
+            const isSupport = ev.actionType === "support";
+
+            if (isHeal) {
+              const targetName = isMe
+                ? (updatedMyTeam.find((pet) => pet.id === ev.targetPetId)?.nickname || "đồng minh")
+                : (updatedOpponentTeam.find((pet) => pet.petId === ev.targetPetId)?.name || "đồng minh");
+              newLogs.push(`${actorName} sử dụng thảo dược/kỹ năng trị liệu! Hồi ${ev.healAmount ?? 0} máu cho ${targetName}! 💚`);
+            } else if (isSupport) {
+              newLogs.push(`${actorName} kích hoạt hiệu ứng hỗ trợ phòng thủ! 🛡️`);
             } else {
-              updatedMyTeam = updatedMyTeam.map((pet) => (
-                pet.id === ev.targetPetId ? { ...pet, current_hp: ev.targetHpRemaining } : pet
-              ));
+              const critText = ev.isCrit ? " [CHÍ MẠNG! 🔥]" : "";
+              const elemText = ev.elementMultiplier && ev.elementMultiplier > 1.0
+                ? " 🔥 [KHẮC HỆ (x1.4)!]"
+                : ev.elementMultiplier && ev.elementMultiplier < 1.0
+                ? " 🛡️ [BỊ KHÁNG (x0.75)!]"
+                : "";
+              const hybridHealText = ev.healAmount && ev.healAmount > 0 ? ` (Đồng thời hồi ${ev.healAmount} HP cho đồng minh!)` : "";
+              newLogs.push(`${actorName} tung chiêu! Gây ${ev.damageDealt} sát thương!${critText}${elemText}${hybridHealText}`);
+            }
+
+            if (isHeal || isSupport) {
+              if (isMe) {
+                updatedMyTeam = updatedMyTeam.map((pet) => (
+                  pet.id === ev.targetPetId ? { ...pet, current_hp: ev.targetHpRemaining } : pet
+                ));
+              } else {
+                updatedOpponentTeam = updatedOpponentTeam.map((pet) => (
+                  pet.petId === ev.targetPetId ? { ...pet, currentHp: ev.targetHpRemaining } : pet
+                ));
+              }
+            } else {
+              if (isMe) {
+                updatedOpponentTeam = updatedOpponentTeam.map((pet) => (
+                  pet.petId === ev.targetPetId ? { ...pet, currentHp: ev.targetHpRemaining } : pet
+                ));
+              } else {
+                updatedMyTeam = updatedMyTeam.map((pet) => (
+                  pet.id === ev.targetPetId ? { ...pet, current_hp: ev.targetHpRemaining } : pet
+                ));
+              }
             }
           }
 
@@ -1259,29 +1290,31 @@ export function useAnimaRealtime({
             roomCode: code,
           })
         );
-      }
-
-      // Local / BC match start fallback
-      const room = currentRoomRef.current;
-      if (room && room.roomCode === code && room.guestSessionId && room.guestPet && room.hostPet) {
-        if (bcRef.current) {
-          bcRef.current.postMessage({ type: "BC_ROOM_START", roomCode: code });
-        }
-        handleServerMessageRef.current({
-          type: "MATCH_FOUND",
-          data: {
-            roomId: `local_room_${code}`,
-            ticket: "local_room",
-            opponent: {
-              playerId: room.guestSessionId,
-              guestId: room.guestGuestId,
-              rating: room.guestRating,
-              nickname: room.guestName,
-              pet: room.guestPet,
+      } else {
+        // Local / BC match start fallback only when WebSocket is unavailable
+        const room = currentRoomRef.current;
+        if (room && room.roomCode === code && room.guestSessionId && room.guestPet && room.hostPet) {
+          if (bcRef.current) {
+            bcRef.current.postMessage({ type: "BC_ROOM_START", roomCode: code });
+          }
+          handleServerMessageRef.current({
+            type: "MATCH_FOUND",
+            data: {
+              roomId: `local_room_${code}`,
+              ticket: "local_room",
+              opponent: {
+                playerId: room.guestSessionId,
+                guestId: room.guestGuestId,
+                rating: room.guestRating,
+                nickname: room.guestName,
+                pet: room.guestPet,
+                team: room.guestTeam?.length ? room.guestTeam : [room.guestPet],
+              },
+              yourPet: room.hostPet,
+              yourTeam: room.hostTeam?.length ? room.hostTeam : [room.hostPet],
             },
-            yourPet: room.hostPet,
-          },
-        });
+          });
+        }
       }
     },
     [sessionId]

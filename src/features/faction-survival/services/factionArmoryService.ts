@@ -5,9 +5,6 @@
 
 import {
   hudIcons,
-  tankSpriteSheets,
-  rangerSpriteSheets,
-  warriorSpriteSheets,
 } from '../../faction-survival-art-prototype/art-prototype-assets';
 import type { ActionType } from '../types/protocol';
 

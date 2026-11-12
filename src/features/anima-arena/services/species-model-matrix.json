@@ -1,0 +1,1929 @@
+[
+  {
+    "speciesId": "rabbit_moon",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/rabbit-moon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rabbit-moon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "gale_hare",
+      "lumen_hare"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "rabbit_battle",
+    "rarity": "Rare",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/qm-Bunny.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "fox_spirit",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/fox-spirit.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/fox-spirit.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "nimbus_fox",
+      "gleam_fox"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "fox_flame",
+    "rarity": "Rare",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/Fox.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "aqua_turtle",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/aqua-turtle.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "tidal_tortoise",
+    "rarity": "Rare",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/turtle.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/turtle.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "gale_tortoise"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "leviathan_cannon",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "E"
+  },
+  {
+    "speciesId": "ember_lizard",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/ember-lizard.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "flame_raptor",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/raptor.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/raptor.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "raptor_frost"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "inferno_dragon",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/dragon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dragon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "aurora_wyrm",
+      "sky_dragon"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "seed_sprout",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/seed-sprout.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "bloom_beast",
+    "rarity": "Rare",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/bloom-beast.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "gaia_titan",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/gaia-titan.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "yes",
+    "sharedCount": 2,
+    "sharedWith": [
+      "gaia_wisp"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "spark_rodent",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "thunder_monarch",
+    "rarity": "Rare",
+    "evolutionRole": "Terminal",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "E"
+  },
+  {
+    "speciesId": "raptor_ancient",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Dino.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "raptor_frost",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/raptor.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/raptor.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "flame_raptor"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "rex_primordial",
+    "rarity": "Legendary",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/rex-primordial.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rex-primordial.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "rex_hatchling",
+      "tyrant_rex_emperor"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "slime_hydro",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/slime.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "slime_crystal",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-SpikyBlob.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "golem_rune",
+    "rarity": "Rare",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/qm-Goleling-Evolved.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "sky_dragon",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/dragon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dragon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "aurora_wyrm",
+      "inferno_dragon"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "phoenix_solar",
+    "rarity": "Legendary",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/phoenix-solar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/phoenix-solar.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "solar_fledgling",
+      "eternal_phoenix_god"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "aberrant_wolf",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Wolf.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Wolf.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "rift_wolf"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "void_emperor",
+    "rarity": "Mythic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/aberrant.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "gale_falcon",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/dawn-eagle.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dawn-eagle.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "volt_osprey"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "mist_owl",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Birb.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Birb.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "hail_owl"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "storm_serpent",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Hywirl.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "coral_manta",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "B"
+  },
+  {
+    "speciesId": "thorn_stag",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Deer.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Deer.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "aurora_elk"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "cinder_newt",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "iron_beetle",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "dawn_lion",
+    "rarity": "Legendary",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/dawn-lion.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dawn-lion.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "dawn_cub",
+      "solar_lion_king"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "dusk_bat",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/bat.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/bat.glb",
+    "sharedCount": 5,
+    "sharedWith": [
+      "soot_bat",
+      "ozone_moth",
+      "soot_batling",
+      "abyssal_bat_lord"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "zephyr_lynx",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Cat.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "volt_osprey",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/dawn-eagle.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dawn-eagle.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "gale_falcon"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "halo_bison",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Bull.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Bull.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "frost_bison"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "dew_moth",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Armabee.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Armabee.gltf",
+    "sharedCount": 4,
+    "sharedWith": [
+      "prism_moth",
+      "ash_hopper",
+      "void_moth"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "shade_naga",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/demon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "granite_boar",
+    "rarity": "Common",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/swamp-boar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/swamp-boar.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "quill_porcupine",
+      "granite_piglet",
+      "titan_boar_king"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "rime_weasel",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/fox.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/fox.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "aether_fox"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "static_finch",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/static-finch.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "quill_porcupine",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/swamp-boar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/swamp-boar.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "granite_boar",
+      "granite_piglet",
+      "titan_boar_king"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "mirror_carp",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Fish.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "basalt_ape",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Yeti.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "prism_moth",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Armabee.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Armabee.gltf",
+    "sharedCount": 4,
+    "sharedWith": [
+      "dew_moth",
+      "ash_hopper",
+      "void_moth"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "gale_hare",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/rabbit-moon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rabbit-moon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "rabbit_moon",
+      "lumen_hare"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "obsidian_lynx",
+    "rarity": "Legendary",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/white-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/white-tiger.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "storm_lynx",
+      "lunar_tiger_cub",
+      "astral_white_tiger"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "bog_newt",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "peat_toad",
+    "rarity": "Rare",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/peat-toad.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/peat-toad.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "peat_tadpole",
+      "mire_colossus_toad"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "reed_heron",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/halo-crane.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/halo-crane.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "halo_crane",
+      "dusk_crane",
+      "dawn_ibis"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "leech_ray",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "moss_slug",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/moss-slug.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "fen_crocodile",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "mire_wisp",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Ghost.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "silt_serpent",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/aurora-wyrm.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "marsh_leviathan",
+    "rarity": "Legendary",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "ash_hopper",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Armabee.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Armabee.gltf",
+    "sharedCount": 4,
+    "sharedWith": [
+      "dew_moth",
+      "prism_moth",
+      "void_moth"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "slag_crab",
+    "rarity": "Epic",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/qm-Crab.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Crab.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "slag_crab_scuttle",
+      "colossal_crustacean"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "cinder_hawk",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "magma_boar",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "soot_bat",
+    "rarity": "Common",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/bat.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/bat.glb",
+    "sharedCount": 5,
+    "sharedWith": [
+      "dusk_bat",
+      "ozone_moth",
+      "soot_batling",
+      "abyssal_bat_lord"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "pumice_golem",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/qm-Goleling.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "flare_ibis",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "caldera_tyrant",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/caldera-tyrant.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "nimbus_fox",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/fox-spirit.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/fox-spirit.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "fox_spirit",
+      "gleam_fox"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "hail_owl",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Birb.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Birb.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "mist_owl"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "thunder_stag",
+    "rarity": "Rare",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/Stag.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Stag.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "eclipse_stag"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "spark_eel",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "cloud_ram",
+    "rarity": "Legendary",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/qilin.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qilin.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "cloud_fawn",
+      "celestial_qilin_lord"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "ozone_moth",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/bat.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/bat.glb",
+    "sharedCount": 5,
+    "sharedWith": [
+      "soot_bat",
+      "dusk_bat",
+      "soot_batling",
+      "abyssal_bat_lord"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "storm_lynx",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/white-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/white-tiger.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "obsidian_lynx",
+      "lunar_tiger_cub",
+      "astral_white_tiger"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "tempest_hydra",
+    "rarity": "Mythic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "B"
+  },
+  {
+    "speciesId": "glacier_toad",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Frog.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "rime_priest",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "frost_bison",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Bull.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Bull.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "halo_bison"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "polar_bear",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "snow_lynx",
+    "rarity": "Rare",
+    "evolutionRole": "Intermediate",
+    "modelMapping": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "snow_cub",
+      "glacier_saber_lord"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "lumen_hare",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/rabbit-moon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rabbit-moon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "rabbit_moon",
+      "gale_hare"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "aurora_elk",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Deer.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Deer.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "thorn_stag"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "gleam_fox",
+    "rarity": "Rare",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/fox-spirit.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/fox-spirit.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "fox_spirit",
+      "nimbus_fox"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "halo_crane",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/halo-crane.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/halo-crane.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "dusk_crane",
+      "dawn_ibis",
+      "reed_heron"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "dawn_ibis",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/halo-crane.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/halo-crane.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "halo_crane",
+      "dusk_crane",
+      "reed_heron"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "frost_lantern",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "aurora_wyrm",
+    "rarity": "Mythic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/dragon.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dragon.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "inferno_dragon",
+      "sky_dragon"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "umbral_ox",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "void_moth",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Armabee.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Armabee.gltf",
+    "sharedCount": 4,
+    "sharedWith": [
+      "dew_moth",
+      "prism_moth",
+      "ash_hopper"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "shade_priest",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "rift_wolf",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/Wolf.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Wolf.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "aberrant_wolf"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "dusk_crane",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/halo-crane.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/halo-crane.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "halo_crane",
+      "dawn_ibis",
+      "reed_heron"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "eclipse_stag",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/Stag.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/Stag.gltf",
+    "sharedCount": 2,
+    "sharedWith": [
+      "thunder_stag"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "gale_tortoise",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/turtle.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/turtle.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "tidal_tortoise"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "quartz_golem",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/golem_rigged.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "iron_owl",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "mangrove_ray",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "aether_fox",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/fox.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/fox.glb",
+    "sharedCount": 2,
+    "sharedWith": [
+      "rime_weasel"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "obsidian_crab",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "eclipse_empress",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "none",
+    "fileExists": false,
+    "loadable": false,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": false,
+    "status": "E"
+  },
+  {
+    "speciesId": "ember_parrot",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/parrot.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "bone_sentinel",
+    "rarity": "Rare",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/skeleton.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "spore_mushnub",
+    "rarity": "Common",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/qm-Mushnub.gltf",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "no",
+    "sharedCount": 1,
+    "sharedWith": [],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "gaia_wisp",
+    "rarity": "Epic",
+    "evolutionRole": "Standalone",
+    "modelMapping": "/assets/models/beasts/gaia-titan.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "yes",
+    "sharedCount": 2,
+    "sharedWith": [
+      "gaia_titan"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "dawn_cub",
+    "rarity": "Rare",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/dawn-lion.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dawn-lion.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "dawn_lion",
+      "solar_lion_king"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "solar_lion_king",
+    "rarity": "Legendary",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/dawn-lion.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/dawn-lion.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "dawn_lion",
+      "dawn_cub"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "rex_hatchling",
+    "rarity": "Rare",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/rex-primordial.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rex-primordial.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "rex_primordial",
+      "tyrant_rex_emperor"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "tyrant_rex_emperor",
+    "rarity": "Mythic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/rex-primordial.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/rex-primordial.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "rex_primordial",
+      "rex_hatchling"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "granite_piglet",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/swamp-boar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/swamp-boar.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "granite_boar",
+      "quill_porcupine",
+      "titan_boar_king"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "titan_boar_king",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/swamp-boar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/swamp-boar.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "granite_boar",
+      "quill_porcupine",
+      "granite_piglet"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "snow_cub",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "snow_lynx",
+      "glacier_saber_lord"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "glacier_saber_lord",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/saber-tooth-tiger.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "snow_lynx",
+      "snow_cub"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "soot_batling",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/bat.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/bat.glb",
+    "sharedCount": 5,
+    "sharedWith": [
+      "soot_bat",
+      "dusk_bat",
+      "ozone_moth",
+      "abyssal_bat_lord"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "abyssal_bat_lord",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/bat.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/bat.glb",
+    "sharedCount": 5,
+    "sharedWith": [
+      "soot_bat",
+      "dusk_bat",
+      "ozone_moth",
+      "soot_batling"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "slag_crab_scuttle",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/qm-Crab.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Crab.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "slag_crab",
+      "colossal_crustacean"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "colossal_crustacean",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/qm-Crab.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qm-Crab.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "slag_crab",
+      "slag_crab_scuttle"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "cloud_fawn",
+    "rarity": "Rare",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/qilin.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qilin.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "cloud_ram",
+      "celestial_qilin_lord"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "celestial_qilin_lord",
+    "rarity": "Legendary",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/qilin.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/qilin.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "cloud_ram",
+      "cloud_fawn"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "peat_tadpole",
+    "rarity": "Common",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/peat-toad.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/peat-toad.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "peat_toad",
+      "mire_colossus_toad"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "mire_colossus_toad",
+    "rarity": "Epic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/peat-toad.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/peat-toad.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "peat_toad",
+      "peat_tadpole"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "lunar_tiger_cub",
+    "rarity": "Rare",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/white-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/white-tiger.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "obsidian_lynx",
+      "storm_lynx",
+      "astral_white_tiger"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "astral_white_tiger",
+    "rarity": "Legendary",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/white-tiger.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/white-tiger.glb",
+    "sharedCount": 4,
+    "sharedWith": [
+      "obsidian_lynx",
+      "storm_lynx",
+      "lunar_tiger_cub"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  },
+  {
+    "speciesId": "solar_fledgling",
+    "rarity": "Rare",
+    "evolutionRole": "Base",
+    "modelMapping": "/assets/models/beasts/phoenix-solar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/phoenix-solar.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "phoenix_solar",
+      "eternal_phoenix_god"
+    ],
+    "gachaEligible": "YES",
+    "isEvolutionTarget": false,
+    "status": "A"
+  },
+  {
+    "speciesId": "eternal_phoenix_god",
+    "rarity": "Mythic",
+    "evolutionRole": "Terminal",
+    "modelMapping": "/assets/models/beasts/phoenix-solar.glb",
+    "fileExists": true,
+    "loadable": true,
+    "sharedAsset": "/assets/models/beasts/phoenix-solar.glb",
+    "sharedCount": 3,
+    "sharedWith": [
+      "phoenix_solar",
+      "solar_fledgling"
+    ],
+    "gachaEligible": "NO",
+    "isEvolutionTarget": true,
+    "status": "A"
+  }
+]

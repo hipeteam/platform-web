@@ -6,7 +6,6 @@ import {
   ButtonGroup,
   Chip,
   Stack,
-  Tooltip,
 } from '@mui/material';
 import {
   FlashOn as FlashOnIcon,
@@ -21,7 +20,7 @@ import {
   warriorSpriteSheets,
   pixelFxEffects,
 } from '../../faction-survival-art-prototype/art-prototype-assets';
-import { ARMORY_CATALOG, type ArmoryItem } from '../services/factionArmoryService';
+import { ARMORY_CATALOG } from '../services/factionArmoryService';
 
 export type PreviewHeroClass = 'knight' | 'ranger' | 'warrior';
 

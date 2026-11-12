@@ -33,6 +33,7 @@ coverage/
 playwright-report/
 test-results/
 .playwright-cli/
+screenshots/
 
 *.db
 *.sqlite3

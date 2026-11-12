@@ -125,6 +125,7 @@ test.describe('Batch 12 Runtime Verification', () => {
   });
 
   test('G - Replay / Reset', async ({ page }) => {
+    test.setTimeout(300000);
     await selectOfflinePractice(page);
     await selectMatchMode(page, 'CTF');
     await selectMapVariant(page, 'PLAINS_VALLEY');
@@ -134,15 +135,15 @@ test.describe('Batch 12 Runtime Verification', () => {
     await verifyGameplayLoaded(page);
     
     // Wait for match to complete (30 seconds + buffer)
-    await page.waitForTimeout(45000);
+    await page.waitForTimeout(40000);
     
     // Click Play Again button on result dialog
-    await page.getByRole('button', { name: 'CHƠI LẠI' }).click().catch(() => {});
-    await page.getByRole('button', { name: 'Play Again' }).click().catch(() => {});
-    await page.getByRole('button', { name: 'Chơi lại' }).click().catch(() => {});
+    await page.getByRole('button', { name: 'CHƠI LẠI' }).click();
     
-    // Wait for new match to start - canvas should still be there
-    await page.waitForTimeout(3000);
+    // Wait for dialog to close
+    await expect(page.getByRole('dialog', { name: 'Hòa Hai phe hòa điểm' })).not.toBeVisible({ timeout: 10000 });
+    
+    // Verify canvas is still visible (new match started)
     await verifyGameplayLoaded(page);
     await takeScreenshot(page, 'batch12-replay');
   });

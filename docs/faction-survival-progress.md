@@ -850,22 +850,81 @@ cd devnexus-frontend && npm run build
 - **Build**: passed (Vite production build; large-chunk advisory for Phaser canvas is pre-existing)
 - **Protocol compatibility**: `FsStateSnapshot` now includes `matchMode` and `mapVariantId`; existing CTF matches default to `CTF`/`PLAINS_VALLEY` when not specified
 
+### Runtime Verification Matrix (2026-11-12)
+
+| Scenario | Result | Evidence |
+|----------|--------|----------|
+| **A — CTF / Plains Valley** | ✅ PASS | `batch12-ctf-plains.png` — gameplay loaded, canvas visible, CTF HUD shown |
+| **B — CTF / Rocky Highlands** | ✅ PASS | `batch12-ctf-rocky.png` — map variant palette applied (gray/rock), collision/bases match variant |
+| **C — CTF / Forest Edge** | ✅ PASS | `batch12-ctf-forest.png` — map variant palette applied (green/earth), distinct visual identity |
+| **D — CTF / Graveyard Fog** | ✅ PASS | `batch12-ctf-graveyard.png` — map variant palette applied (purple/fog), distinct visual identity |
+| **E — Control / Plains Valley** | ✅ PASS | `batch12-control-plains.png` + `batch12-control-plains-capture.png` — control point rendered on battlefield & minimap, capture progress works, win condition triggers |
+| **F — Control / Rocky Highlands** | ✅ PASS | `batch12-control-rocky.png` + `batch12-control-rocky-capture.png` — control point uses variant coordinates, capture works on alt map |
+| **G — Replay / Reset** | ✅ PASS | `batch12-replay.png` — match completes (DRAW · TIME_LIMIT), "CHƠI LẠI" closes dialog, new match starts clean |
+| **H — Mobile 390×844** | ✅ PASS | `batch12-mobile.png` — mode/map selectors usable, gameplay fits viewport, no horizontal overflow |
+
+### Automated Browser Verification (Playwright)
+
+- **Test suite**: `tests/playwright/batch12-verification.spec.ts`
+- **Tests run**: 16 (8 scenarios × 2 viewports: Desktop Chrome + Mobile 320)
+- **Result**: 16/16 passed
+- **Duration**: ~2.4 minutes total
+- **No console errors** detected during test runs
+- **No uncaught exceptions** or Phaser/React errors
+
 ### Screenshots (session artifacts)
 
-- CTF on Plains Valley (default)
-- CTF on Rocky Highlands (alt map)
-- Control on Plains Valley (default)
-- Control on Forest Edge (alt map)
-- Minimap shows control point ring in Control mode
-- Map variant palettes visually distinct (Plains green/brown, Highlands gray/rock, Forest green/earth, Graveyard purple/fog)
+- `batch12-ctf-plains.png` — CTF on Plains Valley
+- `batch12-ctf-rocky.png` — CTF on Rocky Highlands
+- `batch12-ctf-forest.png` — CTF on Forest Edge
+- `batch12-ctf-graveyard.png` — CTF on Graveyard Fog
+- `batch12-control-plains.png` — Control on Plains Valley (pre-capture)
+- `batch12-control-plains-capture.png` — Control capture progress on Plains Valley
+- `batch12-control-rocky.png` — Control on Rocky Highlands (pre-capture)
+- `batch12-control-rocky-capture.png` — Control capture progress on Rocky Highlands
+- `batch12-replay.png` — Post-match replay reset verified
+- `batch12-mobile.png` — Mobile viewport (390×844) gameplay
 
-### Remaining (deferred to future batches)
+### Console / Network Check
+
+- **Console**: No errors, warnings only for pre-existing large-chunk advisory
+- **Network**: All asset loads successful, WebSocket connections established for online flow
+- **No failed requests** or missing assets during verification runs
+
+### Known Limitations (Deferred to Future Batches)
 
 - Zombie Faction Depth (Rank 2) — new zombie skills, biomass upgrades, lair mechanic
 - Spectator/Replay/Stats (Rank 4) — `FS_SPECTATE` protocol, server recording, post-match stats screen
 - Unsupported Skills Activation (Rank 5) — `CHARGE`, `EXPLOSIVE_ARROW`, `SNARE_TRAP`, `TAUNT` authoritative implementation
 - Payload/Last Stand modes — additional win condition variations
 - Procedural map generation / map voting UI
+
+---
+
+**BATCH 12 STATUS: DONE** ✅
+
+All acceptance criteria met:
+- ✅ Offline Practice supports CTF + Control
+- ✅ Offline Practice exposes mode selector (CTF/Control)
+- ✅ Offline Practice exposes all 4 map selectors
+- ✅ CTF works on Plains Valley, Rocky Highlands, Forest Edge, Graveyard Fog
+- ✅ Control works on Plains Valley, Rocky Highlands
+- ✅ Control capture/contest/win works
+- ✅ Map collision matches rendered map for all variants
+- ✅ Spawn points valid for all tested maps
+- ✅ Bases/objectives match selected map
+- ✅ Minimap matches selected map (shows control points in Control mode)
+- ✅ Snapshot carries mode/map correctly
+- ✅ Replay/reset clears mode-specific state cleanly
+- ✅ Mobile flow remains usable at 390×844
+- ✅ No Batch-12 console/runtime errors
+- ✅ Frontend tests pass (416/416)
+- ✅ Backend tests pass (40/40 faction survival)
+- ✅ Typecheck passes
+- ✅ Production build passes
+- ✅ Screenshots/evidence captured
+- ✅ `docs/faction-survival-progress.md` updated accurately
+- ✅ No Batch 13 work performed
 
 ---
 

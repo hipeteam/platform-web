@@ -1213,7 +1213,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           />
 
           {/* Status/header zone */}
-          <Box sx={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 50, display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: { xs: 'calc(100% - 16px)', sm: 'none' }, overflowY: { xs: 'auto', sm: 'visible' }, pr: { xs: 0.25, sm: 0 } }}>
+          <Box sx={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 50, display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: { xs: 'calc(100% - 16px)', sm: 'none' }, '@media (max-height: 700px)': { maxHeight: 'min(46vh, calc(100% - 16px))' }, overflowY: { xs: 'auto', sm: 'visible' }, pr: { xs: 0.25, sm: 0 } }}>
             <Box sx={{ p: { xs: 0.75, sm: 1 }, borderRadius: 2, background: 'linear-gradient(90deg, rgba(15,23,42,0.9) 0%, rgba(30,41,59,0.84) 100%)', border: '1px solid rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.4, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
@@ -1270,15 +1270,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
                 );
               })}
             </Box>
-            <HabitatNextStep
-              key={wayTick}
-              onClaimed={() => { setWayTick((value) => value + 1); onRefreshData(); }}
-              onGo={(place) => {
-                if (place === 'roster') onOpenRoster?.();
-                if (place === 'map') onOpenCampaign?.();
-                if (place === 'summon') onOpenSummon?.();
-              }}
-            />
+
           </Box>
 
           {/* Locked preview / unlock zone */}
@@ -1370,7 +1362,16 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         </Box>
 
         {/* Feedback zone */}
-        <Box aria-live="polite" aria-atomic="true" sx={{ px: { xs: 1, sm: 1.5 }, pt: 0.75, pb: 0.25, bgcolor: 'rgba(2,6,23,0.96)', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        <Box aria-live="polite" aria-atomic="true" sx={{ px: { xs: 1, sm: 1.5 }, pt: 0.75, pb: 0.25, bgcolor: 'rgba(2,6,23,0.96)', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          <HabitatNextStep
+            key={wayTick}
+            onClaimed={() => { setWayTick((value) => value + 1); onRefreshData(); }}
+            onGo={(place) => {
+              if (place === 'roster') onOpenRoster?.();
+              if (place === 'map') onOpenCampaign?.();
+              if (place === 'summon') onOpenSummon?.();
+            }}
+          />
           <Typography variant="caption" sx={{ color: actionFeedback ? '#fde047' : '#94a3b8', fontWeight: 800, display: 'block', minHeight: 18 }}>
             {actionFeedback || `Mục tiêu chăm sóc: ${activeBeast.nickname}. Bấm một thú trong chuồng để chọn và vuốt ve.`}
           </Typography>

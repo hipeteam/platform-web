@@ -28,8 +28,11 @@ import { validateRegistration } from '@/lib/account-policy';
 import { api, getApiErrorMessage } from '@/services/api';
 import { ArrowBack as ArrowBackIcon, MarkEmailReadOutlined as OtpIcon } from '@mui/icons-material';
 import { AuthInteractiveMascot, computeSensitiveGazeRatio, MascotType } from './AuthInteractiveMascot';
+import { useMediaQuery } from '@mui/material';
 
 const MASCOT_TYPES: MascotType[] = ['cat', 'shiba', 'panda'];
+
+const AUTH_LOGIN_ERROR_ID = 'auth-login-error';
 
 function getRandomMascot(): MascotType {
   const index = Math.floor(Math.random() * MASCOT_TYPES.length);
@@ -48,6 +51,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const { lang } = useLanguage();
   const { login, register } = useAuth();
 
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const [tab, setTab] = useState<'login' | 'register'>(defaultTab);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
@@ -64,6 +70,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [loginShake, setLoginShake] = useState(false);
   const loginFormRef = useRef<HTMLFormElement>(null);
   const blurTimeoutRef = useRef<number | null>(null);
+  const syncCaretFrameRef = useRef<number | null>(null);
 
   const clearPendingBlur = () => {
     if (blurTimeoutRef.current !== null) {
@@ -82,14 +89,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
 
   const syncCaret = (target: EventTarget | null, triggerPulse = false) => {
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-      const pos = target.selectionStart ?? target.value.length;
-      const sensitiveRatio = computeSensitiveGazeRatio(target, pos);
-      setCaretRatio(sensitiveRatio);
-      setActiveTextValue(target.value);
-      setPointerRatio(null);
-      if (triggerPulse) {
-        setTypingPulseKey((k) => k + 1);
+      if (syncCaretFrameRef.current !== null) {
+        window.cancelAnimationFrame(syncCaretFrameRef.current);
       }
+      syncCaretFrameRef.current = window.requestAnimationFrame(() => {
+        const pos = target.selectionStart ?? target.value.length;
+        const sensitiveRatio = computeSensitiveGazeRatio(target, pos);
+        setCaretRatio(sensitiveRatio);
+        setActiveTextValue(target.value);
+        setPointerRatio(null);
+        if (triggerPulse) {
+          setTypingPulseKey((k) => k + 1);
+        }
+        syncCaretFrameRef.current = null;
+      });
     }
   };
 
@@ -143,8 +156,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       setForgotStep('request');
       setResendCooldown(0);
     }
-    return () => clearPendingBlur();
+    return () => {
+      clearPendingBlur();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (syncCaretFrameRef.current !== null) {
+        window.cancelAnimationFrame(syncCaretFrameRef.current);
+        syncCaretFrameRef.current = null;
+      }
+    };
+  }, []);
 
   const cycleMascot = () => {
     clearPendingBlur();
@@ -234,10 +262,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       return;
     }
 
+    // Cancel any in-flight login request before starting a new one.
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await login(loginIdentifier.trim(), loginPassword);
+      const res = await login(loginIdentifier.trim(), loginPassword, abortControllerRef.current.signal);
       if (res.success) {
         onClose();
       } else {
@@ -246,11 +280,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         setErrorMsg(res.message || (lang === 'vi' ? 'Đăng nhập không thành công.' : 'Login failed.'));
       }
     } catch {
+      if (abortControllerRef.current?.signal.aborted) return;
       setLoginShake(true);
       window.setTimeout(() => setLoginShake(false), 650);
       setErrorMsg(lang === 'vi' ? 'Có lỗi xảy ra khi đăng nhập. Vui lòng thử lại.' : 'An error occurred during login. Please try again.');
     } finally {
       setLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -295,6 +331,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       onClose={onClose}
       maxWidth="xs"
       fullWidth
+      aria-labelledby="auth-modal-title"
       PaperProps={{
         sx: {
           borderRadius: '24px',
@@ -338,7 +375,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               <LockIcon sx={{ fontSize: 20 }} />
             </Box>
             <Box>
-              <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.2 }}>
+              <Typography
+                id="auth-modal-title"
+                variant="h6"
+                sx={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.2 }}
+              >
                 {lang === 'vi' ? 'Tài khoản' : 'Account'}
               </Typography>
             </Box>
@@ -417,17 +458,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         )}
 
         {/* Linh vật tương tác (Random mỗi lần mở: Mèo Mướp Vàng / Cún Shiba / Gấu Trúc) */}
-        <AuthInteractiveMascot
-          mascotType={mascotType}
-          onCycleMascot={cycleMascot}
-          activeFieldType={activeFieldType}
-          gazeRatio={effectiveGazeRatio}
-          activeTextLength={activeTextValue.length}
-          hasSpecialChar={hasSpecialChar}
-          isPeeking={isPeeking}
-          typingPulseKey={typingPulseKey}
-          hasError={Boolean(errorMsg)}
-        />
+        {!prefersReducedMotion && (
+          <AuthInteractiveMascot
+            mascotType={mascotType}
+            onCycleMascot={cycleMascot}
+            activeFieldType={activeFieldType}
+            gazeRatio={effectiveGazeRatio}
+            activeTextLength={activeTextValue.length}
+            hasSpecialChar={hasSpecialChar}
+            isPeeking={isPeeking}
+            typingPulseKey={typingPulseKey}
+            hasError={Boolean(errorMsg)}
+          />
+        )}
 
         {successMsg && (
           <Alert
@@ -496,6 +539,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                   required
                   label={lang === 'vi' ? 'Mã OTP 6 chữ số' : '6-digit OTP'}
                   autoComplete="one-time-code"
+                  autoFocus={forgotStep === 'verify'}
                   inputProps={{ inputMode: 'numeric', maxLength: 6, pattern: '[0-9]{6}' }}
                   value={forgotOtp}
                   onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -581,13 +625,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
           </Box>
         ) : tab === 'login' ? (
           /* Tab 1: Login Form */
-          <Box ref={loginFormRef} component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, position: 'relative', ...(loginShake ? { animation: 'authModalShake 0.55s ease-in-out' } : {}), '@keyframes authModalShake': { '0%, 100%': { transform: 'translateX(0)' }, '15%, 45%, 75%': { transform: 'translateX(-9px) rotate(-1deg)' }, '30%, 60%, 90%': { transform: 'translateX(9px) rotate(1deg)' } } }}>
+          <Box ref={loginFormRef} component="form" onSubmit={handleLoginSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, position: 'relative', ...(!prefersReducedMotion && loginShake ? { animation: 'authModalShake 0.55s ease-in-out' } : {}), ...(!prefersReducedMotion ? { '@keyframes authModalShake': { '0%, 100%': { transform: 'translateX(0)' }, '15%, 45%, 75%': { transform: 'translateX(-9px) rotate(-1deg)' }, '30%, 60%, 90%': { transform: 'translateX(9px) rotate(1deg)' } } } : {}) }}>
             <TextField
               size="small"
               fullWidth
+              autoComplete="username"
               label={lang === 'vi' ? 'Tên đăng nhập hoặc Email' : 'Username or Email'}
               placeholder={lang === 'vi' ? 'dev_123 hoặc email@gmail.com' : 'e.g. dev_123 or email@example.com'}
               value={loginIdentifier}
+              aria-invalid={Boolean(errorMsg)}
+              aria-describedby={errorMsg ? AUTH_LOGIN_ERROR_ID : undefined}
               onFocus={(e) => {
                 clearPendingBlur();
                 setActiveFieldType('text');
@@ -614,10 +661,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             <TextField
               size="small"
               fullWidth
+              autoComplete="current-password"
               type={showLoginPassword ? 'text' : 'password'}
               label={lang === 'vi' ? 'Mật khẩu' : 'Password'}
               placeholder="••••••••"
               value={loginPassword}
+              aria-invalid={Boolean(errorMsg)}
+              aria-describedby={errorMsg ? AUTH_LOGIN_ERROR_ID : undefined}
               onFocus={(e) => {
                 clearPendingBlur();
                 setActiveFieldType('password');
@@ -653,6 +703,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
                       onBlur={scheduleBlurReset}
                       edge="end"
                       aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      aria-pressed={showLoginPassword}
                     >
                       {showLoginPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
@@ -709,7 +760,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             >
               {loading
                 ? (lang === 'vi' ? 'Đang xử lý...' : 'Signing in...')
-                : (lang === 'vi' ? 'Đăng nhập ngay' : 'Sign In')}
+                : (lang === 'vi' ? 'Đăng nhập' : 'Sign In')}
             </Button>
           </Box>
         ) : (

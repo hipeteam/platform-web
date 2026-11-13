@@ -1026,7 +1026,7 @@ export function FactionSurvivalPage() {
                 onClick={() => setAuthModalOpen(true)}
                 sx={{ textTransform: 'none', py: 0.25, px: 1, minHeight: 0 }}
               >
-                {t('Đăng nhập ngay', 'Sign in now')}
+                {t('Đăng nhập', 'Sign in now')}
               </Button>
             </Stack>
           )}

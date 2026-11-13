@@ -1,3 +1,8 @@
+---
+name: code-review
+description: "Review frontend changes for correctness, UI consistency, integration safety, and project rules."
+---
+
 # Code Review
 
 ## Name

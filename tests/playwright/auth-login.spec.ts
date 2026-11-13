@@ -42,6 +42,23 @@ test.describe('Auth login', () => {
       });
     });
 
+    await page.route('**/api/accounts/save', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ revision: 0, snapshot: null }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ revision: 1 }),
+      });
+    });
+
     await page.goto('/account');
   });
 
@@ -53,8 +70,26 @@ test.describe('Auth login', () => {
     await page.getByRole('textbox', { name: /Mật khẩu|Password/i }).fill('Password123');
     await page.getByRole('button', { name: /Đăng nhập|Sign In/i }).click();
 
-    // Valid credentials should not show an error message
-    await expect(page.getByRole('alert', { name: /Mật khẩu không đúng|Login failed/i })).not.toBeVisible();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+  });
+
+  test('successful login remains active when save sync is unavailable', async ({ page }) => {
+    await page.unroute('**/api/accounts/save');
+    await page.route('**/api/accounts/save', async (route) => {
+      await route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Backend unavailable' }),
+      });
+    });
+
+    await page.getByRole('button', { name: /Đăng nhập|Sign In/i }).first().click();
+    await page.getByRole('textbox', { name: /Tên đăng nhập hoặc Email|Username or Email/i }).fill('testuser');
+    await page.getByRole('textbox', { name: /Mật khẩu|Password/i }).fill('Password123');
+    await page.getByRole('button', { name: /Đăng nhập|Sign In/i }).click();
+
+    await expect(page.getByRole('status')).toContainText('Backend unavailable');
+    await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('wrong password returns generic message (no enumeration)', async ({ page }) => {

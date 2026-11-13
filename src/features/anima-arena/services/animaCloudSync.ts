@@ -39,10 +39,13 @@ export interface CloudConnectResult {
   ok: boolean;
   message: string;
   conflict: boolean;
+  syncWarning?: string;
   player?: CloudPlayer;
 }
 
 let pushTimer: number | null = null;
+let pushInFlight = false;
+let pushQueued = false;
 let conflictListener: ConflictListener | null = null;
 let saveListener: SaveListener | null = null;
 let sessionListener: SessionListener | null = null;
@@ -233,13 +236,32 @@ export async function connectCloudAccount(input: {
       : { username: input.username, password: input.password };
     const response = await api.post<{ token: string; player: CloudPlayer }>(path, body, { signal: input.signal });
     storeCloudSession(response.data.token, response.data.player);
-    const conflict = await reconcileSave(response.data.player.id);
-    return {
-      ok: true,
-      conflict,
-      player: response.data.player,
-      message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
-    };
+    try {
+      const conflict = await reconcileSave(response.data.player.id);
+      return {
+        ok: true,
+        conflict,
+        player: response.data.player,
+        message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
+      };
+    } catch (error) {
+      activeConflict = null;
+      conflictListener?.(null);
+      setActiveAccountGuestId(null);
+      if (beastInventoryService.getActiveSlot() !== 'guest') {
+        beastInventoryService.switchSlot('guest');
+      }
+      return {
+        ok: true,
+        conflict: false,
+        player: response.data.player,
+        message: 'Đã đăng nhập thành công.',
+        syncWarning: getApiErrorMessage(
+          error,
+          'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
+        ),
+      };
+    }
   } catch (error) {
     discardCloudSession();
     return {
@@ -351,8 +373,13 @@ async function pushActiveSave(): Promise<void> {
   if (!player || activeConflict) return;
   const slot = slotFor(player.id);
   if (beastInventoryService.getActiveSlot() !== slot) return;
-  const snapshot = beastInventoryService.exportSnapshot();
+  if (pushInFlight) {
+    pushQueued = true;
+    return;
+  }
+  pushInFlight = true;
   try {
+    const snapshot = beastInventoryService.exportSnapshot();
     const revision = await writeCloud(snapshot, readRevision(slot));
     writeRevision(slot, revision);
   } catch (error) {
@@ -371,14 +398,22 @@ async function pushActiveSave(): Promise<void> {
         // The rejected save stays off the account.
       }
     }
+  } finally {
+    pushInFlight = false;
+    if (pushQueued) {
+      pushQueued = false;
+      scheduleCloudPush();
+    }
   }
 }
 
-setInventoryCloudListener(() => {
+function scheduleCloudPush(): void {
   if (typeof window === 'undefined') return;
   if (pushTimer) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
     void pushActiveSave();
   }, 800);
-});
+}
+
+setInventoryCloudListener(scheduleCloudPush);

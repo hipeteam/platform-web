@@ -59,6 +59,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Các state điều khiển linh vật tương tác (Mèo Mướp Vàng / Cún Shiba / Gấu Trúc)
   const [mascotType, setMascotType] = useState<MascotType>(() => getRandomMascot());
@@ -148,6 +149,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       clearPendingBlur();
       setMascotType(getRandomMascot());
       setErrorMsg(null);
+      setWarningMsg(null);
       setActiveFieldType(null);
       setCaretRatio(0);
       setPointerRatio(null);
@@ -186,6 +188,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     clearPendingBlur();
     setTab(newValue);
     setErrorMsg(null);
+    setWarningMsg(null);
     setActiveFieldType(null);
     setCaretRatio(0);
     setPointerRatio(null);
@@ -270,9 +273,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
 
     setLoading(true);
     setErrorMsg(null);
+    setWarningMsg(null);
     try {
       const res = await login(loginIdentifier.trim(), loginPassword, abortControllerRef.current.signal);
       if (res.success) {
+        if (res.warning) {
+          setWarningMsg(res.warning);
+          return;
+        }
         onClose();
       } else {
         setLoginShake(true);
@@ -302,6 +310,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
+    setWarningMsg(null);
     try {
       const checked = validateRegistration({
         username: regUsername,
@@ -316,6 +325,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       }
       const res = await register(checked.value);
       if (res.success) {
+        if (res.warning) {
+          setWarningMsg(res.warning);
+          return;
+        }
         onClose();
       } else {
         setErrorMsg(res.message);
@@ -503,6 +516,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             }}
           >
             {errorMsg}
+          </Alert>
+        )}
+
+        {warningMsg && (
+          <Alert severity="warning" role="status" sx={{ mb: 2, borderRadius: '12px', fontSize: '0.82rem' }}>
+            {warningMsg}
           </Alert>
         )}
 

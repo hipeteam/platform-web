@@ -36,13 +36,13 @@ export interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
   status: AuthStatus;
-  login: (usernameOrEmail: string, password: string, signal?: AbortSignal) => Promise<{ success: boolean; message: string }>;
+  login: (usernameOrEmail: string, password: string, signal?: AbortSignal) => Promise<{ success: boolean; message: string; warning?: string }>;
   register: (data: {
     username: string;
     displayName: string;
     email: string;
     password: string;
-  }) => Promise<{ success: boolean; message: string }>;
+  }) => Promise<{ success: boolean; message: string; warning?: string }>;
   establishSession: (token: string) => Promise<UserProfile>;
   clearSession: () => void;
   logout: () => Promise<void>;
@@ -187,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         message: result.conflict
           ? 'Chọn bản tiến trình để vào game.'
           : `Chào mừng trở lại, ${result.player.display_name}!`,
+        ...(result.syncWarning ? { warning: result.syncWarning } : {}),
       };
     } catch (error) {
       return {
@@ -222,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       message: result.conflict
         ? 'Chọn bản tiến trình để vào game.'
         : `Tạo tài khoản thành công! Xin chào ${displayName}.`,
+      ...(result.syncWarning ? { warning: result.syncWarning } : {}),
     };
   }, []);
 

@@ -6,6 +6,7 @@ import {
   LogoutOutlined as LogoutIcon,
 } from '@mui/icons-material'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
 import { useAiHubAuth } from './auth-context'
 import { useAiHubWorkspace } from './workspace-context'
 import { AiHubLoadingState } from './components/AiHubState'
@@ -53,11 +54,22 @@ export function ProtectedAiHubRoute() {
   const location = useLocation()
   const navigate = useNavigate()
   const { lang } = useLanguage()
-  const { status, isAdmin: isAiHubAdmin, logout } = useAiHubAuth()
+  const { status, isAdmin: isAiHubAdmin, establishSessionFromGame, logout } = useAiHubAuth()
   const { user, isAuthenticated } = useAuth()
   const { setWorkspaceId } = useAiHubWorkspace()
 
-  const isAuthorized = isAiHubAdmin || (isAuthenticated && user?.role === 'admin')
+  const gameAdminAvailable = isAuthenticated && user && (user.role === 'admin' || user.role === 'owner')
+  const isAuthorized = isAiHubAdmin || gameAdminAvailable
+
+  // Auto-establish AI Hub session from game session when available.
+  // This avoids requiring the admin to re-enter credentials.
+  useEffect(() => {
+    if (gameAdminAvailable && !isAiHubAdmin) {
+      establishSessionFromGame().catch(() => {
+        // Fall through to login page if SSO fails
+      })
+    }
+  }, [gameAdminAvailable, isAiHubAdmin, establishSessionFromGame])
 
   if (status === 'loading' && !isAuthorized) return <AiHubLoadingState />
   if (!isAuthorized) {

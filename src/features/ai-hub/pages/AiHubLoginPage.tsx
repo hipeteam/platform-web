@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Box, Button, Card, CardContent, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, CardContent, Divider, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material'
 import { Visibility as VisibilityIcon, VisibilityOff as VisibilityOffIcon } from '@mui/icons-material'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { loginAiHubAdmin } from '../api'
@@ -24,7 +24,7 @@ function getSafeReturnPath(candidate: unknown): string {
 export function AiHubLoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { establishSession, isAdmin, status } = useAiHubAuth()
+  const { establishSession, establishSessionFromGame, isAdmin, status } = useAiHubAuth()
   const { user, isAuthenticated } = useAuth()
   const { setWorkspaceId } = useAiHubWorkspace()
   const { t } = useLanguage()
@@ -33,6 +33,7 @@ export function AiHubLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [usingGameSession, setUsingGameSession] = useState(false)
 
   const isAlreadyAdmin = isAdmin || (isAuthenticated && user?.role === 'admin')
 
@@ -56,14 +57,53 @@ export function AiHubLoginPage() {
     }
   }
 
-  if (status === 'loading') return <AiHubLoadingState />
+  const handleGameSessionLogin = async () => {
+    setUsingGameSession(true)
+    setError(null)
+    try {
+      await establishSessionFromGame()
+      navigate(returnTo, { replace: true })
+    } catch {
+      setError(t('Tài khoản game không có quyền admin.', 'Game account does not have admin privileges.'))
+    } finally {
+      setUsingGameSession(false)
+    }
+  }
+
+  if (status === 'loading' && !isAuthenticated) return <AiHubLoadingState />
   // Đã đăng nhập rồi → đi thẳng đến returnTo (hoặc dashboard mặc định)
   if (isAlreadyAdmin) return <Navigate to={returnTo} replace />
+
+  // If user is authenticated in game but not yet in AI Hub, show SSO option
+  const gameAdminAvailable = isAuthenticated && user && (user.role === 'admin' || user.role === 'owner')
 
   return (
     <Box sx={{ maxWidth: 440, mx: 'auto', mt: 8 }}>
       <Card>
         <CardContent>
+          {gameAdminAvailable && (
+            <>
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {t('Đã đăng nhập bằng tài khoản game với quyền admin.', 'You are already signed in with an admin game account.')}
+              </Alert>
+              <Button
+                variant="contained"
+                color="primary"
+                fullWidth
+                disabled={usingGameSession}
+                onClick={handleGameSessionLogin}
+                sx={{ mb: 2 }}
+              >
+                {usingGameSession
+                  ? t('Đang kết nối…', 'Connecting…')
+                  : t('Dùng phiên đăng nhập game để vào AI Hub', 'Use game session to access AI Hub')}
+              </Button>
+              <Divider sx={{ my: 1 }} />
+              <Typography color="text.secondary" variant="body2" align="center" sx={{ mb: 2 }}>
+                {t('hoặc đăng nhập bằng mật khẩu admin', 'or sign in with admin password')}
+              </Typography>
+            </>
+          )}
           <Stack component="form" spacing={2} onSubmit={submit}>
             <Typography variant="h4">{t('Đăng nhập quản trị', 'Admin login')}</Typography>
             <Typography color="text.secondary">

@@ -17,7 +17,8 @@ export interface CloudPlayer {
   username: string;
   email: string;
   display_name: string;
-  role?: 'admin' | 'developer' | 'member';
+  role?: 'admin' | 'developer' | 'member' | 'owner';
+  must_change_password?: boolean;
   starter_claimed?: boolean;
   created_at?: string;
   last_login_at?: string;
@@ -38,10 +39,13 @@ export interface CloudConnectResult {
   ok: boolean;
   message: string;
   conflict: boolean;
+  syncWarning?: string;
   player?: CloudPlayer;
 }
 
 let pushTimer: number | null = null;
+let pushInFlight = false;
+let pushQueued = false;
 let conflictListener: ConflictListener | null = null;
 let saveListener: SaveListener | null = null;
 let sessionListener: SessionListener | null = null;
@@ -199,23 +203,10 @@ async function uploadSlot(accountId: string, snapshot: AnimaSaveSnapshot, baseRe
 
 export async function loginExistingCloud(usernameOrEmail: string, password: string): Promise<CloudPlayer> {
   try {
-    let response;
-    try {
-      response = await api.post<{ token: string; player: CloudPlayer }>('/auth/login', {
-        username: usernameOrEmail,
-        password,
-      });
-    } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (status === 404) {
-        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
-          username: usernameOrEmail,
-          password,
-        });
-      } else {
-        throw error;
-      }
-    }
+    const response = await api.post<{ token: string; player: CloudPlayer }>('/auth/login', {
+      username: usernameOrEmail,
+      password,
+    });
     storeCloudSession(response.data.token, response.data.player);
     await reconcileSave(response.data.player.id);
     return response.data.player;
@@ -231,6 +222,7 @@ export async function connectCloudAccount(input: {
   password: string;
   email: string;
   displayName: string;
+  signal?: AbortSignal;
 }): Promise<CloudConnectResult> {
   try {
     const path = input.mode === 'register' ? '/auth/register' : '/auth/login';
@@ -242,28 +234,34 @@ export async function connectCloudAccount(input: {
         password: input.password,
       }
       : { username: input.username, password: input.password };
-    let response;
-    try {
-      response = await api.post<{ token: string; player: CloudPlayer }>(path, body);
-    } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (input.mode === 'login' && status === 404) {
-        response = await api.post<{ token: string; player: CloudPlayer }>('/anima/accounts/login', {
-          username: input.username,
-          password: input.password,
-        });
-      } else {
-        throw error;
-      }
-    }
+    const response = await api.post<{ token: string; player: CloudPlayer }>(path, body, { signal: input.signal });
     storeCloudSession(response.data.token, response.data.player);
-    const conflict = await reconcileSave(response.data.player.id);
-    return {
-      ok: true,
-      conflict,
-      player: response.data.player,
-      message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
-    };
+    try {
+      const conflict = await reconcileSave(response.data.player.id);
+      return {
+        ok: true,
+        conflict,
+        player: response.data.player,
+        message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
+      };
+    } catch (error) {
+      activeConflict = null;
+      conflictListener?.(null);
+      setActiveAccountGuestId(null);
+      if (beastInventoryService.getActiveSlot() !== 'guest') {
+        beastInventoryService.switchSlot('guest');
+      }
+      return {
+        ok: true,
+        conflict: false,
+        player: response.data.player,
+        message: 'Đã đăng nhập thành công.',
+        syncWarning: getApiErrorMessage(
+          error,
+          'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
+        ),
+      };
+    }
   } catch (error) {
     discardCloudSession();
     return {
@@ -375,8 +373,13 @@ async function pushActiveSave(): Promise<void> {
   if (!player || activeConflict) return;
   const slot = slotFor(player.id);
   if (beastInventoryService.getActiveSlot() !== slot) return;
-  const snapshot = beastInventoryService.exportSnapshot();
+  if (pushInFlight) {
+    pushQueued = true;
+    return;
+  }
+  pushInFlight = true;
   try {
+    const snapshot = beastInventoryService.exportSnapshot();
     const revision = await writeCloud(snapshot, readRevision(slot));
     writeRevision(slot, revision);
   } catch (error) {
@@ -395,14 +398,22 @@ async function pushActiveSave(): Promise<void> {
         // The rejected save stays off the account.
       }
     }
+  } finally {
+    pushInFlight = false;
+    if (pushQueued) {
+      pushQueued = false;
+      scheduleCloudPush();
+    }
   }
 }
 
-setInventoryCloudListener(() => {
+function scheduleCloudPush(): void {
   if (typeof window === 'undefined') return;
   if (pushTimer) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
     void pushActiveSave();
   }, 800);
-});
+}
+
+setInventoryCloudListener(scheduleCloudPush);

@@ -23,9 +23,11 @@ export interface UserProfile {
   displayName: string;
   email: string;
   avatarUrl?: string;
-  role: 'developer' | 'member' | 'admin';
+  role: 'developer' | 'member' | 'admin' | 'owner';
   createdAt: string;
   lastLoginAt: string;
+  mustChangePassword: boolean;
+  isAdmin: boolean;
 }
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
@@ -34,13 +36,13 @@ export interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
   status: AuthStatus;
-  login: (usernameOrEmail: string, password: string) => Promise<{ success: boolean; message: string }>;
+  login: (usernameOrEmail: string, password: string, signal?: AbortSignal) => Promise<{ success: boolean; message: string; warning?: string }>;
   register: (data: {
     username: string;
     displayName: string;
     email: string;
     password: string;
-  }) => Promise<{ success: boolean; message: string }>;
+  }) => Promise<{ success: boolean; message: string; warning?: string }>;
   establishSession: (token: string) => Promise<UserProfile>;
   clearSession: () => void;
   logout: () => Promise<void>;
@@ -51,14 +53,17 @@ export interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 function profileFromPlayer(player: CloudPlayer): UserProfile {
+  const role = (player.role ?? 'member') as UserProfile['role'];
   return {
     id: player.id,
     username: player.username,
     displayName: player.display_name,
     email: player.email,
-    role: player.role ?? 'member',
+    role,
     createdAt: player.created_at ?? new Date().toISOString(),
     lastLoginAt: player.last_login_at ?? new Date().toISOString(),
+    mustChangePassword: Boolean((player as any).must_change_password),
+    isAdmin: role === 'admin' || role === 'owner',
   };
 }
 
@@ -161,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (usernameOrEmail: string, password: string) => {
+  const login = useCallback(async (usernameOrEmail: string, password: string, signal?: AbortSignal) => {
     const query = usernameOrEmail.trim().toLowerCase();
     try {
       const result = await connectCloudAccount({
@@ -170,6 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: query,
         displayName: query,
         password,
+        signal,
       });
       if (!result.ok || !result.player) {
         return { success: false, message: result.message };
@@ -181,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         message: result.conflict
           ? 'Chọn bản tiến trình để vào game.'
           : `Chào mừng trở lại, ${result.player.display_name}!`,
+        ...(result.syncWarning ? { warning: result.syncWarning } : {}),
       };
     } catch (error) {
       return {
@@ -216,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       message: result.conflict
         ? 'Chọn bản tiến trình để vào game.'
         : `Tạo tài khoản thành công! Xin chào ${displayName}.`,
+      ...(result.syncWarning ? { warning: result.syncWarning } : {}),
     };
   }, []);
 

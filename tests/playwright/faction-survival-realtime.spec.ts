@@ -192,20 +192,37 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
     });
   });
 
-  await page.goto('/games/faction-survival');
-  await page.evaluate(() => {
-    window.localStorage.setItem('devnexus_auth_current_user', JSON.stringify({
-      id: 'player-blue',
-      username: 'player-blue',
-      displayName: 'Player Blue',
-      email: 'player-blue@example.test',
-      role: 'member',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      lastLoginAt: '2026-01-01T00:00:00.000Z',
-    }));
-    window.localStorage.setItem('anima_cloud_token', 'e2e-test-token');
+  const playerBlue = {
+    id: 'player-blue',
+    username: 'player-blue',
+    display_name: 'Player Blue',
+    email: 'player-blue@example.test',
+    role: 'member',
+    created_at: '2026-01-01T00:00:00.000Z',
+    last_login_at: '2026-01-01T00:00:00.000Z',
+    must_change_password: false,
+  };
+  await page.route('**/api/auth/refresh', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'e2e-test-token',
+        token_type: 'bearer',
+        expires_in: 3600,
+        player: playerBlue,
+      }),
+    });
   });
-  await page.reload();
+  await page.route('**/api/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(playerBlue),
+    });
+  });
+
+  await page.goto('/games/faction-survival');
   await expect(page.getByLabel(/signed in|đã đăng nhập/i)).toBeVisible();
   await page.getByRole('button', { name: /practice with bots|luyện tập với bot/i }).click();
   await expect(page.locator('.fs-bot-setup')).toBeVisible();
@@ -222,7 +239,7 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
   await page.getByRole('button', { name: /join room|vào phòng|connect to room|kết nối phòng/i }).click();
   await expect(page.getByRole('heading', { name: /lobby|sảnh chờ/i })).toBeVisible();
   await expect(page.getByText('player-red')).toBeVisible();
-  await expect(page.getByRole('button', { name: new RegExp(`copy room code ${roomId}|sao chép mã phòng ${roomId}`, 'i') })).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`copy room code ${roomId}|sao chép mã phòng ${roomId}`, 'i') }).first()).toBeVisible();
 
   await page.getByRole('button', { name: /ready|sẵn sàng/i }).click();
   await expect(page.getByRole('button', { name: /start match|bắt đầu trận/i })).toBeEnabled();
@@ -240,17 +257,17 @@ test('joins a realtime lobby, starts a match and renders server-authoritative st
   await expect(page.getByRole('button', { name: /move up|di chuyển lên/i })).toBeVisible();
   if (test.info().project.name === 'mobile-320') {
     await expect(page.locator('nav')).not.toBeVisible();
-    await expect(page.getByRole('link', { name: /game hub|trung tâm trò chơi/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /game hub|trung tâm trò chơi|home|trang chủ/i })).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const accessibility = await new AxeBuilder({ page }).include('main').analyze();
   expect(accessibility.violations).toEqual([]);
 
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyD');
   await expect.poll(() => clientMessages.some((message) => message.type === 'FS_INPUT_INTENT' && message.dx === 1)).toBe(true);
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('KeyD');
 
-  await page.getByLabel(/target|mục tiêu/i).click();
+  await page.getByRole('combobox', { name: /target|mục tiêu/i }).click();
   await page.getByRole('option', { name: /player-red/i }).click();
   await page.getByRole('button', { name: /attack opposing target|tấn công mục tiêu/i }).click();
   await expect(page.getByRole('alert')).toContainText(/server accepted|máy chủ đã nhận/i);

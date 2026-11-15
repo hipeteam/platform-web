@@ -709,7 +709,11 @@ export function FactionSurvivalPage() {
     event: ReactPointerEvent<HTMLButtonElement>,
     direction: { dx: number; dy: number; facing: 'LEFT' | 'RIGHT' }
   ) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events in tests may not have an active pointerId.
+    }
     movementPointerIdRef.current = event.pointerId;
     heldDirectionRef.current = direction;
   };
@@ -1026,7 +1030,7 @@ export function FactionSurvivalPage() {
                 onClick={() => setAuthModalOpen(true)}
                 sx={{ textTransform: 'none', py: 0.25, px: 1, minHeight: 0 }}
               >
-                {t('Đăng nhập ngay', 'Sign in now')}
+                {t('Đăng nhập', 'Sign in now')}
               </Button>
             </Stack>
           )}

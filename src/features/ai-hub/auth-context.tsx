@@ -13,6 +13,7 @@ interface AiHubAuthContextValue {
   isAuthenticated: boolean;
   isAdmin: boolean;
   establishSession: (token: string, expiresIn?: number) => Promise<void>;
+  establishSessionFromGame: () => Promise<void>;
   clearToken: () => void;
   logout: () => Promise<void>;
 }
@@ -45,7 +46,7 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
       email: auth.user.email,
       display_name: auth.user.displayName,
       roles: [auth.user.role],
-      scopes: auth.user.role === 'admin' ? ['ai_hub:admin'] : [],
+      scopes: auth.user.role === 'admin' || auth.user.role === 'owner' ? ['ai_hub:admin'] : [],
     };
   }, [auth.user]);
 
@@ -53,11 +54,25 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
 
   const establishSession = useCallback(async (nextToken: string) => {
     const user = await auth.establishSession(nextToken);
-    if (user.role !== 'admin') {
+    if (user.role !== 'admin' && user.role !== 'owner') {
       auth.clearSession();
       throw new Error('AI Hub admin access required');
     }
     setToken(getAccessToken());
+  }, [auth]);
+
+  const establishSessionFromGame = useCallback(async () => {
+    if (!auth.user) {
+      throw new Error('No game session available');
+    }
+    if (auth.user.role !== 'admin' && auth.user.role !== 'owner') {
+      throw new Error('Game account does not have admin privileges');
+    }
+    // Re-use the existing game session token for AI Hub access.
+    const currentToken = getAccessToken();
+    if (currentToken) {
+      setToken(currentToken);
+    }
   }, [auth]);
 
   const clearToken = useCallback(() => {
@@ -77,9 +92,10 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
     isAuthenticated: auth.isAuthenticated,
     isAdmin,
     establishSession,
+    establishSessionFromGame,
     clearToken,
     logout,
-  }), [token, identity, auth.status, auth.isAuthenticated, isAdmin, establishSession, clearToken, logout]);
+  }), [token, identity, auth.status, auth.isAuthenticated, isAdmin, establishSession, establishSessionFromGame, clearToken, logout]);
 
   return <AiHubAuthContext.Provider value={value}>{children}</AiHubAuthContext.Provider>;
 }

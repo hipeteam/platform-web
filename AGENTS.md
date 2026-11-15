@@ -30,8 +30,26 @@ Verify these paths before editing and update this section if the repository diff
 - Axios client, TanStack Query contracts, and frontend-backend integration: `.agents/skills/api-client/SKILL.md`
 - Reviews: `.agents/skills/code-review/SKILL.md`
 - Large or unclear tasks: `.agents/skills/token-optimization/SKILL.md`
+- Agentic development workflow (Superpowers): `.agents/skills/superpowers/SKILL.md`
+- Browser E2E testing (Playwright + axe-core): `.agents/skills/browser-testing/SKILL.md`
+- 3D asset QA (glTF validation, runtime inspection): `.agents/skills/3d-asset-qa/SKILL.md`
+- Asset pipeline (2D/3D generation, visual bible, inventory): `.agents/skills/asset-pipeline/SKILL.md`
 
 Load the full `SKILL.md` for the relevant listed skill before specialized work; skill routing is not a substitute for loading it. Do not install a duplicate skill when one already exists. If a reusable skill is genuinely missing and directly needed, add it under `.agents/skills/` and document its routing here.
+
+## Superpowers Workflow
+
+For structured feature development, use the Superpowers agentic skills framework (obra/superpowers):
+
+- `superpowers:brainstorming` — before any new UI feature/behavior change
+- `superpowers:writing-plans` — after design approval, write implementation plan
+- `superpowers:test-driven-development` — before writing production code (vitest/playwright)
+- `superpowers:subagent-driven-development` — execute plan with per-task subagents
+- `superpowers:requesting-code-review` — before merge or after major feature
+- `superpowers:finishing-a-development-branch` — finish branch: test, present options, merge/PR/cleanup
+
+Invoke with: *"Tôi muốn dùng kỹ năng superpowers:<tên-kỹ-năng>"*.
+
 
 ## Frontend Discovery
 

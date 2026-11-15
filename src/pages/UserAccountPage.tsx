@@ -149,7 +149,7 @@ export const UserAccountPage: React.FC = () => {
     navigate('/');
   };
 
-  // Route Guard: Nếu chưa đăng nhập, hiển thị thông báo bảo mật và nút đăng nhập ngay
+  // Route Guard: Nếu chưa đăng nhập, hiển thị thông báo bảo mật và nút đăng nhập
   if (!isAuthenticated || !user) {
     return (
       <Box
@@ -210,7 +210,7 @@ export const UserAccountPage: React.FC = () => {
                 boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
               }}
             >
-              Đăng nhập ngay
+              Đăng nhập
             </Button>
             <Button
               component={RouterLink}

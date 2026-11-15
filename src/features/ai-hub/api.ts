@@ -24,7 +24,7 @@ export interface AiHubLoginResponse {
 }
 
 export async function loginAiHubAdmin(username: string, password: string): Promise<AiHubLoginResponse> {
-  const { data } = await client.post<AiHubLoginResponse>('/ai-hub/auth/login', { username, password })
+  const { data } = await client.post<AiHubLoginResponse>('/auth/login', { username, password })
   return data
 }
 

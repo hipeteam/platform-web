@@ -1,3 +1,8 @@
+---
+name: frontend-ui
+description: "Work on Vite React UI, routing, MUI components, theme, and page layout."
+---
+
 # Frontend UI
 
 ## Name

@@ -290,13 +290,16 @@ function storageGet(base: string): string | null {
 }
 
 function storageSet(base: string, value: string): void {
+  let changed = true;
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(slotKey(base), value);
+    const key = slotKey(base);
+    changed = localStorage.getItem(key) !== value;
+    if (changed) localStorage.setItem(key, value);
   } catch {
     // ignore
   }
-  if (suppressCloudPush === 0) cloudPushListener?.();
+  if (changed && suppressCloudPush === 0) cloudPushListener?.();
 }
 
 function storageRemove(base: string): void {

@@ -23,7 +23,7 @@ vi.mock('@/services/api', () => ({
 }));
 
 import { getOrCreateGuestId } from '../guest-auth';
-import { beastInventoryService, createStarterBeast } from './beastInventoryService';
+import { beastInventoryService, createStarterBeast, setInventoryCloudListener } from './beastInventoryService';
 import {
   connectCloudAccount,
   hasPendingSaveConflict,
@@ -55,8 +55,21 @@ describe('account cloud sync', () => {
     get.mockReset();
     put.mockReset();
     patch.mockReset();
+    setInventoryCloudListener(null);
     logoutCloudAccount();
     beastInventoryService.resetForTests();
+  });
+
+  it('does not schedule cloud sync for repeated writes of the same save value', () => {
+    const listener = vi.fn();
+    setInventoryCloudListener(listener);
+    const resources = beastInventoryService.getResources();
+
+    beastInventoryService.saveResources(resources);
+    beastInventoryService.saveResources(resources);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    setInventoryCloudListener(null);
   });
 
   it('does not register a server account when the password is rejected', async () => {
@@ -74,7 +87,44 @@ describe('account cloud sync', () => {
     expect(result.message).toBe('Mật khẩu không đúng.');
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][0]).toBe('/auth/login');
+    expect(post.mock.calls[0][1]).toEqual({ username: 'nova', password: 'secret12' });
     expect(localStorage.getItem('anima_cloud_token')).toBeNull();
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
+  });
+
+  it('does not fall back to a retired login route', async () => {
+    post.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Not Found' } } });
+
+    const result = await connectCloudAccount({
+      mode: 'login',
+      username: 'nova',
+      email: 'nova@example.com',
+      displayName: 'Nova',
+      password: 'secret12',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toBe('/auth/login');
+  });
+
+  it('keeps the authenticated session when save reconciliation fails', async () => {
+    post.mockResolvedValueOnce({ data: { token: 'tok', player } });
+    get.mockRejectedValueOnce({ response: { status: 502 } });
+
+    const result = await connectCloudAccount({
+      mode: 'login',
+      username: player.username,
+      email: player.email,
+      displayName: player.display_name,
+      password: 'secret12',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.player).toEqual(player);
+    expect(result.syncWarning).toContain('chưa đồng bộ được tiến trình game');
+    expect(getAccessToken()).toBe('tok');
+    expect(JSON.parse(localStorage.getItem('anima_cloud_player') || '{}')).toEqual(player);
     expect(beastInventoryService.getActiveSlot()).toBe('guest');
   });
 

@@ -244,7 +244,7 @@
 }
 
 .fs-intro-grid--connected .fs-room-panel__heading,
-.fs-intro-grid--connected .fs-room-fields,
+.fs-intro-grid--connected .fs-room-fields > :not(.fs-connection-status),
 .fs-intro-grid--connected .fs-mode-switch {
   display: none !important;
 }

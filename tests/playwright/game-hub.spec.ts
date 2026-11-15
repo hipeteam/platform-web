@@ -23,19 +23,20 @@ test.describe('Game Hub', () => {
     await page.goto('/games/faction-survival');
 
     await expect(page.getByRole('heading', { name: 'Faction Survival Warfare' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /game room|phòng chơi/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /play with friends|chơi cùng bạn/i })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /room code|mã phòng/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /connect to room|kết nối phòng/i })).toBeDisabled();
-    await expect(page.getByText(/prototype|bản thử nghiệm/i).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /join room|vào phòng/i })).toBeDisabled();
+    await expect(page.getByText(/realtime 2d battlefield|chiến trường 2d realtime/i).first()).toBeVisible();
     await expect(page.locator('main canvas')).toHaveCount(0);
   });
 
   test('explains that an authenticated session is required for a realtime ticket', async ({ page }) => {
     await page.goto('/games/faction-survival');
+    await expect(page.getByText(/sign-in is required|cần đăng nhập tài khoản/i)).toBeVisible();
     await page.getByRole('textbox', { name: /room code|mã phòng/i }).fill('test-room');
-    await page.getByRole('button', { name: /connect to room|kết nối phòng/i }).click();
+    await page.getByRole('button', { name: /join room|vào phòng/i }).click();
 
-    await expect(page.getByRole('alert')).toContainText(/authentication required|đăng nhập/i);
+    await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('launches the existing Anima Arena route from the catalog', async ({ page }) => {

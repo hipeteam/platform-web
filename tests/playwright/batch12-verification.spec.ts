@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-const FRONTEND_URL = 'http://localhost:3001';
-const FACTION_SURVIVAL_URL = `${FRONTEND_URL}/games/faction-survival`;
+const FACTION_SURVIVAL_URL = '/games/faction-survival';
 
 async function waitForPhaserReady(page: Page) {
   await page.waitForFunction(() => {

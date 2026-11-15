@@ -9,8 +9,10 @@ test.describe('Game Hub', () => {
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anima Arena' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Faction Survival Warfare' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Happy Club' })).toHaveCount(0);
     await expect(page.getByText(/prototype|bản thử nghiệm/i).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /open prototype|mở bản thử nghiệm/i })).toHaveAttribute(
+    const factionCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Faction Survival Warfare' }) });
+    await expect(factionCard.getByRole('link', { name: /open prototype|mở bản thử nghiệm/i })).toHaveAttribute(
       'href',
       '/games/faction-survival'
     );

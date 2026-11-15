@@ -4,7 +4,6 @@ import {
   resolveEffectivePresentation,
   getCreaturePresentationInfo,
   TARGET_2D_SPECIES,
-  TARGET_2_5D_SPECIES,
 } from './creaturePresentationResolver';
 import { BEAST_CATALOG } from './beastCatalog';
 import { hasSuitableBeastModel, resolveBeastModelUrl } from './beastModelCatalog';

@@ -14,7 +14,6 @@ import {
   evolveShardCost,
 } from './beastEconomy';
 import { resolveBeastModelUrl, hasSuitableBeastModel } from './beastModelCatalog';
-import type { BeastRarity, PlayerBeast } from '../types/beast.types';
 
 describe('Phase 4B-3 Evolution & Progression Contract Audit', () => {
   beforeEach(() => {

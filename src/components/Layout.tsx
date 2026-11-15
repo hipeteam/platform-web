@@ -18,6 +18,7 @@ import {
   MenuBookOutlined as MenuBookIcon,
   SportsEsportsOutlined as GameIcon,
   WbTwilightOutlined as DaylightIcon,
+  AccountTreeOutlined as AccountTreeIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
@@ -83,6 +84,12 @@ export function Layout({ children }: LayoutProps) {
       shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
       icon: <MenuBookIcon />,
     },
+    {
+      path: '/admin/agentflow',
+      label: lang === 'vi' ? 'AgentFlow' : 'AgentFlow',
+      shortLabel: 'AF',
+      icon: <AccountTreeIcon />,
+    },
 
   ], [lang]);
 
@@ -94,7 +101,12 @@ export function Layout({ children }: LayoutProps) {
       return location.pathname === '/hub';
     }
     if (path === '/games') {
-      return location.pathname.startsWith('/games') || location.pathname.startsWith('/anima-arena') || location.pathname === '/arena';
+      return (
+        location.pathname.startsWith('/games') ||
+        location.pathname.startsWith('/anima-arena') ||
+        location.pathname === '/arena' ||
+        location.pathname.startsWith('/happy-club')
+      );
     }
     if (path === '/tablesnap') {
       return location.pathname.startsWith('/tablesnap') || location.pathname === '/table-schema';
@@ -106,7 +118,8 @@ export function Layout({ children }: LayoutProps) {
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
   const isArenaImmersive = location.pathname.startsWith('/anima-arena');
   const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
-  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame;
+  const isHappyClubMatch = /^\/happy-club\/rooms\/[^/]+/.test(location.pathname);
+  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isHappyClubMatch;
 
   // Shared glass surface styling tokens
   const glassSurface = {

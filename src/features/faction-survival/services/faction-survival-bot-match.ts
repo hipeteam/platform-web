@@ -1,11 +1,8 @@
 import { FS_PROTOCOL_VERSION, MatchMode, MapVariantId } from '../types/protocol';
 import {
-  FACTION_BASES,
   getFactionSpawnPoint,
   moveToPlayableWorld,
   getCurrentMapDefinition,
-  getBlockedZoneRects,
-  getControlPoints,
   setCurrentMapVariant,
 } from '../game/factionSurvivalCollision';
 import type {

@@ -21,6 +21,15 @@ export const gameCatalog = [
     href: '/anima-arena',
   },
   {
+    id: 'happy-club',
+    title: 'Happy Club',
+    subtitle: 'Realtime party mini-games',
+    description:
+      'Create or join a room and play server-authoritative Color Rush with friends in real time.',
+    availability: 'prototype',
+    href: '/happy-club',
+  },
+  {
     id: 'birdie-bash',
     title: 'Birdie Bash',
     subtitle: 'Cute 3D badminton game in your browser',

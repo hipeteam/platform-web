@@ -18,7 +18,6 @@ import {
   clampToPlayableWorld,
   WORLD_HEIGHT,
   WORLD_WIDTH,
-  getCurrentMapDefinition,
   getBlockedZoneRects,
   getFactionBases,
   getControlPoints,
@@ -709,7 +708,6 @@ export class FactionSurvivalScene extends Phaser.Scene {
   private currentMapVariant: MapVariantId = 'PLAINS_VALLEY';
 
   private drawWorld(): void {
-    const mapDef = getCurrentMapDefinition();
     const palette = MAP_VARIANT_PALETTES[this.currentMapVariant] || MAP_VARIANT_PALETTES.PLAINS_VALLEY;
     this.cameras.main.setBackgroundColor('#0e1b1f');
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);

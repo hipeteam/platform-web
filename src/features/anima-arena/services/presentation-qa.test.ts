@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BEAST_CATALOG } from './beastCatalog';
 import { resolveCreaturePresentation, resolveEffectivePresentation, getCreaturePresentationInfo } from './creaturePresentationResolver';
-import { hasSuitableBeastModel, resolveBeastModelUrl } from './beastModelCatalog';
+import { hasSuitableBeastModel } from './beastModelCatalog';
 import { resolveBeastThumbnailUrl } from '../components/BeastThumbnail';
 
 describe('Phase 4E: Visual QA & Presentation Integration Verification', () => {

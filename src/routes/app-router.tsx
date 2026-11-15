@@ -22,6 +22,12 @@ const ExtensionHubPage = lazy(() =>
 const GameHubPage = lazy(() =>
   import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
 );
+const HappyClubLobbyPage = lazy(() =>
+  import('@/features/happy-club').then((m) => ({ default: m.HappyClubLobbyPage }))
+);
+const HappyClubRoomPage = lazy(() =>
+  import('@/features/happy-club').then((m) => ({ default: m.HappyClubRoomPage }))
+);
 const FactionSurvivalPage = lazy(() =>
   import('@/features/faction-survival/FactionSurvivalPage').then((m) => ({ default: m.FactionSurvivalPage }))
 );
@@ -89,6 +95,41 @@ const UserAccountPage = lazy(() =>
 const ProtectedAiHubRoute = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
 );
+
+// AgentFlow pages
+const AgentFlowDashboardPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.AgentFlowDashboardPage }))
+);
+const AgentsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.AgentsPage }))
+);
+const ProvidersPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.ProvidersPage }))
+);
+const WorkflowsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.WorkflowsPage }))
+);
+const RunsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.RunsPage }))
+);
+const RunDetailPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.RunDetailPage }))
+);
+const ApprovalsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.ApprovalsPage }))
+);
+const WorkspacesPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.WorkspacesPage }))
+);
+const MCPPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.MCPPage }))
+);
+const SkillsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.SkillsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.SettingsPage }))
+);
 function RouteLoadingFallback() {
   return (
     <Box
@@ -119,6 +160,20 @@ function ProtectedLoveLabRoute() {
   return <LoveLabDashboard />;
 }
 
+/**
+ * Happy Club prototype: chỉ hiển thị cho tài khoản admin.
+ */
+function ProtectedHappyClubRoute() {
+  const { user, status } = useAuth();
+  if (status === 'loading') {
+    return <RouteLoadingFallback />;
+  }
+  if (user?.role !== 'admin') {
+    return <Navigate to="/games" replace />;
+  }
+  return <Outlet />;
+}
+
 export const appRouter = createBrowserRouter([
   {
     path: '/',
@@ -137,6 +192,13 @@ export const appRouter = createBrowserRouter([
       { path: 'games', element: <GameHubPage /> },
       { path: 'games/birdie-bash', element: <GameHubPage /> },
       { path: 'games/faction-survival', element: <FactionSurvivalPage /> },
+      {
+        element: <ProtectedHappyClubRoute />,
+        children: [
+          { path: 'happy-club', element: <HappyClubLobbyPage /> },
+          { path: 'happy-club/rooms/:roomCode', element: <HappyClubRoomPage /> },
+        ],
+      },
       ...(FactionSurvivalArtPrototypePage
         ? [{ path: '__prototypes/faction-survival-art', element: <FactionSurvivalArtPrototypePage /> }]
         : []),
@@ -177,6 +239,17 @@ export const appRouter = createBrowserRouter([
           { path: 'admin/ai-hub/activity', element: <AiHubActivityPage /> },
           { path: 'admin/ai-hub/gateway-keys', element: <AiHubGatewayKeysPage /> },
           { path: 'admin/ai-hub/quota-resets', element: <PlatformQuotaResetsPage /> },
+          { path: 'admin/agentflow', element: <AgentFlowDashboardPage /> },
+          { path: 'admin/agentflow/agents', element: <AgentsPage /> },
+          { path: 'admin/agentflow/providers', element: <ProvidersPage /> },
+          { path: 'admin/agentflow/workflows', element: <WorkflowsPage /> },
+          { path: 'admin/agentflow/runs', element: <RunsPage /> },
+          { path: 'admin/agentflow/runs/:runId', element: <RunDetailPage /> },
+          { path: 'admin/agentflow/approvals', element: <ApprovalsPage /> },
+          { path: 'admin/agentflow/workspaces', element: <WorkspacesPage /> },
+          { path: 'admin/agentflow/mcp', element: <MCPPage /> },
+          { path: 'admin/agentflow/skills', element: <SkillsPage /> },
+          { path: 'admin/agentflow/settings', element: <SettingsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

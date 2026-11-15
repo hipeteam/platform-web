@@ -17,7 +17,6 @@ import { DailyGoalsView } from '../components/utility/DailyGoalsView';
 import { LocationPickerModal } from '../components/LocationPickerModal';
 import { WeatherAtmosphereCanvas } from '../components/background/WeatherAtmosphereCanvas';
 import { DynamicSkyGradient } from '../components/background/DynamicSkyGradient';
-import { surfaceTokens, borderTokens, shadowTokens } from '@/lib/design-tokens';
 
 export const DaylightPage: React.FC = () => {
   // Theme & Language context

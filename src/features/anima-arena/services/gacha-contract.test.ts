@@ -2,15 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   BEAST_CATALOG,
   GACHA_BANNER,
-  GACHA_RARITY_RATES,
   getEvolvedSpeciesIds,
   getGachaEligibleSpecies,
-  pickGachaSpecies,
   DUPLICATE_SHARD_BY_RARITY,
 } from './beastCatalog';
-import { resolveBeastModelUrl, hasSuitableBeastModel } from './beastModelCatalog';
+import { hasSuitableBeastModel } from './beastModelCatalog';
 import { beastInventoryService, createStarterBeast } from './beastInventoryService';
-import type { BeastRarity, PlayerBeast } from '../types/beast.types';
 
 describe('Phase 4B-1 Gacha Contract & Economy Verification', () => {
   beforeEach(() => {

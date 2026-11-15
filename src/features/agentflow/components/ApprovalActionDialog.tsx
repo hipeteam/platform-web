@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material'
+import type { AgentFlowApproval } from '../types'
+
+interface ApprovalActionDialogProps {
+  open: boolean
+  approval: AgentFlowApproval | null
+  onClose: () => void
+  onConfirm: (status: 'approved' | 'rejected', note?: string) => void
+  loading?: boolean
+}
+
+export function ApprovalActionDialog({ open, approval, onClose, onConfirm, loading }: ApprovalActionDialogProps) {
+  const [status, setStatus] = useState<'approved' | 'rejected'>('approved')
+  const [note, setNote] = useState('')
+
+  if (!approval) return null
+
+  const handleConfirm = () => {
+    onConfirm(status, note.trim() || undefined)
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle>Duyệt yêu cầu</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" color="text.secondary" paragraph>
+          Step: <strong>{approval.step_id}</strong> - Hành động: <strong>{approval.action}</strong>
+        </Typography>
+        <Typography variant="body2" color="text.secondary" paragraph>
+          Mức độ rủi ro: <strong>{approval.risk_level}</strong>
+        </Typography>
+        
+        <FormControl component="fieldset" sx={{ mt: 2, mb: 1 }}>
+          <FormLabel component="legend">Quyết định</FormLabel>
+          <RadioGroup value={status} onChange={(e) => setStatus(e.target.value as 'approved' | 'rejected')} row>
+            <FormControlLabel value="approved" control={<Radio />} label="Phê duyệt" />
+            <FormControlLabel value="rejected" control={<Radio />} label="Từ chối" />
+          </RadioGroup>
+        </FormControl>
+
+        <TextField
+          label="Ghi chú (tùy chọn)"
+          multiline
+          rows={3}
+          fullWidth
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Lý do phê duyệt/từ chối..."
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={loading}>Hủy</Button>
+        <Button 
+          variant="contained" 
+          color={status === 'approved' ? 'success' : 'error'} 
+          onClick={handleConfirm} 
+          disabled={loading}
+        >
+          {loading ? 'Đang xử lý...' : (status === 'approved' ? 'Phê duyệt' : 'Từ chối')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}

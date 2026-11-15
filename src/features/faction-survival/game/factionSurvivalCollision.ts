@@ -1,5 +1,4 @@
 import {
-  MAP_DEFINITIONS,
   MapVariantId,
   getMapDefinition,
   MapDefinition,

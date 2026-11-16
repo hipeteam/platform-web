@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Alert, Box, Stack, Typography, TextField, Button, Switch, FormControlLabel } from '@mui/material'
-import { useSettings, updateSettings } from '../api'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Card, CardContent, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
+import {
+  PageHeader,
+  QueryErrorState,
+  QueryLoadingState,
+  extractApiErrorMessage,
+  hasAdminPermission,
+  useAdminToast,
+} from '@/features/admin'
+import { useAiHubAuth } from '@/features/ai-hub/auth-context'
+import { useSettings, useUpdateSettings } from '../api'
 import type { AgentFlowSettings } from '../types'
-import { AiFlowLoadingState, AiFlowErrorState } from '../components/AiFlowState'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { getApiErrorMessage } from '@/services/api'
 
 const DEFAULT_FORM_STATE: AgentFlowSettings = {
   runtime_pairing_enabled: true,
@@ -16,10 +22,13 @@ const DEFAULT_FORM_STATE: AgentFlowSettings = {
 }
 
 export function SettingsPage() {
+  const { identity } = useAiHubAuth()
+  const canWrite = hasAdminPermission(identity, 'agentflow.settings.write')
+  const { showSuccess, showError } = useAdminToast()
+
   const query = useSettings()
-  const queryClient = useQueryClient()
+  const updateMut = useUpdateSettings()
   const [formState, setFormState] = useState<AgentFlowSettings>(DEFAULT_FORM_STATE)
-  const [saveFeedback, setSaveFeedback] = useState<{ severity: 'success' | 'error'; message: string } | null>(null)
 
   useEffect(() => {
     if (query.data) {
@@ -27,23 +36,27 @@ export function SettingsPage() {
     }
   }, [query.data])
 
-  const mutation = useMutation({
-    mutationFn: updateSettings,
-    onSuccess: (updated) => {
-      setFormState(updated)
-      queryClient.invalidateQueries({ queryKey: ['agentflow', 'settings'] })
-      setSaveFeedback({ severity: 'success', message: 'Đã lưu cấu hình AgentFlow.' })
-    },
-    onError: (error: unknown) => {
-      setSaveFeedback({
-        severity: 'error',
-        message: getApiErrorMessage(error, 'Không thể lưu cấu hình AgentFlow.'),
-      })
-    },
-  })
+  const isDirty = useMemo(() => {
+    const base = query.data ?? DEFAULT_FORM_STATE
+    return (
+      formState.runtime_pairing_enabled !== base.runtime_pairing_enabled ||
+      formState.execution_timeout_default !== base.execution_timeout_default ||
+      formState.output_limit_mb_default !== base.output_limit_mb_default ||
+      formState.max_steps_per_workflow !== base.max_steps_per_workflow ||
+      formState.max_retries_default !== base.max_retries_default ||
+      formState.artifact_retention_days !== base.artifact_retention_days
+    )
+  }, [formState, query.data])
 
-  if (query.isLoading) return <AiFlowLoadingState />
-  if (query.isError) return <AiFlowErrorState message="Không thể tải settings" />
+  if (query.isLoading) return <QueryLoadingState />
+  if (query.isError) {
+    return (
+      <QueryErrorState
+        message="Không thể tải cấu hình AgentFlow."
+        onRetry={() => query.refetch()}
+      />
+    )
+  }
 
   const updateNumberField = (field: keyof Omit<AgentFlowSettings, 'runtime_pairing_enabled'>, raw: string) => {
     const parsed = Number(raw)
@@ -53,80 +66,105 @@ export function SettingsPage() {
     }))
   }
 
+  const handleSave = async () => {
+    try {
+      const updated = await updateMut.mutateAsync(formState)
+      setFormState(updated)
+      showSuccess('Đã lưu cấu hình AgentFlow.')
+    } catch (err) {
+      showError(extractApiErrorMessage(err, 'Không thể lưu cấu hình AgentFlow.'))
+    }
+  }
+
   return (
-    <Stack spacing={3}>
-      <Typography variant="h4">Settings</Typography>
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Cài đặt"
+        description="Thiết lập giới hạn thực thi và kết nối runtime mặc định."
+        actions={
+          <Button
+            variant="contained"
+            size="small"
+            disabled={!canWrite || !isDirty || updateMut.isPending}
+            onClick={handleSave}
+          >
+            {updateMut.isPending ? 'Đang lưu…' : 'Lưu cấu hình'}
+          </Button>
+        }
+      />
 
-      {saveFeedback && (
-        <Alert severity={saveFeedback.severity} onClose={() => setSaveFeedback(null)}>
-          {saveFeedback.message}
-        </Alert>
-      )}
+      <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
+        <CardContent sx={{ p: 2.5 }}>
+          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
+            Kết nối Runtime
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={formState.runtime_pairing_enabled}
+                disabled={!canWrite || updateMut.isPending}
+                onChange={(e) =>
+                  setFormState((prev) => ({ ...prev, runtime_pairing_enabled: e.target.checked }))
+                }
+              />
+            }
+            label="Cho phép ghép nối runtime cục bộ"
+          />
+        </CardContent>
+      </Card>
 
-      <Box sx={{ border: 1, borderColor: 'divider', p: 3, borderRadius: 1 }}>
-        <Typography variant="h6">Runtime Pairing</Typography>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={formState.runtime_pairing_enabled}
-              onChange={(e) =>
-                setFormState((prev) => ({ ...prev, runtime_pairing_enabled: e.target.checked }))
-              }
-            />
-          }
-          label="Enable runtime pairing"
-        />
-      </Box>
-
-      <Box sx={{ border: 1, borderColor: 'divider', p: 3, borderRadius: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Typography variant="h6">Execution Defaults</Typography>
-        <TextField
-          label="Default timeout (seconds)"
-          type="number"
-          value={formState.execution_timeout_default}
-          onChange={(e) => updateNumberField('execution_timeout_default', e.target.value)}
-          fullWidth
-        />
-        <TextField
-          label="Output limit (MB)"
-          type="number"
-          value={formState.output_limit_mb_default}
-          onChange={(e) => updateNumberField('output_limit_mb_default', e.target.value)}
-          fullWidth
-        />
-        <TextField
-          label="Max steps per workflow"
-          type="number"
-          value={formState.max_steps_per_workflow}
-          onChange={(e) => updateNumberField('max_steps_per_workflow', e.target.value)}
-          fullWidth
-        />
-        <TextField
-          label="Default max retries"
-          type="number"
-          value={formState.max_retries_default}
-          onChange={(e) => updateNumberField('max_retries_default', e.target.value)}
-          fullWidth
-        />
-        <TextField
-          label="Artifact retention (days)"
-          type="number"
-          value={formState.artifact_retention_days}
-          onChange={(e) => updateNumberField('artifact_retention_days', e.target.value)}
-          fullWidth
-        />
-      </Box>
-
-      <Button
-        variant="contained"
-        onClick={() => {
-          setSaveFeedback(null)
-          mutation.mutate(formState)
-        }}
-        disabled={mutation.isPending}
-      >
-        {mutation.isPending ? 'Saving...' : 'Save Settings'}
-      </Button>
+      <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
+        <CardContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Typography variant="subtitle1" fontWeight={700}>
+            Giới hạn thực thi mặc định
+          </Typography>
+          <TextField
+            size="small"
+            label="Timeout mặc định (giây)"
+            type="number"
+            value={formState.execution_timeout_default}
+            onChange={(e) => updateNumberField('execution_timeout_default', e.target.value)}
+            disabled={!canWrite || updateMut.isPending}
+            fullWidth
+          />
+          <TextField
+            size="small"
+            label="Giới hạn output (MB)"
+            type="number"
+            value={formState.output_limit_mb_default}
+            onChange={(e) => updateNumberField('output_limit_mb_default', e.target.value)}
+            disabled={!canWrite || updateMut.isPending}
+            fullWidth
+          />
+          <TextField
+            size="small"
+            label="Số bước tối đa mỗi workflow"
+            type="number"
+            value={formState.max_steps_per_workflow}
+            onChange={(e) => updateNumberField('max_steps_per_workflow', e.target.value)}
+            disabled={!canWrite || updateMut.isPending}
+            fullWidth
+          />
+          <TextField
+            size="small"
+            label="Số lần thử lại mặc định"
+            type="number"
+            value={formState.max_retries_default}
+            onChange={(e) => updateNumberField('max_retries_default', e.target.value)}
+            disabled={!canWrite || updateMut.isPending}
+            fullWidth
+          />
+          <TextField
+            size="small"
+            label="Thời gian lưu artifact (ngày)"
+            type="number"
+            value={formState.artifact_retention_days}
+            onChange={(e) => updateNumberField('artifact_retention_days', e.target.value)}
+            disabled={!canWrite || updateMut.isPending}
+            fullWidth
+          />
+        </CardContent>
+      </Card>
     </Stack>
   )
 }

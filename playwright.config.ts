@@ -6,7 +6,9 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 4,
   reporter: [['html', { open: 'never' }], ['list']],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1',
+    command: process.env.PW_PREVIEW
+      ? 'npm run preview -- --host 127.0.0.1 --port 3000 --strictPort'
+      : 'npm run dev -- --host 127.0.0.1',
     url: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000',
     reuseExistingServer: true,
   },

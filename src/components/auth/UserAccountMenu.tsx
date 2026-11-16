@@ -62,6 +62,7 @@ export const UserAccountMenu: React.FC = () => {
 
   // Generate a distinct gradient color based on user displayName/username
   const avatarInitials = user ? (user.displayName || user.username).slice(0, 2).toUpperCase() : '';
+  const isUserAdmin = Boolean(user && (user.isAdmin || user.role === 'admin' || user.role === 'owner'));
 
   return (
     <>
@@ -109,11 +110,11 @@ export const UserAccountMenu: React.FC = () => {
                     fontSize: '0.7rem',
                     fontWeight: 900,
                     background:
-                      user.role === 'admin'
+                      isUserAdmin
                         ? 'linear-gradient(135deg, #ef4444, #f59e0b)'
                         : 'linear-gradient(135deg, #38bdf8, #818cf8)',
                     color: '#ffffff',
-                    boxShadow: user.role === 'admin' ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none',
+                    boxShadow: isUserAdmin ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none',
                   }}
                 >
                   {avatarInitials}
@@ -178,12 +179,12 @@ export const UserAccountMenu: React.FC = () => {
                   fontSize: '1.05rem',
                   fontWeight: 900,
                   background:
-                    user.role === 'admin'
+                    isUserAdmin
                       ? 'linear-gradient(135deg, #ef4444, #f59e0b)'
                       : 'linear-gradient(135deg, #38bdf8, #6366f1)',
                   color: '#ffffff',
-                  boxShadow: user.role === 'admin' ? '0 0 16px rgba(239, 68, 68, 0.45)' : 'none',
-                  border: user.role === 'admin' ? '2px solid rgba(248, 113, 113, 0.6)' : 'none',
+                  boxShadow: isUserAdmin ? '0 0 16px rgba(239, 68, 68, 0.45)' : 'none',
+                  border: isUserAdmin ? '2px solid rgba(248, 113, 113, 0.6)' : 'none',
                 }}
               >
                 {avatarInitials}
@@ -198,14 +199,14 @@ export const UserAccountMenu: React.FC = () => {
                 <Chip
                   size="small"
                   icon={
-                    user.role === 'admin' ? (
+                    isUserAdmin ? (
                       <AdminIcon sx={{ fontSize: '0.82rem !important', color: '#ef4444 !important' }} />
                     ) : (
                       <VerifiedIcon sx={{ fontSize: '0.75rem !important' }} />
                     )
                   }
                   label={
-                    user.role === 'admin'
+                    isUserAdmin
                       ? (lang === 'vi' ? 'Quản Trị Viên (Admin)' : 'Administrator')
                       : user.role === 'developer'
                         ? 'Developer Pro'
@@ -217,7 +218,7 @@ export const UserAccountMenu: React.FC = () => {
                     fontWeight: 900,
                     mt: 0.5,
                     bgcolor:
-                      user.role === 'admin'
+                      isUserAdmin
                         ? 'rgba(239, 68, 68, 0.18)'
                         : user.role === 'developer'
                           ? 'rgba(56, 189, 248, 0.15)'
@@ -225,14 +226,14 @@ export const UserAccountMenu: React.FC = () => {
                             ? 'rgba(56, 189, 248, 0.15)'
                             : 'rgba(37, 99, 235, 0.1)',
                     color:
-                      user.role === 'admin'
+                      isUserAdmin
                         ? '#f87171'
                         : user.role === 'developer'
                           ? '#38bdf8'
                           : isDark
                             ? '#38bdf8'
                             : '#2563eb',
-                    border: user.role === 'admin' ? '1px solid rgba(239, 68, 68, 0.45)' : 'none',
+                    border: isUserAdmin ? '1px solid rgba(239, 68, 68, 0.45)' : 'none',
                   }}
                 />
               </Box>
@@ -290,7 +291,7 @@ export const UserAccountMenu: React.FC = () => {
               />
             </MenuItem>
 
-            {user.role === 'admin' && (
+            {isUserAdmin && (
               <>
                 <Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }} />
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 1, pt: 0.5, pb: 0.4 }}>

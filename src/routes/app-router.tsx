@@ -13,9 +13,6 @@ const DaylightPage = lazy(() =>
 const Backlog2RedminePage = lazy(() =>
   import('@/pages/Backlog2RedminePage').then((m) => ({ default: m.Backlog2RedminePage }))
 );
-const LifeGuidePage = lazy(() =>
-  import('@/pages/LifeGuidePage').then((m) => ({ default: m.LifeGuidePage }))
-);
 const ExtensionHubPage = lazy(() =>
   import('@/pages/ExtensionHubPage').then((m) => ({ default: m.ExtensionHubPage }))
 );
@@ -61,9 +58,6 @@ const PublicExperienceView = lazy(() =>
 
 const AiHubLoginPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubLoginPage }))
-);
-const AiHubDashboardPage = lazy(() =>
-  import('@/features/ai-hub').then((m) => ({ default: m.AiHubDashboardPage }))
 );
 const AiHubProvidersPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubProvidersPage }))
@@ -153,23 +147,29 @@ function RouteLoadingFallback() {
  * tránh render component trước khi redirect.
  */
 function ProtectedLoveLabRoute() {
-  const { user } = useAuth();
-  if (user && user.role === 'member') {
+  const { user, status } = useAuth();
+  if (status !== 'loading' && user && !user.isAdmin) {
     return <Navigate to="/" replace />;
   }
   return <LoveLabDashboard />;
 }
 
 /**
- * Happy Club prototype: chỉ hiển thị cho tài khoản admin.
+ * Happy Club is open to everyone. The lobby is public (anonymous visitors see a
+ * sign-in prompt); the room itself requires an authenticated player.
  */
-function ProtectedHappyClubRoute() {
-  const { user, status } = useAuth();
+function RequireHappyClubPlayer() {
+  const { status } = useAuth();
+  const location = typeof window !== 'undefined' ? window.location.pathname : '';
+  const isLocalOrBotRoom = /^\/happy-club\/rooms\/(BOT-|LOCAL-)/i.test(location);
+  if (isLocalOrBotRoom) {
+    return <Outlet />;
+  }
   if (status === 'loading') {
     return <RouteLoadingFallback />;
   }
-  if (user?.role !== 'admin') {
-    return <Navigate to="/games" replace />;
+  if (status !== 'authenticated') {
+    return <Navigate to="/happy-club" replace />;
   }
   return <Outlet />;
 }
@@ -192,12 +192,10 @@ export const appRouter = createBrowserRouter([
       { path: 'games', element: <GameHubPage /> },
       { path: 'games/birdie-bash', element: <GameHubPage /> },
       { path: 'games/faction-survival', element: <FactionSurvivalPage /> },
+      { path: 'happy-club', element: <HappyClubLobbyPage /> },
       {
-        element: <ProtectedHappyClubRoute />,
-        children: [
-          { path: 'happy-club', element: <HappyClubLobbyPage /> },
-          { path: 'happy-club/rooms/:roomCode', element: <HappyClubRoomPage /> },
-        ],
+        element: <RequireHappyClubPlayer />,
+        children: [{ path: 'happy-club/rooms/:roomCode', element: <HappyClubRoomPage /> }],
       },
       ...(FactionSurvivalArtPrototypePage
         ? [{ path: '__prototypes/faction-survival-art', element: <FactionSurvivalArtPrototypePage /> }]
@@ -212,7 +210,6 @@ export const appRouter = createBrowserRouter([
       { path: 'table-schema', element: <TableSchemaPage /> },
       { path: 'tablesnap', element: <TableSchemaPage /> },
       { path: 'backlog2redmine', element: <Backlog2RedminePage /> },
-      { path: 'life-guide', element: <LifeGuidePage /> },
       { path: 'anima-arena', element: <AnimaArenaPage /> },
       { path: 'anima-arena/combat', element: <AnimaArenaPage /> },
       { path: 'anima-arena/sanctuary', element: <AnimaArenaPage /> },
@@ -227,10 +224,11 @@ export const appRouter = createBrowserRouter([
       { path: 'admin/login', element: <AiHubLoginPage /> },
       {
         // ProtectedAiHubRoute kiểm tra AiHubAuthContext và chuyển hướng về
-        // /admin/login kèm state.returnTo nếu chưa xác thực.
+        // /admin/login kèm state.returnTo nếu chưa xác thực, đồng thời render AdminLayout.
         element: <ProtectedAiHubRoute />,
+        errorElement: <RouteErrorPage />,
         children: [
-          { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },
+          { path: 'admin/ai-hub', element: <Navigate to="/admin/ai-hub/quota-resets" replace /> },
           { path: 'admin/ai-hub/users', element: <AiHubUsersPage /> },
           { path: 'admin/ai-hub/providers', element: <AiHubProvidersPage /> },
           { path: 'admin/ai-hub/accounts', element: <AiHubAccountsPage /> },

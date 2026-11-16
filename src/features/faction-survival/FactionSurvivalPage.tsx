@@ -356,6 +356,7 @@ export function FactionSurvivalPage() {
     sendAction: sendServerAction,
     setReady,
     startMatch,
+    cancelStartMatch,
   } = useFactionSurvivalClient({ roomId, preferredRole });
 
   const connected = status === 'CONNECTED';
@@ -372,6 +373,9 @@ export function FactionSurvivalPage() {
   const currentPlayerRef = useRef(currentPlayer);
   currentPlayerRef.current = currentPlayer;
   const currentLobbyPlayer = lobby?.players.find((player) => player.playerId === playerId);
+  const fsCountdownDeadlineMs = lobby?.countdownDeadlineMs ?? null;
+  const fsCountdownRemaining = fsCountdownDeadlineMs ? Math.max(0, Math.ceil((fsCountdownDeadlineMs - Date.now()) / 1000)) : 0;
+  const fsIsCountingDown = fsCountdownDeadlineMs != null && fsCountdownRemaining > 0;
   const reconnecting = reconnectDeadlineRef.current !== null &&
     reconnectRemainingMs !== null &&
     reconnectRemainingMs > 0 &&
@@ -1469,23 +1473,45 @@ export function FactionSurvivalPage() {
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     {!snapshot && (
                       <>
-                        <Button
-                          variant={currentLobbyPlayer?.isReady ? 'outlined' : 'contained'}
-                          onClick={() => setReady(!currentLobbyPlayer?.isReady)}
-                          sx={{ minHeight: 48, fontWeight: 800 }}
-                        >
-                          {currentLobbyPlayer?.isReady ? t('Hủy sẵn sàng', 'Not ready') : t('Sẵn sàng', 'Ready')}
-                        </Button>
-                        {lobby?.hostPlayerId === playerId && (
-                          <Button
-                            variant="contained"
-                            onClick={() => startMatch(matchMode, mapVariant)}
-                            disabled={!lobby.canStart}
-                            sx={{ minHeight: 48, fontWeight: 800 }}
-                          >
-                            {t('Bắt đầu trận', 'Start match')}
-                          </Button>
+                    <Button
+                      variant={currentLobbyPlayer?.isReady ? 'outlined' : 'contained'}
+                      onClick={() => setReady(!currentLobbyPlayer?.isReady)}
+                      disabled={!currentLobbyPlayer || fsIsCountingDown}
+                      sx={{ minHeight: 48, fontWeight: 800 }}
+                    >
+                      {currentLobbyPlayer?.isReady ? t('Hủy sẵn sàng', 'Not ready') : t('Sẵn sàng', 'Ready')}
+                    </Button>
+                    {lobby?.hostPlayerId === playerId && (
+                      <>
+                        {fsIsCountingDown ? (
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Chip size="small" label={t(`Đếm ngược: ${fsCountdownRemaining}s`, `Countdown: ${fsCountdownRemaining}s`)} color="warning" />
+                            <Button variant="outlined" color="error" onClick={() => void cancelStartMatch()} disabled={false}>
+                              {t('Hủy đếm ngược', 'Cancel countdown')}
+                            </Button>
+                          </Stack>
+                        ) : (
+                          <>
+                            <Button
+                              variant="contained"
+                              onClick={() => startMatch(matchMode, mapVariant)}
+                              disabled={!lobby.canStart}
+                              sx={{ minHeight: 48, fontWeight: 800 }}
+                            >
+                              {t('Bắt đầu trận', 'Start match')}
+                            </Button>
+                            {!lobby.canStart && (
+                              <Typography variant="caption" color="warning" sx={{ ml: 0.5, whiteSpace: 'nowrap' }}>
+                                {t(
+                                  `Chờ sẵn sàng: ${(lobby?.players ?? []).filter((p) => !p.isReady).map((p) => p.playerId).join(', ')}`,
+                                  `Waiting on ready: ${(lobby?.players ?? []).filter((p) => !p.isReady).map((p) => p.playerId).join(', ')}`,
+                                )}
+                              </Typography>
+                            )}
+                          </>
                         )}
+                      </>
+                    )}
                       </>
                     )}
                   </Stack>

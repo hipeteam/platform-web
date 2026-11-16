@@ -264,6 +264,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       window.setTimeout(() => setLoginShake(false), 650);
       return;
     }
+    if (loginPassword.length < 6) {
+      setErrorMsg(lang === 'vi' ? 'Mật khẩu cần tối thiểu 6 ký tự.' : 'Password must be at least 6 characters.');
+      setLoginShake(true);
+      window.setTimeout(() => setLoginShake(false), 650);
+      return;
+    }
 
     // Cancel any in-flight login request before starting a new one.
     if (abortControllerRef.current) {

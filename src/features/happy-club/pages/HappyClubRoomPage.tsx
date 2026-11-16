@@ -1,6 +1,34 @@
 ﻿import React from 'react';
-import { Alert, Box, Button, Card, CardContent, Chip, Divider, LinearProgress, Stack, Typography } from '@mui/material';
-import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Stack,
+  Switch,
+  Tab,
+  Tabs,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import {
+  Check as CheckIcon,
+  ContentCopy as ContentCopyIcon,
+  ViewInAr as ViewInArIcon,
+  Layers as LayersIcon,
+  VolumeUp as VolumeUpIcon,
+  VolumeOff as VolumeOffIcon,
+} from '@mui/icons-material';
+import { useNavigate, useParams } from 'react-router-dom';
 import { getApiErrorMessage } from '@/services/api';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
@@ -11,32 +39,227 @@ import {
   startHappyClubMatch,
 } from '../api/happyClubApi';
 import { useHappyClubSocket } from '../hooks/useHappyClubSocket';
-import { ColorRushArena } from '../components/ColorRushArena';
-import type { HCRoomInfo, HCSnapshotMessage } from '../types';
+import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
+import { VirtualJoystick } from '../components/VirtualJoystick';
+import {
+  GUMMY_TILE_COLORS,
+  PLUSHIES,
+  PLUSHIE_ACCESSORIES,
+  PLUSHIE_COLOR_SWATCHES,
+  type HCPlushieAccessory,
+} from '../theme';
+import { sound } from '../lib/sound';
+import { useMuted } from '../lib/useMuted';
+import { useRenderMode } from '../lib/useRenderMode';
+import {
+  HappyClubDiorama3D,
+  mapPhysicsStateToLiveFrame,
+  type LiveRenderFrame,
+} from '../three/HappyClubDiorama3D';
+import { ObliqueArena25D } from '../components/ObliqueArena25D';
+import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
+import {
+  HC_CR_ROUNDS,
+  HC_MAPS,
+  HC_MIN_PLAYERS,
+  HC_PROTOCOL,
+  getMapsForMode,
+  type HCGameMode,
+  type HCMapId,
+  type HCPlushieId,
+  type HCRoomInfo,
+  type HCSnapshotMessage,
+  type HCWsActionPayload,
+} from '../types';
+
+type HCRoomModeChoice = HCGameMode | 'party_cup';
+
+const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
+  { id: 'party_cup', label: 'Party Cup', viLabel: 'Party Cup' },
+  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Màu' },
+  { id: 'plushie_knockout', label: 'Knockout', viLabel: 'Đấu Trường' },
+  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh Kẹo' },
+];
+
+const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDesc: string; desc: string }> = {
+  bo: { name: 'Hip Bump', viName: 'Lướt Mông 180°', desc: 'Knocks rivals behind and beside you', viDesc: 'Xoay người hất văng đối thủ xung quanh' },
+  miu: { name: 'Quick Pounce', viName: 'Vồ Nhanh', desc: 'Lunges forward to disrupt carriers', viDesc: 'Lao vồ tới phá nhịp đối thủ' },
+  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps & falling tiles', viDesc: 'Bật cao vượt bẫy & ô sắp sập' },
+  bep: { name: 'Sonic Quack', viName: 'Quạc Sóng Âm', desc: 'Pushes nearby rivals in 360°', viDesc: 'Phát sóng âm đẩy lùi xung quanh 360°' },
+  com: { name: 'Puff Shield', viName: 'Phồng Má Phản Đòn', desc: 'Reflects bumps while puffed', viDesc: 'Phản lại lực đẩy khi bị húc' },
+  bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn Bông Xù', desc: 'Rolls fast knocking rivals aside', viDesc: 'Lăn nhanh hất ngã đối thủ trên đường' },
+  hatde: { name: 'Tangerine Drop', viName: 'Quýt Vỏ Trơn', desc: 'Drops slippery peel behind', viDesc: 'Thả vỏ quýt làm trơn đối thủ' },
+  bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers nearby rivals', viDesc: 'Sóng rung làm đối thủ lảo đảo' },
+};
+
+function readLocalGuestName(): string {
+  try {
+    const saved = localStorage.getItem('happy_club_guest_name');
+    if (saved && saved.trim()) return saved.trim();
+  } catch { /* ignore */ }
+  return 'Bạn';
+}
+
+function readSavedPlushie(): string {
+  try {
+    const saved = localStorage.getItem('happy_club_plushie_id');
+    if (saved && PLUSHIES.some((p) => p.id === saved)) return saved;
+  } catch { /* ignore */ }
+  return PLUSHIES[0].id;
+}
+
+function readSavedColor(): string | null {
+  try {
+    return localStorage.getItem('happy_club_plushie_color');
+  } catch { return null; }
+}
+
+function readSavedAccessory(): HCPlushieAccessory {
+  try {
+    const saved = localStorage.getItem('happy_club_plushie_accessory');
+    if (saved && PLUSHIE_ACCESSORIES.some((a) => a.id === saved)) {
+      return saved as HCPlushieAccessory;
+    }
+  } catch { /* ignore */ }
+  return 'none';
+}
+
+function resolveModeFromRoomCode(code: string): HCRoomModeChoice {
+  if (code.includes('PLUSHIE_KNOCKOUT')) return 'plushie_knockout';
+  if (code.includes('GUMMY_CANDY_RUSH')) return 'gummy_candy_rush';
+  if (code.includes('COLOR_RUSH')) return 'color_rush';
+  try {
+    const saved = localStorage.getItem('happy_club_game_mode');
+    if (saved === 'plushie_knockout' || saved === 'gummy_candy_rush' || saved === 'color_rush' || saved === 'party_cup') {
+      return saved;
+    }
+  } catch { /* ignore */ }
+  return 'party_cup';
+}
+
+interface MatchHudSnapshot {
+  mode: HCGameMode;
+  phase: string;
+  roundNumber: number;
+  maxRounds: number;
+  safeColor: string | null;
+  remainingSec: number;
+  chaosCard: string | null;
+  placements: PodiumPlacement[];
+}
 
 export function HappyClubRoomPage(): React.JSX.Element {
   const { roomCode: roomCodeParam } = useParams();
   const roomCode = (roomCodeParam ?? '').toUpperCase();
   const navigate = useNavigate();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const vi = lang === 'vi';
+  const { muted, toggle: toggleMute } = useMuted();
+  const { renderMode, setRenderMode, webglSupported } = useRenderMode();
 
   const [room, setRoom] = React.useState<HCRoomInfo | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [snapshot, setSnapshot] = React.useState<HCSnapshotMessage | null>(null);
-  const [inputDir, setInputDir] = React.useState({ dx: 0, dy: 0 });
-  const keysRef = React.useRef<Set<string>>(new Set());
+  const [copied, setCopied] = React.useState(false);
+  const [confirmLeave, setConfirmLeave] = React.useState(false);
+  const [mobileLobbyTab, setMobileLobbyTab] = React.useState<'character' | 'match'>('character');
 
-  const meId = user?.id ?? null;
+  // Player customization
+  const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
+  const [selectedColor, setSelectedColor] = React.useState<string | null>(readSavedColor);
+  const [selectedAccessory, setSelectedAccessory] = React.useState<HCPlushieAccessory>(readSavedAccessory);
+
+  // Match setup
+  const [selectedLobbyMode, setSelectedLobbyMode] = React.useState<HCRoomModeChoice>(() => resolveModeFromRoomCode(roomCode));
+  const [selectedMapId, setSelectedMapId] = React.useState<HCMapId>('gummy_spring_box');
+  const [skillsEnabled, setSkillsEnabled] = React.useState(true);
+
+  // Live 60fps simulation refs (zero React re-renders per frame)
+  const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
+  const engineRef = React.useRef<PartyPhysicsEngine | null>(null);
+  const rafSimRef = React.useRef<number>(0);
+  const inputRef = React.useRef({
+    dx: 0,
+    dy: 0,
+    bump: false,
+    slap: false,
+    grab: false,
+    skill: false,
+    emote: 0,
+  });
+  const keysRef = React.useRef<Set<string>>(new Set());
+  const actionSeqRef = React.useRef(0);
+
+  // Lightweight HUD state (synced ~5Hz or on phase change)
+  const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
+
+  const isLocalBotRoom = /^(BOT-|LOCAL-)/i.test(roomCode);
+  const meId = user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
   const isHost = !!(room && meId && room.host_player_id === meId);
   const myMember = room?.players.find((p) => p.player_id === meId);
-  const inActiveMatch = !!(snapshot?.engine || snapshot?.match || room?.status === 'in_match' || room?.status === 'results');
+  const inActiveMatch = !!(hud || room?.status === 'in_match' || room?.status === 'results');
+
+  // Keep map selection valid for the chosen mode
+  React.useEffect(() => {
+    const subMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
+    const validMaps = getMapsForMode(subMode);
+    if (!validMaps.includes(selectedMapId) && validMaps.length > 0) {
+      setSelectedMapId(validMaps[0]);
+    }
+  }, [selectedLobbyMode, selectedMapId]);
+
+  const handleSelectPlushie = (id: string) => {
+    setSelectedPlushieId(id);
+    sound.play('click');
+    try { localStorage.setItem('happy_club_plushie_id', id); } catch { /* ignore */ }
+  };
+
+  const handleSelectColor = (color: string | null) => {
+    setSelectedColor(color);
+    try {
+      if (color) localStorage.setItem('happy_club_plushie_color', color);
+      else localStorage.removeItem('happy_club_plushie_color');
+    } catch { /* ignore */ }
+  };
+
+  const handleSelectAccessory = (acc: HCPlushieAccessory) => {
+    setSelectedAccessory(acc);
+    try { localStorage.setItem('happy_club_plushie_accessory', acc); } catch { /* ignore */ }
+  };
+
+  const handleSelectLobbyMode = (m: HCRoomModeChoice) => {
+    setSelectedLobbyMode(m);
+    try { localStorage.setItem('happy_club_game_mode', m); } catch { /* ignore */ }
+  };
 
   const loadRoom = React.useCallback(async () => {
     if (!roomCode) return;
+    if (isLocalBotRoom) {
+      const playerName = user?.displayName || readLocalGuestName();
+      const playerIdLocal = user?.id ?? 'guest_player';
+      setRoom({
+        room_code: roomCode,
+        room_id: roomCode,
+        host_player_id: playerIdLocal,
+        status: 'lobby',
+        player_count: 4,
+        max_players: 10,
+        you_are_member: true,
+        players: [
+          { player_id: playerIdLocal, display_name: playerName, is_host: true, ready: true, connected: true },
+          { player_id: 'bot_mochi', display_name: 'Mochi Bot', is_host: false, ready: true, connected: true },
+          { player_id: 'bot_com', display_name: 'Cốm Bot', is_host: false, ready: true, connected: true },
+          { player_id: 'bot_xu', display_name: 'Xù Bot', is_host: false, ready: true, connected: true },
+        ],
+      });
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const r = await getHappyClubRoom(roomCode);
       setRoom(r);
@@ -46,15 +269,25 @@ export function HappyClubRoomPage(): React.JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, [roomCode, vi]);
+  }, [roomCode, isLocalBotRoom, user?.displayName, user?.id, vi]);
 
   React.useEffect(() => { void loadRoom(); }, [loadRoom]);
 
+  React.useEffect(() => {
+    const unlock = () => sound.unlock();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Online socket support for authenticated rooms
   const socket = useHappyClubSocket({
     roomCode,
-    enabled: !!roomCode,
-    onSnapshot: (snap) => {
-      setSnapshot(snap);
+    enabled: !!roomCode && !isLocalBotRoom,
+    onSnapshot: (snap: HCSnapshotMessage) => {
       if (snap.room) {
         setRoom((prev) => ({
           room_code: snap.room?.room_code ?? prev?.room_code ?? roomCode,
@@ -67,43 +300,118 @@ export function HappyClubRoomPage(): React.JSX.Element {
           you_are_member: true,
         }));
       }
+      if (snap.engine) {
+        const eng = snap.engine;
+        const round = eng.current_round;
+        const gMode = (round?.mode as HCGameMode | undefined) ?? 'color_rush';
+        const players = (eng.players ?? []).map((p) => {
+          const isMe = p.player_id === (socket.playerId ?? meId);
+          return {
+            id: p.player_id,
+            name: p.display_name ?? p.player_id,
+            plushieId: isMe ? selectedPlushieId : 'bo',
+            color: isMe ? selectedColor : null,
+            accessory: isMe ? selectedAccessory : ('none' as HCPlushieAccessory),
+            x: p.x,
+            y: p.y,
+            z: 0,
+            vx: 0,
+            vy: 0,
+            yaw: 0,
+            stamina: 100,
+            actionState: 'idle',
+            heldItem: 'none',
+            isMe,
+          };
+        });
+        liveFrameRef.current = {
+          mode: gMode,
+          mapId: selectedMapId,
+          phase: String(eng.state ?? 'SCRAMBLE'),
+          safeColor: round?.safe_color ?? null,
+          tileGrid: round?.tile_grid ?? null,
+          giantCandy: null,
+          knockoutZone: null,
+          players,
+        };
+        const remainingSec = eng.state_ends_at && eng.now_s
+          ? Math.max(0, Math.ceil(eng.state_ends_at - eng.now_s))
+          : 0;
+        const sorted = [...(eng.players ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+        setHud({
+          mode: gMode,
+          phase: String(eng.state ?? 'SCRAMBLE'),
+          roundNumber: eng.round_number ?? 1,
+          maxRounds: HC_CR_ROUNDS,
+          safeColor: round?.safe_color ?? null,
+          remainingSec,
+          chaosCard: null,
+          placements: sorted.map((p, i) => ({
+            player_id: p.player_id,
+            display_name: p.display_name,
+            score: p.score,
+            safe_rounds: p.safe_rounds,
+            rank: i + 1,
+          })),
+        });
+      }
     },
   });
 
-  // refresh room on non-match/lobby changes
-  const snapshotType = snapshot?.type;
-  React.useEffect(() => {
-    if (!snapshotType) return;
-    if (snapshotType === 'room_snapshot' || snapshotType === 'connected') {
-      void loadRoom();
-    }
-  }, [snapshotType, loadRoom]);
+  const { status: socketStatus, error: socketError, sendMove, sendAction: emitSocketAction, sendSync, disconnect } = socket;
 
-  const computeDir = React.useCallback(() => {
+  const updateDirFromKeys = React.useCallback(() => {
     const k = keysRef.current;
     const dx = (k.has('ArrowRight') || k.has('d') || k.has('D') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') || k.has('A') ? 1 : 0);
     const dy = (k.has('ArrowDown') || k.has('s') || k.has('S') ? 1 : 0) - (k.has('ArrowUp') || k.has('w') || k.has('W') ? 1 : 0);
-    setInputDir({ dx, dy });
+    inputRef.current.dx = dx;
+    inputRef.current.dy = dy;
   }, []);
 
-  // keyboard controls
+  const triggerAction = React.useCallback((action: 'bump' | 'slap' | 'grab' | 'skill') => {
+    sound.play('click');
+    if (isLocalBotRoom) {
+      inputRef.current[action] = true;
+      window.setTimeout(() => {
+        inputRef.current[action] = false;
+      }, 120);
+    } else if (socketStatus === 'connected') {
+      actionSeqRef.current += 1;
+      const payload: HCWsActionPayload = {
+        type: 'action',
+        protocol: HC_PROTOCOL,
+        seq: actionSeqRef.current,
+        action,
+        dx: inputRef.current.dx,
+        dy: inputRef.current.dy,
+      };
+      emitSocketAction(payload);
+    }
+  }, [isLocalBotRoom, socketStatus, emitSocketAction]);
+
   React.useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+      if (inActiveMatch && !e.repeat) {
+        if (e.code === 'Space') { e.preventDefault(); triggerAction('bump'); return; }
+        if (e.key === 'j' || e.key === 'J') { triggerAction('slap'); return; }
+        if (e.key === 'k' || e.key === 'K') { triggerAction('grab'); return; }
+        if ((e.key === 'e' || e.key === 'E') && skillsEnabled) { triggerAction('skill'); return; }
+      }
       keysRef.current.add(e.key);
-      computeDir();
+      updateDirFromKeys();
     };
     const onUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key);
       keysRef.current.delete(e.key.toLowerCase());
       keysRef.current.delete(e.key.toUpperCase());
-      computeDir();
+      updateDirFromKeys();
     };
     const onBlur = () => {
       keysRef.current.clear();
-      computeDir();
+      updateDirFromKeys();
     };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
@@ -113,195 +421,824 @@ export function HappyClubRoomPage(): React.JSX.Element {
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [computeDir]);
+  }, [inActiveMatch, skillsEnabled, triggerAction, updateDirFromKeys]);
 
-  const pressDir = React.useCallback((key: string, pressed: boolean) => {
-    if (pressed) keysRef.current.add(key);
-    else keysRef.current.delete(key);
-    computeDir();
-  }, [computeDir]);
-
-  const { status: socketStatus, sendMove } = socket;
+  // Online 20Hz move emitter
   React.useEffect(() => {
-    if (!inActiveMatch || socketStatus !== 'connected') return;
+    if (!inActiveMatch || isLocalBotRoom || socketStatus !== 'connected') return;
     const id = window.setInterval(() => {
-      sendMove(inputDir.dx, inputDir.dy);
+      sendMove(inputRef.current.dx, inputRef.current.dy);
     }, 50);
     return () => window.clearInterval(id);
-  }, [inActiveMatch, socketStatus, sendMove, inputDir.dx, inputDir.dy]);
+  }, [inActiveMatch, isLocalBotRoom, socketStatus, sendMove]);
 
-  const onReady = async (ready: boolean) => {
-    if (!roomCode) return;
-    setBusy('ready'); setError(null);
-    try { const r = await setHappyClubReady(roomCode, ready); setRoom(r); socket.sendSync(); }
-    catch (e) { setError(getApiErrorMessage(e, vi ? 'Không cập nhật được trạng thái' : 'Failed to update ready state')); }
-    finally { setBusy(null); }
-  };
+  const stopLocalSimulation = React.useCallback(() => {
+    if (rafSimRef.current) {
+      cancelAnimationFrame(rafSimRef.current);
+      rafSimRef.current = 0;
+    }
+    if (engineRef.current) {
+      engineRef.current.dispose();
+      engineRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => () => stopLocalSimulation(), [stopLocalSimulation]);
 
   const onStart = async () => {
     if (!roomCode) return;
-    setBusy('start'); setError(null);
-    try { await startHappyClubMatch(roomCode); socket.sendSync(); await loadRoom(); }
-    catch (e) { setError(getApiErrorMessage(e, vi ? 'Không thể bắt đầu trận' : 'Failed to start match')); }
-    finally { setBusy(null); }
+    sound.play('click');
+    if (isLocalBotRoom) {
+      stopLocalSimulation();
+      const myDef = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
+      const botSpecies = ['mochi', 'com', 'bong'];
+      const simPlayers = (room?.players ?? []).map((p, i) => {
+        const isMe = p.player_id === meId;
+        const pId = isMe ? selectedPlushieId : botSpecies[(i - 1) % botSpecies.length];
+        const pDef = PLUSHIES.find((x) => x.id === pId) ?? myDef;
+        return {
+          id: p.player_id,
+          name: p.display_name,
+          plushieId: pId,
+          color: isMe ? (selectedColor ?? pDef.color) : pDef.color,
+          accessory: isMe ? selectedAccessory : ('none' as HCPlushieAccessory),
+          teamId: null,
+          isHost: p.is_host,
+          isLocal: isMe,
+        };
+      });
+
+      const startMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
+      const engine = new PartyPhysicsEngine(
+        selectedLobbyMode === 'party_cup' ? ('party_cup' as HCGameMode) : startMode,
+        selectedMapId,
+        simPlayers,
+        meId ?? 'guest_player',
+        HC_CR_ROUNDS,
+      );
+      engine.startMatch();
+      engineRef.current = engine;
+      setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev));
+      sound.play('go');
+
+      let lastTs = performance.now();
+      let lastHudSync = 0;
+      let prevPhase = '';
+
+      const stepLoop = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+
+        engine.setLocalInput({
+          ...inputRef.current,
+          skill: skillsEnabled ? inputRef.current.skill : false,
+        });
+        engine.step(dt);
+
+        const st = engine.getState();
+        liveFrameRef.current = mapPhysicsStateToLiveFrame(st, meId);
+
+        if (now - lastHudSync >= 200 || st.phase !== prevPhase) {
+          lastHudSync = now;
+          prevPhase = st.phase;
+          const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
+          const sorted = Array.from(st.players.values()).sort((a, b) => b.score - a.score);
+          setHud({
+            mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
+            phase: st.phase,
+            roundNumber: st.roundNumber,
+            maxRounds: st.maxRounds,
+            safeColor: st.safeColor,
+            remainingSec: Math.ceil(remainingTicks / 60),
+            chaosCard: st.chaosCard,
+            placements: sorted.map((p, idx) => ({
+              player_id: p.id,
+              display_name: p.name,
+              score: p.score,
+              safe_rounds: p.safeRounds,
+              rank: idx + 1,
+            })),
+          });
+        }
+
+        if (st.phase !== 'FINISHED') {
+          rafSimRef.current = requestAnimationFrame(stepLoop);
+        } else {
+          sound.play('finish');
+        }
+      };
+
+      rafSimRef.current = requestAnimationFrame(stepLoop);
+      return;
+    }
+
+    setBusy('start');
+    setError(null);
+    try {
+      await startHappyClubMatch(roomCode);
+      sendSync();
+      await loadRoom();
+    } catch (e) {
+      setError(getApiErrorMessage(e, vi ? 'Không thể bắt đầu trận' : 'Failed to start match'));
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const onLeave = async () => {
+  const onReady = async (ready: boolean) => {
+    if (!roomCode) return;
+    sound.play('click');
+    setBusy('ready');
+    setError(null);
+    try {
+      const r = await setHappyClubReady(roomCode, ready);
+      setRoom(r);
+      sendSync();
+    } catch (e) {
+      setError(getApiErrorMessage(e, vi ? 'Không cập nhật được trạng thái' : 'Failed to update ready state'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doLeave = async () => {
     if (!roomCode) return;
     setBusy('leave');
-    try { await leaveHappyClubRoom(roomCode); } catch { /* ignore */ }
-    socket.disconnect();
+    setConfirmLeave(false);
+    stopLocalSimulation();
+    if (!isLocalBotRoom) {
+      try { await leaveHappyClubRoom(roomCode); } catch { /* ignore */ }
+    }
+    disconnect();
     navigate('/happy-club');
   };
 
-  const onReconnect = async () => {
-    setBusy('reconnect'); setError(null);
-    try { await socket.connect('reconnect'); await loadRoom(); }
-    catch (e) { setError(getApiErrorMessage(e, vi ? 'Kết nối lại thất bại' : 'Reconnect failed')); }
-    finally { setBusy(null); }
+  const onCopy = async () => {
+    sound.play('click');
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch { /* ignore */ }
   };
-
-  const allReady = (room?.players.length ?? 0) >= 2 && room?.players.every((p) => p.ready || p.is_host && p.ready);
 
   if (!roomCode) {
     return <Alert severity="warning">{vi ? 'Thiếu mã phòng' : 'Missing room code'}</Alert>;
   }
 
+  const players = room?.players ?? [];
+  const allReady = players.length >= HC_MIN_PLAYERS && players.every((p) => p.ready);
+  const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
+  const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
+  const subModeForMaps: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
+  const availableMaps = HC_MAPS.filter((m) => m.mode === subModeForMaps);
+
+  const floatingPanelSx = {
+    borderRadius: '20px',
+    backdropFilter: 'blur(12px)',
+    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.90)',
+    border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(203, 213, 225, 0.85)',
+    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.4)' : '0 16px 40px rgba(15, 23, 42, 0.1)',
+  };
+
+  const safeTileMeta = hud?.safeColor ? GUMMY_TILE_COLORS[hud.safeColor] : null;
+
   return (
-    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: 4, maxWidth: 1100, mx: 'auto' }}>
-      <Button component={RouterLink} to="/happy-club" sx={{ mb: 1, fontWeight: 700, textTransform: 'none' }}>
-        {vi ? '← Lobby' : '← Lobby'}
-      </Button>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 1.5 }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Typography variant="h1" sx={{ fontSize: { xs: '1.4rem', md: '1.8rem' }, fontWeight: 800 }}>
-            {vi ? 'Phòng' : 'Room'} {roomCode}
+    <Box
+      sx={{
+        position: 'relative',
+        width: '100%',
+        height: '100dvh',
+        minHeight: '100dvh',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Full-Viewport 3D (Default) / 2.5D Canvas Stage */}
+      <Box sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+        {renderMode === '3d' && webglSupported ? (
+          <HappyClubDiorama3D
+            mode={inActiveMatch ? 'match' : 'lobby'}
+            plushieId={selectedPlushieId}
+            customColor={selectedColor}
+            accessory={selectedAccessory}
+            gameMode={hud?.mode ?? subModeForMaps}
+            mapId={selectedMapId}
+            renderFrameRef={liveFrameRef}
+          />
+        ) : (
+          <ObliqueArena25D
+            mode={inActiveMatch ? 'match' : 'lobby'}
+            plushieId={selectedPlushieId}
+            customColor={selectedColor}
+            accessory={selectedAccessory}
+            gameMode={hud?.mode ?? subModeForMaps}
+            renderFrameRef={liveFrameRef}
+          />
+        )}
+      </Box>
+
+      {/* Top Floating Bar */}
+      <Box
+        sx={{
+          position: 'absolute',
+          top: 12,
+          left: { xs: 112, sm: 132 },
+          right: 12,
+          zIndex: 5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+          pointerEvents: 'none',
+        }}
+      >
+        <Paper
+          elevation={0}
+          sx={{
+            ...floatingPanelSx,
+            borderRadius: '999px',
+            px: 1.5,
+            py: 0.4,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5,
+            pointerEvents: 'auto',
+          }}
+        >
+          <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.78rem', sm: '0.88rem' } }}>
+            {roomCode}
           </Typography>
-          <Chip size="small" label={room?.status ?? '...'} color={room?.status === 'in_match' ? 'warning' : 'default'} />
-          <Chip size="small" variant="outlined" label={`WS: ${socket.status}`} />
-        </Stack>
-        <Stack direction="row" spacing={1}>
-          <Button size="small" variant="outlined" onClick={() => void onReconnect()} disabled={busy !== null}>
-            {busy === 'reconnect' ? '...' : (vi ? 'Kết nối lại' : 'Reconnect')}
-          </Button>
-          <Button size="small" color="inherit" variant="outlined" onClick={() => void onLeave()} disabled={busy !== null}>
+          <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
+            <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => void onCopy()} size="small">
+              <ContentCopyIcon sx={{ fontSize: 15 }} />
+            </IconButton>
+          </Tooltip>
+        </Paper>
+
+        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ pointerEvents: 'auto' }}>
+          {webglSupported && (
+            <Paper
+              elevation={0}
+              sx={{
+                ...floatingPanelSx,
+                borderRadius: '999px',
+                p: 0.35,
+                display: 'flex',
+                alignItems: 'center',
+              }}
+            >
+              <Button
+                size="small"
+                onClick={() => setRenderMode('3d')}
+                variant={renderMode === '3d' ? 'contained' : 'text'}
+                startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
+                sx={{ minWidth: 54, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800 }}
+              >
+                3D
+              </Button>
+              <Button
+                size="small"
+                onClick={() => setRenderMode('2.5d')}
+                variant={renderMode === '2.5d' ? 'contained' : 'text'}
+                startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
+                sx={{ minWidth: 58, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800 }}
+              >
+                2.5D
+              </Button>
+            </Paper>
+          )}
+
+          <Paper elevation={0} sx={{ ...floatingPanelSx, borderRadius: '999px' }}>
+            <IconButton aria-label={t('Bật/tắt âm thanh', 'Toggle sound')} onClick={toggleMute} size="small">
+              {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
+            </IconButton>
+          </Paper>
+
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setConfirmLeave(true)}
+            disabled={busy !== null}
+            sx={{
+              borderRadius: '999px',
+              fontWeight: 700,
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+              color: isDark ? '#f8fafc' : '#0f172a',
+              '&:hover': { backgroundColor: isDark ? 'rgba(30,41,59,0.95)' : '#ffffff' },
+            }}
+          >
             {vi ? 'Rời phòng' : 'Leave'}
           </Button>
         </Stack>
-      </Stack>
+      </Box>
 
-      {loading && <LinearProgress sx={{ mb: 2 }} />}
-      {(error || socket.error) && <Alert severity="error" sx={{ mb: 2 }}>{error ?? socket.error}</Alert>}
-
-      {!inActiveMatch && (
-        <Card sx={{ borderRadius: 3, mb: 2 }}>
-          <CardContent>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ md: 'center' }}>
-              <Box>
-                <Typography sx={{ fontWeight: 700, mb: 0.5 }}>{vi ? 'Mã phòng' : 'Room code'}: <Box component="span" sx={{ fontFamily: 'monospace', fontSize: '1.2rem' }}>{roomCode}</Box></Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {vi ? `Người chơi: ${room?.player_count ?? 0}/${room?.max_players ?? 10}. Host bắt đầu khi >= 2 và tất cả sẵn sàng.` : `Players: ${room?.player_count ?? 0}/${room?.max_players ?? 10}. Host can start when >= 2 and all ready.`}
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={1} flexWrap="wrap">
-                <Button variant={myMember?.ready ? 'outlined' : 'contained'} onClick={() => void onReady(!myMember?.ready)} disabled={!myMember || busy !== null || room?.status !== 'lobby'}>
-                  {myMember?.ready ? (vi ? 'Huỷ sẵn sàng' : 'Unready') : (vi ? 'Sẵn sàng' : 'Ready')}
-                </Button>
-                {isHost && (
-                  <Button variant="contained" color="success" onClick={() => void onStart()} disabled={busy !== null || room?.status !== 'lobby' || !allReady}>
-                    {busy === 'start' ? '...' : (vi ? 'Bắt đầu trận' : 'Start match')}
-                  </Button>
-                )}
-              </Stack>
-            </Stack>
-            <Divider sx={{ my: 2 }} />
-            <Stack spacing={1}>
-              {(room?.players ?? []).map((p) => (
-                <Stack key={p.player_id} direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ p: 1, borderRadius: 1.5, bgcolor: 'action.hover' }}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Typography sx={{ fontWeight: 600 }}>{p.display_name}</Typography>
-                    {p.is_host && <Chip size="small" label="Host" color="primary" />}
-                    {p.player_id === meId && <Chip size="small" label={vi ? 'Bạn' : 'You'} variant="outlined" />}
-                  </Stack>
-                  <Stack direction="row" spacing={1}>
-                    <Chip size="small" label={p.ready ? (vi ? 'Sẵn sàng' : 'Ready') : (vi ? 'Chưa sẵn sàng' : 'Not ready')} color={p.ready ? 'success' : 'default'} variant={p.ready ? 'filled' : 'outlined'} />
-                    <Chip size="small" label={p.connected ? 'online' : 'offline'} color={p.connected ? 'success' : 'default'} variant="outlined" />
-                  </Stack>
-                </Stack>
-              ))}
-            </Stack>
-          </CardContent>
-        </Card>
-      )}
-
-      <ColorRushArena snapshot={snapshot} myPlayerId={socket.playerId ?? meId} />
-
-      {snapshot?.interrupted && (
-        <Alert severity="warning" sx={{ mt: 2 }}>
-          {vi ? 'Trận đấu bị gián đoạn' : 'Match interrupted'}{snapshot.interrupted_reason ? `: ${snapshot.interrupted_reason}` : ''}.
+      {loading && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} />}
+      {(error || socketError) && (
+        <Alert severity="error" sx={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
+          {error ?? socketError}
         </Alert>
       )}
 
-      {inActiveMatch && (
-        <Box sx={{ mt: 2, display: { xs: 'flex', md: 'none' }, flexDirection: 'column', alignItems: 'center', gap: 0.5, touchAction: 'none', userSelect: 'none' }}>
-          <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5 }}>
-            {vi ? 'Điều khiển cảm ứng' : 'Touch controls'}
-          </Typography>
-          <Button
-            aria-label={vi ? 'Lên' : 'Up'}
-            variant="contained"
-            onPointerDown={(e) => { e.preventDefault(); pressDir('ArrowUp', true); }}
-            onPointerUp={() => pressDir('ArrowUp', false)}
-            onPointerCancel={() => pressDir('ArrowUp', false)}
-            onPointerLeave={() => pressDir('ArrowUp', false)}
-            sx={{ minWidth: 56, width: 56, height: 56, fontSize: '1.2rem', fontWeight: 700 }}
+      {/* INNER LOBBY — Floating Side Panels around Center 3D Character */}
+      {!inActiveMatch && (
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 3,
+            pointerEvents: 'none',
+            display: 'flex',
+            flexDirection: { xs: 'column', md: 'row' },
+            justifyContent: { xs: 'flex-end', md: 'space-between' },
+            alignItems: { xs: 'stretch', md: 'center' },
+            px: { xs: 1.25, sm: 2.5 },
+            pt: { xs: 7, md: 8 },
+            pb: { xs: 1.5, md: 2.5 },
+            gap: 1.5,
+          }}
+        >
+          {/* Mobile Switcher Tabs */}
+          <Box sx={{ display: { xs: 'flex', md: 'none' }, justifyContent: 'center', pointerEvents: 'auto' }}>
+            <Paper elevation={0} sx={{ ...floatingPanelSx, borderRadius: '999px', px: 1 }}>
+              <Tabs
+                value={mobileLobbyTab}
+                onChange={(_, val: 'character' | 'match') => setMobileLobbyTab(val)}
+                sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontWeight: 800, fontSize: '0.78rem' } }}
+              >
+                <Tab value="character" label={vi ? 'Nhân vật' : 'Character'} />
+                <Tab value="match" label={vi ? 'Trận đấu' : 'Match'} />
+              </Tabs>
+            </Paper>
+          </Box>
+
+          {/* Left Floating Panel: Pick Plushie + Color + Accessories */}
+          <Paper
+            elevation={0}
+            sx={{
+              ...floatingPanelSx,
+              width: { xs: '100%', md: 292 },
+              maxHeight: { xs: '44dvh', md: 'calc(100dvh - 104px)' },
+              overflowY: 'auto',
+              p: 1.75,
+              pointerEvents: 'auto',
+              display: { xs: mobileLobbyTab === 'character' ? 'flex' : 'none', md: 'flex' },
+              flexDirection: 'column',
+              gap: 1.25,
+            }}
           >
-            ↑
-          </Button>
-          <Stack direction="row" spacing={0.5}>
-            <Button
-              aria-label={vi ? 'Trái' : 'Left'}
-              variant="contained"
-              onPointerDown={(e) => { e.preventDefault(); pressDir('ArrowLeft', true); }}
-              onPointerUp={() => pressDir('ArrowLeft', false)}
-              onPointerCancel={() => pressDir('ArrowLeft', false)}
-              onPointerLeave={() => pressDir('ArrowLeft', false)}
-              sx={{ minWidth: 56, width: 56, height: 56, fontSize: '1.2rem', fontWeight: 700 }}
+            <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
+              {vi ? 'Chọn thú bông' : 'Pick your plushie'}
+            </Typography>
+
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.75 }}>
+              {PLUSHIES.map((plushie) => {
+                const selected = plushie.id === selectedPlushieId;
+                return (
+                  <Box
+                    key={plushie.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selected}
+                    onClick={() => handleSelectPlushie(plushie.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectPlushie(plushie.id);
+                      }
+                    }}
+                    sx={{
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      py: 0.75,
+                      px: 0.5,
+                      borderRadius: '12px',
+                      cursor: 'pointer',
+                      border: selected ? `2px solid ${theme.palette.primary.main}` : '1px solid transparent',
+                      backgroundColor: selected
+                        ? isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(3, 105, 161, 0.10)'
+                        : isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+                      transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                  >
+                    {selected && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: 3,
+                          right: 3,
+                          width: 14,
+                          height: 14,
+                          borderRadius: '50%',
+                          bgcolor: 'primary.main',
+                          color: 'primary.contrastText',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <CheckIcon sx={{ fontSize: 10 }} />
+                      </Box>
+                    )}
+                    <Box
+                      sx={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: '50%',
+                        backgroundColor: plushie.color,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.15rem',
+                        mb: 0.35,
+                      }}
+                    >
+                      {plushie.emoji}
+                    </Box>
+                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, lineHeight: 1.1, textAlign: 'center' }}>
+                      {plushie.name}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
+                {vi ? 'Màu lông' : 'Color'}
+              </Typography>
+              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                {PLUSHIE_COLOR_SWATCHES.map((swatch) => {
+                  const swatchHex = swatch.color ?? activePlushie.color;
+                  const active = selectedColor === swatch.color;
+                  return (
+                    <Tooltip key={swatch.id} title={vi ? swatch.viLabel : swatch.label} arrow>
+                      <Box
+                        role="button"
+                        tabIndex={0}
+                        aria-label={vi ? swatch.viLabel : swatch.label}
+                        onClick={() => handleSelectColor(swatch.color)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectColor(swatch.color);
+                          }
+                        }}
+                        sx={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          bgcolor: swatchHex,
+                          border: active ? '2.5px solid #ffffff' : '1.5px solid rgba(15,23,42,0.2)',
+                          boxShadow: active ? `0 0 0 2px ${theme.palette.primary.main}` : 'none',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    </Tooltip>
+                  );
+                })}
+              </Stack>
+            </Box>
+
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
+                {vi ? 'Phụ kiện' : 'Accessory'}
+              </Typography>
+              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                {PLUSHIE_ACCESSORIES.map((acc) => {
+                  const active = selectedAccessory === acc.id;
+                  return (
+                    <Chip
+                      key={acc.id}
+                      size="small"
+                      label={acc.id === 'none' ? (vi ? 'Không' : 'None') : acc.icon}
+                      onClick={() => handleSelectAccessory(acc.id)}
+                      color={active ? 'primary' : 'default'}
+                      variant={active ? 'filled' : 'outlined'}
+                      sx={{ fontWeight: 700, cursor: 'pointer' }}
+                    />
+                  );
+                })}
+              </Stack>
+            </Box>
+
+            <Box
+              sx={{
+                p: 1,
+                borderRadius: '12px',
+                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
+              }}
             >
-              ←
-            </Button>
-            <Box sx={{ width: 56, height: 56 }} />
-            <Button
-              aria-label={vi ? 'Phải' : 'Right'}
-              variant="contained"
-              onPointerDown={(e) => { e.preventDefault(); pressDir('ArrowRight', true); }}
-              onPointerUp={() => pressDir('ArrowRight', false)}
-              onPointerCancel={() => pressDir('ArrowRight', false)}
-              onPointerLeave={() => pressDir('ArrowRight', false)}
-              sx={{ minWidth: 56, width: 56, height: 56, fontSize: '1.2rem', fontWeight: 700 }}
-            >
-              →
-            </Button>
-          </Stack>
-          <Button
-            aria-label={vi ? 'Xuống' : 'Down'}
-            variant="contained"
-            onPointerDown={(e) => { e.preventDefault(); pressDir('ArrowDown', true); }}
-            onPointerUp={() => pressDir('ArrowDown', false)}
-            onPointerCancel={() => pressDir('ArrowDown', false)}
-            onPointerLeave={() => pressDir('ArrowDown', false)}
-            sx={{ minWidth: 56, width: 56, height: 56, fontSize: '1.2rem', fontWeight: 700 }}
+              <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
+                {activePlushie.name} • {vi ? activeSkill.viName : activeSkill.name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {vi ? activeSkill.viDesc : activeSkill.desc}
+              </Typography>
+            </Box>
+          </Paper>
+
+          {/* Right Floating Panel: Mode, Map Thumbnails, Skills, Start */}
+          <Paper
+            elevation={0}
+            sx={{
+              ...floatingPanelSx,
+              width: { xs: '100%', md: 304 },
+              maxHeight: { xs: '44dvh', md: 'calc(100dvh - 104px)' },
+              overflowY: 'auto',
+              p: 1.75,
+              pointerEvents: 'auto',
+              display: { xs: mobileLobbyTab === 'match' ? 'flex' : 'none', md: 'flex' },
+              flexDirection: 'column',
+              gap: 1.25,
+            }}
           >
-            ↓
-          </Button>
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
+                {vi ? 'Chế độ chơi' : 'Mode'}
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
+                {ROOM_MODE_OPTIONS.map((opt) => {
+                  const active = selectedLobbyMode === opt.id;
+                  return (
+                    <Button
+                      key={opt.id}
+                      size="small"
+                      variant={active ? 'contained' : 'outlined'}
+                      onClick={() => handleSelectLobbyMode(opt.id)}
+                      sx={{ borderRadius: '10px', fontWeight: 700, fontSize: '0.78rem', py: 0.7 }}
+                    >
+                      {vi ? opt.viLabel : opt.label}
+                    </Button>
+                  );
+                })}
+              </Box>
+            </Box>
+
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
+                {vi ? 'Bản đồ' : 'Map'}
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
+                {availableMaps.map((m) => {
+                  const active = selectedMapId === m.id;
+                  return (
+                    <Box
+                      key={m.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedMapId(m.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedMapId(m.id);
+                        }
+                      }}
+                      sx={{
+                        p: 0.9,
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        border: active ? `2px solid ${theme.palette.primary.main}` : '1px solid rgba(148,163,184,0.28)',
+                        backgroundColor: active
+                          ? isDark ? 'rgba(56,189,248,0.14)' : 'rgba(3,105,161,0.08)'
+                          : 'transparent',
+                      }}
+                    >
+                      <Typography sx={{ fontSize: '1.1rem', lineHeight: 1 }}>{m.thumbnail}</Typography>
+                      <Typography sx={{ fontWeight: 800, fontSize: '0.74rem', mt: 0.35 }}>
+                        {vi ? m.viLabel : m.label}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {vi ? 'Kỹ năng thú' : 'Plushie skills'}
+              </Typography>
+              <Switch checked={skillsEnabled} onChange={(e) => setSkillsEnabled(e.target.checked)} size="small" />
+            </Box>
+
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                {vi ? `Thành viên (${players.length}/${room?.max_players ?? 10})` : `Players (${players.length}/${room?.max_players ?? 10})`}
+              </Typography>
+              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                {players.map((p) => (
+                  <Chip
+                    key={p.player_id}
+                    size="small"
+                    label={p.display_name}
+                    variant={p.player_id === meId ? 'filled' : 'outlined'}
+                    color={p.player_id === meId ? 'primary' : 'default'}
+                    sx={{ fontWeight: 700, fontSize: '0.72rem' }}
+                  />
+                ))}
+              </Stack>
+            </Box>
+
+            {isHost ? (
+              <Button
+                variant="contained"
+                size="large"
+                fullWidth
+                onClick={() => void onStart()}
+                disabled={busy !== null || (!isLocalBotRoom && !allReady)}
+                sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
+              >
+                {vi ? 'Bắt đầu trận' : 'Start match'}
+              </Button>
+            ) : (
+              <Button
+                variant="contained"
+                size="large"
+                fullWidth
+                onClick={() => void onReady(!myMember?.ready)}
+                disabled={busy !== null}
+                sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
+              >
+                {myMember?.ready ? (vi ? 'Hủy sẵn sàng' : 'Unready') : (vi ? 'Sẵn sàng' : 'Ready')}
+              </Button>
+            )}
+          </Paper>
         </Box>
       )}
 
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-        {vi
-          ? 'Điều khiển: WASD / phím mũi tên (desktop) hoặc nút cảm ứng (mobile). Ô màu có nhãn chữ để hỗ trợ phân biệt màu. Snapshot server-authoritative 10Hz, mô phỏng 30Hz.'
-          : 'Controls: WASD / arrow keys (desktop) or touch buttons (mobile). Tiles include letter labels for color distinction. Server-authoritative snapshots 10Hz, sim 30Hz.'}
-      </Typography>
+      {/* IN-MATCH HUD OVERLAY */}
+      {inActiveMatch && hud && (
+        <>
+          {/* Top-Center Match Banner (Safe color + Timer + Round) */}
+          <Box
+            sx={{
+              position: 'absolute',
+              top: { xs: 56, sm: 14 },
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 5,
+              pointerEvents: 'none',
+            }}
+          >
+            <Paper
+              elevation={0}
+              sx={{
+                ...floatingPanelSx,
+                borderRadius: '999px',
+                px: 2,
+                py: 0.65,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+              }}
+            >
+              <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                {vi ? `Hiệp ${hud.roundNumber}/${hud.maxRounds}` : `R${hud.roundNumber}/${hud.maxRounds}`}
+              </Typography>
+              {hud.mode === 'color_rush' && safeTileMeta && (
+                <Chip
+                  size="small"
+                  label={`${safeTileMeta.icon} ${hud.safeColor?.toUpperCase()}`}
+                  sx={{
+                    fontWeight: 900,
+                    bgcolor: safeTileMeta.surface,
+                    color: '#0b1220',
+                    border: '1.5px solid #ffffff',
+                  }}
+                />
+              )}
+              <Typography sx={{ fontWeight: 900, fontSize: '0.95rem', color: 'primary.main' }}>
+                {hud.remainingSec}s
+              </Typography>
+            </Paper>
+          </Box>
+
+          {/* Bottom Controls: Virtual Joystick + Action Buttons */}
+          {hud.phase !== 'FINISHED' && (
+            <Box
+              sx={{
+                position: 'absolute',
+                bottom: 16,
+                left: 16,
+                right: 16,
+                zIndex: 5,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                pointerEvents: 'none',
+              }}
+            >
+              <Box sx={{ pointerEvents: 'auto' }}>
+                <VirtualJoystick
+                  size={108}
+                  active={hud.phase !== 'FINISHED'}
+                  onChange={(dx, dy) => {
+                    inputRef.current.dx = dx;
+                    inputRef.current.dy = dy;
+                  }}
+                />
+              </Box>
+
+              <Stack direction="row" spacing={1} sx={{ pointerEvents: 'auto' }}>
+                <Button
+                  variant="contained"
+                  onClick={() => triggerAction('bump')}
+                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 68 }}
+                >
+                  {vi ? 'Húc' : 'Bump'}
+                </Button>
+                <Button
+                  variant="contained"
+                  color="warning"
+                  onClick={() => triggerAction('slap')}
+                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
+                >
+                  {vi ? 'Tát' : 'Slap'}
+                </Button>
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  onClick={() => triggerAction('grab')}
+                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
+                >
+                  {vi ? 'Túm' : 'Grab'}
+                </Button>
+                {skillsEnabled && (
+                  <Button
+                    variant="contained"
+                    color="success"
+                    onClick={() => triggerAction('skill')}
+                    sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 72 }}
+                  >
+                    {vi ? 'Chiêu' : 'Skill'}
+                  </Button>
+                )}
+              </Stack>
+            </Box>
+          )}
+
+          {/* Match Finished Podium Modal */}
+          {hud.phase === 'FINISHED' && (
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                p: 2,
+                bgcolor: 'rgba(7, 11, 20, 0.62)',
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              <Paper elevation={0} sx={{ ...floatingPanelSx, p: 3, maxWidth: 520, width: '100%' }}>
+                <ResultsPodium
+                  placements={hud.placements}
+                  myPlayerId={meId}
+                  plushieIdOverride={selectedPlushieId as HCPlushieId}
+                  customColor={selectedColor}
+                  selectedAccessory={selectedAccessory}
+                />
+                <Stack direction="row" spacing={1.5} justifyContent="center" sx={{ mt: 2.5 }}>
+                  <Button variant="contained" onClick={() => void onStart()} sx={{ borderRadius: '999px', fontWeight: 800 }}>
+                    {vi ? 'Chơi lại' : 'Play again'}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    onClick={() => {
+                      stopLocalSimulation();
+                      setHud(null);
+                      setRoom((prev) => (prev ? { ...prev, status: 'lobby' } : prev));
+                    }}
+                    sx={{ borderRadius: '999px', fontWeight: 800 }}
+                  >
+                    {vi ? 'Về sảnh phòng' : 'Back to lobby'}
+                  </Button>
+                </Stack>
+              </Paper>
+            </Box>
+          )}
+        </>
+      )}
+
+      <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)}>
+        <DialogTitle>{vi ? 'Rời phòng?' : 'Leave room?'}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {inActiveMatch
+              ? (vi ? 'Bạn đang ở trong trận. Nếu rời đi, kết quả hiệp này sẽ không được lưu.' : 'Match is in progress. Leaving now will forfeit this round.')
+              : (vi ? 'Bạn có chắc muốn rời khỏi phòng này không?' : 'Are you sure you want to leave this room?')}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmLeave(false)}>{vi ? 'Ở lại' : 'Stay'}</Button>
+          <Button color="error" variant="contained" onClick={() => void doLeave()} disabled={busy === 'leave'}>
+            {vi ? 'Rời phòng' : 'Leave'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

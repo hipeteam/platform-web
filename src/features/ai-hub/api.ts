@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api as client, setAccessToken } from '@/services/api'
+import { api as client, setAccessToken, type AuthSessionResponse } from '@/services/api'
 import type {
   AiHubAccount,
   AiHubGatewayKeyCreateResponse,
@@ -20,7 +20,8 @@ export interface AiHubLoginResponse {
   access_token: string
   token_type: 'bearer'
   expires_in: number
-  workspace_id: number
+  workspace_id: number | null
+  player?: AuthSessionResponse['player']
 }
 
 export async function loginAiHubAdmin(username: string, password: string): Promise<AiHubLoginResponse> {

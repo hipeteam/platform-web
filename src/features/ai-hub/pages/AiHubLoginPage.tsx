@@ -8,17 +8,18 @@ import { useAiHubWorkspace } from '../workspace-context'
 import { AiHubLoadingState } from '../components/AiHubState'
 import { useLanguage } from '@/lib/language-context'
 import { useAuth } from '@/lib/auth-context'
+import { getAuthLoginErrorMessage } from '@/services/api'
 
 /** Các prefix route hợp lệ để redirect sau khi đăng nhập, tránh open-redirect */
-const SAFE_RETURN_PREFIXES = ['/admin/ai-hub']
+const SAFE_RETURN_PREFIXES = ['/admin/ai-hub', '/admin/agentflow']
 
 function getSafeReturnPath(candidate: unknown): string {
-  if (typeof candidate !== 'string') return '/admin/ai-hub'
+  if (typeof candidate !== 'string') return '/admin/ai-hub/quota-resets'
   const trimmed = candidate.trim()
   if (SAFE_RETURN_PREFIXES.some((prefix) => trimmed.startsWith(prefix))) {
     return trimmed
   }
-  return '/admin/ai-hub'
+  return '/admin/ai-hub/quota-resets'
 }
 
 export function AiHubLoginPage() {
@@ -26,8 +27,8 @@ export function AiHubLoginPage() {
   const location = useLocation()
   const { establishSession, establishSessionFromGame, isAdmin, status } = useAiHubAuth()
   const { user, isAuthenticated } = useAuth()
-  const { setWorkspaceId } = useAiHubWorkspace()
-  const { t } = useLanguage()
+  const { workspaceId, setWorkspaceId } = useAiHubWorkspace()
+  const { t, lang } = useLanguage()
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -35,7 +36,7 @@ export function AiHubLoginPage() {
   const [loading, setLoading] = useState(false)
   const [usingGameSession, setUsingGameSession] = useState(false)
 
-  const isAlreadyAdmin = isAdmin || (isAuthenticated && user?.role === 'admin')
+  const isAlreadyAdmin = isAdmin || (isAuthenticated && Boolean(user?.isAdmin))
 
   // Lấy returnTo từ state do ProtectedAiHubRoute truyền vào khi redirect
   const locationState = location.state as { returnTo?: unknown; reason?: string } | null
@@ -47,11 +48,11 @@ export function AiHubLoginPage() {
     setError(null)
     try {
       const result = await loginAiHubAdmin(username, password)
-      await establishSession(result.access_token, result.expires_in)
-      setWorkspaceId(result.workspace_id)
+      await establishSession(result.access_token, result.expires_in, result.player)
+      setWorkspaceId(result.workspace_id ?? 1)
       navigate(returnTo, { replace: true })
-    } catch {
-      setError(t('Đăng nhập thất bại. Vui lòng kiểm tra tài khoản và mật khẩu.', 'Login failed. Check your username and password.'))
+    } catch (err) {
+      setError(getAuthLoginErrorMessage(err, lang))
     } finally {
       setLoading(false)
     }
@@ -62,6 +63,9 @@ export function AiHubLoginPage() {
     setError(null)
     try {
       await establishSessionFromGame()
+      if (workspaceId === null) {
+        setWorkspaceId(1)
+      }
       navigate(returnTo, { replace: true })
     } catch {
       setError(t('Tài khoản game không có quyền admin.', 'Game account does not have admin privileges.'))

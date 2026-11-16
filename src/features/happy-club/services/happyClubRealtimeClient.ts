@@ -1,5 +1,5 @@
-﻿import { resolveRealtimeWebSocketUrl } from '@/features/anima-arena/services/realtimeWebSocketUrl';
-import { HC_PROTOCOL, type HCSnapshotMessage } from '../types';
+﻿import { resolveRealtimeWebSocketUrl } from '@/lib/realtime';
+import { HC_PROTOCOL, type HCSnapshotMessage, type HCWsActionPayload } from '../types';
 
 export type HappyClubSocketStatus = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
 
@@ -92,6 +92,12 @@ export class HappyClubRealtimeClient {
     const clampedDy = Math.max(-1, Math.min(1, dy));
     this.seq += 1;
     this.ws.send(JSON.stringify({ type: 'move', protocol: HC_PROTOCOL, seq: this.seq, dx: clampedDx, dy: clampedDy }));
+  }
+
+  sendAction(payload: Omit<HCWsActionPayload, 'protocol' | 'seq'>): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.seq += 1;
+    this.ws.send(JSON.stringify({ ...payload, protocol: HC_PROTOCOL, seq: this.seq }));
   }
 
   sendSync(): void {

@@ -201,19 +201,48 @@ async function uploadSlot(accountId: string, snapshot: AnimaSaveSnapshot, baseRe
   beastInventoryService.clearSlot('guest');
 }
 
+function dispatchWorkspaceSynced(workspaceId: number | null | undefined): void {
+  if (
+    workspaceId !== undefined
+    && typeof window !== 'undefined'
+    && typeof window.dispatchEvent === 'function'
+    && typeof CustomEvent === 'function'
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('auth:workspace-synced', {
+        detail: { workspaceId },
+      }),
+    );
+  }
+}
+
 export async function loginExistingCloud(usernameOrEmail: string, password: string): Promise<CloudPlayer> {
   try {
-    const response = await api.post<{ token: string; player: CloudPlayer }>('/auth/login', {
+    const response = await api.post<{ token?: string; access_token?: string; player: CloudPlayer; workspace_id?: number | null }>('/auth/login', {
       username: usernameOrEmail,
       password,
     });
-    storeCloudSession(response.data.token, response.data.player);
+    const token = response.data.access_token || response.data.token || '';
+    storeCloudSession(token, response.data.player);
+    dispatchWorkspaceSynced(response.data.workspace_id);
     await reconcileSave(response.data.player.id);
     return response.data.player;
   } catch (error) {
     discardCloudSession();
     throw error;
   }
+}
+
+function isEnglishLang(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang');
+      return saved === 'en';
+    }
+  } catch {
+    // Ignore storage access failures.
+  }
+  return false;
 }
 
 export async function connectCloudAccount(input: {
@@ -234,17 +263,23 @@ export async function connectCloudAccount(input: {
         password: input.password,
       }
       : { username: input.username, password: input.password };
-    const response = await api.post<{ token: string; player: CloudPlayer }>(path, body, { signal: input.signal });
-    storeCloudSession(response.data.token, response.data.player);
+    const response = await api.post<{ token?: string; access_token?: string; player: CloudPlayer; workspace_id?: number | null }>(path, body, { signal: input.signal });
+    const token = response.data.access_token || response.data.token || '';
+    storeCloudSession(token, response.data.player);
+    dispatchWorkspaceSynced(response.data.workspace_id);
     try {
       const conflict = await reconcileSave(response.data.player.id);
+      const isEn = isEnglishLang();
       return {
         ok: true,
         conflict,
         player: response.data.player,
-        message: conflict ? 'Chọn bản tiến trình để vào game.' : 'Đã nối tiến trình với tài khoản.',
+        message: conflict
+          ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
+          : (isEn ? 'Cloud save linked to your account.' : 'Đã nối tiến trình với tài khoản.'),
       };
     } catch (error) {
+      const isEn = isEnglishLang();
       activeConflict = null;
       conflictListener?.(null);
       setActiveAccountGuestId(null);
@@ -255,19 +290,27 @@ export async function connectCloudAccount(input: {
         ok: true,
         conflict: false,
         player: response.data.player,
-        message: 'Đã đăng nhập thành công.',
+        message: isEn ? 'Signed in successfully.' : 'Đã đăng nhập thành công.',
         syncWarning: getApiErrorMessage(
           error,
-          'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
+          isEn
+            ? 'Signed in successfully, but failed to sync game progress. You can still continue using your account.'
+            : 'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
         ),
       };
     }
   } catch (error) {
+    const isEn = isEnglishLang();
     discardCloudSession();
     return {
       ok: false,
       conflict: false,
-      message: getApiErrorMessage(error, 'Chưa nối được máy chủ. Chưa tạo phiên đăng nhập.'),
+      message: getApiErrorMessage(
+        error,
+        isEn
+          ? 'Unable to reach the server. Session was not created.'
+          : 'Chưa nối được máy chủ. Chưa tạo phiên đăng nhập.',
+      ),
     };
   }
 }

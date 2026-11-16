@@ -41,9 +41,20 @@ export async function setHappyClubReady(roomCode: string, ready: boolean): Promi
   return data;
 }
 
-export async function startHappyClubMatch(roomCode: string): Promise<HCStartMatchResponse> {
+export async function startHappyClubMatch(roomCode: string, skipCountdown = false): Promise<HCStartMatchResponse> {
   requireAuth();
-  const { data } = await api.post<HCStartMatchResponse>(`/happy-club/rooms/${encodeURIComponent(roomCode)}/start`);
+  const { data } = await api.post<HCStartMatchResponse>(
+    `/happy-club/rooms/${encodeURIComponent(roomCode)}/start`,
+    { skip_countdown: skipCountdown },
+  );
+  return data;
+}
+
+export async function cancelHappyClubMatch(roomCode: string): Promise<HCRoomInfo> {
+  requireAuth();
+  const { data } = await api.post<HCRoomInfo>(
+    `/happy-club/rooms/${encodeURIComponent(roomCode)}/start/cancel`,
+  );
   return data;
 }
 

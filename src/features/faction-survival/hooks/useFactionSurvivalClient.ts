@@ -47,7 +47,8 @@ export interface UseFactionSurvivalClientResult {
     targetEntityId?: string;
   }) => string;
   setReady: (ready: boolean) => void;
-  startMatch: (matchMode?: MatchMode, mapVariant?: MapVariantId) => void;
+  startMatch: (matchMode?: MatchMode, mapVariant?: MapVariantId, skipCountdown?: boolean) => void;
+  cancelStartMatch: () => void;
 }
 
 export function useFactionSurvivalClient({
@@ -183,8 +184,12 @@ export function useFactionSurvivalClient({
     clientRef.current?.setReady(ready);
   }, []);
 
-  const startMatch = useCallback((matchMode?: MatchMode, mapVariant?: MapVariantId) => {
-    clientRef.current?.startMatch(matchMode, mapVariant);
+  const startMatch = useCallback((matchMode?: MatchMode, mapVariant?: MapVariantId, skipCountdown = false) => {
+    clientRef.current?.startMatch(matchMode, mapVariant, skipCountdown);
+  }, []);
+
+  const cancelStartMatch = useCallback(() => {
+    clientRef.current?.cancelStartMatch();
   }, []);
 
   useEffect(() => {
@@ -211,5 +216,6 @@ export function useFactionSurvivalClient({
     sendAction,
     setReady,
     startMatch,
+    cancelStartMatch,
   };
 }

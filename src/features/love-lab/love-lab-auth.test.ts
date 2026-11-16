@@ -42,6 +42,20 @@ describe('Love Lab shared authentication', () => {
     expect(await checkLoveLabSession()).toBe(true);
   });
 
+  it('accepts the owner role through the shared login endpoint', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        ...adminSession.data,
+        player: { ...adminSession.data.player, role: 'owner' },
+      },
+    });
+
+    const result = await unlockLoveLab('secret', 'owner');
+
+    expect(result.success).toBe(true);
+    expect(getAccessToken()).toBe('admin-session-token');
+  });
+
   it('rejects a valid session without the admin role', async () => {
     vi.mocked(api.post).mockResolvedValueOnce({
       data: {

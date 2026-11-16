@@ -533,6 +533,12 @@ export function AnimaArenaPage() {
             <UserAccountMenu />
           </Box>
         )}
+
+        {isSlither && (
+          <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            <UserAccountMenu />
+          </Box>
+        )}
       </Box>
 
       {!isSlither && (

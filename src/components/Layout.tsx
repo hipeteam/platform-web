@@ -13,12 +13,10 @@ import {
   LightModeOutlined as LightModeIcon,
   LanguageOutlined as LanguageIcon,
   ExtensionOutlined as ExtensionIcon,
-  TableChartOutlined as TableChartIcon,
-  SyncAltOutlined as SyncAltIcon,
-  MenuBookOutlined as MenuBookIcon,
   SportsEsportsOutlined as GameIcon,
   WbTwilightOutlined as DaylightIcon,
-  AccountTreeOutlined as AccountTreeIcon,
+  AdminPanelSettingsOutlined as AdminConsoleIcon,
+  HomeOutlined as HomeIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
@@ -72,32 +70,14 @@ export function Layout({ children }: LayoutProps) {
         shortLabel: lang === 'vi' ? 'Tiện ích' : 'Hub',
         icon: <ExtensionIcon />,
       },
-      {
-        path: '/tablesnap',
-        label: lang === 'vi' ? 'Trích xuất bảng TableSnap' : 'TableSnap Studio',
-        shortLabel: 'TableSnap',
-        icon: <TableChartIcon />,
-      },
-      {
-        path: '/backlog2redmine',
-        label: lang === 'vi' ? 'Đồng bộ Backlog & Redmine' : 'Backlog & Redmine Sync',
-        shortLabel: 'B2R Sync',
-        icon: <SyncAltIcon />,
-      },
-      {
-        path: '/life-guide',
-        label: lang === 'vi' ? 'Cẩm nang sống' : 'Life Guide',
-        shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
-        icon: <MenuBookIcon />,
-      },
     ];
 
     if (isAdminUser) {
       items.push({
-        path: '/admin/agentflow',
-        label: 'AgentFlow',
-        shortLabel: 'AF',
-        icon: <AccountTreeIcon />,
+        path: '/admin/ai-hub/quota-resets',
+        label: lang === 'vi' ? 'Quản trị hệ thống' : 'Admin Console',
+        shortLabel: lang === 'vi' ? 'Quản trị' : 'Admin',
+        icon: <AdminConsoleIcon />,
       });
     }
 
@@ -119,18 +99,18 @@ export function Layout({ children }: LayoutProps) {
         location.pathname.startsWith('/happy-club')
       );
     }
-    if (path === '/tablesnap') {
-      return location.pathname.startsWith('/tablesnap') || location.pathname === '/table-schema';
+    if (path === '/admin/ai-hub/quota-resets') {
+      return location.pathname.startsWith('/admin');
     }
     return location.pathname.startsWith(path);
   };
 
   const activeItem = menuItems.find((item) => isActive(item.path)) || menuItems[0];
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
-  const isArenaImmersive = location.pathname.startsWith('/anima-arena');
+  const isArenaImmersive = location.pathname.startsWith('/anima-arena') || location.pathname === '/arena';
   const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
-  const isHappyClubMatch = /^\/happy-club\/rooms\/[^/]+/.test(location.pathname);
-  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isHappyClubMatch;
+  const isHappyClubGame = location.pathname.startsWith('/happy-club');
+  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isHappyClubGame;
 
   // Shared glass surface styling tokens
   const glassSurface = {
@@ -682,6 +662,41 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         <Box sx={{ width: '100%', maxWidth: isImmersiveGame ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
+          {isHappyClubGame && (
+            <Box
+              component={Link}
+              to="/"
+              aria-label={lang === 'vi' ? 'Trang chủ' : 'Home'}
+              sx={{
+                position: 'fixed',
+                top: 12,
+                left: 12,
+                zIndex: 1200,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.75,
+                px: 1.5,
+                py: 0.75,
+                borderRadius: '12px',
+                textDecoration: 'none',
+                fontWeight: 800,
+                fontSize: '0.82rem',
+                color: isDark ? '#f8fafc' : '#0f172a',
+                bgcolor: isDark ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(12px)',
+                border: `1px solid ${isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}`,
+                boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
+                transition: 'transform 150ms ease, background-color 150ms ease',
+                '&:hover': {
+                  transform: 'translateY(-1px)',
+                  bgcolor: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+                },
+              }}
+            >
+              <HomeIcon sx={{ fontSize: 18 }} />
+              <span>{lang === 'vi' ? 'Trang chủ' : 'Home'}</span>
+            </Box>
+          )}
           {children}
         </Box>
       </Box>

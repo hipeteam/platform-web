@@ -1,45 +1,66 @@
-import { Stack, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Chip } from '@mui/material'
+import { useMemo, useState } from 'react'
+import { Stack, Typography } from '@mui/material'
+import { DataTable, PageHeader, StatusChip, type DataTableColumn } from '@/features/admin'
 import { useProviders } from '../api'
-import { AiFlowLoadingState, AiFlowEmptyState, AiFlowErrorState } from '../components/AiFlowState'
+import type { AgentFlowProvider } from '../types'
 
 export function ProvidersPage() {
   const query = useProviders()
+  const [search, setSearch] = useState('')
 
-  if (query.isLoading) return <AiFlowLoadingState />
-  if (query.isError) return <AiFlowErrorState message="Không thể tải providers" />
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (query.data ?? []).filter(
+      (p) => !q || p.name.toLowerCase().includes(q) || p.type.toLowerCase().includes(q),
+    )
+  }, [query.data, search])
 
-  const providers = query.data || []
+  const columns: DataTableColumn<AgentFlowProvider>[] = [
+    {
+      key: 'name',
+      label: 'Tên',
+      sortValue: (p) => p.name.toLowerCase(),
+      render: (p) => (
+        <Typography variant="body2" fontWeight={600}>
+          {p.name}
+        </Typography>
+      ),
+    },
+    {
+      key: 'type',
+      label: 'Loại',
+      sortValue: (p) => p.type,
+      render: (p) => p.type,
+    },
+    {
+      key: 'enabled',
+      label: 'Trạng thái',
+      sortValue: (p) => (p.enabled ? 1 : 0),
+      render: (p) => <StatusChip status={p.enabled ? 'enabled' : 'disabled'} />,
+    },
+  ]
 
   return (
-    <Stack spacing={3}>
-      <Typography variant="h4">Providers</Typography>
-
-      {providers.length === 0 ? (
-        <AiFlowEmptyState message="Chưa có provider nào." />
-      ) : (
-        <TableContainer component={Paper}>
-          <Table aria-label="Providers table">
-            <TableHead>
-              <TableRow>
-                <TableCell>Tên</TableCell>
-                <TableCell>Loại</TableCell>
-                <TableCell>Trạng thái</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {providers.map((provider) => (
-                <TableRow key={provider.id}>
-                  <TableCell>{provider.name}</TableCell>
-                  <TableCell>{provider.type}</TableCell>
-                  <TableCell>
-                    <Chip size="small" label={provider.enabled ? 'Enabled' : 'Disabled'} color={provider.enabled ? 'success' : 'default'} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Providers"
+        description="Danh sách nhà cung cấp mô hình đang được cấu hình cho AgentFlow."
+      />
+      <DataTable
+        ariaLabel="Bảng danh sách Providers"
+        rows={filtered}
+        columns={columns}
+        getRowId={(p) => p.id}
+        loading={query.isLoading}
+        error={query.isError}
+        errorMessage="Không thể tải danh sách providers."
+        onRetry={() => query.refetch()}
+        emptyMessage="Chưa có provider nào."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo tên hoặc loại…"
+        defaultSortKey="name"
+      />
     </Stack>
   )
 }

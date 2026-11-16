@@ -43,7 +43,7 @@ export interface AuthContextType {
     email: string;
     password: string;
   }) => Promise<{ success: boolean; message: string; warning?: string }>;
-  establishSession: (token: string) => Promise<UserProfile>;
+  establishSession: (token: string, sessionPlayer?: CloudPlayer) => Promise<UserProfile>;
   clearSession: () => void;
   logout: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => void;
@@ -93,10 +93,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus('anonymous');
   }, []);
 
-  const establishSession = useCallback(async (token: string) => {
+  const establishSession = useCallback(async (token: string, sessionPlayer?: CloudPlayer) => {
     setAccessToken(token);
     try {
-      const player = await loadCurrentPlayer();
+      const player = await loadCurrentPlayer(sessionPlayer ? { player: sessionPlayer } : undefined);
       setCloudPlayer(player);
       const profile = profileFromPlayer(player);
       setUser(profile);
@@ -182,17 +182,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(profileFromPlayer(result.player));
       setStatus('authenticated');
+      const isEn = typeof localStorage !== 'undefined'
+        && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
       return {
         success: true,
         message: result.conflict
-          ? 'Chọn bản tiến trình để vào game.'
-          : `Chào mừng trở lại, ${result.player.display_name}!`,
+          ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
+          : (isEn ? `Welcome back, ${result.player.display_name}!` : `Chào mừng trở lại, ${result.player.display_name}!`),
         ...(result.syncWarning ? { warning: result.syncWarning } : {}),
       };
     } catch (error) {
+      const isEn = typeof localStorage !== 'undefined'
+        && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
       return {
         success: false,
-        message: getApiErrorMessage(error, 'Không thể đăng nhập. Vui lòng thử lại.'),
+        message: getApiErrorMessage(
+          error,
+          isEn ? 'Unable to sign in. Please try again.' : 'Không thể đăng nhập. Vui lòng thử lại.',
+        ),
       };
     }
   }, []);

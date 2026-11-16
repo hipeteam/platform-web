@@ -1,7 +1,7 @@
 import {
   api,
   clearAccessToken,
-  getApiErrorMessage,
+  getAuthLoginErrorMessage,
   setAccessToken,
   type AuthSessionResponse,
 } from './api';
@@ -69,17 +69,21 @@ export async function unlockLoveLab(
   password: string,
   username: string = 'admin'
 ): Promise<{ success: boolean; message: string }> {
+  const isEn = typeof localStorage !== 'undefined'
+    && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
   try {
     const { data } = await api.post<AuthenticatedLoveLabSession>('/auth/login', {
       username: username.trim() || 'admin',
       password: password.trim(),
     });
-    if (data.player.role !== 'admin') {
+    if (data.player.role !== 'admin' && data.player.role !== 'owner') {
       await api.post('/auth/logout');
       clearAccessToken();
       return {
         success: false,
-        message: 'Tài khoản này không có quyền quản trị viên.',
+        message: isEn
+          ? 'This account does not have administrator privileges.'
+          : 'Tài khoản này không có quyền quản trị viên.',
       };
     }
 
@@ -91,11 +95,14 @@ export async function unlockLoveLab(
         detail: { token, player: data.player },
       }));
     }
-    return { success: true, message: 'Đã đăng nhập bằng phiên quản trị chung.' };
+    return {
+      success: true,
+      message: isEn ? 'Signed in with shared administrator session.' : 'Đã đăng nhập bằng phiên quản trị chung.',
+    };
   } catch (error) {
     return {
       success: false,
-      message: getApiErrorMessage(error, 'Thông tin đăng nhập không hợp lệ hoặc máy chủ không khả dụng.'),
+      message: getAuthLoginErrorMessage(error, isEn ? 'en' : 'vi'),
     };
   }
 }

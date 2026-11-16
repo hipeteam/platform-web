@@ -5,6 +5,7 @@
  * and snapshot/event distribution.
  */
 
+import { SequenceTracker, ThrottleCoalescer } from '@/lib/realtime';
 import {
   FS_PROTOCOL_VERSION,
   type FsActionAcknowledgement,
@@ -45,9 +46,8 @@ export class FactionSurvivalClient {
   private ws: WebSocket | null = null;
   private status: ConnectionStatus = 'DISCONNECTED';
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
-  private lastInputSentAtMs = Number.NEGATIVE_INFINITY;
-  private lastSeenSequenceNumber = 0;
-  private awaitingSnapshot = false;
+  private readonly inputThrottler = new ThrottleCoalescer();
+  private readonly sequenceTracker = new SequenceTracker();
   private leaving = false;
 
   constructor(private readonly options: FactionSurvivalClientOptions) {}
@@ -62,7 +62,7 @@ export class FactionSurvivalClient {
     }
 
     this.setStatus('CONNECTING');
-    this.lastInputSentAtMs = Number.NEGATIVE_INFINITY;
+    this.inputThrottler.reset();
 
     try {
       const socket = new WebSocket(this.options.wsUrl);
@@ -133,9 +133,7 @@ export class FactionSurvivalClient {
       return;
     }
 
-    const now = Date.now();
-    if (now - this.lastInputSentAtMs < INPUT_SEND_INTERVAL_MS) return;
-    this.lastInputSentAtMs = now;
+    if (!this.inputThrottler.shouldSend(INPUT_SEND_INTERVAL_MS)) return;
 
     // Clamp dx, dy to [-1, 1]
     const clampedDx = Math.max(-1, Math.min(1, input.dx));
@@ -211,11 +209,15 @@ export class FactionSurvivalClient {
     this.sendRoomCommand({ type: 'FS_SET_READY', ready });
   }
 
-  public startMatch(matchMode?: MatchMode, mapVariant?: MapVariantId): void {
-    this.sendRoomCommand({ type: 'FS_START_MATCH', matchMode, mapVariant });
+  public startMatch(matchMode?: MatchMode, mapVariant?: MapVariantId, skipCountdown = false): void {
+    this.sendRoomCommand({ type: 'FS_START_MATCH', matchMode, mapVariant, skipCountdown });
   }
 
-  private sendRoomCommand(command: { type: 'FS_SET_READY'; ready: boolean } | { type: 'FS_START_MATCH'; matchMode?: MatchMode; mapVariant?: MapVariantId }): void {
+  public cancelStartMatch(): void {
+    this.sendRoomCommand({ type: 'FS_CANCEL_START' });
+  }
+
+  private sendRoomCommand(command: { type: 'FS_SET_READY'; ready: boolean } | { type: 'FS_START_MATCH'; matchMode?: MatchMode; mapVariant?: MapVariantId; skipCountdown?: boolean } | { type: 'FS_CANCEL_START' }): void {
     if (this.status !== 'CONNECTED' || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return;
     }
@@ -235,7 +237,7 @@ export class FactionSurvivalClient {
       roomId: this.options.roomId,
       ticket: this.options.ticket,
       preferredRole: this.options.preferredRole,
-      lastSeenSequenceNumber: this.lastSeenSequenceNumber,
+      lastSeenSequenceNumber: this.sequenceTracker.lastSeen,
     };
 
     this.ws.send(JSON.stringify(joinMessage));
@@ -266,28 +268,21 @@ export class FactionSurvivalClient {
           this.setStatus('CONNECTED');
         }
         const snapshot = data as FsStateSnapshot;
-        if (
-          !Number.isSafeInteger(snapshot.sequenceNumber) ||
-          snapshot.sequenceNumber < this.lastSeenSequenceNumber
-        ) {
+        if (!this.sequenceTracker.acceptSnapshot(snapshot.sequenceNumber)) {
           return;
         }
-        this.lastSeenSequenceNumber = snapshot.sequenceNumber;
-        this.awaitingSnapshot = false;
         this.options.onSnapshot?.(snapshot);
       } else if (data.type === 'FS_MATCH_EVENT') {
         if (this.status === 'WAITING_JOIN_ACK') {
           this.setStatus('CONNECTED');
         }
         const matchEvent = data as FsMatchEvent;
-        if (!Number.isSafeInteger(matchEvent.sequenceNumber) || matchEvent.sequenceNumber < 0) return;
-        if (matchEvent.sequenceNumber <= this.lastSeenSequenceNumber || this.awaitingSnapshot) return;
-        if (matchEvent.sequenceNumber !== this.lastSeenSequenceNumber + 1) {
-          this.awaitingSnapshot = true;
+        const decision = this.sequenceTracker.evaluateEvent(matchEvent.sequenceNumber);
+        if (decision === 'DUPLICATE_OR_STALE' || decision === 'AWAITING_RESYNC') return;
+        if (decision === 'GAP_DETECTED') {
           this.requestSnapshot();
           return;
         }
-        this.lastSeenSequenceNumber = matchEvent.sequenceNumber;
         this.options.onEvent?.(matchEvent);
       } else if (data.type === 'FS_ACTION_ACK') {
         this.options.onActionAck?.(data as FsActionAcknowledgement);

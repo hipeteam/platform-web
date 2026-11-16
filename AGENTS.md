@@ -29,7 +29,7 @@ Verify these paths before editing and update this section if the repository diff
 - `src/App.tsx`: top-level providers (QueryClient, Theme, Language, Auth, AI Hub, global error boundary, and `RouterProvider`).
 - `src/routes/app-router.tsx`: React Router data router definitions, lazy-loaded routes, `ProtectedAiHubRoute`, and route-level error handling (`RouteErrorPage`, `NotFoundPage`).
 - `src/components/`: shared reusable UI components, including `Layout.tsx` and `src/components/auth/AuthModal.tsx`.
-- `src/pages/`: route-level pages (`AnimaArenaPage.tsx`, `Backlog2RedminePage.tsx`, `ExtensionHubPage.tsx`, `LifeGuidePage.tsx`, `TableSchemaPage.tsx`, `UserAccountPage.tsx`, `RouteErrorPage.tsx`).
+- `src/pages/`: route-level pages (`AnimaArenaPage.tsx`, `Backlog2RedminePage.tsx`, `ExtensionHubPage.tsx`, `TableSchemaPage.tsx`, `UserAccountPage.tsx`, `RouteErrorPage.tsx`).
 - `src/features/`: modular feature domains (`anima-arena`, `faction-survival`, `game-hub`, `happy-club`, `love-lab`, `daylight`, `ai-hub`, `agentflow`).
 - `src/services/api.ts`: Axios API client for backend `/api` routes.
 - `src/types/`: shared TypeScript API and domain types.
@@ -90,6 +90,7 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
 - Provide explicit loading, empty, error, unauthorized, and not-found states where applicable.
 - Support 320 CSS pixels mobile width without page-level horizontal scrolling.
 - Respect `prefers-reduced-motion` preferences across UI and visual effects.
+- **Anti-AI-Cliché & Clean UI:** Follow the `src/theme.ts` token system (`#070b14`/`#f1f5f9` surfaces, `#38bdf8`/`#0369a1` primary, `Inter` typography, `borderRadius: 10–12`, no global glow, subtle lift transitions). Avoid decorative emoji clutter, generic rainbow gradients, redundant sliders/tooltips for obvious interactions, or meaningless status/personality pills (`Direct Manipulation` first). Consult `frontend-design`, `emil-design-eng`, and `impeccable` skills for visual hierarchy and restraint.
 
 ## 6. Testing, Verification Commands & Completion Criteria
 

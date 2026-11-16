@@ -88,7 +88,7 @@ export function RealtimePvpPanel({
   onUpdateTeam?: (teamIds: string[]) => void;
 }) {
   const { user } = useAuth();
-  const [guestId] = useState(getOrCreateGuestId);
+  const guestId = useMemo(() => user?.id || getOrCreateGuestId(), [user?.id]);
   const [displayName, setDisplayName] = useState(() => resolveTrainerName(user?.displayName));
   const [nameDraft, setNameDraft] = useState(() => resolveTrainerName(user?.displayName));
   const [localTeam, setLocalTeam] = useState<(PlayerBeast | null)[]>([]);

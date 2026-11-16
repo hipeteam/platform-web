@@ -2,7 +2,7 @@
 import { getApiErrorMessage } from '@/services/api';
 import { issueHappyClubTicket, reconnectHappyClubRoom } from '../api/happyClubApi';
 import { HappyClubRealtimeClient, type HappyClubSocketStatus } from '../services/happyClubRealtimeClient';
-import type { HCSnapshotMessage } from '../types';
+import type { HCSnapshotMessage, HCWsActionPayload } from '../types';
 
 interface UseHappyClubSocketOptions {
   roomCode?: string | null;
@@ -62,6 +62,10 @@ export function useHappyClubSocket({ roomCode, enabled = false, onSnapshot }: Us
     clientRef.current?.sendMove(dx, dy);
   }, []);
 
+  const sendAction = useCallback((payload: Omit<HCWsActionPayload, 'protocol' | 'seq'>) => {
+    clientRef.current?.sendAction(payload);
+  }, []);
+
   const sendSync = useCallback(() => {
     clientRef.current?.sendSync();
   }, []);
@@ -78,5 +82,5 @@ export function useHappyClubSocket({ roomCode, enabled = false, onSnapshot }: Us
     };
   }, [enabled, roomCode, connect, disconnect]);
 
-  return useMemo(() => ({ status, error, playerId, latest, connect, disconnect, sendMove, sendSync }), [status, error, playerId, latest, connect, disconnect, sendMove, sendSync]);
+  return useMemo(() => ({ status, error, playerId, latest, connect, disconnect, sendMove, sendAction, sendSync }), [status, error, playerId, latest, connect, disconnect, sendMove, sendAction, sendSync]);
 }

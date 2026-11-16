@@ -18,7 +18,6 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { gameCatalog } from './game-catalog';
 
@@ -28,11 +27,8 @@ export function GameHubPage() {
   const { lang } = useLanguage();
   const isVi = lang === 'vi';
   const location = useLocation();
-  const { user } = useAuth();
 
-  const visibleGames = gameCatalog.filter(
-    (game) => game.id !== 'happy-club' || user?.role === 'admin'
-  );
+  const visibleGames = gameCatalog;
 
   // If visiting /games/birdie-bash or /birdie-bash, show dedicated launch view
   const isDedicatedBirdieView =

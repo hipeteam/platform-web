@@ -44,8 +44,8 @@ export function LoveLabDashboard() {
 
   useEffect(() => {
     if (status === 'loading') return;
-    // Automatically unlock for logged-in admin user
-    if (user && user.role === 'admin') {
+    // Automatically unlock for logged-in admin or owner user
+    if (user && (user.isAdmin || user.role === 'admin' || user.role === 'owner')) {
       setUnlocked(true);
       setCheckingAuth(false);
       return;
@@ -88,8 +88,8 @@ export function LoveLabDashboard() {
       });
   };
 
-  // Explicitly hide / block route for member user role
-  if (status !== 'loading' && user && user.role !== 'admin') {
+  // Explicitly hide / block route for non-admin user role
+  if (status !== 'loading' && user && !user.isAdmin && user.role !== 'admin' && user.role !== 'owner') {
     return <Navigate to="/" replace />;
   }
 

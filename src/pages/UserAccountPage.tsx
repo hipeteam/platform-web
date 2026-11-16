@@ -235,14 +235,15 @@ export const UserAccountPage: React.FC = () => {
     );
   }
 
-  const roleColor = user.role === 'admin' ? '#ef4444' : user.role === 'developer' ? '#38bdf8' : '#10b981';
+  const isUserAdmin = Boolean(user.isAdmin || user.role === 'admin' || user.role === 'owner');
+  const roleColor = isUserAdmin ? '#ef4444' : user.role === 'developer' ? '#38bdf8' : '#10b981';
   const roleLabel =
-    user.role === 'admin'
+    isUserAdmin
       ? 'Quản Trị Viên (Admin)'
       : user.role === 'developer'
         ? 'Nhà Phát Triển (Dev)'
         : 'Thành Viên (Member)';
-  const RoleIcon = user.role === 'admin' ? AdminIcon : user.role === 'developer' ? CodeIcon : CheckCircleIcon;
+  const RoleIcon = isUserAdmin ? AdminIcon : user.role === 'developer' ? CodeIcon : CheckCircleIcon;
 
   return (
     <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
@@ -287,8 +288,8 @@ export const UserAccountPage: React.FC = () => {
           </Typography>
         </Box>
 
-        {/* Quick Admin Navigation Alert if role is admin */}
-        {user.role === 'admin' && (
+        {/* Quick Admin Navigation Alert if role is admin or owner */}
+        {isUserAdmin && (
           <Alert
             severity="info"
             icon={<AdminIcon sx={{ color: '#ef4444' }} />}

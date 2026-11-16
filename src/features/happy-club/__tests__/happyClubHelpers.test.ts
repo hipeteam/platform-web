@@ -19,8 +19,8 @@ describe('happy-club constants and helpers', () => {
     expect(HC_MIN_PLAYERS).toBe(2);
     expect(HC_MAX_PLAYERS).toBe(10);
     expect(HC_RECONNECT_GRACE_S).toBe(30);
-    expect(HC_CR_GRID_COLS).toBe(24);
-    expect(HC_CR_GRID_ROWS).toBe(14);
+    expect(HC_CR_GRID_COLS).toBe(12);
+    expect(HC_CR_GRID_ROWS).toBe(8);
   });
 
   it('maps tile labels for color-blind-safe distinction', () => {
@@ -30,16 +30,18 @@ describe('happy-club constants and helpers', () => {
     expect(tileLabel('yellow')).toBe('Y');
     expect(tileLabel('purple')).toBe('P');
     expect(tileLabel('orange')).toBe('O');
-    expect(tileLabel('pink')).toBe('K');
-    expect(tileLabel('cyan')).toBe('C');
     expect(tileLabel('unknown')).toBe('U');
     expect(tileLabel(null)).toBe('');
   });
 
-  it('resolves tile colors with dark/light fallbacks', () => {
-    expect(tileColor('red', false)).toBe('#ef4444');
-    expect(tileColor('blue', true)).toBe('#3b82f6');
-    expect(tileColor(null, true)).toContain('148,163,184');
+  it('resolves tile colors with Gummy Tile Palette', () => {
+    expect(tileColor('red', false)).toBe('#FF6B6B');
+    expect(tileColor('blue', true)).toBe('#4DABF7');
+    expect(tileColor('green', false)).toBe('#51CF66');
+    expect(tileColor('yellow', true)).toBe('#FFD43B');
+    expect(tileColor('purple', false)).toBe('#B197FC');
+    expect(tileColor('orange', true)).toBe('#FF922B');
+    expect(tileColor(null, true)).toBe('#94a3b8');
     expect(tileColor('mystery', false)).toBe('#94a3b8');
   });
 

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getAccessToken } from '@/services/api';
 import { useAuth } from '@/lib/auth-context';
+import type { CloudPlayer } from '@/features/anima-arena/services/animaCloudSync';
 import { isAiHubAdminIdentity } from './auth';
 import type { AiHubIdentity } from './types';
 
@@ -12,7 +13,7 @@ interface AiHubAuthContextValue {
   status: AiHubAuthStatus;
   isAuthenticated: boolean;
   isAdmin: boolean;
-  establishSession: (token: string, expiresIn?: number) => Promise<void>;
+  establishSession: (token: string, expiresIn?: number, player?: CloudPlayer) => Promise<void>;
   establishSessionFromGame: () => Promise<void>;
   clearToken: () => void;
   logout: () => Promise<void>;
@@ -52,8 +53,8 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
 
   const isAdmin = identity ? isAiHubAdminIdentity(identity) : false;
 
-  const establishSession = useCallback(async (nextToken: string) => {
-    const user = await auth.establishSession(nextToken);
+  const establishSession = useCallback(async (nextToken: string, _expiresIn?: number, player?: CloudPlayer) => {
+    const user = await auth.establishSession(nextToken, player);
     if (user.role !== 'admin' && user.role !== 'owner') {
       auth.clearSession();
       throw new Error('AI Hub admin access required');

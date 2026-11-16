@@ -128,6 +128,8 @@ export interface FsLobbyState {
   hostPlayerId: string;
   players: Array<{ playerId: string; isReady: boolean }>;
   canStart: boolean;
+  countdownDeadlineMs?: number | null;
+  status?: 'lobby' | 'starting';
 }
 
 export interface FsRoomJoined {

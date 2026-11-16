@@ -1,4 +1,4 @@
-﻿# Phase 6A — Full System UI/UX Audit
+# Phase 6A — Full System UI/UX Audit
 
 **Status:** Investigation complete (documentation only)  
 **Scope:** Entire existing web game UI/UX in `C:\laragon\www\devnexus-frontend` as observed in repository and provided screenshots  
@@ -50,7 +50,6 @@ Inventory derived from routes, page/feature components, and repository structure
 | Extension Hub | `/hub` | Other | `src/pages/ExtensionHubPage.tsx` |
 | TableSnap / Table Schema Page | `/table-schema`, `/tablesnap` | Other | `src/pages/TableSchemaPage.tsx` |
 | Backlog2Redmine Release Page | `/backlog2redmine` | Other | `src/pages/Backlog2RedminePage.tsx` |
-| Life Guide | `/life-guide` | Other | `src/pages/LifeGuidePage.tsx` |
 | Love Lab Dashboard (Admin-gated) | `/love-lab` | Other | `src/features/love-lab/LoveLabDashboard.tsx`, router guard |
 | Love Lab Public Experience View | `/love-lab/view/:slug` | Other | `src/features/love-lab/PublicExperienceView.tsx` |
 | User Account / Profile & Security | `/account` | Global | `src/pages/UserAccountPage.tsx` |
@@ -190,7 +189,6 @@ No component refactors performed.
 - Current Problem: state transitions and primary actions are not always visually dominant.
 - Recommended Direction: stepwise state screens with persistent status strip.
 
-### Platform Utility Pages (Game Hub, Extension Hub, TableSnap, Backlog2Redmine, Account, Life Guide)
 - Primary: page-specific task (launch, manage release, install/compare, update profile/security).
 - Secondary: metadata, history, supporting docs.
 - Tertiary: marketing copy/chips/badges.
@@ -259,7 +257,6 @@ Risk classification: combat/sanctuary/codex and realtime PvP = high risk; campai
 | Extension Hub | POLISH | P3 |
 | TableSnap / Table Schema Page | POLISH | P2 |
 | Backlog2Redmine Release Page | POLISH | P2 |
-| Life Guide | KEEP | P3 |
 | Love Lab Dashboard | INVESTIGATE | P2 |
 | Love Lab Public Experience View | INVESTIGATE | P2 |
 | User Account / Profile & Security | KEEP | P2 |
@@ -293,7 +290,6 @@ Risk classification: combat/sanctuary/codex and realtime PvP = high risk; campai
 - **Love Lab, AI Hub, Slither, Faction Survival:** focused implementation audits required.
 
 ### P3
-- **Not Found / Route Error, Game Hub, Extension Hub, Life Guide, dev prototypes:** stable/low-impact or non-production surfaces.
 
 ## 13. Recommended Design Direction
 

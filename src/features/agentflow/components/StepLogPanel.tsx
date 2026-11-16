@@ -1,5 +1,5 @@
 import { Box, Typography, Collapse, IconButton, Table, TableBody, TableCell, TableContainer, TableRow, Paper, Chip } from '@mui/material'
-import { ExpandMore, ExpandLess, ContentCopy, Code } from '@mui/icons-material'
+import { ExpandMore, ExpandLess, ContentCopy } from '@mui/icons-material'
 import { useState } from 'react'
 import type { AgentFlowRunStep } from '../types'
 
@@ -93,9 +93,9 @@ export function StepLogPanel({ step, index }: StepLogPanelProps) {
                           <strong>Input Artifact:</strong>
                         </TableCell>
                         <TableCell>
-                          <Code sx={{ fontSize: '0.8rem' }}>
+                          <Box component="pre" sx={{ m: 0, fontFamily: 'monospace', fontSize: '0.8rem', whiteSpace: 'pre-wrap' }}>
                             {typeof inputArtifact === 'string' ? inputArtifact : JSON.stringify(inputArtifact, null, 2)}
-                          </Code>
+                          </Box>
                           <IconButton size="small" sx={{ ml: 1 }} onClick={() => copyToClipboard(typeof inputArtifact === 'string' ? inputArtifact : JSON.stringify(inputArtifact, null, 2))} title="Copy">
                             {copied ? <ContentCopy color="primary" /> : <ContentCopy />}
                           </IconButton>
@@ -130,9 +130,9 @@ export function StepLogPanel({ step, index }: StepLogPanelProps) {
                   <TableBody>
                     <TableRow>
                       <TableCell>
-                        <Code sx={{ fontSize: '0.8rem', display: 'block', whiteSpace: 'pre-wrap' }}>
+                        <Box component="pre" sx={{ m: 0, fontFamily: 'monospace', fontSize: '0.8rem', whiteSpace: 'pre-wrap' }}>
                           {typeof outputArtifact === 'string' ? outputArtifact : JSON.stringify(outputArtifact, null, 2)}
-                        </Code>
+                        </Box>
                         <IconButton size="small" sx={{ mt: 1 }} onClick={() => copyToClipboard(typeof outputArtifact === 'string' ? outputArtifact : JSON.stringify(outputArtifact, null, 2))} title="Copy">
                           {copied ? <ContentCopy color="primary" /> : <ContentCopy />}
                         </IconButton>

@@ -1,8 +1,27 @@
-import { Alert, Card, CardContent, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { useMemo, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Card,
+  CardContent,
+  Grid,
+  LinearProgress,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
+import {
+  DataTable,
+  PageHeader,
+  QueryUnauthorizedState,
+  StatusChip,
+  useUrlFilters,
+  type DataTableColumn,
+} from '@/features/admin'
 import { useAiHubAccounts, useAiHubProviders, useAiHubQuota, useAiHubUsage } from '../api'
+import type { AiHubAccount, AiHubProvider, AiHubUsageEvent } from '../types'
 import { useAiHubWorkspace } from '../workspace-context'
-import { AiHubEmptyState, AiHubErrorState, AiHubLoadingState, AiHubUnauthorizedState } from '../components/AiHubState'
-import { AiHubStatusChip } from '../components/AiHubStatusChip'
 
 function useWorkspacePage() {
   const { workspaceId } = useAiHubWorkspace()
@@ -11,36 +30,473 @@ function useWorkspacePage() {
 
 export function AiHubProvidersPage() {
   const query = useAiHubProviders()
-  if (query.isLoading) return <AiHubLoadingState />
-  if (query.isError) return <AiHubErrorState />
-  if (!query.data?.length) return <AiHubEmptyState message="Chưa cấu hình nhà cung cấp." />
-  return <Stack spacing={2}><Typography variant="h4">Nhà cung cấp</Typography><Table aria-label="Nhà cung cấp AI Hub"><TableHead><TableRow><TableCell>Tên</TableCell><TableCell>Mã</TableCell><TableCell>Trạng thái</TableCell></TableRow></TableHead><TableBody>{query.data.map((provider) => <TableRow key={provider.id}><TableCell>{provider.display_name}</TableCell><TableCell>{provider.key}</TableCell><TableCell><AiHubStatusChip status={provider.enabled ? 'ACTIVE' : 'DISABLED'} /></TableCell></TableRow>)}</TableBody></Table></Stack>
+  const [search, setSearch] = useState('')
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (query.data ?? []).filter(
+      (p) => !q || p.display_name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q),
+    )
+  }, [query.data, search])
+
+  const columns: DataTableColumn<AiHubProvider>[] = [
+    {
+      key: 'name',
+      label: 'Tên hiển thị',
+      sortValue: (p) => p.display_name.toLowerCase(),
+      render: (p) => (
+        <Typography variant="body2" fontWeight={600}>
+          {p.display_name}
+        </Typography>
+      ),
+    },
+    {
+      key: 'key',
+      label: 'Mã',
+      sortValue: (p) => p.key,
+      render: (p) => (
+        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+          {p.key}
+        </Typography>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      sortValue: (p) => (p.enabled ? 1 : 0),
+      render: (p) => <StatusChip status={p.enabled ? 'ACTIVE' : 'DISABLED'} />,
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Nhà cung cấp AI Hub"
+        description="Danh sách các provider được cấu hình trong hệ thống AI Hub."
+      />
+      <DataTable
+        ariaLabel="Nhà cung cấp AI Hub"
+        rows={filtered}
+        columns={columns}
+        getRowId={(p) => String(p.id)}
+        loading={query.isLoading}
+        error={query.isError}
+        errorMessage="Không thể tải danh sách nhà cung cấp."
+        onRetry={() => query.refetch()}
+        emptyMessage="Chưa cấu hình nhà cung cấp."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo tên hoặc mã provider…"
+        defaultSortKey="name"
+      />
+    </Stack>
+  )
 }
 
 export function AiHubAccountsPage() {
   const { workspaceId } = useWorkspacePage()
   const query = useAiHubAccounts(workspaceId)
-  if (workspaceId === null) return <AiHubUnauthorizedState />
-  if (query.isLoading) return <AiHubLoadingState />
-  if (query.isError) return <AiHubErrorState />
-  if (!query.data?.length) return <AiHubEmptyState message="Chưa cấu hình tài khoản nhà cung cấp." />
-  return <Stack spacing={2}><Typography variant="h4">Tài khoản kết nối</Typography><Table aria-label="Tài khoản AI Hub"><TableHead><TableRow><TableCell>Tên</TableCell><TableCell>Nhà cung cấp</TableCell><TableCell>Trạng thái</TableCell><TableCell>Thông tin xác thực</TableCell></TableRow></TableHead><TableBody>{query.data.map((account) => <TableRow key={account.id}><TableCell>{account.name}</TableCell><TableCell>{account.provider_id}</TableCell><TableCell><AiHubStatusChip status={account.state} /></TableCell><TableCell>{account.credential_status}</TableCell></TableRow>)}</TableBody></Table></Stack>
+  const providersQuery = useAiHubProviders()
+  const [search, setSearch] = useState('')
+
+  const providerNameById = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const p of providersQuery.data ?? []) {
+      map.set(p.id, p.display_name)
+    }
+    return map
+  }, [providersQuery.data])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (query.data ?? []).filter((a) => {
+      if (!q) return true
+      const prov = providerNameById.get(a.provider_id) ?? ''
+      return a.name.toLowerCase().includes(q) || prov.toLowerCase().includes(q)
+    })
+  }, [query.data, search, providerNameById])
+
+  if (workspaceId === null) return <QueryUnauthorizedState message="Bạn cần đăng nhập để xem tài khoản AI Hub." />
+
+  const columns: DataTableColumn<AiHubAccount>[] = [
+    {
+      key: 'name',
+      label: 'Tên tài khoản',
+      sortValue: (a) => a.name.toLowerCase(),
+      render: (a) => (
+        <Typography variant="body2" fontWeight={600}>
+          {a.name}
+        </Typography>
+      ),
+    },
+    {
+      key: 'provider',
+      label: 'Nhà cung cấp',
+      sortValue: (a) => providerNameById.get(a.provider_id) ?? String(a.provider_id),
+      render: (a) => providerNameById.get(a.provider_id) ?? `#${a.provider_id}`,
+    },
+    {
+      key: 'state',
+      label: 'Trạng thái',
+      sortValue: (a) => a.state,
+      render: (a) => <StatusChip status={a.state} />,
+    },
+    {
+      key: 'credential',
+      label: 'Thông tin xác thực',
+      hideOnMobile: true,
+      render: (a) => (
+        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+          {a.credential_status}
+        </Typography>
+      ),
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Tài khoản kết nối"
+        description="Các tài khoản nhà cung cấp được liên kết trong workspace hiện tại."
+      />
+      <DataTable
+        ariaLabel="Tài khoản AI Hub"
+        rows={filtered}
+        columns={columns}
+        getRowId={(a) => String(a.id)}
+        loading={query.isLoading}
+        error={query.isError}
+        errorMessage="Không thể tải danh sách tài khoản."
+        onRetry={() => query.refetch()}
+        emptyMessage="Chưa cấu hình tài khoản nhà cung cấp."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo tên tài khoản hoặc provider…"
+        defaultSortKey="name"
+      />
+    </Stack>
+  )
 }
 
 export function AiHubUsagePage() {
   const { workspaceId } = useWorkspacePage()
   const usage = useAiHubUsage(workspaceId)
   const quota = useAiHubQuota(workspaceId)
-  if (workspaceId === null) return <AiHubUnauthorizedState />
-  if (usage.isLoading || quota.isLoading) return <AiHubLoadingState />
-  if (usage.isError || quota.isError) return <AiHubErrorState />
-  return <Stack spacing={2}><Typography variant="h4">Lượt sử dụng</Typography><Card><CardContent><Typography>Quota: {quota.data?.status ?? 'Chưa rõ'}</Typography><Typography color="text.secondary">Nguồn: {quota.data?.source ?? 'Chưa rõ'}</Typography></CardContent></Card>{usage.data?.length ? <Table aria-label="Lượt sử dụng AI Hub"><TableHead><TableRow><TableCell>Model</TableCell><TableCell>Nguồn</TableCell><TableCell>Trạng thái</TableCell><TableCell>Token</TableCell></TableRow></TableHead><TableBody>{usage.data.map((event) => <TableRow key={event.id}><TableCell>{event.model}</TableCell><TableCell>{event.source}</TableCell><TableCell>{event.status}</TableCell><TableCell>{(event.input_tokens ?? 0) + (event.output_tokens ?? 0)}</TableCell></TableRow>)}</TableBody></Table> : <AiHubEmptyState message="Chưa có lượt sử dụng." />}</Stack>
+  const [search, setSearch] = useState('')
+
+  const events = useMemo(() => usage.data ?? [], [usage.data])
+  const maxTokens = useMemo(() => {
+    let max = 1
+    for (const ev of events) {
+      const total = (ev.input_tokens ?? 0) + (ev.output_tokens ?? 0)
+      if (total > max) max = total
+    }
+    return max
+  }, [events])
+
+  const totalTokensAll = useMemo(
+    () => events.reduce((acc, ev) => acc + (ev.input_tokens ?? 0) + (ev.output_tokens ?? 0), 0),
+    [events],
+  )
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return events.filter(
+      (ev) =>
+        !q ||
+        ev.model.toLowerCase().includes(q) ||
+        ev.source.toLowerCase().includes(q) ||
+        ev.status.toLowerCase().includes(q),
+    )
+  }, [events, search])
+
+  if (workspaceId === null) return <QueryUnauthorizedState message="Bạn cần đăng nhập để xem lượt sử dụng." />
+
+  const columns: DataTableColumn<AiHubUsageEvent>[] = [
+    {
+      key: 'model',
+      label: 'Model',
+      sortValue: (e) => e.model.toLowerCase(),
+      render: (e) => (
+        <Typography variant="body2" fontWeight={600} sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+          {e.model}
+        </Typography>
+      ),
+    },
+    {
+      key: 'source',
+      label: 'Nguồn',
+      sortValue: (e) => e.source,
+      render: (e) => e.source,
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      sortValue: (e) => e.status,
+      render: (e) => <StatusChip status={e.status} />,
+    },
+    {
+      key: 'tokens',
+      label: 'Token',
+      numeric: true,
+      sortValue: (e) => (e.input_tokens ?? 0) + (e.output_tokens ?? 0),
+      render: (e) => {
+        const total = (e.input_tokens ?? 0) + (e.output_tokens ?? 0)
+        const pct = Math.min(100, Math.round((total / maxTokens) * 100))
+        return (
+          <Stack spacing={0.5} alignItems="flex-end" sx={{ minWidth: 120 }}>
+            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+              {total.toLocaleString('vi-VN')}
+            </Typography>
+            <LinearProgress
+              variant="determinate"
+              value={pct}
+              sx={{ width: '100%', height: 4, borderRadius: 2 }}
+            />
+          </Stack>
+        )
+      },
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Lượt sử dụng"
+        description="Thống kê token tiêu thụ và trạng thái quota của workspace."
+      />
+
+      <Grid container spacing={2}>
+        <Grid item xs={12} sm={6} md={4}>
+          <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
+            <CardContent>
+              <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                Trạng thái Quota
+              </Typography>
+              <Box sx={{ mt: 0.75 }}>
+                <StatusChip status={quota.data?.status ?? 'UNKNOWN'} />
+              </Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                Nguồn: {quota.data?.source ?? 'Chưa rõ'}
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={4}>
+          <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
+            <CardContent>
+              <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                Tổng Token ghi nhận
+              </Typography>
+              <Typography variant="h5" fontWeight={700} sx={{ mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+                {totalTokensAll.toLocaleString('vi-VN')}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {events.length} lượt gọi
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+
+      <DataTable
+        ariaLabel="Lượt sử dụng AI Hub"
+        rows={filtered}
+        columns={columns}
+        getRowId={(e) => String(e.id)}
+        loading={usage.isLoading || quota.isLoading}
+        error={usage.isError || quota.isError}
+        errorMessage="Không thể tải dữ liệu sử dụng."
+        onRetry={() => {
+          usage.refetch()
+          quota.refetch()
+        }}
+        emptyMessage="Chưa có lượt sử dụng nào."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo model, nguồn hoặc trạng thái…"
+      />
+    </Stack>
+  )
+}
+
+interface RoutingRow {
+  id: string
+  providerName: string
+  providerKey: string
+  enabled: boolean
+  totalAccounts: number
+  availableAccounts: number
 }
 
 export function AiHubRoutingPage() {
-  return <Alert severity="info">Định tuyến theo chính sách nhà cung cấp. Tự chuyển tài khoản chỉ bật khi được cho phép.</Alert>
+  const { workspaceId } = useWorkspacePage()
+  const providersQuery = useAiHubProviders()
+  const accountsQuery = useAiHubAccounts(workspaceId)
+
+  const rows = useMemo<RoutingRow[]>(() => {
+    const accounts = accountsQuery.data ?? []
+    return (providersQuery.data ?? []).map((p) => {
+      const owned = accounts.filter((a) => a.provider_id === p.id)
+      const available = owned.filter((a) => a.enabled && a.state.toUpperCase() === 'AVAILABLE').length
+      return {
+        id: String(p.id),
+        providerName: p.display_name,
+        providerKey: p.key,
+        enabled: p.enabled,
+        totalAccounts: owned.length,
+        availableAccounts: available,
+      }
+    })
+  }, [providersQuery.data, accountsQuery.data])
+
+  const columns: DataTableColumn<RoutingRow>[] = [
+    {
+      key: 'provider',
+      label: 'Nhà cung cấp',
+      sortValue: (r) => r.providerName.toLowerCase(),
+      render: (r) => (
+        <Stack spacing={0.25}>
+          <Typography variant="body2" fontWeight={600}>
+            {r.providerName}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+            {r.providerKey}
+          </Typography>
+        </Stack>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Chính sách',
+      render: (r) => <StatusChip status={r.enabled ? 'ACTIVE' : 'DISABLED'} />,
+    },
+    {
+      key: 'accounts',
+      label: 'Tài khoản sẵn sàng',
+      numeric: true,
+      sortValue: (r) => r.availableAccounts,
+      render: (r) => `${r.availableAccounts} / ${r.totalAccounts}`,
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Định tuyến"
+        description="Phân bổ lưu lượng theo chính sách nhà cung cấp và tình trạng tài khoản."
+      />
+      <Alert severity="info">
+        Định tuyến tuân theo chính sách từng nhà cung cấp. Tự động chuyển tài khoản dự phòng chỉ kích hoạt khi provider đang bật và có tài khoản ở trạng thái sẵn sàng.
+      </Alert>
+      <DataTable
+        ariaLabel="Bảng định tuyến nhà cung cấp"
+        rows={rows}
+        columns={columns}
+        getRowId={(r) => r.id}
+        loading={providersQuery.isLoading || accountsQuery.isLoading}
+        error={providersQuery.isError || accountsQuery.isError}
+        errorMessage="Không thể tải thông tin định tuyến."
+        emptyMessage="Chưa có dữ liệu định tuyến."
+      />
+    </Stack>
+  )
 }
 
 export function AiHubActivityPage() {
-  return <Alert severity="info">Nhật ký hoạt động được giới hạn theo workspace.</Alert>
+  const { workspaceId } = useWorkspacePage()
+  const usage = useAiHubUsage(workspaceId)
+  const { filters, setFilter } = useUrlFilters({ q: '', status: 'all' })
+
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase()
+    return (usage.data ?? []).filter((ev) => {
+      if (filters.status !== 'all' && ev.status.toLowerCase() !== filters.status.toLowerCase()) {
+        return false
+      }
+      if (!q) return true
+      return (
+        ev.model.toLowerCase().includes(q) ||
+        ev.source.toLowerCase().includes(q) ||
+        (ev.request_id ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [usage.data, filters])
+
+  if (workspaceId === null) return <QueryUnauthorizedState message="Bạn cần đăng nhập để xem nhật ký hoạt động." />
+
+  const columns: DataTableColumn<AiHubUsageEvent>[] = [
+    {
+      key: 'request_id',
+      label: 'Request ID',
+      render: (e) => (
+        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+          {e.request_id ? e.request_id.slice(0, 12) : `#${e.id}`}
+        </Typography>
+      ),
+    },
+    {
+      key: 'model',
+      label: 'Model',
+      sortValue: (e) => e.model,
+      render: (e) => e.model,
+    },
+    {
+      key: 'source',
+      label: 'Nguồn',
+      hideOnMobile: true,
+      render: (e) => e.source,
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      sortValue: (e) => e.status,
+      render: (e) => <StatusChip status={e.status} />,
+    },
+    {
+      key: 'tokens',
+      label: 'Token',
+      numeric: true,
+      sortValue: (e) => (e.input_tokens ?? 0) + (e.output_tokens ?? 0),
+      render: (e) => ((e.input_tokens ?? 0) + (e.output_tokens ?? 0)).toLocaleString('vi-VN'),
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <PageHeader
+        title="Nhật ký hoạt động"
+        description="Lịch sử các yêu cầu đi qua AI Hub trong workspace hiện tại."
+      />
+      <DataTable
+        ariaLabel="Nhật ký hoạt động AI Hub"
+        rows={filtered}
+        columns={columns}
+        getRowId={(e) => String(e.id)}
+        loading={usage.isLoading}
+        error={usage.isError}
+        errorMessage="Không thể tải nhật ký hoạt động."
+        onRetry={() => usage.refetch()}
+        emptyMessage="Chưa có hoạt động nào được ghi nhận."
+        searchValue={filters.q}
+        onSearchChange={(val) => setFilter('q', val)}
+        searchPlaceholder="Tìm theo Request ID, model hoặc nguồn…"
+        toolbarExtra={
+          <TextField
+            select
+            size="small"
+            label="Trạng thái"
+            value={filters.status}
+            onChange={(e) => setFilter('status', e.target.value)}
+            sx={{ minWidth: 140 }}
+          >
+            <MenuItem value="all">Tất cả</MenuItem>
+            <MenuItem value="success">Thành công</MenuItem>
+            <MenuItem value="error">Lỗi</MenuItem>
+          </TextField>
+        }
+      />
+    </Stack>
+  )
 }

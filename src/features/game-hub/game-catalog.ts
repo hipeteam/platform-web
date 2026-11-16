@@ -26,7 +26,7 @@ export const gameCatalog = [
     subtitle: 'Realtime party mini-games',
     description:
       'Create or join a room and play server-authoritative Color Rush with friends in real time.',
-    availability: 'prototype',
+    availability: 'available',
     href: '/happy-club',
   },
   {

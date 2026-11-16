@@ -5,14 +5,12 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
-  Grid,
   IconButton,
   InputLabel,
   InputAdornment,
@@ -207,7 +205,15 @@ export function AiHubUsersPage() {
     });
   };
 
-  const filteredUsers = (usersQuery.data || []).filter((u) => {
+  const allUsers = usersQuery.data || [];
+  const totalUsersCount = allUsers.length;
+  const adminUsersCount = allUsers.filter((u) => {
+    const r = u.role.toLowerCase();
+    return r === 'admin' || r === 'owner';
+  }).length;
+  const memberUsersCount = allUsers.filter((u) => u.role.toLowerCase() === 'member').length;
+
+  const filteredUsers = allUsers.filter((u) => {
     const matchesSearch =
       u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -217,31 +223,72 @@ export function AiHubUsersPage() {
   });
 
   return (
-    <Stack spacing={3}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
+    <Stack spacing={2}>
+      {/* Compact Header with inline stat chips */}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 1.5, flexWrap: 'wrap' }}>
         <Box>
-          <Typography variant="h4" fontWeight={800}>
-            Người dùng
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Quản lý tài khoản, vai trò và dữ liệu game.
-          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography variant="h5" component="h1" fontWeight={850} sx={{ letterSpacing: '-0.02em' }}>
+              Người dùng
+            </Typography>
+            <Chip
+              size="small"
+              clickable
+              onClick={() => setRoleFilter('ALL')}
+              label={`Tổng: ${totalUsersCount}`}
+              color={roleFilter === 'ALL' ? 'primary' : 'default'}
+              variant={roleFilter === 'ALL' ? 'filled' : 'outlined'}
+              sx={{ fontWeight: 700, fontSize: '0.74rem' }}
+            />
+            <Chip
+              size="small"
+              clickable
+              onClick={() => setRoleFilter(roleFilter === 'admin' ? 'ALL' : 'admin')}
+              label={`Quản trị: ${adminUsersCount}`}
+              sx={{
+                fontWeight: 700,
+                fontSize: '0.74rem',
+                bgcolor: roleFilter === 'admin' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(239, 68, 68, 0.1)',
+                color: '#ef4444',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+              }}
+            />
+            <Chip
+              size="small"
+              clickable
+              onClick={() => setRoleFilter(roleFilter === 'member' ? 'ALL' : 'member')}
+              label={`Thành viên: ${memberUsersCount}`}
+              sx={{
+                fontWeight: 700,
+                fontSize: '0.74rem',
+                bgcolor: roleFilter === 'member' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.1)',
+                color: '#10b981',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+              }}
+            />
+          </Stack>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
+            size="small"
             startIcon={<RefreshIcon />}
             onClick={() => void usersQuery.refetch()}
             disabled={usersQuery.isFetching}
+            sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 700 }}
           >
             Làm mới
           </Button>
           <Button
             variant="contained"
+            size="small"
             startIcon={<AddIcon />}
             onClick={() => setCreateDialogOpen(true)}
-            sx={{ background: 'linear-gradient(90deg, #38bdf8 0%, #2563eb 100%)', fontWeight: 800 }}
+            sx={{
+              fontWeight: 700,
+              borderRadius: '10px',
+              textTransform: 'none',
+            }}
           >
             Thêm người dùng
           </Button>
@@ -254,49 +301,19 @@ export function AiHubUsersPage() {
         </Alert>
       )}
 
-      {/* Role Summary Stats */}
-      <Grid container spacing={2}>
-        <Grid item xs={12} sm={4}>
-          <Card variant="outlined" sx={{ borderRadius: 3 }}>
-            <CardContent sx={{ p: 2 }}>
-              <Typography variant="caption" color="text.secondary">
-                Tổng người dùng
-              </Typography>
-              <Typography variant="h4" fontWeight={800} sx={{ color: '#38bdf8', mt: 0.5 }}>
-                {usersQuery.data?.length || 0}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} sm={4}>
-          <Card variant="outlined" sx={{ borderRadius: 3 }}>
-            <CardContent sx={{ p: 2 }}>
-              <Typography variant="caption" color="text.secondary">
-                Quản trị viên
-              </Typography>
-              <Typography variant="h4" fontWeight={800} sx={{ color: '#ef4444', mt: 0.5 }}>
-                {(usersQuery.data || []).filter((u) => u.role === 'admin').length}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} sm={4}>
-          <Card variant="outlined" sx={{ borderRadius: 3 }}>
-            <CardContent sx={{ p: 2 }}>
-              <Typography variant="caption" color="text.secondary">
-                Thành viên
-              </Typography>
-              <Typography variant="h4" fontWeight={800} sx={{ color: '#10b981', mt: 0.5 }}>
-                {(usersQuery.data || []).filter((u) => u.role === 'member').length}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      {/* Filter and Search Bar */}
-      <Card variant="outlined" sx={{ borderRadius: 3, p: 2 }}>
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+      {/* Unified Users Table Card (Toolbar + Table) */}
+      <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
+        <Box
+          sx={{
+            p: 1.5,
+            display: 'flex',
+            gap: 1.5,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+          }}
+        >
           <TextField
             size="small"
             placeholder="Tìm tên, username hoặc email"
@@ -305,7 +322,7 @@ export function AiHubUsersPage() {
             InputProps={{
               startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />,
             }}
-            sx={{ flex: 1, minWidth: 260 }}
+            sx={{ flex: 1, minWidth: { xs: '100%', sm: 220 } }}
           />
           <FormControl size="small" sx={{ minWidth: 160 }}>
             <InputLabel>Vai trò</InputLabel>
@@ -319,11 +336,9 @@ export function AiHubUsersPage() {
             </Select>
           </FormControl>
         </Box>
-      </Card>
 
-      {/* Users Table */}
-      <TableContainer component={Card} variant="outlined" sx={{ borderRadius: 3 }}>
-        <Table>
+        <TableContainer sx={{ overflowX: 'auto' }}>
+          <Table size="small">
           <TableHead sx={{ bgcolor: 'rgba(255, 255, 255, 0.02)' }}>
             <TableRow>
           <TableCell sx={{ fontWeight: 800 }}>Người dùng</TableCell>
@@ -349,8 +364,13 @@ export function AiHubUsersPage() {
               </TableRow>
             ) : (
               filteredUsers.map((user) => {
+                const roleLower = user.role.toLowerCase();
                 const roleColor =
-                  user.role === 'admin' ? '#ef4444' : user.role === 'developer' ? '#38bdf8' : '#10b981';
+                  roleLower === 'admin' || roleLower === 'owner'
+                    ? '#ef4444'
+                    : roleLower === 'developer'
+                      ? '#38bdf8'
+                      : '#10b981';
                 const isRootAdmin = user.username.toLowerCase() === 'admin' || user.id === '1';
 
                 return (
@@ -466,7 +486,8 @@ export function AiHubUsersPage() {
             )}
           </TableBody>
         </Table>
-      </TableContainer>
+        </TableContainer>
+      </Card>
 
       {/* Dialog: Create User */}
       <Dialog

@@ -10,13 +10,17 @@ export interface AuthSessionResponse {
   token?: string;
   token_type?: 'bearer';
   expires_in?: number;
+  workspace_id?: number | null;
   player?: {
     id: string;
     username: string;
     email: string;
     display_name: string;
-    role?: 'developer' | 'member' | 'admin';
+    role?: 'developer' | 'member' | 'admin' | 'owner';
+    must_change_password?: boolean;
     starter_claimed?: boolean;
+    created_at?: string;
+    last_login_at?: string;
   };
 }
 
@@ -26,7 +30,7 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
 
 const api = axios.create({
   baseURL: import.meta.env.DEV ? '/api' : import.meta.env.VITE_API_URL || '/api',
-  timeout: 10_000,
+  timeout: 45_000,
   headers: {
     Accept: 'application/json',
   },
@@ -102,7 +106,9 @@ export async function refreshAuthSession(): Promise<AuthSessionResponse> {
       setAccessToken(token);
       clearLegacyTokens();
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('auth:session-refreshed', { detail: { token, player: data.player } }));
+        window.dispatchEvent(new CustomEvent('auth:session-refreshed', {
+          detail: { token, player: data.player, workspaceId: data.workspace_id },
+        }));
       }
       return data;
     })
@@ -150,12 +156,122 @@ api.interceptors.response.use(
   },
 );
 
-export function getApiErrorMessage(error: unknown, fallback: string): string {
+function getCurrentLang(): 'vi' | 'en' {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang');
+      if (saved === 'en') return 'en';
+    }
+  } catch {
+    // Ignore storage access failures.
+  }
+  return 'vi';
+}
+
+function extractValidationMessage(detail: unknown, isVi: boolean): string | null {
+  if (!Array.isArray(detail) || detail.length === 0) return null;
+  const first = detail[0] as { loc?: unknown[]; msg?: unknown; type?: unknown } | undefined;
+  if (!first || typeof first !== 'object') return null;
+
+  const loc = Array.isArray(first.loc) ? first.loc.map(String) : [];
+  if (loc.includes('password') && first.type === 'string_too_short') {
+    return isVi ? 'Mật khẩu cần tối thiểu 6 ký tự.' : 'Password must be at least 6 characters.';
+  }
+  if (typeof first.msg === 'string' && first.msg.trim()) {
+    return first.msg.trim();
+  }
+  return null;
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string, lang?: 'vi' | 'en'): string {
+  const isVi = (lang ?? getCurrentLang()) === 'vi';
   if (!axios.isAxiosError<ApiErrorPayload>(error)) return fallback;
-  if (error.code === 'ECONNABORTED') return 'The request timed out. Please try again.';
-  if (!error.response) return 'Unable to reach the API. Check your connection and try again.';
+  if (error.code === 'ECONNABORTED') {
+    return isVi
+      ? 'Yêu cầu quá thời gian chờ. Vui lòng thử lại.'
+      : 'The request timed out. Please try again.';
+  }
+  if (!error.response) {
+    return isVi
+      ? 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.'
+      : 'Unable to reach the API. Check your connection and try again.';
+  }
+
+  const status = error.response.status;
   const detail = error.response.data?.detail;
-  return typeof detail === 'string' && detail.trim() ? detail : fallback;
+
+  if (status === 429) {
+    return isVi
+      ? 'Bạn đã thao tác quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.'
+      : 'Too many attempts. Please wait a few minutes and try again.';
+  }
+
+  if (status === 503) {
+    return isVi
+      ? 'Dịch vụ đang tạm thời gián đoạn hoặc chưa sẵn sàng. Vui lòng thử lại sau.'
+      : 'Service is temporarily unavailable. Please try again later.';
+  }
+
+  if (typeof detail === 'string' && detail.trim()) {
+    if (!isVi && detail.trim() === 'Mật khẩu không đúng.') {
+      return 'Invalid username/email or password.';
+    }
+    return detail;
+  }
+
+  const validationMsg = extractValidationMessage(detail, isVi);
+  if (validationMsg) return validationMsg;
+
+  return fallback;
+}
+
+export function getAuthLoginErrorMessage(error: unknown, lang?: 'vi' | 'en'): string {
+  const activeLang = lang ?? getCurrentLang();
+  const isVi = activeLang === 'vi';
+
+  if (error instanceof Error && error.message === 'AI Hub admin access required') {
+    return isVi
+      ? 'Tài khoản này không có quyền quản trị viên.'
+      : 'This account does not have administrator privileges.';
+  }
+
+  if (!axios.isAxiosError<ApiErrorPayload>(error)) {
+    return isVi
+      ? 'Không thể đăng nhập. Vui lòng thử lại.'
+      : 'Unable to sign in. Please try again.';
+  }
+
+  const status = error.response?.status;
+  if (status === 401) {
+    return isVi ? 'Mật khẩu không đúng.' : 'Invalid username/email or password.';
+  }
+  if (status === 403) {
+    return isVi
+      ? 'Tài khoản này không có quyền truy cập.'
+      : 'This account does not have access permission.';
+  }
+  if (status === 422) {
+    return extractValidationMessage(error.response?.data?.detail, isVi)
+      ?? (isVi
+        ? 'Thông tin đăng nhập không hợp lệ (mật khẩu tối thiểu 6 ký tự).'
+        : 'Invalid login input (password must be at least 6 characters).');
+  }
+  if (status === 429) {
+    return isVi
+      ? 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.'
+      : 'Too many login attempts. Please wait a few minutes and try again.';
+  }
+  if (status === 500 || status === 502 || status === 503) {
+    return isVi
+      ? 'Dịch vụ xác thực đang tạm gián đoạn. Vui lòng thử lại sau.'
+      : 'Authentication service is temporarily unavailable. Please try again later.';
+  }
+
+  return getApiErrorMessage(
+    error,
+    isVi ? 'Không thể đăng nhập. Vui lòng thử lại.' : 'Unable to sign in. Please try again.',
+    activeLang,
+  );
 }
 
 export async function getVersions(product?: string): Promise<VersionItem[]> {

@@ -11,7 +11,9 @@
     "lint": "eslint --cache \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
     "verify:fast": "npm run typecheck && npm run lint && npm test -- --run",
-    "verify": "npm run typecheck && npm run lint && npm test -- --run && npm run build && npm run test:e2e",
+    "verify:changed": "node scripts/verify-changed.mjs",
+    "verify:changed:e2e": "node scripts/verify-changed.mjs --e2e",
+    "verify": "npm run typecheck && npm run lint && npm test -- --run && npm run build && node -e \"process.env.PW_PREVIEW='1'; require('child_process').execSync('npx playwright test', {stdio:'inherit'})\"",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report"

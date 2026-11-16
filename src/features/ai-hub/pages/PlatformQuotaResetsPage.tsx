@@ -45,7 +45,6 @@ import {
   RefreshOutlined,
   ScheduleOutlined,
   SearchOutlined,
-  SmartToyOutlined,
   SortOutlined,
   TableRowsOutlined,
 } from '@mui/icons-material'
@@ -62,37 +61,7 @@ import {
   usePlatformQuotaResets,
   useUserQuotas,
 } from '../api'
-import type { UserQuotaRecord, UserQuotaWindow } from '../types'
-
-const knownPlatforms = [
-  { key: 'codex', name: 'OpenAI Codex', mark: '✳', color: '#10a37f' },
-  { key: 'antigravity', name: 'Google Antigravity', mark: '✦', color: '#4285f4' },
-  { key: 'cursor', name: 'Cursor', mark: '⌘', color: '#8b5cf6' },
-  { key: 'copilot', name: 'GitHub Copilot', mark: '⚡', color: '#6e40c9' },
-]
-
-type QuotaWindowDraft = {
-  key: string
-  label: string
-  scope: string
-  remaining_percent: string
-  resets_at: string
-  editing: boolean
-}
-
-type UserQuotaDraft = {
-  id?: number
-  platform_key: string
-  account_name: string
-  user_email: string
-  plan_tier: string
-  status: 'ACTIVE' | 'COOLDOWN' | 'EXHAUSTED'
-  note: string
-  remaining_percent: string
-  reset_at: string
-  show_advanced: boolean
-  quota_windows: QuotaWindowDraft[]
-}
+import type { UserQuotaRecord } from '../types'
 
 import {
   compareQuotaAccounts,
@@ -105,31 +74,15 @@ import {
   type QuotaSortField,
   type QuotaSortOrder,
 } from '../quota-utils'
+import {
+  knownPlatforms,
+  formatReset,
+  getQuotaPercent,
+  formatPercent,
+  toWindowDraft,
+  type UserQuotaDraft,
+} from './quota-resets/helpers'
 export { computeRecommendedResetDate, getRecommendedResetPeriod }
-
-function formatReset(iso: string | null, _locale?: string) {
-  return format24hReset(iso)
-}
-
-function getQuotaPercent(remaining: number | null, limit: number | null) {
-  if (remaining === null || limit === null || limit <= 0) return null
-  return Math.min(100, Math.max(0, Math.round((remaining / limit) * 100)))
-}
-
-function formatPercent(value: number, locale: string) {
-  return `${new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 }).format(value)}%`
-}
-
-function toWindowDraft(window: UserQuotaWindow, index: number): QuotaWindowDraft {
-  return {
-    key: `${window.limit_id ?? 'window'}-${index}-${Date.now()}`,
-    label: window.label,
-    scope: window.scope ?? '',
-    remaining_percent: window.usage_known !== false && window.remaining_percent != null ? String(window.remaining_percent) : '',
-    resets_at: toLocalInput(window.resets_at ?? null),
-    editing: false,
-  }
-}
 
 export function PlatformQuotaResetsPage() {
   const { lang } = useLanguage()
@@ -440,59 +393,41 @@ export function PlatformQuotaResetsPage() {
     <Stack spacing={1.5}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-          <Box
-            sx={{
-              display: 'grid',
-              placeItems: 'center',
-              width: 40,
-              height: 40,
-              borderRadius: 2.5,
-              background: 'linear-gradient(135deg, #38bdf8, #2563eb)',
-              color: '#ffffff',
-              boxShadow: '0 8px 24px rgba(37, 99, 235, 0.35)',
-            }}
-          >
-            <SmartToyOutlined sx={{ fontSize: 25 }} />
-          </Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h5" fontWeight={850} sx={{ letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-              {t('Quản lý AI Agent & Hạn Mức Quota', 'AI Agent & Quota Management')}
-            </Typography>
-          </Box>
-        </Box>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Typography variant="h5" component="h1" fontWeight={800} sx={{ letterSpacing: '-0.02em' }}>
+          {t('Quản lý AI Agent & Hạn mức Quota', 'AI Agent & Quota Management')}
+        </Typography>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Tooltip title={t('Tự động tính và gia hạn ngày reset chu kỳ tiếp theo theo cơ chế từng hãng', 'Auto-advance expired reset cycles according to platform policy')}>
             <Button
               variant="outlined"
+              size="small"
               startIcon={<ScheduleOutlined />}
               disabled={rolloverMutation.isPending}
               onClick={() => rolloverMutation.mutate()}
-              sx={{ fontWeight: 700, borderRadius: '12px', px: 1.5, py: 0.75 }}
+              sx={{ fontWeight: 700, borderRadius: '10px', textTransform: 'none' }}
             >
-              {rolloverMutation.isPending ? t('Đang tính…', 'Calculating…') : t('⚡ Tự động tính ngày reset', '⚡ Auto-advance reset')}
+              {rolloverMutation.isPending ? t('Đang tính…', 'Calculating…') : t('Tự động tính ngày reset', 'Auto-advance reset')}
             </Button>
           </Tooltip>
           <Tooltip title={t('Làm mới dữ liệu', 'Refresh data')}>
             <IconButton
               size="small"
+              aria-label={t('Làm mới dữ liệu', 'Refresh data')}
               onClick={() => queryClient.invalidateQueries({ queryKey: ['ai-hub', 'user-quotas'] })}
-              sx={{ borderRadius: 2, border: 1, borderColor: 'divider', p: 0.8 }}
+              sx={{ borderRadius: '10px', border: 1, borderColor: 'divider', p: 0.7 }}
             >
               <RefreshOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
           <Button
             variant="contained"
+            size="small"
             startIcon={<AddOutlined />}
             onClick={() => openUserQuotaEditor()}
             sx={{
-              background: 'linear-gradient(135deg, #38bdf8, #2563eb)',
-              fontWeight: 800,
-              borderRadius: '12px',
-              px: 1.75,
-              py: 0.75,
-              boxShadow: '0 4px 16px rgba(37, 99, 235, 0.35)',
+              fontWeight: 700,
+              borderRadius: '10px',
+              textTransform: 'none',
             }}
           >
             {t('Thêm AI Agent & Quota', 'Add AI Agent & Quota')}
@@ -504,17 +439,17 @@ export function PlatformQuotaResetsPage() {
       <Alert
         severity="info"
         icon={<ScheduleOutlined fontSize="small" />}
-        sx={{ py: 0.6, px: 1.5, borderRadius: 2.5, fontSize: '0.82rem', alignItems: 'center' }}
+        sx={{ py: 0.5, px: 1.5, borderRadius: 2.5, fontSize: '0.82rem', alignItems: 'center' }}
       >
         {t(
-          '💡 GitHub Copilot Free: reset ngày 1 hằng tháng · Pro: mỗi tuần. Codex/Cursor Free: mỗi 30 ngày · Pro: mỗi tuần. Google Antigravity: mỗi tuần.',
-          '💡 GitHub Copilot Free: resets on the 1st of each month · Pro: weekly. Codex/Cursor Free: every 30 days · Pro: weekly. Google Antigravity: weekly.'
+          'GitHub Copilot Free: reset ngày 1 hằng tháng · Pro: mỗi tuần. Codex/Cursor Free: mỗi 30 ngày · Pro: mỗi tuần. Google Antigravity: mỗi tuần.',
+          'GitHub Copilot Free: resets on the 1st of each month · Pro: weekly. Codex/Cursor Free: every 30 days · Pro: weekly. Google Antigravity: weekly.'
         )}
       </Alert>
 
       {/* Controls Bar: Search + Filter + View Switcher */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', flex: 1, minWidth: 260 }}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', flex: 1, minWidth: 0 }} useFlexGap>
           <TextField
             size="small"
             placeholder={t('Tìm tài khoản, email...', 'Search account, email...')}

@@ -3,7 +3,7 @@ name: code-review
 description: "Review frontend changes for correctness, UI consistency, integration safety, and project rules."
 ---
 
-# Code Review
+# Code Review (Frontend)
 
 ## Name
 code-review
@@ -17,8 +17,7 @@ Review frontend changes for correctness, UI consistency, integration safety, and
 
 ## Concise Rules
 - Review changed files first with `git diff` or focused file reads.
-- Validate against `platform-frontend/AGENTS.md`, relevant frontend skills, and existing source patterns.
-- Load only relevant `.rules/*` files if a `.rules/` directory exists.
+- Validate against `AGENTS.md`, relevant frontend skills, and existing source patterns.
 - Avoid full repo scans unless changed-file analysis leaves a concrete gap.
 - Check API contract drift against `src/services/api.ts`, `src/types/`, and backend routes when relevant.
 - Detect risky refactors, route/provider breakage, secret hardcoding, and generated-file edits.
@@ -26,8 +25,8 @@ Review frontend changes for correctness, UI consistency, integration safety, and
 - Do not rewrite unrelated files during review.
 
 ## Validation Checklist
-- Findings are ordered by severity with file/line references.
-- React Router, providers, aliases, and MUI conventions remain intact.
+- Findings are ordered by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`) with file/line references.
+- React Router (`src/routes/app-router.tsx`), providers (`src/App.tsx`), aliases, and MUI conventions remain intact.
 - API URL and credentials are not hardcoded.
-- Changed UI remains usable in light/dark modes.
+- Changed UI remains usable in light/dark modes and 320px mobile viewports.
 - Test/build gaps are called out without inventing commands.

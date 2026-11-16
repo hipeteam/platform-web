@@ -1,25 +1,32 @@
-# DevNexus Frontend - Claude Code Guide
+# DevNexus Frontend — Universal Agent Instructions (Claude Code / Codex / Gemini / Kilo / Cursor)
 
-## Architecture & Technology Stack
-- **Framework**: React 18 with Vite and TypeScript.
-- **UI & Design**: Material UI (MUI v5), Emotion, custom responsive theme.
-- **2D Game Engine**: Phaser 3 (Canvas / WebGL) with Top-Down 2D combat and pixel art graphics.
-- **API & State**: Axios client (`src/services/api.ts`), TanStack Query v5 (`src/lib/query-client.ts`).
-- **Routing**: React Router (`src/routes/app-router.tsx`).
+Read and strictly follow [`AGENTS.md`](./AGENTS.md) and [`../AGENTS.md`](../AGENTS.md).
 
-## Quality Commands
-- `npm run dev`: start local development server at `http://localhost:3000`.
-- `npm run typecheck`: run TypeScript type validation (`tsc --noEmit`).
-- `npm test`: run unit tests with Vitest.
-- `npm run build`: compile production build with Vite.
+## Mandatory Default Workflow (Even When No Skill Is Named in Prompt)
+1. **Plan First (`superpowers:writing-plans` + `anti-overengineering`):**
+   - Never write production code before inspecting existing components/routes/types and formulating a step-by-step plan.
+   - Follow the **Ponytail 7-Rung Ladder** (`.agents/skills/anti-overengineering/SKILL.md`): reuse existing MUI components/theme tokens/hooks, and **never** add Tailwind, shadcn, or unapproved npm dependencies.
+2. **Test-First / Reproduce First (`superpowers:test-driven-development` + `superpowers:systematic-debugging` + `build-error-resolver`):**
+   - Reproduce bugs in Vitest/Playwright or `tsc` first and fix with minimal surgical diffs (no `as any` or `@ts-ignore`).
+   - Add/update Vitest or Playwright tests for changed user-visible behavior.
+3. **Verification Loop (`verification-loop`):**
+   - Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` (plus Playwright E2E when UI flows change).
+   - Verify Light/Dark mode, 320px mobile width, keyboard focus, and `prefers-reduced-motion`.
+4. **Continuous Learning (`continuous-learning`):**
+   - Record non-trivial bug root causes and user corrections into `.agents/skills/<skill>/SKILL.md`.
 
-## Universal Skills Available in Project
-Detailed skill instructions are stored in `.agents/skills/` and `.cursor/rules/`:
-- `pixel-art-gamedev`: 2D Game Development, Phaser 3, 360° aiming, 110° cone hitbox, pixel art rendering.
-- `frontend-ui`: React 18, Vite, MUI layout, router structure.
-- `api-client`: Axios client, TanStack Query contracts, backend integration.
-- `ui-ux-pro-max`: Design hierarchy, spacing, accessibility, typography.
-- `impeccable`: Design polish, zero layout shifts, component hardening.
-- `emil-design-eng`: Micro-interactions, spring animations, tactile responsiveness.
-- `code-review`: Quality gates, security, contract verification.
-- `web-design-guidelines`: Accessibility (WCAG AA), keyboard navigation, semantic HTML.
+## Available Universal Skills (`.agents/skills/`)
+- `superpowers`: Structured lifecycle (`brainstorming`, `writing-plans`, `test-driven-development`, `subagent-driven-development`, `systematic-debugging`, `requesting-code-review`, `verification-before-completion`, `finishing-a-development-branch`).
+- `verification-loop`: 6-phase quality gate (`typecheck` -> `lint` -> `test` -> `build` -> `e2e` -> `diff audit`).
+- `anti-overengineering`: Ponytail 7-rung YAGNI & simplicity guardrail.
+- `build-error-resolver`: Minimal-diff resolution for `tsc`, Vite build, ESLint, Vitest, and Playwright errors.
+- `continuous-learning`: Persist lessons learned and project instincts.
+- `token-optimization`: Focused search-first context management.
+- `frontend-ui`: React 18, Vite, MUI v5 layout, `src/routes/app-router.tsx` structure.
+- `api-client`: Axios client (`src/services/api.ts`), TanStack Query v5, backend contract alignment.
+- `pixel-art-gamedev`: 2D Game Dev, Phaser 3, 360° aiming, 110° cone hitbox, pixel art rendering.
+- `3d-asset-qa`: 3D GLB/glTF validation and Three.js runtime checks (`threeModelCache.ts`).
+- `asset-pipeline`: 2D/3D character visual bible and asset inventory.
+- `browser-testing`: Playwright E2E and `@axe-core/playwright` accessibility checks.
+- `code-review`: Severity-ordered UI, type, and contract review.
+- `ui-ux-pro-max` / `impeccable` / `emil-design-eng` / `frontend-design` / `web-design-guidelines`: UI/UX polish, motion, and accessibility heuristics.

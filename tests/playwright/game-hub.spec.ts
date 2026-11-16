@@ -77,4 +77,17 @@ test.describe('Game Hub', () => {
       'https://birdiebash.pro.vn/'
     );
   });
+
+  test('hides admin-only AgentFlow from public sidebar and redirects unauthenticated Happy Club access', async ({ page }) => {
+    await page.route('**/api/auth/refresh', async (route) => {
+      await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'Unauthorized' }) });
+    });
+
+    await page.goto('/games');
+    const sidebar = page.getByTestId('global-platform-sidebar');
+    await expect(sidebar.locator('a[href="/admin/agentflow"]')).toHaveCount(0);
+
+    await page.goto('/happy-club');
+    await expect(page).toHaveURL(/\/games$/);
+  });
 });

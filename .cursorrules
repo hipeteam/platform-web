@@ -1,22 +1,15 @@
-# Project Guidelines & Universal Agent Rules (Cursor / Codex / Copilot / Claude)
+# Project Guidelines & Universal Agent Rules (Cursor / Codex / Kilo / Copilot / Claude / Gemini)
 
-## Universal Architecture
-- Stack: React 18, Vite, TypeScript, Material UI (MUI v5), Phaser 3, TanStack Query, Axios.
-- Routing: Single router definition in `src/routes/app-router.tsx`.
-- Paths: Use `@/` alias configured in `vite.config.ts` and `tsconfig.json`.
+Always follow `AGENTS.md` in this directory and `../AGENTS.md` at the repository root.
 
-## Skill Routing & Available Disciplines
-The workspace contains modular skills in `.agents/skills/` and rules in `.cursor/rules/`:
-1. **pixel-art-gamedev**: 2D Top-down game loop, Phaser 3, pixelated rendering (`FilterMode.NEAREST`), Y-sorting, feet pivot `(0.5, 0.9)`, 110° cone hitbox, 8-direction movement normalization (`0.7071`), pre-match armory.
-2. **frontend-ui**: Vite React UI, layout, MUI theme, Light/Dark mode consistency.
-3. **api-client**: Axios client, backend route alignment, TanStack Query cache.
-4. **ui-ux-pro-max**: Typography scale, 8px spatial grid, accessible contrast (WCAG AA).
-5. **impeccable**: Micro-states, layout shift prevention, component hardening.
-6. **emil-design-eng**: Tactile micro-interactions (150-200ms ease-out), spring transitions.
-7. **code-review**: Type safety, security, contract drift prevention.
-8. **web-design-guidelines**: Semantic HTML, keyboard accessibility, `:focus-visible`.
+## Mandatory Execution Lifecycle (Always-On)
+1. **Plan First (`superpowers` + `anti-overengineering`):** Inspect target files, apply the Ponytail 7-Rung Ladder (`.agents/skills/anti-overengineering/SKILL.md`), and formulate a clear plan before editing code.
+2. **Test-First / Reproduce First (`superpowers:test-driven-development` + `build-error-resolver`):** Write/update Vitest or Playwright tests; fix `tsc`/build/runtime bugs with minimal surgical diffs (never use `as any` or `@ts-ignore`).
+3. **Stack Guardrails:** React 18, Vite, TypeScript, Material UI (MUI v5), Phaser 3, Three.js, TanStack Query, Axios. Single router in `src/routes/app-router.tsx`. Never introduce Tailwind, shadcn, or unapproved npm dependencies.
+4. **Verification Loop (`verification-loop`):** Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` before reporting completion.
+5. **Continuous Learning (`continuous-learning`):** Record non-trivial root causes or user corrections in `.agents/skills/<skill>/SKILL.md`.
 
-## Validation Commands
-- Typecheck: `npm run typecheck`
-- Unit Tests: `npm test`
-- Build: `npm run build`
+## Skill Routing (`.agents/skills/` and `.cursor/rules/`)
+- `superpowers`, `verification-loop`, `anti-overengineering`, `build-error-resolver`, `continuous-learning`, `token-optimization`, `code-review`
+- `frontend-ui`, `api-client`, `pixel-art-gamedev`, `3d-asset-qa`, `asset-pipeline`, `browser-testing`
+- `ui-ux-pro-max`, `impeccable`, `emil-design-eng`, `frontend-design`, `web-design-guidelines`

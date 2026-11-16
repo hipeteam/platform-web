@@ -1,147 +1,106 @@
-# Frontend Agent Guide
+# Frontend Agent Guide (`dev-frontend`)
 
-## Purpose
+> **Universal Compatibility:** Applies to **all** coding agents (Antigravity/Gemini, Claude Code, OpenAI Codex, Kilo Code, Cursor, Cline, Windsurf, OpenCode, GitHub Copilot). Inherit the repository-root [`../AGENTS.md`](../AGENTS.md) and apply this file to all frontend changes.
 
-- Frontend guidance for the Vite React application in this folder only.
-- Inherit the repository-root `AGENTS.md` and apply this file to frontend changes.
-- Load only the skill relevant to the current task.
+## 1. Mandatory Default Execution Workflow (Always-On)
 
-## Repo Map
+Even when the user prompt does **NOT** specify a skill name, you **MUST** automatically follow this workflow for any non-trivial frontend task:
 
-Verify these paths before editing and update this section if the repository differs.
+1. **Plan & Anti-Overengineering Check (`superpowers:writing-plans` + `anti-overengineering`):**
+   - Inspect `package.json`, `src/routes/app-router.tsx`, `src/App.tsx`, `Layout`, theme, query client, API client, and target pages/features first (`token-optimization`).
+   - Apply the **Ponytail 7-Rung Ladder of Laziness** (`.agents/skills/anti-overengineering/SKILL.md`): reuse existing components, theme tokens, hooks, and installed dependencies in `package.json`. **Never** install new packages or introduce Tailwind/shadcn without explicit user approval.
+   - Formulate a clear step-by-step plan before writing production code. For new UI features or behavior changes, confirm the design/plan first (`superpowers:brainstorming`).
+2. **Test-First & Root-Cause Debugging (`superpowers:test-driven-development` + `superpowers:systematic-debugging` + `build-error-resolver`):**
+   - For bugs: reproduce the issue in Vitest or Playwright, inspect exact TypeScript/console/network errors, and apply a minimal surgical fix without `as any` or `@ts-ignore`.
+   - For features: add/update Vitest unit/component tests and Playwright E2E specs covering user-visible behavior.
+3. **Verification Loop (`verification-loop` + `superpowers:verification-before-completion`):**
+   - Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` (plus `npx playwright test` when user flows change).
+   - Verify Light/Dark modes, 320px mobile responsiveness, keyboard accessibility, and `prefers-reduced-motion` before declaring completion.
+4. **Continuous Learning (`continuous-learning`):**
+   - Persist non-trivial UI/game bug root causes or user corrections into the relevant `.agents/skills/<skill>/SKILL.md`.
 
-- `src/App.tsx`: application composition and providers.
-- `src/main.tsx`: React entry point.
-- `src/routes/app-router.tsx`: React Router route definitions and route-level error handling.
-- `src/components/`: reusable UI components, including `Layout`.
-- `src/components/admin/`: removed legacy admin page components; version APIs remain for retained backend compatibility.
-- `src/components/effects/`: visual effect components.
-- `src/pages/`: route-level pages.
+---
+
+## 2. Repo Map
+
+Verify these paths before editing and update this section if the repository differs:
+
+- `src/main.tsx`: React 18 Strict Mode entry point.
+- `src/App.tsx`: top-level providers (QueryClient, Theme, Language, Auth, AI Hub, global error boundary, and `RouterProvider`).
+- `src/routes/app-router.tsx`: React Router data router definitions, lazy-loaded routes, `ProtectedAiHubRoute`, and route-level error handling (`RouteErrorPage`, `NotFoundPage`).
+- `src/components/`: shared reusable UI components, including `Layout.tsx` and `src/components/auth/AuthModal.tsx`.
+- `src/pages/`: route-level pages (`AnimaArenaPage.tsx`, `Backlog2RedminePage.tsx`, `ExtensionHubPage.tsx`, `LifeGuidePage.tsx`, `TableSchemaPage.tsx`, `UserAccountPage.tsx`, `RouteErrorPage.tsx`).
+- `src/features/`: modular feature domains (`anima-arena`, `faction-survival`, `game-hub`, `happy-club`, `love-lab`, `daylight`, `ai-hub`, `agentflow`).
 - `src/services/api.ts`: Axios API client for backend `/api` routes.
 - `src/types/`: shared TypeScript API and domain types.
-- `src/lib/`: TanStack Query client and theme-mode context.
-- `src/theme.ts` and `src/styles/`: MUI theme and global styling.
-- `vite.config.ts`: Vite React configuration, aliases, and development proxy.
+- `src/lib/`: TanStack Query client (`query-client.ts`), `auth-context.tsx`, `account-policy.ts`, and theme-mode context.
+- `src/theme.ts` and `src/styles/`: MUI v5 theme and global styling.
+- `tests/playwright/`: Playwright E2E and axe-core accessibility test specs.
+- `vite.config.ts` & `vitest.config.ts`: Vite React build/proxy config and Vitest test config.
 
-## Skill Routing
+---
 
-- UI, layout, pages, and MUI theme: `.agents/skills/frontend-ui/SKILL.md`
-- 2D Game Development, Phaser 3, Pixel Art, and Combat: `.agents/skills/pixel-art-gamedev/SKILL.md`
-- Axios client, TanStack Query contracts, and frontend-backend integration: `.agents/skills/api-client/SKILL.md`
-- Reviews: `.agents/skills/code-review/SKILL.md`
-- Large or unclear tasks: `.agents/skills/token-optimization/SKILL.md`
-- Agentic development workflow (Superpowers): `.agents/skills/superpowers/SKILL.md`
-- Browser E2E testing (Playwright + axe-core): `.agents/skills/browser-testing/SKILL.md`
-- 3D asset QA (glTF validation, runtime inspection): `.agents/skills/3d-asset-qa/SKILL.md`
-- Asset pipeline (2D/3D generation, visual bible, inventory): `.agents/skills/asset-pipeline/SKILL.md`
+## 3. Skill Routing (Lazy Loading — Load Only What You Need)
 
-Load the full `SKILL.md` for the relevant listed skill before specialized work; skill routing is not a substitute for loading it. Do not install a duplicate skill when one already exists. If a reusable skill is genuinely missing and directly needed, add it under `.agents/skills/` and document its routing here.
+Load only the `SKILL.md` required for the current task. All skills in `.agents/skills/` are tool-agnostic and work across every agent:
 
-## Superpowers Workflow
+### Core Workflow & Quality Skills
+- **Structured Feature Workflow (Superpowers):** `.agents/skills/superpowers/SKILL.md` (`brainstorming`, `writing-plans`, `test-driven-development`, `subagent-driven-development`, `systematic-debugging`, `requesting-code-review`, `verification-before-completion`, `finishing-a-development-branch`)
+- **Quality Gate (ECC Verification Loop):** `.agents/skills/verification-loop/SKILL.md`
+- **Anti-Overengineering (Ponytail Ladder):** `.agents/skills/anti-overengineering/SKILL.md`
+- **Build / Type / Test Error Resolver (ECC):** `.agents/skills/build-error-resolver/SKILL.md`
+- **Self-Improvement / Instincts (ECC):** `.agents/skills/continuous-learning/SKILL.md`
+- **Context & Token Efficiency:** `.agents/skills/token-optimization/SKILL.md`
+- **Code Review:** `.agents/skills/code-review/SKILL.md`
 
-For structured feature development, use the Superpowers agentic skills framework (obra/superpowers):
+### Frontend & Game Domain Skills
+- **React 18, Vite, Routing & MUI UI:** `.agents/skills/frontend-ui/SKILL.md`
+- **Axios Client, TanStack Query & API Contracts:** `.agents/skills/api-client/SKILL.md`
+- **2D Game Dev, Phaser 3, Pixel Art & Combat:** `.agents/skills/pixel-art-gamedev/SKILL.md`
+- **3D Asset QA (GLB/glTF & Three.js runtime):** `.agents/skills/3d-asset-qa/SKILL.md`
+- **2D/3D Asset Pipeline & Visual Bible:** `.agents/skills/asset-pipeline/SKILL.md`
+- **Browser E2E & Accessibility Testing (Playwright + axe-core):** `.agents/skills/browser-testing/SKILL.md`
+- **UI/UX Design Polish & Heuristics (Subordinate to MUI Stack Guardrails):**
+  - `.agents/skills/ui-ux-pro-max/SKILL.md` (UX hierarchy, contrast, layout checks)
+  - `.agents/skills/impeccable/SKILL.md` (component hardening, edge cases, polish)
+  - `.agents/skills/emil-design-eng/SKILL.md` (tactile micro-interactions & animation decision framework)
+  - `.agents/skills/frontend-design/SKILL.md` (visual hierarchy & UX copywriting)
+  - `.agents/skills/web-design-guidelines/SKILL.md` (WCAG accessibility & semantic HTML audit)
+- **Knowledge Graph (Explicit `/graphify` only):** `.agents/skills/graphify/SKILL.md`
 
-- `superpowers:brainstorming` — before any new UI feature/behavior change
-- `superpowers:writing-plans` — after design approval, write implementation plan
-- `superpowers:test-driven-development` — before writing production code (vitest/playwright)
-- `superpowers:subagent-driven-development` — execute plan with per-task subagents
-- `superpowers:requesting-code-review` — before merge or after major feature
-- `superpowers:finishing-a-development-branch` — finish branch: test, present options, merge/PR/cleanup
+---
 
-Invoke with: *"Tôi muốn dùng kỹ năng superpowers:<tên-kỹ-năng>"*.
+## 4. Stack & Architecture Guardrails
 
-
-## Frontend Discovery
-
-Before production UI changes:
-
-- inspect `package.json`, the lockfile, `vite.config.ts`, `src/routes/app-router.tsx`, `src/App.tsx`, `src/main.tsx`, the layout, theme, query client, API client, and representative pages;
-- record exact versions rather than relying on this guide's stack summary;
-- inventory every route, redirect, navigation item, lazy import, page test, story, fixture, and page-specific asset;
-- identify the exact `Backlog2Redmine` route, page, critical interactions, API calls, permissions, and direct and transitive dependencies;
-- inspect existing error boundaries, loading states, not-found behavior, localization, formatting, test setup, and CI commands;
-- update the repository-root `docs/ui-implementation-baseline.md` before deleting or adding pages.
-
-## Stack Guardrails
-
-- Preserve React 18, Vite, TypeScript, MUI, React Router, TanStack Query, and Axios.
+- Preserve React 18, Vite, TypeScript, MUI v5 (`@mui/material`), React Router v7, TanStack Query v5, Axios, Phaser 3, Three.js, and Motion.
 - Reuse the existing `Layout`, providers, MUI theme, spacing, typography, components, API client, and query client.
-- Do not introduce Tailwind directives, shadcn, another component library, another router, another query library, or another HTTP client.
-- Do not add a chart, graph, form, state-management, testing, or accessibility dependency without checking existing dependencies and obtaining approval when it is new.
-- Keep the API base URL environment-driven through `VITE_API_URL` or the configured Vite `/api` proxy.
+- **Do not introduce Tailwind directives, shadcn, another component library, another router, another query library, or another HTTP client.**
+- Do not add any new npm dependency without checking existing dependencies and obtaining explicit user approval.
+- Keep the API base URL environment-driven through `import.meta.env.VITE_API_URL || '/api'`.
 - Do not hardcode secrets, tokens, credentials, account IDs, production URLs, or API keys.
+- Preserve `Backlog2RedminePage` (`/backlog2redmine`), `AnimaArenaPage` (`/anima-arena*`, `/arena`), `FactionSurvivalPage`, and existing routes unless scope removal is explicitly approved.
 
-## Legacy Page Cleanup
+## 5. Routing, Data, and UI Rules
 
-When performing legacy-page cleanup, preserve `Backlog2Redmine` and do not remove other route-level pages without explicit scope approval.
+- Use the existing React Router pattern in `src/routes/app-router.tsx` with lazy-loaded routes.
+- Keep HTTP calls in `src/services/api.ts` or feature service modules, not directly inside page components.
+- Keep shared API and domain types in `src/types/`.
+- Extend the existing MUI theme instead of adding a separate CSS token system.
+- Use semantic elements and MUI components with accessible names, labels, descriptions, and focus behavior.
+- Provide explicit loading, empty, error, unauthorized, and not-found states where applicable.
+- Support 320 CSS pixels mobile width without page-level horizontal scrolling.
+- Respect `prefers-reduced-motion` preferences across UI and visual effects.
 
-Before deletion:
+## 6. Testing, Verification Commands & Completion Criteria
 
-- create explicit keep and delete lists in the repository-root `docs/ui-implementation-baseline.md`;
-- trace routes from `src/routes/app-router.tsx`, navigation from `Layout` or its equivalent, lazy imports, redirects, tests, stories, fixtures, effects, assets, and API calls;
-- keep providers, layouts, theme code, query configuration, API infrastructure, shared components, auth code, error handling, and utilities needed by `Backlog2Redmine` or the new screens;
-- distinguish route-level pages from reusable components before deleting `src/pages/` contents;
-- use explicit paths and avoid broad directory deletion until retained dependencies are isolated.
-
-After deletion:
-
-- remove stale routes, navigation entries, redirects, imports, tests, stories, fixtures, and page-only assets;
-- preserve the existing `Backlog2Redmine` route unless a route change is explicitly approved;
-- verify its direct URL, navigation, permissions, critical interactions, API requests, and error feedback;
-- run the verified frontend checks and production build;
-- inspect browser console output and required network requests.
-
-Do not delete a backend endpoint as part of this cleanup. Record apparently unused endpoints for separate review.
-
-## Routing Rules
-
-- Use the existing React Router pattern in `src/routes/app-router.tsx`.
-- Use React Router parameter syntax such as `/themes/:slug` and `/evidence/:claimId`.
-- Reuse the existing not-found, unauthorized, redirect, and layout behavior.
-- Serialize shareable filters through the existing URL-search-parameter convention.
-- Browser Back and Forward must restore prior filter state.
-- Do not create a second router or a parallel application shell.
-
-## Data and Query Rules
-
-- Keep HTTP behavior in `src/services/api.ts` or its established modules, not inside page components.
-- Keep shared API and domain types in `src/types/` or the established generated-client location.
-- Use TanStack Query for server state and follow existing query-key, retry, cancellation, cache, and invalidation conventions.
-- Validate or safely narrow untrusted API payloads at the client boundary when the project provides a validation pattern.
-- Keep authoritative financial calculations out of presentation components.
-- Use deterministic fixtures behind the same adapter and types when an endpoint is unavailable.
-- Never leave unmarked demo or static admin data in production UI.
-- Preserve request IDs and map backend errors to user-safe UI messages.
-
-## UI and MUI Rules
-
-- Extend the existing MUI theme instead of adding a separate token system.
-- Prefer existing shared components before creating new ones.
-- Keep page components focused on composition; extract reusable behavior only after repeated use or when the component contract is clear.
-- Use semantic elements and MUI components with correct accessible names, labels, descriptions, and focus behavior.
-- Do not encode evidence state, quality, trend, or source health by color alone.
-- Use stable-size skeletons and avoid layout shift.
-- Provide explicit loading, background refresh, empty, filtered-empty, partial, stale, error, unauthorized, and not-found states where applicable.
-- Charts and graphs require an accessible name, text summary, and equivalent table or list.
-- Support 320 CSS pixels without page-level horizontal scrolling, except inside a labeled graph or two-dimensional table region.
-- Respect reduced-motion preferences, including components under `src/components/effects/`.
-
-## Testing and Commands
-
-- Verified scripts are `npm run dev`, `npm run build`, `npm run preview`, `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:e2e`.
-- Record any existing format, lint, type-check, unit, component, E2E, and accessibility scripts in the baseline.
-- If a required quality command or test framework is missing, report the gap and propose the smallest compatible addition. Do not silently install it.
-- Test user-visible behavior rather than component internals.
-- Cover route loading, filter URL state, evidence drill-down, empty and failure states, unauthorized and not-found access, and retained `Backlog2Redmine` workflows.
-- Use stable fixtures for screenshots and E2E tests.
-- Run E2E tests against the production build or established preview server when the project supports it.
-
-## Frontend Completion Criteria
-
-- The page is integrated with the existing layout, router, theme, query client, API client, auth behavior, and error handling.
-- Relevant UI states are implemented.
-- Desktop and 320-pixel mobile views pass visual review.
-- Keyboard, focus, reflow, and automated accessibility checks pass when tooling exists.
-- The production build succeeds with no new console error or failed required request.
-- Relevant tests pass, or missing test infrastructure is explicitly reported and approved.
-- Documentation and the baseline reflect actual routes, components, commands, and limitations.
+- Verified scripts:
+  - `npm run typecheck` (`tsc --noEmit`)
+  - `npm run lint` (`eslint "src/**/*.{ts,tsx}"`)
+  - `npm test -- --run` (`vitest run`)
+  - `npm run build` (`vite build`)
+  - `npm run test:e2e` (`playwright test`)
+- **Completion Criteria:**
+  - Integrated with existing layout, router, theme, query client, API client, auth behavior, and error handling.
+  - Desktop and 320px mobile views work in both Light and Dark modes.
+  - Keyboard, focus, and `prefers-reduced-motion` checks pass.
+  - `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` succeed with zero new errors.

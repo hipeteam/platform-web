@@ -22,6 +22,8 @@ import {
 } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
+import { useAuth } from '@/lib/auth-context';
+import { useAiHubAuth } from '@/features/ai-hub/auth-context';
 import { AmbientAtmosphere } from '@/components/effects/AmbientAtmosphere';
 import { DaylightQuoteCard } from '@/features/daylight/components/DaylightQuoteCard';
 import { UserAccountMenu } from '@/components/auth/UserAccountMenu';
@@ -44,54 +46,63 @@ export function Layout({ children }: LayoutProps) {
   const theme = useTheme();
   const { mode, toggleTheme } = useThemeMode();
   const { lang, toggleLang } = useLanguage();
+  const { user } = useAuth();
+  const { isAdmin: isAiHubAdmin } = useAiHubAuth();
   const isDark = mode === 'dark';
+  const isAdminUser = Boolean(isAiHubAdmin || (user && (user.role === 'admin' || user.role === 'owner')));
 
   // Synchronized menu items with current language
-  const menuItems = useMemo<MenuItem[]>(() => [
-    {
-      path: '/',
-      label: lang === 'vi' ? 'Nhịp sống ngày mới' : 'Daily Life & Rhythm',
-      shortLabel: lang === 'vi' ? 'Nhịp sống' : 'Dayflow',
-      icon: <DaylightIcon />,
-    },
-    {
-      path: '/games',
-      label: lang === 'vi' ? 'Trung tâm trò chơi' : 'Game Hub',
-      shortLabel: lang === 'vi' ? 'Trò chơi' : 'Games',
-      icon: <GameIcon />,
-    },
-    {
-      path: '/hub',
-      label: lang === 'vi' ? 'Kho tiện ích' : 'Extension Hub',
-      shortLabel: lang === 'vi' ? 'Tiện ích' : 'Hub',
-      icon: <ExtensionIcon />,
-    },
-    {
-      path: '/tablesnap',
-      label: lang === 'vi' ? 'Trích xuất bảng TableSnap' : 'TableSnap Studio',
-      shortLabel: 'TableSnap',
-      icon: <TableChartIcon />,
-    },
-    {
-      path: '/backlog2redmine',
-      label: lang === 'vi' ? 'Đồng bộ Backlog & Redmine' : 'Backlog & Redmine Sync',
-      shortLabel: 'B2R Sync',
-      icon: <SyncAltIcon />,
-    },
-    {
-      path: '/life-guide',
-      label: lang === 'vi' ? 'Cẩm nang sống' : 'Life Guide',
-      shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
-      icon: <MenuBookIcon />,
-    },
-    {
-      path: '/admin/agentflow',
-      label: lang === 'vi' ? 'AgentFlow' : 'AgentFlow',
-      shortLabel: 'AF',
-      icon: <AccountTreeIcon />,
-    },
+  const menuItems = useMemo<MenuItem[]>(() => {
+    const items: MenuItem[] = [
+      {
+        path: '/',
+        label: lang === 'vi' ? 'Nhịp sống ngày mới' : 'Daily Life & Rhythm',
+        shortLabel: lang === 'vi' ? 'Nhịp sống' : 'Dayflow',
+        icon: <DaylightIcon />,
+      },
+      {
+        path: '/games',
+        label: lang === 'vi' ? 'Trung tâm trò chơi' : 'Game Hub',
+        shortLabel: lang === 'vi' ? 'Trò chơi' : 'Games',
+        icon: <GameIcon />,
+      },
+      {
+        path: '/hub',
+        label: lang === 'vi' ? 'Kho tiện ích' : 'Extension Hub',
+        shortLabel: lang === 'vi' ? 'Tiện ích' : 'Hub',
+        icon: <ExtensionIcon />,
+      },
+      {
+        path: '/tablesnap',
+        label: lang === 'vi' ? 'Trích xuất bảng TableSnap' : 'TableSnap Studio',
+        shortLabel: 'TableSnap',
+        icon: <TableChartIcon />,
+      },
+      {
+        path: '/backlog2redmine',
+        label: lang === 'vi' ? 'Đồng bộ Backlog & Redmine' : 'Backlog & Redmine Sync',
+        shortLabel: 'B2R Sync',
+        icon: <SyncAltIcon />,
+      },
+      {
+        path: '/life-guide',
+        label: lang === 'vi' ? 'Cẩm nang sống' : 'Life Guide',
+        shortLabel: lang === 'vi' ? 'Cẩm nang' : 'Guide',
+        icon: <MenuBookIcon />,
+      },
+    ];
 
-  ], [lang]);
+    if (isAdminUser) {
+      items.push({
+        path: '/admin/agentflow',
+        label: 'AgentFlow',
+        shortLabel: 'AF',
+        icon: <AccountTreeIcon />,
+      });
+    }
+
+    return items;
+  }, [lang, isAdminUser]);
 
   const isActive = (path: string) => {
     if (path === '/') {

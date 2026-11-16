@@ -40,12 +40,14 @@ Run Playwright E2E tests against the DevNexus frontend, capture screenshots, ins
 
 ## Available test specs
 - `anima-arena.spec.ts` — Anima Arena game routes
+- `auth-login.spec.ts` — Auth login, forgot-password OTP, mobile viewport, reduced motion & a11y
 - `batch12-verification.spec.ts` — Batch 12 verification flows
 - `faction-survival-art-prototype.spec.ts` — Faction Survival art prototype
 - `faction-survival-hud-prototype.spec.ts` — Faction Survival HUD prototype
 - `faction-survival-map-blockout.spec.ts` — Faction Survival map blockout
 - `faction-survival-realtime.spec.ts` — Faction Survival realtime
 - `game-hub.spec.ts` — Game Hub
+- `happy-club.spec.ts` — Happy Club lobby & mocked realtime flow
 - `table-schema.spec.ts` — Table Schema page
 
 ## Accessibility

@@ -1,10 +1,12 @@
 import { Stack, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Chip } from '@mui/material'
-import { useRuns, cancelRun, retryRun } from '../api'
+import { useRuns, useCancelRun, useRetryRun } from '../api'
 import { AiFlowLoadingState, AiFlowEmptyState, AiFlowErrorState } from '../components/AiFlowState'
 import { useNavigate } from 'react-router-dom'
 
 export function RunsPage() {
   const query = useRuns()
+  const cancelMutation = useCancelRun()
+  const retryMutation = useRetryRun()
   const navigate = useNavigate()
 
   if (query.isLoading) return <AiFlowLoadingState />
@@ -44,8 +46,26 @@ export function RunsPage() {
                   <TableCell>{run.current_step_id ?? 'N/A'}</TableCell>
                   <TableCell>{new Date(run.created_at).toLocaleString()}</TableCell>
                   <TableCell>
-                    <Button size="small" onClick={(e) => { e.stopPropagation(); cancelRun(run.id); }}>Hủy</Button>
-                    <Button size="small" onClick={(e) => { e.stopPropagation(); retryRun(run.id); }}>Thử lại</Button>
+                    <Button
+                      size="small"
+                      disabled={cancelMutation.isPending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        cancelMutation.mutate(run.id);
+                      }}
+                    >
+                      Hủy
+                    </Button>
+                    <Button
+                      size="small"
+                      disabled={retryMutation.isPending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        retryMutation.mutate(run.id);
+                      }}
+                    >
+                      Thử lại
+                    </Button>
                     <Button size="small" onClick={(e) => { e.stopPropagation(); handleView(run.id); }}>Xem</Button>
                   </TableCell>
                 </TableRow>

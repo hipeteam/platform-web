@@ -140,7 +140,7 @@ test.describe('Batch 12 Runtime Verification', () => {
     await page.getByRole('button', { name: 'CHƠI LẠI' }).click();
     
     // Wait for dialog to close
-    await expect(page.getByRole('dialog', { name: 'Hòa Hai phe hòa điểm' })).not.toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('dialog')).not.toBeVisible({ timeout: 10000 });
     
     // Verify canvas is still visible (new match started)
     await verifyGameplayLoaded(page);

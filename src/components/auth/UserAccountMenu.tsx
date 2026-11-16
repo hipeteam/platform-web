@@ -22,6 +22,7 @@ import {
   SmartToyOutlined as SmartToyIcon,
   ManageAccountsOutlined as ManageAccountsIcon,
   DashboardOutlined as DashboardIcon,
+  AccountTreeOutlined as AccountTreeIcon,
 } from '@mui/icons-material';
 import { useAuth } from '@/lib/auth-context';
 import { useAiHubAuth } from '@/features/ai-hub/auth-context';
@@ -407,6 +408,38 @@ export const UserAccountMenu: React.FC = () => {
                     secondary={
                       isAiHubAdmin
                         ? (lang === 'vi' ? 'Nhà cung cấp · Tài khoản · Gateway' : 'Providers · Accounts · Gateway')
+                        : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
+                    }
+                    primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}
+                    secondaryTypographyProps={{
+                      fontSize: '0.7rem',
+                      color: isAiHubAdmin ? (isDark ? '#94a3b8' : '#64748b') : '#ef4444',
+                      fontWeight: isAiHubAdmin ? 400 : 600,
+                    }}
+                  />
+                </MenuItem>
+
+                {/* AgentFlow Orchestrator */}
+                <MenuItem
+                  onClick={() => {
+                    handleCloseMenu();
+                    navigate('/admin/agentflow');
+                  }}
+                  sx={{
+                    borderRadius: '10px',
+                    py: 0.8,
+                    color: isDark ? '#f1f5f9' : '#0f172a',
+                    '&:hover': { bgcolor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(37, 99, 235, 0.08)' },
+                  }}
+                >
+                  <ListItemIcon sx={{ color: '#0ea5e9', minWidth: 32 }}>
+                    <AccountTreeIcon sx={{ fontSize: 19 }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="AgentFlow Orchestrator"
+                    secondary={
+                      isAiHubAdmin
+                        ? (lang === 'vi' ? 'Điều phối Agent & Workflow' : 'Agents · Workflows · Runs')
                         : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
                     }
                     primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}

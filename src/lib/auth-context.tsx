@@ -62,7 +62,7 @@ function profileFromPlayer(player: CloudPlayer): UserProfile {
     role,
     createdAt: player.created_at ?? new Date().toISOString(),
     lastLoginAt: player.last_login_at ?? new Date().toISOString(),
-    mustChangePassword: Boolean((player as any).must_change_password),
+    mustChangePassword: Boolean((player as CloudPlayer & { must_change_password?: boolean }).must_change_password),
     isAdmin: role === 'admin' || role === 'owner',
   };
 }

@@ -4,6 +4,7 @@ import {
   SmartToyOutlined as SmartToyIcon,
   ManageAccountsOutlined as ManageAccountsIcon,
   LogoutOutlined as LogoutIcon,
+  AccountTreeOutlined as AccountTreeIcon,
 } from '@mui/icons-material'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect } from 'react'
@@ -14,7 +15,7 @@ import { useLanguage } from '@/lib/language-context'
 import { useAuth } from '@/lib/auth-context'
 
 /** Chỉ cho phép redirect về các route nội bộ của admin, tránh open-redirect attack */
-const ALLOWED_RETURN_PREFIXES = ['/admin/ai-hub']
+const ALLOWED_RETURN_PREFIXES = ['/admin/ai-hub', '/admin/agentflow']
 
 function isSafeReturnPath(pathname: string): boolean {
   return ALLOWED_RETURN_PREFIXES.some((prefix) => pathname.startsWith(prefix))
@@ -45,6 +46,12 @@ const adminNavLinks: NavLinkItem[] = [
     labelVi: 'Người dùng',
     labelEn: 'Users & Roles',
     icon: <ManageAccountsIcon sx={{ fontSize: 18 }} />,
+  },
+  {
+    path: '/admin/agentflow',
+    labelVi: 'AgentFlow',
+    labelEn: 'AgentFlow',
+    icon: <AccountTreeIcon sx={{ fontSize: 18 }} />,
   },
 ]
 
@@ -119,7 +126,10 @@ export function ProtectedAiHubRoute() {
         />
 
         {adminNavLinks.map((item) => {
-          const isActive = location.pathname === item.path
+          const isActive =
+            item.path === '/admin/ai-hub'
+              ? location.pathname === '/admin/ai-hub'
+              : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
           return (
             <Button
               key={item.path}

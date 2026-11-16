@@ -1,5 +1,9 @@
 ﻿import { describe, expect, it } from 'vitest';
 import { phaseLabel, tileColor, tileLabel } from '../components/ColorRushArena';
+import { normalizeStoredRenderMode } from '../lib/useRenderMode';
+import { resolveContrastingAccessoryPalette } from '../three/corgiSculptBuilder';
+import { getPlushieGlbUrl } from '../three/plushieGlbLoader';
+import { resolveSpeciesId } from '../three/plushieSculptMath';
 import {
   HC_CR_GRID_COLS,
   HC_CR_GRID_ROWS,
@@ -53,5 +57,31 @@ describe('happy-club constants and helpers', () => {
     expect(phaseLabel('CANCELLED', true)).toContain('hủy');
     expect(phaseLabel('UNKNOWN_STATE', false)).toBe('UNKNOWN_STATE');
     expect(phaseLabel(undefined, true)).toBe('-');
+  });
+
+  it('maps render modes and GLB model URLs', () => {
+    expect(normalizeStoredRenderMode(null)).toBe('3d-glb');
+    expect(normalizeStoredRenderMode('3d')).toBe('3d-glb');
+    expect(normalizeStoredRenderMode('3d-glb')).toBe('3d-glb');
+    expect(normalizeStoredRenderMode('2.5d')).toBe('3d-geo');
+    expect(normalizeStoredRenderMode('3d-geo')).toBe('3d-geo');
+
+    expect(resolveSpeciesId('hatde')).toBe('hatde');
+    expect(resolveSpeciesId('unknown')).toBe('bo');
+    expect(getPlushieGlbUrl('hatde')).toBe('/assets/happy-club/models/hatde.glb');
+    expect(getPlushieGlbUrl('unknown')).toBe('/assets/happy-club/models/bo.glb');
+  });
+
+  it('picks contrasting accessory colors based on fur color', () => {
+    const yellowFur = resolveContrastingAccessoryPalette('#FFD43B');
+    expect(yellowFur.crownMetal).toBe('#E2E8F0');
+    expect(yellowFur.ribbonPrimary).not.toBe('#FFD43B');
+
+    const greenFur = resolveContrastingAccessoryPalette('#51CF66');
+    expect(greenFur.sproutLeaf).toBe('#FDE047');
+
+    const redFur = resolveContrastingAccessoryPalette('#FF6B6B');
+    const blueFur = resolveContrastingAccessoryPalette('#4DABF7');
+    expect(redFur.ribbonPrimary).not.toBe(blueFur.ribbonPrimary);
   });
 });

@@ -5,7 +5,9 @@ import { useTheme } from '@mui/material/styles';
 import {
   createPlushie3DMesh,
   type Plushie3DRig,
+  type PlushieMeshStyle,
 } from './plushie3DBuilder';
+import { preloadAllPlushieGlbs } from './plushieGlbLoader';
 import { GUMMY_TILE_COLORS, PLUSHIES, type HCPlushieAccessory } from '../theme';
 import {
   HC_CR_GRID_COLS,
@@ -49,6 +51,7 @@ export interface LiveRenderFrame {
 
 interface HappyClubDiorama3DProps {
   mode: DioramaMode;
+  meshStyle?: PlushieMeshStyle;
   plushieId?: string;
   customColor?: string | null;
   accessory?: HCPlushieAccessory;
@@ -96,6 +99,7 @@ function shortestAngleDiff(current: number, target: number): number {
 
 export function HappyClubDiorama3D({
   mode,
+  meshStyle = '3d-glb',
   plushieId = 'bo',
   customColor = null,
   accessory = 'none',
@@ -113,6 +117,8 @@ export function HappyClubDiorama3D({
 
   const modeRef = React.useRef(mode);
   modeRef.current = mode;
+  const meshStyleRef = React.useRef<PlushieMeshStyle>(meshStyle);
+  meshStyleRef.current = meshStyle;
   const gameModeRef = React.useRef(gameMode);
   gameModeRef.current = gameMode;
   const mapIdRef = React.useRef(mapId);
@@ -350,9 +356,11 @@ export function HappyClubDiorama3D({
     });
     const lobbyShadow = new THREE.Mesh(lobbyShadowGeo, lobbyShadowMat);
     lobbyShadow.rotation.x = -Math.PI / 2;
-    lobbyShadow.position.set(0, 0.065, 0.85);
+    lobbyShadow.position.set(0, 0.065, 0.55);
     lobbyShadow.visible = false;
     scene.add(lobbyShadow);
+
+    preloadAllPlushieGlbs();
 
     // Match/Title dynamic plushie rigs keyed by player id
     interface SmoothActor {
@@ -383,9 +391,10 @@ export function HappyClubDiorama3D({
       name: string,
       isMe: boolean,
       showLabel: boolean,
+      style: PlushieMeshStyle,
     ): SmoothActor => {
       const def = PLUSHIES.find((p) => p.id === pId) ?? PLUSHIES[0];
-      const rig = createPlushie3DMesh(def, pColor);
+      const rig = createPlushie3DMesh(def, pColor, style);
       rig.setAccessory(pAcc);
       rig.group.scale.setScalar(0.55);
       rig.group.traverse((o) => {
@@ -420,7 +429,7 @@ export function HappyClubDiorama3D({
 
       const actor: SmoothActor = {
         rig,
-        rigKey: `${pId}:${pColor ?? 'default'}:${pAcc}`,
+        rigKey: `${pId}:${pColor ?? 'default'}:${pAcc}:${style}`,
         shadow,
         x: 6,
         y: 4,
@@ -467,15 +476,16 @@ export function HappyClubDiorama3D({
       lastTime = now;
       const t = now / 1000;
       const activeMode = modeRef.current;
+      const activeMeshStyle = meshStyleRef.current;
 
       // Update camera framing per mode + viewport aspect
       const aspect = camera.aspect || 1;
       const zoomScale = aspect < 0.85 ? 1.45 : aspect < 1.15 ? 1.18 : 1.0;
 
       if (activeMode === 'lobby') {
-        // Character stands front-and-center right on the 3D court (full body framed like Birdie Bash)
-        camera.position.set(0, 1.38 * zoomScale, 4.55 * zoomScale);
-        camera.lookAt(0, 0.88, 0);
+        // Character stands front-and-center right on the 3D court with generous headroom for tall ears/props
+        camera.position.set(0, 1.28 * zoomScale, 4.95 * zoomScale);
+        camera.lookAt(0, 0.78, 0);
 
         // Hide match actors, show lobby rig
         if (actors.size > 0) {
@@ -487,16 +497,16 @@ export function HappyClubDiorama3D({
         lobbyShadow.visible = true;
 
         const sel = lobbySelectionRef.current;
-        const desiredKey = `${sel.plushieId}:${sel.customColor ?? 'default'}`;
+        const desiredKey = `${sel.plushieId}:${sel.customColor ?? 'default'}:${activeMeshStyle}`;
         if (!lobbyRig || lobbyRigKey !== desiredKey) {
           if (lobbyRig) {
             scene.remove(lobbyRig.group);
             lobbyRig.dispose();
           }
           const def = PLUSHIES.find((p) => p.id === sel.plushieId) ?? PLUSHIES[0];
-          lobbyRig = createPlushie3DMesh(def, sel.customColor);
-          lobbyRig.group.scale.setScalar(0.92);
-          lobbyRig.group.position.set(0, 0.06, 0.85);
+          lobbyRig = createPlushie3DMesh(def, sel.customColor, activeMeshStyle);
+          lobbyRig.group.scale.setScalar(0.80);
+          lobbyRig.group.position.set(0, 0.06, 0.55);
           lobbyRig.group.traverse((o) => {
             if (o instanceof THREE.Mesh) o.castShadow = true;
           });
@@ -539,9 +549,11 @@ export function HappyClubDiorama3D({
         const seenIds = new Set<string>();
         DEMO_BOTS.forEach((bot, idx) => {
           seenIds.add(bot.id);
+          const botKey = `${bot.plushieId}:default:none:${activeMeshStyle}`;
           let actor = actors.get(bot.id);
-          if (!actor) {
-            actor = createActor(bot.id, bot.plushieId, null, 'none', '', false, false);
+          if (!actor || actor.rigKey !== botKey) {
+            if (actor) removeActor(bot.id);
+            actor = createActor(bot.id, bot.plushieId, null, 'none', '', false, false, activeMeshStyle);
           }
           const angle = t * (0.85 + idx * 0.12) + bot.phase;
           const targetX = 6 + Math.cos(angle) * (2.6 + (idx % 2) * 1.1);
@@ -629,11 +641,11 @@ export function HappyClubDiorama3D({
 
         for (const p of players) {
           seen.add(p.id);
-          const key = `${p.plushieId}:${p.color ?? 'default'}:${p.accessory}`;
+          const key = `${p.plushieId}:${p.color ?? 'default'}:${p.accessory}:${activeMeshStyle}`;
           let actor = actors.get(p.id);
           if (!actor || actor.rigKey !== key) {
             if (actor) removeActor(p.id);
-            actor = createActor(p.id, p.plushieId, p.color, p.accessory, p.name, p.isMe, true);
+            actor = createActor(p.id, p.plushieId, p.color, p.accessory, p.name, p.isMe, true, activeMeshStyle);
             actor.x = p.x;
             actor.y = p.y;
             actor.z = p.z;

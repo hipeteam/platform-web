@@ -462,7 +462,7 @@ export function Plushie360Preview({
   }, [reduced]);
 
   React.useEffect(() => {
-    if (renderMode === '3d') return; // 3D mode uses its own canvas
+    if (webglSupported) return; // WebGL 3D mode uses its own canvas
     
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -498,7 +498,7 @@ export function Plushie360Preview({
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [plushie, expression, size, autoSpin, reduced, renderMode]);
+  }, [plushie, expression, size, autoSpin, reduced, webglSupported]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragStateRef.current = { active: true, lastX: e.clientX, lastY: e.clientY, velocityX: 0, velocityY: 0 };
@@ -553,7 +553,8 @@ export function Plushie360Preview({
     requestAnimationFrame(animate);
   };
 
-  const is3D = renderMode === '3d' && webglSupported;
+  const is3D = webglSupported;
+  const isGlb = renderMode === '3d-glb';
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
@@ -579,6 +580,7 @@ export function Plushie360Preview({
             customColor={customColor}
             accessory={accessory}
             expression={expression}
+            meshStyle={renderMode}
             size={size}
             yawDeg={yawDeg}
             pitchDeg={pitchDeg}
@@ -604,23 +606,23 @@ export function Plushie360Preview({
         />
         
         {/* Render mode toggle */}
-        <Tooltip title={is3D ? (vi ? 'Chuyển sang 2.5D' : 'Switch to 2.5D') : (webglSupported ? (vi ? 'Chuyển sang 3D' : 'Switch to 3D') : (vi ? 'WebGL không khả dụng' : 'WebGL unavailable'))}>
+        <Tooltip title={isGlb ? (vi ? 'Chuyển sang 3D Hình học' : 'Switch to 3D Geo') : (vi ? 'Chuyển sang 3D GLB' : 'Switch to 3D GLB')}>
           <IconButton
             size="small"
-            onClick={() => setRenderMode(is3D ? '2.5d' : '3d')}
-            disabled={!webglSupported && !is3D}
-            aria-label={vi ? 'Chuyển đổi 2.5D/3D' : 'Toggle 2.5D/3D'}
+            onClick={() => setRenderMode(isGlb ? '3d-geo' : '3d-glb')}
+            disabled={!webglSupported}
+            aria-label={vi ? 'Chuyển đổi 3D GLB / 3D Hình học' : 'Toggle 3D GLB / 3D Geo'}
             sx={{
               position: 'absolute',
               top: 4,
               right: 36,
-              bgcolor: is3D ? 'rgba(236,72,153,0.8)' : 'rgba(77,171,247,0.8)',
+              bgcolor: isGlb ? 'rgba(236,72,153,0.8)' : 'rgba(77,171,247,0.8)',
               color: '#fff',
-              '&:hover': { bgcolor: is3D ? 'rgba(236,72,153,1)' : 'rgba(77,171,247,1)' },
-              opacity: !webglSupported && !is3D ? 0.5 : 1,
+              '&:hover': { bgcolor: isGlb ? 'rgba(236,72,153,1)' : 'rgba(77,171,247,1)' },
+              opacity: !webglSupported ? 0.5 : 1,
             }}
           >
-            {is3D ? <ViewInArIcon fontSize="small" /> : <ViewInArIcon fontSize="small" />}
+            <ViewInArIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         

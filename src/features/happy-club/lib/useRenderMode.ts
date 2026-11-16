@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 
-export type RenderMode = '2.5d' | '3d';
+export type RenderMode = '3d-glb' | '3d-geo';
 
 const STORAGE_KEY = 'happy_club_render_mode';
 
@@ -15,6 +15,11 @@ function detectWebGLSupport(): boolean {
   }
 }
 
+export function normalizeStoredRenderMode(raw: string | null): RenderMode {
+  if (raw === '3d-geo' || raw === '2.5d') return '3d-geo';
+  return '3d-glb';
+}
+
 export function useRenderMode(): {
   renderMode: RenderMode;
   setRenderMode: (mode: RenderMode) => void;
@@ -23,36 +28,21 @@ export function useRenderMode(): {
 } {
   const [webglSupported] = useState<boolean>(() => detectWebGLSupport());
   const [renderMode, setRenderModeState] = useState<RenderMode>(() => {
-    if (typeof window === 'undefined') return '2.5d';
-    const hasGl = detectWebGLSupport();
+    if (typeof window === 'undefined') return '3d-glb';
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored === '2.5d') return '2.5d';
-      if (stored === '3d' && hasGl) return '3d';
+      return normalizeStoredRenderMode(localStorage.getItem(STORAGE_KEY));
     } catch {
-      // ignore
+      return '3d-glb';
     }
-    return hasGl ? '3d' : '2.5d';
   });
 
-  useEffect(() => {
-    if (renderMode === '3d' && !webglSupported) {
-      setRenderModeState('2.5d');
-    }
-  }, [renderMode, webglSupported]);
-
   const setRenderMode = useCallback((mode: RenderMode) => {
-    if (mode === '3d' && !webglSupported) {
-      setRenderModeState('2.5d');
-      try { localStorage.setItem(STORAGE_KEY, '2.5d'); } catch { /* ignore */ }
-      return;
-    }
     setRenderModeState(mode);
     try { localStorage.setItem(STORAGE_KEY, mode); } catch { /* ignore */ }
-  }, [webglSupported]);
+  }, []);
 
   const toggleRenderMode = useCallback(() => {
-    setRenderMode(renderMode === '2.5d' ? '3d' : '2.5d');
+    setRenderMode(renderMode === '3d-glb' ? '3d-geo' : '3d-glb');
   }, [renderMode, setRenderMode]);
 
   return { renderMode, setRenderMode, toggleRenderMode, webglSupported };

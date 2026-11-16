@@ -9,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { ViewInAr as ViewInArIcon, Layers as LayersIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
@@ -56,7 +57,7 @@ export function HappyClubLobbyPage(): React.JSX.Element {
   const { isAuthenticated, user } = useAuth();
   const { lang } = useLanguage();
   const vi = lang === 'vi';
-  const { renderMode, webglSupported } = useRenderMode();
+  const { renderMode, setRenderMode, webglSupported } = useRenderMode();
 
   const [roomCode, setRoomCode] = React.useState('');
   const [guestName, setGuestName] = React.useState<string>(() => user?.displayName || readSavedGuestName());
@@ -135,12 +136,47 @@ export function HappyClubLobbyPage(): React.JSX.Element {
     >
       {/* Full-viewport Live Diorama Background */}
       <Box sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-        {renderMode === '3d' && webglSupported ? (
-          <HappyClubDiorama3D mode="title" />
+        {webglSupported ? (
+          <HappyClubDiorama3D mode="title" meshStyle={renderMode} />
         ) : (
           <ObliqueArena25D mode="title" />
         )}
       </Box>
+
+      {/* Top-Right 3D GLB | 3D Hình học Toggle */}
+      {webglSupported && (
+        <Box sx={{ position: 'absolute', top: 14, right: 16, zIndex: 5 }}>
+          <Paper
+            elevation={0}
+            sx={{
+              ...floatingPanelSx,
+              borderRadius: '999px',
+              p: 0.35,
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            <Button
+              size="small"
+              onClick={() => setRenderMode('3d-glb')}
+              variant={renderMode === '3d-glb' ? 'contained' : 'text'}
+              startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
+              sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+            >
+              3D GLB
+            </Button>
+            <Button
+              size="small"
+              onClick={() => setRenderMode('3d-geo')}
+              variant={renderMode === '3d-geo' ? 'contained' : 'text'}
+              startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
+              sx={{ minWidth: 82, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+            >
+              {vi ? '3D Hình học' : '3D Geo'}
+            </Button>
+          </Paper>
+        </Box>
+      )}
 
       {/* Foreground HUD: Left Title & Pill Actions + Right Top Players */}
       <Box

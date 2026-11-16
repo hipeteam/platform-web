@@ -613,11 +613,12 @@ export function HappyClubRoomPage(): React.JSX.Element {
         overflow: 'hidden',
       }}
     >
-      {/* Full-Viewport 3D (Default) / 2.5D Canvas Stage */}
+      {/* Full-Viewport 3D Stage (3D GLB vs 3D Hình học; 2.5D fallback if no WebGL) */}
       <Box sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-        {renderMode === '3d' && webglSupported ? (
+        {webglSupported ? (
           <HappyClubDiorama3D
             mode={inActiveMatch ? 'match' : 'lobby'}
+            meshStyle={renderMode}
             plushieId={selectedPlushieId}
             customColor={selectedColor}
             accessory={selectedAccessory}
@@ -689,21 +690,21 @@ export function HappyClubRoomPage(): React.JSX.Element {
             >
               <Button
                 size="small"
-                onClick={() => setRenderMode('3d')}
-                variant={renderMode === '3d' ? 'contained' : 'text'}
+                onClick={() => setRenderMode('3d-glb')}
+                variant={renderMode === '3d-glb' ? 'contained' : 'text'}
                 startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
-                sx={{ minWidth: 54, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800 }}
+                sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
               >
-                3D
+                3D GLB
               </Button>
               <Button
                 size="small"
-                onClick={() => setRenderMode('2.5d')}
-                variant={renderMode === '2.5d' ? 'contained' : 'text'}
+                onClick={() => setRenderMode('3d-geo')}
+                variant={renderMode === '3d-geo' ? 'contained' : 'text'}
                 startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
-                sx={{ minWidth: 58, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800 }}
+                sx={{ minWidth: 82, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
               >
-                2.5D
+                {vi ? '3D Hình học' : '3D Geo'}
               </Button>
             </Paper>
           )}

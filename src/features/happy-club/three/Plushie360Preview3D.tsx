@@ -1,21 +1,24 @@
 import React from 'react';
 import * as THREE from 'three';
-import { createPlushie3DMesh, type Plushie3DRig } from './plushie3DBuilder';
+import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
 import { Box } from '@mui/material';
+import { PlushieAnimationController } from './animation/PlushieAnimationController';
 
 interface Plushie360Preview3DProps {
   plushieId: string;
   customColor?: string | null;
   accessory?: HCPlushieAccessory;
   expression?: PlushieExpression;
+  meshStyle?: PlushieMeshStyle;
   size?: number;
   yawDeg: number;
   pitchDeg: number;
   onYawChange: (deg: number | ((prev: number) => number)) => void;
   onPitchChange: (deg: number | ((prev: number) => number)) => void;
   vi?: boolean;
+  reducedMotion?: boolean;
 }
 
 export function Plushie360Preview3D({
@@ -23,19 +26,23 @@ export function Plushie360Preview3D({
   customColor,
   accessory = 'none',
   expression = 'idle',
+  meshStyle = '3d-glb',
   size = 210,
   yawDeg,
   pitchDeg: _pitchDeg,
   onYawChange,
   onPitchChange,
   vi = true,
+  reducedMotion = false,
 }: Plushie360Preview3DProps) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const rigRef = React.useRef<Plushie3DRig | null>(null);
+  const controllerRef = React.useRef<PlushieAnimationController | null>(null);
   const sceneRef = React.useRef<THREE.Scene | null>(null);
   const cameraRef = React.useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = React.useRef<THREE.WebGLRenderer | null>(null);
   const timeRef = React.useRef(0);
+  const lastTimeRef = React.useRef(0);
   const animationIdRef = React.useRef<number | null>(null);
   const isDraggingRef = React.useRef(false);
   const lastPosRef = React.useRef({ x: 0, y: 0 });
@@ -123,49 +130,49 @@ export function Plushie360Preview3D({
 
     // Create plushie rig
     const plushie = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
-    const rig = createPlushie3DMesh(plushie, customColor);
+    const rig = createPlushie3DMesh(plushie, customColor, meshStyle);
     rigRef.current = rig;
+    controllerRef.current = new PlushieAnimationController(rig);
+    controllerRef.current.setReducedMotion(reducedMotion);
+    controllerRef.current.setAccessory(accessory);
     scene.add(rig.group);
 
     // Animation loop
     const animate = (timestamp: number) => {
+      const delta = (timestamp - lastTimeRef.current) / 1000;
+      lastTimeRef.current = timestamp;
       timeRef.current = timestamp;
-      
-      // Map PlushieExpression to rig-supported expressions
-      const rigExpression = ((): 'idle' | 'dash' | 'stunned' | 'victory' => {
-        switch (expression) {
-          case 'dash':
-          case 'slap':
-          case 'bump':
-            return 'dash';
-          case 'stunned':
-            return 'stunned';
-          case 'victory':
-            return 'victory';
-          case 'walk':
-          case 'anticipation':
-          case 'panic':
-          default:
-            return 'idle';
-        }
-      })();
-      
-      if (rigRef.current) {
-        rigRef.current.update(timestamp / 1000, {
-          expression: rigExpression,
-          speed: 0,
+
+      // Update animation controller
+      if (controllerRef.current && rigRef.current) {
+        controllerRef.current.update(delta, {
+          expression,
+          speed: expression === 'walk' || expression === 'panic' ? 1 : 0,
           yawRad: (yawDeg * Math.PI) / 180,
           angularVel: 0,
         });
       }
-      
+
+      if (rigRef.current) {
+        rigRef.current.update(timestamp / 1000, {
+          expression: 'idle', // Controller handles animation state
+          speed: expression === 'walk' || expression === 'panic' ? 1 : 0,
+          yawRad: (yawDeg * Math.PI) / 180,
+          angularVel: 0,
+        });
+      }
+
       renderer.render(scene, camera);
       animationIdRef.current = requestAnimationFrame(animate);
     };
 
+    lastTimeRef.current = performance.now();
     animationIdRef.current = requestAnimationFrame(animate);
 
     // Update accessory when it changes
+    if (controllerRef.current && accessory) {
+      controllerRef.current.setAccessory(accessory);
+    }
     if (rigRef.current && accessory) {
       rigRef.current.setAccessory(accessory);
     }
@@ -187,7 +194,7 @@ export function Plushie360Preview3D({
       base.dispose();
       ring.dispose();
     };
-  }, [plushieId, customColor, expression, size, yawDeg, accessory]);
+  }, [plushieId, customColor, expression, meshStyle, size, yawDeg, accessory, reducedMotion]);
 
   // Handle pointer events for manual rotation
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {

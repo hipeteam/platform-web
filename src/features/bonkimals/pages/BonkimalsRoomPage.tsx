@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   Alert,
   Box,
@@ -37,6 +37,8 @@ import {
   leaveBonkimalsRoom,
 } from '../api/bonkimalsApi';
 import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
+import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
+import { mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
 
 
 import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
@@ -76,20 +78,20 @@ type HCRoomModeChoice = HCGameMode | 'party_cup';
 
 const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
   { id: 'party_cup', label: 'Party Cup', viLabel: 'Party Cup' },
-  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Màu' },
-  { id: 'plushie_knockout', label: 'Knockout', viLabel: 'Đấu Trường' },
-  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh Kẹo' },
+  { id: 'color_rush', label: 'Color Rush', viLabel: 'S�n M�u' },
+  { id: 'plushie_knockout', label: 'Knockout', viLabel: '�?u Tru?ng' },
+  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh K?o' },
 ];
 
 const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDesc: string; desc: string }> = {
-  bo: { name: 'Hip Bump', viName: 'Lướt Mông 180°', desc: 'Knocks rivals behind and beside you', viDesc: 'Xoay người hất văng đối thủ xung quanh' },
-  miu: { name: 'Quick Pounce', viName: 'Vồ Nhanh', desc: 'Lunges forward to disrupt carriers', viDesc: 'Lao vồ tới phá nhịp đối thủ' },
-  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps & falling tiles', viDesc: 'Bật cao vượt bẫy & ô sắp sập' },
-  bep: { name: 'Sonic Quack', viName: 'Quạc Sóng Âm', desc: 'Pushes nearby rivals in 360°', viDesc: 'Phát sóng âm đẩy lùi xung quanh 360°' },
-  com: { name: 'Puff Shield', viName: 'Phồng Má Phản Đòn', desc: 'Reflects bumps while puffed', viDesc: 'Phản lại lực đẩy khi bị húc' },
-  bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn Bông Xù', desc: 'Rolls fast knocking rivals aside', viDesc: 'Lăn nhanh hất ngã đối thủ trên đường' },
-  hatde: { name: 'Tangerine Drop', viName: 'Quýt Vỏ Trơn', desc: 'Drops slippery peel behind', viDesc: 'Thả vỏ quýt làm trơn đối thủ' },
-  bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers nearby rivals', viDesc: 'Sóng rung làm đối thủ lảo đảo' },
+  bo: { name: 'Hip Bump', viName: 'Lu?t M�ng 180�', desc: 'Knocks rivals behind and beside you', viDesc: 'Xoay ngu?i h?t vang d?i th? xung quanh' },
+  miu: { name: 'Quick Pounce', viName: 'V? Nhanh', desc: 'Lunges forward to disrupt carriers', viDesc: 'Lao v? t?i ph� nh?p d?i th?' },
+  mochi: { name: 'Bunny Hop', viName: 'Nh?y L� Xo', desc: 'Leaps high over traps & falling tiles', viDesc: 'B?t cao vu?t b?y & � s?p s?p' },
+  bep: { name: 'Sonic Quack', viName: 'Qu?c S�ng �m', desc: 'Pushes nearby rivals in 360�', viDesc: 'Ph�t s�ng �m d?y l�i xung quanh 360�' },
+  com: { name: 'Puff Shield', viName: 'Ph?ng M� Ph?n ��n', desc: 'Reflects bumps while puffed', viDesc: 'Ph?n l?i l?c d?y khi b? h�c' },
+  bong: { name: 'Fluff Roll', viName: 'Cu?n Tr�n B�ng X�', desc: 'Rolls fast knocking rivals aside', viDesc: 'Lan nhanh h?t ng� d?i th? tr�n du?ng' },
+  hatde: { name: 'Tangerine Drop', viName: 'Qu�t V? Tron', desc: 'Drops slippery peel behind', viDesc: 'Th? v? qu�t l�m tron d?i th?' },
+  bu: { name: 'Dino Stomp', viName: 'D?m Rung S�n', desc: 'Shockwave staggers nearby rivals', viDesc: 'S�ng rung l�m d?i th? l?o d?o' },
 };
 
 function readLocalGuestName(): string {
@@ -97,7 +99,7 @@ function readLocalGuestName(): string {
     const saved = localStorage.getItem('bonkimals_guest_name');
     if (saved && saved.trim()) return saved.trim();
   } catch { /* ignore */ }
-  return 'Bạn';
+  return 'B?n';
 }
 
 function readSavedPlushie(): string {
@@ -150,6 +152,13 @@ function normalizeBmPhase(phase: BMPhase): string {
 }
 
 /** Map Rust `RoomState` (snake_case) to the frontend room status vocabulary. */
+function resolveBmMapId(mapId: string | undefined, fallback: HCMapId): HCMapId {
+  if (mapId && getMapsForMode((mapId as HCMapId) ? 'color_rush' : 'color_rush')) {
+    const all = ['gummy_spring_box','tet_candy_tray','steaming_dimsum_table','floating_ducky_tub','boba_milk_tea_factory','toy_train_station','velvet_valley','sweet_canyon','marshmallow_maze','gummy_plains','cotton_peaks','bouncy_arena'];
+    if (all.includes(mapId)) return mapId as HCMapId;
+  }
+  return fallback;
+}
 function roomStateToStatus(state: string): string {
   switch (state) {
     case 'waiting': return 'lobby';
@@ -273,6 +282,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const myPlayerIdRef = React.useRef<string | null>(null);
 
   // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
+  const { pushSnapshot, getInterpolated } = useSnapshotInterpolation();
+  const rafOnlineRef = React.useRef<number>(0);
+
+  // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
 
 
 
@@ -334,8 +347,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         players: [
           { player_id: playerIdLocal, display_name: playerName, is_host: true, ready: true, connected: true },
           { player_id: 'bot_mochi', display_name: 'Mochi Bot', is_host: false, ready: true, connected: true },
-          { player_id: 'bot_com', display_name: 'Cốm Bot', is_host: false, ready: true, connected: true },
-          { player_id: 'bot_xu', display_name: 'Xù Bot', is_host: false, ready: true, connected: true },
+          { player_id: 'bot_com', display_name: 'C?m Bot', is_host: false, ready: true, connected: true },
+          { player_id: 'bot_xu', display_name: 'X� Bot', is_host: false, ready: true, connected: true },
         ],
       });
       setError(null);
@@ -347,7 +360,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       setRoom(normalizeRustRoom(raw, roomCode));
       setError(null);
     } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không tải được phòng' : 'Failed to load room'));
+      setError(getApiErrorMessage(e, vi ? 'Kh�ng t?i du?c ph�ng' : 'Failed to load room'));
     } finally {
       setLoading(false);
     }
@@ -391,6 +404,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       }));
     },
     onSnapshot: (snap: RoomSnapshot) => {
+      pushSnapshot(snap);
 
       const phase = normalizeBmPhase(snap.phase);
       const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
@@ -433,6 +447,70 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   myPlayerIdRef.current = socket.playerId ?? meId;
 
   const { status: socketStatus, error: socketError, sendMove, sendAction: emitSocketAction, sendReady: emitSocketReady, sendRequestStart, sendRematch, disconnect } = socket;
+
+  // Stable refs so the online interpolation RAF loop can read current values without stale closures
+  const selectedPlushieIdRef = React.useRef(selectedPlushieId);
+  selectedPlushieIdRef.current = selectedPlushieId;
+  const selectedColorRef = React.useRef(selectedColor);
+  selectedColorRef.current = selectedColor;
+  const selectedAccessoryRef = React.useRef(selectedAccessory);
+  selectedAccessoryRef.current = selectedAccessory;
+  const selectedMapIdRef = React.useRef(selectedMapId);
+  selectedMapIdRef.current = selectedMapId;
+  const getInterpolatedRef = React.useRef(getInterpolated);
+  getInterpolatedRef.current = getInterpolated;
+
+  // Online interpolation RAF loop � only active when socket is connected, skips PartyPhysicsEngine
+  const stopOnlineRaf = React.useCallback(() => {
+    if (rafOnlineRef.current) {
+      cancelAnimationFrame(rafOnlineRef.current);
+      rafOnlineRef.current = 0;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (isLocalBotRoom || socketStatus !== 'connected') {
+      stopOnlineRaf();
+      return;
+    }
+
+    let running = true;
+
+    const renderLoop = () => {
+      if (!running) return;
+      const snap = getInterpolatedRef.current();
+      if (snap) {
+        const myId = myPlayerIdRef.current;
+        const mapId = resolveBmMapId(snap.map_id, selectedMapIdRef.current);
+        const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
+        const frame = mapRoomSnapshotToLiveFrame(snap, myId);
+        // Overlay local player customizations on top of server data
+        frame.mode = gMode;
+        frame.mapId = mapId;
+        frame.players = frame.players.map((p: (typeof frame.players)[number]) => {
+          if (p.isMe) {
+            return {
+              ...p,
+              plushieId: selectedPlushieIdRef.current,
+              color: selectedColorRef.current,
+              accessory: selectedAccessoryRef.current,
+            };
+          }
+          return p;
+        });
+        liveFrameRef.current = frame;
+      }
+      rafOnlineRef.current = requestAnimationFrame(renderLoop);
+    };
+
+    rafOnlineRef.current = requestAnimationFrame(renderLoop);
+    return () => {
+      running = false;
+      stopOnlineRaf();
+    };
+  }, [isLocalBotRoom, socketStatus, stopOnlineRaf]);
+
+  React.useEffect(() => () => stopOnlineRaf(), [stopOnlineRaf]);
 
   const updateDirFromKeys = React.useCallback(() => {
     const k = keysRef.current;
@@ -635,7 +713,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       // Online: the host asks the server to start over the WS (request_start).
       sendRequestStart();
     } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không thể bắt đầu trận' : 'Failed to start match'));
+      setError(getApiErrorMessage(e, vi ? 'Kh�ng th? b?t d?u tr?n' : 'Failed to start match'));
     } finally {
       setBusy(null);
     }
@@ -656,7 +734,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         setHud(null);
       }
     } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không thể chơi lại' : 'Failed to rematch'));
+      setError(getApiErrorMessage(e, vi ? 'Kh�ng th? choi l?i' : 'Failed to rematch'));
     } finally {
       setBusy(null);
     }
@@ -671,7 +749,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       // Online: toggle ready over the WS; room_state broadcast updates the lobby.
       emitSocketReady(ready);
     } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không cập nhật được trạng thái' : 'Failed to update ready state'));
+      setError(getApiErrorMessage(e, vi ? 'Kh�ng c?p nh?t du?c tr?ng th�i' : 'Failed to update ready state'));
     } finally {
       setBusy(null);
     }
@@ -699,7 +777,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   };
 
   if (!roomCode) {
-    return <Alert severity="warning">{vi ? 'Thiếu mã phòng' : 'Missing room code'}</Alert>;
+    return <Alert severity="warning">{vi ? 'Thi?u m� ph�ng' : 'Missing room code'}</Alert>;
   }
 
   const players = room?.players ?? [];
@@ -729,7 +807,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         overflow: 'hidden',
       }}
     >
-      {/* Full-Viewport 3D Stage (3D GLB vs 3D Hình học; 2.5D fallback if no WebGL) */}
+      {/* Full-Viewport 3D Stage (3D GLB vs 3D H�nh h?c; 2.5D fallback if no WebGL) */}
       <Box sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
         {webglSupported ? (
           <BonkimalsDiorama3D
@@ -785,8 +863,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.78rem', sm: '0.88rem' } }}>
             {roomCode}
           </Typography>
-          <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
-            <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => void onCopy()} size="small">
+          <Tooltip title={copied ? t('�� ch�p!', 'Copied!') : t('Ch�p m� ph�ng', 'Copy code')}>
+            <IconButton aria-label={t('Ch�p m� ph�ng', 'Copy room code')} onClick={() => void onCopy()} size="small">
               <ContentCopyIcon sx={{ fontSize: 15 }} />
             </IconButton>
           </Tooltip>
@@ -820,13 +898,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
                 sx={{ minWidth: 82, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
               >
-                {vi ? '3D Hình học' : '3D Geo'}
+                {vi ? '3D H�nh h?c' : '3D Geo'}
               </Button>
             </Paper>
           )}
 
           <Paper elevation={0} sx={{ ...floatingPanelSx, borderRadius: '999px' }}>
-            <IconButton aria-label={t('Bật/tắt âm thanh', 'Toggle sound')} onClick={toggleMute} size="small">
+            <IconButton aria-label={t('B?t/t?t �m thanh', 'Toggle sound')} onClick={toggleMute} size="small">
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
             </IconButton>
           </Paper>
@@ -844,7 +922,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               '&:hover': { backgroundColor: isDark ? 'rgba(30,41,59,0.95)' : '#ffffff' },
             }}
           >
-            {vi ? 'Rời phòng' : 'Leave'}
+            {vi ? 'R?i ph�ng' : 'Leave'}
           </Button>
         </Stack>
       </Box>
@@ -856,7 +934,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         </Alert>
       )}
 
-      {/* INNER LOBBY — Floating Side Panels around Center 3D Character */}
+      {/* INNER LOBBY � Floating Side Panels around Center 3D Character */}
       {!inActiveMatch && (
         <Box
           sx={{
@@ -882,8 +960,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 onChange={(_, val: 'character' | 'match') => setMobileLobbyTab(val)}
                 sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontWeight: 800, fontSize: '0.78rem' } }}
               >
-                <Tab value="character" label={vi ? 'Nhân vật' : 'Character'} />
-                <Tab value="match" label={vi ? 'Trận đấu' : 'Match'} />
+                <Tab value="character" label={vi ? 'Nh�n v?t' : 'Character'} />
+                <Tab value="match" label={vi ? 'Tr?n d?u' : 'Match'} />
               </Tabs>
             </Paper>
           </Box>
@@ -904,7 +982,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
             }}
           >
             <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
-              {vi ? 'Chọn thú bông' : 'Pick your plushie'}
+              {vi ? 'Ch?n th� b�ng' : 'Pick your plushie'}
             </Typography>
 
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.75 }}>
@@ -983,7 +1061,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
-                {vi ? 'Màu lông' : 'Color'}
+                {vi ? 'M�u l�ng' : 'Color'}
               </Typography>
               <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                 {PLUSHIE_COLOR_SWATCHES.map((swatch) => {
@@ -1020,7 +1098,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
-                {vi ? 'Phụ kiện' : 'Accessory'}
+                {vi ? 'Ph? ki?n' : 'Accessory'}
               </Typography>
               <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
                 {PLUSHIE_ACCESSORIES.map((acc) => {
@@ -1029,7 +1107,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                     <Chip
                       key={acc.id}
                       size="small"
-                      label={acc.id === 'none' ? (vi ? 'Không' : 'None') : acc.icon}
+                      label={acc.id === 'none' ? (vi ? 'Kh�ng' : 'None') : acc.icon}
                       onClick={() => handleSelectAccessory(acc.id)}
                       color={active ? 'primary' : 'default'}
                       variant={active ? 'filled' : 'outlined'}
@@ -1048,7 +1126,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               }}
             >
               <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
-                {activePlushie.name} • {vi ? activeSkill.viName : activeSkill.name}
+                {activePlushie.name} � {vi ? activeSkill.viName : activeSkill.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {vi ? activeSkill.viDesc : activeSkill.desc}
@@ -1073,7 +1151,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           >
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
-                {vi ? 'Chế độ chơi' : 'Mode'}
+                {vi ? 'Ch? d? choi' : 'Mode'}
               </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
                 {ROOM_MODE_OPTIONS.map((opt) => {
@@ -1095,7 +1173,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
-                {vi ? 'Bản đồ' : 'Map'}
+                {vi ? 'B?n d?' : 'Map'}
               </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
                 {availableMaps.map((m) => {
@@ -1134,14 +1212,14 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {vi ? 'Kỹ năng thú' : 'Plushie skills'}
+                {vi ? 'K? nang th�' : 'Plushie skills'}
               </Typography>
               <Switch checked={skillsEnabled} onChange={(e) => setSkillsEnabled(e.target.checked)} size="small" />
             </Box>
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-                {vi ? `Thành viên (${players.length}/${room?.max_players ?? 10})` : `Players (${players.length}/${room?.max_players ?? 10})`}
+                {vi ? `Th�nh vi�n (${players.length}/${room?.max_players ?? 10})` : `Players (${players.length}/${room?.max_players ?? 10})`}
               </Typography>
               <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
                 {players.map((p) => (
@@ -1166,7 +1244,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 disabled={busy !== null || (!isLocalBotRoom && !allReady)}
                 sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
               >
-                {vi ? 'Bắt đầu trận' : 'Start match'}
+                {vi ? 'B?t d?u tr?n' : 'Start match'}
               </Button>
             ) : (
               <Button
@@ -1177,7 +1255,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 disabled={busy !== null}
                 sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
               >
-                {myMember?.ready ? (vi ? 'Hủy sẵn sàng' : 'Unready') : (vi ? 'Sẵn sàng' : 'Ready')}
+                {myMember?.ready ? (vi ? 'H?y s?n s�ng' : 'Unready') : (vi ? 'S?n s�ng' : 'Ready')}
               </Button>
             )}
           </Paper>
@@ -1211,7 +1289,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               }}
             >
               <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                {vi ? `Hiệp ${hud.roundNumber}/${hud.maxRounds}` : `R${hud.roundNumber}/${hud.maxRounds}`}
+                {vi ? `Hi?p ${hud.roundNumber}/${hud.maxRounds}` : `R${hud.roundNumber}/${hud.maxRounds}`}
               </Typography>
               {hud.mode === 'color_rush' && safeTileMeta && (
                 <Chip
@@ -1231,7 +1309,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
             </Paper>
           </Box>
 
-          {/* Chaos Card banner (drawn every 25–30s) */}
+          {/* Chaos Card banner (drawn every 25�30s) */}
           <ChaosCardOverlay
             card={hud.activeChaosCard ?? null}
             reducedMotion={reducedMotion}
@@ -1266,7 +1344,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 }}
               >
                 <Typography sx={{ fontWeight: 900, fontSize: '0.82rem' }}>
-                  {vi ? 'Giãy thoát! Nhấn' : 'Mash'} <kbd>SPACE</kbd> / TAP
+                  {vi ? 'Gi�y tho�t! Nh?n' : 'Mash'} <kbd>SPACE</kbd> / TAP
                 </Typography>
                 <Box sx={{ width: 160, height: 6, borderRadius: 999, bgcolor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(15,23,42,0.12)', overflow: 'hidden' }}>
                   <Box
@@ -1318,8 +1396,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                     sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 128 }}
                   >
                     {(hud.hauntCooldownSec ?? 0) > 0
-                      ? `👻 ${vi ? 'Chờ' : 'Haunt'} (${hud.hauntCooldownSec}s)`
-                      : `👻 ${vi ? 'Phá rối [H]' : 'Haunt [H]'}`}
+                      ? `?? ${vi ? 'Ch?' : 'Haunt'} (${hud.hauntCooldownSec}s)`
+                      : `?? ${vi ? 'Ph� r?i [H]' : 'Haunt [H]'}`}
                   </Button>
                 ) : (
                   <>
@@ -1328,7 +1406,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                       onClick={() => triggerAction('bump')}
                       sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 68 }}
                     >
-                      {vi ? 'Húc' : 'Bump'}
+                      {vi ? 'H�c' : 'Bump'}
                     </Button>
                     <Button
                       variant="contained"
@@ -1336,7 +1414,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                       onClick={() => triggerAction('slap')}
                       sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
                     >
-                      {vi ? 'Tát' : 'Slap'}
+                      {vi ? 'T�t' : 'Slap'}
                     </Button>
                     <Button
                       variant="contained"
@@ -1344,7 +1422,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                       onClick={() => triggerAction('grab')}
                       sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
                     >
-                      {vi ? 'Túm' : 'Grab'}
+                      {vi ? 'T�m' : 'Grab'}
                     </Button>
                     {skillsEnabled && (
                       <Button
@@ -1353,7 +1431,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                         onClick={() => triggerAction('skill')}
                         sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 72 }}
                       >
-                        {vi ? 'Chiêu' : 'Skill'}
+                        {vi ? 'Chi�u' : 'Skill'}
                       </Button>
                     )}
                   </>
@@ -1392,10 +1470,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                     disabled={busy === 'rematch'}
                     sx={{ borderRadius: '999px', fontWeight: 800 }}
                   >
-                    {vi ? 'Đấu lại (Quick Rematch)' : 'Quick Rematch'}
+                    {vi ? '�?u l?i (Quick Rematch)' : 'Quick Rematch'}
                   </Button>
                   <Button variant="outlined" onClick={() => void onStart()} sx={{ borderRadius: '999px', fontWeight: 800 }}>
-                    {vi ? 'Chơi lại' : 'Play again'}
+                    {vi ? 'Choi l?i' : 'Play again'}
                   </Button>
                   <Button
                     variant="outlined"
@@ -1406,7 +1484,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                     }}
                     sx={{ borderRadius: '999px', fontWeight: 800 }}
                   >
-                    {vi ? 'Về sảnh phòng' : 'Back to lobby'}
+                    {vi ? 'V? s?nh ph�ng' : 'Back to lobby'}
                   </Button>
                 </Stack>
               </Paper>
@@ -1416,18 +1494,18 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       )}
 
       <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)}>
-        <DialogTitle>{vi ? 'Rời phòng?' : 'Leave room?'}</DialogTitle>
+        <DialogTitle>{vi ? 'R?i ph�ng?' : 'Leave room?'}</DialogTitle>
         <DialogContent>
           <DialogContentText>
             {inActiveMatch
-              ? (vi ? 'Bạn đang ở trong trận. Nếu rời đi, kết quả hiệp này sẽ không được lưu.' : 'Match is in progress. Leaving now will forfeit this round.')
-              : (vi ? 'Bạn có chắc muốn rời khỏi phòng này không?' : 'Are you sure you want to leave this room?')}
+              ? (vi ? 'B?n dang ? trong tr?n. N?u r?i di, k?t qu? hi?p n�y s? kh�ng du?c luu.' : 'Match is in progress. Leaving now will forfeit this round.')
+              : (vi ? 'B?n c� ch?c mu?n r?i kh?i ph�ng n�y kh�ng?' : 'Are you sure you want to leave this room?')}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmLeave(false)}>{vi ? 'Ở lại' : 'Stay'}</Button>
+          <Button onClick={() => setConfirmLeave(false)}>{vi ? '? l?i' : 'Stay'}</Button>
           <Button color="error" variant="contained" onClick={() => void doLeave()} disabled={busy === 'leave'}>
-            {vi ? 'Rời phòng' : 'Leave'}
+            {vi ? 'R?i ph�ng' : 'Leave'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -25,6 +25,9 @@ const HappyClubLobbyPage = lazy(() =>
 const HappyClubRoomPage = lazy(() =>
   import('@/features/happy-club').then((m) => ({ default: m.HappyClubRoomPage }))
 );
+const BonkimalsPage = lazy(() =>
+  import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsPage }))
+);
 const FactionSurvivalPage = lazy(() =>
   import('@/features/faction-survival/FactionSurvivalPage').then((m) => ({ default: m.FactionSurvivalPage }))
 );
@@ -200,6 +203,7 @@ export const appRouter = createBrowserRouter([
         element: <RequireHappyClubPlayer />,
         children: [{ path: 'happy-club/rooms/:roomCode', element: <HappyClubRoomPage /> }],
       },
+      { path: 'bonkimals', element: <BonkimalsPage /> },
       ...(FactionSurvivalArtPrototypePage
         ? [{ path: '__prototypes/faction-survival-art', element: <FactionSurvivalArtPrototypePage /> }]
         : []),

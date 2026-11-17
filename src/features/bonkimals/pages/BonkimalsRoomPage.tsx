@@ -37,8 +37,8 @@ import {
   leaveBonkimalsRoom,
 } from '../api/bonkimalsApi';
 import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
-import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
-import { mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
+
+
 import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
 import { ChaosCardOverlay } from '../components/ChaosCardOverlay';
 import { VirtualJoystick } from '../components/VirtualJoystick';
@@ -70,7 +70,7 @@ import {
   type HCPlushieId,
   type HCRoomInfo,
 } from '../types';
-import type { BMMapId, BMPhase, RoomSnapshot } from '../transport/roomSnapshot';
+import type { BMPhase, RoomSnapshot } from '../transport/roomSnapshot';
 
 type HCRoomModeChoice = HCGameMode | 'party_cup';
 
@@ -159,11 +159,6 @@ function roomStateToStatus(state: string): string {
     case 'finished': return 'results';
     default: return state;
   }
-}
-
-/** Resolve a Rust `BMMapId` to a frontend `HCMapId`, falling back when unknown. */
-function resolveBmMapId(mapId: BMMapId, fallback: HCMapId): HCMapId {
-  return HC_MAPS.some((m) => m.id === mapId) ? (mapId as HCMapId) : fallback;
 }
 
 interface RustRoomPlayer {
@@ -278,8 +273,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const myPlayerIdRef = React.useRef<string | null>(null);
 
   // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
-  const { pushSnapshot, getInterpolated } = useSnapshotInterpolation();
-  const rafOnlineRef = React.useRef<number>(0);
+
+
 
   // Lightweight HUD state (synced ~5Hz or on phase change)
   const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
@@ -396,8 +391,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       }));
     },
     onSnapshot: (snap: RoomSnapshot) => {
-      // Online mode: buffer snapshot for interpolation; the RAF loop feeds liveFrameRef.
-      pushSnapshot(snap);
 
       const phase = normalizeBmPhase(snap.phase);
       const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);

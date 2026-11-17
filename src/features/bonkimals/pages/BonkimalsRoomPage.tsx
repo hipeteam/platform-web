@@ -285,10 +285,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { pushSnapshot, getInterpolated } = useSnapshotInterpolation();
   const rafOnlineRef = React.useRef<number>(0);
 
-  // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
-
-
-
   // Lightweight HUD state (synced ~5Hz or on phase change)
   const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
 

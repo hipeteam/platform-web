@@ -60,6 +60,8 @@ describe('admin navigation config', () => {
     expect(isNavItemActive(dashboard, '/admin/agentflow/runs')).toBe(false)
     expect(isNavItemActive(runs, '/admin/agentflow/runs/run-123')).toBe(true)
     expect(findActiveNavItem('/admin/agentflow/runs/run-123')?.id).toBe('af-runs')
+    expect(findActiveNavItem('/admin/ai-hub')?.id).toBe('hub-overview')
+    expect(findActiveNavItem('/admin/ai-hub/providers')?.id).toBe('hub-providers')
   })
 })
 

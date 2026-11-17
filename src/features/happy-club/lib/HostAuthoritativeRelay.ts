@@ -295,6 +295,8 @@ export class HostAuthoritativeRelay {
         grab: input.grab,
         skill: input.skill,
         emote: input.emote,
+        mash: input.mash,
+        haunt: input.haunt ?? false,
       });
     });
 
@@ -312,6 +314,8 @@ export class HostAuthoritativeRelay {
           grab: latest.grab,
           skill: latest.skill,
           emote: latest.emote,
+          mash: latest.mash,
+          haunt: latest.haunt ?? false,
         });
         // Clear processed inputs (keep last few for interpolation)
         this.inputBuffer.set(playerId, buffer.slice(-3));

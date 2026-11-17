@@ -29,6 +29,7 @@
     "@tanstack/react-query": "^5.56.2",
     "@types/three": "^0.187.0",
     "axios": "1.21.0",
+    "gltf-validator": "^2.0.0-dev.3.10",
     "motion": "^14.9.1",
     "phaser": "3.90.0",
     "react": "^18.3.1",

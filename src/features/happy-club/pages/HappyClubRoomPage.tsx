@@ -40,6 +40,7 @@ import {
 } from '../api/happyClubApi';
 import { useHappyClubSocket } from '../hooks/useHappyClubSocket';
 import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
+import { ChaosCardOverlay } from '../components/ChaosCardOverlay';
 import { VirtualJoystick } from '../components/VirtualJoystick';
 import {
   GUMMY_TILE_COLORS,
@@ -50,6 +51,7 @@ import {
 } from '../theme';
 import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRenderMode } from '../lib/useRenderMode';
 import {
   HappyClubDiorama3D,
@@ -145,6 +147,10 @@ interface MatchHudSnapshot {
   safeColor: string | null;
   remainingSec: number;
   chaosCard: string | null;
+  activeChaosCard?: { id: string; name: string; description: string; rarity: string } | null;
+  mash?: { presses: number; required: number; remaining: number } | null;
+  eliminated?: boolean;
+  hauntCooldownSec?: number;
   placements: PodiumPlacement[];
 }
 
@@ -158,6 +164,7 @@ export function HappyClubRoomPage(): React.JSX.Element {
   const { lang, t } = useLanguage();
   const vi = lang === 'vi';
   const { muted, toggle: toggleMute } = useMuted();
+  const reducedMotion = useReducedMotion();
   const { renderMode, setRenderMode, webglSupported } = useRenderMode();
 
   const [room, setRoom] = React.useState<HCRoomInfo | null>(null);
@@ -190,6 +197,8 @@ export function HappyClubRoomPage(): React.JSX.Element {
     grab: false,
     skill: false,
     emote: 0,
+    mash: false,
+    haunt: false,
   });
   const keysRef = React.useRef<Set<string>>(new Set());
   const actionSeqRef = React.useRef(0);
@@ -346,6 +355,8 @@ export function HappyClubRoomPage(): React.JSX.Element {
           safeColor: round?.safe_color ?? null,
           remainingSec,
           chaosCard: null,
+          activeChaosCard: null,
+          mash: null,
           placements: sorted.map((p, i) => ({
             player_id: p.player_id,
             display_name: p.display_name,
@@ -368,7 +379,7 @@ export function HappyClubRoomPage(): React.JSX.Element {
     inputRef.current.dy = dy;
   }, []);
 
-  const triggerAction = React.useCallback((action: 'bump' | 'slap' | 'grab' | 'skill') => {
+  const triggerAction = React.useCallback((action: 'bump' | 'slap' | 'grab' | 'skill' | 'mash' | 'haunt') => {
     sound.play('click');
     if (isLocalBotRoom) {
       inputRef.current[action] = true;
@@ -389,13 +400,36 @@ export function HappyClubRoomPage(): React.JSX.Element {
     }
   }, [isLocalBotRoom, socketStatus, emitSocketAction]);
 
+  // Space doubles as the mash key while stunned / carried, or haunt while eliminated.
+  const mashActive = !!(hud?.mash && hud.mash.remaining > 0);
+  const mashActiveRef = React.useRef(mashActive);
+  mashActiveRef.current = mashActive;
+  const eliminatedRef = React.useRef(!!hud?.eliminated);
+  eliminatedRef.current = !!hud?.eliminated;
+  const triggerActionRef = React.useRef(triggerAction);
+  triggerActionRef.current = triggerAction;
+
   React.useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
       if (inActiveMatch && !e.repeat) {
-        if (e.code === 'Space') { e.preventDefault(); triggerAction('bump'); return; }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (eliminatedRef.current) {
+            triggerActionRef.current('haunt');
+          } else {
+            triggerActionRef.current(mashActiveRef.current ? 'mash' : 'bump');
+          }
+          return;
+        }
+        if (e.key === 'h' || e.key === 'H') {
+          if (eliminatedRef.current) {
+            triggerActionRef.current('haunt');
+            return;
+          }
+        }
         if (e.key === 'j' || e.key === 'J') { triggerAction('slap'); return; }
         if (e.key === 'k' || e.key === 'K') { triggerAction('grab'); return; }
         if ((e.key === 'e' || e.key === 'E') && skillsEnabled) { triggerAction('skill'); return; }
@@ -503,6 +537,7 @@ export function HappyClubRoomPage(): React.JSX.Element {
           prevPhase = st.phase;
           const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
           const sorted = Array.from(st.players.values()).sort((a, b) => b.score - a.score);
+          const me = meId ? st.players.get(meId) : undefined;
           setHud({
             mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
             phase: st.phase,
@@ -511,6 +546,14 @@ export function HappyClubRoomPage(): React.JSX.Element {
             safeColor: st.safeColor,
             remainingSec: Math.ceil(remainingTicks / 60),
             chaosCard: st.chaosCard,
+            activeChaosCard: st.activeChaosCard
+              ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
+              : null,
+            mash: me && !me.eliminated && (me.actionState === 'stunned' || me.carriedPlayerId)
+              ? { presses: me.mashPresses, required: me.mashRequired, remaining: me.mashRemaining }
+              : null,
+            eliminated: !!me?.eliminated,
+            hauntCooldownSec: me?.eliminated ? Math.ceil(me.hauntCooldown) : 0,
             placements: sorted.map((p, idx) => ({
               player_id: p.id,
               display_name: p.name,
@@ -1115,6 +1158,57 @@ export function HappyClubRoomPage(): React.JSX.Element {
             </Paper>
           </Box>
 
+          {/* Chaos Card banner (drawn every 25–30s) */}
+          <ChaosCardOverlay
+            card={hud.activeChaosCard ?? null}
+            reducedMotion={reducedMotion}
+            topOffset={68}
+          />
+
+          {/* Active Mash prompt (pulses while stunned / carried) */}
+          {hud.mash && hud.mash.remaining > 0 && hud.phase !== 'FINISHED' && (
+            <Box
+              sx={{
+                position: 'absolute',
+                bottom: { xs: 132, sm: 96 },
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 7,
+                pointerEvents: 'none',
+              }}
+            >
+              <Paper
+                elevation={0}
+                sx={{
+                  ...floatingPanelSx,
+                  borderRadius: '999px',
+                  px: 2,
+                  py: 0.8,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  border: '2px solid',
+                  borderColor: 'warning.main',
+                }}
+              >
+                <Typography sx={{ fontWeight: 900, fontSize: '0.82rem' }}>
+                  {vi ? 'Giãy thoát! Nhấn' : 'Mash'} <kbd>SPACE</kbd> / TAP
+                </Typography>
+                <Box sx={{ width: 160, height: 6, borderRadius: 999, bgcolor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(15,23,42,0.12)', overflow: 'hidden' }}>
+                  <Box
+                    sx={{
+                      width: `${Math.min(100, (hud.mash.presses / Math.max(1, hud.mash.required)) * 100)}%`,
+                      height: '100%',
+                      bgcolor: 'warning.main',
+                      transition: 'width 80ms linear',
+                    }}
+                  />
+                </Box>
+              </Paper>
+            </Box>
+          )}
+
           {/* Bottom Controls: Virtual Joystick + Action Buttons */}
           {hud.phase !== 'FINISHED' && (
             <Box
@@ -1142,38 +1236,54 @@ export function HappyClubRoomPage(): React.JSX.Element {
               </Box>
 
               <Stack direction="row" spacing={1} sx={{ pointerEvents: 'auto' }}>
-                <Button
-                  variant="contained"
-                  onClick={() => triggerAction('bump')}
-                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 68 }}
-                >
-                  {vi ? 'Húc' : 'Bump'}
-                </Button>
-                <Button
-                  variant="contained"
-                  color="warning"
-                  onClick={() => triggerAction('slap')}
-                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
-                >
-                  {vi ? 'Tát' : 'Slap'}
-                </Button>
-                <Button
-                  variant="contained"
-                  color="secondary"
-                  onClick={() => triggerAction('grab')}
-                  sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
-                >
-                  {vi ? 'Túm' : 'Grab'}
-                </Button>
-                {skillsEnabled && (
+                {hud.eliminated ? (
                   <Button
                     variant="contained"
-                    color="success"
-                    onClick={() => triggerAction('skill')}
-                    sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 72 }}
+                    color="info"
+                    disabled={(hud.hauntCooldownSec ?? 0) > 0}
+                    onClick={() => triggerAction('haunt')}
+                    sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 128 }}
                   >
-                    {vi ? 'Chiêu' : 'Skill'}
+                    {(hud.hauntCooldownSec ?? 0) > 0
+                      ? `👻 ${vi ? 'Chờ' : 'Haunt'} (${hud.hauntCooldownSec}s)`
+                      : `👻 ${vi ? 'Phá rối [H]' : 'Haunt [H]'}`}
                   </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="contained"
+                      onClick={() => triggerAction('bump')}
+                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 68 }}
+                    >
+                      {vi ? 'Húc' : 'Bump'}
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="warning"
+                      onClick={() => triggerAction('slap')}
+                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
+                    >
+                      {vi ? 'Tát' : 'Slap'}
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      onClick={() => triggerAction('grab')}
+                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
+                    >
+                      {vi ? 'Túm' : 'Grab'}
+                    </Button>
+                    {skillsEnabled && (
+                      <Button
+                        variant="contained"
+                        color="success"
+                        onClick={() => triggerAction('skill')}
+                        sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 72 }}
+                      >
+                        {vi ? 'Chiêu' : 'Skill'}
+                      </Button>
+                    )}
+                  </>
                 )}
               </Stack>
             </Box>

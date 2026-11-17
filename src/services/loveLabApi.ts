@@ -70,6 +70,7 @@ export async function unlockLoveLab(
   username: string = 'admin'
 ): Promise<{ success: boolean; message: string }> {
   const isEn = typeof localStorage !== 'undefined'
+    && typeof localStorage.getItem === 'function'
     && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
   try {
     const { data } = await api.post<AuthenticatedLoveLabSession>('/auth/login', {

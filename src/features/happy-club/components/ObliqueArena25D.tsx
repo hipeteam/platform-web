@@ -45,6 +45,9 @@ function drawFullBodyPlushie25D(
   walkPhase: number,
   name: string,
   isMe: boolean,
+  squashY = 1,
+  mash?: { presses: number; required: number } | null,
+  carried = false,
 ) {
   const def = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
   const bodyColor = customColor ?? def.color;
@@ -52,11 +55,13 @@ function drawFullBodyPlushie25D(
   const hop = Math.abs(Math.sin(walkPhase)) * scale * 0.14;
   const tilt = Math.sin(walkPhase) * 0.08;
   const drawY = sy - sz * scale * 0.65 - hop;
+  const squash = Math.max(0.5, Math.min(1.6, squashY));
+  const sxScale = 1 / squash;
 
   // Contact shadow on ground
   ctx.save();
   ctx.beginPath();
-  const shadowScale = Math.max(0.45, 1 - sz * 0.18);
+  const shadowScale = Math.max(0.45, 1 - sz * 0.18) * sxScale;
   ctx.ellipse(sx, sy + scale * 0.14, scale * 0.42 * shadowScale, scale * 0.16 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
   ctx.fill();
@@ -65,6 +70,8 @@ function drawFullBodyPlushie25D(
   ctx.save();
   ctx.translate(sx, drawY);
   ctx.rotate(tilt);
+  // Squash & stretch: compress vertically, expand horizontally to preserve volume.
+  ctx.scale(sxScale, squash);
 
   // Feet
   const footStride = Math.sin(walkPhase) * scale * 0.1;
@@ -132,6 +139,110 @@ function drawFullBodyPlushie25D(
     ctx.fillText(name, sx, pillY + 9);
     ctx.restore();
   }
+
+  // Carried badge: victim rides above the carrier's head.
+  if (carried) {
+    ctx.save();
+    ctx.font = '700 9px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tagY = drawY - scale * (name ? 1.28 : 0.92);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(sx - 20, tagY - 7, 40, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = '#0b1220';
+    ctx.fillText('CARRIED', sx, tagY);
+    ctx.restore();
+  }
+
+  // Mash progress ring: shows how close a stunned/carried player is to breaking free.
+  if (mash && mash.required > 0) {
+    const progress = Math.max(0, Math.min(1, mash.presses / mash.required));
+    ctx.save();
+    const barW = scale * 0.9;
+    const barH = 5;
+    const barX = sx - barW / 2;
+    const barY = drawY - scale * (carried ? 1.55 : name ? 1.28 : 0.92);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+    ctx.beginPath();
+    ctx.roundRect(barX - 1, barY - 1, barW + 2, barH + 2, 3);
+    ctx.fill();
+    ctx.fillStyle = progress >= 1 ? '#22c55e' : '#f59e0b';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(1, barW * progress), barH, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawGroundItem25D(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  scale: number,
+  kind: string,
+  fuse: number,
+  t: number,
+) {
+  const bob = Math.sin(t * 4) * scale * 0.05;
+  const cy = sy - scale * 0.18 + bob;
+  ctx.save();
+  ctx.translate(sx, cy);
+  // Ground shadow
+  ctx.beginPath();
+  ctx.ellipse(0, scale * 0.22, scale * 0.2, scale * 0.08, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.fill();
+
+  if (kind === 'banana') {
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#a16207';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, scale * 0.22, scale * 0.11, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'bomb') {
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(0, 0, scale * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    // Fuse
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -scale * 0.18);
+    ctx.lineTo(scale * 0.08, -scale * 0.3);
+    ctx.stroke();
+    if (fuse > 0 && fuse < 1.2 && Math.sin(t * 20) > 0) {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(scale * 0.08, -scale * 0.3, scale * 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'water_balloon') {
+    const grad = ctx.createRadialGradient(-scale * 0.05, -scale * 0.05, scale * 0.02, 0, 0, scale * 0.2);
+    grad.addColorStop(0, '#7dd3fc');
+    grad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, scale * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'toy_hammer') {
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-scale * 0.05, -scale * 0.05, scale * 0.1, scale * 0.3);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(-scale * 0.2, -scale * 0.22, scale * 0.4, scale * 0.16, 4);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(0, 0, scale * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 export function ObliqueArena25D({
@@ -272,6 +383,20 @@ export function ObliqueArena25D({
           }
         }
 
+        // Ground items (bananas, bombs, water balloons, toy hammers) render beneath players.
+        const groundItems = frame?.groundItems ?? [];
+        for (const it of groundItems) {
+          drawGroundItem25D(
+            ctx,
+            ox + it.x * tileW,
+            oy + it.y * tileH - it.z * tileH,
+            tileW * 0.72,
+            it.kind,
+            it.fuse,
+            t,
+          );
+        }
+
         // Players Y-sorted with 60fps exponential interpolation
         const players = frame?.players ?? [];
         const sorted = [...players].sort((a, b) => a.y - b.y);
@@ -290,6 +415,12 @@ export function ObliqueArena25D({
           if (speed > 0.15) sp.walk += dt * (6 + speed * 2);
           sp.yaw = p.yaw;
 
+          const isCarried = Boolean(p.carriedPlayerId);
+          const mash =
+            isCarried || p.actionState === 'stunned'
+              ? { presses: p.mashPresses ?? 0, required: p.mashRequired ?? 12 }
+              : null;
+
           drawFullBodyPlushie25D(
             ctx,
             ox + sp.x * tileW,
@@ -302,6 +433,9 @@ export function ObliqueArena25D({
             sp.walk,
             p.name,
             p.isMe,
+            p.squashY ?? 1,
+            mash,
+            isCarried,
           );
         }
       }

@@ -16,6 +16,7 @@ import {
   type HCMapId,
 } from '../types';
 import type { PhysicsGameState, PhysicsPlayerState } from '../engine/partyPhysicsEngine';
+import { PlushieAnimationController } from './animation/PlushieAnimationController';
 import { useReducedMotion } from '../lib/useReducedMotion';
 
 export type DioramaMode = 'title' | 'lobby' | 'match';
@@ -36,6 +37,18 @@ export interface LiveRenderPlayer {
   actionState: string;
   heldItem: string;
   isMe: boolean;
+  /** Squash & stretch scale on Y (1 = neutral, <1 squashed, >1 stretched). */
+  squashY?: number;
+  /** Active Mash progress (0..required) while stunned or carried. */
+  mashPresses?: number;
+  mashRequired?: number;
+  mashRemaining?: number;
+  carriedPlayerId?: string | null;
+  itemUsesLeft?: number;
+  /** True once this player is knocked out and becomes a ghost spectator. */
+  eliminated?: boolean;
+  /** Ghost haunt cooldown (seconds) remaining. */
+  hauntCooldown?: number;
 }
 
 export interface LiveRenderFrame {
@@ -47,6 +60,17 @@ export interface LiveRenderFrame {
   giantCandy: { x: number; y: number; holderId: string | null } | null;
   knockoutZone: { minX: number; maxX: number; minY: number; maxY: number } | null;
   players: LiveRenderPlayer[];
+  /** Active chaos card id (for banner overlay) and ground items. */
+  chaosCard?: string | null;
+  activeChaosCard?: { id: string; name: string; description: string; rarity: string } | null;
+  groundItems?: Array<{
+    id: string;
+    kind: string;
+    x: number;
+    y: number;
+    z: number;
+    fuse: number;
+  }>;
 }
 
 interface HappyClubDiorama3DProps {
@@ -262,6 +286,28 @@ export function HappyClubDiorama3D({
     const tileGroup = new THREE.Group();
     scene.add(tileGroup);
 
+    // Color-blind-safe geometric symbols (per-color sprite, gentle embossed look).
+    const symbolTextures: Record<string, THREE.CanvasTexture> = {};
+    const symbolMaterials: Record<string, THREE.SpriteMaterial> = {};
+    Object.entries(GUMMY_TILE_COLORS).forEach(([k, v]) => {
+      const cvs = document.createElement('canvas');
+      cvs.width = 64;
+      cvs.height = 64;
+      const c2d = cvs.getContext('2d');
+      if (c2d) {
+        c2d.clearRect(0, 0, 64, 64);
+        c2d.fillStyle = 'rgba(255,255,255,0.92)';
+        c2d.font = 'bold 44px sans-serif';
+        c2d.textAlign = 'center';
+        c2d.textBaseline = 'middle';
+        c2d.fillText(v.icon, 32, 34);
+      }
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      symbolTextures[k] = tex;
+      symbolMaterials[k] = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.85, depthWrite: false });
+    });
+
     const tileGeo = new THREE.BoxGeometry(0.95, 0.28, 0.95);
     const tileMaterials: Record<string, THREE.MeshPhysicalMaterial> = {};
     Object.entries(GUMMY_TILE_COLORS).forEach(([k, v]) => {
@@ -280,6 +326,12 @@ export function HappyClubDiorama3D({
         tile.castShadow = true;
         tile.receiveShadow = true;
         tile.userData = { targetY: -0.08, colorKey };
+        // Color-blind-safe geometric symbol sprite lying on the tile surface.
+        const symbol = new THREE.Sprite(symbolMaterials[colorKey] ?? symbolMaterials.blue);
+        symbol.scale.set(0.5, 0.5, 0.5);
+        symbol.position.set(0, 0.17, 0);
+        tile.add(symbol);
+        tile.userData.symbol = symbol;
         tileGroup.add(tile);
         rowMeshes.push(tile);
       }
@@ -344,6 +396,38 @@ export function HappyClubDiorama3D({
       candyGroup.add(m);
     });
 
+    // Per-map hazard/landmark group (spring bumpers, steam pillars, train, syrup puddles…)
+    const hazardGroup = new THREE.Group();
+    scene.add(hazardGroup);
+    const hazardKeyRef = { current: '' };
+    const clearHazards = () => {
+      while (hazardGroup.children.length > 0) {
+        const child = hazardGroup.children.pop();
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          const mat = child.material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else mat.dispose();
+        }
+      }
+    };
+    const addHazardMesh = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      yWorld = 0.15,
+    ) => {
+      const mesh = new THREE.Mesh(geo, mat);
+      const pos = worldToScene(x, y);
+      mesh.position.set(pos.sx, yWorld, pos.sz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      hazardGroup.add(mesh);
+      return mesh;
+    };
+
     // Lobby showcase character rig + soft contact shadow
     let lobbyRig: Plushie3DRig | null = null;
     let lobbyRigKey = '';
@@ -365,6 +449,7 @@ export function HappyClubDiorama3D({
     // Match/Title dynamic plushie rigs keyed by player id
     interface SmoothActor {
       rig: Plushie3DRig;
+      controller: PlushieAnimationController;
       rigKey: string;
       shadow: THREE.Mesh;
       x: number;
@@ -429,6 +514,7 @@ export function HappyClubDiorama3D({
 
       const actor: SmoothActor = {
         rig,
+        controller: new PlushieAnimationController(rig),
         rigKey: `${pId}:${pColor ?? 'default'}:${pAcc}:${style}`,
         shadow,
         x: 6,
@@ -438,6 +524,8 @@ export function HappyClubDiorama3D({
         prevYaw: 0,
         labelEl,
       };
+      actor.controller.setReducedMotion(reduced);
+      actor.controller.setAccessory(pAcc);
       actors.set(id, actor);
       return actor;
     };
@@ -470,6 +558,25 @@ export function HappyClubDiorama3D({
     let rafId = 0;
     let lastTime = performance.now();
     const projVec = new THREE.Vector3();
+
+    // Ground item meshes (banana / bomb / water balloon / toy hammer)
+    const itemMeshes = new Map<string, THREE.Mesh>();
+    const itemGeo = new THREE.SphereGeometry(0.22, 14, 10);
+    const itemColors: Record<string, number> = {
+      banana: 0xffd43b,
+      bomb: 0x495057,
+      water_balloon: 0x4dabf7,
+      toy_hammer: 0xff922b,
+    };
+    const itemMatCache = new Map<string, THREE.MeshPhysicalMaterial>();
+    const getItemMat = (kind: string) => {
+      let m = itemMatCache.get(kind);
+      if (!m) {
+        m = new THREE.MeshPhysicalMaterial({ color: itemColors[kind] ?? 0xffffff, roughness: 0.4, clearcoat: 0.4 });
+        itemMatCache.set(kind, m);
+      }
+      return m;
+    };
 
     const animate = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -611,6 +718,10 @@ export function HappyClubDiorama3D({
               if (mesh.userData.colorKey !== cKey) {
                 mesh.userData.colorKey = cKey;
                 mesh.material = tileMaterials[cKey] ?? fallbackTileMat;
+                const sym = mesh.userData.symbol as THREE.Sprite | undefined;
+                if (sym) {
+                  sym.material = symbolMaterials[cKey] ?? symbolMaterials.blue;
+                }
               }
               const targetY = isResolve && safe && cKey !== safe ? -2.4 : -0.08;
               mesh.position.y += (targetY - mesh.position.y) * Math.min(1, dt * 12);
@@ -631,6 +742,58 @@ export function HappyClubDiorama3D({
           giantCandyMesh.position.set(cPos.sx, 0.44 + Math.sin(t * 4) * 0.06, cPos.sz);
           giantCandyMesh.visible = !frame.giantCandy.holderId;
         }
+
+        // Render map-specific hazards/landmarks once per map change.
+        const mapId = frame?.mapId ?? mapIdRef.current;
+        if (hazardKeyRef.current !== mapId) {
+          hazardKeyRef.current = mapId;
+          clearHazards();
+          if (mapId === 'gummy_spring_box') {
+            [[3, 2], [8, 5]].forEach(([hx, hy]) => {
+              const springMat = new THREE.MeshPhysicalMaterial({ color: 0x51cf66, roughness: 0.3, clearcoat: 0.5 });
+              addHazardMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.18, 16), springMat, hx, hy, 0, 0.15);
+            });
+          } else if (mapId === 'steaming_dimsum_table') {
+            [[2, 2], [10, 2], [2, 6], [10, 6]].forEach(([hx, hy]) => {
+              const steamMat = new THREE.MeshPhysicalMaterial({ color: 0xfff4e6, roughness: 0.9, transparent: true, opacity: 0.55 });
+              addHazardMesh(new THREE.ConeGeometry(0.4, 1.4, 12), steamMat, hx, hy, 0, 0.7);
+            });
+          } else if (mapId === 'boba_milk_tea_factory') {
+            [[4, 3], [8, 5]].forEach(([hx, hy]) => {
+              const syrupMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3f1d, roughness: 0.2, clearcoat: 0.8 });
+              addHazardMesh(new THREE.CircleGeometry(1.0, 24), syrupMat, hx, hy, 0, 0.05);
+            });
+          } else if (mapId === 'toy_train_station') {
+            const trainMat = new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.4, clearcoat: 0.3 });
+            addHazardMesh(new THREE.BoxGeometry(1.6, 0.6, 0.9), trainMat, 6, 4, 0, 0.35);
+          }
+        }
+
+        // Render ground items (banana / bomb / water balloon / toy hammer).
+        const groundItems = frame?.groundItems ?? [];
+        const aliveItemIds = new Set<string>();
+        for (const it of groundItems) {
+          aliveItemIds.add(it.id);
+          let mesh = itemMeshes.get(it.id);
+          if (!mesh) {
+            mesh = new THREE.Mesh(itemGeo, getItemMat(it.kind));
+            mesh.castShadow = true;
+            scene.add(mesh);
+            itemMeshes.set(it.id, mesh);
+          }
+          const pos = worldToScene(it.x, it.y);
+          mesh.position.set(pos.sx, 0.22 + Math.max(0, it.z), pos.sz);
+          mesh.rotation.y += dt * 2;
+          // Fuse blink for bombs / water balloons.
+          const blinking = it.fuse > 0 && Math.sin(t * 18) > 0;
+          mesh.scale.setScalar(blinking ? 1.25 : 1);
+        }
+        itemMeshes.forEach((mesh, id) => {
+          if (!aliveItemIds.has(id)) {
+            scene.remove(mesh);
+            itemMeshes.delete(id);
+          }
+        });
 
         // Exponential 60fps interpolation for all players
         const players = frame?.players ?? [];
@@ -666,6 +829,15 @@ export function HappyClubDiorama3D({
           actor.rig.group.position.set(pos.sx, 0.06 + heightOffset, pos.sz);
           actor.rig.group.rotation.y = actor.yaw;
 
+          // Squash & stretch: nén khi tiếp đất/chịu lực, giãn khi bật nhảy / vừa thoát mash.
+          const squash = p.squashY ?? 1;
+          const squashTarget = Math.max(0.7, Math.min(1.3, squash));
+          const squashAlpha = 1 - Math.exp(-14 * dt);
+          const curScaleY = actor.rig.group.scale.y / 0.55;
+          const nextScaleY = curScaleY + (squashTarget - curScaleY) * squashAlpha;
+          const baseScale = 0.55;
+          actor.rig.group.scale.set(baseScale / Math.sqrt(Math.max(0.6, nextScaleY)), baseScale * nextScaleY, baseScale / Math.sqrt(Math.max(0.6, nextScaleY)));
+
           const shadowScale = Math.max(0.35, 1 - Math.max(0, actor.z) * 0.25);
           actor.shadow.position.set(pos.sx, 0.065, pos.sz);
           actor.shadow.scale.setScalar(shadowScale);
@@ -677,9 +849,16 @@ export function HappyClubDiorama3D({
               ? 'dash'
               : 'idle';
 
-          actor.rig.update(t, {
+          // Drive the shared animation controller (priority/crossfade) then the procedural rig.
+          actor.controller.update(dt, {
             expression: expr,
             speed: Math.min(2.2, speed * 0.6),
+            yawRad: actor.yaw,
+            angularVel: (actor.yaw - actor.prevYaw) / dt,
+          });
+          actor.rig.update(t, {
+            expression: expr,
+            speed: reduced ? 0 : Math.min(2.2, speed * 0.6),
             yawRad: actor.yaw,
             angularVel: (actor.yaw - actor.prevYaw) / dt,
           });
@@ -727,8 +906,15 @@ export function HappyClubDiorama3D({
         lobbyRig.dispose();
       }
       Array.from(actors.keys()).forEach(removeActor);
+      itemMeshes.forEach((mesh) => scene.remove(mesh));
+      itemMeshes.clear();
+      itemGeo.dispose();
+      itemMatCache.forEach((m) => m.dispose());
+      clearHazards();
       tileGeo.dispose();
       Object.values(tileMaterials).forEach((m) => m.dispose());
+      Object.values(symbolMaterials).forEach((m) => m.dispose());
+      Object.values(symbolTextures).forEach((t) => t.dispose());
       fallbackTileMat.dispose();
       deckGeo.dispose();
       deckMat.dispose();
@@ -834,9 +1020,19 @@ export function mapPhysicsStateToLiveFrame(
       actionState: p.actionState,
       heldItem: p.heldItem,
       isMe: p.id === myId,
+      squashY: p.squashY,
+      mashPresses: p.mashPresses,
+      mashRequired: p.mashRequired,
+      mashRemaining: p.mashRemaining,
+      carriedPlayerId: p.carriedPlayerId,
+      itemUsesLeft: p.itemUsesLeft,
+      eliminated: p.eliminated,
+      hauntCooldown: p.hauntCooldown,
     });
   });
 
+  const chaosCard = state.chaosCard;
+  const activeChaos = state.activeChaosCard;
   return {
     mode: state.mode === 'party_cup' ? 'color_rush' : state.mode,
     mapId: state.mapId,
@@ -846,5 +1042,17 @@ export function mapPhysicsStateToLiveFrame(
     giantCandy: state.giantCandy,
     knockoutZone: state.knockoutZone,
     players,
+    chaosCard,
+    activeChaosCard: activeChaos
+      ? { id: activeChaos.id, name: activeChaos.name, description: activeChaos.description, rarity: activeChaos.rarity }
+      : null,
+    groundItems: state.groundItems.map((it) => ({
+      id: it.id,
+      kind: it.kind,
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      fuse: it.fuse,
+    })),
   };
 }

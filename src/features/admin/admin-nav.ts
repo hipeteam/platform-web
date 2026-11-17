@@ -140,6 +140,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   // AI Hub
   {
+    id: 'hub-overview',
+    group: 'ai-hub',
+    path: '/admin/ai-hub',
+    labelVi: 'Tổng quan Gateway',
+    labelEn: 'Gateway Overview',
+    icon: 'dashboard',
+    permission: 'ai_hub.view',
+    exact: true,
+  },
+  {
     id: 'hub-quota',
     group: 'ai-hub',
     path: '/admin/ai-hub/quota-resets',

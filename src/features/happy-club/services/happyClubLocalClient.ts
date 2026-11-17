@@ -158,7 +158,9 @@ export class HappyClubLocalClient {
       slap: false, 
       grab: false, 
       skill: false, 
-      emote: 0 
+      emote: 0,
+      mash: false,
+      haunt: false,
     });
   }
 
@@ -175,6 +177,8 @@ export class HappyClubLocalClient {
       grab: false,
       skill: false,
       emote: 0,
+      mash: false,
+      haunt: false,
     };
     
     if (payload.type === 'bump') {
@@ -189,6 +193,10 @@ export class HappyClubLocalClient {
       input.grab = true;
     } else if (payload.type === 'skill') {
       input.skill = true;
+    } else if (payload.type === 'mash') {
+      input.mash = true;
+    } else if (payload.type === 'haunt') {
+      input.haunt = true;
     } else if (payload.type === 'emote') {
       input.emote = payload.emoteIndex ?? 1;
     }
@@ -246,7 +254,7 @@ export class HappyClubLocalClient {
     if (!this.physicsEngine) return;
 
     // Collect inputs
-    const inputs = new Map<string, { dx: number; dy: number; bump: boolean; slap: boolean; grab: boolean; skill: boolean; emote: number }>();
+    const inputs = new Map<string, { dx: number; dy: number; bump: boolean; slap: boolean; grab: boolean; skill: boolean; emote: number; mash: boolean; haunt: boolean }>();
     
     // Local inputs
     this.localInputs.forEach((input, playerId) => {
@@ -258,6 +266,8 @@ export class HappyClubLocalClient {
         grab: input.grab,
         skill: input.skill,
         emote: input.emote,
+        mash: input.mash,
+        haunt: input.haunt ?? false,
       });
     });
 
@@ -273,6 +283,8 @@ export class HappyClubLocalClient {
           grab: latest.grab,
           skill: latest.skill,
           emote: latest.emote,
+          mash: latest.mash,
+          haunt: latest.haunt ?? false,
         });
         this.inputBuffer.set(playerId, buffer.slice(-3));
       }
@@ -339,6 +351,8 @@ export class HappyClubLocalClient {
         candyBases: state.candyBases,
         knockoutZone: state.knockoutZone,
         chaosCard: state.chaosCard,
+        activeChaosCard: state.activeChaosCard,
+        groundItems: state.groundItems,
         partyCupScores: Object.fromEntries(state.partyCupScores),
         partyCupRound: state.partyCupRound,
         players: Array.from(state.players.values()).map((p) => ({
@@ -357,6 +371,14 @@ export class HappyClubLocalClient {
           actionState: p.actionState,
           heldItem: p.heldItem,
           connected: p.connected,
+          squashY: p.squashY,
+          mashRemaining: p.mashRemaining,
+          mashPresses: p.mashPresses,
+          mashRequired: p.mashRequired,
+          carriedPlayerId: p.carriedPlayerId,
+          itemUsesLeft: p.itemUsesLeft,
+          eliminated: p.eliminated,
+          hauntCooldown: p.hauntCooldown,
         })),
       },
     };

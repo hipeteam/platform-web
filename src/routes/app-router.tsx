@@ -59,6 +59,9 @@ const PublicExperienceView = lazy(() =>
 const AiHubLoginPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubLoginPage }))
 );
+const AiHubDashboardPage = lazy(() =>
+  import('@/features/ai-hub').then((m) => ({ default: m.AiHubDashboardPage }))
+);
 const AiHubProvidersPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubProvidersPage }))
 );
@@ -228,7 +231,7 @@ export const appRouter = createBrowserRouter([
         element: <ProtectedAiHubRoute />,
         errorElement: <RouteErrorPage />,
         children: [
-          { path: 'admin/ai-hub', element: <Navigate to="/admin/ai-hub/quota-resets" replace /> },
+          { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },
           { path: 'admin/ai-hub/users', element: <AiHubUsersPage /> },
           { path: 'admin/ai-hub/providers', element: <AiHubProvidersPage /> },
           { path: 'admin/ai-hub/accounts', element: <AiHubAccountsPage /> },

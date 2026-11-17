@@ -19,13 +19,17 @@ import {
 import {
   AccountTreeOutlined,
   ApprovalOutlined,
+  ArrowBackOutlined,
   BuildOutlined,
+  DarkModeOutlined,
   DashboardOutlined,
   DnsOutlined,
   FolderOutlined,
   HistoryOutlined,
   HubOutlined,
   KeyOutlined,
+  LanguageOutlined,
+  LightModeOutlined,
   ManageAccountsOutlined,
   MenuOutlined,
   PeopleOutlined,
@@ -37,8 +41,10 @@ import {
   SpeedOutlined,
   TimelineOutlined,
 } from '@mui/icons-material'
+import { Tooltip } from '@mui/material'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useLanguage } from '@/lib/language-context'
+import { useThemeMode } from '@/lib/theme-context'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import { usePendingApprovals } from '@/features/agentflow/api'
 import {
@@ -91,13 +97,15 @@ export function AdminLayout() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-  const { lang } = useLanguage()
+  const { lang, toggleLang } = useLanguage()
+  const { mode, toggleTheme } = useThemeMode()
   const { identity } = useAiHubAuth()
   const pendingApprovalsQuery = usePendingApprovals()
   const pendingApprovalsCount = pendingApprovalsQuery.data?.length ?? 0
 
   const activeItem = findActiveNavItem(location.pathname)
   const activeGroup = ADMIN_NAV_GROUPS.find((g) => g.id === activeItem?.group)
+  const visibleGroups = activeGroup ? [activeGroup] : ADMIN_NAV_GROUPS
 
   const sidebarContent = (
     <Box
@@ -112,7 +120,27 @@ export function AdminLayout() {
         gap: 1.5,
       }}
     >
-      {ADMIN_NAV_GROUPS.map((group, idx) => {
+      <Button
+        component={Link}
+        to="/hub"
+        size="small"
+        variant="text"
+        startIcon={<ArrowBackOutlined fontSize="small" />}
+        sx={{
+          justifyContent: 'flex-start',
+          px: 1.25,
+          py: 0.75,
+          borderRadius: 1.25,
+          fontWeight: 600,
+          color: 'text.secondary',
+          '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
+        }}
+      >
+        {lang === 'vi' ? 'Quay lại Hub' : 'Back to Hub'}
+      </Button>
+      <Divider />
+
+      {visibleGroups.map((group, idx) => {
         const items = ADMIN_NAV_ITEMS.filter(
           (item) => item.group === group.id && hasAdminPermission(identity, item.permission),
         )
@@ -214,8 +242,8 @@ export function AdminLayout() {
               borderColor: 'divider',
               bgcolor: 'background.paper',
               position: 'sticky',
-              top: 80,
-              maxHeight: 'calc(100vh - 96px)',
+              top: 16,
+              maxHeight: 'calc(100vh - 32px)',
               overflowY: 'auto',
             }}
           >
@@ -249,16 +277,32 @@ export function AdminLayout() {
           >
             <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
               {!isDesktop && (
-                <IconButton
-                  size="small"
-                  onClick={() => setMobileOpen(true)}
-                  aria-label="Mở menu quản trị"
-                  edge="start"
-                >
-                  <MenuOutlined fontSize="small" />
-                </IconButton>
+                <>
+                  <IconButton
+                    size="small"
+                    component={Link}
+                    to="/hub"
+                    aria-label={lang === 'vi' ? 'Quay lại Hub' : 'Back to Hub'}
+                    edge="start"
+                  >
+                    <ArrowBackOutlined fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    onClick={() => setMobileOpen(true)}
+                    aria-label={lang === 'vi' ? 'Mở menu quản trị' : 'Open workspace menu'}
+                  >
+                    <MenuOutlined fontSize="small" />
+                  </IconButton>
+                </>
               )}
-              <Breadcrumbs aria-label="Breadcrumb quản trị" sx={{ fontSize: '0.8125rem' }}>
+              <Breadcrumbs
+                aria-label="Breadcrumb quản trị"
+                sx={{
+                  fontSize: '0.8125rem',
+                  '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+                }}
+              >
                 <Typography variant="body2" color="text.secondary">
                   {lang === 'vi' ? 'Quản trị' : 'Admin'}
                 </Typography>
@@ -275,16 +319,38 @@ export function AdminLayout() {
               </Breadcrumbs>
             </Stack>
 
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<SearchOutlined fontSize="small" />}
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Mở tìm nhanh quản trị"
-              sx={{ flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }}
-            >
-              Tìm nhanh (Ctrl+K)
-            </Button>
+            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexShrink: 0 }}>
+              <Tooltip title={lang === 'vi' ? 'Đổi giao diện Sáng/Tối' : 'Toggle theme'}>
+                <IconButton size="small" onClick={toggleTheme} aria-label="Toggle theme">
+                  {mode === 'dark' ? <LightModeOutlined fontSize="small" /> : <DarkModeOutlined fontSize="small" />}
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={lang === 'vi' ? 'Đổi ngôn ngữ' : 'Switch language'}>
+                <IconButton size="small" onClick={toggleLang} aria-label="Switch language">
+                  <LanguageOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={lang === 'vi' ? 'Tìm nhanh (Ctrl+K)' : 'Quick Search (Ctrl+K)'}>
+                <IconButton
+                  size="small"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Mở tìm nhanh quản trị"
+                  sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+                >
+                  <SearchOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<SearchOutlined fontSize="small" />}
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Mở tìm nhanh quản trị"
+                sx={{ flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }}
+              >
+                Tìm nhanh (Ctrl+K)
+              </Button>
+            </Stack>
           </Stack>
 
           <Box sx={{ minWidth: 0 }}>

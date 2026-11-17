@@ -22,7 +22,7 @@ export type HCGameMode = 'color_rush' | 'plushie_knockout' | 'gummy_candy_rush';
 export const HC_PARTY_CUP_MODES: HCGameMode[] = ['color_rush', 'plushie_knockout', 'gummy_candy_rush'];
 
 /** Input action types for party mechanics. */
-export type HCActionType = 'move' | 'bump' | 'slap' | 'grab' | 'skill' | 'emote';
+export type HCActionType = 'move' | 'bump' | 'slap' | 'grab' | 'skill' | 'emote' | 'mash' | 'haunt';
 
 /** Stamina system constants. */
 export const HC_STAMINA_MAX = 100;

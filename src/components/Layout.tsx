@@ -111,6 +111,9 @@ export function Layout({ children }: LayoutProps) {
   const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
   const isHappyClubGame = location.pathname.startsWith('/happy-club');
   const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isHappyClubGame;
+  const isFocusedWorkspace =
+    location.pathname.startsWith('/admin/ai-hub') || location.pathname.startsWith('/admin/agentflow');
+  const hideOuterNav = isImmersiveGame || isFocusedWorkspace;
 
   // Shared glass surface styling tokens
   const glassSurface = {
@@ -134,7 +137,7 @@ export function Layout({ children }: LayoutProps) {
       {/* 1. Global Floating Glass Topbar (Synchronized width with Main Content) */}
       <Box
         sx={{
-          display: isImmersiveGame ? 'none' : 'block',
+          display: hideOuterNav ? 'none' : 'block',
           position: 'sticky',
           top: { xs: 8, md: 16 },
           zIndex: 90,
@@ -320,7 +323,7 @@ export function Layout({ children }: LayoutProps) {
         data-testid="global-platform-sidebar"
         sx={{
           ...glassSurface,
-          display: isImmersiveGame ? 'none' : { xs: 'none', md: 'flex' },
+          display: hideOuterNav ? 'none' : { xs: 'none', md: 'flex' },
           position: 'fixed',
           left: '16px',
           top: '16px',
@@ -561,7 +564,7 @@ export function Layout({ children }: LayoutProps) {
       <Box
         component="nav"
         sx={{
-          display: isImmersiveGame ? 'none' : { xs: 'flex', md: 'none' },
+          display: hideOuterNav ? 'none' : { xs: 'flex', md: 'none' },
           position: 'fixed',
           bottom: 0,
           left: 0,
@@ -652,16 +655,16 @@ export function Layout({ children }: LayoutProps) {
         component="main"
         sx={{
           flex: 1,
-          ml: isImmersiveGame ? 0 : { xs: 0, md: '96px' },
+          ml: hideOuterNav ? 0 : { xs: 0, md: '96px' },
           px: isImmersiveGame ? 0 : { xs: 1.5, sm: 2.5, md: 3 },
-          pt: 0,
-          pb: isImmersiveGame ? 0 : { xs: '84px', md: '36px' },
+          pt: isFocusedWorkspace ? { xs: 1.5, md: 2.5 } : 0,
+          pb: isImmersiveGame ? 0 : isFocusedWorkspace ? 4 : { xs: '84px', md: '36px' },
           minWidth: 0,
           minHeight: isImmersiveGame ? '100dvh' : undefined,
           position: 'relative',
         }}
       >
-        <Box sx={{ width: '100%', maxWidth: isImmersiveGame ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
+        <Box sx={{ width: '100%', maxWidth: hideOuterNav ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
           {isHappyClubGame && (
             <Box
               component={Link}

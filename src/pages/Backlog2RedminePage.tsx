@@ -217,7 +217,7 @@ export function Backlog2RedminePage() {
                   {getDisplayDescription(latestVersion)}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
-                  <Chip size="small" label={`${t('PhÃ¡t hÃ nh', 'Released')} ${formatReleaseDate(latestVersion.release_date, isVi)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
+                  <Chip size="small" label={`${t('PhÃ¡t hÃ nh', 'Released')} ${formatReleaseDate(latestVersion.release_date, isVi)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
                   <Chip size="small" label={`${t('Tráº¡ng thÃ¡i', 'Status')}: ${t('á»”n Ä‘á»‹nh', 'Stable')}`} color="success" />
                   {latestVersion.download_url && (
                     <Button
@@ -338,7 +338,7 @@ export function Backlog2RedminePage() {
                   <HistoryIcon color="primary" /> {t('Lá»‹ch sá»­ phiÃªn báº£n', 'Version History')}
                 </Typography>
                 <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
-                  {isVi ? `${filteredHistory.length} báº£n phÃ¡t hÃ nh trong quÃ¡ khá»©` : `${filteredHistory.length} historical releases`}
+                  {isVi ? `${filteredHistory.length} báº£n phÃ¡t hÃ nh trong quÃ¡ khá»©` : `${filteredHistory.length} historical releases`}
                 </Typography>
               </Box>
               <TextField

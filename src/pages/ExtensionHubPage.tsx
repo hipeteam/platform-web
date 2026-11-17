@@ -1,16 +1,27 @@
 import { Box, Button, Card, CardContent, Chip, Grid, Typography, useTheme } from '@mui/material';
-import { OpenInNew as OpenInNewIcon, ArrowForward as ArrowForwardIcon } from '@mui/icons-material';
+import {
+  OpenInNew as OpenInNewIcon,
+  ArrowForward as ArrowForwardIcon,
+  HubOutlined as HubIcon,
+  AccountTreeOutlined as AgentFlowIcon,
+  FavoriteBorderOutlined as LoveLabIcon,
+} from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchLatest } from '@/services/api';
 import { extensionCatalog } from '@/data/extension-catalog';
 import { useLanguage } from '@/lib/language-context';
+import { useAuth } from '@/lib/auth-context';
+import { useAiHubAuth } from '@/features/ai-hub/auth-context';
 
 export function ExtensionHubPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const { t, lang } = useLanguage();
   const isVi = lang === 'vi';
+  const { user } = useAuth();
+  const { isAdmin: isAiHubAdmin } = useAiHubAuth();
+  const isAdminUser = Boolean(isAiHubAdmin || (user && (user.role === 'admin' || user.role === 'owner')));
 
   const { data: b2rLatest } = useQuery({
     queryKey: ['versions', 'latest', 'backlog2redmine'],
@@ -324,6 +335,111 @@ export function ExtensionHubPage() {
           </Card>
         </Grid>
       </Grid>
+
+      {isAdminUser && (
+        <Box sx={{ mt: { xs: 4, md: 5 } }}>
+          <Typography
+            variant="h2"
+            component="h2"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: '1.25rem', md: '1.45rem' },
+              mb: 0.5,
+              letterSpacing: '-0.015em',
+            }}
+          >
+            {t('Không gian làm việc & Quản trị', 'Workspaces & Admin')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+            {t(
+              'Mở từng dashboard chuyên biệt với giao diện tập trung, không lồng thanh điều hướng.',
+              'Open each focused workspace dashboard with a clean single-navigation layout.'
+            )}
+          </Typography>
+
+          <Grid container spacing={3}>
+            {[
+              {
+                key: 'ai-hub',
+                title: 'AI Hub Gateway',
+                badge: t('LLM & Quota', 'LLM & Quota'),
+                desc: t(
+                  'Quản lý Providers, Accounts, Routing Fallback, Gateway Keys và Quota người dùng.',
+                  'Manage AI providers, accounts, fallback routing, gateway keys, and user quotas.'
+                ),
+                to: '/admin/ai-hub',
+                icon: <HubIcon sx={{ color: 'primary.main' }} />,
+                cta: t('Mở AI Hub', 'Open AI Hub'),
+              },
+              {
+                key: 'agentflow',
+                title: 'AgentFlow Orchestrator',
+                badge: t('Automation', 'Automation'),
+                desc: t(
+                  'Điều phối Agents, Workflows, Runs, Approvals, MCP Servers và Skills.',
+                  'Orchestrate agents, workflows, runs, approvals, MCP servers, and skills.'
+                ),
+                to: '/admin/agentflow',
+                icon: <AgentFlowIcon sx={{ color: 'secondary.main' }} />,
+                cta: t('Mở AgentFlow', 'Open AgentFlow'),
+              },
+              {
+                key: 'love-lab',
+                title: 'Love Lab Studio',
+                badge: t('Studio', 'Studio'),
+                desc: t(
+                  'Soạn thảo và chia sẻ các trang trải nghiệm tương tác cá nhân hóa.',
+                  'Author and publish personalized interactive experience pages.'
+                ),
+                to: '/love-lab',
+                icon: <LoveLabIcon sx={{ color: 'error.main' }} />,
+                cta: t('Mở Love Lab', 'Open Love Lab'),
+              },
+            ].map((ws) => (
+              <Grid item xs={12} md={4} key={ws.key}>
+                <Card
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    borderRadius: '20px',
+                    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.8)'}`,
+                    bgcolor: isDark ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                    '&:hover': { transform: 'translateY(-3px)' },
+                  }}
+                >
+                  <CardContent sx={{ p: 3, display: 'flex', flexDirection: 'column', flex: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        {ws.icon}
+                        <Typography variant="h6" fontWeight={800}>
+                          {ws.title}
+                        </Typography>
+                      </Box>
+                      <Chip label={ws.badge} size="small" variant="outlined" sx={{ fontWeight: 700 }} />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, flex: 1, lineHeight: 1.6 }}>
+                      {ws.desc}
+                    </Typography>
+                    <Button
+                      component={RouterLink}
+                      to={ws.to}
+                      variant="contained"
+                      endIcon={<ArrowForwardIcon />}
+                      sx={{ borderRadius: '10px', fontWeight: 700, alignSelf: 'flex-start' }}
+                    >
+                      {ws.cta}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+      )}
     </Box>
   );
 }

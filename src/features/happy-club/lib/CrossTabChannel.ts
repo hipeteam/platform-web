@@ -30,6 +30,8 @@ export interface CrossTabInputPayload {
   grab: boolean;
   skill: boolean;
   emote: number;
+  mash: boolean;
+  haunt?: boolean;
 }
 
 export interface CrossTabSnapshotPayload {

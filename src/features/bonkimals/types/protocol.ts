@@ -79,6 +79,8 @@ export const BMInputFlags = {
   HAUNT: 1 << 13,
 } as const;
 
+export type BMInputFlags = number;
+
 export interface ClientInput {
   player_id: string;
   sequence: number;

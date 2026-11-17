@@ -6,7 +6,7 @@ import tsParser from '@typescript-eslint/parser';
 
 export default [
   {
-    ignores: ['dist/**', 'playwright-report/**', 'test-results/**', 'node_modules/**'],
+    ignores: ['dist/**', 'playwright-report/**', 'test-results/**', 'node_modules/**', 'src/features/happy-club/wasm/**'],
   },
   js.configs.recommended,
   {

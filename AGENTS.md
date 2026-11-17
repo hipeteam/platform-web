@@ -1,4 +1,4 @@
-# Frontend Agent Guide (`dev-frontend`)
+﻿# Frontend Agent Guide (`dev-frontend`)
 
 > **Universal Compatibility:** Applies to **all** coding agents (Antigravity/Gemini, Claude Code, OpenAI Codex, Kilo Code, Cursor, Cline, Windsurf, OpenCode, GitHub Copilot). Inherit the repository-root [`../AGENTS.md`](../AGENTS.md) and apply this file to all frontend changes.
 
@@ -30,7 +30,7 @@ Verify these paths before editing and update this section if the repository diff
 - `src/routes/app-router.tsx`: React Router data router definitions, lazy-loaded routes, `ProtectedAiHubRoute`, and route-level error handling (`RouteErrorPage`, `NotFoundPage`).
 - `src/components/`: shared reusable UI components, including `Layout.tsx` and `src/components/auth/AuthModal.tsx`.
 - `src/pages/`: route-level pages (`AnimaArenaPage.tsx`, `Backlog2RedminePage.tsx`, `ExtensionHubPage.tsx`, `TableSchemaPage.tsx`, `UserAccountPage.tsx`, `RouteErrorPage.tsx`).
-- `src/features/`: modular feature domains (`anima-arena`, `faction-survival`, `game-hub`, `happy-club`, `love-lab`, `daylight`, `ai-hub`, `agentflow`).
+- `src/features/`: modular feature domains (`anima-arena`, `faction-survival`, `game-hub`, `bonkimals`, `love-lab`, `daylight`, `ai-hub`, `agentflow`).
 - `src/services/api.ts`: Axios API client for backend `/api` routes.
 - `src/types/`: shared TypeScript API and domain types.
 - `src/lib/`: TanStack Query client (`query-client.ts`), `auth-context.tsx`, `account-policy.ts`, and theme-mode context.

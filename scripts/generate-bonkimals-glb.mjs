@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,12 +7,12 @@ import {
   buildSpeciesSculptGeometryData,
   hexToLinearRgb,
   projectPointOntoSpeciesSurface,
-} from '../src/features/happy-club/three/plushieSculptMath.ts';
+} from '../src/features/bonkimals/three/plushieSculptMath.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT_DIR, 'public', 'assets', 'happy-club', 'models');
+const OUT_DIR = path.join(ROOT_DIR, 'public', 'assets', 'bonkimals', 'models');
 
 /**
  * Generates an indexed UV-sphere primitive in local coordinates scaled by (rx, ry, rz)
@@ -193,7 +193,7 @@ class GlbBuilder {
     const gltf = {
       asset: {
         version: '2.0',
-        generator: 'HappyClub-SDF-Sculptor-v1',
+        generator: 'Bonkimals-SDF-Sculptor-v1',
       },
       scene: 0,
       scenes: [{ nodes: [rootNodeIndex] }],
@@ -344,7 +344,7 @@ function generateSpeciesGlb(speciesId) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const speciesList = Object.keys(SPECIES_VISUAL_DEFAULTS);
-console.log('Generating Happy Club binary glTF 2.0 (.glb) plushies...\n');
+console.log('Generating Bonkimals binary glTF 2.0 (.glb) plushies...\n');
 console.log('Species   | Vertices | Triangles | File Size | Output Path');
 console.log('----------|----------|-----------|-----------|--------------------------------------------');
 
@@ -353,6 +353,6 @@ for (const sid of speciesList) {
   const outPath = path.join(OUT_DIR, `${sid}.glb`);
   fs.writeFileSync(outPath, buffer);
   const kb = (buffer.length / 1024).toFixed(1).padStart(7);
-  console.log(`${sid.padEnd(9)} | ${String(vCount).padStart(8)} | ${String(triCount).padStart(9)} | ${kb} KB | public/assets/happy-club/models/${sid}.glb`);
+  console.log(`${sid.padEnd(9)} | ${String(vCount).padStart(8)} | ${String(triCount).padStart(9)} | ${kb} KB | public/assets/bonkimals/models/${sid}.glb`);
 }
 console.log('\nDone! All 8 .glb assets verified and ready for Three.js GLTFLoader / Blender.');

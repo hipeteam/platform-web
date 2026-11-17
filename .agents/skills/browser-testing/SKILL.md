@@ -1,4 +1,4 @@
----
+﻿---
 name: browser-testing
 description: "Run Playwright E2E tests and axe-core checks against the DevNexus frontend, capturing screenshots and console/network errors."
 ---
@@ -47,7 +47,7 @@ Run Playwright E2E tests against the DevNexus frontend, capture screenshots, ins
 - `faction-survival-map-blockout.spec.ts` — Faction Survival map blockout
 - `faction-survival-realtime.spec.ts` — Faction Survival realtime
 - `game-hub.spec.ts` — Game Hub
-- `happy-club.spec.ts` — Happy Club lobby & mocked realtime flow
+- `bonkimals.spec.ts` — Bonkimals lobby & mocked realtime flow
 - `table-schema.spec.ts` — Table Schema page
 
 ## Accessibility

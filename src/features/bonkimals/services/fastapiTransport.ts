@@ -1,4 +1,4 @@
-import { BMGameTransport, TransportConfig } from '../types/transport';
+﻿import { BMGameTransport, TransportConfig } from '../types/transport';
 import { RoomSnapshot, ClientInput, ClientMessage, ServerMessage, JoinRoomPayload, ClientMessageType } from '../types/protocol';
 
 export class FastAPITransport implements BMGameTransport {
@@ -28,7 +28,7 @@ export class FastAPITransport implements BMGameTransport {
     this.isGuest = isGuest;
 
     return new Promise((resolve, reject) => {
-      const wsUrl = `${this.config.wsUrl}/api/happy-club/ws/${roomCode}`;
+      const wsUrl = `${this.config.wsUrl}/api/bonkimals/ws/${roomCode}`;
       this.ws = new WebSocket(wsUrl);
 
       this.ws.onopen = () => {

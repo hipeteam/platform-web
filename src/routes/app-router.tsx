@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+﻿import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import { useAuth } from '@/lib/auth-context';
@@ -19,11 +19,11 @@ const ExtensionHubPage = lazy(() =>
 const GameHubPage = lazy(() =>
   import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
 );
-const HappyClubLobbyPage = lazy(() =>
-  import('@/features/happy-club').then((m) => ({ default: m.HappyClubLobbyPage }))
+const BonkimalsLobbyPage = lazy(() =>
+  import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsLobbyPage }))
 );
-const HappyClubRoomPage = lazy(() =>
-  import('@/features/happy-club').then((m) => ({ default: m.HappyClubRoomPage }))
+const BonkimalsRoomPage = lazy(() =>
+  import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsRoomPage }))
 );
 const BonkimalsPage = lazy(() =>
   import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsPage }))
@@ -161,13 +161,13 @@ function ProtectedLoveLabRoute() {
 }
 
 /**
- * Happy Club is open to everyone. The lobby is public (anonymous visitors see a
+ * Bonkimals is open to everyone. The lobby is public (anonymous visitors see a
  * sign-in prompt); the room itself requires an authenticated player.
  */
-function RequireHappyClubPlayer() {
+function RequireBonkimalsPlayer() {
   const { status } = useAuth();
   const location = typeof window !== 'undefined' ? window.location.pathname : '';
-  const isLocalOrBotRoom = /^\/happy-club\/rooms\/(BOT-|LOCAL-)/i.test(location);
+  const isLocalOrBotRoom = /^\/bonkimals\/rooms\/(BOT-|LOCAL-)/i.test(location);
   if (isLocalOrBotRoom) {
     return <Outlet />;
   }
@@ -175,7 +175,7 @@ function RequireHappyClubPlayer() {
     return <RouteLoadingFallback />;
   }
   if (status !== 'authenticated') {
-    return <Navigate to="/happy-club" replace />;
+    return <Navigate to="/bonkimals" replace />;
   }
   return <Outlet />;
 }
@@ -198,10 +198,10 @@ export const appRouter = createBrowserRouter([
       { path: 'games', element: <GameHubPage /> },
       { path: 'games/birdie-bash', element: <GameHubPage /> },
       { path: 'games/faction-survival', element: <FactionSurvivalPage /> },
-      { path: 'happy-club', element: <HappyClubLobbyPage /> },
+      { path: 'bonkimals', element: <BonkimalsLobbyPage /> },
       {
-        element: <RequireHappyClubPlayer />,
-        children: [{ path: 'happy-club/rooms/:roomCode', element: <HappyClubRoomPage /> }],
+        element: <RequireBonkimalsPlayer />,
+        children: [{ path: 'bonkimals/rooms/:roomCode', element: <BonkimalsRoomPage /> }],
       },
       { path: 'bonkimals', element: <BonkimalsPage /> },
       ...(FactionSurvivalArtPrototypePage

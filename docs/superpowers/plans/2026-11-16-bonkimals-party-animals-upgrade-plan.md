@@ -1,7 +1,7 @@
-# Kế Hoạch Tổng Thể (v8.0): Facelift Toàn Bộ Hệ Thống Game Nội Bộ & Nâng Cấp Happy Club Chuẩn 3D Live Diorama 60fps
+﻿# Kế Hoạch Tổng Thể (v8.0): Facelift Toàn Bộ Hệ Thống Game Nội Bộ & Nâng Cấp Bonkimals Chuẩn 3D Live Diorama 60fps
 
-> **Ngày cập nhật:** 2026-11-16 (Bản v8.0 — Học hỏi trực quan từ giao diện 3D của *Birdie Bash*: chuyển sang kiến trúc **Live 3D Diorama Full-Viewport + Floating Side Panels**, nhân vật đứng trực tiếp giữa sân đấu 3D để xoay 360°, nâng cấp chất liệu Smooth Matte Toy Shader, và mở rộng chuẩn Facelift cho toàn bộ các game nội bộ: **Happy Club**, **Anima Arena**, **Faction Survival**)  
-> **Phạm vi:** `src/features/happy-club/`, `src/features/anima-arena/`, `src/features/faction-survival/`, `src/components/Layout.tsx`, `src/routes/app-router.tsx`  
+> **Ngày cập nhật:** 2026-11-16 (Bản v8.0 — Học hỏi trực quan từ giao diện 3D của *Birdie Bash*: chuyển sang kiến trúc **Live 3D Diorama Full-Viewport + Floating Side Panels**, nhân vật đứng trực tiếp giữa sân đấu 3D để xoay 360°, nâng cấp chất liệu Smooth Matte Toy Shader, và mở rộng chuẩn Facelift cho toàn bộ các game nội bộ: **Bonkimals**, **Anima Arena**, **Faction Survival**)  
+> **Phạm vi:** `src/features/bonkimals/`, `src/features/anima-arena/`, `src/features/faction-survival/`, `src/components/Layout.tsx`, `src/routes/app-router.tsx`  
 > **Trạng thái hiện tại:** **CHỈ CẬP NHẬT PLAN (Chưa thực thi code cho các hạng mục v8.0)**
 
 ---
@@ -28,7 +28,7 @@ Qua đối chiếu trực quan 2 màn hình của *Birdie Bash*, lý do giao di�
    - **Tuyệt đối không dùng model low-poly góc cạnh kiểu Quaternius.**
 
 4. **Chuyển Động `60fps` Không Giựt Lag (`Zero-React-Jank`):**
-   - Tách hoàn toàn vòng lặp game khỏi React `useState` (lỗi gây giựt lag `10Hz` ở `HappyClubRoomPage.tsx` hiện tại).
+   - Tách hoàn toàn vòng lặp game khỏi React `useState` (lỗi gây giựt lag `10Hz` ở `BonkimalsRoomPage.tsx` hiện tại).
    - Engine chạy `60Hz` ghi vào `renderStateRef`; **Three.js (3D mặc định)** và **2.5D Oblique Canvas (song song)** chạy trong `requestAnimationFrame` với nội suy hàm mũ (`1 - Math.exp(-18 * dt)`) + Client Input Prediction.
 
 ---
@@ -41,7 +41,7 @@ Qua đối chiếu trực quan 2 màn hình của *Birdie Bash*, lý do giao di�
 | [Trang chủ]                                    [Hồ sơ/Tên] [🔊] [Tài khoản/Top]   |
 |                                                                                   |
 |  +--------------------+                                    +-------------------+  |
-|  |   HAPPY CLUB       |                                    | TOP NGƯỜI CHƠI    |  |
+|  |   Bonkimals       |                                    | TOP NGƯỜI CHƠI    |  |
 |  |   (Logo nổi 3D)    |      ( NỀN TOÀN MÀN HÌNH 100%      | 1. Mochi    1,240 |  |
 |  |   Party thú bông   |        LÀ SÂN ĐẤU 3D ĐANG CHẠY     | 2. Bơ       1,120 |  |
 |  |                    |        AI BOT TƯƠNG TÁC DEMO       | 3. Xù         980 |  |
@@ -81,7 +81,7 @@ Qua đối chiếu trực quan 2 màn hình của *Birdie Bash*, lý do giao di�
 
 | Game trong hệ thống | Đường dẫn | Thực trạng cần Facelift | Nâng cấp theo Chuẩn Mới (Live Diorama + Floating Panels) |
 |---|---|---|---|
-| **1. Happy Club** *(Ưu tiên số 1)* | `/happy-club*` | Đang dùng `CSS Grid` 2D phẳng, `10Hz` giật lag, Start screen là hộp Card giữa màn hình, Preview bị nhốt trong ô nhỏ. | - **Title Screen:** Nền 3D Live Diorama (Bot tự đẩy nhau trên sân 60fps) + Nút Pill góc trái.<br/>- **Lobby:** Nhân vật 3D đứng trực tiếp giữa sân để kéo xoay 360° + 2 Floating Panels.<br/>- **Arena:** Mặc định **3D Three.js (`44°`)** + Song song **2.5D Oblique Canvas 60fps**, 8 Tuyệt chiêu, 6 Map độc bản, Chaos Cards. |
+| **1. Bonkimals** *(Ưu tiên số 1)* | `/bonkimals*` | Đang dùng `CSS Grid` 2D phẳng, `10Hz` giật lag, Start screen là hộp Card giữa màn hình, Preview bị nhốt trong ô nhỏ. | - **Title Screen:** Nền 3D Live Diorama (Bot tự đẩy nhau trên sân 60fps) + Nút Pill góc trái.<br/>- **Lobby:** Nhân vật 3D đứng trực tiếp giữa sân để kéo xoay 360° + 2 Floating Panels.<br/>- **Arena:** Mặc định **3D Three.js (`44°`)** + Song song **2.5D Oblique Canvas 60fps**, 8 Tuyệt chiêu, 6 Map độc bản, Chaos Cards. |
 | **2. Anima Arena** *(Facelift Wave 2)* | `/anima-arena*`, `/arena` | Giao diện lobby/start còn mang nhiều thẻ bảng quản trị, chưa tận dụng hết nền 3D đấu trường ngay từ màn hình đầu. | - **Title Screen:** Chiếu trực tiếp đấu trường 3D Anima Arena ở hậu cảnh (`100vw × 100dvh`), thu gọn menu Start thành cụm nút Pill góc trái.<br/>- **Lobby:** Đặt mô hình quái thú 3D trực tiếp giữa sàn đấu trường (kéo xoay 360°), gom bộ chọn quái thú & chế độ vào 2 Floating Panels mờ đồng bộ `src/theme.ts`. |
 | **3. Faction Survival** *(Facelift Wave 3)* | `/games/faction-survival` | Giao diện chọn phe & vào trận còn mang dáng dấp dashboard/card truyền thống. | - **Title Screen:** Chiến trường 2.5D/3D thu nhỏ chạy giao tranh demo trực tiếp ở nền (`60fps`), cụm nút Start gọn bên trái.<br/>- **Lobby & HUD:** Dùng Floating Side Panels chọn Phe/Tướng + Thumbnail bản đồ, đồng bộ nút `Trang chủ` góc trái và ẩn thông số kỹ thuật thừa. |
 
@@ -96,7 +96,7 @@ Kế thừa nhất quán từ **`src/theme.ts`** kết hợp `.agents/skills/fro
 
 ---
 
-## 5. Chi Tiết Gameplay Độc Bản & 6 Bản Đồ Của Happy Club (Giữ Nguyên Từ v7.0)
+## 5. Chi Tiết Gameplay Độc Bản & 6 Bản Đồ Của Bonkimals (Giữ Nguyên Từ v7.0)
 
 - **8 Linh vật = 8 Tuyệt chiêu riêng (`Skill E`):** `bo` (Bơ — Lướt Mông 180°), `miu` (Miu — Vồ Nhanh), `mochi` (Mochi — Nhảy Lò Xo), `bep` (Bếp — Quạc Sóng Âm 360°), `com` (Cốm — Phồng Má Phản Đòn), `bong` (**Xù** — Cuộn Tròn Bông Xù), `hatde` (Hạt Dẻ — Quýt Vỏ Trơn), `bu` (Bự — Dậm Chân Rung Sàn). Có công tắc bật/tắt `Kỹ năng Thú` ở phòng chờ.
 - **Khắc phục nhược điểm *Party Animals*:** Thoát choáng chủ động (`Active Mash`), Thẻ biến số phút chót (`Chaos Cards` ở 25s cuối), `Ghost Toy` cho người bị loại, và 6 phụ kiện đầu (`none`, `crown`, `sunglasses`, `headphones`, `sprout`, `ribbon`) + tiếng kêu Synth riêng.
@@ -109,13 +109,13 @@ Kế thừa nhất quán từ **`src/theme.ts`** kết hợp `.agents/skills/fro
 
 ## 6. Lộ Trình Thực Thi & Ma Trận Kiểm Tra Trạng Thái Hoàn Thành (`State Verification`)
 
-### WAVE 1 — Happy Club (Ưu tiên triển khai trước)
+### WAVE 1 — Bonkimals (Ưu tiên triển khai trước)
 - **PHASE 1 (Live Diorama Title Screen & Floating Lobby):**
-  - *Task 1.1 (`HappyClubLobbyPage.tsx`):* Thay Card giữa màn hình bằng **Live 3D Arena Diorama** nền `100vw × 100dvh` (Bot demo chạy phía sau) + Cụm nút Pill góc trái + Bảng Top góc phải.
-  - *Task 1.2 (`HappyClubRoomPage.tsx`, `Plushie360Preview3D.tsx`):* Nhân vật đứng **trực tiếp giữa sân đấu 3D** (không nhốt trong box nhỏ), kéo trực tiếp để xoay 360° theo quán tính; 2 Floating Side Panels hai bên (có Thumbnail map, không slider/chú thích thừa/nút `[Vui/Húc/Choáng/Thắng]`/tag `BOUNCY`).
+  - *Task 1.1 (`BonkimalsLobbyPage.tsx`):* Thay Card giữa màn hình bằng **Live 3D Arena Diorama** nền `100vw × 100dvh` (Bot demo chạy phía sau) + Cụm nút Pill góc trái + Bảng Top góc phải.
+  - *Task 1.2 (`BonkimalsRoomPage.tsx`, `Plushie360Preview3D.tsx`):* Nhân vật đứng **trực tiếp giữa sân đấu 3D** (không nhốt trong box nhỏ), kéo trực tiếp để xoay 360° theo quán tính; 2 Floating Side Panels hai bên (có Thumbnail map, không slider/chú thích thừa/nút `[Vui/Húc/Choáng/Thắng]`/tag `BOUNCY`).
 - **PHASE 2 (Engine 60fps & Dual Renderer `3D Mặc Định ⇄ 2.5D Oblique Canvas`):**
   - *Task 2.1 (`plushie3DBuilder.ts`, `useRenderMode.ts`):* Dựng 8 thú 3D Smooth Matte Toy (`MeshPhysicalMaterial` + `sheen`, mắt có catchlight, má hồng, phụ kiện, bước chân lạch bạch `Waddle`, `Contact Shadow`, `disposePlushie3DRig`). Mặc định `'3d'` (fallback `'2.5d'` nếu tắt WebGL).
-  - *Task 2.2 (`HappyClubArena3D.tsx` + nâng cấp Arena `2.5D Oblique Canvas 60fps`):* Tách hoàn toàn khỏi React `useState`; chạy `requestAnimationFrame` đọc `renderStateRef` với nội suy hàm mũ (`1 - Math.exp(-18 * dt)`) + Client Input Prediction (**0% giật lag**). Camera phối cảnh `44°` cho 3D và `scaleY = 0.72` + cạnh gạch `14px` cho 2.5D Canvas.
+  - *Task 2.2 (`BonkimalsArena3D.tsx` + nâng cấp Arena `2.5D Oblique Canvas 60fps`):* Tách hoàn toàn khỏi React `useState`; chạy `requestAnimationFrame` đọc `renderStateRef` với nội suy hàm mũ (`1 - Math.exp(-18 * dt)`) + Client Input Prediction (**0% giật lag**). Camera phối cảnh `44°` cho 3D và `scaleY = 0.72` + cạnh gạch `14px` cho 2.5D Canvas.
 - **PHASE 3 (`partyPhysicsEngine.ts` 60Hz, 8 Skills, 6 Maps, Chaos Cards & AI Bot):**
   - Hoàn thiện mô phỏng `60Hz` cho đủ 3 mode + `Party Cup` 3 hiệp + thoát choáng chủ động + `Ghost Toy` + AI Bot.
 - **PHASE 4 (Đồng bộ Cá nhân hóa & HUD trận đấu):**

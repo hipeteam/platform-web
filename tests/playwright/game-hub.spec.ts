@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+﻿import { expect, test } from '@playwright/test';
 
 test.describe('Game Hub', () => {
   test('shows available games and a clearly labeled Faction Survival prototype', async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe('Game Hub', () => {
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anima Arena' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Faction Survival Warfare' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Happy Club' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toHaveCount(0);
     await expect(page.getByText(/prototype|bản thử nghiệm/i).first()).toBeVisible();
     const factionCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Faction Survival Warfare' }) });
     await expect(factionCard.getByRole('link', { name: /open prototype|mở bản thử nghiệm/i })).toHaveAttribute(
@@ -78,7 +78,7 @@ test.describe('Game Hub', () => {
     );
   });
 
-  test('hides admin-only AgentFlow from public sidebar and redirects unauthenticated Happy Club access', async ({ page }) => {
+  test('hides admin-only AgentFlow from public sidebar and redirects unauthenticated Bonkimals access', async ({ page }) => {
     await page.route('**/api/auth/refresh', async (route) => {
       await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'Unauthorized' }) });
     });
@@ -87,7 +87,7 @@ test.describe('Game Hub', () => {
     const sidebar = page.getByTestId('global-platform-sidebar');
     await expect(sidebar.locator('a[href="/admin/agentflow"]')).toHaveCount(0);
 
-    await page.goto('/happy-club');
+    await page.goto('/bonkimals');
     await expect(page).toHaveURL(/\/games$/);
   });
 });

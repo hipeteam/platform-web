@@ -4,7 +4,7 @@ import { resolve } from 'path';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
-    pool: 'threads',
+    pool: 'forks',
   },
   resolve: {
     alias: {

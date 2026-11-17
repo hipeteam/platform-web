@@ -1,18 +1,18 @@
-# Happy Club — Color Rush Production Polish (Design Spec)
+﻿# Bonkimals — Color Rush Production Polish (Design Spec)
 
 - Date: 2026-11-16
 - Status: Approved direction (brainstorming); pending build
 - Repos: `devnexus-frontend` (primary), `devnexus-backend` (no breaking change)
-- Related: `docs/superpowers/plans/2026-11-16-happy-club-color-rush-polish.md`
+- Related: `docs/superpowers/plans/2026-11-16-bonkimals-color-rush-polish.md`
 
 ## 1. Intent & Why
 
-Happy Club is a realtime party mini-game hub. Its first game, **Color Rush**, is a
+Bonkimals is a realtime party mini-game hub. Its first game, **Color Rush**, is a
 server-authoritative "stand on the safe color" game (6 rounds, grid 24×14, 2–10
 players). The backend is complete and well-tested (~3,500 lines of tests). The frontend
 is functional but is a **bare prototype**:
 
-- Admin-only (`ProtectedHappyClubRoute` + `game-catalog` `availability: 'prototype'`).
+- Admin-only (`ProtectedBonkimalsRoute` + `game-catalog` `availability: 'prototype'`).
 - Visuals are plain MUI blocks: grid of colored `div`s, players rendered as flat circles,
   a basic scoreboard, a plain text results list.
 - No real assets, no animation beyond position lerp, no sound, no branding.
@@ -25,7 +25,7 @@ systems in this phase (see Non-Goals).
 ## 2. Goals / Non-Goals / Anti-Goals
 
 **Goals**
-- Open Happy Club to all authenticated users (remove admin gate) and list it as
+- Open Bonkimals to all authenticated users (remove admin gate) and list it as
   `available` in the Game Hub.
 - Deliver a cohesive, juicy, responsive UI/UX across Lobby → Room → Match → Results.
 - Add lightweight **code-generated 2D assets** (SVG/CSS/Canvas + WebAudio) — no binary
@@ -43,12 +43,12 @@ systems in this phase (see Non-Goals).
 - Any change to the deterministic engine, scoring, ticket, or WS protocol.
 - Client-authoritative movement or trusting client state.
 - New runtime npm dependencies or large binary assets.
-- Regressing existing behavior covered by `happyClubHelpers.test.ts` or backend tests.
+- Regressing existing behavior covered by `BonkimalsHelpers.test.ts` or backend tests.
 - Breaking dark/light theme or ignoring reduced-motion.
 
 ## 3. Constraints
 
-- Backend contract is frozen: REST (`/api/happy-club/...`) and WS `happy-club.v1`
+- Backend contract is frozen: REST (`/api/bonkimals/...`) and WS `bonkimals.v1`
   (`join`/`move`/`ping`/`sync` → `connected`/`room_snapshot`/`match_snapshot`/
   `phase_changed`/`round_started`/`round_resolved`/`player_updated`/`pong`/`error`/
   `match_finished`/`match_cancelled`/`runtime_unavailable`).
@@ -76,7 +76,7 @@ the least regression risk.
 
 ## 5. Architecture — New / Changed Modules
 
-New (all under `src/features/happy-club/`):
+New (all under `src/features/bonkimals/`):
 - `theme.ts` — game palette tokens: 10 distinct player colors + safe-color hex map,
   avatar color assignment (deterministic hash of `player_id`), medal colors.
 - `lib/sound.ts` — `SoundEngine` (WebAudio, lazily-created `AudioContext` on first user
@@ -97,14 +97,14 @@ Changed:
 - `components/ColorRushArena.tsx` — compose the above; keep `phaseLabel`/`tileColor`/
   `tileLabel` exports intact; add avatar tokens, safe-tile reveal glow, resolve flash,
   richer scoreboard with avatars + medals.
-- `pages/HappyClubRoomPage.tsx` — add copy-code button, connection-status chip, offline/
+- `pages/BonkimalsRoomPage.tsx` — add copy-code button, connection-status chip, offline/
   reconnect banner, leave-confirmation dialog, sound triggers on phase transitions, mute
   toggle, polished HUD (round X/6, phase chip, timer, safe-color chip).
-- `pages/HappyClubLobbyPage.tsx` — hero + create/join cards matching Game Hub card style.
-- `routes/app-router.tsx` — `ProtectedHappyClubRoute` now requires *authentication* (any
+- `pages/BonkimalsLobbyPage.tsx` — hero + create/join cards matching Game Hub card style.
+- `routes/app-router.tsx` — `ProtectedBonkimalsRoute` now requires *authentication* (any
   role), not admin.
-- `features/game-hub/game-catalog.ts` — happy-club `availability: 'available'`.
-- `features/game-hub/GameHubPage.tsx` — show happy-club to everyone (drop admin filter).
+- `features/game-hub/game-catalog.ts` — bonkimals `availability: 'available'`.
+- `features/game-hub/GameHubPage.tsx` — show bonkimals to everyone (drop admin filter).
 
 ## 6. UI/UX Design
 
@@ -121,12 +121,12 @@ token shows initials + a white ring, so color is never the sole identifier.
 
 ### 6.3 Screens
 
-**Lobby (`/happy-club`)**
-- Hero: title "Happy Club", "Color Rush" chip, one-line pitch, small animated color dots.
+**Lobby (`/bonkimals`)**
+- Hero: title "Bonkimals", "Color Rush" chip, one-line pitch, small animated color dots.
 - Two cards: Create room / Join by code (code input uppercased, monospace, letter-spaced).
 - Sign-in alert when anonymous; disabled actions otherwise.
 
-**Room / Lobby (`/happy-club/rooms/:code`)**
+**Room / Lobby (`/bonkimals/rooms/:code`)**
 - Header: room code (monospace) + **Copy** button (with "Copied!" feedback), status chip,
   WS status chip (color-coded), Reconnect + Leave (Leave opens confirm dialog).
 - Share hint ("share this code, 2–10 players").
@@ -177,7 +177,7 @@ on/off tooltip, interrupted/offline banners.
 
 ## 9. Testing & Verification
 
-- Keep `happyClubHelpers.test.ts` green (exports unchanged).
+- Keep `BonkimalsHelpers.test.ts` green (exports unchanged).
 - Add small unit tests where cheap: `theme.ts` (avatar color determinism/uniqueness),
   `sound.ts` (mute toggle persistence + no throw without AudioContext), `useReducedMotion`
   not easily unit-tested (skip).

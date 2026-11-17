@@ -1,4 +1,4 @@
-export type GameAvailability = 'available' | 'prototype' | 'planned';
+﻿export type GameAvailability = 'available' | 'prototype' | 'planned';
 
 export interface GameCatalogEntry {
   id: string;
@@ -21,13 +21,13 @@ export const gameCatalog = [
     href: '/anima-arena',
   },
   {
-    id: 'happy-club',
-    title: 'Happy Club',
+    id: 'bonkimals',
+    title: 'Bonkimals',
     subtitle: 'Realtime party mini-games',
     description:
       'Create or join a room and play server-authoritative Color Rush with friends in real time.',
     availability: 'available',
-    href: '/happy-club',
+    href: '/bonkimals',
   },
   {
     id: 'birdie-bash',

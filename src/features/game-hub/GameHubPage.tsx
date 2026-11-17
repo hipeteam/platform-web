@@ -1,4 +1,4 @@
-import { useLocation, Link as RouterLink } from 'react-router-dom';
+﻿import { useLocation, Link as RouterLink } from 'react-router-dom';
 import {
   ArrowBack as ArrowBackIcon,
   ArrowForward as ArrowForwardIcon,
@@ -179,7 +179,7 @@ export function GameHubPage() {
           const subtitle =
             game.id === 'anima-arena' && isVi
               ? 'Đấu trường sinh vật trực tuyến'
-              : game.id === 'happy-club' && isVi
+              : game.id === 'bonkimals' && isVi
                 ? 'Mini-game tiệc tùng thời gian thực'
                 : game.id === 'birdie-bash' && isVi
                   ? 'Game cầu lông 3D dễ thương trên trình duyệt'
@@ -190,7 +190,7 @@ export function GameHubPage() {
           const description =
             game.id === 'anima-arena' && isVi
               ? 'Khám phá, huấn luyện và chiến đấu cùng các sinh vật trong những chế độ hiện có của Anima Arena.'
-              : game.id === 'happy-club' && isVi
+              : game.id === 'bonkimals' && isVi
                 ? 'Tạo hoặc tham gia phòng và chơi Color Rush thời gian thực (server-authoritative) cùng bạn bè.'
                 : game.id === 'birdie-bash' && isVi
                   ? 'Trò chơi cầu lông 3D phong cách hoạt hình đáng yêu tại birdiebash.pro.vn. Mở tab mới để chơi toàn màn hình.'

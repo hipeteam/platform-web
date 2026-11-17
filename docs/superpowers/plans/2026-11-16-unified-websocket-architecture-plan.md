@@ -1,4 +1,4 @@
-# Kế Hoạch Chi Tiết: Kiến Trúc Unified WebSocket & Realtime Engine (`src/lib/realtime/`)
+﻿# Kế Hoạch Chi Tiết: Kiến Trúc Unified WebSocket & Realtime Engine (`src/lib/realtime/`)
 
 > **Ngày lập:** 2026-11-16  
 > **Phạm vi:** Frontend Realtime Infrastructure (`devnexus-frontend`)  
@@ -24,7 +24,7 @@ Qua rà soát codebase hiện tại, hệ thống đang có **5 điểm khởi t
 3. **`src/features/faction-survival/services/faction-survival-client.ts`**
    - Đã có hai cơ chế tốt là kiểm tra `sequenceNumber` (phát hiện mất gói để xin lại snapshot) và throttle input `30Hz`, nhưng đang bị đóng cứng bên trong class riêng, chưa tách thành primitive tái sử dụng.
 
-4. **`src/features/happy-club/services/happyClubRealtimeClient.ts`**
+4. **`src/features/bonkimals/services/BonkimalsRealtimeClient.ts`**
    - Phải import chéo `resolveRealtimeWebSocketUrl` từ `@/features/anima-arena/services/realtimeWebSocketUrl`, làm tăng coupling giữa các feature độc lập.
 
 5. **Thiếu các cơ chế chống lỗi mạng thực tế trên toàn hệ thống**
@@ -161,7 +161,7 @@ src/lib/realtime/
 ## 5. Chiến Lược Tích Hợp & Nâng Cấp Hệ Thống Hiện Có
 
 1. **`src/features/anima-arena/services/realtimeWebSocketUrl.ts`**: Re-export từ `@/lib/realtime/url-resolver` để bảo toàn 100% tương thích ngược cho `useAnimaRealtime.ts` và `realtimeWebSocketUrl.test.ts`.
-2. **`src/features/happy-club/services/happyClubRealtimeClient.ts`**: Chuyển sang import `resolveRealtimeWebSocketUrl` từ `@/lib/realtime`, loại bỏ cross-feature dependency sang `anima-arena`.
+2. **`src/features/bonkimals/services/BonkimalsRealtimeClient.ts`**: Chuyển sang import `resolveRealtimeWebSocketUrl` từ `@/lib/realtime`, loại bỏ cross-feature dependency sang `anima-arena`.
 3. **`src/features/faction-survival/services/faction-survival-client.ts`**: Thay thế logic sequence tracking và 30Hz input throttle nội bộ bằng `SequenceTracker` và `ThrottleCoalescer` từ `@/lib/realtime`, giữ nguyên 100% public API và pass toàn bộ `faction-survival-client.test.ts`.
 4. **`src/features/agentflow/api.ts`**: Refactor `useRunWebSocket` sử dụng `useRealtimeSocket` + `buildRealtimeWebSocketUrl` từ `@/lib/realtime`, sửa triệt để lỗi URL production, lỗi leak timer khi unmount, bổ sung Exponential Backoff + Jitter và tự động invalidate TanStack Query `['agentflow', 'runs']`.
 5. **Lộ trình mở rộng về sau (Phase tiếp theo)**:

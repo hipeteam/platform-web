@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'node:child_process'
+﻿import { execSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -96,8 +96,8 @@ function pickPlaywrightSpecs(changedFiles) {
       specs.add('tests/playwright/admin-smoke.spec.ts')
     } else if (file.startsWith('src/features/anima-arena/')) {
       specs.add('tests/playwright/anima-arena.spec.ts')
-    } else if (file.startsWith('src/features/happy-club/')) {
-      specs.add('tests/playwright/happy-club.spec.ts')
+    } else if (file.startsWith('src/features/bonkimals/')) {
+      specs.add('tests/playwright/bonkimals.spec.ts')
     } else if (file.startsWith('src/features/faction-survival')) {
       specs.add('tests/playwright/faction-survival-realtime.spec.ts')
     } else if (file.startsWith('src/pages/TableSchemaPage')) {

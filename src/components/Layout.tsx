@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+﻿import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -96,7 +96,7 @@ export function Layout({ children }: LayoutProps) {
         location.pathname.startsWith('/games') ||
         location.pathname.startsWith('/anima-arena') ||
         location.pathname === '/arena' ||
-        location.pathname.startsWith('/happy-club')
+        location.pathname.startsWith('/bonkimals')
       );
     }
     if (path === '/admin/ai-hub/quota-resets') {
@@ -109,8 +109,8 @@ export function Layout({ children }: LayoutProps) {
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
   const isArenaImmersive = location.pathname.startsWith('/anima-arena') || location.pathname === '/arena';
   const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
-  const isHappyClubGame = location.pathname.startsWith('/happy-club');
-  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isHappyClubGame;
+  const isBonkimalsGame = location.pathname.startsWith('/bonkimals');
+  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isBonkimalsGame;
   const isFocusedWorkspace =
     location.pathname.startsWith('/admin/ai-hub') || location.pathname.startsWith('/admin/agentflow');
   const hideOuterNav = isImmersiveGame || isFocusedWorkspace;
@@ -665,7 +665,7 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         <Box sx={{ width: '100%', maxWidth: hideOuterNav ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
-          {isHappyClubGame && (
+          {isBonkimalsGame && (
             <Box
               component={Link}
               to="/"

@@ -764,6 +764,7 @@ export function useAnimaRealtime({
         window.location.origin,
         import.meta.env.VITE_API_URL,
         import.meta.env.DEV,
+        import.meta.env.VITE_WS_HOST,
       );
       const ws = new WebSocket(normalizedWsUrl);
       socketRef.current = ws;

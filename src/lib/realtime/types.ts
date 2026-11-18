@@ -51,6 +51,7 @@ export interface BuildRealtimeWebSocketUrlOptions {
   pageOrigin?: string;
   apiBaseUrl?: string;
   isDevelopment?: boolean;
+  wsHost?: string;
 }
 
 export interface RealtimeSocketEngineOptions<TInbound = unknown> {

@@ -1,10 +1,7 @@
 import type { BuildRealtimeWebSocketUrlOptions } from './types';
 
-function resolveWsHostOverride(pageOrigin: string): string | undefined {
-  const raw = typeof import.meta !== 'undefined' && import.meta.env
-    ? (import.meta.env.VITE_WS_HOST as string | undefined)
-    : undefined;
-  const value = raw?.trim();
+function resolveWsHostOverride(pageOrigin: string, rawWsHost?: string): string | undefined {
+  const value = rawWsHost?.trim();
   if (!value) return undefined;
   const pageUrl = new URL(pageOrigin);
   const wsProtocol = pageUrl.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -22,6 +19,7 @@ export function resolveRealtimeWebSocketUrl(
   pageOrigin: string,
   apiBaseUrl: string | undefined,
   isDevelopment: boolean,
+  wsHostOverride?: string,
 ): string {
   const value = rawUrl.trim();
   if (!value) throw new Error('Realtime WebSocket URL is empty');
@@ -35,7 +33,7 @@ export function resolveRealtimeWebSocketUrl(
     throw new Error('Realtime WebSocket URL must use HTTP(S) or WS(S)');
   }
 
-  const wsHost = resolveWsHostOverride(pageOrigin);
+  const wsHost = resolveWsHostOverride(pageOrigin, wsHostOverride);
   let url: URL;
   if (scheme) {
     url = new URL(value);
@@ -81,7 +79,23 @@ export function buildRealtimeWebSocketUrl(
         ? Boolean(import.meta.env.DEV)
         : false;
 
-  const resolved = resolveRealtimeWebSocketUrl(pathOrUrl, pageOrigin, apiBaseUrl, isDevelopment);
+  const wsHost =
+    options?.wsHost !== undefined
+      ? options.wsHost
+      : options?.pageOrigin === undefined &&
+          options?.apiBaseUrl === undefined &&
+          typeof import.meta !== 'undefined' &&
+          import.meta.env
+        ? (import.meta.env.VITE_WS_HOST as string | undefined)
+        : undefined;
+
+  const resolved = resolveRealtimeWebSocketUrl(
+    pathOrUrl,
+    pageOrigin,
+    apiBaseUrl,
+    isDevelopment,
+    wsHost,
+  );
   if (!queryParams) return resolved;
 
   const url = new URL(resolved);

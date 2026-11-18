@@ -114,7 +114,8 @@ export function useFactionSurvivalClient({
         ticketRes.ws_url,
         window.location.origin,
         import.meta.env.VITE_API_URL,
-        import.meta.env.DEV
+        import.meta.env.DEV,
+        import.meta.env.VITE_WS_HOST,
       );
       if (connectionAttempt !== connectionAttemptRef.current) return;
 

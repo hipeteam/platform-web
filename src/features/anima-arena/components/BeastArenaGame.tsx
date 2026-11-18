@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -304,6 +304,8 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
   const roundSideRef = useRef<'player' | 'opp'>('player');
   const openingSideRef = useRef<'player' | 'opp'>('player');
   const pendingRef = useRef<SideActor[]>([]);
+  const handleExecuteSkillRef = useRef<((skill: BeastSkill) => void) | null>(null);
+  const runBotTurnRef = useRef<((botIdx: number) => void) | null>(null);
   const rememberQueue = (side: 'player' | 'opp', pending: SideActor[]) => {
     roundSideRef.current = side;
     pendingRef.current = pending;
@@ -438,7 +440,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     return beastInventoryService.fillTeamForBattle(preferred);
   };
 
-  const initMatch = (targetStageIdx = stageIdx, targetAiChallengeIdx = aiChallengeIdx, autoStart = false) => {
+  const initMatch = useCallback((targetStageIdx = stageIdx, targetAiChallengeIdx = aiChallengeIdx, autoStart = false) => {
     terminalOutcomeRef.current = false;
     setStaminaMessage('');
     setCurrentStamina(beastInventoryService.getResources().stamina ?? MAX_STAMINA);
@@ -602,11 +604,13 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     setMatchPhase(autoStart ? 'fighting' : 'ready');
     setIsTurnLocked(false);
     setCombatLogs([`${stageDef.title}`, ...passiveStartLogs]);
-  };
+  }, [stageIdx, aiChallengeIdx, mode, teamSynergy]);
+
+  const teamSignature = useMemo(() => team.map((t) => `${t.instanceId}_${t.level}_${t.stars}`).join(','), [team]);
 
   useEffect(() => {
     initMatch(stageIdx, aiChallengeIdx);
-  }, [stageIdx, aiChallengeIdx, mode, team.map((t) => `${t.instanceId}_${t.level}_${t.stars}`).join(',')]);
+  }, [stageIdx, aiChallengeIdx, mode, teamSignature, initMatch]);
 
   const turnOrderQueue = useMemo<TurnOrderItem[]>(() => {
     const describe = (actor: SideActor, isCurrent: boolean): TurnOrderItem | null => {
@@ -642,7 +646,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
     if (activeUnit.side === 'opp') {
       const delay = speedMultiplier === 2 ? 220 : 450;
       const timer = setTimeout(() => {
-        runBotTurn(activeUnit.index);
+        runBotTurnRef.current?.(activeUnit.index);
       }, delay);
       return () => clearTimeout(timer);
     }
@@ -660,7 +664,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
 
       const delay = speedMultiplier === 2 ? 220 : 450;
       const timer = setTimeout(() => {
-        handleExecuteSkill(chosenSkill);
+        handleExecuteSkillRef.current?.(chosenSkill);
       }, delay);
       return () => clearTimeout(timer);
     }
@@ -1240,6 +1244,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       }, animDelay);
     }, animDelay);
   };
+  handleExecuteSkillRef.current = handleExecuteSkill;
 
   // Bot Executes Turn
   const runBotTurn = (botIdx: number) => {
@@ -1784,6 +1789,7 @@ export const BeastArenaGame: React.FC<BeastArenaGameProps> = ({
       }, animDelay);
     }, animDelay);
   };
+  runBotTurnRef.current = runBotTurn;
 
   const currentStageDef =
     mode === 'ai'

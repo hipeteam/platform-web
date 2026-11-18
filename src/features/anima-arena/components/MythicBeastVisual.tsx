@@ -294,7 +294,7 @@ export const MythicBeastVisual: React.FC<MythicBeastVisualProps> = ({
       }
       disposeScene(scene);
     };
-  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D, fill, zoom]);
+  }, [speciesId, element, stage, level, rarity, isShiny, variant, size, force2D, fill, zoom, hasModel]);
 
   return (
     <Box

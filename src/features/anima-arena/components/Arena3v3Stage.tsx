@@ -790,6 +790,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     const container = containerRef.current;
     if (!canvas || !container) return;
 
+    const instances = beastInstancesRef.current;
+
     webglLiveRef.current = true;
 
     const existingGl = canvas.getContext('webgl2') || canvas.getContext('webgl');
@@ -1350,8 +1352,8 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleDocumentVisibility);
       window.removeEventListener('resize', updateSize);
-      beastInstancesRef.current.forEach((entry) => entry.inst.dispose());
-      beastInstancesRef.current.clear();
+      instances.forEach((entry) => entry.inst.dispose());
+      instances.clear();
       for (const vfx of vfxQueueRef.current) {
         scene.remove(vfx.mesh);
         disposeObject3D(vfx.mesh);
@@ -1362,7 +1364,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
       sceneRef.current = null;
       cameraRef.current = null;
     };
-  }, [stageTheme, activePedestalSkin, activeArenaSkin, webglGeneration]);
+  }, [stageTheme, activePedestalSkin, activeArenaSkin, webglGeneration, themeCfg.ambientHex, themeCfg.floorHex, themeCfg.liquidHex, themeCfg.rimHex]);
 
   // Synchronize 6 3D .glb Beast Models with playerTeam & oppTeam
   const teamSignature = [
@@ -1431,7 +1433,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
     return () => {
       isEffectCancelled = true;
     };
-  }, [teamSignature, stageTheme, webglGeneration]);
+  }, [teamSignature, stageTheme, webglGeneration, playerTeam, oppTeam]);
 
   // Spawn target-accurate 3D skill effects. One action may create attack and ally-heal groups.
   useEffect(() => {
@@ -1512,7 +1514,7 @@ export const Arena3v3Stage: React.FC<Arena3v3StageProps> = ({
         impacted: false,
       });
     });
-  }, [activeVfx]);
+  }, [activeVfx, playerTeam, oppTeam]);
 
   // Render Floating Tactical HUD Card anchored over each 3D Beast via 3D->2D Screen Projection
   const renderUnitHudOverlay = (unit: CombatBeastUnit, idx: number, side: 'player' | 'opp', anchored = false) => {

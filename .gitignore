@@ -44,3 +44,6 @@ screenshots/
 graphify-out/
 .graphifyrc
 .graphifyignore
+
+# Vercel CLI
+.vercel/

@@ -932,6 +932,7 @@ export function SlitherArena() {
     const playerId = playerIdRef.current;
     const cleanRoomId = sanitizeSlitherRoomId(roomId);
     let channel: BroadcastChannel | null = null;
+    const gameState = gameStateRef.current;
 
     gameStateRef.current.remoteSnakes.clear();
 
@@ -962,8 +963,8 @@ export function SlitherArena() {
         });
         channel.close();
       }
-      if (gameStateRef.current.broadcastChannel === channel) {
-        gameStateRef.current.broadcastChannel = null;
+      if (gameState.broadcastChannel === channel) {
+        gameState.broadcastChannel = null;
       }
     };
   }, [roomId]);

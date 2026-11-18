@@ -39,7 +39,7 @@ export interface AgentFlowProvider {
 export interface AgentFlowWorkflow {
   id: string
   name: string
-  mode: 'manual' | 'automated'
+  mode: 'manual' | 'automated' | 'dag'
   definition: Record<string, unknown>
   created_at: string
   updated_at: string
@@ -205,21 +205,27 @@ export interface ConnectedEventData {
 }
 
 // Run status enum for UI
-export type RunStatus = 
+export type RunStatus =
   | 'pending'
+  | 'queued'
   | 'running'
   | 'paused'
   | 'waiting_approval'
+  | 'waiting_retry'
+  | 'retrying'
   | 'completed'
+  | 'succeeded'
   | 'failed'
   | 'cancelled'
-  | 'retrying'
 
 export type StepStatus =
   | 'pending'
+  | 'queued'
   | 'running'
   | 'waiting_approval'
+  | 'waiting_retry'
   | 'completed'
+  | 'succeeded'
   | 'failed'
   | 'skipped'
   | 'cancelled'

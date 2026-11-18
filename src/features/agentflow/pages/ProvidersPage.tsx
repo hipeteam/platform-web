@@ -14,6 +14,7 @@ import {
 } from '@/features/admin'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import {
+  toUpdatePayload,
   useCreateProvider,
   useDeleteProvider,
   useProviders,
@@ -82,7 +83,10 @@ export function ProvidersPage() {
 
   const handleToggleEnabled = async (provider: AgentFlowProvider) => {
     try {
-      await updateMut.mutateAsync({ id: provider.id, payload: { enabled: !provider.enabled } })
+      await updateMut.mutateAsync({
+        id: provider.id,
+        payload: toUpdatePayload(provider, { enabled: !provider.enabled }),
+      })
       showSuccess(provider.enabled ? `Đã tắt "${provider.name}".` : `Đã bật "${provider.name}".`)
     } catch (err) {
       showError(extractApiErrorMessage(err, 'Không thể đổi trạng thái nhà cung cấp.'))

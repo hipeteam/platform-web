@@ -72,7 +72,18 @@ export function AiHubDashboardPage() {
 
   if (workspaceId === null) return <AiHubUnauthorizedState />;
   if ([providers, accounts, usage, quota].some((query) => query.isLoading)) return <AiHubLoadingState />;
-  if ([providers, accounts, usage, quota].some((query) => query.isError)) return <AiHubErrorState />;
+  if ([providers, accounts, usage, quota].some((query) => query.isError)) {
+    return (
+      <AiHubErrorState
+        onRetry={() => {
+          void providers.refetch();
+          void accounts.refetch();
+          void usage.refetch();
+          void quota.refetch();
+        }}
+      />
+    );
+  }
 
   const providerList = providers.data ?? [];
   const accountList = accounts.data ?? [];
@@ -194,7 +205,7 @@ Model:    ${firstModel}`,
           </Typography>
         </Box>
 
-        <Stack direction="row" spacing={1} flexShrink={0}>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap flexShrink={0}>
           <Button
             component={RouterLink}
             to="/admin/ai-hub/routing"

@@ -11,8 +11,8 @@ interface RunControlPanelProps {
 }
 
 export function RunControlPanel({ run, onStart, onCancel, onRetry, loading }: RunControlPanelProps) {
-  const canStart = run.status === 'pending'
-  const canCancel = ['pending', 'running', 'paused', 'waiting_approval', 'retrying'].includes(run.status)
+  const canStart = run.status === 'pending' || run.status === 'queued'
+  const canCancel = ['pending', 'queued', 'running', 'paused', 'waiting_approval', 'waiting_retry', 'retrying'].includes(run.status)
   const canRetry = ['failed', 'cancelled'].includes(run.status)
 
   return (

@@ -1,4 +1,5 @@
-import { Box, Button, Card, CardActionArea, CardContent, Grid, Stack, Typography } from '@mui/material'
+import { useMemo } from 'react'
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Grid, Stack, Typography } from '@mui/material'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import {
   PageHeader,
@@ -8,7 +9,7 @@ import {
   extractApiErrorMessage,
   useAdminToast,
 } from '@/features/admin'
-import { useAgents, useApprovals, usePairRuntime, useRuns, useRuntimeStatus } from '../api'
+import { useAgents, useApprovals, usePairRuntime, useRuns, useRuntimeStatus, useWorkflows } from '../api'
 
 export function AgentFlowDashboardPage() {
   const navigate = useNavigate()
@@ -16,19 +17,27 @@ export function AgentFlowDashboardPage() {
   const runtime = useRuntimeStatus()
   const pairMut = usePairRuntime()
   const agents = useAgents()
+  const workflows = useWorkflows()
   const runs = useRuns()
   const approvals = useApprovals()
 
-  if (runtime.isLoading || agents.isLoading || runs.isLoading || approvals.isLoading) {
+  const workflowNameById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const wf of workflows.data ?? []) map.set(wf.id, wf.name)
+    return map
+  }, [workflows.data])
+
+  if (agents.isLoading || runs.isLoading) {
     return <QueryLoadingState />
   }
-  if (runtime.isError || agents.isError || runs.isError || approvals.isError) {
+  if (agents.isError || runs.isError) {
     return (
       <QueryErrorState
         message="Không thể tải tổng quan AgentFlow."
         onRetry={() => {
           runtime.refetch()
           agents.refetch()
+          workflows.refetch()
           runs.refetch()
           approvals.refetch()
         }}
@@ -41,7 +50,9 @@ export function AgentFlowDashboardPage() {
   const runsData = runs.data ?? []
   const approvalsData = approvals.data ?? []
 
-  const activeRuns = runsData.filter((r) => r.status === 'running').length
+  const activeRuns = runsData.filter((r) =>
+    ['running', 'queued', 'retrying', 'waiting_retry'].includes(r.status),
+  ).length
   const failedRuns = runsData.filter((r) => r.status === 'failed').length
   const pendingApprovals = approvalsData.filter((a) => a.status === 'pending').length
   const enabledAgents = agentsData.filter((a) => a.enabled).length
@@ -76,6 +87,12 @@ export function AgentFlowDashboardPage() {
           </Button>
         }
       />
+
+      {(runtime.isError || approvals.isError) && (
+        <Alert severity="info">
+          Dịch vụ runtime hoặc phê duyệt hiện chưa phản hồi — dữ liệu Agents &amp; Runs vẫn hiển thị bình thường.
+        </Alert>
+      )}
 
       <Grid container spacing={2}>
         <Grid item xs={12} sm={6} md={3}>
@@ -189,7 +206,7 @@ export function AgentFlowDashboardPage() {
                       {run.id.slice(0, 8)}
                     </Typography>
                     <Typography variant="body2" fontWeight={600} noWrap>
-                      {run.workflow_id}
+                      {workflowNameById.get(run.workflow_id) ?? run.workflow_id}
                     </Typography>
                   </Stack>
                   <Stack direction="row" spacing={1.5} alignItems="center">

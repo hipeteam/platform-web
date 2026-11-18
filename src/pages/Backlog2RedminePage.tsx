@@ -346,8 +346,9 @@ export function Backlog2RedminePage() {
                 placeholder={t('Tìm kiếm phiên bản...', 'Filter versions...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                sx={{ 
-                  minWidth: 220,
+                sx={{
+                  minWidth: { xs: 0, sm: 220 },
+                  width: { xs: '100%', sm: 'auto' },
                   '& .MuiOutlinedInput-root': {
                     bgcolor: mode === 'light' ? 'transparent' : 'rgba(255,255,255,0.02)',
                     '& fieldset': { borderColor: theme.palette.divider }
@@ -367,8 +368,16 @@ export function Backlog2RedminePage() {
           <Box sx={{ p: { xs: 1.5, sm: 2 }, display: 'grid', gap: 1.5 }}>
             {filteredHistory.length === 0 && (
               <Box sx={{ textAlign: 'center', py: 6 }}>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>{t('Không tìm thấy phiên bản', 'No matching versions')}</Typography>
-                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>{t('Vui lòng thử từ khóa tìm kiếm khác', 'Try another search keyword')}</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>
+                  {versions.length === 0
+                    ? t('Chưa có bản phát hành nào', 'No releases published yet')
+                    : t('Không tìm thấy phiên bản', 'No matching versions')}
+                </Typography>
+                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
+                  {versions.length === 0
+                    ? t('Dữ liệu phát hành sẽ sớm được cập nhật.', 'Release history will appear here once published.')
+                    : t('Vui lòng thử từ khóa tìm kiếm khác', 'Try another search keyword')}
+                </Typography>
               </Box>
             )}
 
@@ -378,37 +387,64 @@ export function Backlog2RedminePage() {
               const hasChangelog = Object.keys(changelogGroups).length > 0;
               return (
                 <Box key={item.id} sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5, overflow: 'hidden', bgcolor: mode === 'light' ? 'white' : 'rgba(255,255,255,0.01)', transition: 'all 0.2s ease', '&:hover': { bgcolor: mode === 'light' ? '#f9fafb' : 'rgba(255,255,255,0.03)' } }}>
-                  <Box 
-                    component="button"
-                    onClick={() => hasChangelog && toggleVersionExpand(item.id)}
-                    disabled={!hasChangelog}
-                    sx={{ 
-                      width: '100%', 
-                      px: 2, 
-                      py: 1.6, 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: 1.5, 
-                      border: 'none', 
-                      bgcolor: 'transparent', 
-                      cursor: hasChangelog ? 'pointer' : 'default',
-                      textAlign: 'left',
-                      font: 'inherit',
-                      color: 'inherit',
+                  <Box
+                    sx={{
+                      px: { xs: 1.5, sm: 2 },
+                      py: 1.4,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 1.25,
                     }}
                   >
-                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: theme.palette.primary.main, opacity: 0.8 }} />
-                    <Chip label={`v${item.version_number}`} size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
-                    <Typography sx={{ flex: 1, fontWeight: 600, color: theme.palette.text.primary }}>{getDisplayDescription(item)}</Typography>
-                    <Typography variant="body2" sx={{ color: theme.palette.text.secondary, minWidth: 100 }}>{formatReleaseDate(item.release_date, isVi)}</Typography>
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => hasChangelog && toggleVersionExpand(item.id)}
+                      disabled={!hasChangelog}
+                      aria-expanded={hasChangelog ? isExpanded : undefined}
+                      sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        p: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 1.25,
+                        border: 'none',
+                        bgcolor: 'transparent',
+                        cursor: hasChangelog ? 'pointer' : 'default',
+                        textAlign: 'left',
+                        font: 'inherit',
+                        color: 'inherit',
+                      }}
+                    >
+                      <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: theme.palette.primary.main, opacity: 0.8, flexShrink: 0 }} />
+                      <Chip label={`v${item.version_number}`} size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
+                      <Typography sx={{ flex: '1 1 180px', minWidth: 0, fontWeight: 600, color: theme.palette.text.primary }}>
+                        {getDisplayDescription(item)}
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: theme.palette.text.secondary, minWidth: { xs: 'auto', sm: 100 } }}>
+                        {formatReleaseDate(item.release_date, isVi)}
+                      </Typography>
+                      <Box sx={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: theme.palette.text.secondary, opacity: hasChangelog ? 1 : 0 }}>
+                        <ExpandMoreIcon fontSize="small" />
+                      </Box>
+                    </Box>
                     {item.download_url && (
-                      <Button size="small" variant="outlined" href={item.download_url} target="_blank" rel="noopener noreferrer" startIcon={<DownloadIcon />} onClick={(e) => e.stopPropagation()} sx={{ borderRadius: 1.5, borderColor: theme.palette.divider, color: theme.palette.text.secondary }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        href={item.download_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        startIcon={<DownloadIcon />}
+                        sx={{ borderRadius: 1.5, borderColor: theme.palette.divider, color: theme.palette.text.secondary, flexShrink: 0 }}
+                      >
                         {t('Tải về', 'Download')}
                       </Button>
                     )}
-                    <Box sx={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: theme.palette.text.secondary, opacity: hasChangelog ? 1 : 0 }}>
-                      <ExpandMoreIcon fontSize="small" />
-                    </Box>
                   </Box>
                   <Collapse in={isExpanded} timeout={180} unmountOnExit>
                     <Divider sx={{ borderColor: theme.palette.divider }} />

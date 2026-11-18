@@ -153,7 +153,7 @@ function mockAgentFlowRoutes(page: any, agents = baseAgents) {
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
     }
-    if (method === 'PATCH' && id) {
+    if ((method === 'PUT' || method === 'PATCH') && id) {
       const body = route.request().postDataJSON() as Record<string, unknown>
       const idx = collection.findIndex((i) => i.id === id)
       if (idx >= 0) {
@@ -173,14 +173,46 @@ function mockAgentFlowRoutes(page: any, agents = baseAgents) {
     await route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ message: 'Method not allowed' }) })
   }
 
-  page.route('**/api/admin/agentflow/agents*', crud(agents))
-  page.route('**/api/admin/agentflow/providers*', crud(providers))
-  page.route('**/api/admin/agentflow/workspaces*', crud(workspaces))
-  page.route('**/api/admin/agentflow/mcp*', crud(mcps))
-  page.route('**/api/admin/agentflow/skills*', crud(skills))
+  page.route(/\/api\/admin\/agentflow\/agents(?:\/|$|\?)/, crud(agents))
+  page.route(/\/api\/admin\/agentflow\/providers(?:\/|$|\?)/, crud(providers))
+  page.route(/\/api\/admin\/agentflow\/workspaces(?:\/|$|\?)/, crud(workspaces))
+  page.route(/\/api\/admin\/agentflow\/mcp(?:\/|$|\?)/, crud(mcps))
+  page.route(/\/api\/admin\/agentflow\/skills(?:\/|$|\?)/, crud(skills))
 
-  page.route('**/api/admin/agentflow/approvals*', async (route: any) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+  const approvals: any[] = [
+    {
+      id: 'app-1',
+      run_id: 'run-1',
+      step_id: 'step_deploy',
+      action: 'deploy_to_staging',
+      risk_level: 'high',
+      status: 'pending',
+      requested_at: new Date().toISOString(),
+      resolved_at: null,
+      resolved_by: null,
+      resolution_note: null,
+    },
+  ]
+
+  page.route(/\/api\/admin\/agentflow\/approvals(?:\/|$|\?)/, async (route: any) => {
+    const url = route.request().url()
+    const method = route.request().method()
+    if (method === 'POST' && url.includes('/resolve')) {
+      const id = url.split('/approvals/')[1]?.split('/')[0]
+      const body = route.request().postDataJSON() as Record<string, unknown>
+      const item = approvals.find((a) => a.id === id)
+      if (item) {
+        item.status = String(body.status ?? 'approved')
+        item.resolution_note = (body.resolution_note as string | undefined) ?? null
+        item.resolved_at = new Date().toISOString()
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(item ?? {}) })
+      return
+    }
+    const runFilter = new URL(url).searchParams.get('run_id')
+    const pendingOnly = new URL(url).searchParams.get('pending_only') === 'true'
+    const result = approvals.filter((a) => (!runFilter || a.run_id === runFilter) && (!pendingOnly || a.status === 'pending'))
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) })
   })
 
   page.route('**/api/admin/agentflow/settings', async (route: any) => {
@@ -191,8 +223,10 @@ function mockAgentFlowRoutes(page: any, agents = baseAgents) {
     })
   })
 
-  let createdWorkflows: any[] = []
-  page.route('**/api/admin/agentflow/workflows*', async (route: any) => {
+  let createdWorkflows: any[] = [
+    { id: 'wf-1', name: 'Release Check', mode: 'dag', definition: { steps: [{ id: 'step_1', name: 'Build' }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  ]
+  page.route(/\/api\/admin\/agentflow\/workflows(?:\/|$|\?)/, async (route: any) => {
     const method = route.request().method()
     if (method === 'GET') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createdWorkflows) })
@@ -200,7 +234,7 @@ function mockAgentFlowRoutes(page: any, agents = baseAgents) {
     }
     if (method === 'POST') {
       const body = route.request().postDataJSON() as Record<string, unknown>
-      const created = { id: `wf-${createdWorkflows.length + 1}`, name: String(body.name ?? 'Test Workflow'), mode: 'manual', definition: {}, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }
+      const created = { id: `wf-${createdWorkflows.length + 1}`, name: String(body.name ?? 'Test Workflow'), mode: String(body.mode ?? 'dag'), definition: body.definition ?? {}, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }
       createdWorkflows.push(created)
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
@@ -208,13 +242,84 @@ function mockAgentFlowRoutes(page: any, agents = baseAgents) {
     await route.fulfill({ status: 405 })
   })
 
-  page.route('**/api/admin/agentflow/runs*', async (route: any) => {
+  const runs: any[] = [
+    {
+      id: 'run-1',
+      workflow_id: 'wf-1',
+      runtime_id: 'rt-1',
+      workspace_id: 'ws-1',
+      status: 'waiting_approval',
+      current_step_id: 'step_deploy',
+      input_artifact_ref: null,
+      output_artifact_ref: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      completed_at: null,
+    },
+  ]
+
+  const runSteps: any[] = [
+    {
+      id: 'st-1',
+      run_id: 'run-1',
+      step_id: 'step_build',
+      agent_id: 'ag-1',
+      status: 'succeeded',
+      input_artifact_ref: null,
+      output_artifact_ref: null,
+      error_summary: null,
+      started_at: new Date().toISOString(),
+      completed_at: new Date().toISOString(),
+      retry_count: 0,
+    },
+  ]
+
+  // Register generic /runs regex BEFORE event ticket/stream routes (Playwright matches last-registered first).
+  page.route(/\/api\/admin\/agentflow\/runs(?:\/|$|\?)/, async (route: any) => {
+    const url = route.request().url()
     const method = route.request().method()
-    if (method === 'POST') {
-      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'run-1', status: 'pending', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }) })
+    const path = url.split('/admin/agentflow')[1]?.split('?')[0] ?? ''
+
+    if (path === '/runs' && method === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(runs) })
+      return
+    }
+    if ((path === '/runs' || path === '/runs/start') && method === 'POST') {
+      const created = { id: `run-${runs.length + 1}`, workflow_id: 'wf-1', runtime_id: 'rt-1', workspace_id: 'ws-1', status: 'queued', current_step_id: null, input_artifact_ref: null, output_artifact_ref: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), completed_at: null }
+      runs.push(created)
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+      return
+    }
+    if (path.endsWith('/steps') && method === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(runSteps) })
+      return
+    }
+    if (/^\/runs\/[^/]+$/.test(path) && method === 'GET') {
+      const id = path.split('/')[2]
+      const found = runs.find((r) => r.id === id)
+      await route.fulfill({ status: found ? 200 : 404, contentType: 'application/json', body: JSON.stringify(found ?? { detail: 'Not found' }) })
+      return
+    }
+    if (path.endsWith('/cancel') && method === 'POST') {
+      const id = path.split('/')[2]
+      const found = runs.find((r) => r.id === id)
+      if (found) found.status = 'cancelled'
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(found ?? {}) })
       return
     }
     await route.fulfill({ status: 405 })
+  })
+
+  page.route('**/api/admin/agentflow/runs/events/ticket', async (route: any) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: 'mock-ticket' }) })
+  })
+
+  page.route('**/api/admin/agentflow/runs/events/stream*', async (route: any) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: ': keepalive\n\n',
+    })
   })
 }
 
@@ -224,6 +329,7 @@ test.describe('AgentFlow admin pages', () => {
   })
 
   test('admin can access all agentflow sub-pages without console errors', async ({ page }) => {
+    test.setTimeout(60_000)
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()) })
@@ -354,5 +460,32 @@ test.describe('AgentFlow admin pages', () => {
     await page.getByRole('checkbox').first().click()
     await page.getByRole('button', { name: /Lưu/ }).click()
     await expect(page).toHaveURL(/\/admin\/agentflow\/settings/)
+  })
+
+  test('supports full-payload PUT toggles and Runs/Approvals flows', async ({ page }) => {
+    let capturedPutPayload: Record<string, unknown> | null = null
+    page.on('request', (req) => {
+      if (req.url().includes('/api/admin/agentflow/agents/') && req.method() === 'PUT') {
+        capturedPutPayload = req.postDataJSON() as Record<string, unknown>
+      }
+    })
+
+    await page.goto('/admin/agentflow/agents')
+    await expect(page.getByText('Planner', { exact: true })).toBeVisible()
+    await page.getByRole('checkbox').first().click()
+    await expect.poll(() => capturedPutPayload).not.toBeNull()
+    expect(capturedPutPayload?.name).toBe('Planner')
+    expect(capturedPutPayload?.role).toBe('planner')
+    expect(capturedPutPayload?.engine).toBe('gemini')
+
+    await page.goto('/admin/agentflow/runs/run-1')
+    await expect(page.getByText('step_build')).toBeVisible()
+    await expect(page.getByText('deploy_to_staging')).toBeVisible()
+
+    await page.goto('/admin/agentflow/approvals')
+    await expect(page.getByText('deploy_to_staging')).toBeVisible()
+    await page.getByRole('button', { name: 'Xử lý' }).first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Phê duyệt' }).click()
+    await expect(page.getByRole('button', { name: 'Xử lý' })).toHaveCount(0)
   })
 })

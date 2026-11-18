@@ -1,88 +1,193 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, clearAccessToken, getAccessToken } from '../../services/api';
+import {
+  api,
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from '../../services/api';
 import {
   checkLoveLabSession,
+  clearLoveLabToken,
+  deleteLoveExperience,
+  getLoveExperience,
+  getLoveLabToken,
   lockLoveLab,
   unlockLoveLab,
+  verifyExperiencePasscode,
 } from '../../services/loveLabApi';
 
-const adminSession = {
-  data: {
-    token: 'admin-session-token',
-    player: {
-      id: 'admin-1',
-      username: 'admin',
-      email: 'admin@example.com',
-      display_name: 'Admin',
-      role: 'admin' as const,
-    },
-  },
-};
-
-describe('Love Lab shared authentication', () => {
+describe('Love Lab isolated studio authentication & CRUD API', () => {
   beforeEach(() => {
     clearAccessToken();
-    vi.spyOn(api, 'get').mockResolvedValue({ data: { authenticated: true } });
-    vi.spyOn(api, 'post').mockResolvedValue(adminSession);
+    clearLoveLabToken();
   });
 
   afterEach(() => {
+    clearLoveLabToken();
     vi.restoreAllMocks();
   });
 
-  it('authenticates through the shared login endpoint', async () => {
+  it('unlocks via POST /love-lab/unlock without overwriting main platform access token', async () => {
+    setAccessToken('main-platform-token');
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValueOnce({
+      data: {
+        authenticated: true,
+        message: 'Mở khóa thành công',
+        access_token: 'love-lab-token',
+        expires_in: 3600,
+      },
+    });
+
     const result = await unlockLoveLab('secret', 'admin');
 
     expect(result.success).toBe(true);
-    expect(api.post).toHaveBeenCalledWith('/auth/login', {
-      username: 'admin',
-      password: 'secret',
-    });
-    expect(getAccessToken()).toBe('admin-session-token');
-    expect(await checkLoveLabSession()).toBe(true);
+    expect(postSpy).toHaveBeenCalledWith(
+      '/love-lab/unlock',
+      { username: 'admin', password: 'secret' },
+      expect.objectContaining({
+        withCredentials: true,
+        _skipGlobalAuthLogout: true,
+      })
+    );
+    expect(postSpy).not.toHaveBeenCalledWith('/auth/login', expect.anything(), expect.anything());
+    expect(getLoveLabToken()).toBe('love-lab-token');
+    expect(getAccessToken()).toBe('main-platform-token');
   });
 
-  it('accepts the owner role through the shared login endpoint', async () => {
-    vi.mocked(api.post).mockResolvedValueOnce({
+  it('rejects unlock when backend returns authenticated=false without clearing platform token', async () => {
+    setAccessToken('main-platform-token');
+    vi.spyOn(api, 'post').mockResolvedValueOnce({
       data: {
-        ...adminSession.data,
-        player: { ...adminSession.data.player, role: 'owner' },
+        authenticated: false,
+        message: 'Denied',
       },
     });
 
-    const result = await unlockLoveLab('secret', 'owner');
-
-    expect(result.success).toBe(true);
-    expect(getAccessToken()).toBe('admin-session-token');
-  });
-
-  it('rejects a valid session without the admin role', async () => {
-    vi.mocked(api.post).mockResolvedValueOnce({
-      data: {
-        ...adminSession.data,
-        player: { ...adminSession.data.player, role: 'member' },
-      },
-    });
-
-    const result = await unlockLoveLab('secret', 'member');
+    const result = await unlockLoveLab('wrong', 'member');
 
     expect(result.success).toBe(false);
-    expect(result.message).toContain('quyền quản trị viên');
-    expect(api.post).toHaveBeenLastCalledWith('/auth/logout');
-    expect(getAccessToken()).toBeNull();
+    expect(result.message).toBe('Denied');
+    expect(getLoveLabToken()).toBeNull();
+    expect(getAccessToken()).toBe('main-platform-token');
   });
 
-  it('treats a forbidden session check as unauthenticated', async () => {
-    vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
+  it('checks session with cold-start safe default timeout (no 5s timeout override)', async () => {
+    vi.spyOn(api, 'post').mockResolvedValueOnce({
+      data: { authenticated: true, access_token: 'love-lab-token' },
+    });
+    await unlockLoveLab('secret', 'admin');
 
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: { authenticated: true },
+    });
+
+    expect(await checkLoveLabSession()).toBe(true);
+    const [, config] = getSpy.mock.calls[0];
+    expect(config).toMatchObject({
+      withCredentials: true,
+      _skipGlobalAuthLogout: true,
+      headers: { Authorization: 'Bearer love-lab-token' },
+    });
+    expect(config?.timeout).toBeUndefined();
+  });
+
+  it('treats 401/403 session check as false', async () => {
+    vi.spyOn(api, 'get').mockRejectedValueOnce({ response: { status: 401 } });
     expect(await checkLoveLabSession()).toBe(false);
   });
 
-  it('clears the in-memory token even when logout fails', async () => {
-    await unlockLoveLab('secret', 'admin');
-    vi.mocked(api.post).mockRejectedValueOnce(new Error('network failure'));
+  it('locks via POST /love-lab/lock without calling /auth/logout or clearing platform session', async () => {
+    setAccessToken('main-platform-token');
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce({
+        data: { authenticated: true, access_token: 'love-lab-token' },
+      })
+      .mockResolvedValueOnce({
+        data: { authenticated: false },
+      });
 
+    await unlockLoveLab('secret', 'admin');
+    expect(getLoveLabToken()).toBe('love-lab-token');
+
+    await lockLoveLab();
+
+    expect(api.post).toHaveBeenLastCalledWith(
+      '/love-lab/lock',
+      {},
+      expect.objectContaining({
+        withCredentials: true,
+        _skipGlobalAuthLogout: true,
+      })
+    );
+    expect(api.post).not.toHaveBeenCalledWith('/auth/logout', expect.anything(), expect.anything());
+    expect(getLoveLabToken()).toBeNull();
+    expect(getAccessToken()).toBe('main-platform-token');
+  });
+
+  it('clears only loveLabToken when /love-lab/lock network fails while keeping platform session', async () => {
+    setAccessToken('main-platform-token');
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce({
+        data: { authenticated: true, access_token: 'love-lab-token' },
+      })
+      .mockRejectedValueOnce(new Error('network failure'));
+
+    await unlockLoveLab('secret', 'admin');
     await expect(lockLoveLab()).rejects.toThrow('network failure');
-    expect(getAccessToken()).toBeNull();
+
+    expect(getLoveLabToken()).toBeNull();
+    expect(getAccessToken()).toBe('main-platform-token');
+  });
+
+  it('supports getLoveExperience, deleteLoveExperience, and verifyExperiencePasscode', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        id: 'exp-1',
+        type: 'confession',
+        title: 'Love',
+        slug: 'abc123',
+        recipient_name: 'Linh',
+        status: 'published',
+        view_count: 1,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        theme_config: {},
+        content_config: { question: 'Yes?' },
+      },
+    });
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValueOnce({ data: {} });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValueOnce({
+      data: {
+        id: 'exp-1',
+        type: 'confession',
+        title: 'Love',
+        slug: 'abc123',
+        recipient_name: 'Linh',
+        theme_config: {},
+        content_config: { question: 'Unlocked?' },
+        has_passcode: true,
+      },
+    });
+
+    const detail = await getLoveExperience('exp-1');
+    expect(detail.content_config.question).toBe('Yes?');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/love-lab/experiences/exp-1',
+      expect.objectContaining({ _skipGlobalAuthLogout: true })
+    );
+
+    const unlocked = await verifyExperiencePasscode('abc123', '2402');
+    expect(unlocked.content_config.question).toBe('Unlocked?');
+    expect(postSpy).toHaveBeenCalledWith(
+      '/love-lab/public/abc123/verify',
+      { passcode: '2402' },
+      expect.objectContaining({ withCredentials: true, _skipGlobalAuthLogout: true })
+    );
+
+    await deleteLoveExperience('exp-1');
+    expect(deleteSpy).toHaveBeenCalledWith(
+      '/love-lab/experiences/exp-1',
+      expect.objectContaining({ _skipGlobalAuthLogout: true })
+    );
   });
 });

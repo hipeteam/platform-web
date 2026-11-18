@@ -14,8 +14,10 @@ import {
 } from '@/features/admin'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import {
+  toUpdatePayload,
   useCreateWorkspace,
   useDeleteWorkspace,
+  useRuntimeStatus,
   useWorkspaces,
   useUpdateWorkspace,
   type WorkspaceCreatePayload,
@@ -30,6 +32,7 @@ export function WorkspacesPage() {
   const { showSuccess, showError } = useAdminToast()
 
   const query = useWorkspaces()
+  const runtimeQuery = useRuntimeStatus()
   const createMut = useCreateWorkspace()
   const updateMut = useUpdateWorkspace()
   const deleteMut = useDeleteWorkspace()
@@ -82,7 +85,10 @@ export function WorkspacesPage() {
 
   const handleToggleActive = async (workspace: AgentFlowWorkspace) => {
     try {
-      await updateMut.mutateAsync({ id: workspace.id, payload: { is_active: !workspace.is_active } })
+      await updateMut.mutateAsync({
+        id: workspace.id,
+        payload: toUpdatePayload(workspace, { is_active: !workspace.is_active }),
+      })
       showSuccess(workspace.is_active ? `Đã tắt "${workspace.name}".` : `Đã bật "${workspace.name}".`)
     } catch (err) {
       showError(extractApiErrorMessage(err, 'Không thể đổi trạng thái workspace.'))
@@ -244,6 +250,7 @@ export function WorkspacesPage() {
       <WorkspaceFormDialog
         open={formOpen}
         workspace={editingWorkspace}
+        defaultRuntimeId={runtimeQuery.data?.id}
         loading={createMut.isPending || updateMut.isPending}
         errorMessage={formError}
         onSubmit={handleSubmitForm}

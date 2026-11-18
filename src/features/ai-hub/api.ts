@@ -1,12 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api as client, setAccessToken, type AuthSessionResponse } from '@/services/api'
 import type { CloudPlayer } from '@/core/auth/authEvents'
 import type {
   AiHubAccount,
+  AiHubActivityEvent,
   AiHubGatewayKeyCreateResponse,
+  AiHubGatewayKeySummary,
   AiHubIdentity,
   AiHubProvider,
   AiHubQuota,
+  AiHubRoutingMode,
+  AiHubRoutingPolicy,
   AiHubUsageEvent,
   PlatformQuotaReset,
   UserQuotaRecord,
@@ -149,6 +153,61 @@ export async function createAiHubGatewayKey(workspaceId: number, name: string, s
   return data
 }
 
+function isNotFoundError(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } })?.response?.status
+  return status === 404
+}
+
+export async function getAiHubRouting(workspaceId: number): Promise<AiHubRoutingPolicy[]> {
+  try {
+    const { data } = await client.get<AiHubRoutingPolicy[]>('/ai-hub/routing', {
+      params: { workspace_id: workspaceId },
+    })
+    return data
+  } catch (err) {
+    if (isNotFoundError(err)) return []
+    throw err
+  }
+}
+
+export async function setAiHubRouting(payload: {
+  workspace_id: number
+  provider_id: number
+  mode: AiHubRoutingMode
+  allow_fallback: boolean
+}): Promise<AiHubRoutingPolicy> {
+  const { data } = await client.put<AiHubRoutingPolicy>('/ai-hub/routing', payload)
+  return data
+}
+
+export async function getAiHubGatewayKeys(workspaceId: number): Promise<AiHubGatewayKeySummary[]> {
+  try {
+    const { data } = await client.get<AiHubGatewayKeySummary[]>('/ai-hub/gateway-keys', {
+      params: { workspace_id: workspaceId },
+    })
+    return data
+  } catch (err) {
+    if (isNotFoundError(err)) return []
+    throw err
+  }
+}
+
+export async function revokeAiHubGatewayKey(keyId: number): Promise<void> {
+  await client.delete(`/ai-hub/gateway-keys/${keyId}`)
+}
+
+export async function getAiHubActivity(workspaceId: number): Promise<AiHubActivityEvent[]> {
+  try {
+    const { data } = await client.get<AiHubActivityEvent[]>('/ai-hub/activity', {
+      params: { workspace_id: workspaceId },
+    })
+    return data
+  } catch (err) {
+    if (isNotFoundError(err)) return []
+    throw err
+  }
+}
+
 export function useAiHubProviders() {
   return useQuery({ queryKey: ['ai-hub', 'providers'], queryFn: getAiHubProviders, staleTime: 60_000 })
 }
@@ -163,6 +222,53 @@ export function useAiHubUsage(workspaceId: number | null) {
 
 export function useAiHubQuota(workspaceId: number | null) {
   return useQuery({ queryKey: ['ai-hub', 'quota', workspaceId], queryFn: () => getAiHubQuota(workspaceId as number), enabled: workspaceId !== null, staleTime: 30_000 })
+}
+
+export function useAiHubRouting(workspaceId: number | null) {
+  return useQuery({
+    queryKey: ['ai-hub', 'routing', workspaceId],
+    queryFn: () => getAiHubRouting(workspaceId as number),
+    enabled: workspaceId !== null,
+    staleTime: 30_000,
+  })
+}
+
+export function useSetAiHubRouting() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: setAiHubRouting,
+    onSuccess: (_policy, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ['ai-hub', 'routing', vars.workspace_id] })
+    },
+  })
+}
+
+export function useAiHubGatewayKeys(workspaceId: number | null) {
+  return useQuery({
+    queryKey: ['ai-hub', 'gateway-keys', workspaceId],
+    queryFn: () => getAiHubGatewayKeys(workspaceId as number),
+    enabled: workspaceId !== null,
+    staleTime: 30_000,
+  })
+}
+
+export function useRevokeAiHubGatewayKey(workspaceId: number | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: revokeAiHubGatewayKey,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ai-hub', 'gateway-keys', workspaceId] })
+    },
+  })
+}
+
+export function useAiHubActivity(workspaceId: number | null) {
+  return useQuery({
+    queryKey: ['ai-hub', 'activity', workspaceId],
+    queryFn: () => getAiHubActivity(workspaceId as number),
+    enabled: workspaceId !== null,
+    staleTime: 30_000,
+  })
 }
 
 export function usePlatformQuotaResets() {

@@ -43,7 +43,15 @@ import { RunControlPanel } from '../components/RunControlPanel'
 import { ApprovalActionDialog } from '../components/ApprovalActionDialog'
 import type { AgentFlowApproval, RunStatus } from '../types'
 
-const ACTIVE_STATUSES: RunStatus[] = ['pending', 'running', 'paused', 'waiting_approval', 'retrying']
+const ACTIVE_STATUSES: RunStatus[] = [
+  'pending',
+  'queued',
+  'running',
+  'paused',
+  'waiting_approval',
+  'waiting_retry',
+  'retrying',
+]
 
 function formatDuration(startIso: string | null | undefined, endIso: string | null | undefined): string {
   if (!startIso || !endIso) return '—'

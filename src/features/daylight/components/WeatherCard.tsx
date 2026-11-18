@@ -495,40 +495,49 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     py: 0.7,
-                    px: 1.4,
+                    px: { xs: 0.9, sm: 1.4 },
                     borderRadius: '10px',
                     backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
                     border: isDark ? '1px solid rgba(255, 255, 255, 0.05)' : '1px solid #e2e8f0',
-                    gap: 1.2,
+                    gap: { xs: 0.6, sm: 1.2 },
+                    minWidth: 0,
                   }}
                 >
                   <Typography
                     variant="body2"
                     noWrap
                     sx={{
-                      width: 80,
+                      width: { xs: 56, sm: 80 },
                       fontWeight: idx === 0 ? 800 : 600,
                       color: idx === 0 ? (isDark ? '#38bdf8' : '#0284c7') : (isDark ? '#ffffff' : '#0f172a'),
-                      fontSize: '0.8rem',
+                      fontSize: { xs: '0.74rem', sm: '0.8rem' },
                       flexShrink: 0,
                     }}
                   >
                     {day.dayLabel}
                   </Typography>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, width: 110, flexShrink: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, width: { xs: 'auto', sm: 110 }, flexShrink: 0 }}>
                     <Typography sx={{ fontSize: '1.1rem', lineHeight: 1 }}>{emoji}</Typography>
-                    <Typography variant="caption" noWrap sx={{ color: isDark ? '#94a3b8' : '#475569', fontSize: '0.72rem' }}>
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{
+                        display: { xs: 'none', sm: 'inline' },
+                        color: isDark ? '#94a3b8' : '#475569',
+                        fontSize: '0.72rem',
+                      }}
+                    >
                       {CONDITION_NAMES[day.conditionCode]?.[lang] || day.conditionCode}
                     </Typography>
                   </Box>
 
                   {/* Temperature Range Bar */}
-                  <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', width: 24, textAlign: 'right', fontSize: '0.74rem' }}>
+                  <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 0.8 } }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', width: { xs: 20, sm: 24 }, textAlign: 'right', fontSize: '0.74rem', flexShrink: 0 }}>
                       {day.tempMin}°
                     </Typography>
-                    <Box sx={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0', position: 'relative' }}>
+                    <Box sx={{ flex: 1, minWidth: 24, height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0', position: 'relative' }}>
                       <Box
                         sx={{
                           position: 'absolute',
@@ -540,12 +549,12 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                         }}
                       />
                     </Box>
-                    <Typography variant="caption" sx={{ color: isDark ? '#ffffff' : '#0f172a', fontWeight: 800, width: 24, fontSize: '0.74rem' }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#ffffff' : '#0f172a', fontWeight: 800, width: { xs: 20, sm: 24 }, fontSize: '0.74rem', flexShrink: 0 }}>
                       {day.tempMax}°
                     </Typography>
                   </Box>
 
-                  <Box sx={{ width: 44, textAlign: 'right', flexShrink: 0 }}>
+                  <Box sx={{ width: { xs: 36, sm: 44 }, textAlign: 'right', flexShrink: 0 }}>
                     <Typography
                       variant="caption"
                       sx={{

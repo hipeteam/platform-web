@@ -9,7 +9,7 @@ export async function getSettings(): Promise<AgentFlowSettings> {
 }
 
 export async function updateSettings(payload: Partial<AgentFlowSettings>): Promise<AgentFlowSettings> {
-  const { data } = await api.patch<AgentFlowSettings>(`${AGENTFLOW_BASE}/settings`, payload)
+  const { data } = await api.put<AgentFlowSettings>(`${AGENTFLOW_BASE}/settings`, payload)
   return data
 }
 

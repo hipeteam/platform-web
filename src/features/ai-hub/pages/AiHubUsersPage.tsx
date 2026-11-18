@@ -324,7 +324,7 @@ export function AiHubUsersPage() {
             }}
             sx={{ flex: 1, minWidth: { xs: '100%', sm: 220 } }}
           />
-          <FormControl size="small" sx={{ minWidth: 160 }}>
+          <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 160 } }}>
             <InputLabel>Vai trò</InputLabel>
             <Select value={roleFilter} label="Vai trò" onChange={(e) => setRoleFilter(e.target.value)}>
               <MenuItem value="ALL">Tất cả vai trò</MenuItem>
@@ -354,6 +354,22 @@ export function AiHubUsersPage() {
               <TableRow>
                 <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
                   <Typography color="text.secondary">Đang tải người dùng…</Typography>
+                </TableCell>
+              </TableRow>
+            ) : usersQuery.isError ? (
+              <TableRow>
+                <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+                  <Alert
+                    severity="error"
+                    sx={{ justifyContent: 'center' }}
+                    action={
+                      <Button size="small" color="inherit" onClick={() => void usersQuery.refetch()}>
+                        Thử lại
+                      </Button>
+                    }
+                  >
+                    Không thể tải danh sách người dùng.
+                  </Alert>
                 </TableCell>
               </TableRow>
             ) : filteredUsers.length === 0 ? (

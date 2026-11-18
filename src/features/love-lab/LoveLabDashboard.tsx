@@ -36,6 +36,7 @@ export function LoveLabDashboard() {
   const { user, status } = useAuth();
 
   const [unlocked, setUnlocked] = useState(false);
+  const [manuallyLocked, setManuallyLocked] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [currentTab, setCurrentTab] = useState(0);
   const [experiences, setExperiences] = useState<LoveExperienceSummary[]>([]);
@@ -44,6 +45,11 @@ export function LoveLabDashboard() {
 
   useEffect(() => {
     if (status === 'loading') return;
+    if (manuallyLocked) {
+      setUnlocked(false);
+      setCheckingAuth(false);
+      return;
+    }
     // Automatically unlock for logged-in admin or owner user
     if (user && (user.isAdmin || user.role === 'admin' || user.role === 'owner')) {
       setUnlocked(true);
@@ -58,7 +64,7 @@ export function LoveLabDashboard() {
         setAuthError(getApiErrorMessage(error, 'Không thể xác minh phiên quản trị.'));
       })
       .finally(() => setCheckingAuth(false));
-  }, [status, user]);
+  }, [status, user, manuallyLocked]);
 
   const loadExperiences = useCallback(async () => {
     setLoading(true);
@@ -80,11 +86,16 @@ export function LoveLabDashboard() {
   }, [unlocked, loadExperiences]);
 
   const handleLock = () => {
+    setManuallyLocked(true);
     void lockLoveLab()
-      .then(() => setUnlocked(false))
+      .then(() => {
+        setUnlocked(false);
+        setExperiences([]);
+      })
       .catch((error: unknown) => {
         setUnlocked(false);
-        setAuthError(getApiErrorMessage(error, 'Không thể kết thúc phiên đăng nhập.'));
+        setExperiences([]);
+        setAuthError(getApiErrorMessage(error, 'Không thể khóa phiên Love Lab.'));
       });
   };
 
@@ -107,6 +118,7 @@ export function LoveLabDashboard() {
         {authError && <Alert severity="error" sx={{ mb: 2 }}>{authError}</Alert>}
         <LoveLabLockScreen
           onUnlocked={() => {
+            setManuallyLocked(false);
             setAuthError(null);
             setUnlocked(true);
           }}
@@ -122,21 +134,39 @@ export function LoveLabDashboard() {
   return (
     <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
       {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 1.5,
+          mb: 3,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
           <Box
             sx={{
               p: 1.2,
               borderRadius: 3,
               background: 'linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(236, 72, 153, 0.3))',
               color: '#f43f5e',
+              flexShrink: 0,
             }}
           >
             <HeartIcon sx={{ fontSize: 28 }} />
           </Box>
-          <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: 'serif', letterSpacing: '0.02em' }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography
+                variant="h5"
+                sx={{
+                  fontWeight: 800,
+                  fontFamily: 'serif',
+                  letterSpacing: '0.02em',
+                  fontSize: { xs: '1.1rem', sm: '1.45rem' },
+                }}
+              >
                 {t('XƯỞNG TÌNH YÊU • LOVE LAB', 'LOVE LAB STUDIO')}
               </Typography>
               <Chip
@@ -147,7 +177,7 @@ export function LoveLabDashboard() {
                 sx={{ height: 20, fontSize: 10, fontWeight: 700 }}
               />
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
               {t(
                 'Trình khởi tạo trải nghiệm lãng mạn & Không gian riêng tư (Quản trị viên)',
                 'Secret Romance Experience Generator • Admin Private Space'
@@ -155,8 +185,6 @@ export function LoveLabDashboard() {
             </Typography>
           </Box>
         </Box>
-
-        {authError && <Alert severity="error" sx={{ mb: 2 }}>{authError}</Alert>}
 
         <Button
           variant="outlined"
@@ -168,16 +196,22 @@ export function LoveLabDashboard() {
             textTransform: 'none',
             borderColor: 'rgba(244, 114, 182, 0.4)',
             color: '#f472b6',
+            flexShrink: 0,
           }}
         >
           {t('Khóa lại', 'Lock Studio')}
         </Button>
       </Box>
 
+      {authError && <Alert severity="error" sx={{ mb: 2 }}>{authError}</Alert>}
+
       {/* Product Group Navigation Tabs */}
       <Tabs
         value={currentTab}
         onChange={(_, val) => setCurrentTab(val)}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
         sx={{
           mb: 4,
           '& .MuiTab-root': {

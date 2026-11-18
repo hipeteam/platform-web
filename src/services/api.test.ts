@@ -250,4 +250,25 @@ describe('cookie-backed refresh & 401 cloud-save isolation', () => {
     await expect(refreshAuthSession()).rejects.toThrow();
     expect(postSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('isolates Love Lab unlock/session/public 401 errors from platform refresh or global logout', async () => {
+    setAccessToken('main-platform-token');
+    const unauthorizedListener = vi.fn();
+    eventTarget.addEventListener('auth:unauthorized', unauthorizedListener);
+
+    const postSpy = vi.spyOn(axios, 'post').mockRejectedValue(makeAxiosError(401));
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw makeAdapterError(config, 401, { detail: 'Invalid Love Lab credentials or passcode' });
+    });
+
+    await expect(
+      api.post('/love-lab/unlock', { username: 'admin', password: 'wrong' }, { _skipGlobalAuthLogout: true })
+    ).rejects.toThrow();
+    await expect(api.get('/love-lab/session')).rejects.toThrow();
+    await expect(api.post('/love-lab/public/rose-slug/verify', { passcode: '0000' })).rejects.toThrow();
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('main-platform-token');
+    expect(unauthorizedListener).not.toHaveBeenCalled();
+  });
 });

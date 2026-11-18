@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import type { AgentFlowRun, RunStatus, RunWithDetails, StepStatus, StepWithAgent } from '../types'
+import type { AgentFlowApproval, AgentFlowRun, RunStatus, RunWithDetails, StepStatus, StepWithAgent } from '../types'
 import { AGENTFLOW_BASE, afKeys } from './keys'
+
+function isRouteUnavailableError(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } })?.response?.status
+  return status === 404 || status === 405
+}
 
 export async function getRuns(): Promise<AgentFlowRun[]> {
   const { data } = await api.get<AgentFlowRun[]>(`${AGENTFLOW_BASE}/runs`)
@@ -10,7 +15,22 @@ export async function getRuns(): Promise<AgentFlowRun[]> {
 
 export async function getRun(id: string): Promise<RunWithDetails> {
   const { data } = await api.get<RunWithDetails>(`${AGENTFLOW_BASE}/runs/${id}`)
-  return data
+  const [steps, approvals] = await Promise.all([
+    Array.isArray(data.steps)
+      ? Promise.resolve(data.steps)
+      : getRunSteps(id).catch(() => []),
+    Array.isArray(data.approvals)
+      ? Promise.resolve(data.approvals)
+      : api
+          .get<AgentFlowApproval[]>(`${AGENTFLOW_BASE}/approvals?run_id=${encodeURIComponent(id)}`)
+          .then((res) => res.data)
+          .catch(() => []),
+  ])
+  return {
+    ...data,
+    steps,
+    approvals,
+  }
 }
 
 export async function createRun(payload: {
@@ -27,8 +47,19 @@ export async function createAndStartRun(payload: {
   runtime_id?: string
   workspace_id?: string
 }): Promise<AgentFlowRun> {
-  const { data } = await api.post<AgentFlowRun>(`${AGENTFLOW_BASE}/runs/start`, payload)
-  return data
+  try {
+    const { data } = await api.post<AgentFlowRun>(`${AGENTFLOW_BASE}/runs/start`, payload)
+    return data
+  } catch (err) {
+    if (!isRouteUnavailableError(err)) throw err
+    const created = await createRun(payload)
+    try {
+      return await startRun(created.id)
+    } catch (startErr) {
+      if (isRouteUnavailableError(startErr)) return created
+      throw startErr
+    }
+  }
 }
 
 export async function startRun(id: string): Promise<AgentFlowRun> {
@@ -42,8 +73,13 @@ export async function cancelRun(id: string): Promise<AgentFlowRun> {
 }
 
 export async function retryRun(id: string): Promise<AgentFlowRun> {
-  const { data } = await api.post<AgentFlowRun>(`${AGENTFLOW_BASE}/runs/${id}/retry`)
-  return data
+  try {
+    const { data } = await api.post<AgentFlowRun>(`${AGENTFLOW_BASE}/runs/${id}/retry`)
+    return data
+  } catch (err) {
+    if (!isRouteUnavailableError(err)) throw err
+    return startRun(id)
+  }
 }
 
 export async function resumeRun(id: string, stepId: string, approved: boolean): Promise<AgentFlowRun> {
@@ -55,7 +91,7 @@ export async function resumeRun(id: string, stepId: string, approved: boolean): 
 }
 
 export async function getRunSteps(runId: string): Promise<StepWithAgent[]> {
-  const { data } = await api.get<StepWithAgent[]>(`${AGENTFLOW_BASE}/approvals/runs/${runId}/steps`)
+  const { data } = await api.get<StepWithAgent[]>(`${AGENTFLOW_BASE}/runs/${runId}/steps`)
   return data
 }
 
@@ -74,7 +110,15 @@ export function useRun(id: string, enabled = true) {
     refetchInterval: (query) => {
       const run = query.state.data
       if (!run) return 5000
-      const activeStatuses: RunStatus[] = ['pending', 'running', 'paused', 'waiting_approval', 'retrying']
+      const activeStatuses: RunStatus[] = [
+        'pending',
+        'queued',
+        'running',
+        'paused',
+        'waiting_approval',
+        'waiting_retry',
+        'retrying',
+      ]
       return activeStatuses.includes(run.status as RunStatus) ? 3000 : false
     },
   })
@@ -147,6 +191,7 @@ export function getRunStatusColor(
 ): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' {
   switch (status) {
     case 'pending':
+    case 'queued':
       return 'default'
     case 'running':
       return 'primary'
@@ -155,11 +200,13 @@ export function getRunStatusColor(
     case 'waiting_approval':
       return 'info'
     case 'completed':
+    case 'succeeded':
       return 'success'
     case 'failed':
       return 'error'
     case 'cancelled':
       return 'default'
+    case 'waiting_retry':
     case 'retrying':
       return 'warning'
     default:
@@ -172,12 +219,16 @@ export function getStepStatusColor(
 ): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' {
   switch (status) {
     case 'pending':
+    case 'queued':
       return 'default'
     case 'running':
       return 'primary'
     case 'waiting_approval':
       return 'info'
+    case 'waiting_retry':
+      return 'warning'
     case 'completed':
+    case 'succeeded':
       return 'success'
     case 'failed':
       return 'error'

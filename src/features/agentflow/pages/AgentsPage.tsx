@@ -14,6 +14,7 @@ import {
 } from '@/features/admin'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import {
+  toUpdatePayload,
   useAgents,
   useCreateAgent,
   useDeleteAgent,
@@ -88,7 +89,10 @@ export function AgentsPage() {
 
   const handleToggleEnabled = async (agent: AgentFlowAgent) => {
     try {
-      await updateMut.mutateAsync({ id: agent.id, payload: { enabled: !agent.enabled } })
+      await updateMut.mutateAsync({
+        id: agent.id,
+        payload: toUpdatePayload(agent, { enabled: !agent.enabled }),
+      })
       showSuccess(agent.enabled ? `Đã tắt "${agent.name}".` : `Đã bật "${agent.name}".`)
     } catch (err) {
       showError(extractApiErrorMessage(err, 'Không thể đổi trạng thái agent.'))

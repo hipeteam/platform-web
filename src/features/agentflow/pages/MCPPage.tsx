@@ -14,6 +14,7 @@ import {
 } from '@/features/admin'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import {
+  toUpdatePayload,
   useCreateMCPServer,
   useDeleteMCPServer,
   useMCPServers,
@@ -82,7 +83,10 @@ export function MCPPage() {
 
   const handleToggleEnabled = async (server: AgentFlowMCPServer) => {
     try {
-      await updateMut.mutateAsync({ id: server.id, payload: { enabled: !server.enabled } })
+      await updateMut.mutateAsync({
+        id: server.id,
+        payload: toUpdatePayload(server, { enabled: !server.enabled }),
+      })
       showSuccess(server.enabled ? `Đã tắt "${server.name}".` : `Đã bật "${server.name}".`)
     } catch (err) {
       showError(extractApiErrorMessage(err, 'Không thể đổi trạng thái MCP server.'))

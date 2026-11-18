@@ -105,3 +105,40 @@ export interface UserQuotaAgentToken {
   pairing_token: string
   quota_id: number
 }
+
+export type AiHubRoutingMode =
+  | 'MANUAL'
+  | 'STICKY'
+  | 'HEALTH_AWARE'
+  | 'POLICY_AWARE'
+  | 'ROUND_ROBIN'
+  | 'LEAST_USED'
+
+export interface AiHubRoutingPolicy {
+  id: number
+  workspace_id: number
+  provider_id: number
+  mode: AiHubRoutingMode
+  allow_fallback: boolean
+}
+
+export interface AiHubGatewayKeySummary {
+  id: number
+  workspace_id: number
+  name: string
+  scopes: string[]
+  expires_at: string | null
+  revoked_at: string | null
+  created_at: string
+  is_active: boolean
+}
+
+export interface AiHubActivityEvent {
+  id: number
+  workspace_id: number
+  action: string
+  resource_type: string
+  resource_id: string | null
+  request_id: string | null
+  created_at: string
+}

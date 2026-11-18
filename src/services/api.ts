@@ -19,6 +19,12 @@ export interface RefreshAuthSessionOptions {
   background?: boolean;
 }
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    _skipGlobalAuthLogout?: boolean;
+  }
+}
+
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _authRetried?: boolean;
   _skipGlobalAuthLogout?: boolean;
@@ -157,6 +163,11 @@ function isAuthEndpoint(url: string): boolean {
   return /\/(auth|ai-hub\/auth)\/(login|register|refresh|logout|forgot-password|reset-password)$/.test(path);
 }
 
+function isLoveLabAuthOrPublicEndpoint(url: string): boolean {
+  const path = stripQueryString(url);
+  return /\/love-lab\/(unlock|lock|session|public\/.+)$/.test(path);
+}
+
 function isBackgroundCloudSaveEndpoint(url: string): boolean {
   const path = stripQueryString(url);
   return /(^|\/)(anima\/)?accounts\/save$/.test(path);
@@ -171,7 +182,13 @@ api.interceptors.response.use(
 
     const originalRequest = error.config as RetriableRequestConfig | undefined;
     const requestUrl = originalRequest?.url ?? '';
-    if (!originalRequest || originalRequest._authRetried || isAuthEndpoint(requestUrl)) {
+    if (
+      !originalRequest ||
+      originalRequest._authRetried ||
+      originalRequest._skipGlobalAuthLogout ||
+      isAuthEndpoint(requestUrl) ||
+      isLoveLabAuthOrPublicEndpoint(requestUrl)
+    ) {
       return Promise.reject(error);
     }
 

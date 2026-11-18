@@ -25,7 +25,15 @@ import {
 } from '../api'
 import type { AgentFlowRun } from '../types'
 
-const ACTIVE_STATUSES = new Set(['pending', 'running', 'paused', 'waiting_approval', 'retrying'])
+const ACTIVE_STATUSES = new Set([
+  'pending',
+  'queued',
+  'running',
+  'paused',
+  'waiting_approval',
+  'waiting_retry',
+  'retrying',
+])
 
 export function RunsPage() {
   const navigate = useNavigate()
@@ -255,9 +263,12 @@ export function RunsPage() {
           >
             <MenuItem value="all">Tất cả</MenuItem>
             <MenuItem value="pending">Chờ xử lý</MenuItem>
+            <MenuItem value="queued">Đang xếp hàng</MenuItem>
             <MenuItem value="running">Đang chạy</MenuItem>
             <MenuItem value="waiting_approval">Chờ duyệt</MenuItem>
+            <MenuItem value="waiting_retry">Chờ thử lại</MenuItem>
             <MenuItem value="completed">Hoàn thành</MenuItem>
+            <MenuItem value="succeeded">Thành công</MenuItem>
             <MenuItem value="failed">Thất bại</MenuItem>
             <MenuItem value="cancelled">Đã hủy</MenuItem>
           </TextField>

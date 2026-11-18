@@ -14,6 +14,7 @@ import {
 } from '@/features/admin'
 import { useAiHubAuth } from '@/features/ai-hub/auth-context'
 import {
+  toUpdatePayload,
   useCreateSkill,
   useDeleteSkill,
   useSkills,
@@ -82,7 +83,10 @@ export function SkillsPage() {
 
   const handleToggleEnabled = async (skill: AgentFlowSkill) => {
     try {
-      await updateMut.mutateAsync({ id: skill.id, payload: { enabled: !skill.enabled } })
+      await updateMut.mutateAsync({
+        id: skill.id,
+        payload: toUpdatePayload(skill, { enabled: !skill.enabled }),
+      })
       showSuccess(skill.enabled ? `Đã tắt "${skill.name}".` : `Đã bật "${skill.name}".`)
     } catch (err) {
       showError(extractApiErrorMessage(err, 'Không thể đổi trạng thái kỹ năng.'))

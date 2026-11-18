@@ -64,7 +64,7 @@ export interface WorkflowDryRunReport {
 
 export interface WorkflowFormValues {
   name: string
-  mode: 'manual' | 'automated'
+  mode: 'manual' | 'automated' | 'dag'
   description: string
   steps: WorkflowStepDraft[]
 }

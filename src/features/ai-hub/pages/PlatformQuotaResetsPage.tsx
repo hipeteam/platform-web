@@ -19,6 +19,7 @@ import {
   LinearProgress,
   MenuItem,
   Paper,
+  Snackbar,
   Stack,
   Table,
   TableBody,
@@ -119,6 +120,7 @@ export function PlatformQuotaResetsPage() {
   const [agentTarget, setAgentTarget] = useState<UserQuotaRecord | null>(null)
   const [agentToken, setAgentToken] = useState<string | null>(null)
   const [agentCopied, setAgentCopied] = useState(false)
+  const [rolloverNotice, setRolloverNotice] = useState<string | null>(null)
 
   const createAgentTokenMutation = useMutation({
     mutationFn: createUserQuotaAgentToken,
@@ -213,7 +215,7 @@ export function PlatformQuotaResetsPage() {
     mutationFn: rolloverUserQuotaResets,
     onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: ['ai-hub', 'user-quotas'] })
-      alert(t(`Đã tự động tính chu kỳ reset mới cho ${res.updated_count} tài khoản.`, `Updated reset cycles for ${res.updated_count} accounts.`))
+      setRolloverNotice(t(`Đã tự động tính chu kỳ reset mới cho ${res.updated_count} tài khoản.`, `Updated reset cycles for ${res.updated_count} accounts.`))
     },
   })
 
@@ -446,6 +448,12 @@ export function PlatformQuotaResetsPage() {
           'GitHub Copilot Free: resets on the 1st of each month · Pro: weekly. Codex/Cursor Free: every 30 days · Pro: weekly. Google Antigravity: weekly.'
         )}
       </Alert>
+
+      {(rolloverMutation.isError || deleteUserQuotaMutation.isError) && (
+        <Alert severity="error">
+          {t('Thao tác cập nhật/xóa quota thất bại. Vui lòng thử lại.', 'Quota rollover or deletion failed. Please try again.')}
+        </Alert>
+      )}
 
       {/* Controls Bar: Search + Filter + View Switcher */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
@@ -1541,6 +1549,13 @@ export function PlatformQuotaResetsPage() {
           )}
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={Boolean(rolloverNotice)}
+        autoHideDuration={4000}
+        onClose={() => setRolloverNotice(null)}
+        message={rolloverNotice ?? ''}
+      />
     </Stack>
   )
 }

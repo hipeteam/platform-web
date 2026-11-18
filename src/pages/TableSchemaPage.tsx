@@ -281,7 +281,7 @@ export function TableSchemaPage() {
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const handleCopy = (text: string, field: string) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text).catch(() => undefined);
     setCopiedField(field);
     setTimeout(() => setCopiedField(null), 2000);
   };
@@ -352,7 +352,7 @@ export function TableSchemaPage() {
             {t('Quay lại Kho tiện ích', 'Back to Extension Hub')}
           </Button>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 1 }}>
-            <Box sx={{ flex: 1, minWidth: 260 }}>
+            <Box sx={{ flex: 1, minWidth: { xs: 0, sm: 260 } }}>
               <Typography
                 variant="h1"
                 sx={{
@@ -567,6 +567,25 @@ export function TableSchemaPage() {
 
                   {compareQuery.isLoading && <LinearProgress sx={{ mt: 2, borderRadius: 1 }} />}
 
+                  {compareQuery.isError && (
+                    <Alert
+                      severity="error"
+                      sx={{ mt: 2 }}
+                      action={(
+                        <Button
+                          color="inherit"
+                          size="small"
+                          disabled={compareQuery.isFetching}
+                          onClick={() => void compareQuery.refetch()}
+                        >
+                          {t('Thử lại', 'Retry')}
+                        </Button>
+                      )}
+                    >
+                      {t('Không thể kiểm tra phiên bản mới.', 'Failed to compare extension versions.')}
+                    </Alert>
+                  )}
+
                   {compareQuery.data && (
                     <Fade in timeout={300}>
                       <Box sx={{ mt: 2.5 }}>
@@ -626,7 +645,7 @@ export function TableSchemaPage() {
                             </InputAdornment>
                           ),
                         }}
-                        sx={{ minWidth: 220 }}
+                        sx={{ minWidth: { xs: 0, sm: 220 }, width: { xs: '100%', sm: 'auto' } }}
                       />
                     </Box>
 
@@ -828,7 +847,7 @@ export function TableSchemaPage() {
               <Grid item xs={12} md={8}>
                 <Card variant="outlined">
                   <CardContent>
-                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 1.5 }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" useFlexGap spacing={1.5} sx={{ mb: 1.5 }}>
                       <Box>
                         <Typography variant="h5">{activeScenario.title}</Typography>
                         <Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography>
@@ -1115,7 +1134,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
               <Grid item xs={12} md={6}>
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1, mb: 1 }}>
                       <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner quảng bá nhỏ (440 x 280)', 'Small Promo Tile (440 x 280)')}</Typography>
                       <Chip label={t('Bắt buộc cho Tìm kiếm', 'Required for Search')} size="small" color="primary" />
                     </Box>
@@ -1146,7 +1165,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
               <Grid item xs={12}>
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1, mb: 1 }}>
                       <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner Marquee nổi bật (1400 x 560)', 'Marquee Promo Banner (1400 x 560)')}</Typography>
                       <Chip label={t('Banner trang chủ đề cử', 'Featured Showcase Banner')} size="small" color="secondary" />
                     </Box>
@@ -1195,7 +1214,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                             style={{ width: '100%', height: 'auto', display: 'block' }}
                           />
                         </Box>
-                        <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
                           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{screen.title}</Typography>
                           <Button
                             size="small"

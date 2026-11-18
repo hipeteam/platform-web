@@ -5,20 +5,29 @@ import {
   Card,
   CardContent,
   Checkbox,
+  Chip,
   FormControlLabel,
   FormGroup,
   Stack,
   TextField,
   Typography,
 } from '@mui/material'
-import { ContentCopyOutlined } from '@mui/icons-material'
+import { ContentCopyOutlined, DeleteOutline } from '@mui/icons-material'
 import {
+  DataTable,
   PageHeader,
   QueryUnauthorizedState,
+  StatusChip,
   extractApiErrorMessage,
   useAdminToast,
+  type DataTableColumn,
 } from '@/features/admin'
-import { createAiHubGatewayKey } from '../api'
+import {
+  createAiHubGatewayKey,
+  useAiHubGatewayKeys,
+  useRevokeAiHubGatewayKey,
+} from '../api'
+import type { AiHubGatewayKeySummary } from '../types'
 import { useAiHubWorkspace } from '../workspace-context'
 
 const AVAILABLE_SCOPES = [
@@ -29,6 +38,9 @@ const AVAILABLE_SCOPES = [
 export function AiHubGatewayKeysPage() {
   const { workspaceId } = useAiHubWorkspace()
   const { showSuccess, showError } = useAdminToast()
+  const keysQuery = useAiHubGatewayKeys(workspaceId)
+  const revokeMut = useRevokeAiHubGatewayKey(workspaceId)
+
   const [name, setName] = useState('')
   const [scopes, setScopes] = useState<string[]>(['gateway:invoke'])
   const [createdKey, setCreatedKey] = useState<string | null>(null)
@@ -53,6 +65,7 @@ export function AiHubGatewayKeysPage() {
       const result = await createAiHubGatewayKey(workspaceId, name.trim(), scopes)
       setCreatedKey(result.key)
       setName('')
+      await keysQuery.refetch()
       showSuccess('Đã tạo Gateway key mới.')
     } catch (err) {
       const msg = extractApiErrorMessage(err, 'Không thể tạo API key.')
@@ -73,11 +86,70 @@ export function AiHubGatewayKeysPage() {
     }
   }
 
+  const handleRevoke = async (item: AiHubGatewayKeySummary) => {
+    try {
+      await revokeMut.mutateAsync(item.id)
+      showSuccess(`Đã thu hồi Gateway key "${item.name}".`)
+    } catch (err) {
+      showError(extractApiErrorMessage(err, 'Không thể thu hồi Gateway key.'))
+    }
+  }
+
+  const columns: DataTableColumn<AiHubGatewayKeySummary>[] = [
+    {
+      key: 'name',
+      label: 'Tên key',
+      sortValue: (k) => k.name.toLowerCase(),
+      render: (k) => (
+        <Typography variant="body2" fontWeight={600}>
+          {k.name}
+        </Typography>
+      ),
+    },
+    {
+      key: 'scopes',
+      label: 'Quyền hạn',
+      render: (k) => (
+        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+          {(k.scopes ?? []).map((s) => (
+            <Chip key={s} size="small" label={s} variant="outlined" />
+          ))}
+        </Stack>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      render: (k) => <StatusChip status={k.is_active ? 'ACTIVE' : 'DISABLED'} />,
+    },
+    {
+      key: 'actions',
+      label: 'Thao tác',
+      align: 'right',
+      render: (k) =>
+        k.is_active ? (
+          <Button
+            size="small"
+            color="error"
+            startIcon={<DeleteOutline fontSize="small" />}
+            disabled={revokeMut.isPending}
+            onClick={() => void handleRevoke(k)}
+          >
+            Thu hồi
+          </Button>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            Đã thu hồi
+          </Typography>
+        ),
+    },
+  ]
+
   return (
-    <Stack spacing={2.5} maxWidth={640}>
+    <Stack spacing={2.5} maxWidth={860}>
       <PageHeader
         title="Gateway Keys"
-        description="Tạo API key để ứng dụng ngoài gọi qua AI Hub Gateway. Key chỉ hiển thị một lần."
+        description="Tạo và quản lý API key để ứng dụng ngoài gọi qua AI Hub Gateway. Key thô chỉ hiển thị một lần."
       />
 
       {error && <Alert severity="error">{error}</Alert>}
@@ -86,7 +158,7 @@ export function AiHubGatewayKeysPage() {
         <Alert
           severity="warning"
           action={
-            <Button size="small" color="inherit" startIcon={<ContentCopyOutlined />} onClick={handleCopy}>
+            <Button size="small" color="inherit" startIcon={<ContentCopyOutlined />} onClick={() => void handleCopy()}>
               Sao chép
             </Button>
           }
@@ -95,7 +167,7 @@ export function AiHubGatewayKeysPage() {
         </Alert>
       )}
 
-      <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
+      <Card variant="outlined" sx={{ borderRadius: 1.5, maxWidth: 640 }}>
         <CardContent>
           <Stack spacing={2}>
             <TextField
@@ -133,7 +205,7 @@ export function AiHubGatewayKeysPage() {
 
             <Button
               variant="contained"
-              onClick={submit}
+              onClick={() => void submit()}
               disabled={saving || !name.trim() || scopes.length === 0}
               sx={{ alignSelf: 'flex-start' }}
             >
@@ -142,6 +214,18 @@ export function AiHubGatewayKeysPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      <DataTable
+        ariaLabel="Danh sách Gateway Keys"
+        rows={keysQuery.data ?? []}
+        columns={columns}
+        getRowId={(k) => String(k.id)}
+        loading={keysQuery.isLoading}
+        error={keysQuery.isError}
+        errorMessage="Không thể tải danh sách Gateway keys."
+        onRetry={() => void keysQuery.refetch()}
+        emptyMessage="Chưa có Gateway key nào trong workspace."
+      />
     </Stack>
   )
 }

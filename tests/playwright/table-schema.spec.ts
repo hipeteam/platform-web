@@ -62,4 +62,13 @@ test.describe('Table Schema product and test page', () => {
     await page.getByRole('button', { name: /(Generate 5,001 rows|Tạo 5\.001 dòng dữ liệu)/i }).click();
     await expect(page.getByRole('table', { name: '5,001-row capture limit fixture' }).locator('tbody tr')).toHaveCount(5001, { timeout: 30000 });
   });
+
+  test('displays inline compare error and retry when version check fails', async ({ page }) => {
+    await page.route('**/api/versions/compare*', async (route) => {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Version service busy' }) });
+    });
+
+    await page.getByPlaceholder('e.g. 1.0.1').fill('1.0.0');
+    await expect(page.getByRole('alert').filter({ hasText: /(Không thể kiểm tra phiên bản mới|Failed to compare extension versions)/i })).toBeVisible();
+  });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material'
 import type { AgentFlowApproval } from '../types'
 
@@ -13,6 +13,13 @@ interface ApprovalActionDialogProps {
 export function ApprovalActionDialog({ open, approval, onClose, onConfirm, loading }: ApprovalActionDialogProps) {
   const [status, setStatus] = useState<'approved' | 'rejected'>('approved')
   const [note, setNote] = useState('')
+
+  useEffect(() => {
+    if (open) {
+      setStatus('approved')
+      setNote('')
+    }
+  }, [open, approval?.id])
 
   if (!approval) return null
 

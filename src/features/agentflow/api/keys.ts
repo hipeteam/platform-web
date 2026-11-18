@@ -40,3 +40,13 @@ export const afKeys = {
     all: ['agentflow', 'settings'] as const,
   },
 }
+
+export function toUpdatePayload<
+  T extends { id?: string; created_at?: string; updated_at?: string },
+>(entity: T, patch: Partial<T>): Partial<T> {
+  const copy = { ...entity, ...patch } as Record<string, unknown>
+  delete copy.id
+  delete copy.created_at
+  delete copy.updated_at
+  return copy as Partial<T>
+}

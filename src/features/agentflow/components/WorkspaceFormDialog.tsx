@@ -7,6 +7,7 @@ import type { WorkspaceCreatePayload, WorkspaceUpdatePayload } from '../api'
 interface WorkspaceFormDialogProps {
   open: boolean
   workspace: AgentFlowWorkspace | null
+  defaultRuntimeId?: string
   loading?: boolean
   errorMessage?: string | null
   onSubmit: (payload: WorkspaceCreatePayload | WorkspaceUpdatePayload, isEdit: boolean) => Promise<void>
@@ -22,38 +23,44 @@ const DEFAULT_VALUES = {
   runtimeId: '',
 }
 
-function toFormValues(workspace: AgentFlowWorkspace | null) {
-  if (!workspace) return DEFAULT_VALUES
+function toFormValues(workspace: AgentFlowWorkspace | null, defaultRuntimeId?: string) {
+  if (!workspace) {
+    return {
+      ...DEFAULT_VALUES,
+      runtimeId: defaultRuntimeId ?? '',
+    }
+  }
   return {
     name: workspace.name,
     path: workspace.path,
     gitRemote: workspace.git_remote ?? '',
     defaultBranch: workspace.default_branch ?? '',
     isActive: workspace.is_active,
-    runtimeId: workspace.runtime_id ?? '',
+    runtimeId: workspace.runtime_id ?? defaultRuntimeId ?? '',
   }
 }
 
 export function WorkspaceFormDialog({
   open,
   workspace,
+  defaultRuntimeId,
   loading = false,
   errorMessage,
   onSubmit,
   onClose,
 }: WorkspaceFormDialogProps) {
-  const [values, setValues] = useState(() => toFormValues(workspace))
+  const [values, setValues] = useState(() => toFormValues(workspace, defaultRuntimeId))
   const [errors, setErrors] = useState<Partial<Record<keyof typeof DEFAULT_VALUES, string>>>({})
   const [dirty, setDirty] = useState(false)
   const isEdit = Boolean(workspace)
 
   useEffect(() => {
     if (open) {
-      setValues(toFormValues(workspace))
+      setValues(toFormValues(workspace, defaultRuntimeId))
       setErrors({})
       setDirty(false)
     }
-  }, [open, workspace])
+  }, [open, workspace, defaultRuntimeId])
 
   const updateField = <K extends keyof typeof DEFAULT_VALUES>(key: K, val: (typeof DEFAULT_VALUES)[K]) => {
     setValues((prev) => ({ ...prev, [key]: val }))

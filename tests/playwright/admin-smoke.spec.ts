@@ -131,7 +131,7 @@ test.describe('Admin console & AgentFlow', () => {
     })
   })
 
-  test('renders AgentFlow dashboard without console errors or mobile overflow', async ({ page }) => {
+  test('renders AgentFlow dashboard without console errors or mobile overflow', async ({ page }, testInfo) => {
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     page.on('console', (msg) => {
@@ -139,7 +139,11 @@ test.describe('Admin console & AgentFlow', () => {
     })
 
     await page.goto('/admin/agentflow')
-    await expect(page.getByRole('navigation', { name: 'Điều hướng quản trị' })).toBeVisible()
+    if (testInfo.project.name === 'mobile-320') {
+      await expect(page.getByRole('button', { name: 'Mở menu quản trị' })).toBeVisible()
+    } else {
+      await expect(page.getByRole('navigation', { name: 'Điều hướng quản trị' })).toBeVisible()
+    }
     await expect(page.getByRole('heading', { name: 'Tổng quan AgentFlow' })).toBeVisible()
 
     // Check 320px mobile viewport has no horizontal page scroll and drawer toggle works
@@ -174,5 +178,37 @@ test.describe('Admin console & AgentFlow', () => {
     await searchInput.fill('Workflows')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/admin\/agentflow\/workflows/)
+  })
+
+  test('renders AI Hub Overview and Gateway Keys pages cleanly without 320px overflow', async ({ page }) => {
+    await page.route('**/api/ai-hub/**', async (route) => {
+      const url = route.request().url()
+      const method = route.request().method()
+      if (url.includes('/providers')) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, key: 'openai', display_name: 'OpenAI', enabled: true, capabilities_json: { models: ['gpt-4o-mini'] } }]) })
+        return
+      }
+      if (url.includes('/quota')) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ source: 'RUST_GATEWAY', status: 'ACTIVE', quota: 990, reset_at: new Date().toISOString() }) })
+        return
+      }
+      if (url.includes('/gateway-keys') && method === 'POST') {
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 9, name: 'smoke-key', key: 'aikh_mock_123', scopes: ['gateway:invoke'] }) })
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+
+    await page.goto('/admin/ai-hub')
+    await expect(page.getByText('OpenAI', { exact: true }).first()).toBeVisible()
+
+    await page.setViewportSize({ width: 320, height: 640 })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(overflow).toBe(false)
+
+    await page.goto('/admin/ai-hub/gateway-keys')
+    await page.getByLabel('Tên key').fill('smoke-key')
+    await page.getByRole('button', { name: 'Tạo key' }).click()
+    await expect(page.getByText('aikh_mock_123')).toBeVisible()
   })
 })

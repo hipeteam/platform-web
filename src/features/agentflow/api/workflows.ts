@@ -17,7 +17,7 @@ export async function createWorkflow(payload: WorkflowCreatePayload): Promise<Ag
 }
 
 export async function updateWorkflow(id: string, payload: WorkflowUpdatePayload): Promise<AgentFlowWorkflow> {
-  const { data } = await api.patch<AgentFlowWorkflow>(`${AGENTFLOW_BASE}/workflows/${id}`, payload)
+  const { data } = await api.put<AgentFlowWorkflow>(`${AGENTFLOW_BASE}/workflows/${id}`, payload)
   return data
 }
 

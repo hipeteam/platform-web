@@ -33,9 +33,12 @@ export function StepLogPanel({ step, index }: StepLogPanelProps) {
   const getStatusChip = () => {
     const statusColors: Record<string, 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'> = {
       pending: 'default',
+      queued: 'default',
       running: 'primary',
       waiting_approval: 'info',
+      waiting_retry: 'warning',
       completed: 'success',
+      succeeded: 'success',
       failed: 'error',
       skipped: 'secondary',
       cancelled: 'default',

@@ -227,13 +227,14 @@ export function WorkflowFormDialog({
             sx={{ minWidth: { sm: 180 } }}
             value={values.mode}
             onChange={(e) => {
-              setValues((p) => ({ ...p, mode: e.target.value as 'manual' | 'automated' }))
+              setValues((p) => ({ ...p, mode: e.target.value as 'manual' | 'automated' | 'dag' }))
               setDirty(true)
             }}
             disabled={loading}
           >
             <MenuItem value="manual">Thủ công</MenuItem>
             <MenuItem value="automated">Tự động</MenuItem>
+            <MenuItem value="dag">DAG</MenuItem>
           </TextField>
         </Stack>
 

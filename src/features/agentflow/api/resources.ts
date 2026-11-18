@@ -21,7 +21,7 @@ export async function createWorkspace(payload: WorkspaceCreatePayload): Promise<
 }
 
 export async function updateWorkspace(id: string, payload: WorkspaceUpdatePayload): Promise<AgentFlowWorkspace> {
-  const { data } = await api.patch<AgentFlowWorkspace>(`${AGENTFLOW_BASE}/workspaces/${id}`, payload)
+  const { data } = await api.put<AgentFlowWorkspace>(`${AGENTFLOW_BASE}/workspaces/${id}`, payload)
   return data
 }
 
@@ -77,7 +77,7 @@ export async function createMCPServer(payload: MCPServerCreatePayload): Promise<
 }
 
 export async function updateMCPServer(id: string, payload: MCPServerUpdatePayload): Promise<AgentFlowMCPServer> {
-  const { data } = await api.patch<AgentFlowMCPServer>(`${AGENTFLOW_BASE}/mcp/${id}`, payload)
+  const { data } = await api.put<AgentFlowMCPServer>(`${AGENTFLOW_BASE}/mcp/${id}`, payload)
   return data
 }
 
@@ -133,7 +133,7 @@ export async function createSkill(payload: SkillCreatePayload): Promise<AgentFlo
 }
 
 export async function updateSkill(id: string, payload: SkillUpdatePayload): Promise<AgentFlowSkill> {
-  const { data } = await api.patch<AgentFlowSkill>(`${AGENTFLOW_BASE}/skills/${id}`, payload)
+  const { data } = await api.put<AgentFlowSkill>(`${AGENTFLOW_BASE}/skills/${id}`, payload)
   return data
 }
 

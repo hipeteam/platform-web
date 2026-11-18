@@ -265,7 +265,10 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: `repeat(${Math.min(10, totalCups)}, 1fr)`,
+            gridTemplateColumns: {
+              xs: `repeat(${Math.min(5, totalCups)}, 1fr)`,
+              sm: `repeat(${Math.min(10, totalCups)}, 1fr)`,
+            },
             gap: { xs: 0.8, sm: 1.2 },
             my: 2,
           }}

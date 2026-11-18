@@ -17,7 +17,7 @@ export async function createProvider(payload: ProviderCreatePayload): Promise<Ag
 }
 
 export async function updateProvider(id: string, payload: ProviderUpdatePayload): Promise<AgentFlowProvider> {
-  const { data } = await api.patch<AgentFlowProvider>(`${AGENTFLOW_BASE}/providers/${id}`, payload)
+  const { data } = await api.put<AgentFlowProvider>(`${AGENTFLOW_BASE}/providers/${id}`, payload)
   return data
 }
 

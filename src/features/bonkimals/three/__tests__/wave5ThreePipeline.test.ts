@@ -42,16 +42,16 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
   it('adapts fur shell count across desktop, mobile, reducedMotion, and low-tier GPU telemetry', () => {
     const desktop = resolveFurShellConfig({ reducedMotion: false, isMobile: false, hardwareConcurrency: 8, maxTextureSize: 8192, avgFps: 60 });
     expect(desktop.enabled).toBe(true);
-    expect(desktop.shellCount).toBe(12);
+    expect(desktop.shellCount).toBe(5);
     expect(desktop.tier).toBe('desktop');
 
     const mobile = resolveFurShellConfig({ reducedMotion: false, isMobile: true, hardwareConcurrency: 4, maxTextureSize: 4096, avgFps: 58 });
     expect(mobile.enabled).toBe(true);
-    expect(mobile.shellCount).toBe(6);
+    expect(mobile.shellCount).toBe(3);
     expect(mobile.tier).toBe('mobile');
 
     const highPlayerCount = resolveFurShellConfig({ reducedMotion: false, isMobile: false, actorCount: 10 });
-    expect(highPlayerCount.shellCount).toBe(6);
+    expect(highPlayerCount.shellCount).toBe(3);
 
     const reduced = resolveFurShellConfig({ reducedMotion: true, isMobile: false });
     expect(reduced.enabled).toBe(false);
@@ -65,11 +65,11 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(lowGpu.enabled).toBe(false);
   });
 
-  it('builds PlushieFurMaterial with sheen=0.45, sheenRoughness=0.86, zero emissive, lighter sheenColor, and instanced shells', () => {
+  it('builds PlushieFurMaterial with matte plush sheen=0.95, sheenRoughness=0.42, zero emissive, lighter sheenColor, and instanced shells', () => {
     const baseHex = '#E59A4C';
     const mat = createPlushieFurMaterial({ baseHex });
-    expect(mat.sheen).toBe(0.45);
-    expect(mat.sheenRoughness).toBe(0.86);
+    expect(mat.sheen).toBe(0.95);
+    expect(mat.sheenRoughness).toBe(0.42);
     expect(mat.emissiveIntensity).toBe(0.0);
     expect(mat.metalness).toBe(0.0);
 
@@ -99,12 +99,12 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     const shellCfg = resolveFurShellConfig({ isMobile: false });
     const handle = createInstancedFurShellPass(baseMesh, shellCfg, { baseHex });
     expect(handle).not.toBeNull();
-    expect(handle!.geometry.instanceCount).toBe(12);
+    expect(handle!.geometry.instanceCount).toBe(5);
     expect(handle!.mesh.skeleton).toBe(skeleton);
     expect(handle!.mesh.morphTargetInfluences).toBe(baseMesh.morphTargetInfluences);
 
-    handle!.setShellCount(6);
-    expect(handle!.geometry.instanceCount).toBe(6);
+    handle!.setShellCount(3);
+    expect(handle!.geometry.instanceCount).toBe(3);
 
     handle!.dispose();
     mat.dispose();

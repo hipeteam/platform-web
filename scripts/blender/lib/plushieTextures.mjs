@@ -118,9 +118,9 @@ export const SPECIES_SPECS = {
     bellyHex: '#D8F5A2',
     noseHex: '#2B8A3E',
     earInnerHex: '#8CE99A',
-    crownHeight: 1.38,
-    eyeSocketCenter: [0.22, 1.28, 0.21],
-    eyeScale: [1.14, 1.14, 0.78],
+    crownHeight: 1.35,
+    eyeSocketCenter: [0.195, 1.24, 0.255],
+    eyeScale: [1.18, 1.18, 0.84],
     eyeTiltY: 0.16,
     noseCenter: [0, 0.99, 0.415],
     noseScale: [0.52, 0.34, 0.38],
@@ -324,10 +324,10 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
           rgb = mixRgb(rgb, bellyRgb, bellyA);
         }
 
-        // Cheek blush (symmetric left uLoc~0.38, right uLoc~0.62, vLoc~0.62)
-        const blushL = softEllipse(uLoc, vLoc, 0.375, 0.60, 0.052, 0.036, 0.45);
-        const blushR = softEllipse(uLoc, vLoc, 0.625, 0.60, 0.052, 0.036, 0.45);
-        rgb = mixRgb(rgb, blushRgb, Math.max(blushL, blushR) * (speciesId === 'hatde' ? 0.36 : 0.48));
+        // Cheek blush (symmetric left uLoc~0.37, right uLoc~0.63, vLoc~0.59)
+        const blushL = softEllipse(uLoc, vLoc, 0.37, 0.59, 0.058, 0.040, 0.48);
+        const blushR = softEllipse(uLoc, vLoc, 0.63, 0.59, 0.058, 0.040, 0.48);
+        rgb = mixRgb(rgb, blushRgb, Math.max(blushL, blushR) * (speciesId === 'hatde' ? 0.45 : 0.62));
 
         // Species face & body markings
         if (speciesId === 'bo') {

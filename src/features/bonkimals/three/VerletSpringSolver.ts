@@ -24,14 +24,14 @@ interface SpringBoneConfig {
 }
 
 const SPRING_CONFIGS: Record<VerletSpringBoneName, SpringBoneConfig> = {
-  fx_ear_l: { stiffness: 95, damping: 0.84, maxAngle: 0.42, sensitivityPitch: 0.045, sensitivityRoll: 0.04, sensitivitySquash: 0.25, phaseOffset: 0.0 },
-  fx_ear_r: { stiffness: 95, damping: 0.84, maxAngle: 0.42, sensitivityPitch: 0.045, sensitivityRoll: 0.04, sensitivitySquash: 0.25, phaseOffset: 0.2 },
-  fx_tail_1: { stiffness: 80, damping: 0.86, maxAngle: 0.48, sensitivityPitch: 0.035, sensitivityRoll: 0.055, sensitivitySquash: 0.15, phaseOffset: 0.4 },
-  fx_tail_2: { stiffness: 65, damping: 0.85, maxAngle: 0.56, sensitivityPitch: 0.045, sensitivityRoll: 0.075, sensitivitySquash: 0.18, phaseOffset: 0.9 },
-  fx_cheek_l: { stiffness: 135, damping: 0.80, maxAngle: 0.24, sensitivityPitch: 0.02, sensitivityRoll: 0.025, sensitivitySquash: 0.30, phaseOffset: 0.1 },
-  fx_cheek_r: { stiffness: 135, damping: 0.80, maxAngle: 0.24, sensitivityPitch: 0.02, sensitivityRoll: 0.025, sensitivitySquash: 0.30, phaseOffset: 0.1 },
-  fx_belly: { stiffness: 120, damping: 0.82, maxAngle: 0.26, sensitivityPitch: 0.03, sensitivityRoll: 0.02, sensitivitySquash: 0.35, phaseOffset: 0.0 },
-  fx_species_crown: { stiffness: 110, damping: 0.83, maxAngle: 0.34, sensitivityPitch: 0.04, sensitivityRoll: 0.04, sensitivitySquash: 0.22, phaseOffset: 0.3 },
+  fx_ear_l: { stiffness: 88, damping: 0.78, maxAngle: 0.48, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.0 },
+  fx_ear_r: { stiffness: 88, damping: 0.78, maxAngle: 0.48, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.2 },
+  fx_tail_1: { stiffness: 74, damping: 0.80, maxAngle: 0.54, sensitivityPitch: 0.042, sensitivityRoll: 0.065, sensitivitySquash: 0.18, phaseOffset: 0.4 },
+  fx_tail_2: { stiffness: 60, damping: 0.79, maxAngle: 0.62, sensitivityPitch: 0.052, sensitivityRoll: 0.085, sensitivitySquash: 0.22, phaseOffset: 0.9 },
+  fx_cheek_l: { stiffness: 125, damping: 0.76, maxAngle: 0.28, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
+  fx_cheek_r: { stiffness: 125, damping: 0.76, maxAngle: 0.28, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
+  fx_belly: { stiffness: 110, damping: 0.78, maxAngle: 0.30, sensitivityPitch: 0.035, sensitivityRoll: 0.025, sensitivitySquash: 0.40, phaseOffset: 0.0 },
+  fx_species_crown: { stiffness: 100, damping: 0.79, maxAngle: 0.38, sensitivityPitch: 0.046, sensitivityRoll: 0.046, sensitivitySquash: 0.26, phaseOffset: 0.3 },
 };
 
 interface VerletBoneState {

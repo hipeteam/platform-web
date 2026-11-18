@@ -50,10 +50,10 @@ export function resolveFurShellConfig(options: FurShellTelemetryOptions = {}): F
   }
 
   if (isMobile || actorCount >= 8) {
-    return { enabled: true, shellCount: 6, furLength: 0.018, furDroop: 0.004, tier: 'mobile' };
+    return { enabled: true, shellCount: 3, furLength: 0.008, furDroop: 0.002, tier: 'mobile' };
   }
 
-  return { enabled: true, shellCount: 12, furLength: 0.022, furDroop: 0.005, tier: 'desktop' };
+  return { enabled: true, shellCount: 5, furLength: 0.010, furDroop: 0.0025, tier: 'desktop' };
 }
 
 export function computeLighterSheenColor(hex: string): THREE.Color {

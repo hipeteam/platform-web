@@ -325,10 +325,10 @@ class PartMeshBuilder {
       if (role === 'mouth') {
         if (y < mouthCenterY) {
           deltas[3][i * 3 + 1] = -0.044;
-          deltas[3][i * 3 + 2] = 0.012;
+          deltas[3][i * 3 + 2] = 0.032;
         } else {
           deltas[3][i * 3 + 1] = 0.010;
-          deltas[3][i * 3 + 2] = 0.008;
+          deltas[3][i * 3 + 2] = 0.026;
         }
       } else if (role === 'beak_lower') {
         deltas[3][i * 3 + 1] = -0.042;
@@ -343,7 +343,7 @@ class PartMeshBuilder {
       if (role === 'mouth') {
         deltas[4][i * 3] = -x * 0.42;
         deltas[4][i * 3 + 1] = -0.010;
-        deltas[4][i * 3 + 2] = 0.008;
+        deltas[4][i * 3 + 2] = 0.028;
       } else if (role === 'beak_lower') {
         deltas[4][i * 3 + 1] = -0.016;
       } else if (role === 'body' && z > 0.20 && y > 1.12 && y < 1.24 && Math.abs(x) < 0.18) {
@@ -395,14 +395,14 @@ function sampleUnifiedBodyProfile(speciesId, uLoc, vLoc) {
   // Base radius envelope (hip -> chubby belly -> neck -> cheeks -> skull -> crown)
   const profileKeys = [
     [0.00, 0.08],
-    [0.08, 0.27],
-    [0.22, 0.365], // chubby belly
-    [0.36, 0.335], // chest
-    [0.44, 0.305], // plush neck (gentle, no harsh pinch)
-    [0.56, 0.445], // lower cheeks
-    [0.68, 0.475], // cheek peak
-    [0.82, 0.425], // forehead
-    [0.94, 0.255],
+    [0.08, 0.29],
+    [0.22, 0.390], // chubby belly
+    [0.36, 0.365], // chest
+    [0.44, 0.355], // plush neck (gentle, no harsh pinch)
+    [0.56, 0.480], // lower cheeks
+    [0.68, 0.515], // plump chibi cheek peak
+    [0.82, 0.445], // forehead
+    [0.94, 0.265],
     [1.00, 0.035],
   ];
 
@@ -430,11 +430,11 @@ function sampleUnifiedBodyProfile(speciesId, uLoc, vLoc) {
   if (speciesId === 'com') {
     // Frog: wider smiling cheeks + twin raised eye-domes on crown
     if (vLoc > 0.44) {
-      rx *= 1.13;
-      rz *= 0.95;
+      rx *= 1.11;
+      rz *= 0.96;
     }
-    const domeL = Math.exp(-(Math.pow(sinT + 0.55, 2) / 0.09 + Math.pow(vLoc - 0.86, 2) / 0.012));
-    const domeR = Math.exp(-(Math.pow(sinT - 0.55, 2) / 0.09 + Math.pow(vLoc - 0.86, 2) / 0.012));
+    const domeL = Math.exp(-(Math.pow(sinT + 0.48, 2) / 0.085 + Math.pow(vLoc - 0.85, 2) / 0.012));
+    const domeR = Math.exp(-(Math.pow(sinT - 0.48, 2) / 0.085 + Math.pow(vLoc - 0.85, 2) / 0.012));
     const dome = (domeL + domeR) * smoothstep(-0.2, 0.4, cosT);
     yOff += dome * 0.085;
     rz += dome * 0.04;
@@ -920,7 +920,7 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     }
   }
 
-  // 7. Snout / Duck Beak & Mouth Pocket (Primitive 3)
+  // 7. Snout / Duck Beak, Curved Smile Tube & Mouth Pocket (Primitive 3 + Dark Smile on Eye Primitive)
   const snU = isLod1 ? 5 : 12;
   const snV = isLod1 ? 3 : 8;
   const [nx, ny, nz] = spec.noseCenter;
@@ -930,19 +930,73 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     // Upper duck bill + hinged lower duck bill (mouth_open hinges lower bill down!)
     snout.addEllipsoid(snV, snU, UV_ATLAS.snout, [nx, ny + 0.012, nz + 0.015], [0.056 * nsx, 0.036 * nsy, 0.056 * nsz], 0, { head: 1.0 }, { role: 'beak_upper' });
     snout.addEllipsoid(snV - 1, snU - 2, UV_ATLAS.snout, [nx, ny - 0.016, nz + 0.005], [0.048 * nsx, 0.026 * nsy, 0.048 * nsz], 0, { head: 1.0 }, { role: 'beak_lower' });
-  } else {
+  } else if (speciesId !== 'com') {
+    // Frog (com) has no protruding button nose — just its cute wide smile!
     snout.addEllipsoid(snV, snU, UV_ATLAS.snout, [nx, ny, nz], [0.056 * nsx, 0.056 * nsy, 0.056 * nsz], 0, { head: 1.0 }, { role: 'nose' });
   }
 
-  // Sculpted plush mouth pocket (sits cleanly on muzzle/smile curve and opens on mouth_open / mouth_ouch)
+  // Cute curved dark smile tube (restored from original sculpted look)
+  const smileSegs = isLod1 ? 6 : 12;
+  const smileRing = isLod1 ? 3 : 4;
+  if (speciesId === 'com') {
+    // Wide happy frog smile arc hugging the front cheek curve
+    const rTube = 0.010;
+    eye.addQuadGrid(
+      smileSegs,
+      smileRing,
+      UV_ATLAS.eye_l,
+      (uLoc, vLoc) => {
+        const sx = -0.145 + vLoc * 0.290;
+        const sy = 0.875 - Math.sin(vLoc * Math.PI) * 0.044;
+        const szBase = 0.448 - (sx * sx) * 0.65;
+        const ang = uLoc * Math.PI * 2;
+        const nyOff = Math.sin(ang) * rTube;
+        const nzOff = Math.cos(ang) * rTube;
+        return {
+          pos: [sx, sy + nyOff, szBase + nzOff],
+          center: [sx, sy, szBase],
+          weights: { head: 1.0 },
+          role: { role: 'smile' },
+        };
+      },
+      { capBottom: true, capTop: true },
+    );
+  } else if (speciesId !== 'bep') {
+    // Classic cute ':3' double-U plushie smile
+    const mY = speciesId === 'hatde' ? 0.905 : 0.882;
+    const mZ = speciesId === 'hatde' ? 0.545 : 0.495;
+    const rTube = 0.007;
+    for (const side of [-1, 1]) {
+      eye.addQuadGrid(
+        isLod1 ? 4 : 6,
+        smileRing,
+        UV_ATLAS.eye_l,
+        (uLoc, vLoc) => {
+          const sx = side * (vLoc * 0.050);
+          const sy = mY - Math.sin(vLoc * Math.PI) * 0.016;
+          const szBase = mZ - (sx * sx) * 0.8;
+          const ang = uLoc * Math.PI * 2;
+          return {
+            pos: [sx, sy + Math.sin(ang) * rTube, szBase + Math.cos(ang) * rTube],
+            center: [sx, sy, szBase],
+            weights: { head: 1.0 },
+            role: { role: 'smile' },
+          };
+        },
+        { capBottom: true, capTop: true },
+      );
+    }
+  }
+
+  // Sculpted plush mouth pocket (tucked cleanly behind smile at rest; pops open on mouth_open / mouth_ouch)
   const mouthY = speciesId === 'hatde' ? 0.895 : speciesId === 'com' ? 0.865 : 0.872;
-  const mouthZ = speciesId === 'hatde' ? 0.515 : 0.468;
+  const mouthZ = (speciesId === 'hatde' ? 0.515 : 0.468) - 0.024;
   snout.addEllipsoid(
     isLod1 ? 3 : 5,
     isLod1 ? 6 : 10,
     UV_ATLAS.mouth,
     [0, mouthY, mouthZ],
-    [0.052, 0.018, 0.016],
+    [0.038, 0.014, 0.010],
     0,
     { head: 1.0 },
     { role: 'mouth' },

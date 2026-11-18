@@ -83,10 +83,10 @@ export function computePhysicsBlendWeight(actionState: string, muscleStrength = 
     return 1.0 - Math.min(muscle, 0.04);
   }
   if (actionState === 'stunned') {
-    return 1.0 - Math.min(muscle, 0.35);
+    return 1.0 - Math.min(muscle, 0.20);
   }
   if (actionState === 'recovering') {
-    return 1.0 - Math.min(muscle, 0.55);
+    return 1.0 - Math.min(muscle, 0.45);
   }
   return 1.0 - muscle;
 }
@@ -175,8 +175,8 @@ export function computeFacialMorphWeights(input: FacialMorphInput): MorphWeights
   const eyesHappy = !isKo && isHappy ? 1.0 : 0.0;
   const blink = eyesX > 0.25 || eyesHappy > 0.25 ? 0.0 : periodicBlink;
 
-  const squash = clamp01((1.0 - squashY) * 2.8);
-  const stretch = clamp01((squashY - 1.0) * 2.8);
+  const squash = clamp01((1.0 - squashY) * 3.4);
+  const stretch = clamp01((squashY - 1.0) * 3.4);
 
   return {
     blink: clamp01(blink),

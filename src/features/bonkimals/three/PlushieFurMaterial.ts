@@ -68,15 +68,15 @@ export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): TH
     baseHex,
     customColorHex = null,
     sourceMaterial = null,
-    sssWrap = 0.48,
-    sssStrength = 0.32,
+    sssWrap = 0.55,
+    sssStrength = 0.38,
     stitchNormalMap = null,
   } = options;
 
   const activeHex = customColorHex ?? baseHex;
   const sheenColor = computeLighterSheenColor(activeHex);
   const srcStd = sourceMaterial instanceof THREE.MeshStandardMaterial ? sourceMaterial : null;
-  const normalMap = stitchNormalMap ?? srcStd?.normalMap ?? getFallbackStitchNormalTexture();
+  const normalMap = stitchNormalMap ?? srcStd?.normalMap ?? null;
 
   const defaultCol = new THREE.Color(baseHex);
   const customCol = new THREE.Color(activeHex);
@@ -86,13 +86,13 @@ export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): TH
     color: new THREE.Color('#ffffff'),
     map: srcStd?.map ?? null,
     normalMap: normalMap ?? null,
-    normalScale: new THREE.Vector2(0.78, 0.78),
+    normalScale: new THREE.Vector2(0.16, 0.16),
     roughnessMap: srcStd?.roughnessMap ?? null,
-    roughness: 0.90,
+    roughness: 0.94,
     metalness: 0.0,
-    specularIntensity: 0.04,
-    sheen: 0.45,
-    sheenRoughness: 0.86,
+    specularIntensity: 0.03,
+    sheen: 0.95,
+    sheenRoughness: 0.42,
     sheenColor,
     clearcoat: 0.0,
     vertexColors: Boolean(srcStd?.vertexColors),

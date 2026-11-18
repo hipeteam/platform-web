@@ -16,22 +16,21 @@ export interface UpgradedMeshResources {
 /** Per-skinType material overrides applied on top of createPlushieFurMaterial defaults. */
 function applySkinTypeOverrides(mat: THREE.MeshPhysicalMaterial, skinType: PlushieSkinType): void {
   if (skinType === 'smooth') {
-    // Amphibian / reptile: glossy smooth skin, slight clearcoat, NO fur sheen
-    mat.roughness = 0.68;
-    mat.sheen = 0.18;
-    mat.sheenRoughness = 0.72;
-    mat.clearcoat = 0.30;
-    mat.clearcoatRoughness = 0.38;
-    mat.specularIntensity = 0.12;
-  } else if (skinType === 'feather') {
-    // Bird (duck): soft feathers, slightly less rough than fur
-    mat.roughness = 0.78;
-    mat.sheen = 0.35;
-    mat.sheenRoughness = 0.80;
+    // Amphibian / reptile: soft matte plush look without plastic clearcoat glare
+    mat.roughness = 0.88;
+    mat.sheen = 0.85;
+    mat.sheenRoughness = 0.45;
     mat.clearcoat = 0.0;
-    mat.specularIntensity = 0.06;
+    mat.specularIntensity = 0.05;
+  } else if (skinType === 'feather') {
+    // Bird (duck): soft matte feathers
+    mat.roughness = 0.90;
+    mat.sheen = 0.90;
+    mat.sheenRoughness = 0.42;
+    mat.clearcoat = 0.0;
+    mat.specularIntensity = 0.04;
   }
-  // 'fur' keeps createPlushieFurMaterial defaults: roughness 0.90, sheen 0.45, sheenRoughness 0.86
+  // 'fur' keeps createPlushieFurMaterial defaults: roughness 0.94, sheen 0.95, sheenRoughness 0.42
   mat.needsUpdate = true;
 }
 

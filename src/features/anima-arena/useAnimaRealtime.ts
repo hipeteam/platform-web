@@ -1,9 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { ConnectionStatus, Creature, PvpDuelState, TurnCombatEvent, PvpMatchResult, ElementType } from "./types";
+import type { ConnectionStatus, Creature, PvpDuelState, TurnCombatEvent, PvpMatchResult } from "./types";
 import { fetchRealtimeTicket } from "./api";
-import { resolveRealtimeWebSocketUrl } from "./services/realtimeWebSocketUrl";
+import { buildRealtimeWebSocketUrl } from "@/core/realtime";
 import { pvpEloService, type PvpEloProfile } from "./services/pvpEloService";
 import { getGuestProfile } from "./guest-auth";
+import {
+  DEFAULT_PVP_STAGE_ID,
+  DEFAULT_PVP_TURN_SECONDS,
+  MAX_PVP_SQUAD_SIZE,
+  buildActionSubmitPayload,
+  buildSquadPayload,
+  getPvpStageLabel,
+  resolveAuthoritativeTeamsFromTurn,
+  sanitizePvpStageId,
+  serverFighterToCreature,
+  serverFighterToOpponentUnit,
+} from "./services/pvpProtocol";
 import {
   createChallengeId,
   createRoomCode,
@@ -31,32 +43,6 @@ interface UseAnimaRealtimeOptions {
   displayName?: string;
   rating?: number;
   petName?: string;
-}
-
-function creatureToChallengePet(pet: Creature & { formationSlot?: number }): PvpChallengePet {
-  return {
-    petId: pet.id,
-    speciesId: pet.species_id,
-    name: pet.nickname || pet.name,
-    level: pet.level,
-    stars: pet.stars || 1,
-    bond: pet.bond,
-    isShiny: Boolean(pet.is_shiny),
-    equippedRune: pet.equipped_rune,
-    element: pet.element,
-    maxHp: pet.max_hp,
-    currentHp: pet.current_hp,
-    atk: pet.attack,
-    def: pet.defense,
-    spd: pet.speed,
-    formationSlot: pet.formationSlot,
-    skills: pet.skills?.map((skill) => ({
-      id: skill.id,
-      name: skill.name,
-      power: skill.power,
-      energyCost: skill.energyCost,
-    })),
-  };
 }
 
 interface ServerEnvelope {
@@ -102,7 +88,10 @@ export function useAnimaRealtime({
   const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const turnTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const reconnectBackoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const unmountedRef = useRef(false);
+  const autoReconnectAttemptRef = useRef(0);
 
   const activePetRef = useRef<Creature | null>(null);
   const activeTeamRef = useRef<Creature[]>([]);
@@ -324,133 +313,169 @@ export function useAnimaRealtime({
         setIncomingRoomInvite(null);
         if (pvpStateRef.current && !pvpStateRef.current.isFinished) break;
         setIsQueueing(false);
-        const roomId = (data.roomId as string) || `pvp_${Date.now()}`;
-        const ticket = (data.ticket as string) || "live_ticket";
-        const oppData = data.opponent as {
+
+        const roomId = String(data.roomId || `pvp_${Date.now()}`);
+        const ticket = String(data.ticket || "live_ticket");
+        const stageId = sanitizePvpStageId(
+          typeof data.stageId === "string"
+            ? data.stageId
+            : typeof data.stage_id === "string"
+              ? data.stage_id
+              : DEFAULT_PVP_STAGE_ID,
+        );
+        const oppData = (data.opponent as {
           playerId?: string;
           guestId?: string;
           rating?: number;
           nickname?: string;
-          pet?: {
-            petId?: string;
-            speciesId?: string;
-            name?: string;
-            level?: number;
-            stars?: number;
-            bond?: number;
-            isShiny?: boolean;
-            equippedRune?: string;
-            element?: ElementType;
-            maxHp?: number;
-            currentHp?: number;
-            atk?: number;
-            def?: number;
-            spd?: number;
-            skills?: Array<{ id: string; name?: string; power?: number }>;
-          };
-        };
+          pet?: Record<string, unknown>;
+          team?: Array<Record<string, unknown>>;
+        } | undefined) || {};
 
-        const oppId = oppData?.playerId || "opponent_tamer";
-        const oppRating = oppData?.rating || 1000;
-        const oppPetRaw = oppData?.pet;
+        const oppId = oppData.playerId || "opponent_tamer";
+        const oppGuestId = String(oppData.guestId || oppId);
+        const oppRating = Number(oppData.rating || 1000);
+        opponentGuestIdRef.current = oppGuestId;
 
-        const opponentPet = {
-          petId: oppPetRaw?.petId || `pet_${oppId}`,
-          speciesId: oppPetRaw?.speciesId || "",
-          name: oppPetRaw?.name || oppData?.nickname || "Linh thú đối thủ",
-          level: oppPetRaw?.level || 1,
-          stars: oppPetRaw?.stars || 1,
-          bond: oppPetRaw?.bond || 0,
-          isShiny: Boolean(oppPetRaw?.isShiny),
-          equippedRune: oppPetRaw?.equippedRune,
-          element: oppPetRaw?.element || ("fire" as ElementType),
-          maxHp: oppPetRaw?.maxHp || 1000,
-          currentHp: oppPetRaw?.currentHp || 1000,
-          atk: oppPetRaw?.atk || 120,
-          def: oppPetRaw?.def || 60,
-          spd: oppPetRaw?.spd || 100,
-          skills: oppPetRaw?.skills,
-        };
-        const myPetRaw = data.yourPet as typeof oppPetRaw | undefined;
-        const localMyPet = activePetRef.current;
-        const authoritativeMyPet = localMyPet && myPetRaw ? {
-          ...localMyPet,
-          species_id: myPetRaw.speciesId || localMyPet.species_id,
-          name: myPetRaw.name || localMyPet.name,
-          element: (myPetRaw.element || localMyPet.element) as ElementType,
-          max_hp: myPetRaw.maxHp || localMyPet.max_hp,
-          current_hp: myPetRaw.currentHp || myPetRaw.maxHp || localMyPet.current_hp,
-          attack: myPetRaw.atk || localMyPet.attack,
-          defense: myPetRaw.def || localMyPet.defense,
-          speed: myPetRaw.spd || localMyPet.speed,
-          skills: myPetRaw.skills?.map((skill) => ({
-            id: skill.id,
-            name: skill.name || skill.id,
-            type: "physical",
-            power: skill.power || 0,
-            energyCost: 0,
-          })) || localMyPet.skills,
-        } : localMyPet;
+        const rawOppTeam = Array.isArray(oppData.team) && oppData.team.length > 0
+          ? oppData.team
+          : Array.isArray(data.opponentTeam) && (data.opponentTeam as unknown[]).length > 0
+            ? (data.opponentTeam as Array<Record<string, unknown>>)
+            : oppData.pet
+              ? [oppData.pet]
+              : [];
 
-        if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-          socketRef.current.send(
-            JSON.stringify({
-              protocol: "v1",
-              type: "ROOM_JOIN",
-              ticket,
-              roomId,
-            })
-          );
-        }
+        const opponentTeam = rawOppTeam.length > 0
+          ? rawOppTeam.slice(0, MAX_PVP_SQUAD_SIZE).map((item, idx) => serverFighterToOpponentUnit(item, idx))
+          : [serverFighterToOpponentUnit({ petId: `pet_${oppId}`, name: oppData.nickname || "Linh thú đối thủ" }, 0)];
 
-        opponentGuestIdRef.current = String(oppData?.guestId || "");
+        const rawMyTeam = Array.isArray(data.yourTeam) && (data.yourTeam as unknown[]).length > 0
+          ? (data.yourTeam as Array<Record<string, unknown>>)
+          : data.yourPet
+            ? [data.yourPet as Record<string, unknown>]
+            : [];
 
-        const rawOppTeam = ((oppData as { team?: Array<Record<string, unknown>> })?.team || (data as { opponentTeam?: Array<Record<string, unknown>> })?.opponentTeam);
-        const opponentTeam = Array.isArray(rawOppTeam) && rawOppTeam.length > 0
-          ? rawOppTeam.map((item, idx) => ({
-              petId: String(item.petId || item.id || `opp_pet_${idx}`),
-              speciesId: String(item.speciesId || item.species_id || ""),
-              name: String(item.name || "Linh thú"),
-              element: String(item.element || "fire"),
-              maxHp: Number(item.maxHp || item.max_hp || 1000),
-              currentHp: Number(item.currentHp ?? item.current_hp ?? item.maxHp ?? item.max_hp ?? 1000),
-              atk: Number(item.atk || item.attack || 100),
-              def: Number(item.def || item.defense || 50),
-              spd: Number(item.spd || item.speed || 100),
-              skills: Array.isArray(item.skills) ? (item.skills as Array<{ id: string; name?: string; power?: number }>) : undefined,
-              formationSlot: typeof item.formationSlot === "number" ? item.formationSlot : idx,
-              level: Number(item.level || 1),
-              stars: Number(item.stars || 1),
-            }))
-          : [{
-              ...opponentPet,
-              formationSlot: 0,
-            }];
+        const myTeam = rawMyTeam.length > 0
+          ? rawMyTeam.slice(0, MAX_PVP_SQUAD_SIZE).map((item, idx) => serverFighterToCreature(item, idx))
+          : (activeTeamRef.current.length > 0
+              ? activeTeamRef.current.slice(0, MAX_PVP_SQUAD_SIZE)
+              : activePetRef.current
+                ? [activePetRef.current]
+                : [serverFighterToCreature({}, 0)]);
 
-        const currentActiveTeam = activeTeamRef.current;
-        const myTeam = currentActiveTeam && currentActiveTeam.length > 0
-          ? currentActiveTeam
-          : [authoritativeMyPet!];
+        const leadMyPet = myTeam.find((pet) => pet.current_hp > 0) ?? myTeam[0];
+        const leadOppPet = opponentTeam.find((pet) => pet.currentHp > 0) ?? opponentTeam[0];
 
         setPvpState({
           roomId,
           ticket,
-          currentTurn: 1,
-          turnDeadline: new Date(Date.now() + 15000).toISOString(),
+          stageId,
+          currentTurn: Number(data.turn || 1),
+          turnDeadline: String(
+            data.turnDeadline || new Date(Date.now() + DEFAULT_PVP_TURN_SECONDS * 1000).toISOString(),
+          ),
           myPlayerId: sessionId,
           opponentPlayerId: oppId,
+          opponentGuestId: oppGuestId,
           opponentRating: oppRating,
-          myPet: authoritativeMyPet!,
-          opponentPet,
+          myPet: leadMyPet,
+          opponentPet: leadOppPet,
           myTeam,
           opponentTeam,
           myActionSubmitted: false,
           recentEvents: [],
-          combatLogs: [`⚔️ Ghép trận thành công! Đối thủ: ${oppData?.nickname || oppId} (${oppRating} Elo)`],
+          combatLogs: [
+            `⚔️ Ghép trận ${myTeam.length}v${opponentTeam.length} (${getPvpStageLabel(stageId)})! Đối thủ: ${oppData.nickname || oppId} (${oppRating} Elo)`,
+          ],
           isFinished: false,
           opponentDisconnected: false,
-          disconnectGraceSeconds: 60,
+          disconnectGraceSeconds: 30,
         });
+        break;
+      }
+
+      case "MATCH_RESUMED": {
+        setRealtimeError("");
+        setIsQueueing(false);
+        if (reconnectTimerRef.current) clearInterval(reconnectTimerRef.current);
+        setReconnectCountdown(0);
+
+        const roomId = String(data.roomId || pvpStateRef.current?.roomId || "");
+        if (!roomId) break;
+
+        const turn = Math.max(1, Number(data.turn || pvpStateRef.current?.currentTurn || 1));
+        const stageId = sanitizePvpStageId(
+          typeof data.stageId === "string"
+            ? data.stageId
+            : typeof data.stage_id === "string"
+              ? data.stage_id
+              : pvpStateRef.current?.stageId || DEFAULT_PVP_STAGE_ID,
+        );
+        const rawMyTeam = Array.isArray(data.yourTeam)
+          ? (data.yourTeam as Array<Record<string, unknown>>)
+          : [];
+        const rawOppTeam = Array.isArray(data.opponentTeam)
+          ? (data.opponentTeam as Array<Record<string, unknown>>)
+          : [];
+
+        const resumedMyTeam = rawMyTeam.length > 0
+          ? rawMyTeam.slice(0, MAX_PVP_SQUAD_SIZE).map((item, idx) => serverFighterToCreature(item, idx))
+          : pvpStateRef.current?.myTeam || [];
+        const resumedOppTeam = rawOppTeam.length > 0
+          ? rawOppTeam.slice(0, MAX_PVP_SQUAD_SIZE).map((item, idx) => serverFighterToOpponentUnit(item, idx))
+          : pvpStateRef.current?.opponentTeam || [];
+
+        if (resumedMyTeam.length === 0 || resumedOppTeam.length === 0) break;
+
+        const leadMyPet = resumedMyTeam.find((p) => p.current_hp > 0) ?? resumedMyTeam[0];
+        const leadOppPet = resumedOppTeam.find((p) => p.currentHp > 0) ?? resumedOppTeam[0];
+        const oppData = (data.opponent as Record<string, unknown> | undefined) || {};
+        const oppPlayerId = String(oppData.playerId || pvpStateRef.current?.opponentPlayerId || "opponent_tamer");
+        const oppGuestId = String(oppData.guestId || pvpStateRef.current?.opponentGuestId || oppPlayerId);
+        opponentGuestIdRef.current = oppGuestId;
+
+        setTurnSecondsLeft(Number(data.turnSecondsLeft || DEFAULT_PVP_TURN_SECONDS));
+        setPvpState((prev) => ({
+          roomId,
+          ticket: String(data.ticket || prev?.ticket || "resumed_ticket"),
+          stageId,
+          currentTurn: turn,
+          turnDeadline: String(
+            data.turnDeadline || new Date(Date.now() + DEFAULT_PVP_TURN_SECONDS * 1000).toISOString(),
+          ),
+          myPlayerId: sessionId,
+          opponentPlayerId: oppPlayerId,
+          opponentGuestId: oppGuestId,
+          opponentRating: Number(oppData.rating || prev?.opponentRating || 1000),
+          myPet: leadMyPet,
+          opponentPet: leadOppPet,
+          myTeam: resumedMyTeam,
+          opponentTeam: resumedOppTeam,
+          myActionSubmitted: Boolean(data.myActionSubmitted),
+          recentEvents: prev?.recentEvents || [],
+          combatLogs: [
+            ...(prev?.combatLogs || []),
+            `🔄 Đã kết nối lại trận đấu ở lượt ${turn} (${getPvpStageLabel(stageId)}).`,
+          ],
+          isFinished: false,
+          opponentDisconnected: false,
+          disconnectGraceSeconds: 30,
+        }));
+        break;
+      }
+
+      case "OPPONENT_RECONNECTED": {
+        if (reconnectTimerRef.current) clearInterval(reconnectTimerRef.current);
+        setReconnectCountdown(0);
+        setPvpState((prev) =>
+          prev
+            ? {
+                ...prev,
+                opponentDisconnected: false,
+                combatLogs: [...prev.combatLogs, "🟢 Đối thủ đã kết nối lại trận đấu."],
+              }
+            : null,
+        );
         break;
       }
 
@@ -472,72 +497,74 @@ export function useAnimaRealtime({
         break;
 
       case "PVP_TURN_RESOLVED": {
-        const turn = (data.turn as number) || (pvpStateRef.current?.currentTurn ?? 1);
-        const events = (data.events as TurnCombatEvent[]) || [];
+        const turn = Number(data.turn || pvpStateRef.current?.currentTurn || 1);
+        const events = Array.isArray(data.events) ? (data.events as TurnCombatEvent[]) : [];
+        const teams = data.teams as
+          | { a?: Array<Record<string, unknown>>; b?: Array<Record<string, unknown>> }
+          | undefined;
+        const resolvedStageId =
+          typeof data.stageId === "string"
+            ? sanitizePvpStageId(data.stageId)
+            : typeof data.stage_id === "string"
+              ? sanitizePvpStageId(data.stage_id)
+              : undefined;
         const isFinished = Boolean(data.isFinished);
         const result = data.result as PvpMatchResult | undefined;
 
         setPvpState((prev) => {
           if (!prev) return null;
 
-          let updatedMyTeam = prev.myTeam ?? [prev.myPet];
-          let updatedOpponentTeam = prev.opponentTeam ?? [prev.opponentPet];
+          const reconciled = resolveAuthoritativeTeamsFromTurn({
+            prev,
+            teams,
+            events,
+            sessionId,
+            guestId,
+          });
           const newLogs: string[] = [];
 
           for (const ev of events) {
             const isMe = ev.actorId === sessionId || ev.actorId === guestId;
             const actorName = isMe
-              ? (updatedMyTeam.find((pet) => pet.id === ev.actorPetId)?.nickname || prev.myPet.name)
-              : (updatedOpponentTeam.find((pet) => pet.petId === ev.actorPetId)?.name || prev.opponentPet.name);
+              ? (reconciled.myTeam.find((pet) => pet.id === ev.actorPetId)?.nickname ||
+                  reconciled.myTeam.find((pet) => pet.id === ev.actorPetId)?.name ||
+                  prev.myPet.name)
+              : (reconciled.opponentTeam.find((pet) => pet.petId === ev.actorPetId)?.name ||
+                  prev.opponentPet.name);
 
-            const isHeal = ev.actionType === "heal" || (typeof ev.healAmount === "number" && ev.healAmount > 0 && ev.damageDealt === 0);
+            const isHeal =
+              ev.actionType === "heal" ||
+              (typeof ev.healAmount === "number" && ev.healAmount > 0 && ev.damageDealt === 0);
             const isSupport = ev.actionType === "support";
 
             if (isHeal) {
               const targetName = isMe
-                ? (updatedMyTeam.find((pet) => pet.id === ev.targetPetId)?.nickname || "đồng minh")
-                : (updatedOpponentTeam.find((pet) => pet.petId === ev.targetPetId)?.name || "đồng minh");
-              newLogs.push(`${actorName} sử dụng thảo dược/kỹ năng trị liệu! Hồi ${ev.healAmount ?? 0} máu cho ${targetName}! 💚`);
+                ? (reconciled.myTeam.find((pet) => pet.id === ev.targetPetId)?.nickname || "đồng minh")
+                : (reconciled.opponentTeam.find((pet) => pet.petId === ev.targetPetId)?.name || "đồng minh");
+              newLogs.push(
+                `${actorName} kích hoạt hồi phục! Hồi ${ev.healAmount ?? 0} máu cho ${targetName}! 💚`,
+              );
             } else if (isSupport) {
-              newLogs.push(`${actorName} kích hoạt hiệu ứng hỗ trợ phòng thủ! 🛡️`);
+              newLogs.push(
+                `${actorName} kích hoạt hỗ trợ phòng thủ${ev.shieldAmount ? ` (+${ev.shieldAmount} giáp)` : ""}! 🛡️`,
+              );
             } else {
               const critText = ev.isCrit ? " [CHÍ MẠNG! 🔥]" : "";
-              const elemText = ev.elementMultiplier && ev.elementMultiplier > 1.0
-                ? " 🔥 [KHẮC HỆ (x1.4)!]"
-                : ev.elementMultiplier && ev.elementMultiplier < 1.0
-                ? " 🛡️ [BỊ KHÁNG (x0.75)!]"
-                : "";
-              const hybridHealText = ev.healAmount && ev.healAmount > 0 ? ` (Đồng thời hồi ${ev.healAmount} HP cho đồng minh!)` : "";
-              newLogs.push(`${actorName} tung chiêu! Gây ${ev.damageDealt} sát thương!${critText}${elemText}${hybridHealText}`);
-            }
-
-            if (isHeal || isSupport) {
-              if (isMe) {
-                updatedMyTeam = updatedMyTeam.map((pet) => (
-                  pet.id === ev.targetPetId ? { ...pet, current_hp: ev.targetHpRemaining } : pet
-                ));
-              } else {
-                updatedOpponentTeam = updatedOpponentTeam.map((pet) => (
-                  pet.petId === ev.targetPetId ? { ...pet, currentHp: ev.targetHpRemaining } : pet
-                ));
-              }
-            } else {
-              if (isMe) {
-                updatedOpponentTeam = updatedOpponentTeam.map((pet) => (
-                  pet.petId === ev.targetPetId ? { ...pet, currentHp: ev.targetHpRemaining } : pet
-                ));
-              } else {
-                updatedMyTeam = updatedMyTeam.map((pet) => (
-                  pet.id === ev.targetPetId ? { ...pet, current_hp: ev.targetHpRemaining } : pet
-                ));
-              }
+              const elemText =
+                ev.elementMultiplier && ev.elementMultiplier > 1.0
+                  ? " 🔥 [KHẮC HỆ]"
+                  : ev.elementMultiplier && ev.elementMultiplier < 1.0
+                    ? " 🛡️ [BỊ KHÁNG]"
+                    : "";
+              const hybridHealText =
+                ev.healAmount && ev.healAmount > 0
+                  ? ` (+${ev.healAmount} HP đồng minh)`
+                  : "";
+              newLogs.push(
+                `${actorName} tung chiêu gây ${ev.damageDealt} sát thương!${critText}${elemText}${hybridHealText}`,
+              );
             }
           }
-
-          const activeMyPet = updatedMyTeam.find((pet) => pet.current_hp > 0) ?? updatedMyTeam[0] ?? prev.myPet;
-          const updatedOpponentPet = updatedOpponentTeam.find((pet) => pet.petId === prev.opponentPet.petId)
-            ?? updatedOpponentTeam.find((pet) => pet.currentHp > 0)
-            ?? prev.opponentPet;
 
           if (!isFinished) {
             newLogs.push(`--- LƯỢT ${turn + 1} BẮT ĐẦU ---`);
@@ -545,12 +572,14 @@ export function useAnimaRealtime({
 
           return {
             ...prev,
-            currentTurn: Math.max(prev.currentTurn + (isFinished ? 0 : 1), turn + 1),
+            stageId: resolvedStageId || prev.stageId,
+            currentTurn: isFinished ? turn : Math.max(prev.currentTurn + 1, turn + 1),
+            turnDeadline: new Date(Date.now() + DEFAULT_PVP_TURN_SECONDS * 1000).toISOString(),
             myActionSubmitted: false,
-            myPet: activeMyPet,
-            opponentPet: updatedOpponentPet,
-            myTeam: updatedMyTeam,
-            opponentTeam: updatedOpponentTeam,
+            myPet: reconciled.myPet,
+            opponentPet: reconciled.opponentPet,
+            myTeam: reconciled.myTeam,
+            opponentTeam: reconciled.opponentTeam,
             recentEvents: events,
             combatLogs: [...prev.combatLogs, ...newLogs],
             isFinished,
@@ -597,9 +626,12 @@ export function useAnimaRealtime({
       case "OPPONENT_DISCONNECTED":
       case "PLAYER_DISCONNECTED": {
         const discPlayerId = (data.disconnectedPlayerId || data.playerId) as string;
+        const graceSeconds = Math.max(5, Number(data.graceSeconds || 30));
         if (discPlayerId !== sessionId && discPlayerId !== guestId) {
-          setPvpState((prev) => (prev ? { ...prev, opponentDisconnected: true, disconnectGraceSeconds: 30 } : null));
-          setReconnectCountdown(30);
+          setPvpState((prev) =>
+            prev ? { ...prev, opponentDisconnected: true, disconnectGraceSeconds: graceSeconds } : null,
+          );
+          setReconnectCountdown(graceSeconds);
 
           if (reconnectTimerRef.current) clearInterval(reconnectTimerRef.current);
           reconnectTimerRef.current = setInterval(() => {
@@ -754,22 +786,26 @@ export function useAnimaRealtime({
       setConnectionStatus("CONNECTING");
       setRealtimeError("");
 
-      // Attempt to obtain ticket from backend
+      // Attempt to obtain a fresh single-use WS ticket from backend
       const ticketRes = await fetchRealtimeTicket(guestId);
-      const wsUrl = ticketRes.ws_url || targetWsUrlRef.current || "/api/battle-pets/ws/pvp/lobby";
-      targetWsUrlRef.current = wsUrl;
+      const rawWsUrl = wsUrlOverride || ticketRes.ws_url || "/api/anima-arena/ws/pvp/lobby";
+      targetWsUrlRef.current = rawWsUrl;
 
-      const normalizedWsUrl = resolveRealtimeWebSocketUrl(
-        wsUrl,
-        window.location.origin,
-        import.meta.env.VITE_API_URL,
-        import.meta.env.DEV,
-        import.meta.env.VITE_WS_HOST,
+      const normalizedWsUrl = buildRealtimeWebSocketUrl(
+        rawWsUrl,
+        { ticket: ticketRes.ticket || undefined },
+        {
+          pageOrigin: window.location.origin,
+          apiBaseUrl: import.meta.env.VITE_API_URL,
+          isDevelopment: Boolean(import.meta.env.DEV),
+          wsHost: import.meta.env.VITE_WS_HOST,
+        },
       );
       const ws = new WebSocket(normalizedWsUrl);
       socketRef.current = ws;
 
       ws.onopen = () => {
+        autoReconnectAttemptRef.current = 0;
         setConnectionStatus("CONNECTED");
         setRealtimeError("");
         ws.send(JSON.stringify({
@@ -802,6 +838,24 @@ export function useAnimaRealtime({
         setConnectionStatus("DISCONNECTED");
         setIsQueueing(false);
         if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
+
+        // If a duel is still live, auto-reconnect with a fresh ticket to trigger MATCH_RESUMED.
+        if (
+          !unmountedRef.current &&
+          pvpStateRef.current &&
+          !pvpStateRef.current.isFinished &&
+          autoReconnectAttemptRef.current < 5
+        ) {
+          const attempt = autoReconnectAttemptRef.current;
+          autoReconnectAttemptRef.current += 1;
+          const delayMs = Math.min(8000, 1200 * Math.pow(2, attempt));
+          if (reconnectBackoffTimerRef.current) clearTimeout(reconnectBackoffTimerRef.current);
+          reconnectBackoffTimerRef.current = setTimeout(() => {
+            if (!unmountedRef.current && pvpStateRef.current && !pvpStateRef.current.isFinished) {
+              void connect();
+            }
+          }, delayMs);
+        }
       };
 
       ws.onerror = () => {
@@ -812,7 +866,7 @@ export function useAnimaRealtime({
       setConnectionStatus("OFFLINE");
       setRealtimeError(error instanceof Error ? error.message : "Không thể kết nối máy chủ PvP.");
     }
-  }, [guestId, sessionId]);
+  }, [guestId, sessionId, wsUrlOverride]);
 
   const publishPresence = useCallback(() => {
     const snapshot = {
@@ -878,10 +932,13 @@ export function useAnimaRealtime({
 
   // Clean up on unmount
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
       if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
       if (turnTimerRef.current) clearInterval(turnTimerRef.current);
       if (reconnectTimerRef.current) clearInterval(reconnectTimerRef.current);
+      if (reconnectBackoffTimerRef.current) clearTimeout(reconnectBackoffTimerRef.current);
       if (presenceTimerRef.current) clearInterval(presenceTimerRef.current);
       if (socketRef.current) {
         socketRef.current.close();
@@ -891,9 +948,17 @@ export function useAnimaRealtime({
 
   // User actions
   const joinQueue = useCallback(
-    async (myPet: Creature, rating = 1000, team: Creature[] = []) => {
+    async (
+      myPet: Creature,
+      rating = 1000,
+      team: Creature[] = [],
+      stageId = DEFAULT_PVP_STAGE_ID,
+    ) => {
+      const normalizedStageId = sanitizePvpStageId(stageId);
+      const boundedTeam = (team.length > 0 ? team : [myPet]).slice(0, MAX_PVP_SQUAD_SIZE);
+      const squad = buildSquadPayload(boundedTeam, myPet);
       activePetRef.current = myPet;
-      activeTeamRef.current = team.length > 0 ? team : [myPet];
+      activeTeamRef.current = boundedTeam;
       activeRatingRef.current = rating;
       setIsQueueing(true);
 
@@ -914,30 +979,11 @@ export function useAnimaRealtime({
             guestId,
             nickname: displayNameRef.current,
             rating,
-            team: (activeTeamRef.current.length > 0 ? activeTeamRef.current : [myPet]).map(creatureToChallengePet),
-            pet: {
-              petId: myPet.id,
-              speciesId: myPet.species_id,
-              name: myPet.nickname || myPet.name,
-              level: myPet.level,
-              stars: myPet.stars || 1,
-              bond: myPet.bond,
-              isShiny: Boolean(myPet.is_shiny),
-              equippedRune: myPet.equipped_rune,
-              element: myPet.element.toUpperCase(),
-              maxHp: myPet.max_hp,
-              currentHp: myPet.current_hp,
-              atk: myPet.attack,
-              def: myPet.defense,
-              spd: myPet.speed,
-              skills: myPet.skills.map((s) => ({
-                id: s.id,
-                name: s.name,
-                power: s.power,
-                multiplier: s.multiplier || (s.power ? s.power / 50 : 1.2),
-                energyCost: s.energyCost || 15,
-              })),
-            },
+            stageId: normalizedStageId,
+            stage_id: normalizedStageId,
+            squad,
+            team: squad,
+            pet: squad[0],
           })
         );
       };
@@ -966,14 +1012,22 @@ export function useAnimaRealtime({
   }, [sessionId]);
 
   const sendChallenge = useCallback(
-    async (targetCode: string, myPet: Creature, myRating = 1000, team: Creature[] = []) => {
+    async (
+      targetCode: string,
+      myPet: Creature,
+      myRating = 1000,
+      team: Creature[] = [],
+      stageId = DEFAULT_PVP_STAGE_ID,
+    ) => {
       const live = listLivePeers(Date.now(), sessionId, guestId);
       const target = resolveInviteTarget(targetCode, live, sessionId, guestId);
       if (!target) return false;
-      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
-      const leadPet = creatureToChallengePet(myPet);
+      const normalizedStageId = sanitizePvpStageId(stageId);
+      const boundedTeam = (team.length ? team : [myPet]).slice(0, MAX_PVP_SQUAD_SIZE);
+      const teamPets = buildSquadPayload(boundedTeam, myPet);
+      const leadPet = teamPets[0];
       activePetRef.current = myPet;
-      activeTeamRef.current = team.length > 0 ? team : [myPet];
+      activeTeamRef.current = boundedTeam;
       activeRatingRef.current = myRating;
       const challenge: PvpChallenge = {
         id: createChallengeId(),
@@ -1001,6 +1055,8 @@ export function useAnimaRealtime({
             type: "CHALLENGE_CREATE",
             playerId: sessionId,
             targetPlayerId: challenge.toSessionId,
+            stageId: normalizedStageId,
+            stage_id: normalizedStageId,
             challenge,
           })
         );
@@ -1036,13 +1092,14 @@ export function useAnimaRealtime({
 
   const acceptChallenge = useCallback(
     (challenge: PvpChallenge, myPet: Creature, myRating = 1000, team: Creature[] = []) => {
-      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
+      const boundedTeam = (team.length ? team : [myPet]).slice(0, MAX_PVP_SQUAD_SIZE);
+      const teamPets = buildSquadPayload(boundedTeam, myPet);
       activePetRef.current = myPet;
-      activeTeamRef.current = team.length > 0 ? team : [myPet];
+      activeTeamRef.current = boundedTeam;
       activeRatingRef.current = myRating;
       updateChallengeStatus(challenge.id, "accepted");
       setIncomingChallenge(null);
-      const accepterPet = creatureToChallengePet(myPet);
+      const accepterPet = teamPets[0];
       const socket = socketRef.current;
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(
@@ -1054,6 +1111,7 @@ export function useAnimaRealtime({
             sessionId,
             pet: accepterPet,
             team: teamPets,
+            squad: teamPets,
             rating: myRating,
           })
         );
@@ -1063,29 +1121,25 @@ export function useAnimaRealtime({
   );
 
   const submitTurnAction = useCallback(
-    (skillId: string, targetId: string) => {
+    (skillId: string, targetId?: string) => {
       if (!pvpState || pvpState.isFinished || pvpState.myActionSubmitted) return;
+
+      const payload = buildActionSubmitPayload({
+        pvpState,
+        sessionId,
+        guestId,
+        skillId,
+        targetId,
+      });
 
       // Send the action only to the authoritative match server.
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-        socketRef.current.send(
-          JSON.stringify({
-            protocol: "v1",
-            type: "ACTION_SUBMIT",
-            roomId: pvpState.roomId,
-            turnId: pvpState.currentTurn,
-            sessionId,
-            petInstanceId: pvpState.myPet.id,
-            skillId,
-            targetId,
-          })
-        );
+        socketRef.current.send(JSON.stringify(payload));
       }
 
       setPvpState((prev) => (prev ? { ...prev, myActionSubmitted: true } : null));
-
     },
-    [pvpState, sessionId]
+    [pvpState, sessionId, guestId]
   );
 
   const refreshLobbyPeers = useCallback(() => {
@@ -1096,12 +1150,19 @@ export function useAnimaRealtime({
   }, [publishPresence, sessionId]);
 
   const createRoom = useCallback(
-    async (myPet: Creature, myRating = 1000, team: Creature[] = []): Promise<PvpCustomRoom> => {
+    async (
+      myPet: Creature,
+      myRating = 1000,
+      team: Creature[] = [],
+      stageId = DEFAULT_PVP_STAGE_ID,
+    ): Promise<PvpCustomRoom> => {
       const roomCode = createRoomCode();
-      const leadPet = creatureToChallengePet(myPet);
-      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
+      const normalizedStageId = sanitizePvpStageId(stageId);
+      const boundedTeam = (team.length ? team : [myPet]).slice(0, MAX_PVP_SQUAD_SIZE);
+      const teamPets = buildSquadPayload(boundedTeam, myPet);
+      const leadPet = teamPets[0];
       activePetRef.current = myPet;
-      activeTeamRef.current = team.length > 0 ? team : [myPet];
+      activeTeamRef.current = boundedTeam;
       activeRatingRef.current = myRating;
       const room: PvpCustomRoom = {
         roomCode,
@@ -1135,8 +1196,11 @@ export function useAnimaRealtime({
             sessionId,
             guestId,
             roomCode,
+            stageId: normalizedStageId,
+            stage_id: normalizedStageId,
             pet: leadPet,
             team: teamPets,
+            squad: teamPets,
           })
         );
       }
@@ -1185,10 +1249,11 @@ export function useAnimaRealtime({
     async (roomCode: string, myPet: Creature, myRating = 1000, team: Creature[] = []): Promise<boolean> => {
       const code = roomCode.trim().toUpperCase();
       if (!code) return false;
-      const leadPet = creatureToChallengePet(myPet);
-      const teamPets = (team.length ? team : [myPet]).slice(0, 6).map(creatureToChallengePet);
+      const boundedTeam = (team.length ? team : [myPet]).slice(0, MAX_PVP_SQUAD_SIZE);
+      const teamPets = buildSquadPayload(boundedTeam, myPet);
+      const leadPet = teamPets[0];
       activePetRef.current = myPet;
-      activeTeamRef.current = team.length > 0 ? team : [myPet];
+      activeTeamRef.current = boundedTeam;
       activeRatingRef.current = myRating;
 
       if (!socketRef.current || socketRef.current.readyState >= WebSocket.CLOSING) {
@@ -1205,6 +1270,7 @@ export function useAnimaRealtime({
             roomCode: code,
             pet: leadPet,
             team: teamPets,
+            squad: teamPets,
           })
         );
       }

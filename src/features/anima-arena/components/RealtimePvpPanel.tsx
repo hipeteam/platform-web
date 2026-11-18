@@ -27,9 +27,11 @@ import {
   ExitToApp as LeaveIcon,
   Group as GroupIcon,
   CheckCircle as ReadyIcon,
+  EmojiEvents as TrophyIcon,
 } from '@mui/icons-material';
 import { getOrCreateGuestId, resolveTrainerName, setGuestDisplayName } from '../guest-auth';
 import { useAuth } from '@/lib/auth-context';
+import { fetchPvpLeaderboard, fetchPvpProfile, type PvpLeaderboardEntry } from '../api';
 import type { Creature, ElementType, CombatRole } from '../types';
 import type { PlayerBeast } from '../types/beast.types';
 import { useAnimaRealtime } from '../useAnimaRealtime';
@@ -39,6 +41,7 @@ import { beastInventoryService } from '../services/beastInventoryService';
 import { BEAST_CATALOG } from '../services/beastCatalog';
 import { createCombatantState } from '../services/combatDamageEngine';
 import { pvpEloService, type PvpEloProfile } from '../services/pvpEloService';
+import { DEFAULT_PVP_STAGE_ID } from '../services/pvpProtocol';
 
 export function playerBeastToCreature(beast: PlayerBeast): Creature {
   const species = BEAST_CATALOG[beast.speciesId] || BEAST_CATALOG.ember_lizard;
@@ -100,6 +103,10 @@ export function RealtimePvpPanel({
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
   const [inviteHint, setInviteHint] = useState('');
+  const [selectedStageId, setSelectedStageId] = useState<string>(DEFAULT_PVP_STAGE_ID);
+  const [leaderboard, setLeaderboard] = useState<PvpLeaderboardEntry[]>([]);
+  const [leaderboardTotalPlayers, setLeaderboardTotalPlayers] = useState<number>(0);
+  const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
 
   const handleReorderFormation = (fromSlot: number, toSlot: number) => {
     if (fromSlot === toSlot) return;
@@ -187,6 +194,59 @@ export function RealtimePvpPanel({
     setLoading(false);
   }, [guestId, selectedBeastId, teamProp, beastsProp]);
 
+  const refreshServerPvpData = useCallback(async () => {
+    setLeaderboardLoading(true);
+    const [lbResult, profileResult] = await Promise.allSettled([
+      fetchPvpLeaderboard(20),
+      fetchPvpProfile(guestId),
+    ]);
+    if (lbResult.status === 'fulfilled') {
+      setLeaderboard(Array.isArray(lbResult.value.entries) ? lbResult.value.entries : []);
+      setLeaderboardTotalPlayers(Number(lbResult.value.total_players || 0));
+    }
+    if (profileResult.status === 'fulfilled') {
+      setEloProfile(
+        pvpEloService.syncFromServer(guestId, {
+          rating: Number(profileResult.value.rating || 1000),
+          wins: Number(profileResult.value.wins || 0),
+          losses: Number(profileResult.value.losses || 0),
+          streak: Number(profileResult.value.streak || 0),
+        }),
+      );
+    }
+    setLeaderboardLoading(false);
+  }, [guestId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLeaderboardLoading(true);
+      const [lbResult, profileResult] = await Promise.allSettled([
+        fetchPvpLeaderboard(20),
+        fetchPvpProfile(guestId),
+      ]);
+      if (cancelled) return;
+      if (lbResult.status === 'fulfilled') {
+        setLeaderboard(Array.isArray(lbResult.value.entries) ? lbResult.value.entries : []);
+        setLeaderboardTotalPlayers(Number(lbResult.value.total_players || 0));
+      }
+      if (profileResult.status === 'fulfilled') {
+        setEloProfile(
+          pvpEloService.syncFromServer(guestId, {
+            rating: Number(profileResult.value.rating || 1000),
+            wins: Number(profileResult.value.wins || 0),
+            losses: Number(profileResult.value.losses || 0),
+            streak: Number(profileResult.value.streak || 0),
+          }),
+        );
+      }
+      setLeaderboardLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [guestId, realtime.pvpState?.isFinished]);
+
   useEffect(() => {
     if (realtime.pvpState?.isFinished) {
       setEloProfile(pvpEloService.getProfile(guestId));
@@ -228,10 +288,15 @@ export function RealtimePvpPanel({
   void onUpdateTeam;
 
   const handleJoinQueue = useCallback(
-    (pet: Creature) => {
-      void realtime.joinQueue(pet, eloProfile.rating, teamCreatures);
+    (pet: Creature, stageIdOverride?: string) => {
+      void realtime.joinQueue(
+        pet,
+        eloProfile.rating,
+        teamCreatures,
+        stageIdOverride || selectedStageId,
+      );
     },
-    [realtime, eloProfile.rating, teamCreatures],
+    [realtime, eloProfile.rating, teamCreatures, selectedStageId],
   );
 
   const inviteTarget = useCallback(
@@ -240,7 +305,13 @@ export function RealtimePvpPanel({
         setInviteHint('Chọn linh thú trước khi mời.');
         return;
       }
-      const sent = await realtime.sendChallenge(targetId, selectedCreature, eloProfile.rating, teamCreatures);
+      const sent = await realtime.sendChallenge(
+        targetId,
+        selectedCreature,
+        eloProfile.rating,
+        teamCreatures,
+        selectedStageId,
+      );
       if (!sent) {
         setInviteHint('Người chơi chưa mở sảnh PvP. Hãy thử lại khi họ online.');
         return;
@@ -248,7 +319,7 @@ export function RealtimePvpPanel({
       setInviteHint('Đã gửi lời mời PvP.');
       setInviteCode('');
     },
-    [eloProfile.rating, realtime, selectedCreature, teamCreatures],
+    [eloProfile.rating, realtime, selectedCreature, teamCreatures, selectedStageId],
   );
 
   const handleCreateRoom = async () => {
@@ -256,7 +327,12 @@ export function RealtimePvpPanel({
       setInviteHint('Chọn linh thú trước khi tạo phòng.');
       return;
     }
-    const room = await realtime.createRoom(selectedCreature, eloProfile.rating, teamCreatures);
+    const room = await realtime.createRoom(
+      selectedCreature,
+      eloProfile.rating,
+      teamCreatures,
+      selectedStageId,
+    );
     setInviteHint(`Đã tạo phòng ${room.roomCode}! Hãy chia sẻ mã hoặc mời bạn bè.`);
   };
 
@@ -284,7 +360,12 @@ export function RealtimePvpPanel({
       setInviteHint('Chọn linh thú trước khi mời.');
       return;
     }
-    const room = await realtime.createRoom(selectedCreature, eloProfile.rating, teamCreatures);
+    const room = await realtime.createRoom(
+      selectedCreature,
+      eloProfile.rating,
+      teamCreatures,
+      selectedStageId,
+    );
     await realtime.inviteToRoom(room.roomCode, targetSessionId);
     setInviteHint(`Đã tạo phòng ${room.roomCode} và gửi lời mời đến ${peerName || 'đối thủ'}!`);
   };
@@ -855,11 +936,14 @@ export function RealtimePvpPanel({
       )}
 
       {/* MATCHMAKING & LOBBY */}
-      <Box sx={{ flex: 'none', display: 'flex' }}>
+      <Box sx={{ flex: 'none', display: 'flex', width: '100%', minWidth: 0 }}>
         <PvpDuelArena
           myPet={selectedCreature}
           myTeam={teamCreatures}
           formation={formation}
+          guestId={guestId}
+          stageId={selectedStageId}
+          onChangeStageId={setSelectedStageId}
           isQueueing={realtime.isQueueing}
           pvpState={realtime.pvpState}
           turnSecondsLeft={realtime.turnSecondsLeft}
@@ -888,6 +972,112 @@ export function RealtimePvpPanel({
             compact={false}
           />
         </Box>
+      )}
+
+      {/* AUTHORITATIVE ELO LEADERBOARD */}
+      {!realtime.pvpState && !realtime.isQueueing && (
+        <Card
+          data-testid="pvp-elo-leaderboard"
+          variant="outlined"
+          sx={{
+            p: { xs: 1.4, sm: 2 },
+            borderRadius: 2.5,
+            borderColor: 'rgba(250,204,21,0.28)',
+            background: 'linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(9,13,24,0.96) 100%)',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+              <TrophyIcon sx={{ color: '#fbbf24', fontSize: 20 }} />
+              <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc' }}>
+                Bảng xếp hạng Elo PvP
+              </Typography>
+              {leaderboardTotalPlayers > 0 && (
+                <Chip
+                  size="small"
+                  label={`${leaderboardTotalPlayers} đấu sĩ`}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: 'rgba(250,204,21,0.14)', color: '#fde047' }}
+                />
+              )}
+            </Box>
+            <Button
+              size="small"
+              startIcon={<RefreshIcon />}
+              disabled={leaderboardLoading}
+              onClick={() => void refreshServerPvpData()}
+              sx={{ minWidth: 0, textTransform: 'none', fontWeight: 700, fontSize: '0.74rem' }}
+            >
+              Làm mới
+            </Button>
+          </Box>
+
+          {leaderboardLoading && leaderboard.length === 0 ? (
+            <Box sx={{ py: 2, display: 'flex', justifyContent: 'center' }}>
+              <CircularProgress size={20} />
+            </Box>
+          ) : leaderboard.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              Chưa có dữ liệu xếp hạng từ máy chủ hoặc đang ngoại tuyến.
+            </Typography>
+          ) : (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.7 }}>
+              {leaderboard.slice(0, 10).map((entry) => {
+                const isSelf = entry.guest_id === guestId;
+                return (
+                  <Box
+                    key={`${entry.rank}-${entry.guest_id}`}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                      flexWrap: 'wrap',
+                      px: 1.2,
+                      py: 0.7,
+                      borderRadius: 1.5,
+                      bgcolor: isSelf ? 'rgba(56,189,248,0.14)' : 'rgba(255,255,255,0.03)',
+                      border: isSelf ? '1px solid rgba(56,189,248,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.9, minWidth: 0 }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 900,
+                          minWidth: 24,
+                          color: entry.rank === 1 ? '#fbbf24' : entry.rank === 2 ? '#cbd5e1' : entry.rank === 3 ? '#f97316' : '#94a3b8',
+                        }}
+                      >
+                        #{entry.rank}
+                      </Typography>
+                      <Typography variant="body2" fontWeight={800} noWrap sx={{ color: '#f8fafc', maxWidth: { xs: 140, sm: 220 } }}>
+                        {entry.display_name || entry.guest_id}
+                        {isSelf ? ' (Bạn)' : ''}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                      <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
+                        {entry.wins}T-{entry.losses}B
+                        {entry.streak > 1 ? ` · 🔥${entry.streak}` : ''}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        label={`${entry.rating} Elo`}
+                        sx={{
+                          height: 22,
+                          fontWeight: 900,
+                          fontSize: '0.72rem',
+                          bgcolor: 'rgba(56,189,248,0.16)',
+                          color: '#38bdf8',
+                        }}
+                      />
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+        </Card>
       )}
 
       {/* Quick Challenge Dialog */}

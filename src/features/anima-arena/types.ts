@@ -12,6 +12,8 @@ export interface PetSkill {
   cooldownTurns?: number;
   desc?: string;
   healPercent?: number;
+  shieldPercent?: number;
+  isAoe?: boolean;
   category?: string;
   healTarget?: string;
   effectType?: string;
@@ -80,6 +82,7 @@ export interface PvpRatingChange {
 export interface PvpMatchResult {
   matchId: string;
   roomId: string;
+  stageId?: string;
   status: "FINISHED" | "ANNULLED" | "DRAW";
   winnerId?: string;
   loserId?: string;
@@ -96,53 +99,47 @@ export interface TurnCombatEvent {
   skillId: string;
   actionType?: "attack" | "heal" | "support";
   targetPetId?: string;
+  targetGuestId?: string;
+  targetIndex?: number;
   damageDealt: number;
   healAmount?: number;
+  shieldAmount?: number;
   elementMultiplier?: number;
   targetHpRemaining: number;
   isCrit: boolean;
 }
 
+export interface PvpOpponentUnit {
+  petId: string;
+  speciesId?: string;
+  name: string;
+  element: string;
+  role?: string;
+  maxHp: number;
+  currentHp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  skills?: PetSkill[];
+  formationSlot?: number;
+  level?: number;
+  stars?: number;
+}
+
 export interface PvpDuelState {
   roomId: string;
   ticket: string;
+  stageId: string;
   currentTurn: number;
   turnDeadline: string;
   myPlayerId: string;
   opponentPlayerId: string;
+  opponentGuestId?: string;
   opponentRating: number;
   myPet: Creature;
-  opponentPet: {
-    petId: string;
-    speciesId?: string;
-    name: string;
-    element: string;
-    maxHp: number;
-    currentHp: number;
-    atk: number;
-    def: number;
-    spd: number;
-    skills?: Array<{ id: string; name?: string; power?: number }>;
-    formationSlot?: number;
-    level?: number;
-    stars?: number;
-  };
+  opponentPet: PvpOpponentUnit;
   myTeam?: Creature[];
-  opponentTeam?: Array<{
-    petId: string;
-    speciesId?: string;
-    name: string;
-    element: string;
-    maxHp: number;
-    currentHp: number;
-    atk: number;
-    def: number;
-    spd: number;
-    skills?: Array<{ id: string; name?: string; power?: number }>;
-    formationSlot?: number;
-    level?: number;
-    stars?: number;
-  }>;
+  opponentTeam?: PvpOpponentUnit[];
   myActionSubmitted: boolean;
   recentEvents: TurnCombatEvent[];
   combatLogs: string[];

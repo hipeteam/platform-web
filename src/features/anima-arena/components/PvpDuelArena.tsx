@@ -25,16 +25,25 @@ import type { Creature, PvpDuelState, ElementType } from "../types";
 import type { PlayerBeast } from "../types/beast.types";
 import { CombatArena2D } from "./CombatArena2D";
 import { combatAudio } from "../services/combatAudio";
+import {
+  DEFAULT_PVP_STAGE_ID,
+  MAX_PVP_SQUAD_SIZE,
+  PVP_ARENA_STAGES,
+  getPvpStageLabel,
+} from "../services/pvpProtocol";
 
 interface PvpDuelArenaProps {
   myPet: Creature | null;
   myTeam?: Creature[];
   formation?: (PlayerBeast | null)[];
+  guestId?: string;
+  stageId?: string;
+  onChangeStageId?: (stageId: string) => void;
   isQueueing: boolean;
   pvpState: PvpDuelState | null;
   turnSecondsLeft: number;
   reconnectCountdown: number;
-  onJoinQueue: (pet: Creature) => void;
+  onJoinQueue: (pet: Creature, stageId?: string) => void;
   onLeaveQueue: () => void;
   onSubmitAction: (skillId: string, targetId: string) => void;
   onResetMatch: () => void;
@@ -45,6 +54,9 @@ interface PvpDuelArenaProps {
 export function PvpDuelArena({
   myPet,
   myTeam,
+  guestId,
+  stageId: stageIdProp,
+  onChangeStageId,
   isQueueing,
   pvpState,
   turnSecondsLeft,
@@ -57,6 +69,12 @@ export function PvpDuelArena({
   inviteSlot,
 }: PvpDuelArenaProps) {
   const logContainerRef = useRef<HTMLDivElement>(null);
+  const [localStageId, setLocalStageId] = useState(DEFAULT_PVP_STAGE_ID);
+  const activeStageId = stageIdProp || localStageId;
+  const setStage = (next: string) => {
+    setLocalStageId(next);
+    onChangeStageId?.(next);
+  };
 
   // --------------------------------------------------------------------------
   // Practice / 2D Animation Showcase Mode with Bot AI
@@ -357,11 +375,41 @@ export function PvpDuelArena({
             </Box>
           ) : (
             <Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.2, flexWrap: "wrap" }}>
                 <Typography variant="caption" color="text.secondary">
                   Linh thú đại diện:
                 </Typography>
                 <Chip size="small" label={myPet.nickname || myPet.name} color="primary" sx={{ fontWeight: 800 }} />
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`Đội hình ${Math.min(MAX_PVP_SQUAD_SIZE, Math.max(1, myTeam?.length || 1))}/4`}
+                  sx={{ fontWeight: 800 }}
+                />
+              </Box>
+              <Box sx={{ mb: 1.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.6, fontWeight: 700 }}>
+                  Sân đấu PvP:
+                </Typography>
+                <Box sx={{ display: "flex", gap: 0.6, flexWrap: "wrap" }}>
+                  {PVP_ARENA_STAGES.map((stage) => {
+                    const selected = activeStageId === stage.id;
+                    return (
+                      <Chip
+                        key={stage.id}
+                        size="small"
+                        clickable
+                        data-testid={`pvp-stage-${stage.id}`}
+                        label={stage.label}
+                        title={stage.desc}
+                        color={selected ? "info" : "default"}
+                        variant={selected ? "filled" : "outlined"}
+                        onClick={() => setStage(stage.id)}
+                        sx={{ fontWeight: selected ? 800 : 600 }}
+                      />
+                    );
+                  })}
+                </Box>
               </Box>
               <Button
                 fullWidth
@@ -380,9 +428,10 @@ export function PvpDuelArena({
               </Button>
               <Button
                 fullWidth
-                variant="outlined"
+                variant="contained"
+                data-testid="pvp-join-queue-btn"
                 startIcon={<RadarIcon sx={{ fontSize: 20 }} />}
-                onClick={() => onJoinQueue(myPet)}
+                onClick={() => onJoinQueue(myPet, activeStageId)}
                 sx={{
                   fontWeight: 900,
                   textTransform: "none",
@@ -400,7 +449,7 @@ export function PvpDuelArena({
                   },
                 }}
               >
-                Xếp hạng · Đội hình 4v4
+                Xếp hạng · Đội hình {Math.min(MAX_PVP_SQUAD_SIZE, Math.max(1, myTeam?.length || 1))}v{Math.min(MAX_PVP_SQUAD_SIZE, Math.max(1, myTeam?.length || 1))}
               </Button>
             </Box>
           )}
@@ -421,8 +470,13 @@ export function PvpDuelArena({
     ? 'Đã gửi hành động · đang chờ đối thủ/giải quyết.'
     : 'Lượt của bạn — chọn kỹ năng và mục tiêu (nếu có).';
 
+  const squadFormatLabel = `${pvpState.myTeam?.length || 1}v${pvpState.opponentTeam?.length || 1}`;
+  const isMeMatchWinner =
+    pvpState.result?.winnerId === pvpState.myPlayerId ||
+    (Boolean(guestId) && pvpState.result?.winnerId === guestId);
+
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, width: "100%", minWidth: 0 }}>
       {/* Disconnect Alert Banner */}
       {pvpState.opponentDisconnected && !pvpState.isFinished && (
         <Alert severity="warning" icon={<WarningIcon />}>
@@ -441,7 +495,7 @@ export function PvpDuelArena({
         }}
       >
         <Typography variant="caption" sx={{ fontWeight: 900, color: "#e2e8f0", display: "block" }}>
-          Hiệp {pvpState.currentTurn} · {turnSecondsLeft}s {pvpState.myActionSubmitted ? '· Đã khóa' : '· Chờ hành động'}
+          Hiệp {pvpState.currentTurn} · {turnSecondsLeft}s · {squadFormatLabel} · {getPvpStageLabel(pvpState.stageId)} {pvpState.myActionSubmitted ? '· Đã khóa' : '· Chờ hành động'}
         </Typography>
         <Typography variant="caption" sx={{ color: "#cbd5e1", display: "block" }}>
           {duelPrompt}
@@ -466,6 +520,8 @@ export function PvpDuelArena({
         isActionSubmitted={pvpState.myActionSubmitted}
         onSelectSkill={(skillId, targetId) => onSubmitAction(skillId, targetId || opp.petId)}
         combatLogs={pvpState.combatLogs}
+        recentEvents={pvpState.recentEvents}
+        isAuthoritativePvp
       />
 
       {/* Live Combat Log Terminal */}
@@ -503,7 +559,7 @@ export function PvpDuelArena({
         <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
           <TrophyIcon color="warning" sx={{ fontSize: 48, mb: 1 }} />
           <Typography variant="h5" fontWeight="bold">
-            {pvpState.result?.winnerId === pvpState.myPlayerId
+            {isMeMatchWinner
               ? "Thắng"
               : pvpState.result?.status === "ANNULLED"
               ? "Hủy"
@@ -512,14 +568,17 @@ export function PvpDuelArena({
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {pvpState.result?.status === "ANNULLED"
               ? "Trận đấu bị hủy/không tính kết quả theo máy chủ."
-              : pvpState.result?.winnerId === pvpState.myPlayerId
+              : isMeMatchWinner
               ? "Bạn đã giành chiến thắng."
               : "Bạn đã thua trận đấu."}
           </Typography>
         </DialogTitle>
         <DialogContent sx={{ textAlign: "center", overflowY: "auto" }}>
           {pvpState.result?.ratingChanges.map((change) => {
-            if (change.playerId === pvpState.myPlayerId) {
+            if (
+              change.playerId === pvpState.myPlayerId ||
+              (guestId && (change.guestId === guestId || change.playerId === guestId))
+            ) {
               const deltaPrefix = change.delta > 0 ? "+" : "";
               return (
                 <Box key={change.playerId} sx={{ py: 2 }}>

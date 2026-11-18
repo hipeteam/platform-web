@@ -9,6 +9,42 @@ export interface RealtimeTicketResponse {
   expires_at: number;
 }
 
+export interface PvpLeaderboardEntry {
+  rank: number;
+  guest_id: string;
+  display_name: string;
+  avatar_species_id: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  streak: number;
+  updated_at: string;
+}
+
+export interface PvpLeaderboardResponse {
+  total_players: number;
+  entries: PvpLeaderboardEntry[];
+}
+
+export interface PvpProfileResponse {
+  guest_id: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  streak: number;
+}
+
+export interface PvpMatchHistoryEntry {
+  id: string;
+  room_id: string;
+  player_a_guest_id: string;
+  player_b_guest_id: string;
+  winner_guest_id: string | null;
+  status: string;
+  turns_total: number;
+  settled_at: string;
+}
+
 export const FALLBACK_STARTERS: StarterSpecies[] = [
   {
     id: "ember_wolf",
@@ -203,7 +239,7 @@ export async function fetchRealtimeTicket(
   roomId = "lobby"
 ): Promise<RealtimeTicketResponse> {
   try {
-    const { data } = await api.post<RealtimeTicketResponse>("/battle-pets/realtime/ticket", {
+    const { data } = await api.post<RealtimeTicketResponse>("/anima-arena/pvp/ticket", {
       guest_id: guestId,
       room_id: roomId,
     });
@@ -211,6 +247,30 @@ export async function fetchRealtimeTicket(
   } catch (error) {
     throw new Error(getApiErrorMessage(error, "Không thể lấy vé kết nối Realtime"));
   }
+}
+
+export async function fetchPvpLeaderboard(limit = 20): Promise<PvpLeaderboardResponse> {
+  const { data } = await api.get<PvpLeaderboardResponse>("/anima-arena/pvp/leaderboard", {
+    params: { limit },
+  });
+  return data;
+}
+
+export async function fetchPvpProfile(guestId: string): Promise<PvpProfileResponse> {
+  const { data } = await api.get<PvpProfileResponse>("/anima-arena/pvp/profile", {
+    params: { guest_id: guestId },
+  });
+  return data;
+}
+
+export async function fetchPvpMatches(
+  guestId?: string,
+  limit = 10
+): Promise<PvpMatchHistoryEntry[]> {
+  const { data } = await api.get<PvpMatchHistoryEntry[]>("/anima-arena/pvp/matches", {
+    params: { ...(guestId ? { guest_id: guestId } : {}), limit },
+  });
+  return data;
 }
 
 export async function trainCreature(guestId: string, creatureId: string): Promise<Creature> {

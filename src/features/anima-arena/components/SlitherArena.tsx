@@ -5,6 +5,14 @@ import {
   getRankTier,
   submitMatchToBackend,
 } from "../services/slitherCareerService";
+import {
+  fetchSlitherOnlineStatus,
+  issueSlitherTicketAndWsUrl,
+  sanitizeSlitherRoomId,
+  type SlitherInboundEnvelope,
+  type SlitherPeerData,
+} from "../services/slitherRealtimeService";
+import { SocketEngine } from "@/core/realtime";
 import { beastInventoryService } from "../services/beastInventoryService";
 import { generateRandomNickname } from "../services/nicknameService";
 import { detectSnakeHit, resolveHeadOnDeath, checkWallCollision, getCollisionBounds, getWallProximity, calculateTurnSpeed, calculateBotDifficulty, isHeadNearBodyAabb, clampViewportToWorld, type CollisionBounds } from "../slitherCollision";
@@ -377,7 +385,7 @@ export function SlitherArena() {
   const [selectedSkin, setSelectedSkin] = useState<string>("gold");
   const [onlineCount, setOnlineCount] = useState<number>(1);
   const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
-  const wsRef = useRef<WebSocket | null>(null);
+  const socketEngineRef = useRef<SocketEngine<SlitherInboundEnvelope> | null>(null);
   const matchReceiptRef = useRef<string | null>(null);
   const pendingMatchRecordRef = useRef<Omit<Parameters<typeof submitMatchToBackend>[0], "player_id" | "match_receipt"> | null>(null);
 
@@ -766,148 +774,167 @@ export function SlitherArena() {
     setEarnedReward(null);
   };
 
-  // Unified Realtime Multiplayer: WebSocket (cross-device room) + BroadcastChannel per room
+  const handlePeerMessage = useCallback((type: string, data?: SlitherPeerData) => {
+    if (!data) return;
+
+    if (type === "MATCH_RECEIPT") {
+      const receipt = typeof data.receipt === "string" ? data.receipt : "";
+      if (receipt) {
+        matchReceiptRef.current = receipt;
+        if (pendingMatchRecordRef.current) {
+          void submitMatchToBackend({
+            ...pendingMatchRecordRef.current,
+            player_id: playerIdRef.current,
+            match_receipt: receipt,
+          });
+          pendingMatchRecordRef.current = null;
+          matchReceiptRef.current = null;
+        }
+      }
+    } else if (type === "SYNC_POSITION") {
+      if (data.id && data.id !== playerIdRef.current) {
+        const x = Number(data.x ?? 0);
+        const y = Number(data.y ?? 0);
+        const angle = Number(data.angle ?? 0);
+        const speed = Number(data.speed ?? BASE_SPEED);
+        const isBoosting = Boolean(data.isBoosting);
+        const score = Number(data.score ?? INITIAL_LENGTH * 10);
+        const kills = Number(data.kills ?? 0);
+        const segments = Array.isArray(data.segments) && data.segments.length > 0
+          ? data.segments
+          : [{ x, y }];
+        const existing = gameStateRef.current.remoteSnakes.get(data.id);
+        if (existing) {
+          existing.name = data.name || existing.name;
+          existing.skinId = data.skinId || existing.skinId;
+          existing.score = score;
+          existing.kills = kills;
+          existing.speed = speed;
+          existing.isBoosting = isBoosting;
+          existing.targetX = x;
+          existing.targetY = y;
+          existing.snapshotX = x;
+          existing.snapshotY = y;
+          existing.snapshotAt = performance.now();
+          existing.targetAngle = angle;
+          existing.targetSegments = segments;
+        } else {
+          gameStateRef.current.remoteSnakes.set(data.id, {
+            id: data.id,
+            name: data.name || "Chiến Xà",
+            isBot: false,
+            isRemote: true,
+            skinId: data.skinId || "gold",
+            x,
+            y,
+            prevX: x,
+            prevY: y,
+            angle,
+            targetAngle: angle,
+            speed,
+            isBoosting,
+            segments: segments.map((pt) => ({ ...pt })),
+            score,
+            kills,
+            isDead: false,
+            targetX: x,
+            targetY: y,
+            snapshotX: x,
+            snapshotY: y,
+            snapshotAt: performance.now(),
+            targetSegments: segments,
+          });
+          setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+        }
+      }
+
+      // Realtime Food Synchronization: remove pellets eaten by remote players
+      if (data.eatenFoods && Array.isArray(data.eatenFoods) && data.eatenFoods.length > 0) {
+        const eatenSet = new Set(data.eatenFoods);
+        gameStateRef.current.foods = gameStateRef.current.foods.filter((f) => !eatenSet.has(f.id));
+      }
+    } else if (type === "ROOM_WELCOME" || type === "MEMBER_JOINED" || type === "MEMBER_LEFT") {
+      if (data.player_count !== undefined) {
+        setOnlineCount(data.player_count);
+      }
+      if (type === "MEMBER_LEFT" && data.id) {
+        gameStateRef.current.remoteSnakes.delete(data.id);
+        setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+      }
+      if (type === "MEMBER_JOINED" && data.id !== playerIdRef.current) {
+        // Reply with local player's position so the new player sees us immediately
+        const p = gameStateRef.current.player;
+        if (p && !p.isDead) {
+          gameStateRef.current.broadcastChannel?.postMessage({
+            type: "SYNC_POSITION",
+            data: {
+              id: p.id,
+              name: p.name,
+              skinId: p.skinId,
+              x: Math.round(p.x * 10) / 10,
+              y: Math.round(p.y * 10) / 10,
+              angle: Math.round(p.angle * 100) / 100,
+              speed: Math.round(p.speed * 10) / 10,
+              isBoosting: p.isBoosting,
+              score: p.score,
+              kills: p.kills,
+              segments: p.segments.slice(0, 50).map((pt) => ({
+                x: Math.round(pt.x * 10) / 10,
+                y: Math.round(pt.y * 10) / 10,
+              })),
+            },
+          });
+        }
+      }
+    } else if (type === "SNAKE_DIED") {
+      if (!data.serverVerified) return;
+      if (data.id && data.id === playerIdRef.current) {
+        // Peer detected our head hitting their body — apply locally or snakes phase through.
+        gameStateRef.current.pendingPeerDeath = {
+          killerId: data.killerId,
+          killerName: data.killerName,
+        };
+        return;
+      }
+      if (data.id && data.id !== playerIdRef.current) {
+        const dead = gameStateRef.current.remoteSnakes.get(data.id);
+        if (!dead) return;
+        spawnFoodFromCorpse(
+          data.segments || dead.segments,
+          data.skinId || dead.skinId || "gold"
+        );
+        gameStateRef.current.remoteSnakes.delete(data.id);
+        setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
+
+        // Credit remote eliminations here; the collision loop never owns a
+        // remote snake's death, which prevents duplicate score and notices.
+        const localPlayer = gameStateRef.current.player;
+        const locallyCredited = Boolean(localPlayer && data.killerId === playerIdRef.current && !localPlayer.isDead);
+        if (locallyCredited && localPlayer) {
+          localPlayer.kills += 1;
+          localPlayer.score += 250;
+          sfx.playKill();
+          triggerKillNotification(`⚔️ Bạn đã hạ gục ${data.victimName || "đối thủ"}! (+250 điểm)`);
+        } else if (data.victimName && data.killerName) {
+          triggerKillNotification(`💀 ${data.killerName} đã hạ gục ${data.victimName}!`);
+        }
+      }
+    }
+  }, [spawnFoodFromCorpse, triggerKillNotification]);
+
+  const handlePeerMessageRef = useRef(handlePeerMessage);
+  useEffect(() => {
+    handlePeerMessageRef.current = handlePeerMessage;
+  }, [handlePeerMessage]);
+
+  // Same-browser multi-tab BroadcastChannel per room
   useEffect(() => {
     const playerId = playerIdRef.current;
-    let ws: WebSocket | null = null;
-    let pingInterval: ReturnType<typeof setInterval> | null = null;
-    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    const cleanRoomId = sanitizeSlitherRoomId(roomId);
     let channel: BroadcastChannel | null = null;
-    let isDisposed = false;
 
-    const cleanRoomId = (roomId || "lobby").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "lobby";
-
-    // Clear remote snakes when entering room
     gameStateRef.current.remoteSnakes.clear();
 
-    const handlePeerMessage = (type: string, data: any) => {
-        if (!data) return;
-
-        if (type === "MATCH_RECEIPT") {
-          const receipt = typeof data.receipt === "string" ? data.receipt : "";
-          if (receipt) {
-            matchReceiptRef.current = receipt;
-            if (pendingMatchRecordRef.current) {
-              void submitMatchToBackend({
-                ...pendingMatchRecordRef.current,
-                player_id: playerIdRef.current,
-                match_receipt: receipt,
-              });
-              pendingMatchRecordRef.current = null;
-              matchReceiptRef.current = null;
-            }
-          }
-        } else if (type === "SYNC_POSITION") {
-          if (data.id && data.id !== playerIdRef.current) {
-            const existing = gameStateRef.current.remoteSnakes.get(data.id);
-            if (existing) {
-              existing.name = data.name;
-              existing.skinId = data.skinId;
-              existing.score = data.score;
-              existing.kills = data.kills;
-              existing.speed = data.speed;
-              existing.isBoosting = data.isBoosting;
-              existing.targetX = data.x;
-              existing.targetY = data.y;
-              existing.snapshotX = data.x;
-              existing.snapshotY = data.y;
-              existing.snapshotAt = performance.now();
-              existing.targetAngle = data.angle;
-              existing.targetSegments = data.segments;
-            } else {
-              gameStateRef.current.remoteSnakes.set(data.id, {
-                ...data,
-                isRemote: true,
-                isBot: false,
-                prevX: data.x,
-                prevY: data.y,
-                targetX: data.x,
-                targetY: data.y,
-                snapshotX: data.x,
-                snapshotY: data.y,
-                snapshotAt: performance.now(),
-                targetAngle: data.angle,
-                targetSegments: data.segments,
-              });
-              setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
-            }
-          }
-
-          // Realtime Food Synchronization: remove pellets eaten by remote players
-          if (data.eatenFoods && Array.isArray(data.eatenFoods) && data.eatenFoods.length > 0) {
-            const eatenSet = new Set(data.eatenFoods);
-            gameStateRef.current.foods = gameStateRef.current.foods.filter((f) => !eatenSet.has(f.id));
-          }
-        } else if (type === "ROOM_WELCOME" || type === "MEMBER_JOINED" || type === "MEMBER_LEFT") {
-          if (data.player_count !== undefined) {
-            setOnlineCount(data.player_count);
-          }
-          if (type === "MEMBER_LEFT" && data.id) {
-            gameStateRef.current.remoteSnakes.delete(data.id);
-            setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
-          }
-          if (type === "MEMBER_JOINED" && data.id !== playerIdRef.current) {
-            // Reply with local player's position so the new player sees us immediately
-            const p = gameStateRef.current.player;
-            if (p && !p.isDead) {
-              channel?.postMessage({
-                type: "SYNC_POSITION",
-                data: {
-                  id: p.id,
-                  name: p.name,
-                  skinId: p.skinId,
-                  x: Math.round(p.x * 10) / 10,
-                  y: Math.round(p.y * 10) / 10,
-                  angle: Math.round(p.angle * 100) / 100,
-                  speed: Math.round(p.speed * 10) / 10,
-                  isBoosting: p.isBoosting,
-                  score: p.score,
-                  kills: p.kills,
-                  segments: p.segments.slice(0, 50).map((pt) => ({
-                    x: Math.round(pt.x * 10) / 10,
-                    y: Math.round(pt.y * 10) / 10,
-                  })),
-                },
-              });
-            }
-          }
-        } else if (type === "SNAKE_DIED") {
-          if (!data.serverVerified) return;
-          if (data.id && data.id === playerIdRef.current) {
-            // Peer detected our head hitting their body — apply locally or snakes phase through.
-            gameStateRef.current.pendingPeerDeath = {
-              killerId: data.killerId,
-              killerName: data.killerName,
-            };
-            return;
-          }
-          if (data.id && data.id !== playerIdRef.current) {
-            const dead = gameStateRef.current.remoteSnakes.get(data.id);
-            if (!dead) return;
-            spawnFoodFromCorpse(
-              data.segments || dead.segments,
-              data.skinId || dead.skinId || "gold"
-            );
-            gameStateRef.current.remoteSnakes.delete(data.id);
-            setOnlineCount(Math.max(1, gameStateRef.current.remoteSnakes.size + 1));
-
-            // Credit remote eliminations here; the collision loop never owns a
-            // remote snake's death, which prevents duplicate score and notices.
-            const localPlayer = gameStateRef.current.player;
-            const locallyCredited = Boolean(localPlayer && data.killerId === playerIdRef.current && !localPlayer.isDead);
-            if (locallyCredited && localPlayer) {
-              localPlayer.kills += 1;
-              localPlayer.score += 250;
-              sfx.playKill();
-              triggerKillNotification(`⚔️ Bạn đã hạ gục ${data.victimName || "đối thủ"}! (+250 điểm)`);
-            } else if (data.victimName && data.killerName) {
-              triggerKillNotification(`💀 ${data.killerName} đã hạ gục ${data.victimName}!`);
-            }
-          }
-        }
-      };
-
-    // Local BroadcastChannel for instant same-browser multi-tab sync per room
     try {
       channel = new BroadcastChannel(`slither_arena_room_${cleanRoomId}`);
       gameStateRef.current.broadcastChannel = channel;
@@ -915,111 +942,19 @@ export function SlitherArena() {
       channel.postMessage({
         type: "MEMBER_JOINED",
         data: {
-          id: playerIdRef.current,
+          id: playerId,
           name: playerNameRef.current.trim() || "Chiến Xà",
           skinId: selectedSkinRef.current,
         },
       });
 
-      channel.onmessage = (event) => {
+      channel.onmessage = (event: MessageEvent<SlitherInboundEnvelope>) => {
         const { type, data } = event.data || {};
-        handlePeerMessage(type, data);
+        if (type) handlePeerMessageRef.current(type, data);
       };
     } catch { /* ignore unsupported */ }
 
-    // Trigger gentle background warm-up for cloud server (e.g. Render free tier cold-start)
-    try {
-      const envApi = import.meta.env.VITE_API_URL;
-      const pingUrl = envApi && typeof envApi === "string" && envApi.startsWith("http")
-        ? `${envApi.replace(/\/+$/, "")}/slither/online`
-        : "/api/slither/online";
-      fetch(pingUrl, { method: "GET", cache: "no-store" }).catch(() => {});
-    } catch { /* ignore */ }
-
-    let retryCount = 0;
-
-    // Connect WebSocket to backend room with full VITE_API_URL and relative proxy support
-    const connectWs = () => {
-      if (isDisposed) return;
-      try {
-        const encName = encodeURIComponent(playerNameRef.current.trim() || "Chiến Xà");
-        const params = `player_id=${playerIdRef.current}&player_name=${encName}&skin_id=${selectedSkinRef.current}`;
-        const envApi = import.meta.env.VITE_API_URL;
-        let url: string;
-        if (envApi && typeof envApi === "string" && envApi.startsWith("http")) {
-          try {
-            const urlObj = new URL(envApi);
-            const wsProto = urlObj.protocol === "https:" ? "wss:" : "ws:";
-            const basePath = urlObj.pathname.replace(/\/+$/, "");
-            url = `${wsProto}//${urlObj.host}${basePath}/slither/ws/${cleanRoomId}?${params}`;
-          } catch {
-            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-            url = `${protocol}//${window.location.host}/api/slither/ws/${cleanRoomId}?${params}`;
-          }
-        } else {
-          const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-          url = `${protocol}//${window.location.host}/api/slither/ws/${cleanRoomId}?${params}`;
-        }
-
-        ws = new WebSocket(url);
-        wsRef.current = ws;
-
-        ws.onopen = () => {
-          if (isDisposed) return;
-          retryCount = 0;
-          setIsWsConnected(true);
-          pingInterval = setInterval(() => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "PING" }));
-            }
-          }, 25000);
-        };
-
-        ws.onmessage = (event) => {
-          if (isDisposed) return;
-          try {
-            const parsed = JSON.parse(event.data);
-            const { type, data } = parsed || {};
-            handlePeerMessage(type, data);
-          } catch { /* ignore malformed */ }
-        };
-
-        ws.onclose = () => {
-          if (isDisposed) return;
-          setIsWsConnected(false);
-          if (pingInterval) clearInterval(pingInterval);
-          retryCount++;
-          // Progressive backoff (2s, 3s, 4.5s... up to 10s max)
-          const delay = Math.min(10000, Math.round(2000 * Math.pow(1.35, Math.min(retryCount, 6))));
-          reconnectTimeout = setTimeout(connectWs, delay);
-        };
-
-        ws.onerror = () => {
-          // Do not manually force ws.close() while connecting to prevent browser handshake abort warnings;
-          // onclose will automatically handle retry cleanly.
-        };
-      } catch {
-        setIsWsConnected(false);
-      }
-    };
-
-    connectWs();
-
     return () => {
-      isDisposed = true;
-      if (pingInterval) clearInterval(pingInterval);
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      if (ws) {
-        ws.onopen = null;
-        ws.onmessage = null;
-        ws.onerror = null;
-        ws.onclose = null;
-        try {
-          if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-            ws.close();
-          }
-        } catch { /* ignore */ }
-      }
       if (channel) {
         channel.postMessage({
           type: "MEMBER_LEFT",
@@ -1027,9 +962,85 @@ export function SlitherArena() {
         });
         channel.close();
       }
-      wsRef.current = null;
+      if (gameStateRef.current.broadcastChannel === channel) {
+        gameStateRef.current.broadcastChannel = null;
+      }
     };
-  }, [roomId, spawnFoodFromCorpse, triggerKillNotification]);
+  }, [roomId]);
+
+  // Unified Realtime Multiplayer WebSocket via @/core/realtime + signed /api/slither/ticket
+  // Falls back cleanly to offline AI practice if server or WS is unreachable.
+  useEffect(() => {
+    const cleanRoomId = sanitizeSlitherRoomId(roomId);
+    const abortController = new AbortController();
+    let isDisposed = false;
+
+    void fetchSlitherOnlineStatus().then((status) => {
+      if (!isDisposed && status && socketEngineRef.current?.currentState !== "CONNECTED") {
+        setOnlineCount(Math.max(1, Number(status.total_online || status.default_arena_count || 0) + 1));
+      }
+    });
+
+    const engine = new SocketEngine<SlitherInboundEnvelope>({
+      url: async () => {
+        const { url, ticketData } = await issueSlitherTicketAndWsUrl({
+          roomId: cleanRoomId,
+          skinId: selectedSkin,
+          playerId: playerIdRef.current,
+          playerName: playerNameRef.current,
+          signal: abortController.signal,
+        });
+        if (ticketData.player_id) {
+          playerIdRef.current = ticketData.player_id;
+          if (gameStateRef.current.player) {
+            gameStateRef.current.player.id = ticketData.player_id;
+          }
+        }
+        return url;
+      },
+      heartbeat: {
+        intervalMs: 25_000,
+        timeoutMs: 12_000,
+        buildPingMessage: () => ({ type: "PING" }),
+      },
+      backoff: {
+        initialDelayMs: 2_000,
+        maxDelayMs: 12_000,
+        factor: 1.5,
+        jitterRatio: 0.2,
+        maxAttempts: 6,
+      },
+      onStateChange: (state) => {
+        if (!isDisposed) {
+          setIsWsConnected(state === "CONNECTED");
+        }
+      },
+      onMessage: (parsed) => {
+        if (!isDisposed && parsed?.type) {
+          handlePeerMessageRef.current(parsed.type, parsed.data);
+        }
+      },
+      onError: () => {
+        // Offline AI practice remains playable when server/WS is unreachable.
+        if (!isDisposed) {
+          setIsWsConnected(false);
+        }
+      },
+    });
+
+    socketEngineRef.current = engine;
+    engine.connect();
+
+    return () => {
+      isDisposed = true;
+      abortController.abort();
+      engine.disconnect();
+      if (socketEngineRef.current === engine) {
+        socketEngineRef.current = null;
+      }
+      setIsWsConnected(false);
+    };
+  }, [roomId, selectedSkin]);
 
   // Handle Input (Mouse Move, Click/Space for Boost)
   useEffect(() => {
@@ -1563,18 +1574,17 @@ export function SlitherArena() {
         }
 
         if (victim === player) {
-          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-            const isWallDeath = killer.id === "barrier_wall";
-            try {
-              wsRef.current.send(JSON.stringify({
-                type: "SNAKE_DIED",
-                data: {
-                  reason: isWallDeath ? "wall" : "self_collision",
-                  x: player.x,
-                  y: player.y,
-                },
-              }));
-            } catch { /* ignore disconnected socket */ }
+          if (socketEngineRef.current) {
+            const reason =
+              killer.id === "barrier_wall" ? "wall" : killer.isBot ? "bot" : "self_collision";
+            socketEngineRef.current.sendNow({
+              type: "SNAKE_DIED",
+              data: {
+                reason,
+                x: player.x,
+                y: player.y,
+              },
+            });
           }
           sfx.playDeath();
           setDeathReason(
@@ -1771,11 +1781,8 @@ export function SlitherArena() {
             eatenFoods: eatenList.length > 0 ? eatenList : undefined,
           },
         };
-        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-          try {
-            wsRef.current.send(JSON.stringify(syncMsg));
-            pendingRespawnRef.current = false;
-          } catch { /* ignore */ }
+        if (socketEngineRef.current?.sendNow(syncMsg)) {
+          pendingRespawnRef.current = false;
         }
         if (gameStateRef.current.broadcastChannel) {
           try { gameStateRef.current.broadcastChannel.postMessage(syncMsg); } catch { /* ignore */ }
@@ -2109,7 +2116,7 @@ export function SlitherArena() {
     return () => {
       cancelAnimationFrame(animId);
     };
-  }, [isPlaying, spawnInitialFood, spawnBot, spawnFoodFromCorpse]);
+  }, [isPlaying, spawnInitialFood, spawnBot, spawnFoodFromCorpse, triggerKillNotification]);
 
   return (
     <Box

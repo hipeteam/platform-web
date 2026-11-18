@@ -17,7 +17,7 @@ import {
   resolveLifestealForHpDamage,
 } from './combatBarrier';
 import { createStarterBeast } from './beastInventoryService';
-import { BeastSkill } from '../types/beast.types';
+import type { BeastElement, BeastSkill } from '../types/beast.types';
 
 describe('Phase 3 Combat Integrity & Mechanics Verification', () => {
   // 1. Damage formula & Boundary Conditions
@@ -76,12 +76,12 @@ describe('Phase 3 Combat Integrity & Mechanics Verification', () => {
       const chart = ELEMENT_CHART;
       for (const [attackerElem, data] of Object.entries(chart)) {
         for (const targetElem of data.strongAgainst) {
-          const mult = getElementMultiplier(attackerElem as any, targetElem as any);
+          const mult = getElementMultiplier(attackerElem as BeastElement, targetElem as BeastElement);
           expect(mult.multiplier).toBe(1.4);
           expect(mult.rating).toBe('super_effective');
         }
         for (const targetElem of data.weakAgainst) {
-          const mult = getElementMultiplier(attackerElem as any, targetElem as any);
+          const mult = getElementMultiplier(attackerElem as BeastElement, targetElem as BeastElement);
           expect(mult.multiplier).toBe(0.75);
           expect(mult.rating).toBe('resisted');
         }

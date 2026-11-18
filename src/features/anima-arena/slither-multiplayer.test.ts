@@ -1,6 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { api } from '@/services/api';
+import {
+  buildSlitherWebSocketUrl,
+  fetchSlitherOnlineStatus,
+  issueSlitherTicketAndWsUrl,
+  requestSlitherTicket,
+  sanitizeSlitherRoomId,
+} from './services/slitherRealtimeService';
 
 describe('Slither Arena Realtime Multiplayer Engine', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('correctly calculates dead reckoning forward position for remote snakes', () => {
     const startX = 500;
     const startY = 500;
@@ -47,19 +59,105 @@ describe('Slither Arena Realtime Multiplayer Engine', () => {
     expect(distMeters).toBe(20); // 700 / 35 = 20 meters
   });
 
-  it('formats WebSocket multiplayer connection URL with room and encoded nickname', () => {
-    const cleanRoomId = 'battle_room_1';
-    const playerId = 'p_test_123';
-    const playerName = 'Chiến Xà Vô Địch 🐍';
-    const skinId = 'vietnam';
+  it('sanitizes room IDs and queries /slither/online via shared api service', async () => {
+    expect(sanitizeSlitherRoomId('  Battle Room! 1 ')).toBe('battle_room__1');
+    expect(sanitizeSlitherRoomId('')).toBe('lobby');
 
-    const encName = encodeURIComponent(playerName.trim());
-    const params = `player_id=${playerId}&player_name=${encName}&skin_id=${skinId}`;
-    const wsUrl = `wss://devnexus.example.com/api/slither/ws/${cleanRoomId}?${params}`;
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: { status: 'online', default_arena_count: 3, total_online: 5 },
+    });
+    const status = await fetchSlitherOnlineStatus();
+    expect(getSpy).toHaveBeenCalledWith('/slither/online');
+    expect(status?.total_online).toBe(5);
 
-    expect(wsUrl).toContain('/slither/ws/battle_room_1');
-    expect(wsUrl).toContain('player_id=p_test_123');
-    expect(wsUrl).toContain(encodeURIComponent('Chiến Xà Vô Địch 🐍'));
-    expect(wsUrl).toContain('skin_id=vietnam');
+    vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('Network Error'));
+    expect(await fetchSlitherOnlineStatus()).toBeNull();
+  });
+
+  it('requests /slither/ticket binding skin_id (with guest player_id when unauthenticated) and resolves WS URL via VITE_WS_HOST', async () => {
+    const postSpy = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({
+        data: {
+          ticket: 'slither_guest_ticket_1',
+          ws_url: '/api/slither/ws/battle_room_1',
+          expires_at: 1800000000000,
+          player_id: 'p_test_123',
+          skin_id: 'vietnam',
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          ticket: 'slither_auth_ticket_2',
+          ws_url: '/api/slither/ws/arena',
+          expires_at: 1800000000000,
+          player_id: 'user_42',
+          skin_id: 'neon',
+        },
+      });
+
+    // Guest flow passes player_id + skin_id
+    const guestResult = await issueSlitherTicketAndWsUrl({
+      roomId: 'battle_room_1',
+      skinId: 'vietnam',
+      playerId: 'p_test_123',
+      playerName: 'Chiến Xà Vô Địch 🐍',
+      isAuthenticated: false,
+      urlOptions: {
+        pageOrigin: 'https://hipppo.vercel.app',
+        apiBaseUrl: 'https://devnexus-api.onrender.com/api',
+        wsHost: 'devnexus-ws.onrender.com',
+        isDevelopment: false,
+      },
+    });
+
+    expect(postSpy).toHaveBeenNthCalledWith(
+      1,
+      '/slither/ticket',
+      {
+        room_id: 'battle_room_1',
+        skin_id: 'vietnam',
+        player_id: 'p_test_123',
+      },
+      { signal: undefined },
+    );
+    expect(guestResult.ticketData.skin_id).toBe('vietnam');
+    expect(guestResult.url).toBe(
+      `wss://devnexus-ws.onrender.com/api/slither/ws/battle_room_1?player_name=${encodeURIComponent('Chiến Xà Vô Địch 🐍').replace(/%20/g, '+')}&ticket=slither_guest_ticket_1`,
+    );
+
+    // Authenticated flow binds Bearer session on backend, passing room_id + skin_id without guest player_id
+    const authTicket = await requestSlitherTicket({
+      roomId: 'arena',
+      skinId: 'neon',
+      playerId: 'p_ignored',
+      isAuthenticated: true,
+    });
+
+    expect(postSpy).toHaveBeenNthCalledWith(
+      2,
+      '/slither/ticket',
+      {
+        room_id: 'arena',
+        skin_id: 'neon',
+      },
+      { signal: undefined },
+    );
+    expect(authTicket.player_id).toBe('user_42');
+
+    // Without VITE_WS_HOST, resolves cleanly against VITE_API_URL
+    const apiOriginWs = buildSlitherWebSocketUrl({
+      ticketResponse: authTicket,
+      roomId: 'arena',
+      playerName: 'Viper',
+      urlOptions: {
+        pageOrigin: 'https://hipppo.vercel.app',
+        apiBaseUrl: 'https://devnexus-api.onrender.com/api',
+        isDevelopment: false,
+      },
+    });
+    expect(apiOriginWs).toBe(
+      'wss://devnexus-api.onrender.com/api/slither/ws/arena?ticket=slither_auth_ticket_2&player_name=Viper',
+    );
   });
 });

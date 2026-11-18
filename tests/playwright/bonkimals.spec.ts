@@ -187,7 +187,7 @@ async function openRoom(page: Page): Promise<void> {
 // saturates the CPU (headless SwiftShader WebGL) and starves Playwright's
 // actionability checks, so serialize this file: at most one WebGL page at a
 // time, regardless of the global `workers` setting.
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 60_000 });
 
 test.describe('Bonkimals online (Rust ws/v2)', () => {
   test('room → start → SCRAMBLE snapshot renders the match HUD', async ({ page }) => {

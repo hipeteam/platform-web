@@ -84,6 +84,6 @@ test.describe('Game Hub', () => {
 
     await page.goto('/bonkimals');
     await expect(page).toHaveURL(/\/bonkimals$/);
-    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toBeVisible({ timeout: 25_000 });
   });
 });

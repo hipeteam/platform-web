@@ -2,6 +2,14 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Table Schema product and test page', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('**/api/versions*', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/compare')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
     await page.goto('/table-schema');
   });
 

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getAccessToken } from '@/services/api';
 import { useAuth } from '@/lib/auth-context';
-import type { CloudPlayer } from '@/features/anima-arena/services/animaCloudSync';
+import { onAuthLoggedOut, onAuthSessionReady, type CloudPlayer } from '@/core/auth/authEvents';
 import { isAiHubAdminIdentity } from './auth';
 import type { AiHubIdentity } from './types';
 
@@ -29,9 +29,17 @@ export function AiHubAuthProvider({ children }: { children: React.ReactNode }) {
     const updateToken = () => setToken(getAccessToken());
     window.addEventListener('auth:session-refreshed', updateToken);
     window.addEventListener('auth:unauthorized', updateToken);
+    const unsubReady = onAuthSessionReady((_player, nextToken) => {
+      setToken(nextToken ?? getAccessToken());
+    });
+    const unsubLogout = onAuthLoggedOut(() => {
+      setToken(null);
+    });
     return () => {
       window.removeEventListener('auth:session-refreshed', updateToken);
       window.removeEventListener('auth:unauthorized', updateToken);
+      unsubReady();
+      unsubLogout();
     };
   }, []);
 

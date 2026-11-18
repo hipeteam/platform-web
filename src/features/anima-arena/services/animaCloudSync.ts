@@ -1,4 +1,14 @@
 import { api, getAccessToken, getApiErrorMessage, setAccessToken } from '@/services/api';
+import {
+  emitAuthSaveConflict,
+  onAuthLoggedOut,
+  onAuthProfileUpdated,
+  onAuthSessionReady,
+  type AuthSaveConflict,
+  type AuthSessionReadyContext,
+  type AuthSessionSyncOutcome,
+  type CloudPlayer,
+} from '@/core/auth/authEvents';
 import { setActiveAccountGuestId } from '../guest-auth';
 import {
   animaSnapshotsEqual,
@@ -9,31 +19,17 @@ import {
   type AnimaSaveSnapshot,
 } from './beastInventoryService';
 
+export type { CloudPlayer };
+
 const PLAYER_KEY = 'anima_cloud_player';
 const REVISION_PREFIX = 'anima_save_revision::';
 
-export interface CloudPlayer {
-  id: string;
-  username: string;
-  email: string;
-  display_name: string;
-  role?: 'admin' | 'developer' | 'member' | 'owner';
-  must_change_password?: boolean;
-  starter_claimed?: boolean;
-  created_at?: string;
-  last_login_at?: string;
-}
-
-export interface SaveConflict {
-  accountId: string;
-  guest: AnimaSaveSnapshot;
-  cloud: AnimaSaveSnapshot;
-  cloudRevision: number;
-}
+export type SaveConflict = AuthSaveConflict<AnimaSaveSnapshot>;
 
 type ConflictListener = (conflict: SaveConflict | null) => void;
 type SaveListener = () => void;
 type SessionListener = (player: CloudPlayer) => void;
+type SyncWarningListener = (warning: string | null) => void;
 
 export interface CloudConnectResult {
   ok: boolean;
@@ -49,26 +45,59 @@ let pushQueued = false;
 let conflictListener: ConflictListener | null = null;
 let saveListener: SaveListener | null = null;
 let sessionListener: SessionListener | null = null;
+let syncWarningListener: SyncWarningListener | null = null;
 let activeConflict: SaveConflict | null = null;
+let lastSyncWarning: string | null = null;
+
+function safeGetStorageItem(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorageItem(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // Storage failures must not break gameplay or auth state.
+  }
+}
+
+function safeRemoveStorageItem(key: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage removal failures.
+  }
+}
+
+function setSyncWarning(warning: string | null): void {
+  lastSyncWarning = warning;
+  syncWarningListener?.(warning);
+}
+
+function publishSaveConflict(conflict: SaveConflict | null): void {
+  activeConflict = conflict;
+  conflictListener?.(conflict);
+  emitAuthSaveConflict(conflict);
+}
 
 function slotFor(accountId: string): string {
   return `user:${accountId}`;
 }
 
 function readRevision(slot: string): number {
-  try {
-    return Number(localStorage.getItem(`${REVISION_PREFIX}${slot}`) || 0);
-  } catch {
-    return 0;
-  }
+  return Number(safeGetStorageItem(`${REVISION_PREFIX}${slot}`) || 0);
 }
 
 function writeRevision(slot: string, revision: number): void {
-  try {
-    localStorage.setItem(`${REVISION_PREFIX}${slot}`, String(revision));
-  } catch {
-    // The next push will send the last known revision.
-  }
+  safeSetStorageItem(`${REVISION_PREFIX}${slot}`, String(revision));
 }
 
 async function readCloud(): Promise<{ revision: number; snapshot: AnimaSaveSnapshot | null }> {
@@ -126,28 +155,32 @@ function applyAccountSave(accountId: string, snapshot: AnimaSaveSnapshot, revisi
 
 function storeCloudSession(token: string, player: CloudPlayer): void {
   setAccessToken(token);
-  localStorage.removeItem('anima_cloud_token');
-  localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
-  if (typeof player.starter_claimed === 'boolean') {
-    beastInventoryService.markStarterClaimed(player.starter_claimed);
-  }
+  safeRemoveStorageItem('anima_cloud_token');
+  setCloudPlayer(player);
 }
 
 export function setCloudPlayer(player: CloudPlayer): void {
-  localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
+  safeSetStorageItem(PLAYER_KEY, JSON.stringify(player));
   if (typeof player.starter_claimed === 'boolean') {
     beastInventoryService.markStarterClaimed(player.starter_claimed);
   }
 }
 
-function discardCloudSession(): void {
-  setAccessToken(null);
-  localStorage.removeItem('anima_cloud_token');
-  localStorage.removeItem(PLAYER_KEY);
+function clearCloudLocalState(): void {
+  safeRemoveStorageItem('anima_cloud_token');
+  safeRemoveStorageItem(PLAYER_KEY);
   setActiveAccountGuestId(null);
   if (beastInventoryService.getActiveSlot() !== 'guest') {
     beastInventoryService.switchSlot('guest');
   }
+  setSyncWarning(null);
+  publishSaveConflict(null);
+  saveListener?.();
+}
+
+function discardCloudSession(): void {
+  setAccessToken(null);
+  clearCloudLocalState();
 }
 
 export async function updateCloudProfile(input: { displayName: string; email: string }): Promise<CloudPlayer> {
@@ -162,11 +195,23 @@ export async function updateCloudProfile(input: { displayName: string; email: st
 
 export function getCloudPlayer(): CloudPlayer | null {
   try {
-    const raw = localStorage.getItem(PLAYER_KEY);
+    const raw = safeGetStorageItem(PLAYER_KEY);
     return raw ? JSON.parse(raw) as CloudPlayer : null;
   } catch {
     return null;
   }
+}
+
+export function getCloudSyncWarning(): string | null {
+  return lastSyncWarning;
+}
+
+export function onCloudSyncWarning(listener: SyncWarningListener): () => void {
+  syncWarningListener = listener;
+  listener(lastSyncWarning);
+  return () => {
+    if (syncWarningListener === listener) syncWarningListener = null;
+  };
 }
 
 export function onSaveConflict(listener: ConflictListener): () => void {
@@ -245,6 +290,31 @@ function isEnglishLang(): boolean {
   return false;
 }
 
+async function reconcileAccountSaveNonFatal(
+  accountId: string,
+): Promise<{ conflict: boolean; syncWarning?: string }> {
+  try {
+    const conflict = await reconcileSave(accountId);
+    setSyncWarning(null);
+    return { conflict };
+  } catch (error) {
+    const isEn = isEnglishLang();
+    publishSaveConflict(null);
+    setActiveAccountGuestId(null);
+    if (beastInventoryService.getActiveSlot() !== 'guest') {
+      beastInventoryService.switchSlot('guest');
+    }
+    const syncWarning = getApiErrorMessage(
+      error,
+      isEn
+        ? 'Signed in successfully, but failed to sync game progress. You can still continue using your account.'
+        : 'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
+    );
+    setSyncWarning(syncWarning);
+    return { conflict: false, syncWarning };
+  }
+}
+
 export async function connectCloudAccount(input: {
   mode: 'login' | 'register';
   username: string;
@@ -267,38 +337,25 @@ export async function connectCloudAccount(input: {
     const token = response.data.access_token || response.data.token || '';
     storeCloudSession(token, response.data.player);
     dispatchWorkspaceSynced(response.data.workspace_id);
-    try {
-      const conflict = await reconcileSave(response.data.player.id);
-      const isEn = isEnglishLang();
-      return {
-        ok: true,
-        conflict,
-        player: response.data.player,
-        message: conflict
-          ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
-          : (isEn ? 'Cloud save linked to your account.' : 'Đã nối tiến trình với tài khoản.'),
-      };
-    } catch (error) {
-      const isEn = isEnglishLang();
-      activeConflict = null;
-      conflictListener?.(null);
-      setActiveAccountGuestId(null);
-      if (beastInventoryService.getActiveSlot() !== 'guest') {
-        beastInventoryService.switchSlot('guest');
-      }
+    const { conflict, syncWarning } = await reconcileAccountSaveNonFatal(response.data.player.id);
+    const isEn = isEnglishLang();
+    if (syncWarning) {
       return {
         ok: true,
         conflict: false,
         player: response.data.player,
         message: isEn ? 'Signed in successfully.' : 'Đã đăng nhập thành công.',
-        syncWarning: getApiErrorMessage(
-          error,
-          isEn
-            ? 'Signed in successfully, but failed to sync game progress. You can still continue using your account.'
-            : 'Đăng nhập thành công nhưng chưa đồng bộ được tiến trình game. Bạn vẫn có thể tiếp tục sử dụng tài khoản.',
-        ),
+        syncWarning,
       };
     }
+    return {
+      ok: true,
+      conflict,
+      player: response.data.player,
+      message: conflict
+        ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
+        : (isEn ? 'Cloud save linked to your account.' : 'Đã nối tiến trình với tài khoản.'),
+    };
   } catch (error) {
     const isEn = isEnglishLang();
     discardCloudSession();
@@ -332,23 +389,20 @@ async function reconcileSave(accountId: string): Promise<boolean> {
 
   if (!remote.revision || !remote.snapshot || !isCurrentSaveSeason(remote.snapshot)) {
     await uploadSlot(accountId, accountSnapshot, remote.revision || 0);
-    activeConflict = null;
-    conflictListener?.(null);
+    publishSaveConflict(null);
     return false;
   }
 
   const guestProgress = saveHasProgress(guest);
 
   if (guestProgress && !animaSnapshotsEqual(guest, remote.snapshot)) {
-    activeConflict = { accountId, guest, cloud: remote.snapshot, cloudRevision: remote.revision };
     beastInventoryService.switchSlot('guest');
-    conflictListener?.(activeConflict);
+    publishSaveConflict({ accountId, guest, cloud: remote.snapshot, cloudRevision: remote.revision });
     return true;
   }
 
   applyAccountSave(accountId, remote.snapshot, remote.revision);
-  activeConflict = null;
-  conflictListener?.(null);
+  publishSaveConflict(null);
   return false;
 }
 
@@ -361,28 +415,19 @@ export async function resolveSaveConflict(choice: 'account' | 'device'): Promise
     applyAccountSave(conflict.accountId, conflict.cloud, conflict.cloudRevision);
     beastInventoryService.clearSlot('guest');
   }
-  activeConflict = null;
-  conflictListener?.(null);
+  publishSaveConflict(null);
   const player = getCloudPlayer();
   if (player) sessionListener?.(player);
 }
 
 export function logoutCloudAccount(): void {
   setAccessToken(null);
-  localStorage.removeItem('anima_cloud_token');
-  localStorage.removeItem(PLAYER_KEY);
-  setActiveAccountGuestId(null);
-  if (beastInventoryService.getActiveSlot() !== 'guest') {
-    beastInventoryService.switchSlot('guest');
-  }
-  activeConflict = null;
-  conflictListener?.(null);
-  saveListener?.();
+  clearCloudLocalState();
 }
 
-export async function resumeCloudSave(): Promise<void> {
+export async function resumeCloudSave(): Promise<string | undefined> {
   const player = getCloudPlayer();
-  if (!player || !getAccessToken() || activeConflict) return;
+  if (!player || !getAccessToken() || activeConflict) return undefined;
   const slot = slotFor(player.id);
   if (beastInventoryService.getActiveSlot() !== slot) {
     beastInventoryService.switchSlot(slot);
@@ -393,21 +438,34 @@ export async function resumeCloudSave(): Promise<void> {
     const remote = await readCloud();
     if (!remote.snapshot || !isCurrentSaveSeason(remote.snapshot)) {
       await uploadSlot(player.id, beastInventoryService.exportSnapshot(), remote.revision);
-      return;
+      setSyncWarning(null);
+      return undefined;
     }
     if (remote.snapshot && remote.revision > readRevision(slot)) {
       applyAccountSave(player.id, remote.snapshot, remote.revision);
-      return;
+      setSyncWarning(null);
+      return undefined;
     }
     const local = beastInventoryService.exportSnapshot();
     if (remote.snapshot && !animaSnapshotsEqual(local, remote.snapshot)) {
       await pushActiveSave();
     }
-  } catch {
+    setSyncWarning(null);
+    return undefined;
+  } catch (error) {
     if (beastInventoryService.getActiveSlot() !== slotFor(player.id)) {
       beastInventoryService.switchSlot(slotFor(player.id));
     }
     saveListener?.();
+    const isEn = isEnglishLang();
+    const syncWarning = getApiErrorMessage(
+      error,
+      isEn
+        ? 'Unable to sync game progress right now. Your platform session remains active.'
+        : 'Chưa đồng bộ được tiến trình game lúc này. Phiên đăng nhập của bạn vẫn được giữ nguyên.',
+    );
+    setSyncWarning(syncWarning);
+    return syncWarning;
   }
 }
 
@@ -425,10 +483,12 @@ async function pushActiveSave(): Promise<void> {
     const snapshot = beastInventoryService.exportSnapshot();
     const revision = await writeCloud(snapshot, readRevision(slot));
     writeRevision(slot, revision);
+    setSyncWarning(null);
   } catch (error) {
     const status = (error as { response?: { status?: number; data?: { detail?: { revision?: number; snapshot?: AnimaSaveSnapshot } } } }).response;
     if (status?.status === 409 && status.data?.detail?.snapshot && typeof status.data.detail.revision === 'number') {
       applyAccountSave(player.id, status.data.detail.snapshot, status.data.detail.revision);
+      setSyncWarning(null);
       return;
     }
     if (status?.status === 422) {
@@ -440,7 +500,17 @@ async function pushActiveSave(): Promise<void> {
       } catch {
         // The rejected save stays off the account.
       }
+      return;
     }
+    const isEn = isEnglishLang();
+    setSyncWarning(
+      getApiErrorMessage(
+        error,
+        isEn
+          ? 'Unable to save game progress to the cloud right now.'
+          : 'Chưa thể lưu tiến trình game lên máy chủ lúc này.',
+      ),
+    );
   } finally {
     pushInFlight = false;
     if (pushQueued) {
@@ -459,4 +529,28 @@ function scheduleCloudPush(): void {
   }, 800);
 }
 
+async function handleAuthSessionReady(
+  player: CloudPlayer,
+  _token: string | null,
+  context?: AuthSessionReadyContext,
+): Promise<AuthSessionSyncOutcome> {
+  setCloudPlayer(player);
+  if (context?.source === 'login' || context?.source === 'register') {
+    const result = await reconcileAccountSaveNonFatal(player.id);
+    return {
+      ...(result.conflict ? { conflict: true } : {}),
+      ...(result.syncWarning ? { syncWarning: result.syncWarning } : {}),
+    };
+  }
+  const syncWarning = await resumeCloudSave();
+  return syncWarning ? { syncWarning } : {};
+}
+
 setInventoryCloudListener(scheduleCloudPush);
+onAuthSessionReady(handleAuthSessionReady);
+onAuthLoggedOut(() => {
+  clearCloudLocalState();
+});
+onAuthProfileUpdated((player) => {
+  setCloudPlayer(player);
+});

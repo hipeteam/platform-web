@@ -77,7 +77,7 @@ const scenarios: Scenario[] = [
   {
     id: 'everyday',
     title: 'Everyday table',
-    summary: 'HTML table Â· leading-zero IDs',
+    summary: 'HTML table · leading-zero IDs',
     expectation: 'Capture 3 columns and preserve SKU values such as 000184 as text.',
     headers: ['SKU', 'Item', 'Stock'],
     rows: [
@@ -89,7 +89,7 @@ const scenarios: Scenario[] = [
   {
     id: 'grouped',
     title: 'Grouped headers',
-    summary: 'HTML table Â· rowspan and colspan',
+    summary: 'HTML table · rowspan and colspan',
     expectation: 'Capture a rectangular table with combined multi-row headers and no duplicate rowspan labels.',
     headers: ['Order ID', 'Shipping City', 'Shipping Date', 'Total'],
     rows: [
@@ -100,7 +100,7 @@ const scenarios: Scenario[] = [
   {
     id: 'aliases',
     title: 'Renamed source fields',
-    summary: 'Aliases Â· output mapping',
+    summary: 'Aliases · output mapping',
     expectation: 'Map Product Code, Unit Cost, and Available to the saved output schema aliases.',
     headers: ['Product Code', 'Unit Cost', 'Available'],
     rows: [
@@ -111,7 +111,7 @@ const scenarios: Scenario[] = [
   {
     id: 'quality',
     title: 'Data quality and CSV safety',
-    summary: 'Invalid values Â· duplicate key Â· formula',
+    summary: 'Invalid values · duplicate key · formula',
     expectation: 'Flag invalid integer and duplicate SKU values; safely neutralize spreadsheet formulas on CSV export.',
     headers: ['SKU', 'Quantity', 'Note'],
     rows: [
@@ -122,7 +122,7 @@ const scenarios: Scenario[] = [
   {
     id: 'aria',
     title: 'Accessible grid',
-    summary: 'ARIA Â· role=grid',
+    summary: 'ARIA · role=grid',
     expectation: 'Capture the accessible grid including 2 rows, 3 columns, and gridcell values.',
     headers: ['SKU', 'Item', 'Stock'],
     rows: [
@@ -133,7 +133,7 @@ const scenarios: Scenario[] = [
   {
     id: 'limit',
     title: 'Capture size limit',
-    summary: '5,001 rows Â· expect rejection',
+    summary: '5,001 rows · expect rejection',
     expectation: 'The capture should be rejected clearly; the last saved capture should remain unchanged.',
     headers: ['ID', 'Value'],
     rows: [],
@@ -141,7 +141,7 @@ const scenarios: Scenario[] = [
 ];
 
 function formatReleaseDate(value?: string | null): string {
-  if (!value) return 'â€”';
+  if (!value) return '—';
   return new Date(value).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
@@ -333,10 +333,10 @@ export function TableSchemaPage() {
               },
             }}
           >
-            <Tab icon={<AllIcon fontSize="small" />} iconPosition="start" label={t('Táº¥t cáº£ chuyÃªn má»¥c', 'All Sections')} value="all" />
-            <Tab icon={<ExtensionIcon fontSize="small" />} iconPosition="start" label={t('Tiá»‡n Ã­ch Chrome', 'Chrome Extension')} value="extension" />
-            <Tab icon={<TableChartIcon fontSize="small" />} iconPosition="start" label={t('PhÃ²ng thá»­ nghiá»‡m ká»‹ch báº£n', 'Test Scenarios Studio')} value="studio" />
-            <Tab icon={<StorefrontIcon fontSize="small" />} iconPosition="start" label={t('Bá»™ nháº­n diá»‡n Store', 'Chrome Web Store Kit')} value="store" />
+            <Tab icon={<AllIcon fontSize="small" />} iconPosition="start" label={t('Tất cả chuyên mục', 'All Sections')} value="all" />
+            <Tab icon={<ExtensionIcon fontSize="small" />} iconPosition="start" label={t('Tiện ích Chrome', 'Chrome Extension')} value="extension" />
+            <Tab icon={<TableChartIcon fontSize="small" />} iconPosition="start" label={t('Phòng thử nghiệm kịch bản', 'Test Scenarios Studio')} value="studio" />
+            <Tab icon={<StorefrontIcon fontSize="small" />} iconPosition="start" label={t('Bộ nhận diện Store', 'Chrome Web Store Kit')} value="store" />
           </Tabs>
         </Paper>
 
@@ -362,11 +362,11 @@ export function TableSchemaPage() {
                   mb: 0.5,
                 }}
               >
-                {t('Xuáº¥t bÃ¡o cÃ¡o chuáº©n xÃ¡c tá»« má»i báº£ng web Ä‘á»™ng.', 'Reliable reports from changing web tables.')}
+                {t('Xuất báo cáo chuẩn xác từ mọi bảng web động.', 'Reliable reports from changing web tables.')}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 {t(
-                  'Chá»n báº£ng báº¥t ká»³, chuáº©n hÃ³a theo schema Ä‘á»‹nh sáºµn vÃ  xuáº¥t file CSV sáº¡ch sáº½.',
+                  'Chọn bảng bất kỳ, chuẩn hóa theo schema định sẵn và xuất file CSV sạch sẽ.',
                   'Select a rendered table, validate against a reusable schema, and export clean CSV.'
                 )}
               </Typography>
@@ -383,7 +383,7 @@ export function TableSchemaPage() {
                 rel="noopener noreferrer"
                 sx={{ fontWeight: 700, borderRadius: '10px' }}
               >
-                {t('Cá»­a hÃ ng Chrome', 'Chrome Web Store')}
+                {t('Cửa hàng Chrome', 'Chrome Web Store')}
               </Button>
               {latestVersion?.download_url && (
                 <Button
@@ -395,7 +395,7 @@ export function TableSchemaPage() {
                   rel="noopener noreferrer"
                   sx={{ fontWeight: 700, borderRadius: '10px' }}
                 >
-                  {t('Táº£i vá»', 'Download')} v{latestVersion.version_number}
+                  {t('Tải về', 'Download')} v{latestVersion.version_number}
                 </Button>
               )}
             </Stack>
@@ -416,12 +416,12 @@ export function TableSchemaPage() {
               severity="warning"
               action={
                 <Button color="inherit" size="small" disabled={isFetchingVersions} onClick={() => void refetchVersions()}>
-                  {t('Thá»­ láº¡i', 'Retry')}
+                  {t('Thử lại', 'Retry')}
                 </Button>
               }
             >
-              <Typography variant="subtitle2">{t('KhÃ´ng thá»ƒ káº¿t ná»‘i Ä‘áº¿n mÃ¡y chá»§ phiÃªn báº£n', 'Could not reach release service')}</Typography>
-              <Typography variant="body2">{getApiErrorMessage(versionsError, isVi ? 'Vui lÃ²ng kiá»ƒm tra káº¿t ná»‘i máº¡ng.' : 'Please check your connection.')}</Typography>
+              <Typography variant="subtitle2">{t('Không thể kết nối đến máy chủ phiên bản', 'Could not reach release service')}</Typography>
+              <Typography variant="body2">{getApiErrorMessage(versionsError, isVi ? 'Vui lòng kiểm tra kết nối mạng.' : 'Please check your connection.')}</Typography>
             </Alert>
           ) : (
             <Stack spacing={3.5}>
@@ -442,7 +442,7 @@ export function TableSchemaPage() {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                           <Chip
                             icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />}
-                            label={t('Báº£n má»›i nháº¥t', 'Latest Release')}
+                            label={t('Bản mới nhất', 'Latest Release')}
                             color="primary"
                             size="small"
                           />
@@ -455,18 +455,18 @@ export function TableSchemaPage() {
                         </Typography>
                         <Typography variant="body1" sx={{ color: theme.palette.text.secondary, lineHeight: 1.7 }}>
                           {isVi
-                            ? 'Biáº¿n cÃ¡c báº£ng dá»¯ liá»‡u web Ä‘á»‹nh ká»³ thÃ nh bÃ¡o cÃ¡o chuáº©n hÃ³a vá»›i xÃ¡c thá»±c schema vÃ  xuáº¥t file CSV sáº¡ch sáº½.'
+                            ? 'Biến các bảng dữ liệu web định kỳ thành báo cáo chuẩn hóa với xác thực schema và xuất file CSV sạch sẽ.'
                             : getDisplayDescription(latestVersion, 'Turn recurring web tables into reliable reports with schema validation and clean CSV exports.')}
                         </Typography>
 
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
                           <Chip
                             size="small"
-                            label={`${t('PhÃ¡t hÃ nh', 'Released')} ${formatReleaseDate(latestVersion.release_date)}`}
+                            label={`${t('Phát hành', 'Released')} ${formatReleaseDate(latestVersion.release_date)}`}
                             variant="outlined"
                             sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }}
                           />
-                          <Chip size="small" label={`${t('Tráº¡ng thÃ¡i', 'Status')}: ${t('Äang hoáº¡t Ä‘á»™ng', 'Active')}`} color="success" />
+                          <Chip size="small" label={`${t('Trạng thái', 'Status')}: ${t('Đang hoạt động', 'Active')}`} color="success" />
                           {latestVersion.download_url && (
                             <Button
                               variant="contained"
@@ -488,7 +488,7 @@ export function TableSchemaPage() {
                                 },
                               }}
                             >
-                              {t('Táº£i ZIP má»›i nháº¥t', 'Download Latest ZIP')}
+                              {t('Tải ZIP mới nhất', 'Download Latest ZIP')}
                             </Button>
                           )}
                         </Box>
@@ -499,7 +499,7 @@ export function TableSchemaPage() {
                         <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
                           <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}>
                             <DescriptionIcon fontSize="small" color="primary" />
-                            {t('CÃ³ gÃ¬ má»›i trong báº£n', "Whatâ€™s New in")} v{latestVersion.version_number}
+                            {t('Có gì mới trong bản', "What’s New in")} v{latestVersion.version_number}
                           </Typography>
                           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
                             {Object.entries(latestChangelogGroups).map(([type, group]) => {
@@ -520,7 +520,7 @@ export function TableSchemaPage() {
                                   <Stack spacing={0.75}>
                                     {group.items.map((item, idx) => (
                                       <Typography key={idx} variant="body2" sx={{ color: theme.palette.text.secondary, fontSize: '0.875rem' }}>
-                                        â€¢ {getChangelogText(item)}
+                                        • {getChangelogText(item)}
                                       </Typography>
                                     ))}
                                   </Stack>
@@ -541,11 +541,11 @@ export function TableSchemaPage() {
               <Card variant="outlined">
                 <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
                   <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <UpdateIcon color="primary" /> {t('Kiá»ƒm tra tiá»‡n Ã­ch Ä‘Ã£ cÃ i Ä‘áº·t', 'Check Installed Extension')}
+                    <UpdateIcon color="primary" /> {t('Kiểm tra tiện ích đã cài đặt', 'Check Installed Extension')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     {t(
-                      'Nháº­p sá»‘ phiÃªn báº£n Ä‘ang cÃ i (1.0.1) Ä‘á»ƒ kiá»ƒm tra xem cÃ³ báº£n cáº­p nháº­t má»›i hay chÆ°a.',
+                      'Nhập số phiên bản đang cài (1.0.1) để kiểm tra xem có bản cập nhật mới hay chưa.',
                       'Enter your currently installed version (e.g. 1.0.1) to check if an update is available.'
                     )}
                   </Typography>
@@ -553,7 +553,7 @@ export function TableSchemaPage() {
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', maxWidth: 460 }}>
                     <TextField
                       size="small"
-                      label={t('PhiÃªn báº£n hiá»‡n táº¡i', 'Current Version')}
+                      label={t('Phiên bản hiện tại', 'Current Version')}
                       placeholder="e.g. 1.0.1"
                       value={currentVersion}
                       onChange={(e) => {
@@ -573,13 +573,13 @@ export function TableSchemaPage() {
                         {compareQuery.data.is_up_to_date ? (
                           <Alert icon={<CheckCircleIcon />} severity="success">
                             {isVi
-                              ? `Tiá»‡n Ã­ch cá»§a báº¡n (v${compareQuery.data.current_version}) Ä‘Ã£ lÃ  phiÃªn báº£n má»›i nháº¥t!`
+                              ? `Tiện ích của bạn (v${compareQuery.data.current_version}) đã là phiên bản mới nhất!`
                               : `Your extension (v${compareQuery.data.current_version}) is up to date!`}
                           </Alert>
                         ) : (
                           <Alert icon={<WarningIcon />} severity="warning">
                             {isVi
-                              ? `ÄÃ£ cÃ³ báº£n cáº­p nháº­t má»›i! Báº£n má»›i nháº¥t lÃ  v${compareQuery.data.latest_version} (báº£n hiá»‡n táº¡i: v${compareQuery.data.current_version}).`
+                              ? `Đã có bản cập nhật mới! Bản mới nhất là v${compareQuery.data.latest_version} (bản hiện tại: v${compareQuery.data.current_version}).`
                               : `An update is available! Latest is v${compareQuery.data.latest_version} (current: v${compareQuery.data.current_version}).`}
                             {latestVersion?.download_url && (
                               <Button
@@ -590,7 +590,7 @@ export function TableSchemaPage() {
                                 rel="noopener noreferrer"
                                 sx={{ ml: 2 }}
                               >
-                                {t('Táº£i báº£n cáº­p nháº­t', 'Download Update')}
+                                {t('Tải bản cập nhật', 'Download Update')}
                               </Button>
                             )}
                           </Alert>
@@ -608,15 +608,15 @@ export function TableSchemaPage() {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2.5 }}>
                       <Box>
                         <Typography variant="h6" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <HistoryIcon color="primary" /> {t('CÃ¡c báº£n phÃ¡t hÃ nh trÆ°á»›c', 'Previous Releases')} ({historyVersions.length})
+                          <HistoryIcon color="primary" /> {t('Các bản phát hành trước', 'Previous Releases')} ({historyVersions.length})
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                          {t('Xem chi tiáº¿t cÃ¡c thay Ä‘á»•i vÃ  táº£i cÃ¡c phiÃªn báº£n cÅ©.', 'Inspect changes and download past versions.')}
+                          {t('Xem chi tiết các thay đổi và tải các phiên bản cũ.', 'Inspect changes and download past versions.')}
                         </Typography>
                       </Box>
                       <TextField
                         size="small"
-                        placeholder={t('TÃ¬m kiáº¿m phiÃªn báº£n...', 'Search versions...')}
+                        placeholder={t('Tìm kiếm phiên bản...', 'Search versions...')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         InputProps={{
@@ -700,7 +700,7 @@ export function TableSchemaPage() {
                                       </Typography>
                                       {group.items.map((change, cIdx) => (
                                         <Typography key={cIdx} variant="body2" sx={{ fontSize: '0.825rem', color: theme.palette.text.secondary }}>
-                                          â€¢ {getChangelogText(change)}
+                                          • {getChangelogText(change)}
                                         </Typography>
                                       ))}
                                     </Box>
@@ -723,11 +723,11 @@ export function TableSchemaPage() {
         {/* Chrome Extension Installation Guide */}
         {(activeTab === 'all' || activeTab === 'extension') && (
           <Box id="install-guide" sx={{ scrollMarginTop: 20 }}>
-            <Typography variant="overline" color="primary">{t('HÆ¯á»šNG DáºªN CÃ€I Äáº¶T NHANH', 'QUICK START INSTALLATION')}</Typography>
-            <Typography variant="h2" sx={{ mb: 1 }}>{t('Cháº¡y TableSnap trÃªn Google Chrome', 'Run TableSnap in Google Chrome')}</Typography>
+            <Typography variant="overline" color="primary">{t('HƯỚNG DẪN CÀI ĐẶT NHANH', 'QUICK START INSTALLATION')}</Typography>
+            <Typography variant="h2" sx={{ mb: 1 }}>{t('Chạy TableSnap trên Google Chrome', 'Run TableSnap in Google Chrome')}</Typography>
             <Typography color="text.secondary" sx={{ mb: 3 }}>
               {t(
-                'CÃ i Ä‘áº·t TableSnap chá»‰ vá»›i 3 bÆ°á»›c Ä‘Æ¡n giáº£n mÃ  khÃ´ng cáº§n Ä‘Äƒng kÃ½ tÃ i khoáº£n Store.',
+                'Cài đặt TableSnap chỉ với 3 bước đơn giản mà không cần đăng ký tài khoản Store.',
                 'Install TableSnap in 3 simple steps without needing any store accounts.'
               )}
             </Typography>
@@ -735,11 +735,11 @@ export function TableSchemaPage() {
               <Grid item xs={12} md={4}>
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Chip label={t('BÆ¯á»šC 01', 'STEP 01')} size="small" color="primary" sx={{ mb: 2, fontWeight: 700 }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Táº£i tá»‡p ZIP báº£n phÃ¡t hÃ nh', 'Download Release ZIP')}</Typography>
+                    <Chip label={t('BƯỚC 01', 'STEP 01')} size="small" color="primary" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Tải tệp ZIP bản phát hành', 'Download Release ZIP')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
                       {t(
-                        `Táº£i báº£n dá»±ng chÃ­nh thá»©c má»›i nháº¥t (${latestVersion ? `v${latestVersion.version_number}` : 'v1.0.1'}) vÃ  giáº£i nÃ©n thÆ° má»¥c trÃªn mÃ¡y tÃ­nh cá»§a báº¡n.`,
+                        `Tải bản dựng chính thức mới nhất (${latestVersion ? `v${latestVersion.version_number}` : 'v1.0.1'}) và giải nén thư mục trên máy tính của bạn.`,
                         `Download the latest production build zip (${latestVersion ? `v${latestVersion.version_number}` : 'v1.0.1'}) and unzip the archive on your local computer.`
                       )}
                     </Typography>
@@ -752,7 +752,7 @@ export function TableSchemaPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {t('Táº£i gÃ³i cÃ i Ä‘áº·t', 'Download Package')}
+                        {t('Tải gói cài đặt', 'Download Package')}
                       </Button>
                     )}
                   </CardContent>
@@ -761,11 +761,11 @@ export function TableSchemaPage() {
               <Grid item xs={12} md={4}>
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Chip label={t('BÆ¯á»šC 02', 'STEP 02')} size="small" color="secondary" sx={{ mb: 2, fontWeight: 700 }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Báº­t Cháº¿ Ä‘á»™ nhÃ  phÃ¡t triá»ƒn', 'Enable Developer Mode')}</Typography>
+                    <Chip label={t('BƯỚC 02', 'STEP 02')} size="small" color="secondary" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Bật Chế độ nhà phát triển', 'Enable Developer Mode')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
                       {t(
-                        'Má»Ÿ Google Chrome vÃ  truy cáº­p Ä‘Æ°á»ng dáº«n chrome://extensions. á»ž gÃ³c trÃªn cÃ¹ng bÃªn pháº£i, báº­t cÃ´ng táº¯c Cháº¿ Ä‘á»™ dÃ nh cho nhÃ  phÃ¡t triá»ƒn (Developer mode).',
+                        'Mở Google Chrome và truy cập đường dẫn chrome://extensions. Ở góc trên cùng bên phải, bật công tắc Chế độ dành cho nhà phát triển (Developer mode).',
                         'Open Google Chrome and navigate to chrome://extensions in the address bar. In the upper-right corner, toggle Developer mode ON.'
                       )}
                     </Typography>
@@ -775,11 +775,11 @@ export function TableSchemaPage() {
               <Grid item xs={12} md={4}>
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Chip label={t('BÆ¯á»šC 03', 'STEP 03')} size="small" color="success" sx={{ mb: 2, fontWeight: 700 }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Táº£i tiá»‡n Ã­ch Ä‘Ã£ giáº£i nÃ©n', 'Load Unpacked Extension')}</Typography>
+                    <Chip label={t('BƯỚC 03', 'STEP 03')} size="small" color="success" sx={{ mb: 2, fontWeight: 700 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Tải tiện ích đã giải nén', 'Load Unpacked Extension')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
                       {t(
-                        'Nháº¥n vÃ o nÃºt Táº£i tiá»‡n Ã­ch Ä‘Ã£ giáº£i nÃ©n (Load unpacked) vÃ  chá»n thÆ° má»¥c vá»«a giáº£i nÃ©n. Biá»ƒu tÆ°á»£ng TableSnap sáº½ xuáº¥t hiá»‡n ngay trÃªn thanh cÃ´ng cá»¥ trÃ¬nh duyá»‡t!',
+                        'Nhấn vào nút Tải tiện ích đã giải nén (Load unpacked) và chọn thư mục vừa giải nén. Biểu tượng TableSnap sẽ xuất hiện ngay trên thanh công cụ trình duyệt!',
                         'Click Load unpacked and select the unzipped directory. The TableSnap camera icon will immediately appear in your browser toolbar ready to use!'
                       )}
                     </Typography>
@@ -793,11 +793,11 @@ export function TableSchemaPage() {
         {/* Local Test Playground */}
         {(activeTab === 'all' || activeTab === 'studio') && (
           <Box id="test-cases" sx={{ scrollMarginTop: 20 }}>
-            <Typography variant="overline" color="primary">{t('PHÃ’NG THá»¬ NGHIá»†M Ká»ŠCH Báº¢N Ná»˜I Bá»˜', 'LOCAL TEST PLAYGROUND')}</Typography>
-            <Typography variant="h2" sx={{ mb: 1 }}>{t('Kiá»ƒm thá»­ cÃ¡c dáº¡ng báº£ng dá»¯ liá»‡u thá»±c táº¿.', 'Test real table shapes.')}</Typography>
+            <Typography variant="overline" color="primary">{t('PHÒNG THỬ NGHIỆM KỊCH BẢN NỘI BỘ', 'LOCAL TEST PLAYGROUND')}</Typography>
+            <Typography variant="h2" sx={{ mb: 1 }}>{t('Kiểm thử các dạng bảng dữ liệu thực tế.', 'Test real table shapes.')}</Typography>
             <Typography color="text.secondary" sx={{ mb: 3 }}>
               {t(
-                'CÃ i tiá»‡n Ã­ch trÃªn Chrome, chá»n má»™t ká»‹ch báº£n dÆ°á»›i Ä‘Ã¢y, sau Ä‘Ã³ dÃ¹ng cÃ´ng cá»¥ chá»n báº£ng Ä‘á»ƒ quÃ©t kiá»ƒm tra.',
+                'Cài tiện ích trên Chrome, chọn một kịch bản dưới đây, sau đó dùng công cụ chọn bảng để quét kiểm tra.',
                 'Install the extension in Chrome, choose a scenario, then use its picker on the table below.'
               )}
             </Typography>
@@ -815,7 +815,7 @@ export function TableSchemaPage() {
                     >
                       <Box>
                         <Typography variant="body2" fontWeight={700}>
-                          {String(index + 1).padStart(2, '0')} Â· {scenario.title}
+                          {String(index + 1).padStart(2, '0')} · {scenario.title}
                         </Typography>
                         <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
                           {scenario.summary}
@@ -834,11 +834,11 @@ export function TableSchemaPage() {
                         <Typography variant="body2" color="text.secondary">{activeScenario.summary}</Typography>
                       </Box>
                       <Button size="small" onClick={markChecked} startIcon={<CheckCircleOutline />}>
-                        {checked.includes(activeId) ? t('ÄÃ£ kiá»ƒm tra', 'Checked') : t('ÄÃ¡nh dáº¥u Ä‘Ã£ kiá»ƒm tra', 'Mark checked')}
+                        {checked.includes(activeId) ? t('Đã kiểm tra', 'Checked') : t('Đánh dấu đã kiểm tra', 'Mark checked')}
                       </Button>
                     </Stack>
                     <Alert severity="info" sx={{ mb: 2 }}>
-                      <strong>{t('Ká»³ vá»ng:', 'Expected:')}</strong> {activeScenario.expectation}
+                      <strong>{t('Kỳ vọng:', 'Expected:')}</strong> {activeScenario.expectation}
                     </Alert>
                     {activeScenario.id === 'aria' ? (
                       <AccessibleGrid scenario={activeScenario} />
@@ -871,12 +871,12 @@ export function TableSchemaPage() {
                       <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
                         {!largeTableReady ? (
                           <>
-                            <Typography fontWeight={700}>{t('Báº£ng lá»›n chÆ°a Ä‘Æ°á»£c táº¡o trong trang', 'Large table is not in the page yet')}</Typography>
+                            <Typography fontWeight={700}>{t('Bảng lớn chưa được tạo trong trang', 'Large table is not in the page yet')}</Typography>
                             <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
-                              {t('Táº¡o 5.001 dÃ²ng dá»¯ liá»‡u chá»‰ khi báº¡n muá»‘n kiá»ƒm tra giá»›i háº¡n trÃ­ch xuáº¥t tá»‘i Ä‘a.', 'Generate 5,001 rows only when you want to check the capture boundary.')}
+                              {t('Tạo 5.001 dòng dữ liệu chỉ khi bạn muốn kiểm tra giới hạn trích xuất tối đa.', 'Generate 5,001 rows only when you want to check the capture boundary.')}
                             </Typography>
                             <Button variant="outlined" onClick={() => setLargeTableReady(true)}>
-                              {t('Táº¡o 5.001 dÃ²ng dá»¯ liá»‡u', 'Generate 5,001 rows')}
+                              {t('Tạo 5.001 dòng dữ liệu', 'Generate 5,001 rows')}
                             </Button>
                           </>
                         ) : (
@@ -926,7 +926,7 @@ export function TableSchemaPage() {
                     )}
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
                       {isVi
-                        ? `ÄÃ£ kiá»ƒm tra ${checked.length} / ${scenarios.length} ká»‹ch báº£n`
+                        ? `Đã kiểm tra ${checked.length} / ${scenarios.length} kịch bản`
                         : `${checked.length} / ${scenarios.length} scenarios marked checked`}
                     </Typography>
                   </CardContent>
@@ -941,14 +941,14 @@ export function TableSchemaPage() {
           <Box id="store-kit" sx={{ scrollMarginTop: 20 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 1 }}>
               <Box>
-                <Typography variant="overline" color="secondary">{t('Bá»˜ CÃ”NG Cá»¤ TRIá»‚N KHAI STORE', 'DEPLOYMENT TOOLKIT')}</Typography>
-                <Typography variant="h2">{t('Bá»™ tÃ i liá»‡u triá»ƒn khai Chrome Web Store', 'Chrome Web Store Deployment Kit')}</Typography>
+                <Typography variant="overline" color="secondary">{t('BỘ CÔNG CỤ TRIỂN KHAI STORE', 'DEPLOYMENT TOOLKIT')}</Typography>
+                <Typography variant="h2">{t('Bộ tài liệu triển khai Chrome Web Store', 'Chrome Web Store Deployment Kit')}</Typography>
               </Box>
-              <Chip icon={<StorefrontIcon fontSize="small" />} label={t('Chuáº©n Google Store', 'Google Store Compliant')} color="secondary" />
+              <Chip icon={<StorefrontIcon fontSize="small" />} label={t('Chuẩn Google Store', 'Google Store Compliant')} color="secondary" />
             </Box>
             <Typography color="text.secondary" sx={{ mb: 3 }}>
               {t(
-                'ToÃ n bá»™ hÃ¬nh áº£nh quáº£ng bÃ¡, kÃ­ch thÆ°á»›c icon, dá»¯ liá»‡u mÃ´ táº£ vÃ  cÄƒn cá»© quyá»n háº¡n sáºµn sÃ ng táº£i lÃªn Chrome Developer Dashboard.',
+                'Toàn bộ hình ảnh quảng bá, kích thước icon, dữ liệu mô tả và căn cứ quyền hạn sẵn sàng tải lên Chrome Developer Dashboard.',
                 'All promotional images, icon resolutions, metadata, and permissions justifications are ready to upload to Chrome Developer Dashboard.'
               )}
             </Typography>
@@ -957,7 +957,7 @@ export function TableSchemaPage() {
             <Card variant="outlined" sx={{ mb: 3.5, borderRadius: 2 }}>
               <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <StorefrontIcon color="primary" /> {t('Ná»™i dung Ä‘Äƒng Store (Sáºµn sÃ ng Sao chÃ©p)', 'Store Listing Content (Copy & Paste Ready)')}
+                  <StorefrontIcon color="primary" /> {t('Nội dung đăng Store (Sẵn sàng Sao chép)', 'Store Listing Content (Copy & Paste Ready)')}
                 </Typography>
 
                 <Grid container spacing={2}>
@@ -1002,47 +1002,47 @@ export function TableSchemaPage() {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
                         <Box>
                           <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>DETAILED STORE DESCRIPTION (Markdown Formatted)</Typography>
-                          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>Category: Developer Tools / Productivity â€¢ Primary Language: English</Typography>
+                          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>Category: Developer Tools / Productivity • Primary Language: English</Typography>
                         </Box>
                         <Button
                           variant="contained"
                           size="small"
                           startIcon={copiedField === 'description' ? <CheckIcon /> : <ContentCopyIcon />}
                           onClick={() => handleCopy(
-`Turn recurring web tables into reliable, schema-validated CSV reports with one click â€” 100% locally and privately.
+`Turn recurring web tables into reliable, schema-validated CSV reports with one click — 100% locally and privately.
 
 Tired of copying messy tables from web dashboards, losing leading zeros (e.g., SKU "000184" turning into "184"), or dealing with broken nested headers? TableSnap gives you a lightweight, developer-grade inspector to extract, validate, and clean web tables on the fly.
 
-âœ¦ KEY FEATURES
+✦ KEY FEATURES
 
 1. One-Click Table Inspector:
-â€¢ Hover over any rendered HTML table or ARIA data grid to inspect rows and columns instantly.
-â€¢ Handles complex nested headers (rowspan & colspan) without duplicating labels.
-â€¢ Supports modern dynamic SPAs (React, Vue, Angular, AG Grid, MUI DataGrid).
+• Hover over any rendered HTML table or ARIA data grid to inspect rows and columns instantly.
+• Handles complex nested headers (rowspan & colspan) without duplicating labels.
+• Supports modern dynamic SPAs (React, Vue, Angular, AG Grid, MUI DataGrid).
 
 2. Reusable Schema Validation:
-â€¢ Define expected columns and data types (Text, Number, Date, Boolean, Custom Regex).
-â€¢ Instantly detect column drift: warns you if a column is missing, extra, or renamed.
-â€¢ Preserves leading zeros for SKUs, phone numbers, and product codes.
+• Define expected columns and data types (Text, Number, Date, Boolean, Custom Regex).
+• Instantly detect column drift: warns you if a column is missing, extra, or renamed.
+• Preserves leading zeros for SKUs, phone numbers, and product codes.
 
 3. Clean, Formula-Safe CSV Export:
-â€¢ Generates UTF-8 RFC 4180 compliant CSV files ready for Excel, Google Sheets, or Pandas.
-â€¢ Built-in CSV Injection Guard: automatically sanitizes formula triggers (=, +, -, @) to prevent spreadsheet security exploits.
+• Generates UTF-8 RFC 4180 compliant CSV files ready for Excel, Google Sheets, or Pandas.
+• Built-in CSV Injection Guard: automatically sanitizes formula triggers (=, +, -, @) to prevent spreadsheet security exploits.
 
 4. 100% Local-First Privacy:
-â€¢ Table capture and processing happen exclusively inside your browser memory.
-â€¢ ZERO data uploaded to external servers. No cookies, session tokens, or query parameters are ever read or transmitted.
+• Table capture and processing happen exclusively inside your browser memory.
+• ZERO data uploaded to external servers. No cookies, session tokens, or query parameters are ever read or transmitted.
 
-âœ¦ HOW TO USE IN 3 EASY STEPS
+✦ HOW TO USE IN 3 EASY STEPS
 1. Navigate to any webpage containing a table you need to capture.
 2. Click the TableSnap extension icon and click "Select a table".
 3. Click the target table to inspect, validate against your saved schema, and hit "Export CSV".
 
-âœ¦ PRIVACY & PERMISSIONS
-â€¢ activeTab: Used solely to detect and inspect the visible table element when requested.
-â€¢ storage: Used to save your schema definitions and preferences locally on your computer.
-â€¢ downloads: Used to save the generated CSV file directly to your downloads folder.
-â€¢ scripting: Used to calculate the bounding box for table selection.`, 'description')}
+✦ PRIVACY & PERMISSIONS
+• activeTab: Used solely to detect and inspect the visible table element when requested.
+• storage: Used to save your schema definitions and preferences locally on your computer.
+• downloads: Used to save the generated CSV file directly to your downloads folder.
+• scripting: Used to calculate the bounding box for table selection.`, 'description')}
                         >
                           {copiedField === 'description' ? 'Copied Full Description' : 'Copy Full Description'}
                         </Button>
@@ -1053,7 +1053,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                         rows={6}
                         size="small"
                         InputProps={{ readOnly: true }}
-                        value={`Turn recurring web tables into reliable, schema-validated CSV reports with one click â€” 100% locally and privately.\n\nâœ¦ KEY FEATURES\n1. One-Click Table Inspector (HTML & ARIA data grids)\n2. Reusable Schema Validation (Type enforcement & zero preservation)\n3. Clean, Formula-Safe CSV Export (RFC 4180 & macro injection protection)\n4. 100% Local-First Privacy (Zero telemetry, zero server uploads)`}
+                        value={`Turn recurring web tables into reliable, schema-validated CSV reports with one click — 100% locally and privately.\n\n✦ KEY FEATURES\n1. One-Click Table Inspector (HTML & ARIA data grids)\n2. Reusable Schema Validation (Type enforcement & zero preservation)\n3. Clean, Formula-Safe CSV Export (RFC 4180 & macro injection protection)\n4. 100% Local-First Privacy (Zero telemetry, zero server uploads)`}
                       />
                     </Paper>
                   </Grid>
@@ -1062,10 +1062,10 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
             </Card>
 
             {/* Visual Assets Gallery */}
-            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>{t('Bá»™ nháº­n diá»‡n Ä‘á»“ há»a chÃ­nh thá»©c', 'Official Graphic Assets')}</Typography>
+            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>{t('Bộ nhận diện đồ họa chính thức', 'Official Graphic Assets')}</Typography>
             <Typography color="text.secondary" sx={{ mb: 2.5 }}>
               {t(
-                'HÃ¬nh áº£nh PNG sáº¯c nÃ©t chuáº©n quy cÃ¡ch nhÃ  phÃ¡t triá»ƒn Chrome Web Store.',
+                'Hình ảnh PNG sắc nét chuẩn quy cách nhà phát triển Chrome Web Store.',
                 'Pixel-perfect PNG assets generated to meet Chrome Web Store developer specifications.'
               )}
             </Typography>
@@ -1075,9 +1075,9 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
               <Grid item xs={12} md={6}>
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Biá»ƒu tÆ°á»£ng tiá»‡n Ã­ch (4 kÃ­ch thÆ°á»›c)', 'Extension Icons (4 Sizes)')}</Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{t('Biểu tượng tiện ích (4 kích thước)', 'Extension Icons (4 Sizes)')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('KÃ­ch thÆ°á»›c 16x16, 32x32, 48x48 vÃ  128x128 sáºµn sÃ ng cho manifest vÃ  trang Store.', '16x16, 32x32, 48x48, and 128x128 icons ready for manifest and store prompt.')}
+                      {t('Kích thước 16x16, 32x32, 48x48 và 128x128 sẵn sàng cho manifest và trang Store.', '16x16, 32x32, 48x48, and 128x128 icons ready for manifest and store prompt.')}
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: { xs: 1.5, sm: 3 }, p: 2, bgcolor: 'action.hover', borderRadius: 2, mb: 2 }}>
                       {[
@@ -1105,7 +1105,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                       href="/assets/tablesnap-store/icon128.png"
                       download="tablesnap-icon128.png"
                     >
-                      {t('Táº£i Icon 128px', 'Download 128px Icon')}
+                      {t('Tải Icon 128px', 'Download 128px Icon')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -1116,11 +1116,11 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                 <Card variant="outlined" sx={{ height: '100%', borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner quáº£ng bÃ¡ nhá» (440 x 280)', 'Small Promo Tile (440 x 280)')}</Typography>
-                      <Chip label={t('Báº¯t buá»™c cho TÃ¬m kiáº¿m', 'Required for Search')} size="small" color="primary" />
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner quảng bá nhỏ (440 x 280)', 'Small Promo Tile (440 x 280)')}</Typography>
+                      <Chip label={t('Bắt buộc cho Tìm kiếm', 'Required for Search')} size="small" color="primary" />
                     </Box>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('Hiá»ƒn thá»‹ trong káº¿t quáº£ tÃ¬m kiáº¿m vÃ  báº£ng xáº¿p háº¡ng danh má»¥c Chrome Web Store.', 'Displayed in Chrome Web Store search results and category rankings.')}
+                      {t('Hiển thị trong kết quả tìm kiếm và bảng xếp hạng danh mục Chrome Web Store.', 'Displayed in Chrome Web Store search results and category rankings.')}
                     </Typography>
                     <Box sx={{ borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider', mb: 2 }}>
                       <img
@@ -1136,7 +1136,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                       href="/assets/tablesnap-store/promo-small-440x280.png"
                       download="promo-small-440x280.png"
                     >
-                      {t('Táº£i Banner (440x280)', 'Download Promo Tile (440x280)')}
+                      {t('Tải Banner (440x280)', 'Download Promo Tile (440x280)')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -1147,11 +1147,11 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent sx={{ p: 3 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner Marquee ná»•i báº­t (1400 x 560)', 'Marquee Promo Banner (1400 x 560)')}</Typography>
-                      <Chip label={t('Banner trang chá»§ Ä‘á» cá»­', 'Featured Showcase Banner')} size="small" color="secondary" />
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>{t('Banner Marquee nổi bật (1400 x 560)', 'Marquee Promo Banner (1400 x 560)')}</Typography>
+                      <Chip label={t('Banner trang chủ đề cử', 'Featured Showcase Banner')} size="small" color="secondary" />
                     </Box>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('Banner toÃ n cáº£nh Ä‘á»™ nÃ©t cao khi Google Ä‘Æ°a TableSnap lÃªn trang chá»§ cá»§a Chrome Web Store.', 'High-impact panoramic banner used when Google features TableSnap on the Chrome Web Store home page.')}
+                      {t('Banner toàn cảnh độ nét cao khi Google đưa TableSnap lên trang chủ của Chrome Web Store.', 'High-impact panoramic banner used when Google features TableSnap on the Chrome Web Store home page.')}
                     </Typography>
                     <Box sx={{ borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider', mb: 2 }}>
                       <img
@@ -1167,7 +1167,7 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
                       href="/assets/tablesnap-store/promo-marquee-1400x560.png"
                       download="promo-marquee-1400x560.png"
                     >
-                      {t('Táº£i Banner Marquee (1400x560)', 'Download Marquee Banner (1400x560)')}
+                      {t('Tải Banner Marquee (1400x560)', 'Download Marquee Banner (1400x560)')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -1175,16 +1175,16 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
 
               {/* Screenshots Gallery */}
               <Grid item xs={12}>
-                <Typography variant="h5" sx={{ fontWeight: 800, mt: 2, mb: 1 }}>{t('áº¢nh chá»¥p mÃ n hÃ¬nh Store (1280 x 800)', 'Store Screenshots (1280 x 800)')}</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, mt: 2, mb: 1 }}>{t('Ảnh chụp màn hình Store (1280 x 800)', 'Store Screenshots (1280 x 800)')}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-                  {t('4 slide cá»‘t lÃµi giá»›i thiá»‡u cÃ´ng cá»¥ chá»n báº£ng, xÃ¡c thá»±c schema, xuáº¥t CSV vÃ  cam káº¿t quyá»n riÃªng tÆ°.', 'The 4 core slides showcasing table selection, live schema checks, CSV exports, and privacy guarantees.')}
+                  {t('4 slide cốt lõi giới thiệu công cụ chọn bảng, xác thực schema, xuất CSV và cam kết quyền riêng tư.', 'The 4 core slides showcasing table selection, live schema checks, CSV exports, and privacy guarantees.')}
                 </Typography>
                 <Grid container spacing={2}>
                   {[
-                    { title: isVi ? '1. Chá»n & Kiá»ƒm tra Báº£ng' : '1. Select & Inspect Table', file: 'screenshot-1-select-table.png' },
-                    { title: isVi ? '2. XÃ¡c thá»±c Schema Trá»±c tiáº¿p' : '2. Live Schema Validation', file: 'screenshot-2-validate-schema.png' },
-                    { title: isVi ? '3. Xuáº¥t CSV Sáº¡ch Sáº½' : '3. Clean CSV Export', file: 'screenshot-3-clean-csv-export.png' },
-                    { title: isVi ? '4. Quyá»n RiÃªng TÆ° Cá»¥c Bá»™' : '4. Local-First Privacy', file: 'screenshot-4-local-first-privacy.png' },
+                    { title: isVi ? '1. Chọn & Kiểm tra Bảng' : '1. Select & Inspect Table', file: 'screenshot-1-select-table.png' },
+                    { title: isVi ? '2. Xác thực Schema Trực tiếp' : '2. Live Schema Validation', file: 'screenshot-2-validate-schema.png' },
+                    { title: isVi ? '3. Xuất CSV Sạch Sẽ' : '3. Clean CSV Export', file: 'screenshot-3-clean-csv-export.png' },
+                    { title: isVi ? '4. Quyền Riêng Tư Cục Bộ' : '4. Local-First Privacy', file: 'screenshot-4-local-first-privacy.png' },
                   ].map((screen) => (
                     <Grid item xs={12} sm={6} key={screen.file}>
                       <Card variant="outlined" sx={{ borderRadius: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -1218,15 +1218,15 @@ Tired of copying messy tables from web dashboards, losing leading zeros (e.g., S
 
         <Alert icon={<PrivacyTipOutlined />} severity="success">
           {t(
-            'Trang nÃ y hoÃ n toÃ n khÃ´ng táº£i dá»¯ liá»‡u báº£ng cá»§a báº¡n lÃªn báº¥t ká»³ mÃ¡y chá»§ nÃ o. Tráº¡ng thÃ¡i kiá»ƒm tra lÆ°u giá»¯ an toÃ n ngay trÃªn tab trÃ¬nh duyá»‡t nÃ y.',
+            'Trang này hoàn toàn không tải dữ liệu bảng của bạn lên bất kỳ máy chủ nào. Trạng thái kiểm tra lưu giữ an toàn ngay trên tab trình duyệt này.',
             'This page does not connect to the extension or upload table contents. Use the extension picker to test; checklist state stays in this browser tab.'
           )}
         </Alert>
         <Alert severity="info">
           {isVi ? (
-            <span><strong>Cháº¡y tiá»‡n Ã­ch cá»¥c bá»™:</strong> ÄÃ³ng gÃ³i tiá»‡n Ã­ch, táº£i thÆ° má»¥c <code>dist/</code> dÆ°á»›i dáº¡ng tiá»‡n Ã­ch Ä‘Ã£ giáº£i nÃ©n táº¡i <code>chrome://extensions</code>, má»Ÿ trang nÃ y trÃªn Chrome vÃ  báº¯t Ä‘áº§u tráº£i nghiá»‡m!</span>
+            <span><strong>Chạy tiện ích cục bộ:</strong> Đóng gói tiện ích, tải thư mục <code>dist/</code> dưới dạng tiện ích đã giải nén tại <code>chrome://extensions</code>, mở trang này trên Chrome và bắt đầu trải nghiệm!</span>
           ) : (
-            <span><strong>Run the extension locally:</strong> build the extension, load its <code>dist/</code> directory as an unpacked extension at <code>chrome://extensions</code>, open this page in Chrome, then start the extension picker and select the active scenarioâ€™s table.</span>
+            <span><strong>Run the extension locally:</strong> build the extension, load its <code>dist/</code> directory as an unpacked extension at <code>chrome://extensions</code>, open this page in Chrome, then start the extension picker and select the active scenario’s table.</span>
           )}
         </Alert>
       </Stack>

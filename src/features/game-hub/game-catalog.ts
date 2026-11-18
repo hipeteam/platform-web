@@ -23,9 +23,9 @@ export const gameCatalog = [
   {
     id: 'bonkimals',
     title: 'Bonkimals',
-    subtitle: 'Realtime party mini-games',
+    subtitle: '3D plushie party arena',
     description:
-      'Create or join a room and play server-authoritative Color Rush with friends in real time.',
+      'Create or join a 3D physics party room, pick your plushie, and compete across Party Cup, Color Rush, Plushie Knockout, and Candy Rush with friends or bots.',
     availability: 'available',
     href: '/bonkimals',
   },
@@ -38,14 +38,5 @@ export const gameCatalog = [
     availability: 'available',
     href: '/games/birdie-bash',
     externalUrl: 'https://birdiebash.pro.vn/',
-  },
-  {
-    id: 'faction-survival',
-    title: 'Faction Survival Warfare',
-    subtitle: 'PvPvE siege survival',
-    description:
-      'A multiplayer realtime prototype with an authoritative lobby, match state and movement test client. Gameplay, art and recovery are not production-ready.',
-    availability: 'prototype',
-    href: '/games/faction-survival',
   },
 ] as const satisfies readonly GameCatalogEntry[];

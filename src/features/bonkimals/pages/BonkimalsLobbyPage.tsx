@@ -13,6 +13,7 @@ import { ViewInAr as ViewInArIcon, Layers as LayersIcon } from '@mui/icons-mater
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
+import { useServerWakeupNotice } from '@/core/api/coldStart';
 import { getApiErrorMessage } from '@/services/api';
 import { createBonkimalsRoom, joinBonkimalsRoom } from '../api/bonkimalsApi';
 import { useRenderMode } from '../lib/useRenderMode';
@@ -58,6 +59,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const { lang } = useLanguage();
   const vi = lang === 'vi';
   const { renderMode, setRenderMode, webglSupported } = useRenderMode();
+  const { showWakeupNotice } = useServerWakeupNotice(true);
 
   const [roomCode, setRoomCode] = React.useState('');
   const [guestName, setGuestName] = React.useState<string>(() => user?.displayName || readSavedGuestName());
@@ -238,6 +240,14 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 </Typography>
               </Paper>
             </Box>
+
+            {showWakeupNotice && (
+              <Alert severity="info" sx={{ borderRadius: 2 }}>
+                {vi
+                  ? 'Đang đánh thức máy chủ trò chơi, vui lòng chờ trong giây lát...'
+                  : 'Waking up the game server, please wait a moment...'}
+              </Alert>
+            )}
 
             {error && <Alert severity="error" sx={{ borderRadius: 2 }}>{error}</Alert>}
 

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:wasm": "wasm-pack build ../platform-api/games/bonkimals/bm-sim --target web --out-dir src/features/bonkimals/wasm -- --no-default-features --features wasm",
+    "build:wasm": "node scripts/build-wasm.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --cache \"src/**/*.{ts,tsx}\"",

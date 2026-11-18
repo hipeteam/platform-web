@@ -9,6 +9,7 @@ import {
   Tabs,
   Tab,
   Alert,
+  CircularProgress,
   IconButton,
   InputAdornment,
   useTheme,
@@ -26,6 +27,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { validateRegistration } from '@/lib/account-policy';
 import { api, getApiErrorMessage } from '@/services/api';
+import { markBackendWarm, useServerWakeupNotice } from '@/core/api/coldStart';
 import { ArrowBack as ArrowBackIcon, MarkEmailReadOutlined as OtpIcon } from '@mui/icons-material';
 import { AuthInteractiveMascot, computeSensitiveGazeRatio, MascotType } from './AuthInteractiveMascot';
 import { useMediaQuery } from '@mui/material';
@@ -52,6 +54,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
   const { login, register } = useAuth();
 
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const { showWakeupNotice } = useServerWakeupNotice(open);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const [tab, setTab] = useState<'login' | 'register'>(defaultTab);
@@ -283,6 +286,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
     try {
       const res = await login(loginIdentifier.trim(), loginPassword, abortControllerRef.current.signal);
       if (res.success) {
+        markBackendWarm();
         if (res.warning) {
           setWarningMsg(res.warning);
           return;
@@ -331,6 +335,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
       }
       const res = await register(checked.value);
       if (res.success) {
+        markBackendWarm();
         if (res.warning) {
           setWarningMsg(res.warning);
           return;
@@ -362,6 +367,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
             : '0 20px 50px rgba(15, 23, 42, 0.15)',
           overflow: 'hidden',
           maxHeight: 'calc(100vh - 32px)',
+          width: { xs: 'calc(100% - 24px)', sm: '100%' },
           m: { xs: 1.5, sm: 2 },
           p: 0,
         },
@@ -403,14 +409,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               </Typography>
             </Box>
           </Box>
-          <IconButton size="small" onClick={onClose} sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>
+          <IconButton
+            size="small"
+            onClick={onClose}
+            aria-label={lang === 'vi' ? 'Đóng' : 'Close'}
+            sx={{ color: isDark ? '#94a3b8' : '#64748b' }}
+          >
             <CloseIcon sx={{ fontSize: 20 }} />
           </IconButton>
         </Box>
 
         {/* Tabs: Login vs Register */}
         {isForgotMode ? (
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2 }}>
             <Button
               startIcon={<ArrowBackIcon />}
               size="small"
@@ -491,6 +502,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
           />
         )}
 
+        {showWakeupNotice && (
+          <Alert
+            severity="info"
+            role="status"
+            aria-live="polite"
+            icon={prefersReducedMotion ? undefined : <CircularProgress size={16} color="inherit" />}
+            sx={{
+              mb: 2,
+              borderRadius: '12px',
+              fontSize: '0.82rem',
+              alignItems: 'center',
+              bgcolor: isDark ? 'rgba(14, 116, 144, 0.22)' : 'rgba(224, 242, 254, 0.9)',
+              border: isDark ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(2, 132, 199, 0.28)',
+              color: isDark ? '#bae6fd' : '#0c4a6e',
+              '& .MuiAlert-icon': {
+                color: isDark ? '#38bdf8' : '#0284c7',
+              },
+              '& .MuiAlert-message': {
+                minWidth: 0,
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
+              },
+            }}
+          >
+            {lang === 'vi'
+              ? 'Máy chủ đang khởi động lại sau thời gian nghỉ, vui lòng đợi vài giây...'
+              : 'The server is waking up after being idle, please wait a few seconds...'}
+          </Alert>
+        )}
+
         {successMsg && (
           <Alert
             severity="success"
@@ -498,8 +539,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
               mb: 2,
               borderRadius: '12px',
               fontSize: '0.82rem',
-              bgcolor: isDark ? 'rgba(6, 78, 59, 0.25)' : undefined,
-              border: isDark ? '1px solid rgba(52, 211, 153, 0.3)' : undefined,
+              bgcolor: isDark ? 'rgba(6, 78, 59, 0.25)' : 'rgba(236, 253, 245, 0.95)',
+              border: isDark ? '1px solid rgba(52, 211, 153, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
+              color: isDark ? '#d1fae5' : '#065f46',
+              '& .MuiAlert-message': {
+                minWidth: 0,
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
+              },
             }}
           >
             {successMsg}
@@ -508,16 +555,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
 
         {errorMsg && (
           <Alert
+            id={AUTH_LOGIN_ERROR_ID}
             severity="error"
             sx={{
               mb: 2,
               borderRadius: '12px',
               fontSize: '0.82rem',
-              bgcolor: isDark ? 'rgba(127, 29, 29, 0.2)' : undefined,
-              border: isDark ? '1px solid rgba(248, 113, 113, 0.3)' : undefined,
+              bgcolor: isDark ? 'rgba(127, 29, 29, 0.2)' : 'rgba(254, 242, 242, 0.95)',
+              border: isDark ? '1px solid rgba(248, 113, 113, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
               '& .MuiAlert-message': {
                 color: isDark ? '#fecaca' : '#7f1d1d',
                 fontWeight: 600,
+                minWidth: 0,
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
               },
             }}
           >
@@ -526,7 +577,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, defaultTab 
         )}
 
         {warningMsg && (
-          <Alert severity="warning" role="status" sx={{ mb: 2, borderRadius: '12px', fontSize: '0.82rem' }}>
+          <Alert
+            severity="warning"
+            role="status"
+            sx={{
+              mb: 2,
+              borderRadius: '12px',
+              fontSize: '0.82rem',
+              bgcolor: isDark ? 'rgba(120, 53, 15, 0.25)' : 'rgba(254, 243, 199, 0.9)',
+              border: isDark ? '1px solid rgba(251, 191, 36, 0.35)' : '1px solid rgba(217, 119, 6, 0.3)',
+              color: isDark ? '#fde68a' : '#78350f',
+              '& .MuiAlert-message': {
+                minWidth: 0,
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
+              },
+            }}
+          >
             {warningMsg}
           </Alert>
         )}

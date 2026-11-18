@@ -1,20 +1,20 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
+  getAccessToken,
   getApiErrorMessage,
+  getAuthLoginErrorMessage,
   refreshAuthSession,
   setAccessToken,
   type AuthSessionResponse,
 } from '@/services/api';
 import {
-  connectCloudAccount,
-  logoutCloudAccount,
-  onAccountSessionReady,
-  resumeCloudSave,
-  setCloudPlayer,
-  updateCloudProfile,
+  emitAuthLoggedOut,
+  emitAuthProfileUpdated,
+  emitAuthSessionReady,
+  type AuthSessionSyncOutcome,
   type CloudPlayer,
-} from '@/features/anima-arena/services/animaCloudSync';
+} from '@/core/auth/authEvents';
 import { validateProfile, validateRegistration } from '@/lib/account-policy';
 
 export interface UserProfile {
@@ -52,6 +52,20 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const AUTH_SYNC_GRACE_MS = 3_000;
+
+function isEnglishLang(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang');
+      return saved === 'en';
+    }
+  } catch {
+    // Ignore storage access failures.
+  }
+  return false;
+}
+
 function profileFromPlayer(player: CloudPlayer): UserProfile {
   const role = (player.role ?? 'member') as UserProfile['role'];
   return {
@@ -62,7 +76,7 @@ function profileFromPlayer(player: CloudPlayer): UserProfile {
     role,
     createdAt: player.created_at ?? new Date().toISOString(),
     lastLoginAt: player.last_login_at ?? new Date().toISOString(),
-    mustChangePassword: Boolean((player as CloudPlayer & { must_change_password?: boolean }).must_change_password),
+    mustChangePassword: Boolean(player.must_change_password),
     isAdmin: role === 'admin' || role === 'owner',
   };
 }
@@ -76,19 +90,64 @@ function removeLegacyAuthCaches(): void {
   }
 }
 
+function dispatchWorkspaceSynced(workspaceId: number | null | undefined): void {
+  if (
+    workspaceId !== undefined
+    && typeof window !== 'undefined'
+    && typeof window.dispatchEvent === 'function'
+    && typeof CustomEvent === 'function'
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('auth:workspace-synced', {
+        detail: { workspaceId },
+      }),
+    );
+  }
+}
+
 async function loadCurrentPlayer(session?: AuthSessionResponse): Promise<CloudPlayer> {
   if (session?.player) return session.player;
   const { data } = await api.get<CloudPlayer>('/auth/me');
   return data;
 }
 
+async function emitSessionReadyWithGrace(
+  player: CloudPlayer,
+  token: string,
+  source: 'login' | 'register',
+): Promise<AuthSessionSyncOutcome> {
+  let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
+  const syncPromise = emitAuthSessionReady(player, token, { source });
+  const timeoutPromise = new Promise<AuthSessionSyncOutcome>((resolve) => {
+    timerId = globalThis.setTimeout(() => resolve({}), AUTH_SYNC_GRACE_MS);
+  });
+  try {
+    return await Promise.race([syncPromise, timeoutPromise]);
+  } finally {
+    if (timerId !== undefined) {
+      globalThis.clearTimeout(timerId);
+    }
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const lastEmittedTokenRef = useRef<string | null>(null);
+
+  const notifySessionReady = useCallback(
+    (player: CloudPlayer, token: string | null, source: 'refresh' | 'establish') => {
+      if (token && lastEmittedTokenRef.current === token) return;
+      lastEmittedTokenRef.current = token;
+      void emitAuthSessionReady(player, token, { source });
+    },
+    [],
+  );
 
   const clearSession = useCallback(() => {
+    lastEmittedTokenRef.current = null;
     setAccessToken(null);
-    logoutCloudAccount();
+    emitAuthLoggedOut();
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -97,16 +156,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(token);
     try {
       const player = await loadCurrentPlayer(sessionPlayer ? { player: sessionPlayer } : undefined);
-      setCloudPlayer(player);
       const profile = profileFromPlayer(player);
       setUser(profile);
       setStatus('authenticated');
+      notifySessionReady(player, token, 'establish');
       return profile;
     } catch (error) {
       clearSession();
       throw error;
     }
-  }, [clearSession]);
+  }, [clearSession, notifySessionReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,14 +173,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     refreshAuthSession()
       .then(async (session) => {
+        const token = session.access_token || session.token || getAccessToken();
         const player = await loadCurrentPlayer(session);
         if (cancelled) return;
-        setCloudPlayer(player);
         setUser(profileFromPlayer(player));
         setStatus('authenticated');
+        notifySessionReady(player, token, 'refresh');
       })
       .catch(() => {
         if (cancelled) return;
+        lastEmittedTokenRef.current = null;
         setAccessToken(null);
         setUser(null);
         setStatus('anonymous');
@@ -130,32 +191,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    if (status !== 'authenticated') return;
-    void resumeCloudSave();
-  }, [status]);
-
-  useEffect(() => onAccountSessionReady((player) => {
-    setCloudPlayer(player);
-    setUser(profileFromPlayer(player));
-    setStatus('authenticated');
-  }), []);
+  }, [notifySessionReady]);
 
   useEffect(() => {
     const handleUnauthorized = () => {
+      lastEmittedTokenRef.current = null;
       setAccessToken(null);
-      logoutCloudAccount();
+      emitAuthLoggedOut();
       setUser(null);
       setStatus('anonymous');
     };
     const handleSessionRefreshed = (event: Event) => {
-      const detail = (event as CustomEvent<{ player?: CloudPlayer }>).detail;
+      const detail = (event as CustomEvent<{ token?: string; player?: CloudPlayer }>).detail;
       if (!detail?.player) return;
-      setCloudPlayer(detail.player);
+      const token = detail.token ?? getAccessToken();
       setUser(profileFromPlayer(detail.player));
       setStatus('authenticated');
+      notifySessionReady(detail.player, token, 'refresh');
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
@@ -164,42 +216,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
       window.removeEventListener('auth:session-refreshed', handleSessionRefreshed);
     };
-  }, []);
+  }, [notifySessionReady]);
 
   const login = useCallback(async (usernameOrEmail: string, password: string, signal?: AbortSignal) => {
     const query = usernameOrEmail.trim().toLowerCase();
+    const isEn = isEnglishLang();
     try {
-      const result = await connectCloudAccount({
-        mode: 'login',
-        username: query,
-        email: query,
-        displayName: query,
-        password,
-        signal,
-      });
-      if (!result.ok || !result.player) {
-        return { success: false, message: result.message };
+      const { data } = await api.post<AuthSessionResponse>(
+        '/auth/login',
+        { username: query, password },
+        { signal },
+      );
+      const token = data.access_token || data.token;
+      if (!token) {
+        throw new Error('Authentication response did not include an access token');
       }
-      setUser(profileFromPlayer(result.player));
+      setAccessToken(token);
+      const player = await loadCurrentPlayer(data);
+      lastEmittedTokenRef.current = token;
+      setUser(profileFromPlayer(player));
       setStatus('authenticated');
-      const isEn = typeof localStorage !== 'undefined'
-        && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
+      dispatchWorkspaceSynced(data.workspace_id);
+
+      const syncResult = await emitSessionReadyWithGrace(player, token, 'login');
       return {
         success: true,
-        message: result.conflict
+        message: syncResult.conflict
           ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
-          : (isEn ? `Welcome back, ${result.player.display_name}!` : `Chào mừng trở lại, ${result.player.display_name}!`),
-        ...(result.syncWarning ? { warning: result.syncWarning } : {}),
+          : (isEn ? `Welcome back, ${player.display_name}!` : `Chào mừng trở lại, ${player.display_name}!`),
+        ...(syncResult.syncWarning ? { warning: syncResult.syncWarning } : {}),
       };
     } catch (error) {
-      const isEn = typeof localStorage !== 'undefined'
-        && (localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang')) === 'en';
+      setAccessToken(null);
       return {
         success: false,
-        message: getApiErrorMessage(
-          error,
-          isEn ? 'Unable to sign in. Please try again.' : 'Không thể đăng nhập. Vui lòng thử lại.',
-        ),
+        message: getAuthLoginErrorMessage(error, isEn ? 'en' : 'vi'),
       };
     }
   }, []);
@@ -214,29 +265,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!checked.ok) return { success: false, message: checked.message };
 
     const { username, email, displayName, password } = checked.value;
-    const result = await connectCloudAccount({
-      mode: 'register',
-      username,
-      email,
-      displayName,
-      password,
-    });
-    if (!result.ok || !result.player) return { success: false, message: result.message };
+    const isEn = isEnglishLang();
+    try {
+      const { data: session } = await api.post<AuthSessionResponse>('/auth/register', {
+        username,
+        email,
+        display_name: displayName,
+        password,
+      });
+      const token = session.access_token || session.token;
+      if (!token) {
+        throw new Error('Authentication response did not include an access token');
+      }
+      setAccessToken(token);
+      const player = await loadCurrentPlayer(session);
+      lastEmittedTokenRef.current = token;
+      setUser(profileFromPlayer(player));
+      setStatus('authenticated');
+      dispatchWorkspaceSynced(session.workspace_id);
 
-    setUser(profileFromPlayer(result.player));
-    setStatus('authenticated');
-    return {
-      success: true,
-      message: result.conflict
-        ? 'Chọn bản tiến trình để vào game.'
-        : `Tạo tài khoản thành công! Xin chào ${displayName}.`,
-      ...(result.syncWarning ? { warning: result.syncWarning } : {}),
-    };
+      const syncResult = await emitSessionReadyWithGrace(player, token, 'register');
+      return {
+        success: true,
+        message: syncResult.conflict
+          ? (isEn ? 'Choose a save slot to enter the game.' : 'Chọn bản tiến trình để vào game.')
+          : (isEn ? `Account created! Welcome ${displayName}.` : `Tạo tài khoản thành công! Xin chào ${displayName}.`),
+        ...(syncResult.syncWarning ? { warning: syncResult.syncWarning } : {}),
+      };
+    } catch (error) {
+      setAccessToken(null);
+      return {
+        success: false,
+        message: getApiErrorMessage(
+          error,
+          isEn ? 'Unable to create account. Please try again.' : 'Chưa thể tạo tài khoản. Vui lòng thử lại.',
+        ),
+      };
+    }
   }, []);
 
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
+    } catch {
+      // Clear local session state even if server-side revocation fails.
     } finally {
       clearSession();
     }
@@ -248,8 +320,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!checked.ok) return { success: false, message: checked.message };
 
     try {
-      const player = await updateCloudProfile(checked.value);
-      setCloudPlayer(player);
+      const { data: player } = await api.patch<CloudPlayer>('/auth/profile', {
+        display_name: checked.value.displayName,
+        email: checked.value.email,
+      });
+      emitAuthProfileUpdated(player);
       setUser((previous) => previous ? {
         ...previous,
         displayName: player.display_name,

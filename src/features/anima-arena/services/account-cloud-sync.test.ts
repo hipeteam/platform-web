@@ -22,10 +22,13 @@ vi.mock('@/services/api', () => ({
   },
 }));
 
+import { emitAuthLoggedOut, emitAuthProfileUpdated, emitAuthSessionReady } from '@/core/auth/authEvents';
 import { getOrCreateGuestId } from '../guest-auth';
 import { beastInventoryService, createStarterBeast, setInventoryCloudListener } from './beastInventoryService';
 import {
   connectCloudAccount,
+  getCloudPlayer,
+  getCloudSyncWarning,
   hasPendingSaveConflict,
   logoutCloudAccount,
   resolveSaveConflict,
@@ -237,5 +240,45 @@ describe('account cloud sync', () => {
       { display_name: 'Nova Hai', email: 'nova2@example.com' },
     ]);
     expect(JSON.parse(localStorage.getItem('anima_cloud_player') || '{}').email).toBe('nova2@example.com');
+  });
+
+  it('keeps platform session active with non-fatal warning when 401 occurs on /accounts/save after auth ready', async () => {
+    setAccessToken('platform-tok');
+    get.mockRejectedValueOnce({ response: { status: 401, data: { detail: 'Cloud save token rejected' } } });
+
+    const outcome = await emitAuthSessionReady(player, 'platform-tok', { source: 'login' });
+
+    expect(getAccessToken()).toBe('platform-tok');
+    expect(getCloudPlayer()).toEqual(player);
+    expect(outcome.syncWarning).toBe('Cloud save token rejected');
+    expect(getCloudSyncWarning()).toBe('Cloud save token rejected');
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
+  });
+
+  it('does not clear platform session when refresh cloud-save resume fails with 401', async () => {
+    setAccessToken('refresh-tok');
+    get.mockRejectedValueOnce({ response: { status: 401, data: { detail: 'Save expired' } } });
+
+    const outcome = await emitAuthSessionReady(player, 'refresh-tok', { source: 'refresh' });
+
+    expect(getAccessToken()).toBe('refresh-tok');
+    expect(outcome.syncWarning).toBe('Save expired');
+    expect(getCloudSyncWarning()).toBe('Save expired');
+  });
+
+  it('updates cached player on profile update event and clears cloud state on emitAuthLoggedOut', async () => {
+    setAccessToken('platform-tok');
+    get.mockResolvedValueOnce({ data: { revision: 1, snapshot: beastInventoryService.exportSnapshot() } });
+
+    await emitAuthSessionReady(player, 'platform-tok', { source: 'login' });
+    expect(beastInventoryService.getActiveSlot()).toBe('user:srv-1');
+
+    emitAuthProfileUpdated({ ...player, display_name: 'Nova Updated' });
+    expect(getCloudPlayer()?.display_name).toBe('Nova Updated');
+
+    emitAuthLoggedOut();
+    expect(getCloudPlayer()).toBeNull();
+    expect(getCloudSyncWarning()).toBeNull();
+    expect(beastInventoryService.getActiveSlot()).toBe('guest');
   });
 });

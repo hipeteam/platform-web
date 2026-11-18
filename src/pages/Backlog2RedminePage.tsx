@@ -46,16 +46,16 @@ function getVersionTimestamp(version: VersionItem): number {
 }
 
 function formatReleaseDate(value?: string | null, isVi = false): string {
-  if (!value) return 'â€”';
+  if (!value) return '—';
   return new Date(value).toLocaleDateString(isVi ? 'vi-VN' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function getCategoryMeta(type: string, isVi = false) {
   const key = type.toLowerCase();
-  if (key.includes('add')) return { icon: <AddIcon fontSize="small" />, color: '#10b981', bg: 'rgba(16,185,129,0.08)', label: isVi ? 'ThÃªm má»›i' : 'Added' };
-  if (key.includes('change') || key.includes('update')) return { icon: <ChangedIcon fontSize="small" />, color: '#3b82f6', bg: 'rgba(59,130,246,0.08)', label: isVi ? 'Thay Ä‘á»•i' : 'Changed' };
-  if (key.includes('refactor')) return { icon: <RefactorIcon fontSize="small" />, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', label: isVi ? 'TÃ¡i cáº¥u trÃºc' : 'Refactored' };
-  if (key.includes('fix')) return { icon: <FixedIcon fontSize="small" />, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', label: isVi ? 'Sá»­a lá»—i' : 'Fixed' };
+  if (key.includes('add')) return { icon: <AddIcon fontSize="small" />, color: '#10b981', bg: 'rgba(16,185,129,0.08)', label: isVi ? 'Thêm mới' : 'Added' };
+  if (key.includes('change') || key.includes('update')) return { icon: <ChangedIcon fontSize="small" />, color: '#3b82f6', bg: 'rgba(59,130,246,0.08)', label: isVi ? 'Thay đổi' : 'Changed' };
+  if (key.includes('refactor')) return { icon: <RefactorIcon fontSize="small" />, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', label: isVi ? 'Tái cấu trúc' : 'Refactored' };
+  if (key.includes('fix')) return { icon: <FixedIcon fontSize="small" />, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', label: isVi ? 'Sửa lỗi' : 'Fixed' };
   return { icon: <DescriptionIcon fontSize="small" />, color: '#64748b', bg: 'rgba(100,116,139,0.08)', label: type };
 }
 
@@ -154,12 +154,12 @@ export function Backlog2RedminePage() {
             disabled={isFetchingVersions}
             onClick={() => void refetchVersions()}
           >
-            {t('Thá»­ láº¡i', 'Retry')}
+            {t('Thử lại', 'Retry')}
           </Button>
         )}
       >
-        <Typography variant="h6">{t('KhÃ´ng thá»ƒ táº£i danh sÃ¡ch phiÃªn báº£n', 'Failed to load versions')}</Typography>
-        <Typography variant="body2">{getApiErrorMessage(versionsError, isVi ? 'Vui lÃ²ng thá»­ láº¡i sau.' : 'Please try again later.')}</Typography>
+        <Typography variant="h6">{t('Không thể tải danh sách phiên bản', 'Failed to load versions')}</Typography>
+        <Typography variant="body2">{getApiErrorMessage(versionsError, isVi ? 'Vui lòng thử lại sau.' : 'Please try again later.')}</Typography>
       </Alert>
     );
   }
@@ -195,7 +195,7 @@ export function Backlog2RedminePage() {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                   <Chip
                     icon={<RocketLaunchIcon sx={{ fontSize: '14px !important' }} />}
-                    label={t('Báº£n má»›i nháº¥t', 'Latest Release')}
+                    label={t('Bản mới nhất', 'Latest Release')}
                     color="primary"
                     size="small"
                   />
@@ -217,8 +217,8 @@ export function Backlog2RedminePage() {
                   {getDisplayDescription(latestVersion)}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', pt: 0.5 }}>
-                  <Chip size="small" label={`${t('PhÃ¡t hÃ nh', 'Released')} ${formatReleaseDate(latestVersion.release_date, isVi)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
-                  <Chip size="small" label={`${t('Tráº¡ng thÃ¡i', 'Status')}: ${t('á»”n Ä‘á»‹nh', 'Stable')}`} color="success" />
+                  <Chip size="small" label={`${t('Phát hành', 'Released')} ${formatReleaseDate(latestVersion.release_date, isVi)}`} variant="outlined" sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }} />
+                  <Chip size="small" label={`${t('Trạng thái', 'Status')}: ${t('Ổn định', 'Stable')}`} color="success" />
                   {latestVersion.download_url && (
                     <Button
                       variant="contained"
@@ -241,7 +241,7 @@ export function Backlog2RedminePage() {
                         },
                       }}
                     >
-                      {t('Táº£i báº£n má»›i nháº¥t', 'Download Latest')}
+                      {t('Tải bản mới nhất', 'Download Latest')}
                     </Button>
                   )}
                 </Box>
@@ -251,7 +251,7 @@ export function Backlog2RedminePage() {
                 <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${theme.palette.divider}` }}>
                   <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2 }}>
                     <DescriptionIcon fontSize="small" color="primary" />
-                    {t('CÃ³ gÃ¬ má»›i', "Whatâ€™s New")}
+                    {t('Có gì mới', "What's New")}
                   </Typography>
                   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
                     {Object.entries(latestChangelogGroups).map(([type, group]) => {
@@ -269,7 +269,7 @@ export function Backlog2RedminePage() {
                             <Box sx={{ display: 'grid', gap: 0.6 }}>
                               {group.items.slice(0, 4).map((item, idx) => {
                                 const text = getChangelogText(item);
-                                return <Typography key={idx} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.65 }}>â€¢ {text}</Typography>;
+                                return <Typography key={idx} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.65 }}>• {text}</Typography>;
                               })}
                             </Box>
                           </Box>
@@ -290,7 +290,7 @@ export function Backlog2RedminePage() {
           <CardContent sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, mb: 2.5, color: theme.palette.text.primary }}>
               <UpdateIcon color="primary" />
-              {t('Tráº¡ng thÃ¡i phiÃªn báº£n cá»§a báº¡n', 'Your Version Status')}
+              {t('Trạng thái phiên bản của bạn', 'Your Version Status')}
             </Typography>
             {compareQuery.isLoading && <LinearProgress sx={{ mb: 2, borderRadius: 2 }} />}
             {compareQuery.isError && (
@@ -304,21 +304,21 @@ export function Backlog2RedminePage() {
                     disabled={compareQuery.isFetching}
                     onClick={() => void compareQuery.refetch()}
                   >
-                    {t('Thá»­ láº¡i', 'Retry')}
+                    {t('Thử lại', 'Retry')}
                   </Button>
                 )}
               >
-                {getApiErrorMessage(compareQuery.error, isVi ? 'KhÃ´ng thá»ƒ so sÃ¡nh phiÃªn báº£n.' : 'Failed to compare versions.')}
+                {getApiErrorMessage(compareQuery.error, isVi ? 'Không thể so sánh phiên bản.' : 'Failed to compare versions.')}
               </Alert>
             )}
             {compareQuery.data && (
               <Box sx={{ p: 2.5, borderRadius: 1.5, bgcolor: mode === 'light' ? '#f8fafc' : 'rgba(255,255,255,0.02)', border: `1px solid ${theme.palette.divider}` }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
-                  <Chip label={`${t('Hiá»‡n táº¡i', 'Current')}: ${compareQuery.data.current_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
-                  <Chip label={`${t('Má»›i nháº¥t', 'Latest')}: ${compareQuery.data.latest_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
+                  <Chip label={`${t('Hiện tại', 'Current')}: ${compareQuery.data.current_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
+                  <Chip label={`${t('Mới nhất', 'Latest')}: ${compareQuery.data.latest_version}`} sx={{ width: '100%', justifyContent: 'flex-start', px: 1, height: 36 }} />
                   <Chip
                     icon={compareQuery.data.is_up_to_date ? <CheckCircleIcon /> : <WarningIcon />}
-                    label={compareQuery.data.is_up_to_date ? t('ÄÃ£ cáº­p nháº­t má»›i nháº¥t', 'Up to date') : t('CÃ³ báº£n cáº­p nháº­t má»›i', 'Update available')}
+                    label={compareQuery.data.is_up_to_date ? t('Đã cập nhật mới nhất', 'Up to date') : t('Có bản cập nhật mới', 'Update available')}
                     color={compareQuery.data.is_up_to_date ? 'success' : 'warning'}
                     sx={{ width: '100%', height: 36, fontWeight: 700 }}
                   />
@@ -335,15 +335,15 @@ export function Backlog2RedminePage() {
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, color: theme.palette.text.primary }}>
-                  <HistoryIcon color="primary" /> {t('Lá»‹ch sá»­ phiÃªn báº£n', 'Version History')}
+                  <HistoryIcon color="primary" /> {t('Lịch sử phiên bản', 'Version History')}
                 </Typography>
                 <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
-                  {isVi ? `${filteredHistory.length} báº£n phÃ¡t hÃ nh trong quÃ¡ khá»©` : `${filteredHistory.length} historical releases`}
+                  {isVi ? `${filteredHistory.length} bản phát hành trong quá khứ` : `${filteredHistory.length} historical releases`}
                 </Typography>
               </Box>
               <TextField
                 size="small"
-                placeholder={t('TÃ¬m kiáº¿m phiÃªn báº£n...', 'Filter versions...')}
+                placeholder={t('Tìm kiếm phiên bản...', 'Filter versions...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 sx={{ 
@@ -367,8 +367,8 @@ export function Backlog2RedminePage() {
           <Box sx={{ p: { xs: 1.5, sm: 2 }, display: 'grid', gap: 1.5 }}>
             {filteredHistory.length === 0 && (
               <Box sx={{ textAlign: 'center', py: 6 }}>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>{t('KhÃ´ng tÃ¬m tháº¥y phiÃªn báº£n', 'No matching versions')}</Typography>
-                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>{t('Vui lÃ²ng thá»­ tá»« khÃ³a tÃ¬m kiáº¿m khÃ¡c', 'Try another search keyword')}</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.text.primary }}>{t('Không tìm thấy phiên bản', 'No matching versions')}</Typography>
+                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>{t('Vui lòng thử từ khóa tìm kiếm khác', 'Try another search keyword')}</Typography>
               </Box>
             )}
 
@@ -403,7 +403,7 @@ export function Backlog2RedminePage() {
                     <Typography variant="body2" sx={{ color: theme.palette.text.secondary, minWidth: 100 }}>{formatReleaseDate(item.release_date, isVi)}</Typography>
                     {item.download_url && (
                       <Button size="small" variant="outlined" href={item.download_url} target="_blank" rel="noopener noreferrer" startIcon={<DownloadIcon />} onClick={(e) => e.stopPropagation()} sx={{ borderRadius: 1.5, borderColor: theme.palette.divider, color: theme.palette.text.secondary }}>
-                        {t('Táº£i vá»', 'Download')}
+                        {t('Tải về', 'Download')}
                       </Button>
                     )}
                     <Box sx={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: theme.palette.text.secondary, opacity: hasChangelog ? 1 : 0 }}>
@@ -424,7 +424,7 @@ export function Backlog2RedminePage() {
                             <Box sx={{ display: 'grid', gap: 0.45, pl: 0.5 }}>
                               {group.items.map((change, i) => {
                                 const text = getChangelogText(change);
-                                return <Typography key={i} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.55 }}>â€¢ {text}</Typography>;
+                                return <Typography key={i} variant="caption" sx={{ color: theme.palette.text.secondary, lineHeight: 1.55 }}>• {text}</Typography>;
                               })}
                             </Box>
                           </Box>

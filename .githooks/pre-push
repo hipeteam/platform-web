@@ -33,27 +33,32 @@ if [ "${FULL_VERIFY:-0}" = "1" ]; then
   npm run verify
   RESULT=$?
 else
-  echo "⚡ [Pre-push] Running parallel checks (typecheck + lint + vitest) followed by vite build..."
+  # Anti-lag staging (DO NOT re-combine `tsc + eslint + vitest` into a single 3-way burst):
+  # Running all three concurrently spawns 14+ Node processes (~8 GB RAM) on 16 GB Windows machines.
+  echo "⚡ [Pre-push] Phase A: Running static checks (typecheck + lint)..."
   npm run typecheck &
   PID_TSC=$!
   npm run lint &
   PID_LINT=$!
-  npm test -- --run &
-  PID_TEST=$!
 
   wait $PID_TSC
   RES_TSC=$?
   wait $PID_LINT
   RES_LINT=$?
-  wait $PID_TEST
-  RES_TEST=$?
 
-  if [ $RES_TSC -ne 0 ] || [ $RES_LINT -ne 0 ] || [ $RES_TEST -ne 0 ]; then
+  if [ $RES_TSC -ne 0 ] || [ $RES_LINT -ne 0 ]; then
     RESULT=1
   else
-    echo "🏗️ [Pre-push] Running production build check (npm run build)..."
-    npm run build
-    RESULT=$?
+    echo "🧪 [Pre-push] Phase B: Running unit tests (vitest, maxWorkers=4)..."
+    npm test -- --run
+    RES_TEST=$?
+    if [ $RES_TEST -ne 0 ]; then
+      RESULT=1
+    else
+      echo "🏗️ [Pre-push] Running production build check (npm run build)..."
+      npm run build
+      RESULT=$?
+    fi
   fi
 fi
 

@@ -108,9 +108,8 @@ export function Layout({ children }: LayoutProps) {
   const activeItem = menuItems.find((item) => isActive(item.path)) || menuItems[0];
   const isDaylightPage = location.pathname === '/' || location.pathname.startsWith('/daylight');
   const isArenaImmersive = location.pathname.startsWith('/anima-arena') || location.pathname === '/arena';
-  const isFactionSurvivalGame = location.pathname === '/games/faction-survival';
   const isBonkimalsGame = location.pathname.startsWith('/bonkimals');
-  const isImmersiveGame = isArenaImmersive || isFactionSurvivalGame || isBonkimalsGame;
+  const isImmersiveGame = isArenaImmersive || isBonkimalsGame;
   const isFocusedWorkspace =
     location.pathname.startsWith('/admin/ai-hub') || location.pathname.startsWith('/admin/agentflow');
   const hideOuterNav = isImmersiveGame || isFocusedWorkspace;
@@ -706,5 +705,5 @@ export function Layout({ children }: LayoutProps) {
     </Box>
   );
 
-  return isDaylightPage || isFactionSurvivalGame ? content : <AmbientAtmosphere>{content}</AmbientAtmosphere>;
+  return isDaylightPage ? content : <AmbientAtmosphere>{content}</AmbientAtmosphere>;
 }

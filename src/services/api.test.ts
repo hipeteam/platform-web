@@ -1,9 +1,16 @@
-import { AxiosError, AxiosHeaders } from 'axios';
-import { describe, expect, it } from 'vitest';
-import { api, getApiErrorMessage, getAuthLoginErrorMessage } from './api';
+import axios, { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  api,
+  getAccessToken,
+  getApiErrorMessage,
+  getAuthLoginErrorMessage,
+  refreshAuthSession,
+  setAccessToken,
+} from './api';
 
 function makeAxiosError(status?: number, data?: unknown, code?: string): AxiosError {
-  const error = new AxiosError(
+  return new AxiosError(
     'Request failed',
     code,
     undefined,
@@ -18,7 +25,22 @@ function makeAxiosError(status?: number, data?: unknown, code?: string): AxiosEr
           data,
         },
   );
-  return error;
+}
+
+function makeAdapterError(config: InternalAxiosRequestConfig, status: number, data: unknown = {}): AxiosError {
+  return new AxiosError(
+    `Request failed with status code ${status}`,
+    AxiosError.ERR_BAD_REQUEST,
+    config,
+    undefined,
+    {
+      status,
+      statusText: status === 401 ? 'Unauthorized' : 'Error',
+      headers: new AxiosHeaders(),
+      config,
+      data,
+    },
+  );
 }
 
 describe('getApiErrorMessage & getAuthLoginErrorMessage', () => {
@@ -60,5 +82,172 @@ describe('getApiErrorMessage & getAuthLoginErrorMessage', () => {
 
   it('uses a cold-start-safe default timeout for production API requests', () => {
     expect(api.defaults.timeout).toBeGreaterThanOrEqual(45_000);
+  });
+});
+
+describe('cookie-backed refresh & 401 cloud-save isolation', () => {
+  const originalAdapter = api.defaults.adapter;
+  const originalWindow = globalThis.window;
+  let eventTarget: EventTarget;
+
+  beforeEach(() => {
+    setAccessToken(null);
+    eventTarget = new EventTarget();
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        dispatchEvent: (event: Event) => eventTarget.dispatchEvent(event),
+        addEventListener: eventTarget.addEventListener.bind(eventTarget),
+        removeEventListener: eventTarget.removeEventListener.bind(eventTarget),
+      },
+    });
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => { store.set(key, value); },
+        removeItem: (key: string) => { store.delete(key); },
+        clear: () => { store.clear(); },
+      },
+    });
+  });
+
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+    }
+    vi.restoreAllMocks();
+    setAccessToken(null);
+  });
+
+  it('refreshes session via HttpOnly cookie withCredentials and single-flight deduplication', async () => {
+    const refreshedListener = vi.fn();
+    eventTarget.addEventListener('auth:session-refreshed', refreshedListener);
+
+    let resolveRefresh!: (value: unknown) => void;
+    const postSpy = vi.spyOn(axios, 'post').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    const adapterSpy = vi.fn<AxiosAdapter>(async (config) => {
+      const auth = config.headers?.get?.('Authorization') ?? (config.headers as Record<string, unknown>)?.Authorization;
+      if (auth !== 'Bearer fresh-token') {
+        throw makeAdapterError(config, 401);
+      }
+      return {
+        data: { ok: true, url: config.url },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    });
+    api.defaults.adapter = adapterSpy;
+
+    const p1 = api.get('/auth/me');
+    const p2 = api.get('/versions');
+
+    await vi.waitFor(() => {
+      expect(postSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/api/auth/refresh',
+      {},
+      expect.objectContaining({ withCredentials: true }),
+    );
+
+    resolveRefresh({
+      data: {
+        access_token: 'fresh-token',
+        token_type: 'bearer',
+        workspace_id: 3,
+        player: {
+          id: 'u1',
+          username: 'nova',
+          email: 'nova@example.com',
+          display_name: 'Nova',
+        },
+      },
+    });
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.data.ok).toBe(true);
+    expect(r2.data.ok).toBe(true);
+    expect(getAccessToken()).toBe('fresh-token');
+    expect(refreshedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not trigger global logout when background /accounts/save gets 401 and refresh fails', async () => {
+    setAccessToken('active-platform-token');
+    const unauthorizedListener = vi.fn();
+    eventTarget.addEventListener('auth:unauthorized', unauthorizedListener);
+
+    const postSpy = vi.spyOn(axios, 'post').mockRejectedValueOnce(makeAxiosError(401, { detail: 'No cookie' }));
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw makeAdapterError(config, 401, { detail: 'Cloud save unauthorized' });
+    });
+
+    await expect(api.get('/accounts/save')).rejects.toThrow();
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(getAccessToken()).toBe('active-platform-token');
+    expect(unauthorizedListener).not.toHaveBeenCalled();
+  });
+
+  it('does not loop or log out when retried /anima/accounts/save still returns 401', async () => {
+    setAccessToken('old-token');
+    const unauthorizedListener = vi.fn();
+    eventTarget.addEventListener('auth:unauthorized', unauthorizedListener);
+
+    const postSpy = vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { access_token: 'new-token', token_type: 'bearer' },
+    });
+    const adapterSpy = vi.fn<AxiosAdapter>(async (config) => {
+      throw makeAdapterError(config, 401);
+    });
+    api.defaults.adapter = adapterSpy;
+
+    await expect(api.put('/anima/accounts/save', { base_revision: 1, snapshot: {} })).rejects.toThrow();
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(adapterSpy).toHaveBeenCalledTimes(2);
+    expect(getAccessToken()).toBe('new-token');
+    expect(unauthorizedListener).not.toHaveBeenCalled();
+  });
+
+  it('clears token and dispatches auth:unauthorized when foreground /auth/me refresh fails', async () => {
+    setAccessToken('stale-token');
+    const unauthorizedListener = vi.fn();
+    eventTarget.addEventListener('auth:unauthorized', unauthorizedListener);
+
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(makeAxiosError(401, { detail: 'Session expired' }));
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw makeAdapterError(config, 401);
+    });
+
+    await expect(api.get('/auth/me')).rejects.toThrow();
+
+    expect(getAccessToken()).toBeNull();
+    expect(unauthorizedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not trigger refreshAuthSession on /auth/login 401 or standalone refreshAuthSession failure logout check', async () => {
+    const postSpy = vi.spyOn(axios, 'post').mockRejectedValue(makeAxiosError(401));
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw makeAdapterError(config, 401);
+    });
+
+    await expect(api.post('/auth/login', { username: 'a', password: 'b' })).rejects.toThrow();
+    expect(postSpy).not.toHaveBeenCalled();
+
+    await expect(refreshAuthSession()).rejects.toThrow();
+    expect(postSpy).toHaveBeenCalledTimes(1);
   });
 });

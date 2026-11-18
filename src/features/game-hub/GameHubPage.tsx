@@ -19,7 +19,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { useLanguage } from '@/lib/language-context';
-import { gameCatalog } from './game-catalog';
+import { gameCatalog, type GameCatalogEntry } from './game-catalog';
 
 export function GameHubPage() {
   const theme = useTheme();
@@ -28,7 +28,7 @@ export function GameHubPage() {
   const isVi = lang === 'vi';
   const location = useLocation();
 
-  const visibleGames = gameCatalog;
+  const visibleGames: readonly GameCatalogEntry[] = gameCatalog;
 
   // If visiting /games/birdie-bash or /birdie-bash, show dedicated launch view
   const isDedicatedBirdieView =
@@ -171,32 +171,25 @@ export function GameHubPage() {
           const canOpen = isAvailable || isPrototype;
           const isBirdie = game.id === 'birdie-bash';
 
-          const title =
-            game.id === 'faction-survival' && isVi
-              ? 'Faction Survival Warfare'
-              : game.title;
+          const title = game.title;
 
           const subtitle =
             game.id === 'anima-arena' && isVi
               ? 'Đấu trường sinh vật trực tuyến'
               : game.id === 'bonkimals' && isVi
-                ? 'Mini-game tiệc tùng thời gian thực'
+                ? 'Đấu trường thú bông 3D nhiều người chơi'
                 : game.id === 'birdie-bash' && isVi
                   ? 'Game cầu lông 3D dễ thương trên trình duyệt'
-                  : game.id === 'faction-survival' && isVi
-                    ? 'Sinh tồn công thành PvPvE'
-                    : game.subtitle;
+                  : game.subtitle;
 
           const description =
             game.id === 'anima-arena' && isVi
               ? 'Khám phá, huấn luyện và chiến đấu cùng các sinh vật trong những chế độ hiện có của Anima Arena.'
               : game.id === 'bonkimals' && isVi
-                ? 'Tạo hoặc tham gia phòng và chơi Color Rush thời gian thực (server-authoritative) cùng bạn bè.'
+                ? 'Tạo hoặc vào phòng chơi vật lý 3D cùng bạn bè hoặc Bot qua các chế độ Party Cup, Sàn Màu, Đấu Trường và Tranh Kẹo.'
                 : game.id === 'birdie-bash' && isVi
                   ? 'Trò chơi cầu lông 3D phong cách hoạt hình đáng yêu tại birdiebash.pro.vn. Mở tab mới để chơi toàn màn hình.'
-                  : game.id === 'faction-survival' && isVi
-                    ? 'Bản thử nghiệm kết nối nhiều người chơi và trạng thái trận từ máy chủ; chưa sẵn sàng phát hành.'
-                    : game.description;
+                  : game.description;
 
           return (
             <Grid item xs={12} sm={6} lg={4} key={game.id}>

@@ -1,4 +1,5 @@
-import axios, { type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import type { CloudPlayer } from '@/core/auth/authEvents';
 import type { VersionCompareResult, VersionItem } from '../types/version';
 
 interface ApiErrorPayload {
@@ -11,21 +12,16 @@ export interface AuthSessionResponse {
   token_type?: 'bearer';
   expires_in?: number;
   workspace_id?: number | null;
-  player?: {
-    id: string;
-    username: string;
-    email: string;
-    display_name: string;
-    role?: 'developer' | 'member' | 'admin' | 'owner';
-    must_change_password?: boolean;
-    starter_claimed?: boolean;
-    created_at?: string;
-    last_login_at?: string;
-  };
+  player?: CloudPlayer;
+}
+
+export interface RefreshAuthSessionOptions {
+  background?: boolean;
 }
 
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _authRetried?: boolean;
+  _skipGlobalAuthLogout?: boolean;
 }
 
 const api = axios.create({
@@ -41,6 +37,7 @@ export { api };
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<AuthSessionResponse> | null = null;
+let refreshIsForeground = false;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -59,9 +56,29 @@ function isRelativeApiRequest(config: InternalAxiosRequestConfig): boolean {
   return Boolean(config.url?.startsWith('/'));
 }
 
+function hasAuthorizationHeader(headers: InternalAxiosRequestConfig['headers']): boolean {
+  if (!headers) return false;
+  if (typeof headers.has === 'function') {
+    return headers.has('Authorization') || headers.has('authorization');
+  }
+  const record = headers as Record<string, unknown>;
+  return Boolean(record.Authorization ?? record.authorization);
+}
+
+function setAuthorizationHeader(config: InternalAxiosRequestConfig, token: string): void {
+  if (!config.headers) {
+    config.headers = new AxiosHeaders();
+  }
+  if (typeof config.headers.set === 'function') {
+    config.headers.set('Authorization', `Bearer ${token}`);
+  } else {
+    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+  }
+}
+
 api.interceptors.request.use((config) => {
-  if (accessToken && isRelativeApiRequest(config) && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+  if (accessToken && isRelativeApiRequest(config) && !hasAuthorizationHeader(config.headers)) {
+    setAuthorizationHeader(config, accessToken);
   }
   return config;
 });
@@ -84,7 +101,10 @@ function clearLegacyTokens(): void {
   }
 }
 
-export async function refreshAuthSession(): Promise<AuthSessionResponse> {
+export async function refreshAuthSession(options?: RefreshAuthSessionOptions): Promise<AuthSessionResponse> {
+  if (!options?.background) {
+    refreshIsForeground = true;
+  }
   if (refreshPromise) return refreshPromise;
 
   const legacyToken = readLegacyToken();
@@ -112,23 +132,34 @@ export async function refreshAuthSession(): Promise<AuthSessionResponse> {
       }
       return data;
     })
+    .catch((error: unknown) => {
+      if (refreshIsForeground) {
+        setAccessToken(null);
+        clearLegacyTokens();
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
+      }
+      throw error;
+    })
     .finally(() => {
       refreshPromise = null;
+      refreshIsForeground = false;
     });
 
-  try {
-    return await refreshPromise;
-  } catch (error) {
-    setAccessToken(null);
-    clearLegacyTokens();
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
-    throw error;
-  }
+  return refreshPromise;
+}
+
+function stripQueryString(url: string): string {
+  return url.split('?')[0] ?? url;
 }
 
 function isAuthEndpoint(url: string): boolean {
-  return /\/(auth|ai-hub\/auth)\/(login|register|refresh|logout)$/.test(url)
-    || url.endsWith('/love-lab/unlock');
+  const path = stripQueryString(url);
+  return /\/(auth|ai-hub\/auth)\/(login|register|refresh|logout|forgot-password|reset-password)$/.test(path);
+}
+
+function isBackgroundCloudSaveEndpoint(url: string): boolean {
+  const path = stripQueryString(url);
+  return /(^|\/)(anima\/)?accounts\/save$/.test(path);
 }
 
 api.interceptors.response.use(
@@ -139,20 +170,26 @@ api.interceptors.response.use(
     }
 
     const originalRequest = error.config as RetriableRequestConfig | undefined;
-    if (!originalRequest || originalRequest._authRetried || isAuthEndpoint(originalRequest.url ?? '')) {
+    const requestUrl = originalRequest?.url ?? '';
+    if (!originalRequest || originalRequest._authRetried || isAuthEndpoint(requestUrl)) {
       return Promise.reject(error);
     }
 
+    const isBackground = isBackgroundCloudSaveEndpoint(requestUrl) || Boolean(originalRequest._skipGlobalAuthLogout);
     originalRequest._authRetried = true;
+
+    let token: string;
     try {
-      const session = await refreshAuthSession();
-      const token = session.access_token || session.token;
-      if (!token) throw new Error('Authentication refresh response did not include an access token');
-      originalRequest.headers.Authorization = `Bearer ${token}`;
-      return await api(originalRequest);
+      const session = await refreshAuthSession({ background: isBackground });
+      const nextToken = session.access_token || session.token;
+      if (!nextToken) throw new Error('Authentication refresh response did not include an access token');
+      token = nextToken;
     } catch {
       return Promise.reject(error);
     }
+
+    setAuthorizationHeader(originalRequest, token);
+    return api(originalRequest);
   },
 );
 

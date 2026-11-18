@@ -35,9 +35,40 @@ import {
 } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
-import { api, getAccessToken, getApiErrorMessage } from '@/services/api';
+import { api, getApiErrorMessage } from '@/services/api';
 import { validateProfile } from '@/lib/account-policy';
 import { AuthModal } from '@/components/auth/AuthModal';
+
+function getStatusAlertSx(isDark: boolean, type: 'success' | 'error') {
+  return {
+    mb: 2.5,
+    borderRadius: '12px',
+    bgcolor:
+      type === 'success'
+        ? (isDark ? 'rgba(6, 78, 59, 0.28)' : 'rgba(236, 253, 245, 0.96)')
+        : (isDark ? 'rgba(127, 29, 29, 0.25)' : 'rgba(254, 242, 242, 0.96)'),
+    border:
+      type === 'success'
+        ? (isDark ? '1px solid rgba(52, 211, 153, 0.35)' : '1px solid rgba(16, 185, 129, 0.35)')
+        : (isDark ? '1px solid rgba(248, 113, 113, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)'),
+    color:
+      type === 'success'
+        ? (isDark ? '#d1fae5' : '#065f46')
+        : (isDark ? '#fecaca' : '#991b1b'),
+    '& .MuiAlert-icon': {
+      color:
+        type === 'success'
+          ? (isDark ? '#34d399' : '#059669')
+          : (isDark ? '#f87171' : '#dc2626'),
+    },
+    '& .MuiAlert-message': {
+      minWidth: 0,
+      wordBreak: 'break-word',
+      overflowWrap: 'anywhere',
+      fontWeight: 600,
+    },
+  } as const;
+}
 
 export const UserAccountPage: React.FC = () => {
   const theme = useTheme();
@@ -120,7 +151,7 @@ export const UserAccountPage: React.FC = () => {
 
     try {
       setSubmittingPassword(true);
-      if (!getAccessToken()) {
+      if (!isAuthenticated) {
         setPasswordMsg({ type: 'error', text: 'Bạn cần đăng nhập để đổi mật khẩu tài khoản.' });
         return;
       }
@@ -149,105 +180,101 @@ export const UserAccountPage: React.FC = () => {
     navigate('/');
   };
 
-  // Route Guard: Nếu chưa đăng nhập, hiển thị thông báo bảo mật và nút đăng nhập
-  if (!isAuthenticated || !user) {
-    return (
-      <Box
-        sx={{
-          minHeight: '80vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          px: 2,
-          py: 6,
-        }}
-      >
-        <Card
-          sx={{
-            maxWidth: 480,
-            width: '100%',
-            p: { xs: 3, sm: 4 },
-            textAlign: 'center',
-            borderRadius: '24px',
-            bgcolor: isDark ? 'rgba(15, 23, 42, 0.88)' : '#ffffff',
-            border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.9)'}`,
-            boxShadow: isDark ? '0 16px 40px rgba(0,0,0,0.6)' : '0 12px 30px rgba(0,0,0,0.06)',
-          }}
-        >
-          <Box
-            sx={{
-              width: 64,
-              height: 64,
-              borderRadius: '20px',
-              bgcolor: 'rgba(56, 189, 248, 0.12)',
-              color: '#38bdf8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              mx: 'auto',
-              mb: 2.5,
-            }}
-          >
-            <LockPersonIcon sx={{ fontSize: 36 }} />
-          </Box>
-          <Typography variant="h5" sx={{ fontWeight: 800, mb: 1.2 }}>
-            Yêu cầu đăng nhập
-          </Typography>
-          <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 3.5, lineHeight: 1.6 }}>
-            Bạn đang truy cập màn hình Hồ sơ & bảo mật cá nhân. Vui lòng đăng nhập tài khoản để quản lý hồ sơ và mật khẩu.
-          </Typography>
-          <Stack spacing={1.5}>
-            <Button
-              variant="contained"
-              fullWidth
-              size="large"
-              onClick={() => setAuthModalOpen(true)}
-              sx={{
-                fontWeight: 800,
-                borderRadius: '12px',
-                py: 1.2,
-                background: 'linear-gradient(90deg, #38bdf8 0%, #2563eb 100%)',
-                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
-              }}
-            >
-              Đăng nhập
-            </Button>
-            <Button
-              component={RouterLink}
-              to="/"
-              variant="outlined"
-              fullWidth
-              size="large"
-              sx={{
-                fontWeight: 700,
-                borderRadius: '12px',
-                py: 1.2,
-                color: isDark ? '#cbd5e1' : '#475569',
-                borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)',
-              }}
-            >
-              Quay về trang chủ
-            </Button>
-          </Stack>
-        </Card>
-        <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultTab="login" />
-      </Box>
-    );
-  }
-
-  const isUserAdmin = Boolean(user.isAdmin || user.role === 'admin' || user.role === 'owner');
-  const roleColor = isUserAdmin ? '#ef4444' : user.role === 'developer' ? '#38bdf8' : '#10b981';
+  const isUserAdmin = Boolean(user && (user.isAdmin || user.role === 'admin' || user.role === 'owner'));
+  const roleColor = isUserAdmin ? '#ef4444' : user?.role === 'developer' ? '#38bdf8' : '#10b981';
   const roleLabel =
     isUserAdmin
       ? 'Quản Trị Viên (Admin)'
-      : user.role === 'developer'
+      : user?.role === 'developer'
         ? 'Nhà Phát Triển (Dev)'
         : 'Thành Viên (Member)';
-  const RoleIcon = isUserAdmin ? AdminIcon : user.role === 'developer' ? CodeIcon : CheckCircleIcon;
+  const RoleIcon = isUserAdmin ? AdminIcon : user?.role === 'developer' ? CodeIcon : CheckCircleIcon;
 
   return (
-    <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
-      <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+    <>
+      {!isAuthenticated || !user ? (
+        <Box
+          sx={{
+            minHeight: '80vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            px: 2,
+            py: 6,
+          }}
+        >
+          <Card
+            sx={{
+              maxWidth: 480,
+              width: '100%',
+              p: { xs: 3, sm: 4 },
+              textAlign: 'center',
+              borderRadius: '24px',
+              bgcolor: isDark ? 'rgba(15, 23, 42, 0.88)' : '#ffffff',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(226, 232, 240, 0.9)'}`,
+              boxShadow: isDark ? '0 16px 40px rgba(0,0,0,0.6)' : '0 12px 30px rgba(0,0,0,0.06)',
+            }}
+          >
+            <Box
+              sx={{
+                width: 64,
+                height: 64,
+                borderRadius: '20px',
+                bgcolor: 'rgba(56, 189, 248, 0.12)',
+                color: '#38bdf8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mx: 'auto',
+                mb: 2.5,
+              }}
+            >
+              <LockPersonIcon sx={{ fontSize: 36 }} />
+            </Box>
+            <Typography variant="h5" sx={{ fontWeight: 800, mb: 1.2 }}>
+              Yêu cầu đăng nhập
+            </Typography>
+            <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b', mb: 3.5, lineHeight: 1.6 }}>
+              Bạn đang truy cập màn hình Hồ sơ & bảo mật cá nhân. Vui lòng đăng nhập tài khoản để quản lý hồ sơ và mật khẩu.
+            </Typography>
+            <Stack spacing={1.5}>
+              <Button
+                variant="contained"
+                fullWidth
+                size="large"
+                onClick={() => setAuthModalOpen(true)}
+                sx={{
+                  fontWeight: 800,
+                  borderRadius: '12px',
+                  py: 1.2,
+                  background: 'linear-gradient(90deg, #38bdf8 0%, #2563eb 100%)',
+                  boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+                }}
+              >
+                Đăng nhập
+              </Button>
+              <Button
+                component={RouterLink}
+                to="/"
+                variant="outlined"
+                fullWidth
+                size="large"
+                sx={{
+                  fontWeight: 700,
+                  borderRadius: '12px',
+                  py: 1.2,
+                  color: isDark ? '#cbd5e1' : '#475569',
+                  borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)',
+                }}
+              >
+                Quay về trang chủ
+              </Button>
+            </Stack>
+          </Card>
+        </Box>
+      ) : (
+        <Box sx={{ width: '100%', pt: { xs: 0.5, md: 1 }, pb: { xs: 3, md: 4 } }}>
+          <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
         {/* Header Navigation */}
         <Box sx={{ mb: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
@@ -308,10 +335,18 @@ export const UserAccountPage: React.FC = () => {
             sx={{
               mb: 3,
               borderRadius: '16px',
+              flexWrap: { xs: 'wrap', sm: 'nowrap' },
               bgcolor: isDark ? 'rgba(239, 68, 68, 0.1)' : 'rgba(239, 68, 68, 0.06)',
               border: '1px solid rgba(239, 68, 68, 0.25)',
               color: isDark ? '#fca5a5' : '#b91c1c',
               '& .MuiAlert-icon': { color: '#ef4444' },
+              '& .MuiAlert-message': { minWidth: 0, flex: '1 1 200px', wordBreak: 'break-word' },
+              '& .MuiAlert-action': {
+                pl: { xs: 0, sm: 2 },
+                pt: { xs: 1, sm: 0 },
+                ml: 'auto',
+                alignItems: 'center',
+              },
             }}
           >
             Tài khoản này có quyền <strong>Quản Trị Viên</strong>. Bạn có thể quản lý hạn ngạch AI Agent và phiên phân quyền người dùng.
@@ -378,7 +413,7 @@ export const UserAccountPage: React.FC = () => {
                 </Box>
 
                 {profileMsg && (
-                  <Alert severity={profileMsg.type} sx={{ mb: 2.5, borderRadius: '12px' }}>
+                  <Alert severity={profileMsg.type} sx={getStatusAlertSx(isDark, profileMsg.type)}>
                     {profileMsg.text}
                   </Alert>
                 )}
@@ -474,15 +509,15 @@ export const UserAccountPage: React.FC = () => {
                 </Typography>
 
                 <Stack spacing={1.5}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                     <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>
                       Tên đăng nhập
                     </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace', wordBreak: 'break-all' }}>
                       {user.username}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                     <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>
                       Trạng thái
                     </Typography>
@@ -493,7 +528,7 @@ export const UserAccountPage: React.FC = () => {
                       sx={{ height: 22, fontSize: '0.72rem', fontWeight: 800 }}
                     />
                   </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                     <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#64748b' }}>
                       Đăng nhập gần đây
                     </Typography>
@@ -529,7 +564,7 @@ export const UserAccountPage: React.FC = () => {
                 </Typography>
 
                 {passwordMsg && (
-                  <Alert severity={passwordMsg.type} sx={{ mb: 2.5, borderRadius: '12px' }}>
+                  <Alert severity={passwordMsg.type} sx={getStatusAlertSx(isDark, passwordMsg.type)}>
                     {passwordMsg.text}
                   </Alert>
                 )}
@@ -598,7 +633,7 @@ export const UserAccountPage: React.FC = () => {
               }}
             >
               <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                     <SecurityIcon sx={{ color: '#10b981', fontSize: 22 }} />
                     <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
@@ -667,6 +702,9 @@ export const UserAccountPage: React.FC = () => {
         </Grid>
       </Box>
     </Box>
+      )}
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultTab="login" />
+    </>
   );
 };
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api as client, setAccessToken, type AuthSessionResponse } from '@/services/api'
+import type { CloudPlayer } from '@/core/auth/authEvents'
 import type {
   AiHubAccount,
   AiHubGatewayKeyCreateResponse,
@@ -24,28 +25,50 @@ export interface AiHubLoginResponse {
   player?: AuthSessionResponse['player']
 }
 
+export function toAiHubIdentity(player: CloudPlayer): AiHubIdentity {
+  const role = player.role ?? 'member'
+  return {
+    issuer: 'db://system-users',
+    subject: player.id,
+    email: player.email ?? null,
+    display_name: player.display_name ?? null,
+    roles: [role],
+    scopes: role === 'admin' || role === 'owner' ? ['ai_hub:admin'] : [],
+  }
+}
+
 export async function loginAiHubAdmin(username: string, password: string): Promise<AiHubLoginResponse> {
   const { data } = await client.post<AiHubLoginResponse>('/auth/login', { username, password })
   return data
 }
 
+function isAiHubIdentityPayload(payload: CloudPlayer | AiHubIdentity): payload is AiHubIdentity {
+  return 'subject' in payload && 'roles' in payload && Array.isArray(payload.roles)
+}
+
 export async function getAiHubCurrentIdentity(): Promise<AiHubIdentity> {
-  const { data } = await client.get<AiHubIdentity>('/ai-hub/auth/me')
-  return data
+  const { data } = await client.get<CloudPlayer | AiHubIdentity>('/auth/me')
+  if (isAiHubIdentityPayload(data)) {
+    return data
+  }
+  return toAiHubIdentity(data)
 }
 
 export async function logoutAiHub(): Promise<void> {
-  await client.post('/ai-hub/auth/logout')
+  await client.post('/auth/logout')
 }
 
 export interface AiHubRefreshResponse {
   access_token: string
+  token?: string
   token_type: 'bearer'
   expires_in: number
+  workspace_id?: number | null
+  player?: CloudPlayer
 }
 
 export async function refreshAiHubSession(): Promise<AiHubRefreshResponse> {
-  const { data } = await client.post<AiHubRefreshResponse>('/ai-hub/auth/refresh')
+  const { data } = await client.post<AiHubRefreshResponse>('/auth/refresh')
   return data
 }
 

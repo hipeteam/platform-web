@@ -30,7 +30,7 @@ Verify these paths before editing and update this section if the repository diff
 - `src/routes/app-router.tsx`: React Router data router definitions, lazy-loaded routes, `ProtectedAiHubRoute`, and route-level error handling (`RouteErrorPage`, `NotFoundPage`).
 - `src/components/`: shared reusable UI components, including `Layout.tsx` and `src/components/auth/AuthModal.tsx`.
 - `src/pages/`: route-level pages (`AnimaArenaPage.tsx`, `Backlog2RedminePage.tsx`, `ExtensionHubPage.tsx`, `TableSchemaPage.tsx`, `UserAccountPage.tsx`, `RouteErrorPage.tsx`).
-- `src/features/`: modular feature domains (`anima-arena`, `faction-survival`, `game-hub`, `bonkimals`, `love-lab`, `daylight`, `ai-hub`, `agentflow`).
+- `src/features/`: modular feature domains (`anima-arena`, `game-hub`, `bonkimals`, `love-lab`, `daylight`, `ai-hub`, `agentflow`). (`pet-world` and `faction-survival` retired).
 - `src/services/api.ts`: Axios API client for backend `/api` routes.
 - `src/types/`: shared TypeScript API and domain types.
 - `src/lib/`: TanStack Query client (`query-client.ts`), `auth-context.tsx`, `account-policy.ts`, and theme-mode context.
@@ -83,7 +83,7 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
   - Enforce local CI parity automatically before push via `.githooks/pre-push` (mirrored in `.git/hooks/pre-push`; activate tracked hooks with `npm run prepare:hooks`).
 - Keep the API base URL environment-driven through `import.meta.env.VITE_API_URL || '/api'`.
 - Do not hardcode secrets, tokens, credentials, account IDs, production URLs, or API keys.
-- Preserve `Backlog2RedminePage` (`/backlog2redmine`), `AnimaArenaPage` (`/anima-arena*`, `/arena`), `FactionSurvivalPage`, and existing routes unless scope removal is explicitly approved.
+- Preserve `Backlog2RedminePage` (`/backlog2redmine`), `AnimaArenaPage` (`/anima-arena*`, `/arena`), and existing routes unless scope removal is explicitly approved (`Pet World` and `Faction Survival` are approved for full removal).
 
 ## 5. Routing, Data, and UI Rules
 
@@ -107,6 +107,9 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
   - `npm run build` (`vite build`)
   - `npm run verify:ci` (`check:deps` + `typecheck` + `lint` + `test` + `build` — mandatory local CI parity before commit/push)
   - `npm run test:e2e` (`playwright test`)
+- **Local Resource & Anti-Lag Guardrails (DO NOT REVERT):**
+  - Keep `maxWorkers: 4` in `vitest.config.ts` and the 2-phase staging (`[typecheck + lint]` → `vitest` → `vite build`) in `.githooks/pre-push`; never re-combine all 3 heavy checks into a single concurrent burst on 16 GB RAM dev machines.
+  - During parallel subagent edits (`Phase B`), run `npm run verify:changed` (or `--scope=<feature>`); reserve full `npm run verify:ci` for sequential `Phase C` / `pre-push`.
 - **Completion Criteria:**
   - Integrated with existing layout, router, theme, query client, API client, auth behavior, and error handling.
   - Desktop and 320px mobile views work in both Light and Dark modes.

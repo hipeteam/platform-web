@@ -1,50 +1,54 @@
 ﻿import { expect, test } from '@playwright/test';
 
 test.describe('Game Hub', () => {
-  test('shows available games and a clearly labeled Faction Survival prototype', async ({ page }) => {
+  test('shows Anima Arena, Bonkimals, and Birdie Bash in the catalog', async ({ page }) => {
     await page.goto('/games');
 
     await expect(
       page.getByRole('heading', { name: /game hub|trung tâm trò chơi/i })
     ).toBeVisible();
+
     await expect(page.getByRole('heading', { name: 'Anima Arena' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Faction Survival Warfare' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toHaveCount(0);
-    await expect(page.getByText(/prototype|bản thử nghiệm/i).first()).toBeVisible();
-    const factionCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Faction Survival Warfare' }) });
-    await expect(factionCard.getByRole('link', { name: /open prototype|mở bản thử nghiệm/i })).toHaveAttribute(
+    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Birdie Bash' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /faction survival/i })).toHaveCount(0);
+
+    const animaCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Anima Arena' }) });
+    await expect(animaCard.getByRole('link', { name: /play now|chơi ngay/i })).toHaveAttribute(
       'href',
-      '/games/faction-survival'
+      '/anima-arena'
     );
+
+    const bonkimalsCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Bonkimals' }) });
+    await expect(bonkimalsCard.getByRole('link', { name: /play now|chơi ngay/i })).toHaveAttribute(
+      'href',
+      '/bonkimals'
+    );
+
+    const birdieCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Birdie Bash' }) });
+    const birdieLink = birdieCard.getByRole('link', { name: /birdiebash\.pro\.vn|open in new tab/i });
+    await expect(birdieLink).toHaveAttribute('href', 'https://birdiebash.pro.vn/');
+    await expect(birdieLink).toHaveAttribute('target', '_blank');
+
     await expect(page.locator('main canvas')).toHaveCount(0);
   });
 
-  test('opens the realtime test client without claiming the prototype is production-ready', async ({ page }) => {
-    await page.goto('/games/faction-survival');
-
-    await expect(page.getByRole('heading', { name: 'Faction Survival Warfare' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /play with friends|chơi cùng bạn/i })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /room code|mã phòng/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /join room|vào phòng/i })).toBeDisabled();
-    await expect(page.getByText(/realtime 2d battlefield|chiến trường 2d realtime/i).first()).toBeVisible();
-    await expect(page.locator('main canvas')).toHaveCount(0);
-  });
-
-  test('explains that an authenticated session is required for a realtime ticket', async ({ page }) => {
-    await page.goto('/games/faction-survival');
-    await expect(page.getByText(/sign-in is required|cần đăng nhập tài khoản/i)).toBeVisible();
-    await page.getByRole('textbox', { name: /room code|mã phòng/i }).fill('test-room');
-    await page.getByRole('button', { name: /join room|vào phòng/i }).click();
-
-    await expect(page.getByRole('dialog')).toBeVisible();
-  });
-
-  test('launches the existing Anima Arena route from the catalog', async ({ page }) => {
+  test('launches Anima Arena from the catalog', async ({ page }) => {
     await page.goto('/games');
-    await page.getByRole('link', { name: /play now|chơi ngay/i }).click();
+    const animaCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Anima Arena' }) });
+    await animaCard.getByRole('link', { name: /play now|chơi ngay/i }).click();
 
     await expect(page).toHaveURL(/\/anima-arena$/);
     await expect(page.locator('canvas').first()).toBeVisible();
+  });
+
+  test('launches Bonkimals lobby from the catalog', async ({ page }) => {
+    await page.goto('/games');
+    const bonkimalsCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Bonkimals' }) });
+    await bonkimalsCard.getByRole('link', { name: /play now|chơi ngay/i }).click();
+
+    await expect(page).toHaveURL(/\/bonkimals$/);
+    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toBeVisible();
   });
 
   test('fits a 320px viewport without page-level horizontal overflow', async ({ page }) => {
@@ -60,15 +64,6 @@ test.describe('Game Hub', () => {
     expect(hasHorizontalOverflow).toBe(false);
   });
 
-  test('displays Birdie Bash card and direct link to birdiebash.pro.vn', async ({ page }) => {
-    await page.goto('/games');
-    await expect(page.getByRole('heading', { name: 'Birdie Bash' })).toBeVisible();
-
-    const externalLink = page.getByRole('link', { name: /birdiebash\.pro\.vn/i }).first();
-    await expect(externalLink).toHaveAttribute('href', 'https://birdiebash.pro.vn/');
-    await expect(externalLink).toHaveAttribute('target', '_blank');
-  });
-
   test('switches to Birdie Bash launch pad route pointing to birdiebash.pro.vn', async ({ page }) => {
     await page.goto('/games/birdie-bash');
     await expect(page.getByRole('heading', { name: 'Birdie Bash' })).toBeVisible();
@@ -78,7 +73,7 @@ test.describe('Game Hub', () => {
     );
   });
 
-  test('hides admin-only AgentFlow from public sidebar and redirects unauthenticated Bonkimals access', async ({ page }) => {
+  test('hides admin-only AgentFlow from public sidebar and allows public Bonkimals lobby when anonymous', async ({ page }) => {
     await page.route('**/api/auth/refresh', async (route) => {
       await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'Unauthorized' }) });
     });
@@ -88,6 +83,7 @@ test.describe('Game Hub', () => {
     await expect(sidebar.locator('a[href="/admin/agentflow"]')).toHaveCount(0);
 
     await page.goto('/bonkimals');
-    await expect(page).toHaveURL(/\/games$/);
+    await expect(page).toHaveURL(/\/bonkimals$/);
+    await expect(page.getByRole('heading', { name: 'Bonkimals' })).toBeVisible();
   });
 });

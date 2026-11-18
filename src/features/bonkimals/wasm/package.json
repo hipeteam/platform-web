@@ -1,0 +1,19 @@
+{
+  "name": "bm-sim",
+  "type": "module",
+  "collaborators": [
+    "Bonkimals Team"
+  ],
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "bm_sim_bg.wasm",
+    "bm_sim.js",
+    "bm_sim.d.ts"
+  ],
+  "main": "bm_sim.js",
+  "types": "bm_sim.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

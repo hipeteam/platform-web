@@ -35,7 +35,7 @@
     "axios": "1.21.0",
     "gltf-validator": "^2.0.0-dev.3.10",
     "motion": "^14.9.1",
-    "phaser": "3.90.0",
+    "phaser": "4.2.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.5",

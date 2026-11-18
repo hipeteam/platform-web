@@ -61,6 +61,8 @@ export interface PlayerSnapshot {
   is_eliminated: boolean;
   rig_poses?: Array<[number, number, number, number]> | undefined;
   look_yaw?: number;
+  last_processed_input_seq?: number;
+  muscle_strength?: number;
 }
 
 export interface PodiumEntry {
@@ -166,6 +168,7 @@ export type ServerMessageType =
   | 'skill_triggered'
   | 'item_spawned'
   | 'item_picked_up'
+  | 'item_used'
   | 'item_dropped'
   | 'ghost_haunt';
 
@@ -217,4 +220,68 @@ export interface RoomStatePayload {
   state: string;
   players: RoomStatePlayer[];
   host_id: string | null;
+}
+
+export interface InputAckPayload {
+  player_id: string;
+  last_processed_input_seq: number;
+  server_tick: number;
+}
+
+export interface PhaseChangePayload {
+  from: BMPhase;
+  to: BMPhase;
+  round_number: number;
+}
+
+export interface RoundEndPayload {
+  round_number: number;
+  winner_id: string | null;
+  podium: PodiumEntry[];
+}
+
+export interface MatchEndPayload {
+  winner_id: string | null;
+  podium: PodiumEntry[];
+}
+
+export interface ChaosCardPayload {
+  id: string;
+  name: string;
+  duration: number;
+}
+
+export interface SkillTriggeredPayload {
+  player_id: string;
+  plushie_type: string;
+  position: [number, number, number];
+  look_yaw: number;
+}
+
+export type ItemEventKind = 'item_spawned' | 'item_picked_up' | 'item_used' | 'item_dropped';
+
+export interface ItemEventPayload {
+  kind: ItemEventKind;
+  item_id: string;
+  item_type: string;
+  player_id?: string | null;
+  position?: [number, number, number];
+}
+
+export interface GhostHauntPayload {
+  ghost_id: string;
+  player_id: string;
+  target_player_id: string | null;
+  position: [number, number, number];
+}
+
+export interface PlayerJoinedPayload {
+  player_id: string;
+  name?: string;
+  plushie_type?: string;
+}
+
+export interface PlayerLeftPayload {
+  player_id: string;
+  reason?: string;
 }

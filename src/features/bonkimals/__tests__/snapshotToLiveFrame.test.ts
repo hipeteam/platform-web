@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
+import { ALL_BM_PLAYER_STATES, mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
 import type { RoomSnapshot } from '../transport/roomSnapshot';
 
-describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
+describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping', () => {
   it('should map Y-up position to Three.js Y-up horizontal plane correctly', () => {
     const snap: RoomSnapshot = {
       room_code: 'TEST',
@@ -42,18 +42,14 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
     const frame = mapRoomSnapshotToLiveFrame(snap, null);
     const p = frame.players[0];
 
-    // Horizontal plane: x = position[0], y = position[2] (mapped to world Y in scene)
     expect(p.x).toBe(3.0);
-    expect(p.y).toBe(7.0); // position[2] → world Y (horizontal depth)
-    expect(p.z).toBe(2.5); // position[1] (height) → z in LiveRenderPlayer
-
-    // Velocity: horizontal = (vx, vz), vertical = vy
-    expect(p.vx).toBe(1.5); // linear_velocity[0]
-    expect(p.vy).toBe(-0.5); // linear_velocity[2] → vy (horizontal velocity in Y direction)
+    expect(p.y).toBe(7.0); // position[2] -> world Y (horizontal depth)
+    expect(p.z).toBe(2.5); // position[1] (height) -> z in LiveRenderPlayer
+    expect(p.vx).toBe(1.5);
+    expect(p.vy).toBe(-0.5);
   });
 
   it('should extract yaw from rotation quaternion', () => {
-    // Quaternion representing 90° rotation around Y axis: (0, sin(45°), 0, cos(45°))
     const sqrt2_2 = Math.sqrt(2) / 2;
     const snap: RoomSnapshot = {
       room_code: 'TEST',
@@ -71,7 +67,7 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
           name: 'YawTest',
           plushie_type: 'bo',
           position: [5, 0, 5],
-          rotation: [0, sqrt2_2, 0, sqrt2_2], // 90° around Y
+          rotation: [0, sqrt2_2, 0, sqrt2_2],
           linear_velocity: [0, 0, 0],
           angular_velocity: [0, 0, 0],
           state: 'idle',
@@ -91,21 +87,14 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
     };
 
     const frame = mapRoomSnapshotToLiveFrame(snap, null);
-    const p = frame.players[0];
-
-    // yaw should be ~π/2 (90°)
-    expect(p.yaw).toBeCloseTo(Math.PI / 2, 5);
+    expect(frame.players[0].yaw).toBeCloseTo(Math.PI / 2, 5);
   });
 
-  it('should preserve rig_poses from snapshot', () => {
-    const rigPoses: Array<[number, number, number, number]> = [
-      [0, 0, 0, 1],
-      [0, 0, 0, 1],
-      [0, 0, 0, 1],
-      [0, 0, 0, 1],
-      [0, 0, 0, 1],
-      [0, 0, 0, 1],
-    ];
+  it('should preserve 12-bone rig_poses, rigPoses, muscleStrength, heldItem, and ghosts', () => {
+    const rigPoses12: Array<[number, number, number, number]> = Array.from(
+      { length: 12 },
+      (_, idx) => [0, idx * 0.01, 0, 1],
+    );
     const snap: RoomSnapshot = {
       room_code: 'TEST',
       mode: 'plushie_knockout',
@@ -115,7 +104,7 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
       round_number: 1,
       max_rounds: 1,
       win_target: 1,
-      round_time_remaining: 10,
+      round_time_remaining: 10.2,
       players: [
         {
           id: 'p3',
@@ -132,9 +121,117 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
           round_wins: 0,
           is_host: false,
           is_eliminated: false,
-          rig_poses: rigPoses,
+          rig_poses: rigPoses12,
+          muscle_strength: 0.25,
+        },
+        {
+          id: 'p-ghost',
+          name: 'Ghosty',
+          plushie_type: 'miu',
+          position: [0, -12, 0],
+          rotation: [0, 0, 0, 1],
+          linear_velocity: [0, 0, 0],
+          angular_velocity: [0, 0, 0],
+          state: 'ghost',
+          stamina: 100,
+          max_stamina: 100,
+          score: 0,
+          round_wins: 0,
+          is_host: false,
+          is_eliminated: true,
         },
       ],
+      hazards: [],
+      ground_items: [
+        {
+          id: 'item-held',
+          item_type: 'toy_hammer',
+          position: [0, 0.5, 0],
+          rotation: [0, 0, 0, 1],
+          held_by: 'p3',
+          state: 'held',
+        },
+        {
+          id: 'item-ground',
+          item_type: 'banana',
+          position: [2, 0.25, -1],
+          rotation: [0, 0, 0, 1],
+          held_by: null,
+          state: 'ground',
+        },
+      ],
+      ghosts: [
+        {
+          id: 'g-1',
+          player_id: 'p-ghost',
+          position: [1.5, 4.0, -2.0],
+          haunt_cooldown: 3.5,
+        },
+      ],
+      podium: [],
+      winner_id: null,
+    };
+
+    const activeChaosCard = {
+      id: 'low_gravity',
+      name: 'Low Gravity',
+      description: 'Float higher!',
+      rarity: 'rare',
+    };
+    const frame = mapRoomSnapshotToLiveFrame(snap, 'p3', { activeChaosCard });
+
+    expect(frame.isOnline).toBe(true);
+    expect(frame.roundTimeRemaining).toBeCloseTo(10.2, 5);
+    expect(frame.remainingSec).toBe(11);
+    expect(frame.chaosCard).toBe('low_gravity');
+    expect(frame.activeChaosCard).toEqual(activeChaosCard);
+
+    expect(frame.players[0].rig_poses).toEqual(rigPoses12);
+    expect(frame.players[0].rigPoses).toEqual(rigPoses12);
+    expect(frame.players[0].muscleStrength).toBe(0.25);
+    expect(frame.players[0].heldItem).toBe('toy_hammer');
+    expect(frame.players[0].heldItemName).toBe('toy_hammer');
+    expect(frame.players[0].grabRight).toBe(true);
+
+    expect(frame.players[1].eliminated).toBe(true);
+    expect(frame.players[1].hauntCooldown).toBe(3.5);
+
+    expect(frame.groundItems).toEqual([
+      { id: 'item-ground', kind: 'banana', x: 2, y: -1, z: 0.25, fuse: 0 },
+    ]);
+    expect(frame.ghosts).toEqual([
+      { id: 'g-1', playerId: 'p-ghost', position: [1.5, 4.0, -2.0], hauntCooldown: 3.5 },
+    ]);
+  });
+
+  it('should map all 15 BMPlayerState variants cleanly', () => {
+    expect(ALL_BM_PLAYER_STATES).toHaveLength(15);
+    const snap: RoomSnapshot = {
+      room_code: 'ST15',
+      mode: 'plushie_knockout',
+      map_id: 'steaming_dimsum_table',
+      phase: 'scramble',
+      tick: 5,
+      round_number: 1,
+      max_rounds: 3,
+      win_target: 2,
+      round_time_remaining: 45,
+      players: ALL_BM_PLAYER_STATES.map((state, idx) => ({
+        id: `p-${idx}`,
+        name: `P${idx}`,
+        plushie_type: 'bo',
+        position: [idx, 1, 0],
+        rotation: [0, 0, 0, 1],
+        linear_velocity: [0, 0, 0],
+        angular_velocity: [0, 0, 0],
+        state,
+        stamina: 100,
+        max_stamina: 100,
+        score: 0,
+        round_wins: 0,
+        is_host: idx === 0,
+        is_eliminated: state === 'eliminated' || state === 'ghost',
+      })),
       hazards: [],
       ground_items: [],
       ghosts: [],
@@ -142,9 +239,11 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate mapping', () => {
       winner_id: null,
     };
 
-    const frame = mapRoomSnapshotToLiveFrame(snap, null);
-    expect(frame.players[0].rig_poses).toEqual(rigPoses);
-    expect(frame.isOnline).toBe(true);
+    const frame = mapRoomSnapshotToLiveFrame(snap, 'p-0');
+    expect(frame.players.map((p) => p.actionState)).toEqual(ALL_BM_PLAYER_STATES);
+    expect(frame.players[5].grabLeft).toBe(true);
+    expect(frame.players[13].eliminated).toBe(true);
+    expect(frame.players[14].eliminated).toBe(true);
   });
 
   it('should prefer look_yaw over quaternion yaw at low speed', () => {

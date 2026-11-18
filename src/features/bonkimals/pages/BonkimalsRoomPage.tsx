@@ -37,10 +37,11 @@ import {
   joinBonkimalsRoom,
   leaveBonkimalsRoom,
 } from '../api/bonkimalsApi';
-import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
+import { moveFlags, useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
 import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
 import { useWasmPrediction } from '../hooks/useWasmPrediction';
-import { mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
+import { mapBmPlayerState, mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
+import type { PredictedFrame } from '../lib/wasmPrediction';
 
 
 import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
@@ -75,7 +76,8 @@ import {
   type HCPlushieId,
   type HCRoomInfo,
 } from '../types';
-import type { BMPhase, RoomSnapshot } from '../transport/roomSnapshot';
+import type { InputRingBuffer } from '../transport/inputBuffer';
+import type { BMPhase, ClientInput, RoomSnapshot } from '../transport/roomSnapshot';
 
 type HCRoomModeChoice = HCGameMode | 'party_cup';
 
@@ -297,24 +299,33 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const myPlayerIdRef = React.useRef<string | null>(null);
 
   // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
-  const { pushSnapshot, getInterpolated } = useSnapshotInterpolation();
+  const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
   const rafOnlineRef = React.useRef<number>(0);
 
-  // Client-side prediction (bm-sim wasm) — populated once the socket connects.
+  // Client-side prediction (bm-sim wasm) — populated once the room joins.
   // Refs are used so the socket `onSnapshot` closure and the render loop can
   // reach the predictor without stale closures or temporal-dead-zone hazards.
   const reconcilePredictionRef = React.useRef<
-    ((snap: RoomSnapshot, playerId: string) => void) | null
+    ((snap: RoomSnapshot, playerId: string, sharedInputBuffer?: InputRingBuffer) => void) | null
   >(null);
-  const predictLocalPredictionRef = React.useRef<
+  const predictFrameRef = React.useRef<
     | ((
         move: { dx: number; dy: number },
-        ticks: number,
+        dtSeconds: number,
         flags?: number,
-      ) => { x: number; y: number; z: number } | null)
+        lookYaw?: number,
+        onFixedStep?: (input: ClientInput) => void,
+      ) => PredictedFrame | null)
     | null
   >(null);
   const predictionReadyRef = React.useRef(false);
+  const socketInputBufferRef = React.useRef<InputRingBuffer | undefined>(undefined);
+  const sendClientInputRef = React.useRef<((input: ClientInput) => void) | null>(null);
+  const inActiveMatchRef = React.useRef(false);
+  const activeChaosCardRef = React.useRef<{
+    card: NonNullable<MatchHudSnapshot['activeChaosCard']>;
+    expiresAt: number;
+  } | null>(null);
 
   // Lightweight HUD state (synced ~5Hz or on phase change)
   const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
@@ -445,15 +456,34 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         you_are_member: true,
       }));
     },
+    onPhaseChange: () => {
+      resetBuffer();
+    },
+    onChaosCard: (card) => {
+      activeChaosCardRef.current = {
+        card: {
+          id: card.id,
+          name: card.name,
+          description: card.name,
+          rarity: 'rare',
+        },
+        expiresAt: performance.now() + Math.max(1, card.duration) * 1000,
+      };
+    },
     onSnapshot: (snap: RoomSnapshot) => {
       pushSnapshot(snap);
 
       const phase = normalizeBmPhase(snap.phase);
       const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
       const myId = myPlayerIdRef.current;
-      if (myId) reconcilePredictionRef.current?.(snap, myId);
+      if (myId) reconcilePredictionRef.current?.(snap, myId, socketInputBufferRef.current);
       const snapPlayers = snap.players ?? [];
       const myPlayer = snapPlayers.find((p) => p.id === myId);
+      const myGhost = snap.ghosts?.find((g) => g.player_id === myId);
+      const activeChaos =
+        activeChaosCardRef.current && performance.now() < activeChaosCardRef.current.expiresAt
+          ? activeChaosCardRef.current.card
+          : null;
       const sorted = [...snapPlayers].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
       const placements = (snap.podium && snap.podium.length > 0)
         ? snap.podium.map((p) => ({
@@ -481,26 +511,29 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         maxRounds: snap.max_rounds ?? HC_CR_ROUNDS,
         safeColor: null,
         remainingSec: Math.max(0, Math.ceil(snap.round_time_remaining ?? 0)),
-        chaosCard: null,
-        activeChaosCard: null,
+        chaosCard: activeChaos?.id ?? null,
+        activeChaosCard: activeChaos,
         mash: null,
-        eliminated: !!myPlayer?.is_eliminated,
-        hauntCooldownSec: 0,
+        eliminated: !!(myPlayer?.is_eliminated || myPlayer?.state === 'eliminated' || myPlayer?.state === 'ghost'),
+        hauntCooldownSec: myGhost ? Math.ceil(myGhost.haunt_cooldown) : 0,
         placements,
       });
     },
   });
 
   myPlayerIdRef.current = socket.playerId ?? meId;
+  socketInputBufferRef.current = socket.inputBuffer;
+  sendClientInputRef.current = socket.sendClientInput;
+  inActiveMatchRef.current = inActiveMatch && hud?.phase !== 'FINISHED';
 
   const { status: socketStatus, error: socketError, sendMove, sendAction: emitSocketAction, sendReady: emitSocketReady, sendRequestStart, sendRematch, disconnect } = socket;
 
   // Client-side prediction: reconcile with server snapshots (onSnapshot above)
-  // and predict local movement each render frame. Disabled for local bot rooms,
-  // which already run the in-browser PartyPhysicsEngine.
-  const prediction = useWasmPrediction(socketStatus === 'connected' && !isLocalBotRoom);
+  // and predict local movement continuously across 60–240 Hz RAF frames.
+  // Disabled for local bot rooms, which run the in-browser PartyPhysicsEngine.
+  const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
   reconcilePredictionRef.current = prediction.reconcile;
-  predictLocalPredictionRef.current = prediction.predictLocal;
+  predictFrameRef.current = prediction.predictFrame;
   predictionReadyRef.current = prediction.ready;
 
   // Stable refs so the online interpolation RAF loop can read current values without stale closures
@@ -530,56 +563,88 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     }
 
     let running = true;
-
-    // Fixed-timestep accumulator so prediction advances at 60 Hz regardless of
-    // display refresh rate (144 Hz monitors would otherwise over-step).
-    const FIXED_DT_MS = 1000 / 60;
     let lastPredictTime = performance.now();
-    let predictAccumulator = 0;
+    let lastLookYaw = 0;
 
     const renderLoop = () => {
       if (!running) return;
+      const nowMs = performance.now();
+      const dtSec = Math.min(0.1, Math.max(0.0005, (nowMs - lastPredictTime) / 1000));
+      lastPredictTime = nowMs;
+
+      const activeChaos =
+        activeChaosCardRef.current && nowMs < activeChaosCardRef.current.expiresAt
+          ? activeChaosCardRef.current.card
+          : null;
+
       const snap = getInterpolatedRef.current();
       if (snap) {
         const myId = myPlayerIdRef.current;
         const mapId = resolveBmMapId(snap.map_id, selectedMapIdRef.current);
         const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
-        const frame = mapRoomSnapshotToLiveFrame(snap, myId);
-        // Overlay local player customizations on top of server data
+        const frame = mapRoomSnapshotToLiveFrame(snap, myId, {
+          chaosCard: activeChaos?.id ?? null,
+          activeChaosCard: activeChaos,
+        });
         frame.mode = gMode;
         frame.mapId = mapId;
+
+        let predicted: PredictedFrame | null = null;
+        if (predictionReadyRef.current && myId) {
+          const { dx, dy } = inputRef.current;
+          if (Math.hypot(dx, dy) > 0.05) {
+            lastLookYaw = Math.atan2(dx, dy);
+          }
+          const flags = moveFlags(dx, dy);
+          predicted =
+            predictFrameRef.current?.(
+              inputRef.current,
+              dtSec,
+              flags,
+              lastLookYaw,
+              (recordedInput) => {
+                if (inActiveMatchRef.current) {
+                  sendClientInputRef.current?.(recordedInput);
+                }
+              },
+            ) ?? null;
+        }
+
+        // Overlay local player customizations + zero-jitter 60–240 Hz sub-tick prediction
         frame.players = frame.players.map((p: (typeof frame.players)[number]) => {
-          if (p.isMe) {
+          if (!p.isMe) return p;
+          const customized = {
+            ...p,
+            plushieId: selectedPlushieIdRef.current,
+            color: selectedColorRef.current,
+            accessory: selectedAccessoryRef.current,
+          };
+          if (predicted && !p.eliminated && p.actionState !== 'ghost') {
+            const predSpeed = Math.hypot(predicted.vx, predicted.vz);
+            const resolvedYaw =
+              Math.abs(predicted.look_yaw) > 1e-4
+                ? predicted.look_yaw
+                : predSpeed > 0.05
+                  ? Math.atan2(predicted.vx, predicted.vz)
+                  : customized.yaw;
             return {
-              ...p,
-              plushieId: selectedPlushieIdRef.current,
-              color: selectedColorRef.current,
-              accessory: selectedAccessoryRef.current,
+              ...customized,
+              x: predicted.x,
+              y: predicted.z,
+              z: predicted.y,
+              vx: predicted.vx,
+              vy: predicted.vz,
+              yaw: resolvedYaw,
+              stamina: predicted.stamina,
+              actionState: mapBmPlayerState(predicted.state),
+              rig_poses: predicted.rig_poses ?? customized.rig_poses,
+              rigPoses: predicted.rig_poses ?? customized.rigPoses,
+              muscleStrength: predicted.muscle_strength ?? customized.muscleStrength,
             };
           }
-          return p;
+          return customized;
         });
-        // Client-side prediction: advance the wasm world by the elapsed fixed
-        // ticks and override the local player's rendered position. Server
-        // snapshots reconcile (snap back) via onSnapshot above.
-        if (predictionReadyRef.current && myId) {
-          const nowMs = performance.now();
-          predictAccumulator += nowMs - lastPredictTime;
-          lastPredictTime = nowMs;
-          let ticks = Math.floor(predictAccumulator / FIXED_DT_MS);
-          if (ticks > 6) ticks = 6;
-          if (ticks >= 1) {
-            predictAccumulator -= ticks * FIXED_DT_MS;
-            const predicted = predictLocalPredictionRef.current?.(inputRef.current, ticks);
-            if (predicted) {
-              frame.players = frame.players.map((p) =>
-                p.isMe
-                  ? { ...p, x: predicted.x, y: predicted.z, z: predicted.y }
-                  : p,
-              );
-            }
-          }
-        }
+
         liveFrameRef.current = frame;
       }
       rafOnlineRef.current = requestAnimationFrame(renderLoop);
@@ -675,14 +740,14 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     };
   }, [inActiveMatch, skillsEnabled, triggerAction, updateDirFromKeys]);
 
-  // Online 20Hz move emitter
+  // Fallback 20Hz move emitter when WASM prediction is unavailable
   React.useEffect(() => {
-    if (!inActiveMatch || isLocalBotRoom || socketStatus !== 'connected') return;
+    if (!inActiveMatch || isLocalBotRoom || socketStatus !== 'connected' || prediction.ready) return;
     const id = window.setInterval(() => {
       sendMove(inputRef.current.dx, inputRef.current.dy);
     }, 50);
     return () => window.clearInterval(id);
-  }, [inActiveMatch, isLocalBotRoom, socketStatus, sendMove]);
+  }, [inActiveMatch, isLocalBotRoom, socketStatus, prediction.ready, sendMove]);
 
   const stopLocalSimulation = React.useCallback(() => {
     if (rafSimRef.current) {

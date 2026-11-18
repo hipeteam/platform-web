@@ -2,9 +2,44 @@
 import { getApiErrorMessage } from '@/services/api';
 import { issueBonkimalsTicket, reconnectBonkimalsRoom } from '../api/bonkimalsApi';
 import { BonkimalsRealtimeClient, type BonkimalsSocketStatus } from '../services/bonkimalsRealtimeClient';
-import { BMInputFlags, type RoomSnapshot, type RoomStatePayload } from '../transport/roomSnapshot';
+import { InputRingBuffer } from '../transport/inputBuffer';
+import {
+  BMInputFlags,
+  type ChaosCardPayload,
+  type ClientInput,
+  type GhostHauntPayload,
+  type InputAckPayload,
+  type ItemEventPayload,
+  type MatchEndPayload,
+  type PhaseChangePayload,
+  type PlayerJoinedPayload,
+  type PlayerLeftPayload,
+  type RoomSnapshot,
+  type RoomStatePayload,
+  type RoundEndPayload,
+  type SkillTriggeredPayload,
+} from '../transport/roomSnapshot';
 
 export type BonkimalsAction = 'bump' | 'slap' | 'grab' | 'skill' | 'mash' | 'haunt';
+
+export const RECONNECT_GRACE_WINDOW_MS = 14_500;
+export const MAX_RECONNECT_ATTEMPTS = 6;
+const RECONNECT_BASE_DELAY_MS = 250;
+const RECONNECT_MAX_DELAY_MS = 4_000;
+
+/**
+ * Bounded exponential backoff inside the 15s server reconnect grace window.
+ * Returns `null` once attempts or the grace window are exhausted.
+ */
+export function computeReconnectDelayMs(attempt: number, elapsedMs: number): number | null {
+  if (attempt < 0 || attempt >= MAX_RECONNECT_ATTEMPTS) return null;
+  const delayMs = Math.min(
+    RECONNECT_MAX_DELAY_MS,
+    RECONNECT_BASE_DELAY_MS * 2 ** attempt,
+  );
+  if (elapsedMs + delayMs > RECONNECT_GRACE_WINDOW_MS) return null;
+  return delayMs;
+}
 
 /** Map UI actions to Rust `BMInputFlags` bits. */
 const ACTION_FLAGS: Record<BonkimalsAction, number> = {
@@ -17,13 +52,23 @@ const ACTION_FLAGS: Record<BonkimalsAction, number> = {
 };
 
 /** Derive directional bit flags from an analog stick vector. */
-function moveFlags(dx: number, dy: number): number {
+export function moveFlags(dx: number, dy: number): number {
   let flags = BMInputFlags.NONE;
   if (dx < -0.15) flags |= BMInputFlags.MOVE_LEFT;
   else if (dx > 0.15) flags |= BMInputFlags.MOVE_RIGHT;
   if (dy < -0.15) flags |= BMInputFlags.MOVE_FORWARD;
   else if (dy > 0.15) flags |= BMInputFlags.MOVE_BACKWARD;
   return flags;
+}
+
+function isTerminalReconnectError(err: unknown): boolean {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const resp = (err as { response?: { status?: number } }).response;
+    if (resp?.status === 403 || resp?.status === 404 || resp?.status === 410) {
+      return true;
+    }
+  }
+  return false;
 }
 
 interface UseBonkimalsSocketOptions {
@@ -34,6 +79,16 @@ interface UseBonkimalsSocketOptions {
   isGuest?: boolean;
   onSnapshot?: (snapshot: RoomSnapshot) => void;
   onRoomState?: (payload: RoomStatePayload) => void;
+  onInputAck?: (payload: InputAckPayload) => void;
+  onPhaseChange?: (payload: PhaseChangePayload) => void;
+  onRoundEnd?: (payload: RoundEndPayload) => void;
+  onMatchEnd?: (payload: MatchEndPayload) => void;
+  onChaosCard?: (payload: ChaosCardPayload) => void;
+  onSkillTriggered?: (payload: SkillTriggeredPayload) => void;
+  onItemEvent?: (payload: ItemEventPayload) => void;
+  onGhostHaunt?: (payload: GhostHauntPayload) => void;
+  onPlayerJoined?: (payload: PlayerJoinedPayload) => void;
+  onPlayerLeft?: (payload: PlayerLeftPayload) => void;
 }
 
 export function useBonkimalsSocket({
@@ -44,78 +99,273 @@ export function useBonkimalsSocket({
   isGuest = false,
   onSnapshot,
   onRoomState,
+  onInputAck,
+  onPhaseChange,
+  onRoundEnd,
+  onMatchEnd,
+  onChaosCard,
+  onSkillTriggered,
+  onItemEvent,
+  onGhostHaunt,
+  onPlayerJoined,
+  onPlayerLeft,
 }: UseBonkimalsSocketOptions) {
   const [status, setStatus] = useState<BonkimalsSocketStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [latest, setLatest] = useState<RoomSnapshot | null>(null);
-  const clientRef = useRef<BonkimalsRealtimeClient | null>(null);
-  const lastMoveRef = useRef({ dx: 0, dy: 0 });
-  const onSnapshotRef = useRef(onSnapshot);
-  const onRoomStateRef = useRef(onRoomState);
-  const joinRef = useRef({ playerName, plushieType, isGuest });
 
-  useEffect(() => { onSnapshotRef.current = onSnapshot; }, [onSnapshot]);
-  useEffect(() => { onRoomStateRef.current = onRoomState; }, [onRoomState]);
+  const clientRef = useRef<BonkimalsRealtimeClient | null>(null);
+  const inputBufferRef = useRef<InputRingBuffer>(new InputRingBuffer(128));
+  const lastMoveRef = useRef({ dx: 0, dy: 0 });
+  const manualDisconnectRef = useRef(false);
+  const enabledRef = useRef(enabled);
+  const sessionIdRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const reconnectStartedAtRef = useRef(0);
+
+  const handlersRef = useRef({
+    onSnapshot,
+    onRoomState,
+    onInputAck,
+    onPhaseChange,
+    onRoundEnd,
+    onMatchEnd,
+    onChaosCard,
+    onSkillTriggered,
+    onItemEvent,
+    onGhostHaunt,
+    onPlayerJoined,
+    onPlayerLeft,
+  });
+  handlersRef.current = {
+    onSnapshot,
+    onRoomState,
+    onInputAck,
+    onPhaseChange,
+    onRoundEnd,
+    onMatchEnd,
+    onChaosCard,
+    onSkillTriggered,
+    onItemEvent,
+    onGhostHaunt,
+    onPlayerJoined,
+    onPlayerLeft,
+  };
+
+  const joinRef = useRef({ playerName, plushieType, isGuest });
   useEffect(() => {
     joinRef.current = { playerName, plushieType, isGuest };
   }, [playerName, plushieType, isGuest]);
 
-  const connect = useCallback(async (mode: 'join' | 'reconnect' = 'join') => {
-    if (!roomCode) return;
-    setError(null);
-    try {
-      clientRef.current?.disconnect();
-      if (mode === 'reconnect') {
-        await reconnectBonkimalsRoom(roomCode);
-      }
-      const ticket = await issueBonkimalsTicket(roomCode);
-      setPlayerId(ticket.player_id);
-      const join = joinRef.current;
-      const client = new BonkimalsRealtimeClient({
-        onStatus: (s, msg) => {
-          setStatus(s);
-          if (msg && s === 'error') setError(msg);
-        },
-        onWelcome: (w) => {
-          if (w.player_id) setPlayerId(String(w.player_id));
-        },
-        onSnapshot: (snap) => {
-          setLatest(snap);
-          onSnapshotRef.current?.(snap);
-        },
-        onRoomState: (payload) => {
-          onRoomStateRef.current?.(payload);
-        },
-        onError: (message) => setError(message),
-      });
-      clientRef.current = client;
-      lastMoveRef.current = { dx: 0, dy: 0 };
-      await client.connect(ticket.ws_url, ticket.ticket, roomCode, {
-        playerName: join.playerName ?? 'Player',
-        plushieType: join.plushieType ?? 'bo',
-        isGuest: join.isGuest ?? false,
-      });
-    } catch (e) {
-      setStatus('error');
-      setError(getApiErrorMessage(e, e instanceof Error ? e.message : 'Failed to connect'));
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
+
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      globalThis.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
     }
+  }, []);
+
+  const connectRef = useRef<((mode?: 'join' | 'reconnect') => Promise<void>) | null>(null);
+
+  const scheduleReconnect = useCallback(() => {
+    if (!roomCode || !enabledRef.current || manualDisconnectRef.current) return;
+    if (reconnectTimerRef.current !== null) return;
+
+    const now = Date.now();
+    if (reconnectStartedAtRef.current === 0) {
+      reconnectStartedAtRef.current = now;
+    }
+    const attempt = reconnectAttemptRef.current;
+    const elapsed = now - reconnectStartedAtRef.current;
+    const delayMs = computeReconnectDelayMs(attempt, elapsed);
+    if (delayMs === null) {
+      setStatus('error');
+      setError(
+        attempt >= MAX_RECONNECT_ATTEMPTS
+          ? 'Connection lost: reconnect attempts exhausted'
+          : 'Connection lost: reconnect grace window expired',
+      );
+      return;
+    }
+
+    reconnectAttemptRef.current = attempt + 1;
+    const capturedSession = sessionIdRef.current;
+    setStatus('connecting');
+    reconnectTimerRef.current = globalThis.setTimeout(() => {
+      reconnectTimerRef.current = null;
+      if (
+        manualDisconnectRef.current ||
+        !enabledRef.current ||
+        capturedSession !== sessionIdRef.current
+      ) {
+        return;
+      }
+      void connectRef.current?.('reconnect');
+    }, delayMs);
   }, [roomCode]);
 
+  const connect = useCallback(
+    async (mode: 'join' | 'reconnect' = 'join') => {
+      if (!roomCode) return;
+      clearReconnectTimer();
+      manualDisconnectRef.current = false;
+      const mySession = ++sessionIdRef.current;
+
+      if (mode === 'join') {
+        reconnectAttemptRef.current = 0;
+        reconnectStartedAtRef.current = 0;
+        inputBufferRef.current.reset();
+      } else {
+        // Keep sequence monotonic across reconnects while clearing stale pre-drop inputs.
+        inputBufferRef.current.clear();
+      }
+
+      setError(null);
+      setStatus('connecting');
+      try {
+        clientRef.current?.disconnect();
+        if (mode === 'reconnect') {
+          await reconnectBonkimalsRoom(roomCode);
+        }
+        const ticket = await issueBonkimalsTicket(roomCode);
+        if (mySession !== sessionIdRef.current || manualDisconnectRef.current) {
+          return;
+        }
+
+        setPlayerId(ticket.player_id);
+        const join = joinRef.current;
+        const client = new BonkimalsRealtimeClient(
+          {
+            onStatus: (s, msg) => {
+              if (mySession !== sessionIdRef.current) return;
+              setStatus(s);
+              if (msg && s === 'error') setError(msg);
+            },
+            onWelcome: (w) => {
+              if (mySession !== sessionIdRef.current) return;
+              reconnectAttemptRef.current = 0;
+              reconnectStartedAtRef.current = 0;
+              if (w.player_id) setPlayerId(String(w.player_id));
+            },
+            onSnapshot: (snap) => {
+              if (mySession !== sessionIdRef.current) return;
+              setLatest(snap);
+              handlersRef.current.onSnapshot?.(snap);
+            },
+            onRoomState: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onRoomState?.(payload);
+            },
+            onInputAck: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onInputAck?.(payload);
+            },
+            onPhaseChange: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onPhaseChange?.(payload);
+            },
+            onRoundEnd: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onRoundEnd?.(payload);
+            },
+            onMatchEnd: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onMatchEnd?.(payload);
+            },
+            onChaosCard: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onChaosCard?.(payload);
+            },
+            onSkillTriggered: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onSkillTriggered?.(payload);
+            },
+            onItemEvent: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onItemEvent?.(payload);
+            },
+            onGhostHaunt: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onGhostHaunt?.(payload);
+            },
+            onPlayerJoined: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onPlayerJoined?.(payload);
+            },
+            onPlayerLeft: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onPlayerLeft?.(payload);
+            },
+            onUnexpectedClose: () => {
+              if (mySession !== sessionIdRef.current) return;
+              scheduleReconnect();
+            },
+            onError: (message) => {
+              if (mySession !== sessionIdRef.current) return;
+              setError(message);
+            },
+          },
+          inputBufferRef.current,
+        );
+        clientRef.current = client;
+        lastMoveRef.current = { dx: 0, dy: 0 };
+        await client.connect(ticket.ws_url, ticket.ticket, roomCode, {
+          playerName: join.playerName ?? 'Player',
+          plushieType: join.plushieType ?? 'bo',
+          isGuest: join.isGuest ?? false,
+        });
+      } catch (e) {
+        if (mySession !== sessionIdRef.current || manualDisconnectRef.current) {
+          return;
+        }
+        setStatus('error');
+        setError(getApiErrorMessage(e, e instanceof Error ? e.message : 'Failed to connect'));
+        if (mode === 'reconnect' && !isTerminalReconnectError(e)) {
+          scheduleReconnect();
+        }
+      }
+    },
+    [roomCode, clearReconnectTimer, scheduleReconnect],
+  );
+
+  connectRef.current = connect;
+
   const disconnect = useCallback(() => {
+    manualDisconnectRef.current = true;
+    sessionIdRef.current += 1;
+    clearReconnectTimer();
+    reconnectAttemptRef.current = 0;
+    reconnectStartedAtRef.current = 0;
     clientRef.current?.disconnect();
     clientRef.current = null;
     setStatus('idle');
+  }, [clearReconnectTimer]);
+
+  const sendClientInput = useCallback((input: ClientInput) => {
+    clientRef.current?.sendClientInput(input);
   }, []);
 
-  const sendMove = useCallback((dx: number, dy: number) => {
+  const sendMove = useCallback((dx: number, dy: number, lookYaw?: number) => {
     lastMoveRef.current = { dx, dy };
-    clientRef.current?.sendInput(moveFlags(dx, dy), dx, dy);
+    const resolvedYaw =
+      lookYaw !== undefined
+        ? lookYaw
+        : Math.hypot(dx, dy) > 0.05
+          ? Math.atan2(dx, dy)
+          : 0;
+    clientRef.current?.sendInput(moveFlags(dx, dy), dx, dy, resolvedYaw);
   }, []);
 
   const sendAction = useCallback((action: BonkimalsAction) => {
     const { dx, dy } = lastMoveRef.current;
-    clientRef.current?.sendInput(ACTION_FLAGS[action] ?? BMInputFlags.NONE, dx, dy);
+    const flags = moveFlags(dx, dy) | (ACTION_FLAGS[action] ?? BMInputFlags.NONE);
+    const lookYaw = Math.hypot(dx, dy) > 0.05 ? Math.atan2(dx, dy) : 0;
+    clientRef.current?.sendInput(flags, dx, dy, lookYaw);
   }, []);
 
   const sendReady = useCallback((ready: boolean) => {
@@ -141,10 +391,13 @@ export function useBonkimalsSocket({
       disconnect();
     }
     return () => {
+      manualDisconnectRef.current = true;
+      sessionIdRef.current += 1;
+      clearReconnectTimer();
       clientRef.current?.disconnect();
       clientRef.current = null;
     };
-  }, [enabled, roomCode, connect, disconnect]);
+  }, [enabled, roomCode, connect, disconnect, clearReconnectTimer]);
 
   return useMemo(
     () => ({
@@ -152,8 +405,10 @@ export function useBonkimalsSocket({
       error,
       playerId,
       latest,
+      inputBuffer: inputBufferRef.current,
       connect,
       disconnect,
+      sendClientInput,
       sendMove,
       sendAction,
       sendReady,
@@ -161,6 +416,20 @@ export function useBonkimalsSocket({
       sendRematch,
       sendSync,
     }),
-    [status, error, playerId, latest, connect, disconnect, sendMove, sendAction, sendReady, sendRequestStart, sendRematch, sendSync],
+    [
+      status,
+      error,
+      playerId,
+      latest,
+      connect,
+      disconnect,
+      sendClientInput,
+      sendMove,
+      sendAction,
+      sendReady,
+      sendRequestStart,
+      sendRematch,
+      sendSync,
+    ],
   );
 }

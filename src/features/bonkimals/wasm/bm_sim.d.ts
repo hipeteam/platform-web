@@ -7,7 +7,13 @@ export class WasmWorld {
     add_player(player_id: string, name: string, plushie_type: string, is_host: boolean, x: number, y: number, z: number): void;
     get_snapshot(): string;
     constructor(map_id: number, max_rounds: number, round_duration: number, seed: bigint);
+    reconcile_player(player_snapshot_json: string): void;
+    static restore_world(world_data: Uint8Array | number[]): WasmWorld;
+    restore_world_in_place(world_data: Uint8Array | number[]): void;
+    serialize_world(): Uint8Array;
+    set_player_kinematics(player_id: string, px: number, py: number, pz: number, vx: number, vy: number, vz: number, ax: number, ay: number, az: number): void;
     sim_version(): string;
+    start_match(): void;
     step(inputs_json: string): string;
 }
 
@@ -19,16 +25,20 @@ export interface InitOutput {
     readonly wasmworld_add_player: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly wasmworld_get_snapshot: (a: number, b: number) => void;
     readonly wasmworld_new: (a: number, b: number, c: number, d: bigint) => number;
+    readonly wasmworld_reconcile_player: (a: number, b: number, c: number, d: number) => void;
+    readonly wasmworld_restore_world: (a: number, b: number, c: number) => void;
+    readonly wasmworld_restore_world_in_place: (a: number, b: number, c: number, d: number) => void;
+    readonly wasmworld_serialize_world: (a: number, b: number) => void;
+    readonly wasmworld_set_player_kinematics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
     readonly wasmworld_sim_version: (a: number, b: number) => void;
+    readonly wasmworld_start_match: (a: number, b: number) => void;
     readonly wasmworld_step: (a: number, b: number, c: number, d: number) => void;
     readonly __wbindgen_export: (a: number, b: number, c: number) => void;
-    readonly __wbindgen_export2: (a: number) => void;
-    readonly __wbindgen_export3: () => number;
+    readonly __wbindgen_export2: (a: number, b: number) => number;
+    readonly __wbindgen_export3: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_export4: (a: number, b: number) => number;
-    readonly __wbindgen_export5: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
-    readonly __wbindgen_export6: (a: number) => void;
+    readonly __wbindgen_export4: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

@@ -12,7 +12,7 @@ export type BMPhase = "lobby" | "countdown" | "scramble" | "round_end" | "match_
 
 export type ClientInput = { player_id: string, sequence: number, tick: number, flags: number, move_x: number, move_z: number, look_yaw: number, look_pitch: number, timestamp_ms: bigint, };
 
-export type PlayerSnapshot = { id: string, name: string, plushie_type: string, position: [number, number, number], rotation: [number, number, number, number], linear_velocity: [number, number, number], angular_velocity: [number, number, number], state: BMPlayerState, stamina: number, max_stamina: number, score: number, round_wins: number, is_host: boolean, is_eliminated: boolean, rig_poses: Array<[number, number, number, number]> | undefined, look_yaw: number, last_processed_input_seq: number, };
+export type PlayerSnapshot = { id: string, name: string, plushie_type: string, position: [number, number, number], rotation: [number, number, number, number], linear_velocity: [number, number, number], angular_velocity: [number, number, number], state: BMPlayerState, stamina: number, max_stamina: number, score: number, round_wins: number, is_host: boolean, is_eliminated: boolean, rig_poses: Array<[number, number, number, number]> | undefined, look_yaw: number, last_processed_input_seq: number, muscle_strength: number, };
 
 export type RoomSnapshot = { room_code: string, mode: BMGameMode, map_id: BMMapId, phase: BMPhase, tick: number, round_number: number, max_rounds: number, win_target: number, round_time_remaining: number, players: Array<PlayerSnapshot>, hazards: Array<HazardSnapshot>, ground_items: Array<GroundItemSnapshot>, ghosts: Array<GhostSnapshot>, podium: Array<PodiumEntry>, winner_id: string | null, };
 
@@ -26,7 +26,7 @@ export type GhostSnapshot = { id: string, player_id: string, position: [number, 
 
 export type ServerMessage = { message_type: ServerMessageType, payload: Record<string, any>, };
 
-export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_dropped" | "ghost_haunt";
+export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_used" | "item_dropped" | "ghost_haunt";
 
 export type ClientMessage = { message_type: ClientMessageType, payload: Record<string, any>, };
 

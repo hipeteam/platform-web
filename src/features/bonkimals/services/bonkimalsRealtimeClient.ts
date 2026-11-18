@@ -1,11 +1,24 @@
 ﻿import { buildRealtimeWebSocketUrl } from '@/lib/realtime';
+import { decodeBinaryPacket, encodeBinaryInput } from '../transport/binaryCodec';
+import { InputRingBuffer } from '../transport/inputBuffer';
 import type {
-  ClientMessage,
+  ChaosCardPayload,
   ClientInput,
+  ClientMessage,
+  GhostHauntPayload,
+  InputAckPayload,
+  ItemEventKind,
+  ItemEventPayload,
   JoinRoomPayload,
+  MatchEndPayload,
+  PhaseChangePayload,
+  PlayerJoinedPayload,
+  PlayerLeftPayload,
   RoomSnapshot,
   RoomStatePayload,
+  RoundEndPayload,
   ServerMessage,
+  SkillTriggeredPayload,
   WelcomePayload,
 } from '../transport/roomSnapshot';
 
@@ -16,6 +29,19 @@ export interface BonkimalsSocketHandlers {
   onWelcome?: (payload: WelcomePayload) => void;
   onSnapshot?: (snapshot: RoomSnapshot) => void;
   onRoomState?: (payload: RoomStatePayload) => void;
+  onPlayerJoined?: (payload: PlayerJoinedPayload) => void;
+  onPlayerLeft?: (payload: PlayerLeftPayload) => void;
+  onInputAck?: (payload: InputAckPayload) => void;
+  onPhaseChange?: (payload: PhaseChangePayload) => void;
+  onRoundEnd?: (payload: RoundEndPayload) => void;
+  onMatchEnd?: (payload: MatchEndPayload) => void;
+  onChaosCard?: (payload: ChaosCardPayload) => void;
+  onSkillTriggered?: (payload: SkillTriggeredPayload) => void;
+  onItemEvent?: (payload: ItemEventPayload) => void;
+  onGhostHaunt?: (payload: GhostHauntPayload) => void;
+  onPing?: (payload: Record<string, unknown>) => void;
+  onPong?: (payload: Record<string, unknown>) => void;
+  onUnexpectedClose?: (code: number, reason: string) => void;
   onError?: (message: string, raw?: ServerMessage) => void;
 }
 
@@ -25,29 +51,37 @@ export interface BonkimalsJoinOptions {
   isGuest: boolean;
 }
 
-function clamp1(v: number): number {
-  if (Number.isNaN(v)) return 0;
-  return Math.max(-1, Math.min(1, v));
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuidString(value: string): boolean {
+  return UUID_RE.test(value);
 }
 
 /**
  * WebSocket client for the Rust `bm-realtime` server (ws/v2).
  *
- * Wire contract (mirrors bm-protocol):
- * - Connect to `{ws_url}?room_code=<code>&token=<ticket>`.
+ * Wire contract (mirrors `bm-protocol`):
+ * - Connect to `{ws_url}?room_code=<code>&token=<ticket>` with `ws.binaryType = 'arraybuffer'`.
  * - First frame is `{ message_type: 'join_room', payload: JoinRoomPayload }`.
- * - Server replies `{ message_type, payload }` frames: `welcome`, `room_state`,
- *   `snapshot`, `error`.
- * - Client sends `input` frames carrying a `ClientInput` payload.
+ * - Incoming `ArrayBuffer` frames decode via `decodeBinaryPacket` (`magic = "BM"`, `version = 2`)
+ *   for 20 Hz `Snapshot` and 60 Hz `InputAck` packets; incoming JSON text frames dispatch all
+ *   `ServerMessageType` events (`welcome`, `room_state`, `phase_change`, `chaos_card`, etc.).
+ * - Outgoing `ClientInput` frames allocate sequences from one shared `InputRingBuffer` and encode
+ *   as binary `BinaryPacketPayload::Input` whenever `player_id` is a valid UUID.
  */
 export class BonkimalsRealtimeClient {
   private ws: WebSocket | null = null;
   private status: BonkimalsSocketStatus = 'idle';
-  private seq = 0;
   private playerId: string | null = null;
   private closedByClient = false;
+  private readonly inputBuffer: InputRingBuffer;
 
-  constructor(private handlers: BonkimalsSocketHandlers = {}) {}
+  constructor(
+    private handlers: BonkimalsSocketHandlers = {},
+    inputBuffer?: InputRingBuffer,
+  ) {
+    this.inputBuffer = inputBuffer ?? new InputRingBuffer();
+  }
 
   get connectionStatus(): BonkimalsSocketStatus {
     return this.status;
@@ -55,6 +89,14 @@ export class BonkimalsRealtimeClient {
 
   get currentPlayerId(): string | null {
     return this.playerId;
+  }
+
+  get inputRingBuffer(): InputRingBuffer {
+    return this.inputBuffer;
+  }
+
+  nextSequence(): number {
+    return this.inputBuffer.nextSequence();
   }
 
   async connect(
@@ -66,7 +108,6 @@ export class BonkimalsRealtimeClient {
     this.disconnect();
     this.closedByClient = false;
     this.playerId = null;
-    this.seq = 0;
     this.setStatus('connecting');
 
     const resolved = buildRealtimeWebSocketUrl(wsUrl, {
@@ -74,6 +115,7 @@ export class BonkimalsRealtimeClient {
       token: ticket,
     });
     const ws = new WebSocket(resolved);
+    ws.binaryType = 'arraybuffer';
     this.ws = ws;
 
     await new Promise<void>((resolve, reject) => {
@@ -84,6 +126,11 @@ export class BonkimalsRealtimeClient {
         this.setStatus('error', msg);
         reject(new Error(msg));
       };
+
+      ws.onmessage = (event) => {
+        this.handleSocketData(event.data);
+      };
+
       ws.onopen = () => {
         if (settled) return;
         settled = true;
@@ -96,34 +143,69 @@ export class BonkimalsRealtimeClient {
         this.send({ message_type: 'join_room', payload });
         resolve();
       };
-      ws.onerror = () => fail('WebSocket connection error');
+
+      ws.onerror = () => {
+        if (!settled) {
+          fail('WebSocket connection error');
+          return;
+        }
+        if (this.closedByClient) return;
+        this.setStatus('error', 'WebSocket error');
+      };
+
       ws.onclose = (ev) => {
-        if (!settled) fail(`WebSocket closed (${ev.code})`);
+        this.ws = null;
+        if (!settled) {
+          fail(`WebSocket closed (${ev.code})`);
+          return;
+        }
+        if (this.closedByClient) {
+          this.setStatus('closed');
+        } else if (ev.code === 1000) {
+          this.setStatus('closed', `Closed (${ev.code})`);
+        } else {
+          this.setStatus('error', `Closed (${ev.code})`);
+          this.handlers.onUnexpectedClose?.(ev.code, ev.reason ?? '');
+        }
       };
     });
+  }
 
-    ws.onmessage = (event) => {
-      if (typeof event.data !== 'string') return;
-      let msg: ServerMessage;
+  private handleSocketData(data: unknown): void {
+    if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       try {
-        msg = JSON.parse(event.data) as ServerMessage;
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const packet = decodeBinaryPacket(bytes);
+        if (packet.payload.type === 'snapshot') {
+          this.handlers.onSnapshot?.(packet.payload.snapshot);
+        } else if (packet.payload.type === 'input_ack') {
+          const ack: InputAckPayload = {
+            player_id: packet.payload.player_id,
+            last_processed_input_seq: packet.payload.last_processed_input_seq,
+            server_tick: packet.payload.server_tick,
+          };
+          if (this.playerId && ack.player_id === this.playerId) {
+            this.inputBuffer.ackSequence(ack.last_processed_input_seq);
+          }
+          this.handlers.onInputAck?.(ack);
+        }
       } catch {
-        return;
+        /* ignore malformed binary frames */
       }
-      this.handleMessage(msg);
-    };
-    ws.onerror = () => {
-      if (this.closedByClient) return;
-      this.setStatus('error', 'WebSocket error');
-    };
-    ws.onclose = (ev) => {
-      this.ws = null;
-      if (this.closedByClient) {
-        this.setStatus('closed');
-      } else {
-        this.setStatus(ev.code === 1000 ? 'closed' : 'error', `Closed (${ev.code})`);
-      }
-    };
+      return;
+    }
+
+    if (typeof data !== 'string') return;
+    let msg: ServerMessage;
+    try {
+      msg = JSON.parse(data) as ServerMessage;
+    } catch {
+      return;
+    }
+    this.handleMessage(msg);
   }
 
   private handleMessage(msg: ServerMessage): void {
@@ -135,11 +217,36 @@ export class BonkimalsRealtimeClient {
         if (payload) this.handlers.onWelcome?.(payload);
         break;
       }
+      case 'room_state':
+        this.handlers.onRoomState?.(msg.payload as RoomStatePayload);
+        break;
+      case 'player_joined':
+        this.handlers.onPlayerJoined?.(msg.payload as PlayerJoinedPayload);
+        break;
+      case 'player_left':
+        this.handlers.onPlayerLeft?.(msg.payload as PlayerLeftPayload);
+        break;
+      case 'input_ack': {
+        const ack = msg.payload as InputAckPayload | undefined;
+        if (ack && typeof ack.last_processed_input_seq === 'number') {
+          if (!this.playerId || ack.player_id === this.playerId) {
+            this.inputBuffer.ackSequence(ack.last_processed_input_seq);
+          }
+          this.handlers.onInputAck?.(ack);
+        }
+        break;
+      }
       case 'snapshot':
         this.handlers.onSnapshot?.(msg.payload as RoomSnapshot);
         break;
-      case 'room_state':
-        this.handlers.onRoomState?.(msg.payload as RoomStatePayload);
+      case 'phase_change':
+        this.handlers.onPhaseChange?.(msg.payload as PhaseChangePayload);
+        break;
+      case 'round_end':
+        this.handlers.onRoundEnd?.(msg.payload as RoundEndPayload);
+        break;
+      case 'match_end':
+        this.handlers.onMatchEnd?.(msg.payload as MatchEndPayload);
         break;
       case 'error': {
         const payload = msg.payload as { error?: string; detail?: string } | undefined;
@@ -147,6 +254,30 @@ export class BonkimalsRealtimeClient {
         this.handlers.onError?.(text, msg);
         break;
       }
+      case 'ping':
+        this.handlers.onPing?.((msg.payload as Record<string, unknown>) ?? {});
+        break;
+      case 'pong':
+        this.handlers.onPong?.((msg.payload as Record<string, unknown>) ?? {});
+        break;
+      case 'chaos_card':
+        this.handlers.onChaosCard?.(msg.payload as ChaosCardPayload);
+        break;
+      case 'skill_triggered':
+        this.handlers.onSkillTriggered?.(msg.payload as SkillTriggeredPayload);
+        break;
+      case 'item_spawned':
+      case 'item_picked_up':
+      case 'item_used':
+      case 'item_dropped': {
+        const kind: ItemEventKind = msg.message_type;
+        const raw = (msg.payload as Omit<ItemEventPayload, 'kind'>) ?? {};
+        this.handlers.onItemEvent?.({ ...raw, kind });
+        break;
+      }
+      case 'ghost_haunt':
+        this.handlers.onGhostHaunt?.(msg.payload as GhostHauntPayload);
+        break;
       default:
         break;
     }
@@ -161,22 +292,41 @@ export class BonkimalsRealtimeClient {
     }
   }
 
-  /** Send a raw analog + button input frame. */
-  sendInput(flags: number, moveX: number, moveZ: number): void {
-    if (!this.playerId) return;
-    this.seq += 1;
-    const input: ClientInput = {
-      player_id: this.playerId,
-      sequence: this.seq,
-      tick: 0,
-      flags,
-      move_x: clamp1(moveX),
-      move_z: clamp1(moveZ),
-      look_yaw: 0,
-      look_pitch: 0,
-      timestamp_ms: Date.now(),
-    };
+  /** Send a pre-recorded `ClientInput` frame (binary `BM` v2 when UUID, else JSON fallback). */
+  sendClientInput(input: ClientInput): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (isUuidString(input.player_id)) {
+      try {
+        this.ws.send(encodeBinaryInput(input));
+        return;
+      } catch {
+        /* fallback to JSON */
+      }
+    }
     this.send({ message_type: 'input', payload: input });
+  }
+
+  /** Allocate a sequence in the shared `InputRingBuffer` and send an input frame. */
+  sendInput(
+    flags: number,
+    moveX: number,
+    moveZ: number,
+    lookYaw = 0,
+    lookPitch = 0,
+    tick?: number,
+  ): ClientInput | null {
+    if (!this.playerId) return null;
+    const input = this.inputBuffer.record({
+      playerId: this.playerId,
+      flags,
+      moveX,
+      moveZ,
+      lookYaw,
+      lookPitch,
+      tick,
+    });
+    this.sendClientInput(input);
+    return input;
   }
 
   sendReady(ready: boolean): void {

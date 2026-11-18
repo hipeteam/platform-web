@@ -1412,18 +1412,21 @@ export function BonkimalsDiorama3D({
         // Dynamic Party Animals framing (zoom to active spread + camera shake)
         const spread = activeCount > 1 ? Math.hypot(maxActiveX - minActiveX, maxActiveZ - minActiveZ) : 4.5;
         const targetZoom = Math.max(0.86, Math.min(1.28, 0.82 + spread * 0.048));
-        dynamicCamZoom += (targetZoom - dynamicCamZoom) * Math.min(1, dt * 3.5);
+        const zoomAlpha = 1 - Math.exp(-3.8 * dt);
+        const posAlpha = 1 - Math.exp(-6.5 * dt);
+        const lookAlpha = 1 - Math.exp(-8.5 * dt);
+        dynamicCamZoom += (targetZoom - dynamicCamZoom) * zoomAlpha;
         cameraShake = Math.max(0, cameraShake - dt * 1.4);
         const shakeX = reduced ? 0 : (Math.random() - 0.5) * cameraShake;
         const shakeY = reduced ? 0 : (Math.random() - 0.5) * cameraShake * 0.7;
 
         const targetCamX = focusCount > 0 ? focusX : 0;
         const targetCamZ = (focusCount > 0 ? focusZ : 0) + 9.8 * zoomScale * dynamicCamZoom;
-        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6) + shakeX;
-        camera.position.y += (9.6 * zoomScale * dynamicCamZoom - camera.position.y) * Math.min(1, dt * 6) + shakeY;
-        camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 6);
-        camLookAtX += (targetCamX * 0.4 - camLookAtX) * Math.min(1, dt * 8);
-        camLookAtZ += (focusZ * 0.35 - camLookAtZ) * Math.min(1, dt * 8);
+        camera.position.x += (targetCamX - camera.position.x) * posAlpha + shakeX;
+        camera.position.y += (9.6 * zoomScale * dynamicCamZoom - camera.position.y) * posAlpha + shakeY;
+        camera.position.z += (targetCamZ - camera.position.z) * posAlpha;
+        camLookAtX += (targetCamX * 0.4 - camLookAtX) * lookAlpha;
+        camLookAtZ += (focusZ * 0.35 - camLookAtZ) * lookAlpha;
         camera.lookAt(camLookAtX, 0, camLookAtZ);
       }
 

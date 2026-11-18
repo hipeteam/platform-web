@@ -10,7 +10,7 @@ interface BufferedSnapshot {
  * Giữ buffer 3 snapshot gần nhất. Khi render, nội suy tại
  * renderTime = now - RENDER_DELAY_MS để tránh teleport giữa 2 frame 33ms (30Hz).
  */
-const RENDER_DELAY_MS = 60;
+const RENDER_DELAY_MS = 50;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;

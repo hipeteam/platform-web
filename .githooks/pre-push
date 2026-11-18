@@ -1,0 +1,66 @@
+#!/bin/sh
+# Git pre-push hook: local CI parity gate (dependency check + typecheck + lint + vitest + vite build)
+# Set FULL_VERIFY=1 to also run Playwright E2E tests.
+
+DEPS_CHANGED=0
+if [ "${FULL_VERIFY:-0}" = "1" ]; then
+  DEPS_CHANGED=1
+else
+  if git rev-parse --verify "@{u}" >/dev/null 2>&1; then
+    CHANGED_RANGE=$(git diff --name-only "@{u}..HEAD" -- package.json package-lock.json 2>/dev/null)
+  elif git rev-parse --verify "origin/master" >/dev/null 2>&1; then
+    CHANGED_RANGE=$(git diff --name-only "origin/master..HEAD" -- package.json package-lock.json 2>/dev/null)
+  else
+    CHANGED_RANGE="package.json"
+  fi
+  CHANGED_WORKTREE=$(git diff --name-only HEAD -- package.json package-lock.json 2>/dev/null)
+  if [ -n "$CHANGED_RANGE" ] || [ -n "$CHANGED_WORKTREE" ]; then
+    DEPS_CHANGED=1
+  fi
+fi
+
+if [ "$DEPS_CHANGED" = "1" ]; then
+  echo "📦 [Pre-push] Verifying npm ci dependency resolution (npm run check:deps)..."
+  npm run check:deps
+  if [ $? -ne 0 ]; then
+    echo "❌ [Pre-push] npm ci --dry-run failed (ERESOLVE or lockfile drift)! Fix locally before pushing."
+    exit 1
+  fi
+fi
+
+if [ "${FULL_VERIFY:-0}" = "1" ]; then
+  echo "🔍 [Pre-push] Running FULL verification (typecheck, lint, unit, build, e2e)..."
+  npm run verify
+  RESULT=$?
+else
+  echo "⚡ [Pre-push] Running parallel checks (typecheck + lint + vitest) followed by vite build..."
+  npm run typecheck &
+  PID_TSC=$!
+  npm run lint &
+  PID_LINT=$!
+  npm test -- --run &
+  PID_TEST=$!
+
+  wait $PID_TSC
+  RES_TSC=$?
+  wait $PID_LINT
+  RES_LINT=$?
+  wait $PID_TEST
+  RES_TEST=$?
+
+  if [ $RES_TSC -ne 0 ] || [ $RES_LINT -ne 0 ] || [ $RES_TEST -ne 0 ]; then
+    RESULT=1
+  else
+    echo "🏗️ [Pre-push] Running production build check (npm run build)..."
+    npm run build
+    RESULT=$?
+  fi
+fi
+
+if [ $RESULT -ne 0 ]; then
+  echo "❌ [Pre-push] Verification failed! Push aborted to prevent CI/CD failure."
+  exit 1
+fi
+
+echo "✅ [Pre-push] Verification succeeded. Proceeding with push."
+exit 0

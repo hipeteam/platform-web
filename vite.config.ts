@@ -16,7 +16,7 @@ function resolveApiProxyTarget(configuredApiUrl: string | undefined): string {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_')
-  const apiTarget = resolveApiProxyTarget(env.VITE_API_URL)
+  const apiTarget = resolveApiProxyTarget(process.env.VITE_API_PROXY_TARGET || env.VITE_API_URL)
 
   return {
     plugins: [react()],
@@ -50,6 +50,16 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      port: 3000,
+      proxy: {
+        '/api': {
+          target: apiTarget,
+          changeOrigin: true,
+          ws: true,
+        },
+      },
+    },
+    preview: {
       port: 3000,
       proxy: {
         '/api': {

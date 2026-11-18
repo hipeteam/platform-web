@@ -2,8 +2,8 @@
 
 - Date: 2026-11-16
 - Spec: `docs/superpowers/specs/2026-11-16-bonkimals-color-rush-polish-design.md`
-- Primary repo: `devnexus-frontend` (all paths below are relative to it unless noted)
-- Backend: `devnexus-backend` — no code change required; contract frozen.
+- Primary repo: `platform-web` (all paths below are relative to it unless noted)
+- Backend: `platform-api` — no code change required; contract frozen.
 
 ## End-to-end verification (run before declaring done)
 
@@ -91,7 +91,7 @@ Tests: typecheck/lint.
 - Run all verify commands.
 - Update this plan's checkboxes + write a short completion report
   (`docs/superpowers/reports/` or append to spec).
-- Confirm backend untouched (`git -C ..\devnexus-backend status`).
+- Confirm backend untouched (`git -C ..\platform-api status`).
 
 ## Task-to-file map
 

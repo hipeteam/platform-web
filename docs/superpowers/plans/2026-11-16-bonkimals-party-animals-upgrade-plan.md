@@ -77,7 +77,7 @@ Qua đối chiếu trực quan 2 màn hình của *Birdie Bash*, lý do giao di�
 
 ## 3. Kế Hoạch Facelift Toàn Bộ Các Game Nội Bộ Trong Hệ Thống
 
-*(Lưu ý: Game cầu lông [BirdieBashPage.tsx](file:///c:/laragon/www/devnexus-frontend/src/features/game-hub/pages/BirdieBashPage.tsx) giữ nguyên là chuyển link ngoài tới `https://birdiebash.pro.vn/` theo chỉ đạo trước đó.)*
+*(Lưu ý: Game cầu lông [BirdieBashPage.tsx](file:///c:/laragon/www/platform-web/src/features/game-hub/pages/BirdieBashPage.tsx) giữ nguyên là chuyển link ngoài tới `https://birdiebash.pro.vn/` theo chỉ đạo trước đó.)*
 
 | Game trong hệ thống | Đường dẫn | Thực trạng cần Facelift | Nâng cấp theo Chuẩn Mới (Live Diorama + Floating Panels) |
 |---|---|---|---|

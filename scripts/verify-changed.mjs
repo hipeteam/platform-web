@@ -133,6 +133,16 @@ async function main() {
 
   console.log(`Phát hiện ${filteredFiles.length} file thay đổi (${changedTs.length} file TS/TSX trong src/).`)
 
+  if (changedFiles.includes('package.json') || changedFiles.includes('package-lock.json')) {
+    const npmCmd = isWindows ? 'npm.cmd' : 'npm'
+    const depsRes = await runAsync(npmCmd, ['ci', '--dry-run', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'])
+    console.log(`[${depsRes.code === 0 ? 'PASS' : 'FAIL'}] npm ci --dry-run (${(depsRes.ms / 1000).toFixed(2)}s)`)
+    if (depsRes.code !== 0) {
+      process.exitCode = 1
+      return
+    }
+  }
+
   // Bước 1: Chạy song song ESLint (file đổi) + tsc --noEmit
   const staticTasks = []
   if (changedTs.length > 0) {

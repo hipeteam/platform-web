@@ -2,7 +2,7 @@ import sys
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
     c = f.read()
 
 # 1. flame_raptor
@@ -26,7 +26,7 @@ c = c.replace("name: 'Lôi Đình Cuồng Thú',", "name: 'Lôi Đình Thử Vư
 # 6. leviathan_cannon name
 c = c.replace("name: 'Huyền Vũ Thần Pháo',", "name: 'Huyền Vũ Thần Quy',")
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalog.ts', 'w', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalog.ts', 'w', encoding='utf-8') as f:
     f.write(c)
 
 print('Updated beastCatalog.ts with purebred biological names and archetypes.')

@@ -18,6 +18,7 @@ import {
 import type { PhysicsGameState, PhysicsPlayerState } from '../engine/partyPhysicsEngine';
 import { PlushieAnimationController } from './animation/PlushieAnimationController';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { sound } from '../lib/sound';
 
 export type DioramaMode = 'title' | 'lobby' | 'match';
 
@@ -54,6 +55,7 @@ export interface LiveRenderPlayer {
 }
 
 export interface LiveRenderFrame {
+  isOnline?: boolean;
   mode: HCGameMode;
   mapId: HCMapId;
   phase: string;
@@ -72,6 +74,15 @@ export interface LiveRenderFrame {
     y: number;
     z: number;
     fuse: number;
+  }>;
+  hazards?: Array<{
+    id: string;
+    hazardType: string;
+    position: [number, number, number];
+    rotation: [number, number, number, number];
+    scale: [number, number, number];
+    active: boolean;
+    params?: Record<string, unknown>;
   }>;
 }
 
@@ -430,6 +441,56 @@ export function BonkimalsDiorama3D({
       return mesh;
     };
 
+    const liveHazardMeshes = new Map<string, THREE.Object3D>();
+    const liveHazardGeos: THREE.BufferGeometry[] = [];
+    const liveHazardMats: THREE.Material[] = [];
+    const createLiveHazardMesh = (hazardType: string): THREE.Object3D => {
+      let geo: THREE.BufferGeometry;
+      let mat: THREE.Material;
+      switch (hazardType) {
+        case 'steamer':
+          geo = new THREE.CylinderGeometry(0.55, 0.85, 1.8, 16);
+          mat = new THREE.MeshPhysicalMaterial({
+            color: 0xe2e8f0,
+            roughness: 0.85,
+            transparent: true,
+            opacity: 0.58,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 0.2,
+          });
+          break;
+        case 'moving_lid':
+          geo = new THREE.BoxGeometry(2.4, 0.4, 2.4);
+          mat = new THREE.MeshPhysicalMaterial({
+            color: 0xd4a373,
+            roughness: 0.55,
+            clearcoat: 0.25,
+          });
+          break;
+        case 'tilt_platform':
+          geo = new THREE.TorusGeometry(4.5, 0.12, 10, 48);
+          mat = new THREE.MeshPhysicalMaterial({
+            color: 0xf59e0b,
+            roughness: 0.35,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.25,
+          });
+          break;
+        default:
+          geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+          mat = new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.5 });
+      }
+      liveHazardGeos.push(geo);
+      liveHazardMats.push(mat);
+      const mesh = new THREE.Mesh(geo, mat);
+      if (hazardType === 'tilt_platform') {
+        mesh.rotation.x = Math.PI / 2;
+      }
+      mesh.castShadow = hazardType !== 'steamer';
+      mesh.receiveShadow = true;
+      return mesh;
+    };
+
     // Lobby showcase character rig + soft contact shadow
     let lobbyRig: Plushie3DRig | null = null;
     let lobbyRigKey = '';
@@ -457,11 +518,84 @@ export function BonkimalsDiorama3D({
       x: number;
       y: number;
       z: number;
+      prevZ: number;
       yaw: number;
       prevYaw: number;
+      prevVx: number;
+      prevVy: number;
+      springPitch: number;
+      springRoll: number;
+      springVelPitch: number;
+      springVelRoll: number;
+      landingSquash: number;
+      dustCooldown: number;
+      poseBlend: number;
+      prevActionState: string;
+      heldItemKind: string;
+      heldItemMesh: THREE.Group | null;
       labelEl: HTMLDivElement | null;
     }
     const actors = new Map<string, SmoothActor>();
+
+    // Impact ring pool + camera shake / hit-stop state
+    interface ImpactRing {
+      mesh: THREE.Mesh;
+      life: number;
+      maxLife: number;
+    }
+    const ringGeo = new THREE.RingGeometry(0.18, 0.32, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMatBase = new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const impactRings: ImpactRing[] = [];
+    const spawnImpactRing = (sx: number, sz: number, colorHex = 0xffd43b) => {
+      if (reduced || impactRings.length >= 12) return;
+      const mat = ringMatBase.clone();
+      mat.color.setHex(colorHex);
+      const mesh = new THREE.Mesh(ringGeo, mat);
+      mesh.position.set(sx, 0.08, sz);
+      scene.add(mesh);
+      impactRings.push({ mesh, life: 0, maxLife: 0.34 });
+    };
+    let cameraShake = 0;
+    let hitStopTimer = 0;
+    let dynamicCamZoom = 1.0;
+    let lastImpactSfxAt = 0;
+
+    // Lightweight pooled dust puffs for dash/run/landing juice
+    interface DustPuff {
+      mesh: THREE.Mesh;
+      vx: number;
+      vy: number;
+      vz: number;
+      life: number;
+      maxLife: number;
+    }
+    const dustGeo = new THREE.SphereGeometry(0.11, 8, 6);
+    const dustMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.65, depthWrite: false });
+    const dustPool: DustPuff[] = [];
+    const spawnDust = (sx: number, sy: number, sz: number, count: number) => {
+      if (reduced) return;
+      for (let i = 0; i < count; i += 1) {
+        if (dustPool.length >= 28) break;
+        const mesh = new THREE.Mesh(dustGeo, dustMat.clone());
+        mesh.position.set(
+          sx + (Math.random() - 0.5) * 0.28,
+          sy + 0.06,
+          sz + (Math.random() - 0.5) * 0.28,
+        );
+        scene.add(mesh);
+        dustPool.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: 0.5 + Math.random() * 0.6,
+          vz: (Math.random() - 0.5) * 0.9,
+          life: 0,
+          maxLife: 0.32 + Math.random() * 0.14,
+        });
+      }
+    };
+    let camLookAtX = 0;
+    let camLookAtZ = 0;
     const shadowGeo = new THREE.CircleGeometry(0.42, 20);
     const shadowMat = new THREE.MeshBasicMaterial({
       color: 0x0f172a,
@@ -489,7 +623,7 @@ export function BonkimalsDiorama3D({
       });
       scene.add(rig.group);
 
-      const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+      const shadow = new THREE.Mesh(shadowGeo, shadowMat.clone());
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.07;
       scene.add(shadow);
@@ -522,8 +656,21 @@ export function BonkimalsDiorama3D({
         x: 6,
         y: 4,
         z: 0,
+        prevZ: 0,
         yaw: 0,
         prevYaw: 0,
+        prevVx: 0,
+        prevVy: 0,
+        springPitch: 0,
+        springRoll: 0,
+        springVelPitch: 0,
+        springVelRoll: 0,
+        landingSquash: 1,
+        dustCooldown: 0,
+        poseBlend: 0,
+        prevActionState: 'idle',
+        heldItemKind: '',
+        heldItemMesh: null,
         labelEl,
       };
       actor.controller.setReducedMotion(reduced);
@@ -537,6 +684,7 @@ export function BonkimalsDiorama3D({
       if (!a) return;
       scene.remove(a.rig.group);
       scene.remove(a.shadow);
+      (a.shadow.material as THREE.Material).dispose();
       a.rig.dispose();
       if (a.labelEl && a.labelEl.parentNode) {
         a.labelEl.parentNode.removeChild(a.labelEl);
@@ -561,23 +709,75 @@ export function BonkimalsDiorama3D({
     let lastTime = performance.now();
     const projVec = new THREE.Vector3();
 
-    // Ground item meshes (banana / bomb / water balloon / toy hammer)
-    const itemMeshes = new Map<string, THREE.Mesh>();
-    const itemGeo = new THREE.SphereGeometry(0.22, 14, 10);
+    // Ground item 3D toy models (banana / bomb / water_balloon / toy_hammer)
+    const itemMeshes = new Map<string, THREE.Group>();
+    const prevItemMeta = new Map<string, { kind: string; sx: number; sz: number }>();
     const itemColors: Record<string, number> = {
       banana: 0xffd43b,
-      bomb: 0x495057,
+      bomb: 0x343a40,
       water_balloon: 0x4dabf7,
-      toy_hammer: 0xff922b,
+      toy_hammer: 0xff6b6b,
     };
     const itemMatCache = new Map<string, THREE.MeshPhysicalMaterial>();
-    const getItemMat = (kind: string) => {
-      let m = itemMatCache.get(kind);
+    const getItemMat = (kind: string, overrideColor?: number) => {
+      const key = overrideColor !== undefined ? `${kind}:${overrideColor}` : kind;
+      let m = itemMatCache.get(key);
       if (!m) {
-        m = new THREE.MeshPhysicalMaterial({ color: itemColors[kind] ?? 0xffffff, roughness: 0.4, clearcoat: 0.4 });
-        itemMatCache.set(kind, m);
+        m = new THREE.MeshPhysicalMaterial({
+          color: overrideColor ?? itemColors[kind] ?? 0xffffff,
+          roughness: kind === 'water_balloon' ? 0.15 : 0.4,
+          clearcoat: 0.55,
+          transparent: kind === 'water_balloon',
+          opacity: kind === 'water_balloon' ? 0.85 : 1,
+        });
+        itemMatCache.set(key, m);
       }
       return m;
+    };
+    const toyGeos: THREE.BufferGeometry[] = [];
+    const bananaGeo = new THREE.TorusGeometry(0.18, 0.055, 8, 14, Math.PI * 0.85);
+    const bombGeo = new THREE.SphereGeometry(0.20, 14, 10);
+    const fuseGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8);
+    const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+    const balloonGeo = new THREE.SphereGeometry(0.19, 14, 12);
+    const hammerHandleGeo = new THREE.CylinderGeometry(0.038, 0.042, 0.44, 10);
+    const hammerHeadGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.34, 14);
+    hammerHeadGeo.rotateZ(Math.PI / 2);
+    toyGeos.push(bananaGeo, bombGeo, fuseGeo, sparkGeo, balloonGeo, hammerHandleGeo, hammerHeadGeo);
+
+    const createToyItemGroup = (kind: string): THREE.Group => {
+      const grp = new THREE.Group();
+      if (kind === 'banana') {
+        const mesh = new THREE.Mesh(bananaGeo, getItemMat('banana'));
+        mesh.rotation.x = Math.PI / 2;
+        mesh.castShadow = true;
+        grp.add(mesh);
+      } else if (kind === 'bomb') {
+        const body = new THREE.Mesh(bombGeo, getItemMat('bomb'));
+        body.castShadow = true;
+        const fuse = new THREE.Mesh(fuseGeo, getItemMat('fuse', 0xf97316));
+        fuse.position.set(0, 0.22, 0);
+        const spark = new THREE.Mesh(sparkGeo, getItemMat('spark', 0xffd43b));
+        spark.position.set(0, 0.30, 0);
+        grp.add(body, fuse, spark);
+      } else if (kind === 'water_balloon') {
+        const body = new THREE.Mesh(balloonGeo, getItemMat('water_balloon'));
+        body.scale.set(1, 1.22, 1);
+        body.castShadow = true;
+        grp.add(body);
+      } else if (kind === 'toy_hammer') {
+        const handle = new THREE.Mesh(hammerHandleGeo, getItemMat('hammerHandle', 0xb45309));
+        handle.castShadow = true;
+        const head = new THREE.Mesh(hammerHeadGeo, getItemMat('toy_hammer'));
+        head.position.set(0, 0.22, 0);
+        head.castShadow = true;
+        grp.add(handle, head);
+      } else {
+        const fallback = new THREE.Mesh(bombGeo, getItemMat(kind));
+        fallback.castShadow = true;
+        grp.add(fallback);
+      }
+      return grp;
     };
 
     const animate = (now: number) => {
@@ -745,29 +945,113 @@ export function BonkimalsDiorama3D({
           giantCandyMesh.visible = !frame.giantCandy.holderId;
         }
 
-        // Render map-specific hazards/landmarks once per map change.
+        // Render live server hazards (steamer, moving_lid, tilt_platform) when present,
+        // otherwise fall back to static map-specific landmarks for demo/offline mode.
+        const liveHazards = frame?.hazards ?? [];
         const mapId = frame?.mapId ?? mapIdRef.current;
-        if (hazardKeyRef.current !== mapId) {
-          hazardKeyRef.current = mapId;
-          clearHazards();
-          if (mapId === 'gummy_spring_box') {
-            [[3, 2], [8, 5]].forEach(([hx, hy]) => {
-              const springMat = new THREE.MeshPhysicalMaterial({ color: 0x51cf66, roughness: 0.3, clearcoat: 0.5 });
-              addHazardMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.18, 16), springMat, hx, hy, 0, 0.15);
+        if (liveHazards.length > 0) {
+          if (hazardKeyRef.current !== '__live__') {
+            hazardKeyRef.current = '__live__';
+            clearHazards();
+          }
+          const aliveHazardIds = new Set<string>();
+          let activeTiltQuat: THREE.Quaternion | null = null;
+
+          for (const h of liveHazards) {
+            aliveHazardIds.add(h.id);
+            let hMesh = liveHazardMeshes.get(h.id);
+            if (!hMesh) {
+              hMesh = createLiveHazardMesh(h.hazardType);
+              liveHazardMeshes.set(h.id, hMesh);
+              scene.add(hMesh);
+            }
+            const hPos = worldToScene(h.position[0], h.position[2]);
+            const hY = h.position[1] * 0.65;
+            hMesh.position.set(hPos.sx, hY, hPos.sz);
+            hMesh.quaternion.set(h.rotation[0], h.rotation[1], h.rotation[2], h.rotation[3]);
+            hMesh.visible = h.active;
+
+            if (h.hazardType === 'steamer') {
+              const s = h.active && !reduced ? 0.88 + Math.sin(t * 4.0) * 0.22 : 1.0;
+              hMesh.scale.set(
+                (h.scale[0] || 1) * s,
+                (h.scale[1] || 1) * (0.85 + Math.sin(t * 4.0) * 0.25),
+                (h.scale[2] || 1) * s,
+              );
+            } else {
+              hMesh.scale.set(h.scale[0] || 1, h.scale[1] || 1, h.scale[2] || 1);
+            }
+
+            if (h.hazardType === 'tilt_platform' && h.active) {
+              activeTiltQuat = new THREE.Quaternion(
+                h.rotation[0],
+                h.rotation[1],
+                h.rotation[2],
+                h.rotation[3],
+              );
+            }
+          }
+
+          liveHazardMeshes.forEach((mesh, id) => {
+            if (!aliveHazardIds.has(id)) {
+              scene.remove(mesh);
+              liveHazardMeshes.delete(id);
+            }
+          });
+
+          if (activeTiltQuat) {
+            knockoutGroup.quaternion.copy(activeTiltQuat);
+            tileGroup.quaternion.copy(activeTiltQuat);
+          } else {
+            knockoutGroup.quaternion.identity();
+            tileGroup.quaternion.identity();
+          }
+        } else {
+          if (liveHazardMeshes.size > 0) {
+            liveHazardMeshes.forEach((mesh) => scene.remove(mesh));
+            liveHazardMeshes.clear();
+            knockoutGroup.quaternion.identity();
+            tileGroup.quaternion.identity();
+          }
+          if (hazardKeyRef.current !== mapId) {
+            hazardKeyRef.current = mapId;
+            clearHazards();
+            if (mapId === 'gummy_spring_box') {
+              [[3, 2], [8, 5]].forEach(([hx, hy]) => {
+                const springMat = new THREE.MeshPhysicalMaterial({ color: 0x51cf66, roughness: 0.3, clearcoat: 0.5 });
+                addHazardMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.18, 16), springMat, hx, hy, 0, 0.15);
+              });
+            } else if (mapId === 'steaming_dimsum_table') {
+              [[2, 2], [10, 2], [2, 6], [10, 6]].forEach(([hx, hy]) => {
+                const steamMat = new THREE.MeshPhysicalMaterial({ color: 0xfff4e6, roughness: 0.9, transparent: true, opacity: 0.55 });
+                addHazardMesh(new THREE.ConeGeometry(0.4, 1.4, 12), steamMat, hx, hy, 0, 0.7);
+              });
+            } else if (mapId === 'boba_milk_tea_factory') {
+              [[4, 3], [8, 5]].forEach(([hx, hy]) => {
+                const syrupMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3f1d, roughness: 0.2, clearcoat: 0.8 });
+                addHazardMesh(new THREE.CircleGeometry(1.0, 24), syrupMat, hx, hy, 0, 0.05);
+              });
+            } else if (mapId === 'toy_train_station') {
+              const trainMat = new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.4, clearcoat: 0.3 });
+              const train = addHazardMesh(new THREE.BoxGeometry(1.6, 0.6, 0.9), trainMat, 6, 4, 0, 0.35);
+              train.userData.hazardKind = 'toy_train';
+            }
+          }
+
+          // Animate map hazards (steam, springs, moving toy train)
+          if (!reduced) {
+            hazardGroup.children.forEach((child, idx) => {
+              if (mapId === 'steaming_dimsum_table') {
+                const s = 0.85 + Math.sin(t * 3.2 + idx) * 0.22;
+                child.scale.set(s, 0.8 + Math.sin(t * 3.2 + idx) * 0.3, s);
+              } else if (mapId === 'gummy_spring_box') {
+                child.scale.y = 1 + Math.sin(t * 5 + idx) * 0.25;
+              } else if (mapId === 'toy_train_station' && child.userData.hazardKind === 'toy_train') {
+                const a = t * 0.65;
+                child.position.set(Math.cos(a) * 4.2, 0.35, Math.sin(a) * 2.6);
+                child.rotation.y = -a;
+              }
             });
-          } else if (mapId === 'steaming_dimsum_table') {
-            [[2, 2], [10, 2], [2, 6], [10, 6]].forEach(([hx, hy]) => {
-              const steamMat = new THREE.MeshPhysicalMaterial({ color: 0xfff4e6, roughness: 0.9, transparent: true, opacity: 0.55 });
-              addHazardMesh(new THREE.ConeGeometry(0.4, 1.4, 12), steamMat, hx, hy, 0, 0.7);
-            });
-          } else if (mapId === 'boba_milk_tea_factory') {
-            [[4, 3], [8, 5]].forEach(([hx, hy]) => {
-              const syrupMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3f1d, roughness: 0.2, clearcoat: 0.8 });
-              addHazardMesh(new THREE.CircleGeometry(1.0, 24), syrupMat, hx, hy, 0, 0.05);
-            });
-          } else if (mapId === 'toy_train_station') {
-            const trainMat = new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.4, clearcoat: 0.3 });
-            addHazardMesh(new THREE.BoxGeometry(1.6, 0.6, 0.9), trainMat, 6, 4, 0, 0.35);
           }
         }
 
@@ -778,13 +1062,13 @@ export function BonkimalsDiorama3D({
           aliveItemIds.add(it.id);
           let mesh = itemMeshes.get(it.id);
           if (!mesh) {
-            mesh = new THREE.Mesh(itemGeo, getItemMat(it.kind));
-            mesh.castShadow = true;
+            mesh = createToyItemGroup(it.kind);
             scene.add(mesh);
             itemMeshes.set(it.id, mesh);
           }
           const pos = worldToScene(it.x, it.y);
           mesh.position.set(pos.sx, 0.22 + Math.max(0, it.z), pos.sz);
+          prevItemMeta.set(it.id, { kind: it.kind, sx: pos.sx, sz: pos.sz });
           mesh.rotation.y += dt * 2;
           // Fuse blink for bombs / water balloons.
           const blinking = it.fuse > 0 && Math.sin(t * 18) > 0;
@@ -792,17 +1076,52 @@ export function BonkimalsDiorama3D({
         }
         itemMeshes.forEach((mesh, id) => {
           if (!aliveItemIds.has(id)) {
+            const meta = prevItemMeta.get(id);
+            if (meta) {
+              if (meta.kind === 'bomb') {
+                spawnImpactRing(meta.sx, meta.sz, 0xff6b6b);
+                spawnDust(meta.sx, 0.1, meta.sz, 6);
+                cameraShake = Math.min(0.35, cameraShake + 0.24);
+                sound.play('pop');
+              } else if (meta.kind === 'water_balloon') {
+                spawnImpactRing(meta.sx, meta.sz, 0x4dabf7);
+                spawnDust(meta.sx, 0.1, meta.sz, 4);
+                sound.play('splash');
+              } else if (meta.kind === 'banana') {
+                spawnImpactRing(meta.sx, meta.sz, 0xffd43b);
+              }
+              prevItemMeta.delete(id);
+            }
             scene.remove(mesh);
             itemMeshes.delete(id);
           }
         });
 
-        // Exponential 60fps interpolation for all players
+        // Hit-stop micro-freeze for heavy slap/ragdoll impact
+        if (hitStopTimer > 0) {
+          hitStopTimer = Math.max(0, hitStopTimer - dt);
+        }
+        const simDt = hitStopTimer > 0 ? dt * 0.15 : dt;
+
         const players = frame?.players ?? [];
         const seen = new Set<string>();
         let focusX = 0;
         let focusZ = 0;
         let focusCount = 0;
+        let minActiveX = Infinity;
+        let maxActiveX = -Infinity;
+        let minActiveZ = Infinity;
+        let maxActiveZ = -Infinity;
+        let activeCount = 0;
+
+        // For online mode, use interpolated values directly from the snapshot buffer.
+        // The useSnapshotInterpolation hook already does proper lerp/slerp between
+        // the last 2-3 snapshots at 20Hz. Applying additional exponential smoothing
+        // on top causes double-damping and jitter.
+        // For local mode (PartyPhysicsEngine), we still use exponential smoothing
+        // since the engine runs at 60Hz and produces values every frame.
+        const isOnlineFrame = frame?.isOnline === true;
+        const localAlpha = 1 - Math.exp(-18 * dt);
 
         for (const p of players) {
           seen.add(p.id);
@@ -814,57 +1133,227 @@ export function BonkimalsDiorama3D({
             actor.x = p.x;
             actor.y = p.y;
             actor.z = p.z;
+            actor.prevZ = p.z;
+            actor.yaw = p.yaw;
           }
 
-          const alpha = 1 - Math.exp(-18 * dt);
-          actor.x += (p.x - actor.x) * alpha;
-          actor.y += (p.y - actor.y) * alpha;
-          actor.z += (p.z - actor.z) * alpha;
-
           const speed = Math.hypot(p.vx, p.vy);
-          const targetYaw = speed > 0.15 ? Math.atan2(p.vx, p.vy) : p.yaw;
+          const drift = Math.hypot(p.x - actor.x, p.y - actor.y);
+          let posAlpha = localAlpha;
+          if (isOnlineFrame) {
+            // 20Hz snapshot buffer already interpolates; avoid double-damping.
+            // Smooth moderate prediction reconciliation (0.08..1.5m) for local player, snap on >1.5m.
+            if (drift > 1.5) {
+              posAlpha = 1.0;
+            } else if (p.isMe && drift > 0.08) {
+              posAlpha = 1 - Math.exp(-16 * dt);
+            } else {
+              posAlpha = 1.0;
+            }
+          }
+          actor.prevZ = actor.z;
+          actor.x += (p.x - actor.x) * posAlpha;
+          actor.y += (p.y - actor.y) * posAlpha;
+          actor.z += (p.z - actor.z) * posAlpha;
+
+          // Yaw stability: keep last heading when nearly stopped to avoid micro-jitter/reset-to-0.
+          const yawTarget = speed > 0.35 ? p.yaw : actor.yaw;
           actor.prevYaw = actor.yaw;
-          actor.yaw += shortestAngleDiff(actor.yaw, targetYaw) * Math.min(1, dt * 16);
+          actor.yaw += shortestAngleDiff(actor.yaw, yawTarget) * Math.min(1, dt * 16);
 
           const pos = worldToScene(actor.x, actor.y);
           const heightOffset = Math.max(-3, actor.z * 0.65);
           actor.rig.group.position.set(pos.sx, 0.06 + heightOffset, pos.sz);
           actor.rig.group.rotation.y = actor.yaw;
 
+          // Landing squash-stretch + dust juice
+          if (actor.prevZ > 0.14 && actor.z <= 0.05) {
+            actor.landingSquash = 0.76;
+            spawnDust(pos.sx, 0.06, pos.sz, 4);
+          } else {
+            actor.landingSquash += (1 - actor.landingSquash) * Math.min(1, dt * 12);
+          }
+          actor.dustCooldown = Math.max(0, actor.dustCooldown - dt);
+          const actionState = p.actionState || 'idle';
+          // Impact juice on state transition into ragdoll/stunned/slap
+          if (actor.prevActionState !== actionState) {
+            if (actionState === 'ragdoll' || actionState === 'stunned' || actionState === 'tumbling') {
+              spawnImpactRing(pos.sx, pos.sz, actionState === 'stunned' ? 0xffd43b : 0xff6b6b);
+              spawnDust(pos.sx, 0.06, pos.sz, 4);
+              cameraShake = Math.min(0.32, cameraShake + (p.isMe ? 0.22 : 0.10));
+              if (p.isMe) hitStopTimer = 0.032;
+              if (t - lastImpactSfxAt > 0.14) {
+                lastImpactSfxAt = t;
+                sound.play(actionState === 'stunned' ? 'dizzy' : 'bump');
+              }
+            } else if (actionState === 'slapping' && p.isMe) {
+              const isHammer = p.heldItem === 'toy_hammer';
+              spawnImpactRing(
+                pos.sx + Math.sin(actor.yaw) * 0.45,
+                pos.sz + Math.cos(actor.yaw) * 0.45,
+                isHammer ? 0xff6b6b : 0xfbbf24,
+              );
+              if (isHammer) cameraShake = Math.min(0.32, cameraShake + 0.16);
+              if (t - lastImpactSfxAt > 0.14) {
+                lastImpactSfxAt = t;
+                sound.play(isHammer ? 'hammer' : 'slap');
+              }
+            } else if (actionState === 'skill') {
+              spawnImpactRing(pos.sx, pos.sz, 0x38bdf8);
+              spawnDust(pos.sx, 0.08, pos.sz, 3);
+              if (p.isMe) cameraShake = Math.min(0.28, cameraShake + 0.12);
+            }
+            actor.prevActionState = actionState;
+          }
+
+          // Held item visual in player's hand
+          const wantedHeld = p.heldItem || '';
+          if (actor.heldItemKind !== wantedHeld) {
+            if (actor.heldItemMesh) {
+              actor.rig.group.remove(actor.heldItemMesh);
+              actor.heldItemMesh = null;
+            }
+            actor.heldItemKind = wantedHeld;
+            if (wantedHeld) {
+              const held = createToyItemGroup(wantedHeld);
+              held.scale.setScalar(1.35);
+              held.position.set(0.46, 0.58, 0.34);
+              actor.rig.group.add(held);
+              actor.heldItemMesh = held;
+            }
+          }
+
+          if ((actionState === 'dashing' || speed > 2.4) && actor.z <= 0.1 && actor.dustCooldown <= 0) {
+            actor.dustCooldown = actionState === 'dashing' ? 0.07 : 0.16;
+            spawnDust(pos.sx, 0.06, pos.sz, 1);
+          }
+
           // Squash & stretch: nén khi tiếp đất/chịu lực, giãn khi bật nhảy / vừa thoát mash.
-          const squash = p.squashY ?? 1;
+          const squash = (p.squashY ?? 1) * actor.landingSquash;
           const squashTarget = Math.max(0.7, Math.min(1.3, squash));
           const squashAlpha = 1 - Math.exp(-14 * dt);
           const curScaleY = actor.rig.group.scale.y / 0.55;
           const nextScaleY = curScaleY + (squashTarget - curScaleY) * squashAlpha;
           const baseScale = 0.55;
-          actor.rig.group.scale.set(baseScale / Math.sqrt(Math.max(0.6, nextScaleY)), baseScale * nextScaleY, baseScale / Math.sqrt(Math.max(0.6, nextScaleY)));
+          actor.rig.group.scale.set(
+            baseScale / Math.sqrt(Math.max(0.6, nextScaleY)),
+            baseScale * nextScaleY,
+            baseScale / Math.sqrt(Math.max(0.6, nextScaleY)),
+          );
 
           const shadowScale = Math.max(0.35, 1 - Math.max(0, actor.z) * 0.25);
           actor.shadow.position.set(pos.sx, 0.065, pos.sz);
           actor.shadow.scale.setScalar(shadowScale);
           actor.shadow.visible = actor.z > -0.5;
 
-          const expr = p.actionState === 'stunned'
-            ? 'stunned'
-            : p.actionState === 'dash' || p.actionState === 'slap'
-              ? 'dash'
-              : 'idle';
+          // Smooth physics-blended ragdoll transitions (no abrupt pop between clip & rig_poses)
+          const hasRigPoses = Array.isArray(p.rig_poses) && p.rig_poses.length >= 6;
+          let targetPoseBlend = 0;
+          if (hasRigPoses) {
+            if (actionState === 'ragdoll' || actionState === 'tumbling' || actionState === 'ledge_hanging' || actionState === 'ledge_climbing') {
+              targetPoseBlend = 1.0;
+            } else if (actionState === 'recovering' || actionState === 'stunned') {
+              targetPoseBlend = 0.55;
+            } else if (actionState === 'slapping' || actionState === 'dashing') {
+              targetPoseBlend = 0.16;
+            }
+          }
+          actor.poseBlend += (targetPoseBlend - actor.poseBlend) * Math.min(1, dt * (targetPoseBlend > actor.poseBlend ? 16 : 7));
 
-          // Drive the shared animation controller (priority/crossfade) then the procedural rig.
-          actor.controller.update(dt, {
-            expression: expr,
-            speed: Math.min(2.2, speed * 0.6),
-            yawRad: actor.yaw,
-            angularVel: (actor.yaw - actor.prevYaw) / dt,
-          });
-          actor.rig.update(t, {
-            expression: expr,
-            speed: reduced ? 0 : Math.min(2.2, speed * 0.6),
-            yawRad: actor.yaw,
-            angularVel: (actor.yaw - actor.prevYaw) / dt,
+          if (hasRigPoses && actor.poseBlend >= 0.96 && p.rig_poses) {
+            actor.rig.group.rotation.z = 0;
+            actor.rig.group.rotation.x = 0;
+            actor.controller.applyRigPoses(p.rig_poses, 1.0);
+            if (actor.rig.dizzyStars) {
+              actor.rig.dizzyStars.visible = actionState === 'ragdoll' || actionState === 'tumbling';
+            }
+          } else {
+            actor.controller.requestStateForAction(actionState, speed);
+            actor.controller.update(simDt, {
+              expression: actionState as never,
+              speed: Math.min(2.2, speed * 0.6),
+              yawRad: actor.yaw,
+              angularVel: (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001),
+            });
+            actor.rig.update(t, {
+              expression: (actionState === 'stunned' ? 'stunned' : actionState === 'dashing' ? 'dash' : actionState === 'jumping' ? 'idle' : actionState === 'celebrate' ? 'victory' : actionState) as never,
+              speed: reduced ? 0 : Math.min(2.2, speed * 0.6),
+              yawRad: actor.yaw,
+              angularVel: (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001),
+            });
+            if (hasRigPoses && actor.poseBlend > 0.01 && p.rig_poses) {
+              actor.controller.applyRigPoses(p.rig_poses, actor.poseBlend);
+            } else if (!reduced) {
+              const angVel = (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001);
+              // 2nd-order damped spring jiggle for plushie head & accessories
+              const ax = (p.vx - actor.prevVx) / Math.max(dt, 0.016);
+              const ay = (p.vy - actor.prevVy) / Math.max(dt, 0.016);
+              actor.prevVx = p.vx;
+              actor.prevVy = p.vy;
+              const localAccFwd = ax * Math.sin(actor.yaw) + ay * Math.cos(actor.yaw);
+              const localAccSide = ax * Math.cos(actor.yaw) - ay * Math.sin(actor.yaw);
+              const stiffness = 140;
+              const damping = 14;
+              actor.springVelPitch += (-stiffness * actor.springPitch - damping * actor.springVelPitch - localAccFwd * 0.04) * dt;
+              actor.springVelRoll += (-stiffness * actor.springRoll - damping * actor.springVelRoll + localAccSide * 0.04) * dt;
+              actor.springPitch = Math.max(-0.28, Math.min(0.28, actor.springPitch + actor.springVelPitch * dt));
+              actor.springRoll = Math.max(-0.28, Math.min(0.28, actor.springRoll + actor.springVelRoll * dt));
+              if (actor.rig.accessoryGroup) {
+                actor.rig.accessoryGroup.rotation.x = actor.springPitch * 0.85;
+                actor.rig.accessoryGroup.rotation.z = actor.springRoll * 0.85;
+              }
+              if (actor.rig.bones?.ear_left) {
+                actor.rig.bones.ear_left.rotation.x += actor.springPitch * 1.1;
+                actor.rig.bones.ear_left.rotation.z += actor.springRoll * 0.9;
+              }
+              if (actor.rig.bones?.ear_right) {
+                actor.rig.bones.ear_right.rotation.x += actor.springPitch * 1.1;
+                actor.rig.bones.ear_right.rotation.z += actor.springRoll * 0.9;
+              }
+              if (actor.rig.bones?.tail) {
+                actor.rig.bones.tail.rotation.y += Math.sin(t * (4 + speed * 3)) * 0.18 + actor.springRoll * 1.2;
+                actor.rig.bones.tail.rotation.x += actor.springPitch * 0.8;
+              }
+              actor.controller.applyHeadLookAndSecondary(angVel, speed, actor.springPitch, actor.springRoll);
+              if (speed > 0.35 && (actionState === 'slapping' || actionState === 'grabbing')) {
+                actor.controller.applyUpperBodyActionOverlay(actionState, t);
+              }
+              // Wobbly Party Animals banking lean on fast turns
+              const targetBank = Math.max(-0.22, Math.min(0.22, -angVel * Math.min(1, speed * 0.25) * 0.04));
+              actor.rig.group.rotation.z += (targetBank - actor.rig.group.rotation.z) * Math.min(1, dt * 12);
+            }
+          }
+
+          // Held weapon swing animation when slapping
+          if (actor.heldItemMesh) {
+            const targetRotX = actionState === 'slapping' ? -1.35 : 0;
+            actor.heldItemMesh.rotation.x += (targetRotX - actor.heldItemMesh.rotation.x) * Math.min(1, dt * 18);
+          }
+
+          // Ghost/eliminated visual cue + cyan aura shadow
+          const ghostLike = actionState === 'ghost' || p.eliminated === true;
+          (actor.shadow.material as THREE.MeshBasicMaterial).color.setHex(ghostLike ? 0x38bdf8 : 0x0f172a);
+          (actor.shadow.material as THREE.MeshBasicMaterial).opacity = ghostLike ? 0.42 : 0.26;
+          actor.rig.group.traverse((o) => {
+            if (o instanceof THREE.Mesh && o.material) {
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              mats.forEach((m) => {
+                if ('transparent' in m) {
+                  (m as THREE.Material & { transparent: boolean; opacity: number }).transparent = ghostLike;
+                  (m as THREE.Material & { transparent: boolean; opacity: number }).opacity = ghostLike ? 0.45 : 1;
+                  m.needsUpdate = true;
+                }
+              });
+            }
           });
 
+          if (!ghostLike) {
+            minActiveX = Math.min(minActiveX, pos.sx);
+            maxActiveX = Math.max(maxActiveX, pos.sx);
+            minActiveZ = Math.min(minActiveZ, pos.sz);
+            maxActiveZ = Math.max(maxActiveZ, pos.sz);
+            activeCount += 1;
+          }
           if (p.isMe) {
             focusX = pos.sx * 0.25;
             focusZ = pos.sz * 0.25;
@@ -887,12 +1376,55 @@ export function BonkimalsDiorama3D({
           if (!seen.has(id)) removeActor(id);
         });
 
+        // Update dust puffs
+        for (let i = dustPool.length - 1; i >= 0; i -= 1) {
+          const dp = dustPool[i];
+          dp.life += dt;
+          if (dp.life >= dp.maxLife) {
+            scene.remove(dp.mesh);
+            (dp.mesh.material as THREE.Material).dispose();
+            dustPool.splice(i, 1);
+            continue;
+          }
+          const k = dp.life / dp.maxLife;
+          dp.mesh.position.x += dp.vx * dt;
+          dp.mesh.position.y += dp.vy * dt;
+          dp.mesh.position.z += dp.vz * dt;
+          dp.mesh.scale.setScalar(1 + k * 0.9);
+          (dp.mesh.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - k);
+        }
+
+        // Update impact rings
+        for (let i = impactRings.length - 1; i >= 0; i -= 1) {
+          const ir = impactRings[i];
+          ir.life += dt;
+          if (ir.life >= ir.maxLife) {
+            scene.remove(ir.mesh);
+            (ir.mesh.material as THREE.Material).dispose();
+            impactRings.splice(i, 1);
+            continue;
+          }
+          const k = ir.life / ir.maxLife;
+          ir.mesh.scale.setScalar(1 + k * 2.6);
+          (ir.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k);
+        }
+
+        // Dynamic Party Animals framing (zoom to active spread + camera shake)
+        const spread = activeCount > 1 ? Math.hypot(maxActiveX - minActiveX, maxActiveZ - minActiveZ) : 4.5;
+        const targetZoom = Math.max(0.86, Math.min(1.28, 0.82 + spread * 0.048));
+        dynamicCamZoom += (targetZoom - dynamicCamZoom) * Math.min(1, dt * 3.5);
+        cameraShake = Math.max(0, cameraShake - dt * 1.4);
+        const shakeX = reduced ? 0 : (Math.random() - 0.5) * cameraShake;
+        const shakeY = reduced ? 0 : (Math.random() - 0.5) * cameraShake * 0.7;
+
         const targetCamX = focusCount > 0 ? focusX : 0;
-        const targetCamZ = (focusCount > 0 ? focusZ : 0) + 9.8 * zoomScale;
-        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (9.6 * zoomScale - camera.position.y) * Math.min(1, dt * 6);
+        const targetCamZ = (focusCount > 0 ? focusZ : 0) + 9.8 * zoomScale * dynamicCamZoom;
+        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6) + shakeX;
+        camera.position.y += (9.6 * zoomScale * dynamicCamZoom - camera.position.y) * Math.min(1, dt * 6) + shakeY;
         camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 6);
-        camera.lookAt(targetCamX * 0.4, 0, focusZ * 0.35);
+        camLookAtX += (targetCamX * 0.4 - camLookAtX) * Math.min(1, dt * 8);
+        camLookAtZ += (focusZ * 0.35 - camLookAtZ) * Math.min(1, dt * 8);
+        camera.lookAt(camLookAtX, 0, camLookAtZ);
       }
 
       renderer.render(scene, camera);
@@ -908,9 +1440,27 @@ export function BonkimalsDiorama3D({
         lobbyRig.dispose();
       }
       Array.from(actors.keys()).forEach(removeActor);
+      dustPool.forEach((dp) => {
+        scene.remove(dp.mesh);
+        (dp.mesh.material as THREE.Material).dispose();
+      });
+      dustPool.length = 0;
+      dustGeo.dispose();
+      dustMat.dispose();
+      impactRings.forEach((ir) => {
+        scene.remove(ir.mesh);
+        (ir.mesh.material as THREE.Material).dispose();
+      });
+      impactRings.length = 0;
+      ringGeo.dispose();
+      ringMatBase.dispose();
       itemMeshes.forEach((mesh) => scene.remove(mesh));
       itemMeshes.clear();
-      itemGeo.dispose();
+      liveHazardMeshes.forEach((mesh) => scene.remove(mesh));
+      liveHazardMeshes.clear();
+      liveHazardGeos.forEach((g) => g.dispose());
+      liveHazardMats.forEach((m) => m.dispose());
+      toyGeos.forEach((g) => g.dispose());
       itemMatCache.forEach((m) => m.dispose());
       clearHazards();
       tileGeo.dispose();

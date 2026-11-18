@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PLUSHIES, type PlushieDef } from '../theme';
 import type { Plushie3DRig, Plushie3DState } from './plushie3DBuilder';
 import {
@@ -28,6 +29,7 @@ let loaderInstance: GLTFLoader | null = null;
 function getGlbLoader(): GLTFLoader {
   if (!loaderInstance) {
     loaderInstance = new GLTFLoader();
+    loaderInstance.setMeshoptDecoder(MeshoptDecoder);
   }
   return loaderInstance;
 }
@@ -140,19 +142,22 @@ function decorateLoadedGlbScene(
   customColor: string | null | undefined,
   ownedGeometries: THREE.BufferGeometry[],
   ownedMaterials: THREE.Material[],
-): { leftEye: THREE.Mesh | null; rightEye: THREE.Mesh | null } {
+): { leftEye: THREE.Mesh | null; rightEye: THREE.Mesh | null; snoutMesh: THREE.Mesh | null } {
   const sid = resolveSpeciesId(plushieId);
   const spec = SPECIES_VISUAL_DEFAULTS[sid];
   const baseHex = customColor ?? spec.defaultBaseHex;
 
   let leftEye: THREE.Mesh | null = null;
   let rightEye: THREE.Mesh | null = null;
+  let snoutMesh: THREE.Mesh | null = null;
 
   glbScene.traverse((obj) => {
     if (obj.name === 'LeftEye' && obj instanceof THREE.Mesh) {
       leftEye = obj;
     } else if (obj.name === 'RightEye' && obj instanceof THREE.Mesh) {
       rightEye = obj;
+    } else if (obj.name === 'Snout' && obj instanceof THREE.Mesh) {
+      snoutMesh = obj;
     }
 
     if (obj instanceof THREE.Mesh) {
@@ -224,7 +229,7 @@ function decorateLoadedGlbScene(
   });
 
   attachSmileAndDetails(sid, glbScene, ownedGeometries, ownedMaterials);
-  return { leftEye, rightEye };
+  return { leftEye, rightEye, snoutMesh };
 }
 
 /**
@@ -265,6 +270,7 @@ export function createGlbPlushieRig(
   const snout = new THREE.Mesh(anchorGeo, dummyMat);
   let activeLeftEye: THREE.Mesh = new THREE.Mesh(anchorGeo, dummyMat);
   let activeRightEye: THREE.Mesh = new THREE.Mesh(anchorGeo, dummyMat);
+  let activeSnout: THREE.Mesh = snout;
   group.add(head, belly, leftArm, rightArm, leftFoot, rightFoot, tail, leftBlush, rightBlush, snout, activeLeftEye, activeRightEye);
 
   // Accessory anchor
@@ -297,11 +303,40 @@ export function createGlbPlushieRig(
 
   let disposed = false;
   let fallbackRig: Plushie3DRig | null = null;
+  let activeMixer: THREE.AnimationMixer | null = null;
+  let activeClips = new Map<string, THREE.AnimationClip>();
+
+  const registerAnimationsAndBones = (gltf: GLTF, root: THREE.Object3D) => {
+    if (disposed) return;
+    activeMixer?.uncacheRoot(root);
+    activeMixer = new THREE.AnimationMixer(root);
+    activeClips = new Map<string, THREE.AnimationClip>();
+    (gltf.animations ?? []).forEach((clip) => {
+      if (clip?.name) activeClips.set(clip.name, clip);
+    });
+    rig.mixer = activeMixer;
+    rig.clips = activeClips;
+
+    // Bind canonical 6-bone skeleton + secondary ear/tail bones
+    const boundBones: NonNullable<Plushie3DRig['bones']> = {};
+    const canonicalNames = [
+      'torso', 'head', 'left_arm', 'right_arm', 'left_foot', 'right_foot',
+      'ear_left', 'ear_right', 'tail',
+    ] as const;
+    root.traverse((obj) => {
+      for (const bName of canonicalNames) {
+        if (obj.name === bName && (obj instanceof THREE.Bone || !boundBones[bName])) {
+          boundBones[bName] = obj;
+        }
+      }
+    });
+    rig.bones = boundBones;
+  };
 
   const attachGltf = (gltf: GLTF) => {
     if (disposed) return;
     const cloned = gltf.scene.clone(true);
-    const { leftEye, rightEye } = decorateLoadedGlbScene(
+    const { leftEye, rightEye, snoutMesh } = decorateLoadedGlbScene(
       cloned,
       sid,
       customColor,
@@ -310,23 +345,10 @@ export function createGlbPlushieRig(
     );
     if (leftEye) activeLeftEye = leftEye;
     if (rightEye) activeRightEye = rightEye;
+    if (snoutMesh) activeSnout = snoutMesh;
     torso.add(cloned);
+    registerAnimationsAndBones(gltf, cloned);
   };
-
-  if (cachedGlb) {
-    attachGltf(cachedGlb);
-  } else {
-    void loadPlushieGlb(sid)
-      .then((gltf) => {
-        attachGltf(gltf);
-      })
-      .catch(() => {
-        if (disposed) return;
-        fallbackRig = buildSculptedPlushieRig(plushie, customColor);
-        fallbackRig.setAccessory(currentAccessory);
-        torso.add(fallbackRig.group);
-      });
-  }
 
   const mixer = new THREE.AnimationMixer(group);
   const clips = new Map<string, THREE.AnimationClip>();
@@ -334,7 +356,7 @@ export function createGlbPlushieRig(
     clips.set(name, new THREE.AnimationClip(name, 1, []));
   });
 
-  return {
+  const rig: Plushie3DRig = {
     group,
     head,
     torso,
@@ -356,7 +378,12 @@ export function createGlbPlushieRig(
     dizzyStars,
     mixer,
     clips,
+    bones: {},
     update: (timeSec: number, state: Plushie3DState) => {
+      if (activeMixer) {
+        rig.mixer = activeMixer;
+        rig.clips = activeClips;
+      }
       if (fallbackRig) {
         fallbackRig.setAccessory(currentAccessory);
         fallbackRig.update(timeSec, state);
@@ -364,24 +391,44 @@ export function createGlbPlushieRig(
       }
 
       const { expression, speed } = state;
-      const isMoving = speed > 0.15;
-      const walkPhase = timeSec * (4 + speed * 4.2);
+      const hasRealClips = activeClips.size > 0;
+      if (!hasRealClips) {
+        const isMoving = speed > 0.15;
+        const walkPhase = timeSec * (4 + speed * 4.2);
 
-      const breath = 1 + Math.sin(timeSec * 2.8) * 0.014;
-      const hop = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.075 : 0;
-      const waddle = isMoving ? Math.sin(walkPhase) * 0.11 : 0;
+        const breath = 1 + Math.sin(timeSec * 2.8) * 0.014;
+        const hop = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.075 : 0;
+        const waddle = isMoving ? Math.sin(walkPhase) * 0.11 : 0;
 
-      torso.position.y = hop;
-      torso.scale.set(breath, 2 - breath, breath);
-      group.rotation.z = waddle;
-      group.rotation.x = expression === 'dash' ? 0.26 : expression === 'victory' ? -0.1 : 0;
+        torso.position.y = hop;
+        torso.scale.set(breath, 2 - breath, breath);
+        group.rotation.z = waddle;
+        group.rotation.x = expression === 'dash' ? 0.26 : expression === 'victory' ? -0.1 : 0;
+      }
 
       const blink = Math.sin(timeSec * 1.45) > 0.975;
-      const eyeScaleY = blink || expression === 'victory' ? 0.14 : 1.0;
+      const expr = String(expression);
+      let eyeScaleY = blink ? 0.14 : 1.0;
+      if (expr === 'victory' || expr === 'celebrate') {
+        eyeScaleY = 0.18;
+      } else if (expr === 'stunned' || expr === 'ragdoll' || expr === 'tumbling') {
+        eyeScaleY = 0.32 + Math.abs(Math.sin(timeSec * 14)) * 0.35;
+      } else if (expr === 'dash' || expr === 'dashing' || expr === 'slapping' || expr === 'slap' || expr === 'skill') {
+        eyeScaleY = 0.65;
+      }
       activeLeftEye.scale.y = eyeScaleY;
       activeRightEye.scale.y = eyeScaleY;
 
-      if (expression === 'stunned') {
+      if (expr === 'skill' || expr === 'celebrate' || expr === 'victory') {
+        activeSnout.scale.setScalar(1.18);
+      } else if (expr === 'stunned' || expr === 'ragdoll' || expr === 'tumbling') {
+        const tremble = 1 + Math.sin(timeSec * 22) * 0.08;
+        activeSnout.scale.set(tremble, 2 - tremble, tremble);
+      } else {
+        activeSnout.scale.setScalar(1.0);
+      }
+
+      if (expr === 'stunned' || expr === 'ragdoll' || expr === 'tumbling') {
         dizzyStars.visible = true;
         dizzyStars.children.forEach((star) => {
           const data = star.userData as StarUserData;
@@ -394,14 +441,45 @@ export function createGlbPlushieRig(
       }
     },
     setAccessory,
-    playAnimation: () => {},
-    stopAnimation: () => {},
+    playAnimation: (name: string, loop = true, crossfade = 0.15) => {
+      const m = rig.mixer;
+      const clip = rig.clips.get(name);
+      if (!clip || !m) return;
+      const action = m.clipAction(clip);
+      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      action.clampWhenFinished = !loop;
+      action.reset().fadeIn(crossfade).play();
+    },
+    stopAnimation: (name: string, crossfade = 0.15) => {
+      const m = rig.mixer;
+      const clip = rig.clips.get(name);
+      if (!clip || !m) return;
+      m.clipAction(clip).fadeOut(crossfade);
+    },
     dispose: () => {
       disposed = true;
       if (fallbackRig) fallbackRig.dispose();
+      activeMixer?.uncacheRoot(group);
       mixer.uncacheRoot(group);
       ownedGeometries.forEach((g) => g.dispose());
       ownedMaterials.forEach((m) => m.dispose());
     },
   };
+
+  if (cachedGlb) {
+    attachGltf(cachedGlb);
+  } else {
+    void loadPlushieGlb(sid)
+      .then((gltf) => {
+        attachGltf(gltf);
+      })
+      .catch(() => {
+        if (disposed) return;
+        fallbackRig = buildSculptedPlushieRig(plushie, customColor);
+        fallbackRig.setAccessory(currentAccessory);
+        torso.add(fallbackRig.group);
+      });
+  }
+
+  return rig;
 }

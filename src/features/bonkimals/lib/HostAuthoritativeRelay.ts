@@ -47,6 +47,7 @@ export class HostAuthoritativeRelay {
   private snapshotInterval = 0;
   private lastSnapshotTick = 0;
   private tabId: string;
+  private lastActiveChaosCardId: string | null = null;
 
   constructor() {
     this.crossTabChannel = getCrossTabChannel();
@@ -79,9 +80,32 @@ export class HostAuthoritativeRelay {
     // Set up physics engine callbacks
     this.physicsEngine.setStateChangeCallback((state) => {
       this.config?.onStateChange?.(state);
+      
+      // Detect new chaos card draw and broadcast VFX
+      if (this.isHost && state.activeChaosCard && state.activeChaosCard.id !== this.lastActiveChaosCardId) {
+        this.lastActiveChaosCardId = state.activeChaosCard.id;
+        this.broadcastChaosCardVFX(state.activeChaosCard);
+      } else if (!state.activeChaosCard) {
+        this.lastActiveChaosCardId = null;
+      }
     });
 
     this.snapshotInterval = Math.round(60 / PHYSICS_TICK_HZ); // snapshot every 2 physics ticks = 15Hz
+  }
+
+  /** Broadcast chaos card VFX to all tabs. */
+  private broadcastChaosCardVFX(card: { id: string; name: string; description: string; rarity: string; vfxKey: string; sfxKey: string; duration: number }): void {
+    this.crossTabChannel.broadcastChaosCardDraw({
+      card: {
+        id: card.id,
+        name: card.name,
+        description: card.description,
+        rarity: card.rarity,
+        vfxKey: card.vfxKey,
+        sfxKey: card.sfxKey,
+        duration: card.duration,
+      },
+    });
   }
 
   /** Start the host relay (claim authority and begin simulation). */
@@ -376,6 +400,17 @@ export class HostAuthoritativeRelay {
         })),
         knockoutZone: state.knockoutZone,
         chaosCard: state.chaosCard,
+        activeChaosCard: state.activeChaosCard
+          ? {
+              id: state.activeChaosCard.id,
+              name: state.activeChaosCard.name,
+              description: state.activeChaosCard.description,
+              rarity: state.activeChaosCard.rarity,
+              vfxKey: state.activeChaosCard.vfxKey,
+              sfxKey: state.activeChaosCard.sfxKey,
+              duration: state.activeChaosCard.duration,
+            }
+          : null,
         partyCupScores: Object.fromEntries(state.partyCupScores),
         partyCupRound: state.partyCupRound,
       },
@@ -430,6 +465,17 @@ export class HostAuthoritativeRelay {
         })),
         knockoutZone: state.knockoutZone,
         chaosCard: state.chaosCard,
+        activeChaosCard: state.activeChaosCard
+          ? {
+              id: state.activeChaosCard.id,
+              name: state.activeChaosCard.name,
+              description: state.activeChaosCard.description,
+              rarity: state.activeChaosCard.rarity,
+              vfxKey: state.activeChaosCard.vfxKey,
+              sfxKey: state.activeChaosCard.sfxKey,
+              duration: state.activeChaosCard.duration,
+            }
+          : null,
         partyCupScores: Object.fromEntries(state.partyCupScores),
         partyCupRound: state.partyCupRound,
       },

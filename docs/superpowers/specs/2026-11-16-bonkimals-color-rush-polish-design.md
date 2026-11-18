@@ -2,7 +2,7 @@
 
 - Date: 2026-11-16
 - Status: Approved direction (brainstorming); pending build
-- Repos: `devnexus-frontend` (primary), `devnexus-backend` (no breaking change)
+- Repos: `platform-web` (primary), `platform-api` (no breaking change)
 - Related: `docs/superpowers/plans/2026-11-16-bonkimals-color-rush-polish.md`
 
 ## 1. Intent & Why

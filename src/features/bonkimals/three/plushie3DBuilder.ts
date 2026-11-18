@@ -28,6 +28,7 @@ export interface Plushie3DRig {
   dizzyStars: THREE.Group | null;
   mixer: THREE.AnimationMixer | null;
   clips: Map<string, THREE.AnimationClip>;
+  bones?: Partial<Record<'torso' | 'head' | 'left_arm' | 'right_arm' | 'left_foot' | 'right_foot' | 'ear_left' | 'ear_right' | 'tail', THREE.Object3D>>;
   update: (timeSec: number, state: Plushie3DState) => void;
   setAccessory: (accessory: string) => void;
   playAnimation: (name: string, loop?: boolean, crossfade?: number) => void;

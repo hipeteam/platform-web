@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import type { RoomSnapshot, PlayerSnapshot } from '../transport/roomSnapshot';
+import type { RoomSnapshot, PlayerSnapshot, HazardSnapshot } from '../transport/roomSnapshot';
 
 interface BufferedSnapshot {
   snapshot: RoomSnapshot;
@@ -8,12 +8,18 @@ interface BufferedSnapshot {
 
 /**
  * Giữ buffer 3 snapshot gần nhất. Khi render, nội suy tại
- * renderTime = now - RENDER_DELAY_MS để tránh teleport giữa 2 frame 50ms.
+ * renderTime = now - RENDER_DELAY_MS để tránh teleport giữa 2 frame 33ms (30Hz).
  */
-const RENDER_DELAY_MS = 100;
+const RENDER_DELAY_MS = 60;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+function lerpAngle(a: number, b: number, t: number): number {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
 }
 
 function slerpQuat(
@@ -30,13 +36,13 @@ function slerpQuat(
   dot = Math.abs(dot);
 
   if (dot > 0.9995) {
-    // Gần giống nhau → lerp thường
-    return [
-      lerp(a[0], bx, t),
-      lerp(a[1], by, t),
-      lerp(a[2], bz, t),
-      lerp(a[3], bw, t),
-    ];
+    // Gần giống nhau → lerp thường rồi chuẩn hóa
+    const lx = lerp(a[0], bx, t);
+    const ly = lerp(a[1], by, t);
+    const lz = lerp(a[2], bz, t);
+    const lw = lerp(a[3], bw, t);
+    const len = Math.hypot(lx, ly, lz, lw) || 1;
+    return [lx / len, ly / len, lz / len, lw / len];
   }
   const theta0 = Math.acos(dot);
   const theta = theta0 * t;
@@ -52,15 +58,18 @@ function slerpQuat(
   ];
 }
 
-function interpolatePlayers(
+export function interpolatePlayers(
   from: PlayerSnapshot[],
   to: PlayerSnapshot[],
   t: number,
 ): PlayerSnapshot[] {
+  const fromMap = new Map(from.map(p => [p.id, p]));
   const toMap = new Map(to.map(p => [p.id, p]));
-  return from.map(pFrom => {
-    const pTo = toMap.get(pFrom.id);
-    if (!pTo) return pFrom;
+  const players = [...to, ...from.filter(p => !toMap.has(p.id))];
+  return players.map(player => {
+    const pFrom = fromMap.get(player.id);
+    const pTo = toMap.get(player.id);
+    if (!pFrom || !pTo) return pTo ?? pFrom ?? player;
     const rigPoses = (pFrom.rig_poses && pTo.rig_poses && pFrom.rig_poses.length === pTo.rig_poses.length)
       ? pFrom.rig_poses.map((q, i) => slerpQuat(q as [number,number,number,number], pTo.rig_poses![i] as [number,number,number,number], t))
       : pTo.rig_poses ?? pFrom.rig_poses;
@@ -76,7 +85,38 @@ function interpolatePlayers(
         pTo.rotation as [number,number,number,number],
         t,
       ),
+      linear_velocity: [
+        lerp(pFrom.linear_velocity[0], pTo.linear_velocity[0], t),
+        lerp(pFrom.linear_velocity[1], pTo.linear_velocity[1], t),
+        lerp(pFrom.linear_velocity[2], pTo.linear_velocity[2], t),
+      ] as [number, number, number],
+      look_yaw:
+        typeof pFrom.look_yaw === 'number' && typeof pTo.look_yaw === 'number'
+          ? lerpAngle(pFrom.look_yaw, pTo.look_yaw, t)
+          : pTo.look_yaw ?? pFrom.look_yaw,
       rig_poses: rigPoses as Array<[number,number,number,number]>,
+    };
+  });
+}
+
+function interpolateHazards(
+  from: HazardSnapshot[],
+  to: HazardSnapshot[],
+  t: number,
+): HazardSnapshot[] {
+  if (!to.length) return to;
+  const fromMap = new Map(from.map(h => [h.id, h]));
+  return to.map(hTo => {
+    const hFrom = fromMap.get(hTo.id);
+    if (!hFrom) return hTo;
+    return {
+      ...hTo,
+      position: [
+        lerp(hFrom.position[0], hTo.position[0], t),
+        lerp(hFrom.position[1], hTo.position[1], t),
+        lerp(hFrom.position[2], hTo.position[2], t),
+      ],
+      rotation: slerpQuat(hFrom.rotation, hTo.rotation, t),
     };
   });
 }
@@ -107,9 +147,11 @@ export function useSnapshotInterpolation() {
       if (renderTime >= from.receivedAt && renderTime <= to.receivedAt) {
         const duration = to.receivedAt - from.receivedAt;
         const t = duration > 0 ? (renderTime - from.receivedAt) / duration : 1;
+        const clampedT = Math.min(t, 1);
         return {
           ...to.snapshot,
-          players: interpolatePlayers(from.snapshot.players, to.snapshot.players, Math.min(t, 1)),
+          players: interpolatePlayers(from.snapshot.players, to.snapshot.players, clampedT),
+          hazards: interpolateHazards(from.snapshot.hazards ?? [], to.snapshot.hazards ?? [], clampedT),
         };
       }
     }

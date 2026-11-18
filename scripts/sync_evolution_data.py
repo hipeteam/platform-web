@@ -4,16 +4,16 @@ import re
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
     text_bc = f.read()
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalogP3.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalogP3.ts', 'r', encoding='utf-8') as f:
     text_p3 = f.read()
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalogP4.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalogP4.ts', 'r', encoding='utf-8') as f:
     text_p4 = f.read()
 
-with open('dev-frontend/src/features/anima-arena/services/beastModelCatalog.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastModelCatalog.ts', 'r', encoding='utf-8') as f:
     text_bmc = f.read()
 
 mapped = dict(re.findall(r'([a-z0-9_]+):\s*[\'"]([^\'"]+)[\'"]', text_bmc))
@@ -69,11 +69,11 @@ output_data = {
 }
 
 # 1. Write beast-data.json
-with open('dev-frontend/public/beast-data.json', 'w', encoding='utf-8') as f:
+with open('platform-web/public/beast-data.json', 'w', encoding='utf-8') as f:
     json.dump(output_data, f, ensure_ascii=False, indent=2)
 
 # 2. Update beast-evolution-matrix.html
-with open('dev-frontend/public/beast-evolution-matrix.html', 'r', encoding='utf-8') as f:
+with open('platform-web/public/beast-evolution-matrix.html', 'r', encoding='utf-8') as f:
     html = f.read()
 
 # Update KPI
@@ -91,7 +91,7 @@ html = html.replace('Hỏa Khủng Long', 'Hỏa Tích Chiến Tướng')
 html = html.replace('Huyền Vũ Thần Pháo', 'Huyền Vũ Thần Quy')
 html = html.replace('Lôi Đình Cuồng Thú', 'Lôi Đình Thử Vương')
 
-with open('dev-frontend/public/beast-evolution-matrix.html', 'w', encoding='utf-8') as f:
+with open('platform-web/public/beast-evolution-matrix.html', 'w', encoding='utf-8') as f:
     f.write(html)
 
 print(f'Synchronized {len(beasts_list)} beasts ({modeled_count} 3D modeled) with beast-data.json and beast-evolution-matrix.html')

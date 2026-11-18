@@ -12,7 +12,14 @@ Enforce a strict, repeatable 6-phase verification loop (inspired by `affaan-m/ec
 - Automatically at the end of every frontend code change, bug fix, or UI refactor.
 - Before creating a commit, opening a PR, or reporting task completion to the user.
 
-## The 6-Phase Verification Pipeline
+## The Verification Pipeline (Local CI Parity)
+
+### Phase 0: Dependency & Lockfile Parity (`npm ci` dry-run)
+- Run before typecheck/build whenever `package.json` or `package-lock.json` changes, or via `npm run verify:ci`:
+  ```bash
+  npm run check:deps
+  ```
+- Fails fast on `ERESOLVE` peer conflicts (e.g., `typescript >=6.1.0` conflicting with `@typescript-eslint/*@8.x`) or lockfile drift before pushing to CI. Never bypass with `--legacy-peer-deps` or `--force`.
 
 ### Phase 1: TypeScript Type Verification
 - Run static type checking across the project:
@@ -50,5 +57,6 @@ Enforce a strict, repeatable 6-phase verification loop (inspired by `affaan-m/ec
 - Inspect `git diff`:
   - [ ] No hardcoded API URLs, tokens, or credentials (must use `import.meta.env.VITE_API_URL || '/api'`).
   - [ ] No Tailwind/shadcn or unapproved third-party packages added.
+  - [ ] If `package.json` or `package-lock.json` changed, `npm run check:deps` (`npm ci --dry-run`) passed and `typescript` remains `<6.1.0`.
   - [ ] No unmarked mock/demo data left in production components.
-  - [ ] Output a concise `PASS` / `FAIL` verification summary with actual command results.
+  - [ ] Output a concise `PASS` / `FAIL` verification summary with actual command results (`npm run verify:ci`).

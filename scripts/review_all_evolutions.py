@@ -39,9 +39,9 @@ def extract_evolutions(file_path):
     return beasts
 
 all_beasts = {}
-all_beasts.update(extract_evolutions('dev-frontend/src/features/anima-arena/services/beastCatalog.ts'))
-all_beasts.update(extract_evolutions('dev-frontend/src/features/anima-arena/services/beastCatalogP3.ts'))
-all_beasts.update(extract_evolutions('dev-frontend/src/features/anima-arena/services/beastCatalogP4.ts'))
+all_beasts.update(extract_evolutions('platform-web/src/features/anima-arena/services/beastCatalog.ts'))
+all_beasts.update(extract_evolutions('platform-web/src/features/anima-arena/services/beastCatalogP3.ts'))
+all_beasts.update(extract_evolutions('platform-web/src/features/anima-arena/services/beastCatalogP4.ts'))
 
 print(f'Total species scanned: {len(all_beasts)}')
 print('\n=== ALL EVOLUTION LINKS IN CODEBASE ===')

@@ -3,7 +3,7 @@ import re
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-with open('dev-frontend/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
+with open('platform-web/src/features/anima-arena/services/beastCatalog.ts', 'r', encoding='utf-8') as f:
     text_bc = f.read()
 
 pattern = re.compile(r'^\s*([a-z0-9_]+):\s*{(.*?)\n\s*},', re.M | re.DOTALL)

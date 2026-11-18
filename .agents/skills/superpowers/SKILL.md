@@ -25,7 +25,7 @@ Ngay cả khi người dùng **không** gõ tên skill trong prompt, khi bắt �
 ## Không sử dụng (Bỏ qua bước lập file Plan dài) khi
 - Sửa lỗi chính tả (typo) 1 dòng, câu hỏi chỉ đọc hiểu code, hoặc spike thử nghiệm nhanh do người dùng yêu cầu rõ.
 
-## Kết nối với dự án này (`dev-frontend`)
+## Kết nối với dự án này (`platform-web`)
 - Stack: React 18, Vite, TypeScript, MUI v5, React Router (`src/routes/app-router.tsx`), TanStack Query, Axios (`src/services/api.ts`), Phaser 3, Three.js.
 - Kiểm thử & Xác minh: `npm run typecheck`, `npm run lint`, `npm test -- --run`, `npm run build`, `npm run test:e2e`.
 

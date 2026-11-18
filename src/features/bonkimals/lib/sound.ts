@@ -21,7 +21,9 @@ export type SfxName =
   | 'exhausted'
   | 'victory'
   | 'squish'
-  | 'pop';
+  | 'pop'
+  | 'hammer'
+  | 'splash';
 
 const MUTE_KEY = 'hc-muted';
 const MUTE_EVENT = 'hc-sound-muted';
@@ -239,6 +241,17 @@ class SoundEngine {
           // Bubble pop
           this.tone(ctx, 1000, 0, 0.03, 'sine', 0.2);
           this.tone(ctx, 1500, 0.01, 0.04, 'sine', 0.15);
+          break;
+        case 'hammer':
+          // Squeaky heavy toy hammer bonk
+          this.tone(ctx, 140, 0, 0.14, 'sine', 0.28);
+          this.tone(ctx, 760, 0.02, 0.08, 'triangle', 0.16);
+          this.noiseBurst(ctx, 0, 0.09, 0.18, 320, 'lowpass');
+          break;
+        case 'splash':
+          // Water balloon / tub splash
+          this.noiseBurst(ctx, 0, 0.18, 0.2, 1100, 'bandpass');
+          this.tone(ctx, 360, 0.01, 0.12, 'sine', 0.14);
           break;
         default:
           break;

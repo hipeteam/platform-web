@@ -1502,7 +1502,7 @@ export function PlatformQuotaResetsPage() {
                 {(() => {
                   const isCopilot = agentTarget?.platform_key === 'copilot'
                   const scriptName = isCopilot ? 'copilot_quota_agent.py' : 'codex_quota_agent.py'
-                  const runCmd = `$env:AI_HUB_API_URL='${getAiHubApiBaseUrl()}'; $env:CODEX_QUOTA_API_URL='${getAiHubApiBaseUrl()}'; python dev-backend/scripts/${scriptName} --token '${agentToken}'`
+                  const runCmd = `$env:AI_HUB_API_URL='${getAiHubApiBaseUrl()}'; $env:CODEX_QUOTA_API_URL='${getAiHubApiBaseUrl()}'; python platform-api/scripts/${scriptName} --token '${agentToken}'`
                   return (
                     <>
                       <TextField

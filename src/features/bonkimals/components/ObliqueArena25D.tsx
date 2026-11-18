@@ -48,24 +48,60 @@ function drawFullBodyPlushie25D(
   squashY = 1,
   mash?: { presses: number; required: number } | null,
   carried = false,
+  ghost = false,
+  actionState = 'idle',
+  t = 0,
 ) {
   const def = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
   const bodyColor = customColor ?? def.color;
   const accentColor = def.accent;
-  const hop = Math.abs(Math.sin(walkPhase)) * scale * 0.14;
-  const tilt = Math.sin(walkPhase) * 0.08;
+  const isRagdoll = actionState === 'ragdoll' || actionState === 'tumbling';
+  const isStunned = actionState === 'stunned';
+  const isDashing = actionState === 'dashing';
+  const isSlapping = actionState === 'slapping';
+  const isGrabbing = actionState === 'grabbing' || actionState === 'throwing';
+  const isLedge = actionState === 'ledge_hanging' || actionState === 'ledge_climbing';
+  const isGhost = ghost || actionState === 'ghost' || actionState === 'eliminated';
+
+  const hop = isGhost
+    ? Math.sin(t * 3.5) * scale * 0.1
+    : Math.abs(Math.sin(walkPhase)) * scale * (isDashing ? 0.18 : 0.14);
+  const tilt = isRagdoll
+    ? Math.sin(t * 9) * 0.45 + 0.35
+    : isDashing
+      ? Math.sin(yaw) * 0.22
+      : isStunned
+        ? Math.sin(t * 6) * 0.16
+        : Math.sin(walkPhase) * 0.08;
   const drawY = sy - sz * scale * 0.65 - hop;
   const squash = Math.max(0.5, Math.min(1.6, squashY));
   const sxScale = 1 / squash;
 
+  ctx.save();
+  if (isGhost) ctx.globalAlpha = 0.45;
+
   // Contact shadow on ground
   ctx.save();
   ctx.beginPath();
-  const shadowScale = Math.max(0.45, 1 - sz * 0.18) * sxScale;
+  const shadowScale = Math.max(0.35, 1 - Math.max(0, sz) * 0.22) * sxScale;
   ctx.ellipse(sx, sy + scale * 0.14, scale * 0.42 * shadowScale, scale * 0.16 * shadowScale, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  ctx.fillStyle = isGhost ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.32)';
   ctx.fill();
   ctx.restore();
+
+  // Dash speed lines
+  if (isDashing) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+    ctx.lineWidth = 2;
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(sx - Math.sin(yaw) * scale * 0.5, drawY + i * scale * 0.14);
+      ctx.lineTo(sx - Math.sin(yaw) * scale * 0.95, drawY + i * scale * 0.14);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.translate(sx, drawY);
@@ -123,6 +159,40 @@ function drawFullBodyPlushie25D(
 
   ctx.restore();
 
+  // State-specific juice overlays (slap arc, grab/ledge arms, stunned stars)
+  if (isSlapping) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(sx + Math.sin(yaw) * scale * 0.25, drawY - scale * 0.1, scale * 0.48, -0.7, 0.7);
+    ctx.stroke();
+    ctx.restore();
+  } else if (isGrabbing || isLedge) {
+    ctx.save();
+    ctx.fillStyle = accentColor;
+    const armY = isLedge ? drawY - scale * 0.48 : drawY - scale * 0.08;
+    ctx.beginPath();
+    ctx.arc(sx - scale * 0.34, armY, scale * 0.1, 0, Math.PI * 2);
+    ctx.arc(sx + scale * 0.34, armY, scale * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (isStunned || isRagdoll) {
+    ctx.save();
+    ctx.fillStyle = '#ffd43b';
+    for (let i = 0; i < 3; i += 1) {
+      const a = t * 4.5 + (i / 3) * Math.PI * 2;
+      const starX = sx + Math.cos(a) * scale * 0.32;
+      const starY = drawY - scale * 0.78 + Math.sin(a) * scale * 0.08;
+      ctx.beginPath();
+      ctx.arc(starX, starY, scale * 0.06, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   if (name) {
     ctx.save();
     ctx.font = '700 11px Inter, sans-serif';
@@ -174,6 +244,8 @@ function drawFullBodyPlushie25D(
     ctx.fill();
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 function drawGroundItem25D(
@@ -413,7 +485,11 @@ export function ObliqueArena25D({
           sp.z += (p.z - sp.z) * alpha;
           const speed = Math.hypot(p.vx, p.vy);
           if (speed > 0.15) sp.walk += dt * (6 + speed * 2);
-          sp.yaw = p.yaw;
+          if (speed > 0.35) {
+            let diff = ((p.yaw - sp.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+            if (diff < -Math.PI) diff += Math.PI * 2;
+            sp.yaw += diff * Math.min(1, dt * 16);
+          }
 
           const isCarried = Boolean(p.carriedPlayerId);
           const mash =
@@ -436,6 +512,9 @@ export function ObliqueArena25D({
             p.squashY ?? 1,
             mash,
             isCarried,
+            p.actionState === 'ghost' || p.eliminated === true,
+            p.actionState || 'idle',
+            t,
           );
         }
       }

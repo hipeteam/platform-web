@@ -19,7 +19,7 @@ export class RustBackendTransport implements BMGameTransport {
 
   connect(roomCode: string, playerName: string, plushieType: string, isGuest: boolean): Promise<void> {
     return new Promise((resolve, reject) => {
-      const wsUrl = `${this.config.wsUrl}/ws/room/${roomCode}`;
+      const wsUrl = `${this.config.wsUrl}/api/bonkimals/ws/v2?room_code=${encodeURIComponent(roomCode)}`;
       this.ws = new WebSocket(wsUrl);
 
       this.ws.onopen = () => {

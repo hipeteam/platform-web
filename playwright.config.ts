@@ -17,6 +17,11 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
+  // Vite dev compiles lazy route chunks on demand — first visits can exceed the
+  // 5s default when several pages warm up concurrently.
+  expect: {
+    timeout: 15_000,
+  },
   projects: [
     {
       name: 'chromium',

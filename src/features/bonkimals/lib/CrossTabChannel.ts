@@ -11,7 +11,9 @@ export type CrossTabMessageType =
   | 'player-join'     // New player joins (tab opens)
   | 'player-leave'    // Player leaves (tab closes)
   | 'sync-request'    // Request full state sync
-  | 'sync-response';  // Full state response
+  | 'sync-response'   // Full state response
+  | 'vfx-trigger'     // VFX trigger (particles, chaos card effects)
+  | 'chaos-card-draw'; // Chaos card drawn with full card data
 
 export interface CrossTabMessage<T = unknown> {
   type: CrossTabMessageType;
@@ -66,6 +68,15 @@ export interface CrossTabSnapshotPayload {
     candyBases: Array<{ teamId: string; x: number; y: number }>;
     knockoutZone: { minX: number; maxX: number; minY: number; maxY: number };
     chaosCard: string | null;
+    activeChaosCard: {
+      id: string;
+      name: string;
+      description: string;
+      rarity: string;
+      vfxKey: string;
+      sfxKey: string;
+      duration: number;
+    } | null;
     partyCupScores: Record<string, number>;
     partyCupRound: number;
   };
@@ -88,6 +99,27 @@ export interface CrossTabPlayerJoinPayload {
 
 export interface CrossTabPlayerLeavePayload {
   playerId: string;
+}
+
+export interface CrossTabVFXPayload {
+  type: 'confetti' | 'sparks' | 'pop' | 'hearts' | 'stars' | 'victory-stars';
+  x: number;
+  y: number;
+  count: number;
+  vfxKey?: string; // Chaos card VFX key
+}
+
+export interface CrossTabChaosCardDrawPayload {
+  card: {
+    id: string;
+    name: string;
+    description: string;
+    rarity: string;
+    vfxKey: string;
+    sfxKey: string;
+    duration: number;
+  };
+  targetPlayerIds?: string[];
 }
 
 const CHANNEL_NAME = 'bonkimals-localsession';
@@ -235,6 +267,16 @@ export class CrossTabChannel {
   /** Notify others that a player left. */
   broadcastPlayerLeave(payload: CrossTabPlayerLeavePayload): void {
     this.send('player-leave', payload);
+  }
+
+  /** Broadcast VFX trigger to all tabs. */
+  broadcastVFX(vfx: CrossTabVFXPayload): void {
+    this.send('vfx-trigger', vfx);
+  }
+
+  /** Broadcast chaos card draw with full card data. */
+  broadcastChaosCardDraw(card: CrossTabChaosCardDrawPayload): void {
+    this.send('chaos-card-draw', card);
   }
 
   /** Request full state sync from host. */

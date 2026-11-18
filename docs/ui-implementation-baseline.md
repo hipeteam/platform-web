@@ -25,7 +25,7 @@ Versions from `package.json` and `package-lock.json`: React/React DOM 18.3.1, Vi
 
 ## Auth unification (2026-11-13)
 
-Backend (`devnexus-backend`):
+Backend (`platform-api`):
 - `app/services/auth_service.py` (new): unified `login_user()` / `logout_user()` supporting both `pbkdf2` and `pbkdf2_sha256` hash formats, rate-limited via `AdminSessionVerifier`, single `devnexus_session` cookie.
 - `app/schemas/auth.py` (new): `UnifiedLoginRequest`, `UnifiedLoginResponse`, `UnifiedLogoutResponse` schemas.
 - `app/routes/auth.py` (new): `/auth/login`, `/auth/logout`, `/auth/me` routes (router registered via `anima_accounts.auth_router` alias).
@@ -34,7 +34,7 @@ Backend (`devnexus-backend`):
 - `app/utils/datetime.py` (new): `utc_now_naive()` replaces all 19 `datetime.utcnow()` calls.
 - Tests: 218 passed, 6 pre-existing migration failures (unchanged).
 
-Frontend (`devnexus-frontend`):
+Frontend (`platform-web`):
 - `src/components/auth/AuthModal.tsx`: `autoComplete="username"`/`current-password`; `aria-invalid`/`aria-describedby` on login fields; `aria-pressed` on show-password toggle; `aria-labelledby` on dialog; dialog heading `id="auth-modal-title"`; `prefers-reduced-motion` disables shake + mascot; `syncCaret` debounced via `requestAnimationFrame`; `AbortController` for login; OTP field `autoFocus` on verify step.
 - `src/lib/auth-context.tsx`: `login()` accepts optional `AbortSignal`.
 - `src/features/anima-arena/services/animaCloudSync.ts`: `connectCloudAccount()` accepts optional `signal` and passes to `api.post()`.

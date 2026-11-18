@@ -5,7 +5,7 @@ try {
   try {
     playwright = require('../node_modules/playwright');
   } catch {
-    playwright = require('./dev-frontend/node_modules/playwright');
+    playwright = require('./platform-web/node_modules/playwright');
   }
 }
 const { chromium } = playwright;

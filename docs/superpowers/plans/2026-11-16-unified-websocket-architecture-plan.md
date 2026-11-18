@@ -1,7 +1,7 @@
 ﻿# Kế Hoạch Chi Tiết: Kiến Trúc Unified WebSocket & Realtime Engine (`src/lib/realtime/`)
 
 > **Ngày lập:** 2026-11-16  
-> **Phạm vi:** Frontend Realtime Infrastructure (`devnexus-frontend`)  
+> **Phạm vi:** Frontend Realtime Infrastructure (`platform-web`)  
 > **Mục tiêu:** Thiết kế lại tầng WebSocket & Realtime đồng nhất, có độ tin cậy cao dựa trên các mẫu kiến trúc công nghiệp (Phoenix Channels, Colyseus, LiveKit/Ably, PartyKit, AWS Exponential Backoff, Supabase Realtime, TanStack Query Event Stream), thay thế các triển khai `new WebSocket(...)` rời rạc hiện có mà **không cài thêm bất kỳ thư viện npm mới nào**.
 
 ---

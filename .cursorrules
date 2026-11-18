@@ -1,12 +1,12 @@
 # Project Guidelines & Universal Agent Rules (Cursor / Codex / Kilo / Copilot / Claude / Gemini)
 
-Always follow `AGENTS.md` in this directory and `../AGENTS.md` at the repository root.
+Always follow `AGENTS.md` in this directory.
 
 ## Mandatory Execution Lifecycle (Always-On)
 1. **Plan First (`superpowers` + `anti-overengineering`):** Inspect target files, apply the Ponytail 7-Rung Ladder (`.agents/skills/anti-overengineering/SKILL.md`), and formulate a clear plan before editing code.
 2. **Test-First / Reproduce First (`superpowers:test-driven-development` + `build-error-resolver`):** Write/update Vitest or Playwright tests; fix `tsc`/build/runtime bugs with minimal surgical diffs (never use `as any` or `@ts-ignore`).
-3. **Stack Guardrails:** React 18, Vite, TypeScript, Material UI (MUI v5), Phaser 3, Three.js, TanStack Query, Axios. Single router in `src/routes/app-router.tsx`. Never introduce Tailwind, shadcn, or unapproved npm dependencies.
-4. **Verification Loop (`verification-loop`):** Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` before reporting completion.
+3. **Stack Guardrails:** React 18, Vite, TypeScript (`<6.1.0`, pinned `^5.8.2` for `@typescript-eslint/*@8.x`), Material UI (MUI v5), Phaser 3, Three.js, TanStack Query, Axios. Single router in `src/routes/app-router.tsx`. Never introduce Tailwind, shadcn, or unapproved npm dependencies; never use `--legacy-peer-deps` or `--force`.
+4. **Verification Loop (`verification-loop`):** Run `npm run verify:ci` (`npm run check:deps && npm run typecheck && npm run lint && npm test -- --run && npm run build`) locally before committing/pushing.
 5. **Continuous Learning (`continuous-learning`):** Record non-trivial root causes or user corrections in `.agents/skills/<skill>/SKILL.md`.
 
 ## Skill Routing (`.agents/skills/` and `.cursor/rules/`)

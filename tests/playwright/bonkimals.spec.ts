@@ -183,6 +183,12 @@ async function openRoom(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
+// Each test here renders a full Three.js diorama. Running them in parallel
+// saturates the CPU (headless SwiftShader WebGL) and starves Playwright's
+// actionability checks, so serialize this file: at most one WebGL page at a
+// time, regardless of the global `workers` setting.
+test.describe.configure({ mode: 'serial' });
+
 test.describe('Bonkimals online (Rust ws/v2)', () => {
   test('room → start → SCRAMBLE snapshot renders the match HUD', async ({ page }) => {
     await setupMocks(page);

@@ -60,6 +60,7 @@ export interface PlayerSnapshot {
   is_host: boolean;
   is_eliminated: boolean;
   rig_poses?: Array<[number, number, number, number]> | undefined;
+  look_yaw?: number;
 }
 
 export interface PodiumEntry {

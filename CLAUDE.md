@@ -1,16 +1,17 @@
 # DevNexus Frontend — Universal Agent Instructions (Claude Code / Codex / Gemini / Kilo / Cursor)
 
-Read and strictly follow [`AGENTS.md`](./AGENTS.md) and [`../AGENTS.md`](../AGENTS.md).
+Read and strictly follow [`AGENTS.md`](./AGENTS.md).
 
 ## Mandatory Default Workflow (Even When No Skill Is Named in Prompt)
 1. **Plan First (`superpowers:writing-plans` + `anti-overengineering`):**
    - Never write production code before inspecting existing components/routes/types and formulating a step-by-step plan.
    - Follow the **Ponytail 7-Rung Ladder** (`.agents/skills/anti-overengineering/SKILL.md`): reuse existing MUI components/theme tokens/hooks, and **never** add Tailwind, shadcn, or unapproved npm dependencies.
+   - Keep `typescript` `<6.1.0` (`^5.8.2`) for `@typescript-eslint/*@8.x` peer compatibility; never use `--legacy-peer-deps` or `--force`.
 2. **Test-First / Reproduce First (`superpowers:test-driven-development` + `superpowers:systematic-debugging` + `build-error-resolver`):**
    - Reproduce bugs in Vitest/Playwright or `tsc` first and fix with minimal surgical diffs (no `as any` or `@ts-ignore`).
    - Add/update Vitest or Playwright tests for changed user-visible behavior.
 3. **Verification Loop (`verification-loop`):**
-   - Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` (plus Playwright E2E when UI flows change).
+   - Run `npm run verify:ci` (`npm run check:deps && npm run typecheck && npm run lint && npm test -- --run && npm run build`) locally before committing/pushing (plus Playwright E2E when UI flows change).
    - Verify Light/Dark mode, 320px mobile width, keyboard focus, and `prefers-reduced-motion`.
 4. **Continuous Learning (`continuous-learning`):**
    - Record non-trivial bug root causes and user corrections into `.agents/skills/<skill>/SKILL.md`.

@@ -1,6 +1,6 @@
-﻿# Frontend Agent Guide (`dev-frontend`)
+﻿# Frontend Agent Guide (`platform-web`)
 
-> **Universal Compatibility:** Applies to **all** coding agents (Antigravity/Gemini, Claude Code, OpenAI Codex, Kilo Code, Cursor, Cline, Windsurf, OpenCode, GitHub Copilot). Inherit the repository-root [`../AGENTS.md`](../AGENTS.md) and apply this file to all frontend changes.
+> **Universal Compatibility:** Applies to **all** coding agents (Antigravity/Gemini, Claude Code, OpenAI Codex, Kilo Code, Cursor, Cline, Windsurf, OpenCode, GitHub Copilot). This file is the single authoritative agent policy for all `platform-web` changes.
 
 ## 1. Mandatory Default Execution Workflow (Always-On)
 
@@ -14,7 +14,7 @@ Even when the user prompt does **NOT** specify a skill name, you **MUST** automa
    - For bugs: reproduce the issue in Vitest or Playwright, inspect exact TypeScript/console/network errors, and apply a minimal surgical fix without `as any` or `@ts-ignore`.
    - For features: add/update Vitest unit/component tests and Playwright E2E specs covering user-visible behavior.
 3. **Verification Loop (`verification-loop` + `superpowers:verification-before-completion`):**
-   - Run `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` (plus `npx playwright test` when user flows change).
+   - Run `npm run verify:ci` (`npm run check:deps && npm run typecheck && npm run lint && npm test -- --run && npm run build`) before committing/pushing, plus `npx playwright test` when user flows change.
    - Verify Light/Dark modes, 320px mobile responsiveness, keyboard accessibility, and `prefers-reduced-motion` before declaring completion.
 4. **Continuous Learning (`continuous-learning`):**
    - Persist non-trivial UI/game bug root causes or user corrections into the relevant `.agents/skills/<skill>/SKILL.md`.
@@ -76,6 +76,11 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
 - Reuse the existing `Layout`, providers, MUI theme, spacing, typography, components, API client, and query client.
 - **Do not introduce Tailwind directives, shadcn, another component library, another router, another query library, or another HTTP client.**
 - Do not add any new npm dependency without checking existing dependencies and obtaining explicit user approval.
+- **Dependency & Lockfile Parity Guardrail (Prevent CI `ERESOLVE`):**
+  - Keep `typescript` `<6.1.0` (pinned at `^5.8.2`) while `@typescript-eslint/eslint-plugin@^8.x` and `@typescript-eslint/parser@^8.x` require `peer typescript@">=4.8.4 <6.1.0"`. Never bump `typescript` to `6.1+` or `7.x` unless the entire lint/build toolchain explicitly supports it and passes `npm run check:deps`.
+  - Never use `--legacy-peer-deps`, `--force`, or `git push --no-verify` to bypass dependency conflicts or hooks. Fix version constraints and regenerate `package-lock.json` cleanly via `npm install`, then verify with `npm run check:deps`.
+  - Whenever `package.json` or `package-lock.json` changes, immediately validate CI install resolution locally with `npm run check:deps` (`npm ci --dry-run --prefer-offline --ignore-scripts --no-audit --no-fund`) before committing/pushing.
+  - Enforce local CI parity automatically before push via `.githooks/pre-push` (mirrored in `.git/hooks/pre-push`; activate tracked hooks with `npm run prepare:hooks`).
 - Keep the API base URL environment-driven through `import.meta.env.VITE_API_URL || '/api'`.
 - Do not hardcode secrets, tokens, credentials, account IDs, production URLs, or API keys.
 - Preserve `Backlog2RedminePage` (`/backlog2redmine`), `AnimaArenaPage` (`/anima-arena*`, `/arena`), `FactionSurvivalPage`, and existing routes unless scope removal is explicitly approved.
@@ -95,13 +100,15 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
 ## 6. Testing, Verification Commands & Completion Criteria
 
 - Verified scripts:
+  - `npm run check:deps` (`npm ci --dry-run --prefer-offline --ignore-scripts --no-audit --no-fund`)
   - `npm run typecheck` (`tsc --noEmit`)
-  - `npm run lint` (`eslint "src/**/*.{ts,tsx}"`)
+  - `npm run lint` (`eslint --cache "src/**/*.{ts,tsx}"`)
   - `npm test -- --run` (`vitest run`)
   - `npm run build` (`vite build`)
+  - `npm run verify:ci` (`check:deps` + `typecheck` + `lint` + `test` + `build` — mandatory local CI parity before commit/push)
   - `npm run test:e2e` (`playwright test`)
 - **Completion Criteria:**
   - Integrated with existing layout, router, theme, query client, API client, auth behavior, and error handling.
   - Desktop and 320px mobile views work in both Light and Dark modes.
   - Keyboard, focus, and `prefers-reduced-motion` checks pass.
-  - `npm run typecheck`, `npm run lint`, `npm test -- --run`, and `npm run build` succeed with zero new errors.
+  - `npm run verify:ci` (`check:deps`, `typecheck`, `lint`, `test`, `build`) succeeds locally with zero new errors before pushing.

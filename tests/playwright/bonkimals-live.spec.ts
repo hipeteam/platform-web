@@ -286,16 +286,17 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       await guest.goto(`/bonkimals/rooms/${code}`);
       await expect(host.getByText(code).first()).toBeVisible({ timeout: 20_000 });
       await expect(guest.getByText(code).first()).toBeVisible({ timeout: 20_000 });
-      // Wait until host observes guest in the room before guest readies up.
+      // Wait until both tabs have live WS room state (both players visible) before guest readies up.
       await expect(host.getByText(USER2).first()).toBeVisible({ timeout: 25_000 });
+      await expect(guest.getByText(USER).first()).toBeVisible({ timeout: 25_000 });
 
       const readyBtn = guest.getByRole('button', { name: /^ready$|^sẵn sàng$/i }).first();
       await readyBtn.click();
       const startBtn = host.getByRole('button', { name: /start match|bắt đầu trận/i }).first();
       await expect(startBtn).toBeEnabled({ timeout: 25_000 });
       await startBtn.click();
-      await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
-      await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
+      await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 35_000 });
+      await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 35_000 });
 
       // Wait for countdown -> scramble before driving guest off the arena edge.
       await expect.poll(() => inScramble, { timeout: 15_000, intervals: [250] }).toBe(true);

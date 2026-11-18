@@ -375,6 +375,10 @@ export function useRunWebSocket({ runIds, onEvent, enabled = true }: UseRunEvent
     return buildRealtimeWebSocketUrl(`/api${AGENTFLOW_BASE}/runs/events`, {
       run_ids: runIdsKey,
       ...(ticket ? { ticket } : {}),
+    }, {
+      apiBaseUrl: import.meta.env.VITE_API_URL,
+      pageOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
+      isDevelopment: import.meta.env.DEV,
     })
   }, [runIdsKey, ticket, ticketReady])
 
@@ -411,6 +415,11 @@ export function useRunSSE({ runIds, onEvent, enabled = true }: UseRunEventsOptio
       onEvent: (runEvent) => {
         setLastEvent(runEvent)
         onEventRef.current?.(runEvent)
+      },
+      urlOptions: {
+        apiBaseUrl: import.meta.env.VITE_API_URL,
+        pageOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        isDevelopment: import.meta.env.DEV,
       },
     })
 

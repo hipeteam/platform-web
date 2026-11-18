@@ -32,7 +32,7 @@ export type GhostSnapshot = { id: string, player_id: string, position: [number, 
 
 export type ServerMessage = { message_type: ServerMessageType, payload: Record<string, any>, };
 
-export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_used" | "item_dropped" | "ghost_haunt" | "emote_triggered";
+export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_used" | "item_dropped" | "ghost_haunt" | "emote_triggered" | "server_restarting";
 
 export type ClientMessage = { message_type: ClientMessageType, payload: Record<string, any>, };
 

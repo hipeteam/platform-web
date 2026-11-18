@@ -1,28 +1,28 @@
 ﻿import * as THREE from 'three';
 import { type PlushieDef } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
-import { createGlbPlushieRig } from './plushieGlbLoader';
+import { createPlushieRigV2 } from './PlushieRigV2';
 import { resolveContrastingAccessoryPalette } from './corgiSculptBuilder';
 
 export type PlushieMeshStyle = '3d-glb' | '3d-geo';
 
 export interface Plushie3DRig {
   group: THREE.Group;
-  head: THREE.Mesh;
-  torso: THREE.Mesh;
-  belly: THREE.Mesh;
-  snout: THREE.Mesh | null;
-  leftEar: THREE.Mesh | null;
-  rightEar: THREE.Mesh | null;
-  leftArm: THREE.Mesh;
-  rightArm: THREE.Mesh;
-  leftFoot: THREE.Mesh;
-  rightFoot: THREE.Mesh;
-  tail: THREE.Mesh;
-  leftEye: THREE.Mesh;
-  rightEye: THREE.Mesh;
-  leftBlush: THREE.Mesh;
-  rightBlush: THREE.Mesh;
+  head: THREE.Object3D;
+  torso: THREE.Object3D;
+  belly: THREE.Object3D;
+  snout: THREE.Object3D | null;
+  leftEar: THREE.Object3D | null;
+  rightEar: THREE.Object3D | null;
+  leftArm: THREE.Object3D;
+  rightArm: THREE.Object3D;
+  leftFoot: THREE.Object3D;
+  rightFoot: THREE.Object3D;
+  tail: THREE.Object3D;
+  leftEye: THREE.Object3D;
+  rightEye: THREE.Object3D;
+  leftBlush: THREE.Object3D;
+  rightBlush: THREE.Object3D;
   backAccessory: THREE.Group | null;
   accessoryGroup: THREE.Group | null;
   dizzyStars: THREE.Group | null;
@@ -139,12 +139,20 @@ function createContinuousBodyGeometry(sid: string): THREE.BufferGeometry {
 
   // Species-specific silhouette tweaks before Lathe
   if (sid === 'com') {
-    // Frog: wider, slightly shorter head profile
-    profile[7] = [0.58, 1.04];
-    profile[8] = [0.48, 1.18];
-    profile[9] = [0.30, 1.30];
-    profile[10] = [0.14, 1.36];
+    // Frog: wider, rounder, more "cute frog" head profile
+    profile[3] = [0.46, 0.44];
+    profile[4] = [0.44, 0.60];
+    profile[6] = [0.50, 0.90];
+    profile[7] = [0.62, 1.04];
+    profile[8] = [0.52, 1.18];
+    profile[9] = [0.32, 1.30];
+    profile[10] = [0.16, 1.36];
     profile[11] = [0.01, 1.38];
+  } else if (sid === 'bu') {
+    // Dino: chunkier body + wider head
+    profile[3] = [0.46, 0.44];
+    profile[7] = [0.52, 1.00];
+    profile[8] = [0.46, 1.16];
   } else if (sid === 'hatde') {
     // Capybara: thick barrel torso + boxy crown
     profile[3] = [0.47, 0.44];
@@ -180,11 +188,13 @@ function createContinuousBodyGeometry(sid: string): THREE.BufferGeometry {
         x *= 0.96;
         if (z > 0) z += headT * 0.05;
       } else if (sid === 'com') {
-        x *= 1.12;
-        z *= 0.96;
+        x *= 1.18;
+        z *= 0.92;
+        if (z < 0) z *= 0.80;
       } else if (sid === 'bu') {
-        z *= 1.14;
-        x *= 1.02;
+        z *= 1.10;
+        x *= 1.06;
+        if (y > 1.0) x *= 1.08;
       } else if (sid === 'miu') {
         x *= 1.10;
         z *= 0.96;
@@ -296,7 +306,7 @@ function createContinuousBodyTexture(
   } else if (sid === 'com') {
     ctx.fillStyle = '#D8F5A2';
     ctx.beginPath();
-    ctx.ellipse(fx, headCenterY + 46, 108, 42, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, headCenterY + 52, 118, 52, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (sid === 'hatde') {
     ctx.fillStyle = accentHex;
@@ -315,15 +325,29 @@ function createContinuousBodyTexture(
     ctx.fill();
   }
 
+  // Smooth skin iridescent top highlight (com + bu only)
+  if (sid === 'com' || sid === 'bu') {
+    const hiGrad = ctx.createRadialGradient(fx, headCenterY - 20, 0, fx, headCenterY - 20, 80);
+    hiGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
+    hiGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hiGrad;
+    ctx.beginPath();
+    ctx.ellipse(fx, headCenterY - 20, 80, 60, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+type GeoSkinType = 'fur' | 'smooth' | 'feather';
+
 function createPlushieMaterial(
   color: string,
   mapTex?: THREE.Texture | null,
   useFur = true,
+  skinType: GeoSkinType = 'fur',
 ): THREE.MeshPhysicalMaterial {
   const baseColor = new THREE.Color(mapTex ? '#ffffff' : color);
   const sheenColor = new THREE.Color(color).multiplyScalar(1.32);
@@ -331,19 +355,45 @@ function createPlushieMaterial(
   sheenColor.g = Math.min(1, Math.max(0, sheenColor.g));
   sheenColor.b = Math.min(1, Math.max(0, sheenColor.b));
 
-  const bumpMap = useFur ? getFurBumpTexture() : null;
+  const bumpMap = useFur && skinType !== 'smooth' ? getFurBumpTexture() : null;
+
+  // Per-skinType physical params
+  let roughness = 0.82;
+  let sheen = 0.45;
+  let sheenRoughness = 0.86;
+  let clearcoat = 0.02;
+  let clearcoatRoughness = 0.35;
+  let emissiveIntensity = mapTex ? 0.08 : 0.0;
+
+  if (skinType === 'smooth') {
+    // Amphibian/reptile: glossy, clearcoat, no fur sheen
+    roughness = 0.68;
+    sheen = 0.18;
+    sheenRoughness = 0.72;
+    clearcoat = 0.30;
+    clearcoatRoughness = 0.38;
+  } else if (skinType === 'feather') {
+    // Bird: softer than fur
+    roughness = 0.78;
+    sheen = 0.35;
+    sheenRoughness = 0.80;
+    clearcoat = 0.0;
+    clearcoatRoughness = 0.35;
+  }
+  // 'fur': defaults above (roughness 0.82, sheen 0.45, sheenRoughness 0.86)
 
   return new THREE.MeshPhysicalMaterial({
     color: baseColor,
     map: mapTex ?? null,
     emissive: new THREE.Color(color),
-    emissiveIntensity: mapTex ? 0.08 : 0.14,
-    roughness: 0.82,
+    emissiveIntensity,
+    roughness,
     metalness: 0.0,
-    sheen: 0.9,
-    sheenRoughness: 0.65,
+    sheen,
+    sheenRoughness,
     sheenColor,
-    clearcoat: 0.02,
+    clearcoat,
+    clearcoatRoughness,
     bumpMap: bumpMap ?? null,
     bumpScale: bumpMap ? 0.018 : 0,
   });
@@ -402,7 +452,7 @@ export function createPlushie3DMesh(
   meshStyle: PlushieMeshStyle = '3d-glb',
 ): Plushie3DRig {
   if (meshStyle === '3d-glb') {
-    return createGlbPlushieRig(plushie, customColor);
+    return createPlushieRigV2(plushie, customColor);
   }
   const bodyColor = customColor ?? plushie.color;
   const accentColor = plushie.accent;
@@ -420,11 +470,24 @@ export function createPlushie3DMesh(
   const fullBodyTex = customColor ? null : createContinuousBodyTexture(sid, bodyColor, accentColor);
   if (fullBodyTex) textureCache.push(fullBodyTex);
 
-  const mainBodyMat = getMaterial(`full_${bodyColor}_${sid}`, () => createPlushieMaterial(bodyColor, fullBodyTex, true));
-  const bodyMat = getMaterial(`body_${bodyColor}`, () => createPlushieMaterial(bodyColor, null, true));
-  const accentMat = getMaterial(`accent_${accentColor}`, () => createPlushieMaterial(accentColor, null, true));
-  const bellyColor = sid === 'mochi' ? '#FFE8F2' : sid === 'com' ? '#D8F5A2' : '#FFF8EE';
-  const bellyMat = getMaterial(`belly_${bellyColor}`, () => createPlushieMaterial(bellyColor, null, true));
+  const st = (plushie.skinType ?? 'fur') as GeoSkinType;
+
+  const mainBodyMat = getMaterial(`full_${bodyColor}_${sid}`, () => createPlushieMaterial(bodyColor, fullBodyTex, true, st));
+  const bodyMat = getMaterial(`body_${bodyColor}`, () => createPlushieMaterial(bodyColor, null, true, st));
+  // When custom color is active, derive harmonious accent (darker shade of custom)
+  function deriveCustomAccent(customHex: string): string {
+    const c = new THREE.Color(customHex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    return '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.max(0.15, hsl.l * 0.65)).getHexString();
+  }
+  const effectiveAccent = customColor ? deriveCustomAccent(customColor) : accentColor;
+  const accentMat = getMaterial(`accent_${effectiveAccent}`, () => createPlushieMaterial(effectiveAccent, null, true, st));
+  // Belly: when custom color active, use a very light tint of the custom color
+  const bellyColor = customColor
+    ? (() => { const c = new THREE.Color(customColor); const h = { h: 0, s: 0, l: 0 }; c.getHSL(h); return '#' + new THREE.Color().setHSL(h.h, Math.max(0, h.s * 0.3), Math.min(0.95, h.l * 1.35 + 0.25)).getHexString(); })()
+    : (sid === 'mochi' ? '#FFE8F2' : sid === 'com' ? '#D8F5A2' : '#FFF8EE');
+  const bellyMat = getMaterial(`belly_${bellyColor}`, () => createPlushieMaterial(bellyColor, null, false, st));
   const eyeMat = getMaterial('eye', createEyeMaterial);
   const catchlightMat = getMaterial('catchlight', () => new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const blushMat = getMaterial('blush', createBlushMaterial);
@@ -438,12 +501,15 @@ export function createPlushie3DMesh(
   torso.receiveShadow = true;
   group.add(torso);
 
-  // Subtle cutout Fur Shell layer for soft fuzzy rim silhouette without dark halo
-  const furShellMat = getMaterial(`fur1_${bodyColor}_${sid}`, () => createFurShellMaterial(bodyColor, fullBodyTex));
-  const furShell = new THREE.Mesh(continuousGeo, furShellMat);
-  furShell.scale.setScalar(1.016);
-  furShell.castShadow = false;
-  torso.add(furShell);
+  // Fur Shell: only for fur/feather species — smooth-skin species (ếch, khủng long) MUST NOT have this layer
+  if (plushie.skinType === 'fur' || plushie.skinType === 'feather') {
+    const furShellMat = getMaterial(`fur1_${bodyColor}_${sid}`, () => createFurShellMaterial(bodyColor, fullBodyTex));
+    const furShell = new THREE.Mesh(continuousGeo, furShellMat);
+    // Feather species get thinner shell (duck, bird), fur species get standard
+    furShell.scale.setScalar(plushie.skinType === 'feather' ? 1.009 : 1.012);
+    furShell.castShadow = false;
+    torso.add(furShell);
+  }
 
   // Invisible anchor meshes kept for API compatibility
   const anchorGeo = new THREE.BufferGeometry();
@@ -462,7 +528,7 @@ export function createPlushie3DMesh(
     footGeo = new THREE.CapsuleGeometry(0.11, 0.10, 10, 16);
     footGeo.rotateX(Math.PI / 2);
   }
-  const footMat = sid === 'bep' ? getMaterial('duckFoot', () => createPlushieMaterial('#FF922B', null, false)) : accentMat;
+  const footMat = sid === 'bep' ? getMaterial(`duckFoot_${effectiveAccent}`, () => createPlushieMaterial(customColor ? effectiveAccent : '#FF922B', null, false)) : accentMat;
   const leftFoot = new THREE.Mesh(footGeo, footMat);
   const rightFoot = new THREE.Mesh(footGeo, footMat);
   const footY = sid === 'bep' || sid === 'com' ? 0.065 : 0.11;
@@ -487,8 +553,9 @@ export function createPlushie3DMesh(
 
   if (sid !== 'bep') {
     const pawGeo = new THREE.SphereGeometry(0.09, 14, 12);
-    const lPaw = new THREE.Mesh(pawGeo, sid === 'bo' || sid === 'mochi' ? bellyMat : accentMat);
-    const rPaw = new THREE.Mesh(pawGeo, sid === 'bo' || sid === 'mochi' ? bellyMat : accentMat);
+    const pawMat = (sid === 'bo' || sid === 'mochi' || sid === 'com' || sid === 'bu') ? bellyMat : accentMat;
+    const lPaw = new THREE.Mesh(pawGeo, pawMat);
+    const rPaw = new THREE.Mesh(pawGeo, pawMat);
     lPaw.position.set(0, -0.12, 0);
     rPaw.position.set(0, -0.12, 0);
     leftArm.add(lPaw);
@@ -554,7 +621,7 @@ export function createPlushie3DMesh(
   if (sid === 'bep') {
     const beakGeo = new THREE.SphereGeometry(0.14, 24, 16);
     beakGeo.scale(1.35, 0.5, 0.88);
-    const beakMat = getMaterial('beak', () => createPlushieMaterial('#FF922B', null, false));
+    const beakMat = getMaterial(`beak_${effectiveAccent}`, () => createPlushieMaterial(customColor ? effectiveAccent : '#FF922B', null, false));
     snout = new THREE.Mesh(beakGeo, beakMat);
     snout.position.set(0, headY - 0.08, 0.54);
     group.add(snout);
@@ -677,8 +744,8 @@ export function createPlushie3DMesh(
       earX = 0.40;
     }
 
-    const leftEarMat = sid === 'miu' ? getMaterial('miuEarL', () => createPlushieMaterial('#FF922B', null, true)) : sid === 'bo' ? accentMat : bodyMat;
-    const rightEarMat = sid === 'miu' ? getMaterial('miuEarR', () => createPlushieMaterial('#5C4033', null, true)) : sid === 'bo' ? accentMat : bodyMat;
+    const leftEarMat = sid === 'miu' ? getMaterial(`miuEarL_${effectiveAccent}`, () => createPlushieMaterial(effectiveAccent, null, true)) : sid === 'bo' ? accentMat : bodyMat;
+    const rightEarMat = sid === 'miu' ? getMaterial(`miuEarR_${effectiveAccent}`, () => createPlushieMaterial(effectiveAccent, null, true)) : sid === 'bo' ? accentMat : bodyMat;
 
     leftEar = new THREE.Mesh(earGeo, leftEarMat);
     rightEar = new THREE.Mesh(earGeo, rightEarMat);
@@ -857,7 +924,8 @@ export function createPlushie3DMesh(
         sprout.add(stem, leaf1, leaf2);
         return sprout;
       }
-      case 'ribbon': {
+      case 'ribbon':
+      case 'bowtie': {
         const ribbon = new THREE.Group();
         const rMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(pal.ribbonPrimary), emissive: new THREE.Color(pal.ribbonPrimary), emissiveIntensity: 0.15, roughness: 0.45 });
         const kMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(pal.ribbonKnot), roughness: 0.35 });

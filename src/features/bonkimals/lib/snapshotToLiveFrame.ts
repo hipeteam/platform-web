@@ -1,7 +1,178 @@
+import { CHAOS_CARDS } from '../engine/chaos/chaosCards';
 import type { HCPlushieAccessory } from '../theme';
 import type { LiveRenderFrame, LiveRenderGhost } from '../three/dioramaTypes';
 import type { BMPlayerState, GroundItemSnapshot, RoomSnapshot } from '../transport/roomSnapshot';
-import type { HCGameMode, HCMapId } from '../types';
+import { getMapMeta, type HCGameMode, type HCMapId } from '../types';
+import type { PhysicsGameState } from '../engine/partyPhysicsEngine';
+
+const COLOR_TO_SAFE_ICON: Record<string, string> = {
+  red: 'heart',
+  blue: 'diamond',
+  green: 'leaf',
+  yellow: 'star',
+  purple: 'moon',
+  orange: 'cloud',
+};
+
+/** Map local PartyPhysicsEngine state → LiveRenderFrame for the WASM local-prediction path. */
+export function mapPhysicsStateToLiveFrame(
+  st: PhysicsGameState,
+  meId: string | null | undefined,
+): LiveRenderFrame {
+  const players: LiveRenderFrame['players'] = [];
+  const ghosts: LiveRenderGhost[] = [];
+  let redScore = 0;
+  let blueScore = 0;
+
+  st.players.forEach((p, id) => {
+    if (p.teamId === 'red') redScore += p.score ?? 0;
+    else if (p.teamId === 'blue') blueScore += p.score ?? 0;
+
+    if (p.eliminated) {
+      ghosts.push({
+        id: `ghost_${id}`,
+        playerId: id,
+        position: [p.x ?? 0, 1.2, p.y ?? 0],
+        hauntCooldown: p.hauntCooldown ?? 0,
+      });
+    }
+
+    const held = p.heldItem && p.heldItem !== 'none' ? p.heldItem : null;
+    const koRemaining = p.dizzyUntil > 1.5 ? p.dizzyUntil : 0;
+    const muscleStrength = p.dizzyUntil > 1.5 ? 0.0 : p.dizzyUntil > 0 ? 0.3 : 1.0;
+
+    players.push({
+      id,
+      name: p.name ?? id,
+      plushieId: p.plushieId ?? 'com',
+      color: p.color ?? null,
+      accessory: (p.accessory ?? 'none') as HCPlushieAccessory,
+      x: p.x ?? 0,
+      y: p.y ?? 0,
+      z: p.z ?? 0,
+      vx: p.vx ?? 0,
+      vy: p.vy ?? 0,
+      yaw: p.yaw ?? 0,
+      stamina: p.stamina ?? 100,
+      actionState: p.actionState ?? 'idle',
+      isMe: id === meId,
+      eliminated: p.eliminated ?? false,
+      hauntCooldown: p.hauntCooldown ?? 0,
+      dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
+      koRemaining,
+      muscleStrength,
+      teamId: p.teamId ?? null,
+      heldItem: held ?? '',
+      heldItemName: held,
+      grabLeft: p.actionState === 'grab',
+      grabRight: p.actionState === 'grab' || Boolean(held),
+    });
+  });
+
+  const chaosCard = st.chaosCard ?? null;
+  const activeChaos = st.activeChaosCard;
+  const safeIcon = st.safeColor ? (COLOR_TO_SAFE_ICON[st.safeColor] ?? null) : null;
+
+  return {
+    mode: (st.mode === 'party_cup' ? 'color_rush' : (st.mode ?? 'color_rush')) as HCGameMode,
+    mapId: (st.mapId ?? 'steaming_dimsum_table') as HCMapId,
+    phase: st.phase ?? 'waiting',
+    safeColor: st.safeColor ?? null,
+    safeIcon,
+    tileGrid: st.tileGrid ?? null,
+    giantCandy: st.giantCandy ?? null,
+    knockoutZone: st.knockoutZone ?? null,
+    teamScores: [redScore, blueScore],
+    players,
+    ghosts,
+    chaosCard,
+    activeChaosCard: activeChaos
+      ? { id: activeChaos.id, name: activeChaos.name, description: activeChaos.description, rarity: activeChaos.rarity }
+      : null,
+    groundItems: (st.groundItems ?? []).map((it) => ({
+      id: it.id,
+      kind: it.kind,
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      fuse: it.fuse,
+    })),
+  };
+}
+
+const RUST_CHAOS_CARD_META: Record<
+  string,
+  { id: string; name: string; description: string; rarity: string }
+> = {
+  low_gravity: {
+    id: 'low_gravity',
+    name: 'Low Gravity',
+    description: 'Plushies bounce & float higher across the arena!',
+    rarity: 'rare',
+  },
+  giant_plushies: {
+    id: 'giant_plushies',
+    name: 'Giant Plushies',
+    description: 'Everyone grows 1.5x bigger with heavier bumps!',
+    rarity: 'uncommon',
+  },
+  ice_floor: {
+    id: 'ice_floor',
+    name: 'Ice Floor',
+    description: 'Slippery arena floor — watch the edges!',
+    rarity: 'uncommon',
+  },
+  bomb_rain: {
+    id: 'bomb_rain',
+    name: 'Bomb Rain',
+    description: 'Ticking bombs rain down from the sky!',
+    rarity: 'rare',
+  },
+  turbo_stamina: {
+    id: 'turbo_stamina',
+    name: 'Turbo Stamina',
+    description: '200 Max Stamina & rapid action recovery!',
+    rarity: 'legendary',
+  },
+};
+
+function resolveActiveChaosCardView(
+  id: string | null | undefined,
+  explicit?: LiveRenderFrame['activeChaosCard'],
+): LiveRenderFrame['activeChaosCard'] {
+  if (explicit) return explicit;
+  if (!id) return null;
+  if (RUST_CHAOS_CARD_META[id]) return RUST_CHAOS_CARD_META[id];
+  const localCard = CHAOS_CARDS.find((c) => c.id === id);
+  if (localCard) {
+    return {
+      id: localCard.id,
+      name: localCard.name,
+      description: localCard.description,
+      rarity: localCard.rarity,
+    };
+  }
+  return {
+    id,
+    name: id.replace(/_/g, ' '),
+    description: id.replace(/_/g, ' '),
+    rarity: 'rare',
+  };
+}
+
+function resolveRenderMode(snap: RoomSnapshot): HCGameMode {
+  if (snap.mode !== 'party_cup') return snap.mode as HCGameMode;
+  if (snap.giant_candy) return 'gummy_candy_rush';
+  if (snap.tile_grid || snap.safe_color) return 'color_rush';
+  return getMapMeta(snap.map_id as HCMapId)?.mode ?? 'color_rush';
+}
+
+function mapTeamId(teamId: number | null | undefined): string | null {
+  if (teamId === 0) return 'red';
+  if (teamId === 1) return 'blue';
+  if (typeof teamId === 'number') return String(teamId);
+  return null;
+}
 
 export const ALL_BM_PLAYER_STATES: readonly BMPlayerState[] = [
   'idle',
@@ -115,18 +286,39 @@ export function mapRoomSnapshotToLiveFrame(
 
   const roundTimeRemaining = Math.max(0, snap.round_time_remaining ?? 0);
   const remainingSec = Math.max(0, Math.ceil(roundTimeRemaining));
-  const activeChaosCard = options?.activeChaosCard ?? null;
-  const chaosCard = options?.chaosCard ?? activeChaosCard?.id ?? null;
+  const chaosId = options?.chaosCard ?? snap.active_chaos_card ?? options?.activeChaosCard?.id ?? null;
+  const activeChaosCard = resolveActiveChaosCardView(chaosId, options?.activeChaosCard ?? null);
+  const chaosCard = chaosId ?? activeChaosCard?.id ?? null;
 
   return {
     isOnline: true,
-    mode: snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode),
+    mode: resolveRenderMode(snap),
+    partyCupMode: snap.mode === 'party_cup',
     mapId: snap.map_id as HCMapId,
     phase: snap.phase,
-    safeColor: null,
-    tileGrid: null,
-    giantCandy: null,
-    knockoutZone: null,
+    safeColor: snap.safe_color ?? null,
+    safeIcon: snap.safe_icon ?? null,
+    tileGrid: snap.tile_grid ?? null,
+    giantCandy: snap.giant_candy
+      ? {
+          x: snap.giant_candy.position[0],
+          y: snap.giant_candy.position[2],
+          holderId: snap.giant_candy.carrier_ids?.[0] ?? null,
+          carrierIds: snap.giant_candy.carrier_ids ?? [],
+          holderCount: snap.giant_candy.holder_count ?? 0,
+        }
+      : null,
+    knockoutZone: snap.knockout_zone
+      ? {
+          minX: snap.knockout_zone.min_x,
+          maxX: snap.knockout_zone.max_x,
+          minY: snap.knockout_zone.min_z,
+          maxY: snap.knockout_zone.max_z,
+          waterLevel: snap.knockout_zone.water_level,
+        }
+      : null,
+    teamScores: snap.team_scores ?? [0, 0],
+    partyCupStandings: snap.party_cup_standings ?? [],
     roundTimeRemaining,
     remainingSec,
     chaosCard,
@@ -143,8 +335,9 @@ export function mapRoomSnapshotToLiveFrame(
       const [vx, , vz] = p.linear_velocity;
       const actionState = mapBmPlayerState(p.state);
       const held = heldByPlayer.get(p.id);
-      const heldItem = held?.item_type ?? '';
-      const heldItemName = held?.item_type ?? null;
+      const resolvedHeldItem = p.held_item ?? held?.item_type ?? null;
+      const heldItem = resolvedHeldItem ?? '';
+      const heldItemName = resolvedHeldItem;
       const rigPoses = p.rig_poses
         ? p.rig_poses.map((q) => [q[0], q[1], q[2], q[3]] as [number, number, number, number])
         : undefined;
@@ -156,13 +349,16 @@ export function mapRoomSnapshotToLiveFrame(
       const eliminated = Boolean(
         p.is_eliminated || actionState === 'eliminated' || actionState === 'ghost',
       );
+      const accessory = (p.accessory && p.accessory.trim() ? p.accessory.trim() : 'none') as
+        | HCPlushieAccessory
+        | 'bowtie';
 
       return {
         id: p.id,
         name: p.name,
         plushieId: p.plushie_type,
-        color: null,
-        accessory: 'none' as HCPlushieAccessory,
+        color: p.color ?? null,
+        accessory,
         x: px,
         y: pz,
         z: pyUp,
@@ -170,6 +366,7 @@ export function mapRoomSnapshotToLiveFrame(
         vy: vz,
         yaw: resolveYaw(p),
         stamina: p.stamina,
+        maxStamina: p.max_stamina,
         actionState,
         heldItem,
         heldItemName,
@@ -179,8 +376,18 @@ export function mapRoomSnapshotToLiveFrame(
         rig_poses: rigPoses,
         rigPoses,
         muscleStrength,
-        grabLeft: actionState === 'grabbing',
-        grabRight: actionState === 'grabbing' || Boolean(held),
+        dizzy: typeof p.dizzy === 'number' && Number.isFinite(p.dizzy) ? p.dizzy : 0,
+        koRemaining:
+          typeof p.ko_remaining === 'number' && Number.isFinite(p.ko_remaining)
+            ? p.ko_remaining
+            : 0,
+        teamId: mapTeamId(p.team_id),
+        teamIndex: typeof p.team_id === 'number' ? p.team_id : null,
+        isBot: Boolean(p.is_bot),
+        grabLeft: Boolean(p.grab_left_active || actionState === 'grabbing'),
+        grabRight: Boolean(
+          p.grab_right_active || actionState === 'grabbing' || Boolean(resolvedHeldItem),
+        ),
       };
     }),
     groundItems,

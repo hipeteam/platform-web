@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three';
 import type { Plushie3DRig, Plushie3DState } from '../plushie3DBuilder';
+import { blendTier1RigPoses } from '../rigPoseMath';
 
 export type AnimationState =
   | 'idle'
@@ -155,38 +156,27 @@ export class PlushieAnimationController {
 
     if (this.transitionProgress < 1.0) {
       this.transitionProgress = Math.min(1.0, this.transitionProgress + deltaTime / this.transitionDuration);
-      
-      if (this.transitionProgress >= 1.0) {
-        this.currentState = this.targetState;
-      }
+      if (this.transitionProgress >= 1.0) this.currentState = this.targetState;
     }
-
     if (this.rig.mixer && !this.reducedMotion) {
       this.rig.mixer.update(Math.min(deltaTime, 1 / 30));
     }
-
     this.updateAccessoryAnimations(deltaTime, state);
     this.updateProceduralAnimations(state);
   }
 
   private updateAccessoryAnimations(_deltaTime: number, _state: Plushie3DState): void {
     if (!this.rig.accessoryGroup || this.accessoryName === 'none') return;
-
     const offsets = accessoryOffsets[this.accessoryName];
     if (!offsets) return;
-
     const t = this.timeAccumulator;
-
     this.rig.accessoryGroup.traverse((obj: THREE.Object3D) => {
       if (!(obj instanceof THREE.Mesh)) return;
-
       if (offsets.crown) {
         obj.position.y += Math.sin(t * 3) * offsets.crown.bounce * 0.02;
         obj.rotation.z += Math.sin(t * 2) * offsets.crown.sway * 0.01;
       }
-      if (offsets.sunglasses) {
-        obj.position.x += Math.sin(t * 4) * offsets.sunglasses.slide * 0.01;
-      }
+      if (offsets.sunglasses) obj.position.x += Math.sin(t * 4) * offsets.sunglasses.slide * 0.01;
       if (offsets.headphones) {
         obj.rotation.z += Math.sin(t * 2.5) * offsets.headphones.sway * 0.02;
         obj.rotation.y += Math.sin(t * 1.5) * offsets.headphones.rotate * 0.01;
@@ -296,9 +286,7 @@ export class PlushieAnimationController {
   }
 
   /**
-   * Bind 6 quaternion từ Rapier server trực tiếp vào bone transforms.
-   * Thứ tự: [torso, head, left_arm, right_arm, left_foot, right_foot]
-   * Khi có rig_poses thật từ server, gọi hàm này thay vì update() procedural.
+   * Bind 12 Tier-1 (or legacy 6) quaternions from Rapier server directly into bone transforms.
    */
   applyRigPoses(rigPoses: Array<[number, number, number, number]>, blendWeight = 1.0): void {
     if (!this.rig || rigPoses.length < 6 || blendWeight <= 0.001) return;
@@ -306,6 +294,18 @@ export class PlushieAnimationController {
       this.activeAction.stop();
       this.activeAction = null;
     }
+
+    if (rigPoses.length >= 12 && this.rig.bones) {
+      const boneMap: Partial<Record<string, THREE.Object3D>> = { ...this.rig.bones };
+      if (this.rig.group) {
+        this.rig.group.traverse((obj) => {
+          if (obj instanceof THREE.Bone) boneMap[obj.name] = obj;
+        });
+      }
+      blendTier1RigPoses(boneMap, rigPoses, this.rig.group.quaternion, blendWeight);
+      return;
+    }
+
     const canonicalOrder: Array<'torso' | 'head' | 'left_arm' | 'right_arm' | 'left_foot' | 'right_foot'> = [
       'torso', 'head', 'left_arm', 'right_arm', 'left_foot', 'right_foot',
     ];
@@ -325,32 +325,17 @@ export class PlushieAnimationController {
     const localQ = new THREE.Quaternion();
     const w = Math.max(0, Math.min(1, blendWeight));
 
-    const isDescendantOf = (node: THREE.Object3D, ancestor: THREE.Object3D): boolean => {
-      let cur = node.parent;
-      while (cur) {
-        if (cur === ancestor) return true;
-        if (cur === this.rig.group) return false;
-        cur = cur.parent;
-      }
-      return false;
-    };
-
     rigPoses.slice(0, 6).forEach((q, i) => {
       const bone = this.rig.bones?.[canonicalOrder[i]] ?? this.rig[legacyOrder[i]];
       if (!(bone instanceof THREE.Object3D)) return;
-
       worldQ.set(q[0], q[1], q[2], q[3]).normalize();
-      if (i > 0 && torsoBone instanceof THREE.Object3D && isDescendantOf(bone, torsoBone)) {
+      if (i > 0 && torsoBone instanceof THREE.Object3D && bone.parent === torsoBone) {
         localQ.copy(invWorldTorsoQ).multiply(worldQ);
       } else {
         localQ.copy(invGroupQ).multiply(worldQ);
       }
-
-      if (w >= 0.99) {
-        bone.quaternion.copy(localQ);
-      } else {
-        bone.quaternion.slerp(localQ, w);
-      }
+      if (w >= 0.99) bone.quaternion.copy(localQ);
+      else bone.quaternion.slerp(localQ, w);
     });
   }
 

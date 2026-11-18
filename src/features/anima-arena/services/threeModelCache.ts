@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { BeastArchetype, BeastElement, BeastRarity, BeastVariant } from '../types/beast.types';
 import { BEAST_CATALOG } from './beastCatalog';
@@ -62,6 +63,9 @@ let loaderInstance: GLTFLoader | null = null;
 function getLoader(): GLTFLoader {
   if (!loaderInstance) {
     loaderInstance = new GLTFLoader();
+    if (typeof loaderInstance.setMeshoptDecoder === 'function') {
+      loaderInstance.setMeshoptDecoder(MeshoptDecoder);
+    }
   }
   return loaderInstance;
 }

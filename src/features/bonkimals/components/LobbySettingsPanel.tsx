@@ -1,0 +1,497 @@
+import React from 'react';
+import {
+  Box,
+  Button,
+  Chip,
+  Paper,
+  Slider,
+  Stack,
+  Switch,
+  Tab,
+  Tabs,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { Check as CheckIcon } from '@mui/icons-material';
+import { Plushie360Preview3D } from '../three/Plushie360Preview3D';
+import type { PlushieMeshStyle } from '../three/plushie3DBuilder';
+import {
+  PLUSHIES,
+  PLUSHIE_COLOR_SWATCHES,
+  SOCKET_ACCESSORIES,
+  type HCSocketAccessoryId,
+} from '../theme';
+import { HC_MAPS, HC_MIN_PLAYERS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
+
+export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
+  { id: 'party_cup', label: 'Party Cup', viLabel: 'Party Cup' },
+  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Màu' },
+  { id: 'plushie_knockout', label: 'Knockout', viLabel: 'Đấu Trường' },
+  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh Kẹo' },
+];
+
+export const BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{ id: 'chill' | 'normal' | 'chaotic'; label: string; viLabel: string }> = [
+  { id: 'chill', label: 'Chill', viLabel: 'Dễ' },
+  { id: 'normal', label: 'Normal', viLabel: 'Vừa' },
+  { id: 'chaotic', label: 'Chaotic', viLabel: 'Hỗn loạn' },
+];
+
+export const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDesc: string; desc: string }> = {
+  bo: { name: 'Hip Bump', viName: 'Lướt Mông 180°', desc: 'Knocks rivals behind & beside', viDesc: 'Xoay người hất văng đối thủ' },
+  miu: { name: 'Quick Pounce', viName: 'Vồ Nhanh', desc: 'Lunges forward fast', viDesc: 'Lao vồ tới phá nhịp đối thủ' },
+  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps', viDesc: 'Bật cao vượt bẫy & ô sụp' },
+  bep: { name: 'Sonic Quack', viName: 'Quác Sóng Âm', desc: 'Pushes rivals in 360°', viDesc: 'Phát sóng âm đẩy xung quanh' },
+  com: { name: 'Puff Shield', viName: 'Lưỡi Kéo / Phồng Má', desc: 'Pulls items or reflects bumps', viDesc: 'Phồng má đẩy hoặc kéo vật phẩm' },
+  bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn', desc: 'Rolls fast knocking rivals', viDesc: 'Lăn nhanh hất ngã đối thủ' },
+  hatde: { name: 'Tangerine Drop', viName: 'Quýt May Mắn', desc: 'Drops mini candies & peel', viDesc: 'Thả quýt kẹo nhỏ & vỏ trơn' },
+  bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers rivals', viDesc: 'Sóng rung làm đối thủ choáng' },
+};
+
+export function canStartLobbyMatch(
+  players: ReadonlyArray<HCRoomPlayer>,
+  botCount: number,
+  isLocalBotRoom: boolean,
+): boolean {
+  if (isLocalBotRoom) return true;
+  const totalParticipants = players.length + Math.max(0, botCount);
+  return totalParticipants >= HC_MIN_PLAYERS && players.every((p) => p.is_host || p.ready);
+}
+
+export function buildDisplayRoster(
+  players: ReadonlyArray<HCRoomPlayer>,
+  botCount: number,
+  teamMode: boolean,
+): Array<HCRoomPlayer> {
+  const result = [...players];
+  const existingBots = players.filter((p) => p.is_bot).length;
+  const missingBots = Math.max(0, botCount - existingBots);
+  for (let i = 0; i < missingBots; i += 1) {
+    result.push({
+      player_id: `preview-bot-${i + 1}`,
+      display_name: `Bot ${existingBots + i + 1}`,
+      is_host: false,
+      ready: true,
+      connected: true,
+      is_bot: true,
+      team_id: teamMode ? (result.length % 2) : null,
+    });
+  }
+  return result;
+}
+
+export interface LobbySettingsPanelProps {
+  vi: boolean;
+  isHost: boolean;
+  isLocalBotRoom: boolean;
+  busy: string | null;
+  meId: string | null;
+  maxPlayers: number;
+  players: HCRoomPlayer[];
+  myReady: boolean;
+  myTeamId: number | null;
+  selectedPlushieId: string;
+  selectedColor: string | null;
+  selectedAccessory: HCSocketAccessoryId;
+  selectedLobbyMode: HCRoomModeChoice;
+  selectedMapId: HCMapId;
+  teamMode: boolean;
+  botCount: number;
+  botDifficulty: string;
+  skillsEnabled: boolean;
+  meshStyle: PlushieMeshStyle;
+  reducedMotion: boolean;
+  mobileTab: 'character' | 'match';
+  onMobileTabChange: (tab: 'character' | 'match') => void;
+  onSelectPlushie: (id: string) => void;
+  onSelectColor: (color: string | null) => void;
+  onSelectAccessory: (acc: HCSocketAccessoryId) => void;
+  onSelectMode: (mode: HCRoomModeChoice) => void;
+  onSelectMap: (mapId: HCMapId) => void;
+  onToggleTeamMode: (enabled: boolean) => void;
+  onSelectTeam: (teamId: number | null) => void;
+  onConfigureBots: (count: number, difficulty: string) => void;
+  onToggleSkills: (enabled: boolean) => void;
+  onStart: () => void;
+  onReady: (ready: boolean) => void;
+}
+
+export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.Element {
+  const {
+    vi, isHost, isLocalBotRoom, busy, meId, maxPlayers, players, myReady, myTeamId,
+    selectedPlushieId, selectedColor, selectedAccessory, selectedLobbyMode, selectedMapId,
+    teamMode, botCount, botDifficulty, skillsEnabled, meshStyle, reducedMotion,
+    mobileTab, onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
+    onSelectMode, onSelectMap, onToggleTeamMode, onSelectTeam, onConfigureBots,
+    onToggleSkills, onStart, onReady,
+  } = props;
+
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const [previewYaw, setPreviewYaw] = React.useState(24);
+  const [previewPitch, setPreviewPitch] = React.useState(8);
+  const [showAllMaps, setShowAllMaps] = React.useState(selectedLobbyMode === 'party_cup');
+
+  const panelSx = {
+    borderRadius: '20px',
+    backdropFilter: 'blur(12px)',
+    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
+    border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(203, 213, 225, 0.85)',
+    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.4)' : '0 16px 40px rgba(15, 23, 42, 0.1)',
+  };
+
+  const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
+  const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
+  const subMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
+  const mapsToShow = showAllMaps || selectedLobbyMode === 'party_cup'
+    ? HC_MAPS
+    : HC_MAPS.filter((m) => m.mode === subMode);
+  const effectiveTeamMode = teamMode || selectedLobbyMode === 'gummy_candy_rush';
+  const roster = buildDisplayRoster(players, botCount, effectiveTeamMode);
+  const canStart = canStartLobbyMatch(players, botCount, isLocalBotRoom);
+
+  return (
+    <Box
+      sx={{
+        position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none',
+        display: 'flex', flexDirection: { xs: 'column', md: 'row' },
+        justifyContent: { xs: 'flex-end', md: 'space-between' },
+        alignItems: { xs: 'stretch', md: 'center' },
+        px: { xs: 1, sm: 2.5 }, pt: { xs: 7, md: 8 }, pb: { xs: 1.25, md: 2.5 }, gap: 1,
+      }}
+    >
+      <Box sx={{ display: { xs: 'flex', md: 'none' }, justifyContent: 'center', pointerEvents: 'auto' }}>
+        <Paper elevation={0} sx={{ ...panelSx, borderRadius: '999px', px: 0.75 }}>
+          <Tabs
+            value={mobileTab}
+            onChange={(_, val: 'character' | 'match') => onMobileTabChange(val)}
+            sx={{ minHeight: 34, '& .MuiTab-root': { minHeight: 34, py: 0.4, fontWeight: 800, fontSize: '0.76rem' } }}
+          >
+            <Tab value="character" label={vi ? 'Nhân vật' : 'Character'} />
+            <Tab value="match" label={vi ? 'Trận đấu' : 'Match'} />
+          </Tabs>
+        </Paper>
+      </Box>
+
+      {/* Left: Plushie360Preview3D + Species + Swatches + 5 Accessories */}
+      <Paper
+        elevation={0}
+        sx={{
+          ...panelSx,
+          width: { xs: '100%', md: 304 },
+          maxHeight: { xs: '46dvh', md: 'calc(100dvh - 104px)' },
+          overflowY: 'auto', overflowX: 'hidden', p: 1.5, pointerEvents: 'auto',
+          display: { xs: mobileTab === 'character' ? 'flex' : 'none', md: 'flex' },
+          flexDirection: 'column', gap: 1,
+        }}
+      >
+        <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+          <Box data-testid="lobby-plushie-360-preview" sx={{ flexShrink: 0, borderRadius: 2, overflow: 'hidden' }}>
+            <Plushie360Preview3D
+              plushieId={selectedPlushieId}
+              customColor={selectedColor}
+              accessory={selectedAccessory}
+              meshStyle={meshStyle}
+              size={108}
+              yawDeg={previewYaw}
+              pitchDeg={previewPitch}
+              onYawChange={setPreviewYaw}
+              onPitchChange={setPreviewPitch}
+              vi={vi}
+              reducedMotion={reducedMotion}
+            />
+          </Box>
+          <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 900 }} noWrap>
+              {activePlushie.emoji} {activePlushie.name}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25 }}>
+              {vi ? activeSkill.viName : activeSkill.name}
+            </Typography>
+            <Slider
+              size="small"
+              min={0}
+              max={359}
+              value={previewYaw}
+              onChange={(_, v) => setPreviewYaw(typeof v === 'number' ? v : v[0])}
+              aria-label={vi ? 'Xoay 360°' : 'Rotate 360°'}
+              sx={{ mt: 0.5, py: 0.5 }}
+            />
+          </Box>
+        </Stack>
+
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.6 }}>
+          {PLUSHIES.map((pl) => {
+            const selected = pl.id === selectedPlushieId;
+            return (
+              <Box
+                key={pl.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                onClick={() => onSelectPlushie(pl.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectPlushie(pl.id); } }}
+                sx={{
+                  position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center',
+                  py: 0.55, px: 0.25, borderRadius: '10px', cursor: 'pointer',
+                  border: selected ? `2px solid ${theme.palette.primary.main}` : '1px solid transparent',
+                  bgcolor: selected ? (isDark ? 'rgba(56,189,248,0.16)' : 'rgba(3,105,161,0.1)') : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)'),
+                }}
+              >
+                {selected && <CheckIcon sx={{ position: 'absolute', top: 2, right: 2, fontSize: 11, color: 'primary.main' }} />}
+                <Typography sx={{ fontSize: '1.05rem', lineHeight: 1.1 }}>{pl.emoji}</Typography>
+                <Typography sx={{ fontSize: '0.66rem', fontWeight: 700 }} noWrap>{pl.name}</Typography>
+              </Box>
+            );
+          })}
+        </Box>
+
+        <Stack direction="row" spacing={0.6} flexWrap="wrap" useFlexGap alignItems="center">
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, mr: 0.5 }}>
+            {vi ? 'Màu:' : 'Fur:'}
+          </Typography>
+          {PLUSHIE_COLOR_SWATCHES.map((sw) => {
+            const active = selectedColor === sw.color;
+            return (
+              <Tooltip key={sw.id} title={vi ? sw.viLabel : sw.label} arrow>
+                <Box
+                  role="button"
+                  tabIndex={0}
+                  aria-label={vi ? sw.viLabel : sw.label}
+                  onClick={() => onSelectColor(sw.color)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectColor(sw.color); } }}
+                  sx={{
+                    width: 20, height: 20, borderRadius: '50%', cursor: 'pointer',
+                    bgcolor: sw.color ?? activePlushie.color,
+                    border: active ? '2.5px solid #fff' : '1px solid rgba(148,163,184,0.6)',
+                    boxShadow: active ? `0 0 0 2px ${theme.palette.primary.main}` : 'none',
+                  }}
+                />
+              </Tooltip>
+            );
+          })}
+        </Stack>
+
+        <Stack direction="row" spacing={0.4} flexWrap="wrap" useFlexGap>
+          {SOCKET_ACCESSORIES.map((acc) => {
+            const active = selectedAccessory === acc.id;
+            return (
+              <Chip
+                key={acc.id}
+                size="small"
+                data-testid={`accessory-chip-${acc.id}`}
+                label={acc.id === 'none' ? (vi ? 'Không' : 'None') : `${acc.icon} ${vi ? acc.viLabel : acc.label}`}
+                onClick={() => onSelectAccessory(acc.id)}
+                color={active ? 'primary' : 'default'}
+                variant={active ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 700, fontSize: '0.68rem', cursor: 'pointer' }}
+              />
+            );
+          })}
+        </Stack>
+      </Paper>
+
+      {/* Right: Modes + 12 Maps + Teams + Bots + Roster + Start/Ready */}
+      <Paper
+        elevation={0}
+        sx={{
+          ...panelSx,
+          width: { xs: '100%', md: 326 },
+          maxHeight: { xs: '46dvh', md: 'calc(100dvh - 104px)' },
+          overflowY: 'auto', overflowX: 'hidden', p: 1.5, pointerEvents: 'auto',
+          display: { xs: mobileTab === 'match' ? 'flex' : 'none', md: 'flex' },
+          flexDirection: 'column', gap: 1,
+        }}
+      >
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.6 }}>
+          {ROOM_MODE_OPTIONS.map((opt) => (
+            <Button
+              key={opt.id}
+              size="small"
+              disabled={!isHost && !isLocalBotRoom}
+              variant={selectedLobbyMode === opt.id ? 'contained' : 'outlined'}
+              onClick={() => onSelectMode(opt.id)}
+              sx={{ borderRadius: '10px', fontWeight: 800, fontSize: '0.74rem', py: 0.55 }}
+            >
+              {vi ? opt.viLabel : opt.label}
+            </Button>
+          ))}
+        </Box>
+
+        <Box>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800 }}>
+              {vi ? `Bản đồ (${mapsToShow.length}/12)` : `Maps (${mapsToShow.length}/12)`}
+            </Typography>
+            <Chip
+              size="small"
+              label={showAllMaps ? (vi ? 'Theo chế độ' : 'By mode') : (vi ? 'Xem cả 12' : 'Show all 12')}
+              onClick={() => setShowAllMaps((s) => !s)}
+              sx={{ height: 20, fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+            />
+          </Stack>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.5, maxHeight: 132, overflowY: 'auto' }}>
+            {mapsToShow.map((m) => {
+              const active = selectedMapId === m.id;
+              return (
+                <Box
+                  key={m.id}
+                  role="button"
+                  tabIndex={0}
+                  data-testid={`map-card-${m.id}`}
+                  onClick={() => { if (isHost || isLocalBotRoom) onSelectMap(m.id); }}
+                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && (isHost || isLocalBotRoom)) { e.preventDefault(); onSelectMap(m.id); } }}
+                  sx={{
+                    p: 0.65, borderRadius: '10px', cursor: isHost || isLocalBotRoom ? 'pointer' : 'default',
+                    border: active ? `2px solid ${theme.palette.primary.main}` : '1px solid rgba(148,163,184,0.28)',
+                    bgcolor: active ? (isDark ? 'rgba(56,189,248,0.14)' : 'rgba(3,105,161,0.08)') : 'transparent',
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 800 }} noWrap>
+                    {m.thumbnail} {vi ? m.viLabel : m.label}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+
+        {/* Team Mode 2v2 / 4v4 + Red/Blue Switcher */}
+        <Stack spacing={0.5}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="caption" sx={{ fontWeight: 800 }}>
+              {vi ? 'Chia đội 2v2 / 4v4' : 'Team Mode (2v2 / 4v4)'}
+            </Typography>
+            <Switch
+              size="small"
+              checked={effectiveTeamMode}
+              disabled={!isHost && !isLocalBotRoom || selectedLobbyMode === 'gummy_candy_rush'}
+              onChange={(e) => onToggleTeamMode(e.target.checked)}
+            />
+          </Stack>
+          {effectiveTeamMode && (
+            <Stack direction="row" spacing={0.6}>
+              <Button
+                size="small"
+                fullWidth
+                variant={myTeamId === 0 ? 'contained' : 'outlined'}
+                color="error"
+                onClick={() => onSelectTeam(0)}
+                sx={{ borderRadius: '999px', fontWeight: 800, fontSize: '0.72rem' }}
+              >
+                {vi ? 'Đội Đỏ' : 'Red Team'}
+              </Button>
+              <Button
+                size="small"
+                fullWidth
+                variant={myTeamId === 1 ? 'contained' : 'outlined'}
+                color="info"
+                onClick={() => onSelectTeam(1)}
+                sx={{ borderRadius: '999px', fontWeight: 800, fontSize: '0.72rem' }}
+              >
+                {vi ? 'Đội Xanh' : 'Blue Team'}
+              </Button>
+            </Stack>
+          )}
+        </Stack>
+
+        {/* AI Bots (0-7) + Difficulty */}
+        <Stack spacing={0.5}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="caption" sx={{ fontWeight: 800 }}>
+              {vi ? `Bot AI: ${botCount}` : `AI Bots: ${botCount}`}
+            </Typography>
+            <Stack direction="row" spacing={0.4}>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={(!isHost && !isLocalBotRoom) || botCount <= 0}
+                onClick={() => onConfigureBots(Math.max(0, botCount - 1), botDifficulty)}
+                sx={{ minWidth: 28, px: 0.5, py: 0.1, fontWeight: 900 }}
+              >
+                -
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={(!isHost && !isLocalBotRoom) || botCount >= 7}
+                onClick={() => onConfigureBots(Math.min(7, botCount + 1), botDifficulty)}
+                sx={{ minWidth: 28, px: 0.5, py: 0.1, fontWeight: 900 }}
+              >
+                +
+              </Button>
+            </Stack>
+          </Stack>
+          {botCount > 0 && (
+            <Stack direction="row" spacing={0.5}>
+              {BOT_DIFFICULTY_OPTIONS.map((d) => (
+                <Chip
+                  key={d.id}
+                  size="small"
+                  label={vi ? d.viLabel : d.label}
+                  color={botDifficulty === d.id ? 'secondary' : 'default'}
+                  variant={botDifficulty === d.id ? 'filled' : 'outlined'}
+                  onClick={() => { if (isHost || isLocalBotRoom) onConfigureBots(botCount, d.id); }}
+                  sx={{ flex: 1, fontWeight: 800, fontSize: '0.68rem', cursor: 'pointer' }}
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
+
+        <Stack direction="row" alignItems="center" justifyContent="space-between">
+          <Typography variant="caption" sx={{ fontWeight: 700 }}>{vi ? 'Kỹ năng thú' : 'Plushie skills'}</Typography>
+          <Switch checked={skillsEnabled} onChange={(e) => onToggleSkills(e.target.checked)} size="small" />
+        </Stack>
+
+        {/* Roster */}
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+            {vi ? `Thành viên (${roster.length}/${maxPlayers})` : `Roster (${roster.length}/${maxPlayers})`}
+          </Typography>
+          <Stack direction="row" spacing={0.45} flexWrap="wrap" useFlexGap sx={{ mt: 0.4 }}>
+            {roster.map((p) => {
+              const isMe = p.player_id === meId;
+              const teamTag = p.team_id === 0 ? '🔴' : p.team_id === 1 ? '🔵' : '';
+              const roleTag = p.is_bot ? '🤖' : p.is_host ? '👑' : p.ready ? '✓' : '…';
+              return (
+                <Chip
+                  key={p.player_id}
+                  size="small"
+                  label={`${teamTag}${p.display_name}${isMe ? ' (YOU)' : ''} ${roleTag}`}
+                  variant={isMe ? 'filled' : 'outlined'}
+                  color={isMe ? 'primary' : p.ready ? 'success' : 'default'}
+                  sx={{ fontWeight: 700, fontSize: '0.68rem', maxWidth: '100%' }}
+                />
+              );
+            })}
+          </Stack>
+        </Box>
+
+        {isHost ? (
+          <Button
+            variant="contained"
+            size="large"
+            fullWidth
+            onClick={onStart}
+            disabled={busy !== null || !canStart}
+            sx={{ borderRadius: '999px', fontWeight: 800, py: 0.95 }}
+          >
+            {vi ? 'Bắt đầu trận' : 'Start match'}
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            size="large"
+            fullWidth
+            onClick={() => onReady(!myReady)}
+            disabled={busy !== null}
+            sx={{ borderRadius: '999px', fontWeight: 800, py: 0.95 }}
+          >
+            {myReady ? (vi ? 'Hủy sẵn sàng' : 'Unready') : (vi ? 'Sẵn sàng' : 'Ready')}
+          </Button>
+        )}
+      </Paper>
+    </Box>
+  );
+}

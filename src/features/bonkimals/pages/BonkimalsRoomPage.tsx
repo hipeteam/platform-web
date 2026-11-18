@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -13,157 +12,70 @@ import {
   LinearProgress,
   Paper,
   Stack,
-  Switch,
-  Tab,
-  Tabs,
   Tooltip,
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import {
-  Check as CheckIcon,
   ContentCopy as ContentCopyIcon,
-  ViewInAr as ViewInArIcon,
   Layers as LayersIcon,
-  VolumeUp as VolumeUpIcon,
+  ViewInAr as ViewInArIcon,
   VolumeOff as VolumeOffIcon,
+  VolumeUp as VolumeUpIcon,
 } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getApiErrorMessage } from '@/services/api';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
-import {
-  getBonkimalsRoom,
-  joinBonkimalsRoom,
-  leaveBonkimalsRoom,
-} from '../api/bonkimalsApi';
-import { moveFlags, useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
+import { getApiErrorMessage } from '@/services/api';
+import { getBonkimalsRoom, joinBonkimalsRoom, leaveBonkimalsRoom } from '../api/bonkimalsApi';
+import type { ActiveEmoteToast } from '../components/EmoteWheelHud';
+import { LobbySettingsPanel } from '../components/LobbySettingsPanel';
+import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
+import { ObliqueArena25D } from '../components/ObliqueArena25D';
+import { burstConfetti } from '../components/ParticleSystem';
+import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
+import { useBonkimalsInput } from '../hooks/useBonkimalsInput';
+import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
+import { buildHudFromRoomSnapshot, normalizeBmPhase, resolveBmMapId, useRoomMatchLoop } from '../hooks/useRoomMatchLoop';
 import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
 import { useWasmPrediction } from '../hooks/useWasmPrediction';
-import { mapBmPlayerState, mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
-import type { PredictedFrame } from '../lib/wasmPrediction';
-
-
-import { ResultsPodium, type PodiumPlacement } from '../components/ResultsPodium';
-import { ChaosCardOverlay } from '../components/ChaosCardOverlay';
-import { VirtualJoystick } from '../components/VirtualJoystick';
-import {
-  GUMMY_TILE_COLORS,
-  PLUSHIES,
-  PLUSHIE_ACCESSORIES,
-  PLUSHIE_COLOR_SWATCHES,
-  type HCPlushieAccessory,
-} from '../theme';
 import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRenderMode } from '../lib/useRenderMode';
-import { burstConfetti, spawnHitSparks } from '../components/ParticleSystem';
-import {
-  BonkimalsDiorama3D,
-  mapPhysicsStateToLiveFrame,
-  type LiveRenderFrame,
-} from '../three/BonkimalsDiorama3D';
-import { ObliqueArena25D } from '../components/ObliqueArena25D';
-import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
-import {
-  HC_CR_ROUNDS,
-  HC_MAPS,
-  HC_MIN_PLAYERS,
-  getMapsForMode,
-  type HCGameMode,
-  type HCMapId,
-  type HCPlushieId,
-  type HCRoomInfo,
-} from '../types';
-import type { InputRingBuffer } from '../transport/inputBuffer';
-import type { BMPhase, ClientInput, RoomSnapshot } from '../transport/roomSnapshot';
+import { normalizeAccessoryForAvatar, PLUSHIES, SOCKET_ACCESSORIES, type HCSocketAccessoryId } from '../theme';
+import { BonkimalsDiorama3D, type LiveRenderFrame } from '../three/BonkimalsDiorama3D';
+import type { BMGameMode, BMMapId, RoomSnapshot } from '../transport/roomSnapshot';
+import { getMapsForMode, type HCGameMode, type HCMapId, type HCRoomInfo, type HCRoomModeChoice } from '../types';
 
-type HCRoomModeChoice = HCGameMode | 'party_cup';
-
-const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
-  { id: 'party_cup', label: 'Party Cup', viLabel: 'Party Cup' },
-  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Màu' },
-  { id: 'plushie_knockout', label: 'Knockout', viLabel: 'Đấu Trường' },
-  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh Kẹo' },
-];
-
-const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDesc: string; desc: string }> = {
-  bo: { name: 'Hip Bump', viName: 'Lướt Mông 180°', desc: 'Knocks rivals behind and beside you', viDesc: 'Xoay người hất văng đối thủ xung quanh' },
-  miu: { name: 'Quick Pounce', viName: 'Vồ Nhanh', desc: 'Lunges forward to disrupt carriers', viDesc: 'Lao vồ tới phá nhịp đối thủ' },
-  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps & falling tiles', viDesc: 'Bật cao vượt bẫy & ô sắp sụp' },
-  bep: { name: 'Sonic Quack', viName: 'Quác Sóng Âm', desc: 'Pushes nearby rivals in 360°', viDesc: 'Phát sóng âm đẩy lùi xung quanh 360°' },
-  com: { name: 'Puff Shield', viName: 'Phồng Má Phản Đòn', desc: 'Reflects bumps while puffed', viDesc: 'Phản lại lực đẩy khi bị húc' },
-  bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn Bông Xù', desc: 'Rolls fast knocking rivals aside', viDesc: 'Lăn nhanh hất ngã đối thủ trên đường' },
-  hatde: { name: 'Tangerine Drop', viName: 'Quýt Vỏ Trơn', desc: 'Drops slippery peel behind', viDesc: 'Thả vỏ quýt làm trơn đối thủ' },
-  bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers nearby rivals', viDesc: 'Sóng rung làm đối thủ lảo đảo' },
-};
-
-function readLocalGuestName(): string {
+function readStorage(key: string, fallback: string): string {
   try {
-    const saved = localStorage.getItem('bonkimals_guest_name');
-    if (saved && saved.trim()) return saved.trim();
+    const val = localStorage.getItem(key);
+    if (val && val.trim()) return val.trim();
   } catch { /* ignore */ }
-  return 'Bạn';
+  return fallback;
 }
 
 function readSavedPlushie(): string {
-  try {
-    const saved = localStorage.getItem('bonkimals_plushie_id');
-    if (saved && PLUSHIES.some((p) => p.id === saved)) return saved;
-  } catch { /* ignore */ }
-  return PLUSHIES[0].id;
+  const saved = readStorage('bonkimals_plushie_id', '');
+  return PLUSHIES.some((p) => p.id === saved) ? saved : PLUSHIES[0].id;
 }
 
-function readSavedColor(): string | null {
-  try {
-    return localStorage.getItem('bonkimals_plushie_color');
-  } catch { return null; }
-}
-
-function readSavedAccessory(): HCPlushieAccessory {
-  try {
-    const saved = localStorage.getItem('bonkimals_plushie_accessory');
-    if (saved && PLUSHIE_ACCESSORIES.some((a) => a.id === saved)) {
-      return saved as HCPlushieAccessory;
-    }
-  } catch { /* ignore */ }
-  return 'none';
+function readSavedAccessory(): HCSocketAccessoryId {
+  const saved = readStorage('bonkimals_plushie_accessory', 'none');
+  if (saved === 'ribbon') return 'bowtie';
+  return SOCKET_ACCESSORIES.some((a) => a.id === saved) ? (saved as HCSocketAccessoryId) : 'none';
 }
 
 function resolveModeFromRoomCode(code: string): HCRoomModeChoice {
   if (code.includes('PLUSHIE_KNOCKOUT')) return 'plushie_knockout';
   if (code.includes('GUMMY_CANDY_RUSH')) return 'gummy_candy_rush';
   if (code.includes('COLOR_RUSH')) return 'color_rush';
-  try {
-    const saved = localStorage.getItem('bonkimals_game_mode');
-    if (saved === 'plushie_knockout' || saved === 'gummy_candy_rush' || saved === 'color_rush' || saved === 'party_cup') {
-      return saved;
-    }
-  } catch { /* ignore */ }
+  const saved = readStorage('bonkimals_game_mode', 'party_cup');
+  if (saved === 'plushie_knockout' || saved === 'gummy_candy_rush' || saved === 'color_rush' || saved === 'party_cup') return saved;
   return 'party_cup';
 }
 
-/** Map Rust `BMPhase` to the uppercase phase strings the renderer/HUD expect. */
-const BM_PHASE_TO_HUD: Record<BMPhase, string> = {
-  lobby: 'WAITING',
-  countdown: 'COUNTDOWN',
-  scramble: 'SCRAMBLE',
-  round_end: 'RESOLVE',
-  match_end: 'FINISHED',
-};
-function normalizeBmPhase(phase: BMPhase): string {
-  return BM_PHASE_TO_HUD[phase] ?? 'SCRAMBLE';
-}
-
-/** Map Rust `RoomState` (snake_case) to the frontend room status vocabulary. */
-function resolveBmMapId(mapId: string | undefined, fallback: HCMapId): HCMapId {
-  if (mapId && getMapsForMode((mapId as HCMapId) ? 'color_rush' : 'color_rush')) {
-    const all = ['gummy_spring_box','tet_candy_tray','steaming_dimsum_table','floating_ducky_tub','boba_milk_tea_factory','toy_train_station','velvet_valley','sweet_canyon','marshmallow_maze','gummy_plains','cotton_peaks','bouncy_arena'];
-    if (all.includes(mapId)) return mapId as HCMapId;
-  }
-  return fallback;
-}
 function roomStateToStatus(state: string): string {
   switch (state) {
     case 'waiting': return 'lobby';
@@ -182,37 +94,33 @@ interface RustRoomPlayer {
   is_host: boolean;
   is_ready: boolean;
   is_guest: boolean;
+  team_id?: number | null;
+  color?: string | null;
+  accessory?: string;
+  is_bot?: boolean;
 }
+
 interface RustRoomInfo {
   room_code?: string;
   room_id?: string;
   state?: string;
-  config?: { max_players?: number };
+  config?: {
+    mode?: HCRoomModeChoice;
+    map_id?: HCMapId;
+    max_players?: number;
+    team_mode?: boolean;
+    bot_count?: number;
+    bot_difficulty?: string;
+  };
   players?: RustRoomPlayer[];
   host_id?: string | null;
 }
 
-/**
- * The Rust `GET /rooms/:code` handler returns `PlayerInfoPublic[]`
- * (`{id, name, ...}`) rather than the frontend `HCRoomPlayer` shape. Normalize it
- * so the lobby renders without a flash of malformed data; the WS `room_state`
- * broadcast keeps it fresh afterwards.
- */
-function normalizeRustRoom(
-  raw: unknown,
-  fallbackCode: string,
-  currentUserId?: string,
-  currentUserName?: string,
-): HCRoomInfo {
+function normalizeRustRoom(raw: unknown, fallbackCode: string, userId?: string, userName?: string): HCRoomInfo {
   const r = (raw ?? {}) as RustRoomInfo;
   const players = Array.isArray(r.players) ? r.players : [];
-  const hasRustShape = players.some((p) => p && typeof p.id === 'string');
-  if (!hasRustShape) return raw as HCRoomInfo;
-  const isMember = players.some(
-    (p) =>
-      (currentUserId && p.id === currentUserId) ||
-      (currentUserName && p.name === currentUserName),
-  );
+  if (!players.some((p) => p && typeof p.id === 'string')) return raw as HCRoomInfo;
+  const isMember = players.some((p) => (userId && p.id === userId) || (userName && p.name === userName));
   return {
     room_code: r.room_code ?? fallbackCode,
     room_id: r.room_id ?? '',
@@ -220,30 +128,24 @@ function normalizeRustRoom(
     status: roomStateToStatus(String(r.state ?? '')),
     player_count: players.length,
     max_players: r.config?.max_players ?? 10,
+    config: r.config,
+    team_mode: r.config?.team_mode,
+    bot_count: r.config?.bot_count,
+    bot_difficulty: r.config?.bot_difficulty,
     players: players.map((p) => ({
       player_id: p.id,
       display_name: p.name,
+      plushie_type: p.plushie_type,
       is_host: p.is_host,
       ready: p.is_ready,
       connected: true,
+      team_id: p.team_id ?? null,
+      color: p.color ?? null,
+      accessory: p.accessory ?? 'none',
+      is_bot: Boolean(p.is_bot),
     })),
     you_are_member: isMember,
   };
-}
-
-interface MatchHudSnapshot {
-  mode: HCGameMode;
-  phase: string;
-  roundNumber: number;
-  maxRounds: number;
-  safeColor: string | null;
-  remainingSec: number;
-  chaosCard: string | null;
-  activeChaosCard?: { id: string; name: string; description: string; rarity: string } | null;
-  mash?: { presses: number; required: number; remaining: number } | null;
-  eliminated?: boolean;
-  hauntCooldownSec?: number;
-  placements: PodiumPlacement[];
 }
 
 export function BonkimalsRoomPage(): React.JSX.Element {
@@ -265,129 +167,51 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
   const [confirmLeave, setConfirmLeave] = React.useState(false);
-  const [mobileLobbyTab, setMobileLobbyTab] = React.useState<'character' | 'match'>('character');
+  const [tutorialOpen, setTutorialOpen] = React.useState(false);
+  const [mobileTab, setMobileTab] = React.useState<'character' | 'match'>('character');
 
-  // Player customization
   const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
-  const [selectedColor, setSelectedColor] = React.useState<string | null>(readSavedColor);
-  const [selectedAccessory, setSelectedAccessory] = React.useState<HCPlushieAccessory>(readSavedAccessory);
-
-  // Match setup
+  const [selectedColor, setSelectedColor] = React.useState<string | null>(() => {
+    try { return localStorage.getItem('bonkimals_plushie_color'); } catch { return null; }
+  });
+  const [selectedAccessory, setSelectedAccessory] = React.useState<HCSocketAccessoryId>(readSavedAccessory);
   const [selectedLobbyMode, setSelectedLobbyMode] = React.useState<HCRoomModeChoice>(() => resolveModeFromRoomCode(roomCode));
   const [selectedMapId, setSelectedMapId] = React.useState<HCMapId>('gummy_spring_box');
+  const [teamMode, setTeamMode] = React.useState(false);
+  const [myTeamId, setMyTeamId] = React.useState<number | null>(0);
+  const [botCount, setBotCount] = React.useState(0);
+  const [botDifficulty, setBotDifficulty] = React.useState('normal');
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
-
-  // Live 60fps simulation refs (zero React re-renders per frame)
-  const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
-  const engineRef = React.useRef<PartyPhysicsEngine | null>(null);
-  const rafSimRef = React.useRef<number>(0);
-  const arenaContainerRef = React.useRef<HTMLDivElement | null>(null);
-  const prevHudPhaseRef = React.useRef<string>('');
-  const inputRef = React.useRef({
-    dx: 0,
-    dy: 0,
-    bump: false,
-    slap: false,
-    grab: false,
-    skill: false,
-    emote: 0,
-    mash: false,
-    haunt: false,
-  });
-  const keysRef = React.useRef<Set<string>>(new Set());
-  // Player id reported by the Rust server (WS welcome / ticket), used to flag "me".
-  const myPlayerIdRef = React.useRef<string | null>(null);
-
-  // Snapshot interpolation for online mode (bypasses PartyPhysicsEngine)
-  const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
-  const rafOnlineRef = React.useRef<number>(0);
-
-  // Client-side prediction (bm-sim wasm) — populated once the room joins.
-  // Refs are used so the socket `onSnapshot` closure and the render loop can
-  // reach the predictor without stale closures or temporal-dead-zone hazards.
-  const reconcilePredictionRef = React.useRef<
-    ((snap: RoomSnapshot, playerId: string, sharedInputBuffer?: InputRingBuffer) => void) | null
-  >(null);
-  const predictFrameRef = React.useRef<
-    | ((
-        move: { dx: number; dy: number },
-        dtSeconds: number,
-        flags?: number,
-        lookYaw?: number,
-        onFixedStep?: (input: ClientInput) => void,
-      ) => PredictedFrame | null)
-    | null
-  >(null);
-  const predictionReadyRef = React.useRef(false);
-  const socketInputBufferRef = React.useRef<InputRingBuffer | undefined>(undefined);
-  const sendClientInputRef = React.useRef<((input: ClientInput) => void) | null>(null);
-  const inActiveMatchRef = React.useRef(false);
-  const activeChaosCardRef = React.useRef<{
-    card: NonNullable<MatchHudSnapshot['activeChaosCard']>;
-    expiresAt: number;
-  } | null>(null);
-
-  // Lightweight HUD state (synced ~5Hz or on phase change)
   const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
+  const [recentEmote, setRecentEmote] = React.useState<ActiveEmoteToast | null>(null);
 
+  const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
+  const arenaContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const myPlayerIdRef = React.useRef<string | null>(null);
+  const prevHudPhaseRef = React.useRef<string>('');
+  const activeChaosRef = React.useRef<{ card: NonNullable<MatchHudSnapshot['activeChaosCard']>; expiresAt: number } | null>(null);
+  const emoteTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
   const isLocalBotRoom = /^(BOT-|LOCAL-)/i.test(roomCode);
   const meId = user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
-  const isHost = !!(room && meId && room.host_player_id === meId);
-  const myMember = room?.players.find((p) => p.player_id === meId);
   const inActiveMatch = !!(hud || room?.status === 'in_match' || room?.status === 'results');
 
-  // Keep map selection valid for the chosen mode
-  React.useEffect(() => {
-    const subMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
-    const validMaps = getMapsForMode(subMode);
-    if (!validMaps.includes(selectedMapId) && validMaps.length > 0) {
-      setSelectedMapId(validMaps[0]);
-    }
-  }, [selectedLobbyMode, selectedMapId]);
-
-  const handleSelectPlushie = (id: string) => {
-    setSelectedPlushieId(id);
-    sound.play('click');
-    try { localStorage.setItem('bonkimals_plushie_id', id); } catch { /* ignore */ }
-  };
-
-  const handleSelectColor = (color: string | null) => {
-    setSelectedColor(color);
-    try {
-      if (color) localStorage.setItem('bonkimals_plushie_color', color);
-      else localStorage.removeItem('bonkimals_plushie_color');
-    } catch { /* ignore */ }
-  };
-
-  const handleSelectAccessory = (acc: HCPlushieAccessory) => {
-    setSelectedAccessory(acc);
-    try { localStorage.setItem('bonkimals_plushie_accessory', acc); } catch { /* ignore */ }
-  };
-
-  const handleSelectLobbyMode = (m: HCRoomModeChoice) => {
-    setSelectedLobbyMode(m);
-    try { localStorage.setItem('bonkimals_game_mode', m); } catch { /* ignore */ }
-  };
+  const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
+  const reconcileRef = React.useRef(prediction.reconcile);
+  reconcileRef.current = prediction.reconcile;
+  const socketBufRef = React.useRef(undefined as ReturnType<typeof useBonkimalsSocket>['inputBuffer'] | undefined);
 
   const loadRoom = React.useCallback(async () => {
     if (!roomCode) return;
     if (isLocalBotRoom) {
-      const playerName = user?.displayName || readLocalGuestName();
-      const playerIdLocal = user?.id ?? 'guest_player';
+      const playerName = user?.displayName || readStorage('bonkimals_guest_name', 'Bạn');
+      const localId = user?.id ?? 'guest_player';
+      setBotCount(3);
       setRoom({
-        room_code: roomCode,
-        room_id: roomCode,
-        host_player_id: playerIdLocal,
-        status: 'lobby',
-        player_count: 4,
-        max_players: 10,
-        you_are_member: true,
-        players: [
-          { player_id: playerIdLocal, display_name: playerName, is_host: true, ready: true, connected: true },
-          { player_id: 'bot_mochi', display_name: 'Mochi Bot', is_host: false, ready: true, connected: true },
-          { player_id: 'bot_com', display_name: 'Cốm Bot', is_host: false, ready: true, connected: true },
-          { player_id: 'bot_xu', display_name: 'Xù Bot', is_host: false, ready: true, connected: true },
-        ],
+        room_code: roomCode, room_id: roomCode, host_player_id: localId, status: 'lobby',
+        player_count: 1, max_players: 10, you_are_member: true, bot_count: 3, bot_difficulty: 'normal',
+        players: [{ player_id: localId, display_name: playerName, is_host: true, ready: true, connected: true, team_id: 0 }],
       });
       setError(null);
       setLoading(false);
@@ -395,22 +219,21 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     }
     if (authStatus === 'loading') return;
     try {
-      const playerName = user?.displayName || readLocalGuestName();
+      const playerName = user?.displayName || readStorage('bonkimals_guest_name', 'Bạn');
       let raw = await getBonkimalsRoom(roomCode);
-      let normalized = normalizeRustRoom(raw, roomCode, user?.id, playerName);
-      if (!normalized.you_are_member) {
-        await joinBonkimalsRoom(roomCode, {
-          playerName,
-          plushieType: selectedPlushieId,
-          isGuest: !user,
-        });
+      let norm = normalizeRustRoom(raw, roomCode, user?.id, playerName);
+      if (!norm.you_are_member) {
+        await joinBonkimalsRoom(roomCode, { playerName, plushieType: selectedPlushieId, isGuest: !user });
         raw = await getBonkimalsRoom(roomCode);
-        normalized = normalizeRustRoom(raw, roomCode, user?.id, playerName);
-        if (!normalized.you_are_member) {
-          normalized = { ...normalized, you_are_member: true };
-        }
+        norm = normalizeRustRoom(raw, roomCode, user?.id, playerName);
+        if (!norm.you_are_member) norm = { ...norm, you_are_member: true };
       }
-      setRoom(normalized);
+      if (norm.config?.mode) setSelectedLobbyMode(norm.config.mode);
+      if (norm.config?.map_id) setSelectedMapId(resolveBmMapId(norm.config.map_id, 'gummy_spring_box'));
+      if (typeof norm.config?.team_mode === 'boolean') setTeamMode(norm.config.team_mode);
+      if (typeof norm.config?.bot_count === 'number') setBotCount(norm.config.bot_count);
+      if (norm.config?.bot_difficulty) setBotDifficulty(norm.config.bot_difficulty);
+      setRoom(norm);
       setError(null);
     } catch (e) {
       setError(getApiErrorMessage(e, vi ? 'Không tải được phòng' : 'Failed to load room'));
@@ -420,7 +243,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   }, [roomCode, isLocalBotRoom, authStatus, user, selectedPlushieId, vi]);
 
   React.useEffect(() => { void loadRoom(); }, [loadRoom]);
-
   React.useEffect(() => {
     const unlock = () => sound.unlock();
     window.addEventListener('pointerdown', unlock, { once: true });
@@ -431,482 +253,199 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     };
   }, []);
 
-  // Online socket support for authenticated rooms
   const socket = useBonkimalsSocket({
     roomCode,
     enabled: !!roomCode && !isLocalBotRoom && Boolean(room?.you_are_member),
-    playerName: user?.displayName || readLocalGuestName(),
+    playerName: user?.displayName || readStorage('bonkimals_guest_name', 'Bạn'),
     plushieType: selectedPlushieId,
     isGuest: !user,
     onRoomState: (payload) => {
+      if (payload.config) {
+        setSelectedLobbyMode(payload.config.mode);
+        setSelectedMapId(resolveBmMapId(payload.config.map_id, 'gummy_spring_box'));
+        setTeamMode(Boolean(payload.config.team_mode));
+        setBotCount(payload.config.bot_count ?? 0);
+        setBotDifficulty(payload.config.bot_difficulty || 'normal');
+      }
+      const myPlayer = payload.players?.find((p) => p.id === (myPlayerIdRef.current ?? meId));
+      if (myPlayer && myPlayer.team_id !== undefined) setMyTeamId(myPlayer.team_id);
       setRoom((prev) => ({
         room_code: payload.room_code || prev?.room_code || roomCode,
         room_id: prev?.room_id ?? '',
         host_player_id: payload.host_id ?? prev?.host_player_id ?? '',
         status: roomStateToStatus(payload.state) || prev?.status || 'lobby',
         player_count: payload.players?.length ?? prev?.player_count ?? 0,
-        max_players: prev?.max_players ?? 10,
+        max_players: payload.config?.max_players ?? prev?.max_players ?? 10,
         players: (payload.players ?? []).map((p) => ({
-          player_id: p.id,
-          display_name: p.name,
-          is_host: p.is_host,
-          ready: p.is_ready,
-          connected: true,
+          player_id: p.id, display_name: p.name, plushie_type: p.plushie_type,
+          is_host: p.is_host, ready: p.is_ready, connected: p.connected ?? true,
+          team_id: p.team_id ?? null, color: p.color ?? null, accessory: p.accessory ?? 'none', is_bot: Boolean(p.is_bot),
         })),
         you_are_member: true,
       }));
     },
-    onPhaseChange: () => {
-      resetBuffer();
-    },
+    onPhaseChange: () => { resetBuffer(); },
     onChaosCard: (card) => {
-      activeChaosCardRef.current = {
-        card: {
-          id: card.id,
-          name: card.name,
-          description: card.name,
-          rarity: 'rare',
-        },
+      activeChaosRef.current = {
+        card: { id: card.id, name: card.name, description: card.name, rarity: 'rare' },
         expiresAt: performance.now() + Math.max(1, card.duration) * 1000,
       };
     },
+    onEmoteTriggered: (ev) => {
+      const sender = room?.players.find((p) => p.player_id === ev.player_id);
+      setRecentEmote({ id: `${ev.player_id}-${Date.now()}`, playerName: sender?.display_name ?? 'Plushie', emoteIndex: ev.emote_index });
+      if (sender?.plushie_type) sound.playSpeciesVocal(sender.plushie_type, 'happy');
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+      emoteTimerRef.current = setTimeout(() => setRecentEmote(null), 2600);
+    },
     onSnapshot: (snap: RoomSnapshot) => {
       pushSnapshot(snap);
-
-      const phase = normalizeBmPhase(snap.phase);
-      const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
       const myId = myPlayerIdRef.current;
-      if (myId) reconcilePredictionRef.current?.(snap, myId, socketInputBufferRef.current);
-      const snapPlayers = snap.players ?? [];
-      const myPlayer = snapPlayers.find((p) => p.id === myId);
-      const myGhost = snap.ghosts?.find((g) => g.player_id === myId);
-      const activeChaos =
-        activeChaosCardRef.current && performance.now() < activeChaosCardRef.current.expiresAt
-          ? activeChaosCardRef.current.card
-          : null;
-      const sorted = [...snapPlayers].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-      const placements = (snap.podium && snap.podium.length > 0)
-        ? snap.podium.map((p) => ({
-            player_id: p.player_id,
-            display_name: p.name,
-            score: p.score,
-            safe_rounds: p.round_wins,
-            rank: p.placement,
-          }))
-        : sorted.map((p, i) => ({
-            player_id: p.id,
-            display_name: p.name,
-            score: p.score,
-            safe_rounds: p.round_wins,
-            rank: i + 1,
-          }));
+      if (myId) reconcileRef.current(snap, myId, socketBufRef.current);
+      const phase = normalizeBmPhase(snap.phase);
+      const activeChaos = activeChaosRef.current && performance.now() < activeChaosRef.current.expiresAt ? activeChaosRef.current.card : null;
       if (phase === 'FINISHED' && prevHudPhaseRef.current !== 'FINISHED' && !reducedMotion && arenaContainerRef.current) {
         burstConfetti(arenaContainerRef.current, 64);
       }
       prevHudPhaseRef.current = phase;
-      setHud({
-        mode: gMode,
-        phase,
-        roundNumber: snap.round_number ?? 1,
-        maxRounds: snap.max_rounds ?? HC_CR_ROUNDS,
-        safeColor: null,
-        remainingSec: Math.max(0, Math.ceil(snap.round_time_remaining ?? 0)),
-        chaosCard: activeChaos?.id ?? null,
-        activeChaosCard: activeChaos,
-        mash: null,
-        eliminated: !!(myPlayer?.is_eliminated || myPlayer?.state === 'eliminated' || myPlayer?.state === 'ghost'),
-        hauntCooldownSec: myGhost ? Math.ceil(myGhost.haunt_cooldown) : 0,
-        placements,
-      });
+      setHud(buildHudFromRoomSnapshot(snap, myId, activeChaos));
     },
   });
 
   myPlayerIdRef.current = socket.playerId ?? meId;
-  socketInputBufferRef.current = socket.inputBuffer;
-  sendClientInputRef.current = socket.sendClientInput;
-  inActiveMatchRef.current = inActiveMatch && hud?.phase !== 'FINISHED';
+  socketBufRef.current = socket.inputBuffer;
 
-  const { status: socketStatus, error: socketError, sendMove, sendAction: emitSocketAction, sendReady: emitSocketReady, sendRequestStart, sendRematch, disconnect } = socket;
+  const input = useBonkimalsInput({
+    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED',
+    isLocalBotRoom,
+    socketConnected: socket.status === 'connected',
+    skillsEnabled,
+    reducedMotion,
+    mashActive: !!(hud?.mash && hud.mash.remaining > 0),
+    eliminated: !!hud?.eliminated,
+    arenaContainerRef,
+    emitSocketAction: socket.sendAction,
+    emitEmote: socket.sendEmote,
+  });
 
-  // Client-side prediction: reconcile with server snapshots (onSnapshot above)
-  // and predict local movement continuously across 60–240 Hz RAF frames.
-  // Disabled for local bot rooms, which run the in-browser PartyPhysicsEngine.
-  const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
-  reconcilePredictionRef.current = prediction.reconcile;
-  predictFrameRef.current = prediction.predictFrame;
-  predictionReadyRef.current = prediction.ready;
+  const { startLocalMatch, stopLocalSimulation } = useRoomMatchLoop({
+    isLocalBotRoom,
+    socketStatus: socket.status,
+    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED',
+    predictionReady: prediction.ready,
+    reducedMotion,
+    skillsEnabled,
+    selectedPlushieId,
+    selectedColor,
+    selectedAccessory,
+    selectedMapId,
+    meId: myPlayerIdRef.current,
+    arenaContainerRef,
+    liveFrameRef,
+    inputRef: input.inputRef,
+    myPlayerIdRef,
+    socketInputBufferRef: socketBufRef,
+    getInterpolated,
+    predictFrame: prediction.predictFrame,
+    sendClientInput: socket.sendClientInput,
+    sendRawInput: socket.sendRawInput,
+    pollCombinedInput: input.pollCombinedInput,
+    rumble: input.rumble,
+    setHud,
+    onLocalMatchStarted: () => setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev)),
+  });
 
-  // Stable refs so the online interpolation RAF loop can read current values without stale closures
-  const selectedPlushieIdRef = React.useRef(selectedPlushieId);
-  selectedPlushieIdRef.current = selectedPlushieId;
-  const selectedColorRef = React.useRef(selectedColor);
-  selectedColorRef.current = selectedColor;
-  const selectedAccessoryRef = React.useRef(selectedAccessory);
-  selectedAccessoryRef.current = selectedAccessory;
-  const selectedMapIdRef = React.useRef(selectedMapId);
-  selectedMapIdRef.current = selectedMapId;
-  const getInterpolatedRef = React.useRef(getInterpolated);
-  getInterpolatedRef.current = getInterpolated;
+  const players = room?.players ?? [];
+  const isHost = !!(room && meId && room.host_player_id === meId);
+  const myMember = players.find((p) => p.player_id === meId);
 
-  // Online interpolation RAF loop — only active when socket is connected, skips PartyPhysicsEngine
-  const stopOnlineRaf = React.useCallback(() => {
-    if (rafOnlineRef.current) {
-      cancelAnimationFrame(rafOnlineRef.current);
-      rafOnlineRef.current = 0;
-    }
-  }, []);
-
-  React.useEffect(() => {
-    if (isLocalBotRoom || socketStatus !== 'connected') {
-      stopOnlineRaf();
-      return;
-    }
-
-    let running = true;
-    let lastPredictTime = performance.now();
-    let lastLookYaw = 0;
-
-    const renderLoop = () => {
-      if (!running) return;
-      const nowMs = performance.now();
-      const dtSec = Math.min(0.1, Math.max(0.0005, (nowMs - lastPredictTime) / 1000));
-      lastPredictTime = nowMs;
-
-      const activeChaos =
-        activeChaosCardRef.current && nowMs < activeChaosCardRef.current.expiresAt
-          ? activeChaosCardRef.current.card
-          : null;
-
-      const snap = getInterpolatedRef.current();
-      if (snap) {
-        const myId = myPlayerIdRef.current;
-        const mapId = resolveBmMapId(snap.map_id, selectedMapIdRef.current);
-        const gMode: HCGameMode = snap.mode === 'party_cup' ? 'color_rush' : (snap.mode as HCGameMode);
-        const frame = mapRoomSnapshotToLiveFrame(snap, myId, {
-          chaosCard: activeChaos?.id ?? null,
-          activeChaosCard: activeChaos,
-        });
-        frame.mode = gMode;
-        frame.mapId = mapId;
-
-        let predicted: PredictedFrame | null = null;
-        if (predictionReadyRef.current && myId) {
-          const { dx, dy } = inputRef.current;
-          if (Math.hypot(dx, dy) > 0.05) {
-            lastLookYaw = Math.atan2(dx, dy);
-          }
-          const flags = moveFlags(dx, dy);
-          predicted =
-            predictFrameRef.current?.(
-              inputRef.current,
-              dtSec,
-              flags,
-              lastLookYaw,
-              (recordedInput) => {
-                if (inActiveMatchRef.current) {
-                  sendClientInputRef.current?.(recordedInput);
-                }
-              },
-            ) ?? null;
-        }
-
-        // Overlay local player customizations + zero-jitter 60–240 Hz sub-tick prediction
-        frame.players = frame.players.map((p: (typeof frame.players)[number]) => {
-          if (!p.isMe) return p;
-          const customized = {
-            ...p,
-            plushieId: selectedPlushieIdRef.current,
-            color: selectedColorRef.current,
-            accessory: selectedAccessoryRef.current,
-          };
-          if (predicted && !p.eliminated && p.actionState !== 'ghost') {
-            const predSpeed = Math.hypot(predicted.vx, predicted.vz);
-            const resolvedYaw =
-              Math.abs(predicted.look_yaw) > 1e-4
-                ? predicted.look_yaw
-                : predSpeed > 0.05
-                  ? Math.atan2(predicted.vx, predicted.vz)
-                  : customized.yaw;
-            return {
-              ...customized,
-              x: predicted.x,
-              y: predicted.z,
-              z: predicted.y,
-              vx: predicted.vx,
-              vy: predicted.vz,
-              yaw: resolvedYaw,
-              stamina: predicted.stamina,
-              actionState: mapBmPlayerState(predicted.state),
-              rig_poses: predicted.rig_poses ?? customized.rig_poses,
-              rigPoses: predicted.rig_poses ?? customized.rigPoses,
-              muscleStrength: predicted.muscle_strength ?? customized.muscleStrength,
-            };
-          }
-          return customized;
-        });
-
-        liveFrameRef.current = frame;
-      }
-      rafOnlineRef.current = requestAnimationFrame(renderLoop);
-    };
-
-    rafOnlineRef.current = requestAnimationFrame(renderLoop);
-    return () => {
-      running = false;
-      stopOnlineRaf();
-    };
-  }, [isLocalBotRoom, socketStatus, stopOnlineRaf]);
-
-  React.useEffect(() => () => stopOnlineRaf(), [stopOnlineRaf]);
-
-  const updateDirFromKeys = React.useCallback(() => {
-    const k = keysRef.current;
-    const dx = (k.has('ArrowRight') || k.has('d') || k.has('D') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') || k.has('A') ? 1 : 0);
-    const dy = (k.has('ArrowDown') || k.has('s') || k.has('S') ? 1 : 0) - (k.has('ArrowUp') || k.has('w') || k.has('W') ? 1 : 0);
-    inputRef.current.dx = dx;
-    inputRef.current.dy = dy;
-  }, []);
-
-  const triggerAction = React.useCallback((action: 'bump' | 'slap' | 'grab' | 'skill' | 'mash' | 'haunt') => {
+  const handleSelectPlushie = (id: string) => {
+    setSelectedPlushieId(id);
     sound.play('click');
-    if (!reducedMotion && arenaContainerRef.current && (action === 'bump' || action === 'slap' || action === 'skill')) {
-      const rect = arenaContainerRef.current.getBoundingClientRect();
-      spawnHitSparks(arenaContainerRef.current, rect.width * 0.5, rect.height * 0.55, action === 'slap' ? 14 : 10);
+    sound.playSpeciesVocal(id, 'happy');
+    try { localStorage.setItem('bonkimals_plushie_id', id); } catch { /* ignore */ }
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendUpdateCustomization({ plushie_type: id });
+  };
+
+  const handleSelectColor = (color: string | null) => {
+    setSelectedColor(color);
+    try {
+      if (color) localStorage.setItem('bonkimals_plushie_color', color);
+      else localStorage.removeItem('bonkimals_plushie_color');
+    } catch { /* ignore */ }
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendUpdateCustomization({ color: color ?? '' });
+  };
+
+  const handleSelectAccessory = (acc: HCSocketAccessoryId) => {
+    setSelectedAccessory(acc);
+    sound.play('click');
+    try { localStorage.setItem('bonkimals_plushie_accessory', acc); } catch { /* ignore */ }
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendUpdateCustomization({ accessory: acc });
+  };
+
+  const handleSelectMode = (mode: HCRoomModeChoice) => {
+    setSelectedLobbyMode(mode);
+    const sub: HCGameMode = mode === 'party_cup' ? 'color_rush' : mode;
+    const validMaps = getMapsForMode(sub);
+    const nextMap = validMaps.includes(selectedMapId) ? selectedMapId : (validMaps[0] ?? selectedMapId);
+    setSelectedMapId(nextMap);
+    const nextTeam = mode === 'gummy_candy_rush' ? true : teamMode;
+    setTeamMode(nextTeam);
+    try { localStorage.setItem('bonkimals_game_mode', mode); } catch { /* ignore */ }
+    if (!isLocalBotRoom && socket.status === 'connected') {
+      socket.sendUpdateConfig({ mode: mode as BMGameMode, map_id: nextMap as BMMapId, team_mode: nextTeam });
     }
-    if (isLocalBotRoom) {
-      inputRef.current[action] = true;
-      window.setTimeout(() => {
-        inputRef.current[action] = false;
-      }, 120);
-    } else if (socketStatus === 'connected') {
-      emitSocketAction(action);
+  };
+
+  const handleSelectMap = (mapId: HCMapId) => {
+    setSelectedMapId(mapId);
+    if (!isLocalBotRoom && socket.status === 'connected') {
+      socket.sendUpdateConfig({ map_id: mapId as BMMapId });
     }
-  }, [isLocalBotRoom, socketStatus, emitSocketAction, reducedMotion]);
+  };
 
-  // Space doubles as the mash key while stunned / carried, or haunt while eliminated.
-  const mashActive = !!(hud?.mash && hud.mash.remaining > 0);
-  const mashActiveRef = React.useRef(mashActive);
-  mashActiveRef.current = mashActive;
-  const eliminatedRef = React.useRef(!!hud?.eliminated);
-  eliminatedRef.current = !!hud?.eliminated;
-  const triggerActionRef = React.useRef(triggerAction);
-  triggerActionRef.current = triggerAction;
+  const handleToggleTeamMode = (enabled: boolean) => {
+    setTeamMode(enabled);
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendUpdateConfig({ team_mode: enabled });
+  };
 
-  React.useEffect(() => {
-    const onDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
-      if (inActiveMatch && !e.repeat) {
-        if (e.code === 'Space') {
-          e.preventDefault();
-          if (eliminatedRef.current) {
-            triggerActionRef.current('haunt');
-          } else {
-            triggerActionRef.current(mashActiveRef.current ? 'mash' : 'bump');
-          }
-          return;
-        }
-        if (e.key === 'h' || e.key === 'H') {
-          if (eliminatedRef.current) {
-            triggerActionRef.current('haunt');
-            return;
-          }
-        }
-        if (e.key === 'j' || e.key === 'J') { triggerAction('slap'); return; }
-        if (e.key === 'k' || e.key === 'K') { triggerAction('grab'); return; }
-        if ((e.key === 'e' || e.key === 'E') && skillsEnabled) { triggerAction('skill'); return; }
-      }
-      keysRef.current.add(e.key);
-      updateDirFromKeys();
-    };
-    const onUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key);
-      keysRef.current.delete(e.key.toLowerCase());
-      keysRef.current.delete(e.key.toUpperCase());
-      updateDirFromKeys();
-    };
-    const onBlur = () => {
-      keysRef.current.clear();
-      updateDirFromKeys();
-    };
-    window.addEventListener('keydown', onDown);
-    window.addEventListener('keyup', onUp);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onDown);
-      window.removeEventListener('keyup', onUp);
-      window.removeEventListener('blur', onBlur);
-    };
-  }, [inActiveMatch, skillsEnabled, triggerAction, updateDirFromKeys]);
+  const handleSelectTeam = (tid: number | null) => {
+    setMyTeamId(tid);
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendSelectTeam(tid);
+  };
 
-  // Fallback 20Hz move emitter when WASM prediction is unavailable
-  React.useEffect(() => {
-    if (!inActiveMatch || isLocalBotRoom || socketStatus !== 'connected' || prediction.ready) return;
-    const id = window.setInterval(() => {
-      sendMove(inputRef.current.dx, inputRef.current.dy);
-    }, 50);
-    return () => window.clearInterval(id);
-  }, [inActiveMatch, isLocalBotRoom, socketStatus, prediction.ready, sendMove]);
-
-  const stopLocalSimulation = React.useCallback(() => {
-    if (rafSimRef.current) {
-      cancelAnimationFrame(rafSimRef.current);
-      rafSimRef.current = 0;
-    }
-    if (engineRef.current) {
-      engineRef.current.dispose();
-      engineRef.current = null;
-    }
-  }, []);
-
-  React.useEffect(() => () => stopLocalSimulation(), [stopLocalSimulation]);
+  const handleConfigureBots = (count: number, diff: string) => {
+    setBotCount(count);
+    setBotDifficulty(diff);
+    if (!isLocalBotRoom && socket.status === 'connected') socket.sendConfigureBots(count, diff);
+  };
 
   const onStart = async () => {
     if (!roomCode) return;
     sound.play('click');
     if (isLocalBotRoom) {
-      stopLocalSimulation();
-      const myDef = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
-      const botSpecies = ['mochi', 'com', 'bong'];
-      const simPlayers = (room?.players ?? []).map((p, i) => {
-        const isMe = p.player_id === meId;
-        const pId = isMe ? selectedPlushieId : botSpecies[(i - 1) % botSpecies.length];
-        const pDef = PLUSHIES.find((x) => x.id === pId) ?? myDef;
-        return {
-          id: p.player_id,
-          name: p.display_name,
-          plushieId: pId,
-          color: isMe ? (selectedColor ?? pDef.color) : pDef.color,
-          accessory: isMe ? selectedAccessory : ('none' as HCPlushieAccessory),
-          teamId: null,
-          isHost: p.is_host,
-          isLocal: isMe,
-        };
-      });
-
-      const startMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
-      const engine = new PartyPhysicsEngine(
-        selectedLobbyMode === 'party_cup' ? ('party_cup' as HCGameMode) : startMode,
-        selectedMapId,
-        simPlayers,
-        meId ?? 'guest_player',
-        HC_CR_ROUNDS,
-      );
-      engine.startMatch();
-      engineRef.current = engine;
-      setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev));
-      sound.play('go');
-
-      let lastTs = performance.now();
-      let lastHudSync = 0;
-      let prevPhase = '';
-
-      const stepLoop = (now: number) => {
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-        lastTs = now;
-
-        engine.setLocalInput({
-          ...inputRef.current,
-          skill: skillsEnabled ? inputRef.current.skill : false,
-        });
-        engine.step(dt);
-
-        const st = engine.getState();
-        liveFrameRef.current = mapPhysicsStateToLiveFrame(st, meId);
-
-        if (now - lastHudSync >= 200 || st.phase !== prevPhase) {
-          lastHudSync = now;
-          prevPhase = st.phase;
-          const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
-          const sorted = Array.from(st.players.values()).sort((a, b) => b.score - a.score);
-          const me = meId ? st.players.get(meId) : undefined;
-          setHud({
-            mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
-            phase: st.phase,
-            roundNumber: st.roundNumber,
-            maxRounds: st.maxRounds,
-            safeColor: st.safeColor,
-            remainingSec: Math.ceil(remainingTicks / 60),
-            chaosCard: st.chaosCard,
-            activeChaosCard: st.activeChaosCard
-              ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
-              : null,
-            mash: me && !me.eliminated && (me.actionState === 'stunned' || me.carriedPlayerId)
-              ? { presses: me.mashPresses, required: me.mashRequired, remaining: me.mashRemaining }
-              : null,
-            eliminated: !!me?.eliminated,
-            hauntCooldownSec: me?.eliminated ? Math.ceil(me.hauntCooldown) : 0,
-            placements: sorted.map((p, idx) => ({
-              player_id: p.id,
-              display_name: p.name,
-              score: p.score,
-              safe_rounds: p.safeRounds,
-              rank: idx + 1,
-            })),
-          });
-        }
-
-        if (st.phase !== 'FINISHED') {
-          rafSimRef.current = requestAnimationFrame(stepLoop);
-        } else {
-          sound.play('finish');
-          if (!reducedMotion && arenaContainerRef.current) {
-            burstConfetti(arenaContainerRef.current, 72);
-          }
-        }
-      };
-
-      rafSimRef.current = requestAnimationFrame(stepLoop);
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount);
       return;
     }
-
     setBusy('start');
     setError(null);
-    try {
-      // Online: the host asks the server to start over the WS (request_start).
-      sendRequestStart();
-    } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không thể bắt đầu trận' : 'Failed to start match'));
-    } finally {
-      setBusy(null);
-    }
+    try { socket.sendRequestStart(); }
+    catch (e) { setError(getApiErrorMessage(e, vi ? 'Không thể bắt đầu trận' : 'Failed to start match')); }
+    finally { setBusy(null); }
   };
 
   const onQuickRematch = async () => {
     if (!roomCode) return;
     sound.play('click');
     setBusy('rematch');
-    setError(null);
-    try {
-      if (isLocalBotRoom) {
-        // Local practice: restart the client-authoritative engine immediately.
-        await onStart();
-      } else {
-        // Online: ask the host-authoritative server to reset the match over the WS.
-        sendRematch();
-        setHud(null);
-      }
-    } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không thể chơi lại' : 'Failed to rematch'));
-    } finally {
+    if (isLocalBotRoom) {
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount);
       setBusy(null);
+      return;
     }
-  };
-
-  const onReady = async (ready: boolean) => {
-    if (!roomCode) return;
-    sound.play('click');
-    setBusy('ready');
-    setError(null);
-    try {
-      // Online: toggle ready over the WS; room_state broadcast updates the lobby.
-      emitSocketReady(ready);
-    } catch (e) {
-      setError(getApiErrorMessage(e, vi ? 'Không cập nhật được trạng thái' : 'Failed to update ready state'));
-    } finally {
-      setBusy(null);
-    }
+    try { socket.sendRematch(); setHud(null); }
+    catch (e) { setError(getApiErrorMessage(e, vi ? 'Không thể chơi lại' : 'Failed to rematch')); }
+    finally { setBusy(null); }
   };
 
   const doLeave = async () => {
@@ -914,54 +453,23 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     setBusy('leave');
     setConfirmLeave(false);
     stopLocalSimulation();
-    if (!isLocalBotRoom) {
-      try { await leaveBonkimalsRoom(roomCode); } catch { /* ignore */ }
-    }
-    disconnect();
+    if (!isLocalBotRoom) { try { await leaveBonkimalsRoom(roomCode); } catch { /* ignore */ } }
+    socket.disconnect();
     navigate('/bonkimals');
   };
 
-  const onCopy = async () => {
-    sound.play('click');
-    try {
-      await navigator.clipboard.writeText(roomCode);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch { /* ignore */ }
-  };
+  if (!roomCode) return <Alert severity="warning">{vi ? 'Thiếu mã phòng' : 'Missing room code'}</Alert>;
 
-  if (!roomCode) {
-    return <Alert severity="warning">{vi ? 'Thiếu mã phòng' : 'Missing room code'}</Alert>;
-  }
-
-  const players = room?.players ?? [];
-  const allReady = players.length >= HC_MIN_PLAYERS && players.every((p) => p.is_host || p.ready);
-  const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
-  const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
-  const subModeForMaps: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
-  const availableMaps = HC_MAPS.filter((m) => m.mode === subModeForMaps);
-
-  const floatingPanelSx = {
-    borderRadius: '20px',
+  const pillSx = {
+    borderRadius: '999px',
     backdropFilter: 'blur(12px)',
-    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.90)',
-    border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(203, 213, 225, 0.85)',
-    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.4)' : '0 16px 40px rgba(15, 23, 42, 0.1)',
+    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
+    border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
   };
-
-  const safeTileMeta = hud?.safeColor ? GUMMY_TILE_COLORS[hud.safeColor] : null;
+  const stageMode: HCGameMode = hud?.mode ?? (selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode);
 
   return (
-    <Box
-      sx={{
-        position: 'relative',
-        width: '100%',
-        height: '100dvh',
-        minHeight: '100dvh',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Full-Viewport 3D Stage (3D GLB vs 3D Hình học; 2.5D fallback if no WebGL) */}
+    <Box sx={{ position: 'relative', width: '100%', height: '100dvh', minHeight: '100dvh', overflow: 'hidden' }}>
       <Box ref={arenaContainerRef} sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
         {webglSupported ? (
           <BonkimalsDiorama3D
@@ -970,7 +478,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
             plushieId={selectedPlushieId}
             customColor={selectedColor}
             accessory={selectedAccessory}
-            gameMode={hud?.mode ?? subModeForMaps}
+            gameMode={stageMode}
             mapId={selectedMapId}
             renderFrameRef={liveFrameRef}
           />
@@ -979,8 +487,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
             mode={inActiveMatch ? 'match' : 'lobby'}
             plushieId={selectedPlushieId}
             customColor={selectedColor}
-            accessory={selectedAccessory}
-            gameMode={hud?.mode ?? subModeForMaps}
+            accessory={normalizeAccessoryForAvatar(selectedAccessory)}
+            gameMode={stageMode}
             renderFrameRef={liveFrameRef}
           />
         )}
@@ -989,662 +497,132 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       {/* Top Floating Bar */}
       <Box
         sx={{
-          position: 'absolute',
-          top: 12,
-          left: { xs: 112, sm: 132 },
-          right: 12,
-          zIndex: 5,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1,
-          pointerEvents: 'none',
+          position: 'absolute', top: 10, left: { xs: 96, sm: 132 }, right: 10, zIndex: 5,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, flexWrap: 'wrap', pointerEvents: 'none',
         }}
       >
-        <Paper
-          elevation={0}
-          sx={{
-            ...floatingPanelSx,
-            borderRadius: '999px',
-            px: 1.5,
-            py: 0.4,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-            pointerEvents: 'auto',
-          }}
-        >
-          <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.78rem', sm: '0.88rem' } }}>
-            {roomCode}
-          </Typography>
+        <Paper elevation={0} sx={{ ...pillSx, px: 1.25, py: 0.3, display: 'flex', alignItems: 'center', gap: 0.4, pointerEvents: 'auto' }}>
+          <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.72rem', sm: '0.88rem' } }}>{roomCode}</Typography>
           <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
-            <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => void onCopy()} size="small">
-              <ContentCopyIcon sx={{ fontSize: 15 }} />
+            <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => { void navigator.clipboard?.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} size="small">
+              <ContentCopyIcon sx={{ fontSize: 14 }} />
             </IconButton>
           </Tooltip>
         </Paper>
 
-        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ pointerEvents: 'auto' }}>
-          {webglSupported && (
-            <Paper
-              elevation={0}
-              sx={{
-                ...floatingPanelSx,
-                borderRadius: '999px',
-                p: 0.35,
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              <Button
-                size="small"
-                onClick={() => setRenderMode('3d-glb')}
-                variant={renderMode === '3d-glb' ? 'contained' : 'text'}
-                startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
-                sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
-              >
-                3D GLB
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pointerEvents: 'auto' }}>
+          {/* 3D Render mode toggle — dev-only */}
+          {webglSupported && import.meta.env.DEV && (
+            <Paper elevation={0} sx={{ ...pillSx, p: 0.25, display: 'flex', alignItems: 'center' }}>
+              <Button size="small" onClick={() => setRenderMode('3d-glb')} variant={renderMode === '3d-glb' ? 'contained' : 'text'} startIcon={<ViewInArIcon sx={{ fontSize: 14 }} />} sx={{ minWidth: 0, py: 0.2, px: { xs: 0.7, sm: 1 }, borderRadius: '999px', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 800, whiteSpace: 'nowrap' }}>
+                GLB
               </Button>
-              <Button
-                size="small"
-                onClick={() => setRenderMode('3d-geo')}
-                variant={renderMode === '3d-geo' ? 'contained' : 'text'}
-                startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
-                sx={{ minWidth: 82, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
-              >
-                {vi ? '3D Hình học' : '3D Geo'}
+              <Button size="small" onClick={() => setRenderMode('3d-geo')} variant={renderMode === '3d-geo' ? 'contained' : 'text'} startIcon={<LayersIcon sx={{ fontSize: 14 }} />} sx={{ minWidth: 0, py: 0.2, px: { xs: 0.7, sm: 1 }, borderRadius: '999px', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 800, whiteSpace: 'nowrap' }}>
+                Geo
               </Button>
             </Paper>
           )}
-
-          <Paper elevation={0} sx={{ ...floatingPanelSx, borderRadius: '999px' }}>
+          <Button
+            data-testid="bonkimals-tutorial-btn"
+            size="small"
+            variant="outlined"
+            onClick={() => setTutorialOpen(true)}
+            sx={{
+              ...pillSx,
+              minWidth: 0,
+              px: { xs: 0.9, sm: 1.25 },
+              py: 0.3,
+              fontWeight: 800,
+              fontSize: { xs: '0.68rem', sm: '0.76rem' },
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {vi ? '🎓 Hướng dẫn 45s' : '🎓 45s Tutorial'}
+          </Button>
+          <Paper elevation={0} sx={pillSx}>
             <IconButton aria-label={t('Bật/tắt âm thanh', 'Toggle sound')} onClick={toggleMute} size="small">
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
             </IconButton>
           </Paper>
-
-          <Button
-            size="small"
-            variant="contained"
-            onClick={() => setConfirmLeave(true)}
-            disabled={busy !== null}
-            sx={{
-              borderRadius: '999px',
-              fontWeight: 700,
-              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-              color: isDark ? '#f8fafc' : '#0f172a',
-              '&:hover': { backgroundColor: isDark ? 'rgba(30,41,59,0.95)' : '#ffffff' },
-            }}
-          >
-            {vi ? 'Rời phòng' : 'Leave'}
+          <Button size="small" variant="contained" onClick={() => setConfirmLeave(true)} disabled={busy !== null} sx={{ borderRadius: '999px', fontWeight: 700, minWidth: 0, px: { xs: 1, sm: 1.5 }, fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
+            {vi ? 'Rời' : 'Leave'}
           </Button>
         </Stack>
       </Box>
 
       {loading && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} />}
-      {(error || socketError) && (
+      {(error || socket.error) && (
         <Alert severity="error" sx={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
-          {error ?? socketError}
+          {error ?? socket.error}
         </Alert>
       )}
 
-      {/* INNER LOBBY — Floating Side Panels around Center 3D Character */}
       {!inActiveMatch && (
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 3,
-            pointerEvents: 'none',
-            display: 'flex',
-            flexDirection: { xs: 'column', md: 'row' },
-            justifyContent: { xs: 'flex-end', md: 'space-between' },
-            alignItems: { xs: 'stretch', md: 'center' },
-            px: { xs: 1.25, sm: 2.5 },
-            pt: { xs: 7, md: 8 },
-            pb: { xs: 1.5, md: 2.5 },
-            gap: 1.5,
-          }}
-        >
-          {/* Mobile Switcher Tabs */}
-          <Box sx={{ display: { xs: 'flex', md: 'none' }, justifyContent: 'center', pointerEvents: 'auto' }}>
-            <Paper elevation={0} sx={{ ...floatingPanelSx, borderRadius: '999px', px: 1 }}>
-              <Tabs
-                value={mobileLobbyTab}
-                onChange={(_, val: 'character' | 'match') => setMobileLobbyTab(val)}
-                sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontWeight: 800, fontSize: '0.78rem' } }}
-              >
-                <Tab value="character" label={vi ? 'Nhân vật' : 'Character'} />
-                <Tab value="match" label={vi ? 'Trận đấu' : 'Match'} />
-              </Tabs>
-            </Paper>
-          </Box>
-
-          {/* Left Floating Panel: Pick Plushie + Color + Accessories */}
-          <Paper
-            elevation={0}
-            sx={{
-              ...floatingPanelSx,
-              width: { xs: '100%', md: 292 },
-              maxHeight: { xs: '44dvh', md: 'calc(100dvh - 104px)' },
-              overflowY: 'auto',
-              p: 1.75,
-              pointerEvents: 'auto',
-              display: { xs: mobileLobbyTab === 'character' ? 'flex' : 'none', md: 'flex' },
-              flexDirection: 'column',
-              gap: 1.25,
-            }}
-          >
-            <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
-              {vi ? 'Chọn thú bông' : 'Pick your plushie'}
-            </Typography>
-
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.75 }}>
-              {PLUSHIES.map((plushie) => {
-                const selected = plushie.id === selectedPlushieId;
-                return (
-                  <Box
-                    key={plushie.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={selected}
-                    onClick={() => handleSelectPlushie(plushie.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectPlushie(plushie.id);
-                      }
-                    }}
-                    sx={{
-                      position: 'relative',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      py: 0.75,
-                      px: 0.5,
-                      borderRadius: '12px',
-                      cursor: 'pointer',
-                      border: selected ? `2px solid ${theme.palette.primary.main}` : '1px solid transparent',
-                      backgroundColor: selected
-                        ? isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(3, 105, 161, 0.10)'
-                        : isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
-                      transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                  >
-                    {selected && (
-                      <Box
-                        sx={{
-                          position: 'absolute',
-                          top: 3,
-                          right: 3,
-                          width: 14,
-                          height: 14,
-                          borderRadius: '50%',
-                          bgcolor: 'primary.main',
-                          color: 'primary.contrastText',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <CheckIcon sx={{ fontSize: 10 }} />
-                      </Box>
-                    )}
-                    <Box
-                      sx={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '50%',
-                        backgroundColor: plushie.color,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.15rem',
-                        mb: 0.35,
-                      }}
-                    >
-                      {plushie.emoji}
-                    </Box>
-                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, lineHeight: 1.1, textAlign: 'center' }}>
-                      {plushie.name}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </Box>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
-                {vi ? 'Màu lông' : 'Color'}
-              </Typography>
-              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                {PLUSHIE_COLOR_SWATCHES.map((swatch) => {
-                  const swatchHex = swatch.color ?? activePlushie.color;
-                  const active = selectedColor === swatch.color;
-                  return (
-                    <Tooltip key={swatch.id} title={vi ? swatch.viLabel : swatch.label} arrow>
-                      <Box
-                        role="button"
-                        tabIndex={0}
-                        aria-label={vi ? swatch.viLabel : swatch.label}
-                        onClick={() => handleSelectColor(swatch.color)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleSelectColor(swatch.color);
-                          }
-                        }}
-                        sx={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: '50%',
-                          bgcolor: swatchHex,
-                          border: active ? '2.5px solid #ffffff' : '1.5px solid rgba(15,23,42,0.2)',
-                          boxShadow: active ? `0 0 0 2px ${theme.palette.primary.main}` : 'none',
-                          cursor: 'pointer',
-                        }}
-                      />
-                    </Tooltip>
-                  );
-                })}
-              </Stack>
-            </Box>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.6 }}>
-                {vi ? 'Phụ kiện' : 'Accessory'}
-              </Typography>
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                {PLUSHIE_ACCESSORIES.map((acc) => {
-                  const active = selectedAccessory === acc.id;
-                  return (
-                    <Chip
-                      key={acc.id}
-                      size="small"
-                      label={acc.id === 'none' ? (vi ? 'Không' : 'None') : acc.icon}
-                      onClick={() => handleSelectAccessory(acc.id)}
-                      color={active ? 'primary' : 'default'}
-                      variant={active ? 'filled' : 'outlined'}
-                      sx={{ fontWeight: 700, cursor: 'pointer' }}
-                    />
-                  );
-                })}
-              </Stack>
-            </Box>
-
-            <Box
-              sx={{
-                p: 1,
-                borderRadius: '12px',
-                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
-              }}
-            >
-              <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
-                {activePlushie.name} • {vi ? activeSkill.viName : activeSkill.name}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {vi ? activeSkill.viDesc : activeSkill.desc}
-              </Typography>
-            </Box>
-          </Paper>
-
-          {/* Right Floating Panel: Mode, Map Thumbnails, Skills, Start */}
-          <Paper
-            elevation={0}
-            sx={{
-              ...floatingPanelSx,
-              width: { xs: '100%', md: 304 },
-              maxHeight: { xs: '44dvh', md: 'calc(100dvh - 104px)' },
-              overflowY: 'auto',
-              p: 1.75,
-              pointerEvents: 'auto',
-              display: { xs: mobileLobbyTab === 'match' ? 'flex' : 'none', md: 'flex' },
-              flexDirection: 'column',
-              gap: 1.25,
-            }}
-          >
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
-                {vi ? 'Chế độ chơi' : 'Mode'}
-              </Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
-                {ROOM_MODE_OPTIONS.map((opt) => {
-                  const active = selectedLobbyMode === opt.id;
-                  return (
-                    <Button
-                      key={opt.id}
-                      size="small"
-                      variant={active ? 'contained' : 'outlined'}
-                      onClick={() => handleSelectLobbyMode(opt.id)}
-                      sx={{ borderRadius: '10px', fontWeight: 700, fontSize: '0.78rem', py: 0.7 }}
-                    >
-                      {vi ? opt.viLabel : opt.label}
-                    </Button>
-                  );
-                })}
-              </Box>
-            </Box>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
-                {vi ? 'Bản đồ' : 'Map'}
-              </Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 0.6 }}>
-                {availableMaps.map((m) => {
-                  const active = selectedMapId === m.id;
-                  return (
-                    <Box
-                      key={m.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setSelectedMapId(m.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setSelectedMapId(m.id);
-                        }
-                      }}
-                      sx={{
-                        p: 0.9,
-                        borderRadius: '12px',
-                        cursor: 'pointer',
-                        border: active ? `2px solid ${theme.palette.primary.main}` : '1px solid rgba(148,163,184,0.28)',
-                        backgroundColor: active
-                          ? isDark ? 'rgba(56,189,248,0.14)' : 'rgba(3,105,161,0.08)'
-                          : 'transparent',
-                      }}
-                    >
-                      <Typography sx={{ fontSize: '1.1rem', lineHeight: 1 }}>{m.thumbnail}</Typography>
-                      <Typography sx={{ fontWeight: 800, fontSize: '0.74rem', mt: 0.35 }}>
-                        {vi ? m.viLabel : m.label}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {vi ? 'Kỹ năng thú' : 'Plushie skills'}
-              </Typography>
-              <Switch checked={skillsEnabled} onChange={(e) => setSkillsEnabled(e.target.checked)} size="small" />
-            </Box>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-                {vi ? `Thành viên (${players.length}/${room?.max_players ?? 10})` : `Players (${players.length}/${room?.max_players ?? 10})`}
-              </Typography>
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
-                {players.map((p) => (
-                  <Chip
-                    key={p.player_id}
-                    size="small"
-                    label={p.display_name}
-                    variant={p.player_id === meId ? 'filled' : 'outlined'}
-                    color={p.player_id === meId ? 'primary' : 'default'}
-                    sx={{ fontWeight: 700, fontSize: '0.72rem' }}
-                  />
-                ))}
-              </Stack>
-            </Box>
-
-            {isHost ? (
-              <Button
-                variant="contained"
-                size="large"
-                fullWidth
-                onClick={() => void onStart()}
-                disabled={busy !== null || (!isLocalBotRoom && !allReady)}
-                sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
-              >
-                {vi ? 'Bắt đầu trận' : 'Start match'}
-              </Button>
-            ) : (
-              <Button
-                variant="contained"
-                size="large"
-                fullWidth
-                onClick={() => void onReady(!myMember?.ready)}
-                disabled={busy !== null}
-                sx={{ borderRadius: '999px', fontWeight: 800, py: 1.1 }}
-              >
-                {myMember?.ready ? (vi ? 'Hủy sẵn sàng' : 'Unready') : (vi ? 'Sẵn sàng' : 'Ready')}
-              </Button>
-            )}
-          </Paper>
-        </Box>
+        <LobbySettingsPanel
+          vi={vi}
+          isHost={isHost}
+          isLocalBotRoom={isLocalBotRoom}
+          busy={busy}
+          meId={myPlayerIdRef.current}
+          maxPlayers={room?.max_players ?? 10}
+          players={players}
+          myReady={Boolean(myMember?.ready)}
+          myTeamId={myTeamId}
+          selectedPlushieId={selectedPlushieId}
+          selectedColor={selectedColor}
+          selectedAccessory={selectedAccessory}
+          selectedLobbyMode={selectedLobbyMode}
+          selectedMapId={selectedMapId}
+          teamMode={teamMode}
+          botCount={botCount}
+          botDifficulty={botDifficulty}
+          skillsEnabled={skillsEnabled}
+          meshStyle={renderMode}
+          reducedMotion={reducedMotion}
+          mobileTab={mobileTab}
+          onMobileTabChange={setMobileTab}
+          onSelectPlushie={handleSelectPlushie}
+          onSelectColor={handleSelectColor}
+          onSelectAccessory={handleSelectAccessory}
+          onSelectMode={handleSelectMode}
+          onSelectMap={handleSelectMap}
+          onToggleTeamMode={handleToggleTeamMode}
+          onSelectTeam={handleSelectTeam}
+          onConfigureBots={handleConfigureBots}
+          onToggleSkills={setSkillsEnabled}
+          onStart={() => void onStart()}
+          onReady={(r) => { sound.play('click'); socket.sendReady(r); }}
+        />
       )}
 
-      {/* IN-MATCH HUD OVERLAY */}
       {inActiveMatch && hud && (
-        <>
-          {/* Top-Center Match Banner (Safe color + Timer + Round) */}
-          <Box
-            sx={{
-              position: 'absolute',
-              top: { xs: 56, sm: 14 },
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 5,
-              pointerEvents: 'none',
-            }}
-          >
-            <Paper
-              elevation={0}
-              sx={{
-                ...floatingPanelSx,
-                borderRadius: '999px',
-                px: 2,
-                py: 0.65,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-              }}
-            >
-              <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                {vi ? `Hiệp ${hud.roundNumber}/${hud.maxRounds}` : `R${hud.roundNumber}/${hud.maxRounds}`}
-              </Typography>
-              {hud.mode === 'color_rush' && safeTileMeta && (
-                <Chip
-                  size="small"
-                  label={`${safeTileMeta.icon} ${hud.safeColor?.toUpperCase()}`}
-                  sx={{
-                    fontWeight: 900,
-                    bgcolor: safeTileMeta.surface,
-                    color: '#0b1220',
-                    border: '1.5px solid #ffffff',
-                  }}
-                />
-              )}
-              <Typography sx={{ fontWeight: 900, fontSize: '0.95rem', color: 'primary.main' }}>
-                {hud.remainingSec}s
-              </Typography>
-            </Paper>
-          </Box>
-
-          {/* Chaos Card banner (drawn every 25–30s) */}
-          <ChaosCardOverlay
-            card={hud.activeChaosCard ?? null}
-            reducedMotion={reducedMotion}
-            topOffset={68}
-          />
-
-          {/* Active Mash prompt (pulses while stunned / carried) */}
-          {hud.mash && hud.mash.remaining > 0 && hud.phase !== 'FINISHED' && (
-            <Box
-              sx={{
-                position: 'absolute',
-                bottom: { xs: 132, sm: 96 },
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 7,
-                pointerEvents: 'none',
-              }}
-            >
-              <Paper
-                elevation={0}
-                sx={{
-                  ...floatingPanelSx,
-                  borderRadius: '999px',
-                  px: 2,
-                  py: 0.8,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  border: '2px solid',
-                  borderColor: 'warning.main',
-                }}
-              >
-                <Typography sx={{ fontWeight: 900, fontSize: '0.82rem' }}>
-                  {vi ? 'Giãy thoát! Nhấn' : 'Mash'} <kbd>SPACE</kbd> / TAP
-                </Typography>
-                <Box sx={{ width: 160, height: 6, borderRadius: 999, bgcolor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(15,23,42,0.12)', overflow: 'hidden' }}>
-                  <Box
-                    sx={{
-                      width: `${Math.min(100, (hud.mash.presses / Math.max(1, hud.mash.required)) * 100)}%`,
-                      height: '100%',
-                      bgcolor: 'warning.main',
-                      transition: 'width 80ms linear',
-                    }}
-                  />
-                </Box>
-              </Paper>
-            </Box>
-          )}
-
-          {/* Bottom Controls: Virtual Joystick + Action Buttons */}
-          {hud.phase !== 'FINISHED' && (
-            <Box
-              sx={{
-                position: 'absolute',
-                bottom: 16,
-                left: 16,
-                right: 16,
-                zIndex: 5,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'space-between',
-                pointerEvents: 'none',
-              }}
-            >
-              <Box sx={{ pointerEvents: 'auto' }}>
-                <VirtualJoystick
-                  size={108}
-                  active={hud.phase !== 'FINISHED'}
-                  onChange={(dx, dy) => {
-                    inputRef.current.dx = dx;
-                    inputRef.current.dy = dy;
-                  }}
-                />
-              </Box>
-
-              <Stack direction="row" spacing={1} sx={{ pointerEvents: 'auto' }}>
-                {hud.eliminated ? (
-                  <Button
-                    variant="contained"
-                    color="info"
-                    disabled={(hud.hauntCooldownSec ?? 0) > 0}
-                    onClick={() => triggerAction('haunt')}
-                    sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 128 }}
-                  >
-                    {(hud.hauntCooldownSec ?? 0) > 0
-                      ? `${vi ? 'Chờ' : 'Haunt'} (${hud.hauntCooldownSec}s)`
-                      : `${vi ? 'Phá rối [H]' : 'Haunt [H]'}`}
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="contained"
-                      onClick={() => triggerAction('bump')}
-                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 68 }}
-                    >
-                      {vi ? 'Húc' : 'Bump'}
-                    </Button>
-                    <Button
-                      variant="contained"
-                      color="warning"
-                      onClick={() => triggerAction('slap')}
-                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
-                    >
-                      {vi ? 'Tát' : 'Slap'}
-                    </Button>
-                    <Button
-                      variant="contained"
-                      color="secondary"
-                      onClick={() => triggerAction('grab')}
-                      sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 64 }}
-                    >
-                      {vi ? 'Túm' : 'Grab'}
-                    </Button>
-                    {skillsEnabled && (
-                      <Button
-                        variant="contained"
-                        color="success"
-                        onClick={() => triggerAction('skill')}
-                        sx={{ borderRadius: '999px', fontWeight: 800, minWidth: 72 }}
-                      >
-                        {vi ? 'Chiêu' : 'Skill'}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Stack>
-            </Box>
-          )}
-
-          {/* Match Finished Podium Modal */}
-          {hud.phase === 'FINISHED' && (
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 8,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                p: 2,
-                bgcolor: 'rgba(7, 11, 20, 0.62)',
-                backdropFilter: 'blur(6px)',
-              }}
-            >
-              <Paper elevation={0} sx={{ ...floatingPanelSx, p: 3, maxWidth: 520, width: '100%' }}>
-                <ResultsPodium
-                  placements={hud.placements}
-                  myPlayerId={meId}
-                  plushieIdOverride={selectedPlushieId as HCPlushieId}
-                  customColor={selectedColor}
-                  selectedAccessory={selectedAccessory}
-                />
-                <Stack direction="row" spacing={1.5} justifyContent="center" sx={{ mt: 2.5 }}>
-                  <Button
-                    variant="contained"
-                    onClick={() => void onQuickRematch()}
-                    disabled={busy === 'rematch'}
-                    sx={{ borderRadius: '999px', fontWeight: 800 }}
-                  >
-                    {vi ? 'Đấu lại (Quick Rematch)' : 'Quick Rematch'}
-                  </Button>
-                  <Button variant="outlined" onClick={() => void onStart()} sx={{ borderRadius: '999px', fontWeight: 800 }}>
-                    {vi ? 'Chơi lại' : 'Play again'}
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    onClick={() => {
-                      stopLocalSimulation();
-                      setHud(null);
-                      setRoom((prev) => (prev ? { ...prev, status: 'lobby' } : prev));
-                    }}
-                    sx={{ borderRadius: '999px', fontWeight: 800 }}
-                  >
-                    {vi ? 'Về sảnh phòng' : 'Back to lobby'}
-                  </Button>
-                </Stack>
-              </Paper>
-            </Box>
-          )}
-        </>
+        <MatchHudOverlay
+          vi={vi}
+          hud={hud}
+          meId={myPlayerIdRef.current}
+          busy={busy}
+          skillsEnabled={skillsEnabled}
+          reducedMotion={reducedMotion}
+          selectedPlushieId={selectedPlushieId}
+          selectedColor={selectedColor}
+          selectedAccessory={selectedAccessory}
+          emoteWheelOpen={input.emoteWheelOpen}
+          recentEmote={recentEmote}
+          chargeProgress={input.chargeProgress}
+          onJoystickMove={input.setJoystickMove}
+          onTriggerAction={input.triggerAction}
+          onHoldAction={input.setHoldAction}
+          onToggleEmoteWheel={input.toggleEmoteWheel}
+          onSelectEmote={input.fireEmote}
+          onCloseEmoteWheel={() => input.setEmoteWheelOpen(false)}
+          onQuickRematch={() => void onQuickRematch()}
+          onRestart={() => void onStart()}
+          onBackToLobby={() => {
+            stopLocalSimulation();
+            setHud(null);
+            setRoom((prev) => (prev ? { ...prev, status: 'lobby' } : prev));
+          }}
+        />
       )}
 
       <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)}>
@@ -1663,6 +641,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <BonkimalsTutorialModal
+        open={tutorialOpen}
+        vi={vi}
+        reducedMotion={reducedMotion}
+        onClose={() => setTutorialOpen(false)}
+      />
     </Box>
   );
 }

@@ -18,6 +18,9 @@ export const HC_CR_TILE_SIZE = 1;
 /** Game mode types. */
 export type HCGameMode = 'color_rush' | 'plushie_knockout' | 'gummy_candy_rush';
 
+/** Room-level mode selection (includes Party Cup rotation). */
+export type HCRoomModeChoice = HCGameMode | 'party_cup';
+
 /** Party Cup rotation: 3 rounds, 1 of each mode. */
 export const HC_PARTY_CUP_MODES: HCGameMode[] = ['color_rush', 'plushie_knockout', 'gummy_candy_rush'];
 
@@ -49,14 +52,20 @@ export const HC_TEAM_COLORS: Record<Exclude<HCTeamId, null>, string> = {
 /** Plushie species IDs for customization. */
 export type HCPlushieId = 'bo' | 'miu' | 'mochi' | 'bep' | 'com' | 'bong' | 'hatde' | 'bu';
 
-/** Map layouts for each game mode (6 total: 2 per mode). */
-export type HCMapId = 
-  | 'gummy_spring_box'    // Color Rush: Candy conveyor belt
-  | 'tet_candy_tray'      // Color Rush: Tet candy tray with lotus bumpers
-  | 'steaming_dimsum_table' // Plushie Knockout: Steaming dim sum table
-  | 'floating_ducky_tub'  // Plushie Knockout: Floating duck tub with tilted waves
-  | 'boba_milk_tea_factory' // Gummy Candy Rush: Boba factory with syrup puddles
-  | 'toy_train_station';  // Gummy Candy Rush: Toy train station
+/** Map layouts matching Rust `BMMapId` (12 total: 4 per mode). */
+export type HCMapId =
+  | 'steaming_dimsum_table'
+  | 'floating_ducky_tub'
+  | 'gummy_spring_box'
+  | 'tet_candy_tray'
+  | 'boba_milk_tea_factory'
+  | 'toy_train_station'
+  | 'velvet_valley'
+  | 'sweet_canyon'
+  | 'marshmallow_maze'
+  | 'gummy_plains'
+  | 'cotton_peaks'
+  | 'bouncy_arena';
 
 export const HC_MAPS: ReadonlyArray<{
   id: HCMapId;
@@ -86,12 +95,30 @@ export const HC_MAPS: ReadonlyArray<{
     thumbnail: '🥮',
   },
   {
+    id: 'gummy_plains',
+    mode: 'color_rush',
+    label: 'Gummy Plains',
+    viLabel: 'Đồng Cỏ Kẹo Dẻo',
+    desc: 'Classic gummy tile meadow with cotton cushions',
+    viDesc: 'Thảo nguyên ô màu kẹo dẻo êm ái',
+    thumbnail: '🍬',
+  },
+  {
+    id: 'cotton_peaks',
+    mode: 'color_rush',
+    label: 'Cotton Peaks',
+    viLabel: 'Đỉnh Bông Gòn',
+    desc: 'Rolling cotton clouds with wind fans & high bounce',
+    viDesc: 'Đỉnh mây bông có quạt gió & độ nảy cao',
+    thumbnail: '☁️',
+  },
+  {
     id: 'steaming_dimsum_table',
     mode: 'plushie_knockout',
     label: 'Steaming Dim Sum Table',
     viLabel: 'Bàn Dim Sum Hấp',
-    desc: 'Steam pillars & rolling buns knock players off',
-    viDesc: 'Cột hơi & bánh bao lăn đẩy bạn xuống vực',
+    desc: 'Steam pillars & moving lids knock players off',
+    viDesc: 'Cột hơi & nắp xửng đẩy bạn xuống vực',
     thumbnail: '🥟',
   },
   {
@@ -99,17 +126,35 @@ export const HC_MAPS: ReadonlyArray<{
     mode: 'plushie_knockout',
     label: 'Floating Ducky Tub',
     viLabel: 'Bồn Phao Vịt Vàng',
-    desc: 'Tilted rubber duck tub — floor shifts with waves',
-    viDesc: 'Bồn vịt vàng nghiêng — sàn dịch chuyển theo sóng',
+    desc: 'Tilted rubber duck tub — floor shifts with rising waves',
+    viDesc: 'Bồn vịt vàng nghiêng — sàn rung theo sóng dâng',
     thumbnail: '🛁',
+  },
+  {
+    id: 'velvet_valley',
+    mode: 'plushie_knockout',
+    label: 'Velvet Valley',
+    viLabel: 'Thung Lũng Nhung',
+    desc: 'Smooth velvet slopes with fast conveyor currents',
+    viDesc: 'Dốc nhung mượt mà cùng băng chuyền tốc độ',
+    thumbnail: '🪻',
+  },
+  {
+    id: 'bouncy_arena',
+    mode: 'plushie_knockout',
+    label: 'Bouncy Arena',
+    viLabel: 'Đấu Trường Nhún Nảy',
+    desc: 'Spring-loaded launch pads — bounce rivals out!',
+    viDesc: 'Sàn nhún lò xo — bật cao hất văng đối thủ!',
+    thumbnail: '🤸',
   },
   {
     id: 'boba_milk_tea_factory',
     mode: 'gummy_candy_rush',
     label: 'Boba Milk Tea Factory',
     viLabel: 'Nhà Máy Trà Sữa Trân Châu',
-    desc: 'Syrup puddles slow you down; pearls bounce wildly',
-    viDesc: 'Vũng siro làm chậm; trân châu nảy loạn',
+    desc: 'Syrup conveyors & boba pearls around candy baskets',
+    viDesc: 'Băng chuyền trân châu & siro quanh rổ kẹo',
     thumbnail: '🧋',
   },
   {
@@ -121,7 +166,77 @@ export const HC_MAPS: ReadonlyArray<{
     viDesc: 'Tàu chạy xuyên sân — tránh hoặc nhảy lên toa',
     thumbnail: '🚂',
   },
+  {
+    id: 'sweet_canyon',
+    mode: 'gummy_candy_rush',
+    label: 'Sweet Canyon',
+    viLabel: 'Hẻm Núi Kẹo Ngọt',
+    desc: 'Candy canyon with sticky syrup crossings',
+    viDesc: 'Hẻm núi kẹo với đường chạy siro thử thách',
+    thumbnail: '🍭',
+  },
+  {
+    id: 'marshmallow_maze',
+    mode: 'gummy_candy_rush',
+    label: 'Marshmallow Maze',
+    viLabel: 'Mê Cung Kẹo Bông',
+    desc: 'Soft marshmallow blocks & trapdoors guard candy paths',
+    viDesc: 'Mê cung kẹo bông cùng cửa bẫy đóng mở',
+    thumbnail: '🍡',
+  },
 ];
+
+/** All 12+ combat & utility weapons matching `bm-sim/src/weapons.rs`. */
+export type HCWeaponId =
+  | 'toy_hammer'
+  | 'lollipop_bat'
+  | 'plastic_shovel'
+  | 'frying_pan'
+  | 'racket'
+  | 'sticky_plunger'
+  | 'freeze_gun'
+  | 'taser_gun'
+  | 'plunger_crossbow'
+  | 'water_blaster'
+  | 'bomb'
+  | 'banana'
+  | 'water_balloon'
+  | 'giant_candy'
+  | 'small_candy'
+  | 'plunger_bolt';
+
+export interface HCWeaponMeta {
+  id: HCWeaponId;
+  category: 'melee' | 'gadget' | 'throwable' | 'trap' | 'candy';
+  label: string;
+  viLabel: string;
+  icon: string;
+  defaultUses: number;
+  sfx: string;
+}
+
+export const HC_WEAPONS: ReadonlyArray<HCWeaponMeta> = [
+  { id: 'toy_hammer', category: 'melee', label: 'Toy Hammer', viLabel: 'Búa Đồ Chơi', icon: '🔨', defaultUses: 6, sfx: 'toy_hammer' },
+  { id: 'lollipop_bat', category: 'melee', label: 'Lollipop Bat', viLabel: 'Gậy Kẹo Mút', icon: '🍭', defaultUses: 6, sfx: 'heavy_slap' },
+  { id: 'plastic_shovel', category: 'melee', label: 'Plastic Shovel', viLabel: 'Xẻng Nhựa', icon: '🪣', defaultUses: 6, sfx: 'plush_thud' },
+  { id: 'frying_pan', category: 'melee', label: 'Frying Pan', viLabel: 'Chảo Chống Dính', icon: '🍳', defaultUses: 5, sfx: 'frying_pan_clang' },
+  { id: 'racket', category: 'melee', label: 'Tennis Racket', viLabel: 'Vợt Đẩy Đòn', icon: '🎾', defaultUses: 6, sfx: 'heavy_slap' },
+  { id: 'sticky_plunger', category: 'melee', label: 'Sticky Plunger', viLabel: 'Thông Cống Kéo', icon: '🪠', defaultUses: 5, sfx: 'grab_latch' },
+  { id: 'freeze_gun', category: 'gadget', label: 'Freeze Ray', viLabel: 'Súng Đóng Băng', icon: '❄️', defaultUses: 3, sfx: 'freeze_ray' },
+  { id: 'taser_gun', category: 'gadget', label: 'Taser Gun', viLabel: 'Súng Điện Tê', icon: '⚡', defaultUses: 3, sfx: 'taser_zap' },
+  { id: 'plunger_crossbow', category: 'gadget', label: 'Plunger Crossbow', viLabel: 'Nỏ Hút Kéo', icon: '🏹', defaultUses: 3, sfx: 'grab_latch' },
+  { id: 'water_blaster', category: 'gadget', label: 'Water Blaster', viLabel: 'Súng Phun Nước', icon: '🔫', defaultUses: 12, sfx: 'water_splash' },
+  { id: 'bomb', category: 'throwable', label: 'Bomb', viLabel: 'Bom Hẹn Giờ', icon: '💣', defaultUses: 1, sfx: 'bomb_boom' },
+  { id: 'banana', category: 'trap', label: 'Banana Peel', viLabel: 'Vỏ Chuối Trơn', icon: '🍌', defaultUses: 1, sfx: 'plush_thud' },
+  { id: 'water_balloon', category: 'throwable', label: 'Water Balloon', viLabel: 'Bóng Nước', icon: '💧', defaultUses: 1, sfx: 'water_splash' },
+  { id: 'giant_candy', category: 'candy', label: 'Giant Candy', viLabel: 'Kẹo Khổng Lồ', icon: '🍬', defaultUses: 1, sfx: 'bubble_pop' },
+  { id: 'small_candy', category: 'candy', label: 'Mini Candy', viLabel: 'Kẹo Nhỏ', icon: '🍬', defaultUses: 1, sfx: 'bubble_pop' },
+];
+
+export function getWeaponMeta(weaponId: string | null | undefined): HCWeaponMeta | undefined {
+  if (!weaponId || weaponId === 'none') return undefined;
+  return HC_WEAPONS.find((w) => w.id === weaponId);
+}
 
 /** Get maps filtered by mode. */
 export function getMapsForMode(mode: HCGameMode): ReadonlyArray<HCMapId> {
@@ -133,6 +248,23 @@ export function getMapMeta(mapId: HCMapId): typeof HC_MAPS[0] | undefined {
   return HC_MAPS.find((m) => m.id === mapId);
 }
 
+export type HCGroundItemKind =
+  | 'toy_hammer'
+  | 'lollipop_bat'
+  | 'plastic_shovel'
+  | 'frying_pan'
+  | 'racket'
+  | 'sticky_plunger'
+  | 'freeze_gun'
+  | 'taser_gun'
+  | 'plunger_crossbow'
+  | 'water_blaster'
+  | 'bomb'
+  | 'banana'
+  | 'water_balloon';
+
+export type HCHeldItemKind = 'none' | 'giant_candy' | HCGroundItemKind;
+
 /** Extended player state for bonkimals.v2 (includes stamina, velocity, action state). */
 export interface HCEnginePlayerV2 extends HCEnginePlayer {
   vx?: number;
@@ -140,7 +272,7 @@ export interface HCEnginePlayerV2 extends HCEnginePlayer {
   vz?: number;
   stamina?: number;
   actionState?: 'idle' | 'dash' | 'slap' | 'grab' | 'throw' | 'stunned' | 'exhausted' | 'ledge_grab';
-  heldItem?: 'none' | 'giant_candy' | 'banana' | 'water_balloon' | 'toy_hammer' | 'bomb';
+  heldItem?: HCHeldItemKind;
   dizzyUntil?: number;
   teamId?: HCTeamId;
 }
@@ -177,6 +309,23 @@ export interface HCRoomPlayer {
   is_host: boolean;
   ready: boolean;
   connected: boolean;
+  plushie_type?: string;
+  team_id?: number | null;
+  color?: string | null;
+  accessory?: string;
+  is_bot?: boolean;
+}
+
+export interface HCRoomConfigSummary {
+  mode?: HCRoomModeChoice;
+  map_id?: HCMapId;
+  max_players?: number;
+  max_rounds?: number;
+  win_target?: number;
+  round_duration_seconds?: number;
+  team_mode?: boolean;
+  bot_count?: number;
+  bot_difficulty?: string;
 }
 
 export interface HCRoomInfo {
@@ -187,6 +336,10 @@ export interface HCRoomInfo {
   player_count: number;
   max_players: number;
   players: HCRoomPlayer[];
+  config?: HCRoomConfigSummary;
+  team_mode?: boolean;
+  bot_count?: number;
+  bot_difficulty?: string;
   you_are_member?: boolean;
   countdown_deadline_s?: number | null;
   countdown_duration_s?: number;

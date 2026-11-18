@@ -1,0 +1,294 @@
+import React from 'react';
+import * as THREE from 'three';
+import { Box } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
+import { PlushieRigV2 } from './PlushieRigV2';
+import { preloadAllPlushieGlbs } from './plushieGlbLoader';
+import { preloadAllWeaponsAndAccessories } from './WeaponAttachmentLoader';
+import { PLUSHIES } from '../theme';
+import { useReducedMotion } from '../lib/useReducedMotion';
+import { spatialAudio } from '../engine/audio';
+import { StagePipeline } from './StagePipeline';
+import { StageCamera } from './StageCamera';
+import { ArenaRenderer } from './ArenaRenderer';
+import { VfxSystem } from './VfxSystem';
+import { createSoftShadowTexture, StageActorManager } from './StageActorManager';
+import { shortestAngleDiff, worldToScene, type BonkimalsDiorama3DProps } from './dioramaTypes';
+
+const DEMO_BOTS = [
+  { id: 'demo_bo', plushieId: 'bo', phase: 0 },
+  { id: 'demo_miu', plushieId: 'miu', phase: 1.5 },
+  { id: 'demo_mochi', plushieId: 'mochi', phase: 3.1 },
+  { id: 'demo_xu', plushieId: 'bong', phase: 4.6 },
+];
+
+export function BonkimalsStage({
+  mode,
+  meshStyle = '3d-glb',
+  plushieId = 'bo',
+  customColor = null,
+  accessory = 'none',
+  gameMode = 'color_rush',
+  mapId = 'gummy_spring_box',
+  renderFrameRef,
+}: BonkimalsDiorama3DProps): React.JSX.Element {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const reduced = useReducedMotion();
+
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const overlayRef = React.useRef<HTMLDivElement | null>(null);
+
+  const modeRef = React.useRef(mode);
+  modeRef.current = mode;
+  const meshStyleRef = React.useRef<PlushieMeshStyle>(meshStyle);
+  meshStyleRef.current = meshStyle;
+  const gameModeRef = React.useRef(gameMode);
+  gameModeRef.current = gameMode;
+  const mapIdRef = React.useRef(mapId);
+  mapIdRef.current = mapId;
+  const lobbySelRef = React.useRef({ plushieId, customColor, accessory });
+  lobbySelRef.current = { plushieId, customColor, accessory };
+
+  const lobbyYawRef = React.useRef(0.32);
+  const lobbyVelRef = React.useRef(0);
+  const draggingRef = React.useRef({ active: false, lastX: 0 });
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    let pipeline: StagePipeline;
+    try {
+      pipeline = new StagePipeline(canvas, isDark, reduced);
+    } catch {
+      return;
+    }
+
+    const { scene, camera } = pipeline;
+    const stageCam = new StageCamera();
+    const arena = new ArenaRenderer(scene, isDark);
+    const vfx = new VfxSystem(scene);
+    vfx.setReducedMotion(reduced);
+
+    preloadAllPlushieGlbs();
+    preloadAllWeaponsAndAccessories();
+
+    const shadowTex = createSoftShadowTexture();
+    const shadowGeo = new THREE.CircleGeometry(0.55, 24);
+    const lobbyShadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, color: 0x0f172a, transparent: true, opacity: 0.45, depthWrite: false });
+    const lobbyShadow = new THREE.Mesh(shadowGeo, lobbyShadowMat);
+    lobbyShadow.rotation.x = -Math.PI / 2;
+    lobbyShadow.position.set(0, 0.065, 0.55);
+    lobbyShadow.visible = false;
+    scene.add(lobbyShadow);
+
+    const actorMgr = new StageActorManager(scene, shadowGeo, shadowTex);
+    let lobbyRig: Plushie3DRig | null = null;
+    let lobbyRigKey = '';
+    let prevMode = modeRef.current;
+    let prevPhase = '';
+    let isLowTierGpu = false;
+    let isMobileTelemetry = false;
+
+    spatialAudio.startBgm(prevMode === 'match' ? 'brawl' : 'lobby');
+    if (prevMode !== 'match') {
+      spatialAudio.setFinalSeconds(null);
+    }
+
+    const unlockOnce = () => { void spatialAudio.unlock(); };
+    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    window.addEventListener('keydown', unlockOnce, { once: true, passive: true });
+
+    const updateSize = () => pipeline.resize(container.clientWidth, container.clientHeight);
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(container);
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    const shakeVec = new THREE.Vector3();
+
+    const animate = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      const t = now / 1000;
+      const activeMode = modeRef.current;
+      const activeStyle = meshStyleRef.current;
+
+      if (activeMode !== prevMode) {
+        prevMode = activeMode;
+        if (activeMode === 'match') {
+          stageCam.startMatchIntro(reduced);
+          spatialAudio.startBgm('brawl');
+        } else {
+          spatialAudio.startBgm('lobby');
+          spatialAudio.setFinalSeconds(null);
+        }
+      }
+
+      const telemetry = pipeline.recordFrameAndAdapt(dt, t, container.clientWidth, container.clientHeight);
+      if (telemetry) {
+        isLowTierGpu = telemetry.isLowTierGpu;
+        isMobileTelemetry = telemetry.isMobile;
+        actorMgr.updateTelemetry({ reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, avgFps: telemetry.fps });
+      }
+      spatialAudio.setListenerPosition(camera.position.x, camera.position.y, camera.position.z);
+
+      if (activeMode === 'lobby') {
+        actorMgr.clearAll();
+        vfx.pruneDizzyStars(new Set());
+        stageCam.updateLobby(camera);
+        arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
+        lobbyShadow.visible = true;
+
+        const sel = lobbySelRef.current;
+        const desiredKey = `${sel.plushieId}:${sel.customColor ?? 'default'}:${activeStyle}`;
+        if (!lobbyRig || lobbyRigKey !== desiredKey) {
+          if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
+          const def = PLUSHIES.find((p) => p.id === sel.plushieId) ?? PLUSHIES[0];
+          lobbyRig = activeStyle === '3d-glb'
+            ? new PlushieRigV2(def, sel.customColor, { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry })
+            : createPlushie3DMesh(def, sel.customColor, activeStyle);
+          lobbyRig.group.scale.setScalar(0.8);
+          lobbyRig.group.position.set(0, 0.06, 0.55);
+          scene.add(lobbyRig.group);
+          lobbyRigKey = desiredKey;
+        }
+        lobbyRig.setAccessory(sel.accessory);
+        if (!draggingRef.current.active && Math.abs(lobbyVelRef.current) > 0.001) {
+          lobbyYawRef.current += lobbyVelRef.current * dt;
+          lobbyVelRef.current *= Math.pow(0.04, dt);
+        }
+        lobbyRig.group.rotation.y = lobbyYawRef.current;
+        if (lobbyRig instanceof PlushieRigV2) {
+          lobbyRig.updateFrame({ dt, timeSec: t, actionState: 'idle', speed: 0, yaw: lobbyYawRef.current, reducedMotion: reduced });
+        } else {
+          lobbyRig.update(t, { expression: 'idle', speed: 0, yawRad: lobbyYawRef.current, angularVel: lobbyVelRef.current });
+        }
+      } else if (activeMode === 'title') {
+        lobbyShadow.visible = false;
+        if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
+        stageCam.updateTitle(camera, t, reduced);
+        arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
+
+        const seen = new Set<string>();
+        DEMO_BOTS.forEach((bot, idx) => {
+          seen.add(bot.id);
+          const actor = actorMgr.getOrCreateActor(
+            bot.id, bot.plushieId, null, 'none', '', false, false, activeStyle, null,
+            { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry },
+          );
+          const angle = t * (0.85 + idx * 0.12) + bot.phase;
+          const tx = 6 + Math.cos(angle) * (2.6 + (idx % 2) * 1.1);
+          const ty = 4 + Math.sin(angle * 1.3) * 1.9;
+          const dx = tx - actor.x;
+          const dy = ty - actor.y;
+          actor.x += dx * Math.min(1, dt * 10);
+          actor.y += dy * Math.min(1, dt * 10);
+          const speed = Math.hypot(dx, dy) / Math.max(dt, 0.016);
+          actor.yaw += shortestAngleDiff(actor.yaw, Math.atan2(dx, dy)) * Math.min(1, dt * 12);
+          const pos = worldToScene(actor.x, actor.y);
+          actor.rig.group.position.set(pos.sx, 0.06, pos.sz);
+          actor.rig.group.rotation.y = actor.yaw;
+          actor.shadow.position.set(pos.sx, 0.065, pos.sz);
+          if (actor.rigV2) {
+            actor.rigV2.updateFrame({ dt, timeSec: t, actionState: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), vx: dx / dt, vz: dy / dt, yaw: actor.yaw, reducedMotion: reduced });
+          } else {
+            actor.rig.update(t, { expression: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), yawRad: actor.yaw, angularVel: 0 });
+          }
+        });
+        Array.from(actorMgr.actors.keys()).forEach((id) => { if (!seen.has(id)) actorMgr.removeActor(id); });
+      } else {
+        lobbyShadow.visible = false;
+        if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
+
+        const frame = renderFrameRef?.current;
+        const simScale = vfx.consumeHitStop(dt) * stageCam.getKoTimeScale();
+        const simDt = dt * simScale;
+
+        if (frame?.roundTimeRemaining !== undefined || frame?.remainingSec !== undefined) {
+          spatialAudio.setFinalSeconds(frame.roundTimeRemaining ?? frame.remainingSec);
+        }
+        if (frame?.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
+          vfx.spawnConfettiBurst(0, 2.8, 0, 42);
+          spatialAudio.playImpactSfx('crowd_cheer');
+        }
+        prevPhase = frame?.phase ?? '';
+
+        arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx);
+        const framing = actorMgr.syncMatchPlayers(
+          frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
+          camera, container, overlayRef.current,
+          { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, actorCount: frame?.players.length ?? 1 },
+          vfx, stageCam,
+        );
+        vfx.update(dt);
+        vfx.getShakeOffset(shakeVec);
+        stageCam.updateMatch(camera, dt, framing, shakeVec);
+      }
+
+      pipeline.render();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+      spatialAudio.stopBgm();
+      if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
+      actorMgr.clearAll();
+      scene.remove(lobbyShadow);
+      shadowGeo.dispose();
+      lobbyShadowMat.dispose();
+      shadowTex?.dispose();
+      vfx.dispose();
+      arena.dispose();
+      pipeline.dispose();
+    };
+  }, [isDark, reduced, renderFrameRef]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (mode !== 'lobby') return;
+    draggingRef.current = { active: true, lastX: e.clientX };
+    lobbyVelRef.current = 0;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (mode !== 'lobby' || !draggingRef.current.active) return;
+    const dx = e.clientX - draggingRef.current.lastX;
+    draggingRef.current.lastX = e.clientX;
+    lobbyYawRef.current += dx * 0.012;
+    lobbyVelRef.current = dx * 0.54;
+  };
+
+  const onPointerUp = () => { draggingRef.current.active = false; };
+
+  return (
+    <Box
+      ref={containerRef}
+      data-testid={`bonkimals-diorama-${mode}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      sx={{
+        position: 'relative', width: '100%', height: '100%', overflow: 'hidden',
+        cursor: mode === 'lobby' ? 'grab' : 'default',
+        '&:active': { cursor: mode === 'lobby' ? 'grabbing' : 'default' },
+        touchAction: mode === 'lobby' ? 'none' : 'auto',
+      }}
+    >
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+      <Box ref={overlayRef} sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }} />
+    </Box>
+  );
+}

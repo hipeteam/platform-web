@@ -19,6 +19,7 @@ import { createBonkimalsRoom, joinBonkimalsRoom } from '../api/bonkimalsApi';
 import { useRenderMode } from '../lib/useRenderMode';
 import { BonkimalsDiorama3D } from '../three/BonkimalsDiorama3D';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
+import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
 
 const GUEST_NAME_STORAGE_KEY = 'bonkimals_guest_name';
 
@@ -65,6 +66,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const [guestName, setGuestName] = React.useState<string>(() => user?.displayName || readSavedGuestName());
   const [busy, setBusy] = React.useState<'create' | 'join' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [tutorialOpen, setTutorialOpen] = React.useState(false);
 
   const persistGuestName = (name: string) => {
     setGuestName(name);
@@ -153,8 +155,8 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         )}
       </Box>
 
-      {/* Top-Right 3D GLB | 3D Hình học Toggle */}
-      {webglSupported && (
+      {/* 3D Render mode toggle — dev-only, hidden in production */}
+      {webglSupported && import.meta.env.DEV && (
         <Box sx={{ position: 'absolute', top: 14, right: 16, zIndex: 5 }}>
           <Paper
             elevation={0}
@@ -173,16 +175,16 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
               sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
             >
-              3D GLB
+              GLB
             </Button>
             <Button
               size="small"
               onClick={() => setRenderMode('3d-geo')}
               variant={renderMode === '3d-geo' ? 'contained' : 'text'}
               startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
-              sx={{ minWidth: 82, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+              sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
             >
-              {vi ? '3D Hình học' : '3D Geo'}
+              Geo
             </Button>
           </Paper>
         </Box>
@@ -341,6 +343,22 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 {busy === 'join' ? '...' : (vi ? 'Vào' : 'Join')}
               </Button>
             </Box>
+
+            <Button
+              data-testid="bonkimals-tutorial-btn"
+              variant="outlined"
+              size="small"
+              onClick={() => setTutorialOpen(true)}
+              fullWidth
+              sx={{
+                borderRadius: '999px',
+                fontWeight: 800,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.85)',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {vi ? '🎓 Hướng dẫn 45s' : '🎓 45s Tutorial'}
+            </Button>
           </Stack>
         </Box>
 
@@ -388,6 +406,12 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
           </Stack>
         </Paper>
       </Box>
+
+      <BonkimalsTutorialModal
+        open={tutorialOpen}
+        vi={vi}
+        onClose={() => setTutorialOpen(false)}
+      />
     </Box>
   );
 }

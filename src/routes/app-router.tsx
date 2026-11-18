@@ -303,6 +303,8 @@ export const appRouter = createBrowserRouter([
         errorElement: <RouteErrorPage />,
         children: [
           { path: 'admin/ai-hub', element: <AiHubDashboardPage /> },
+          { path: 'admin/ai-gateway', element: <Navigate to="/admin/ai-hub" replace /> },
+          { path: 'admin/ai-gateway/*', element: <Navigate to="/admin/ai-hub" replace /> },
           { path: 'admin/ai-hub/users', element: <AiHubUsersPage /> },
           { path: 'admin/ai-hub/providers', element: <AiHubProvidersPage /> },
           { path: 'admin/ai-hub/accounts', element: <AiHubAccountsPage /> },

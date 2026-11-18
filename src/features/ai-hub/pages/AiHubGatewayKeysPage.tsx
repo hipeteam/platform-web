@@ -149,7 +149,7 @@ export function AiHubGatewayKeysPage() {
     <Stack spacing={2.5} maxWidth={860}>
       <PageHeader
         title="Gateway Keys"
-        description="Tạo và quản lý API key để ứng dụng ngoài gọi qua AI Hub Gateway. Key thô chỉ hiển thị một lần."
+        description="Tạo và quản lý API key để ứng dụng ngoài gọi qua AI Gateway. Key thô chỉ hiển thị một lần."
       />
 
       {error && <Alert severity="error">{error}</Alert>}

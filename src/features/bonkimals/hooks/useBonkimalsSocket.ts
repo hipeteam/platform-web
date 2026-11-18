@@ -7,6 +7,7 @@ import {
   BMInputFlags,
   type ChaosCardPayload,
   type ClientInput,
+  type EmoteTriggeredPayload,
   type GhostHauntPayload,
   type InputAckPayload,
   type ItemEventPayload,
@@ -18,9 +19,26 @@ import {
   type RoomStatePayload,
   type RoundEndPayload,
   type SkillTriggeredPayload,
+  type UpdateConfigPayload,
+  type UpdateCustomizationPayload,
 } from '../transport/roomSnapshot';
 
-export type BonkimalsAction = 'bump' | 'slap' | 'grab' | 'skill' | 'mash' | 'haunt';
+export type BonkimalsAction =
+  | 'bump'
+  | 'jump'
+  | 'slap'
+  | 'charged_slap'
+  | 'kick'
+  | 'headbutt'
+  | 'dropkick'
+  | 'grab'
+  | 'grab_left'
+  | 'grab_right'
+  | 'throw'
+  | 'wake_up'
+  | 'skill'
+  | 'mash'
+  | 'haunt';
 
 export const RECONNECT_GRACE_WINDOW_MS = 14_500;
 export const MAX_RECONNECT_ATTEMPTS = 6;
@@ -42,18 +60,27 @@ export function computeReconnectDelayMs(attempt: number, elapsedMs: number): num
 }
 
 /** Map UI actions to Rust `BMInputFlags` bits. */
-const ACTION_FLAGS: Record<BonkimalsAction, number> = {
+export const ACTION_FLAGS: Record<BonkimalsAction, number> = {
   bump: BMInputFlags.DASH,
+  jump: BMInputFlags.JUMP,
   slap: BMInputFlags.SLAP,
+  charged_slap: BMInputFlags.CHARGED_SLAP,
+  kick: BMInputFlags.KICK,
+  headbutt: BMInputFlags.HEADBUTT,
+  dropkick: BMInputFlags.DROPKICK,
   grab: BMInputFlags.GRAB,
+  grab_left: BMInputFlags.GRAB_LEFT,
+  grab_right: BMInputFlags.GRAB_RIGHT,
+  throw: BMInputFlags.THROW,
+  wake_up: BMInputFlags.WAKE_UP,
   skill: BMInputFlags.SKILL,
   mash: BMInputFlags.MASH,
   haunt: BMInputFlags.HAUNT,
 };
 
-/** Derive directional bit flags from an analog stick vector. */
-export function moveFlags(dx: number, dy: number): number {
-  let flags = BMInputFlags.NONE;
+/** Derive directional + optional action bit flags from an analog stick vector. */
+export function moveFlags(dx: number, dy: number, extraFlags = 0): number {
+  let flags = extraFlags;
   if (dx < -0.15) flags |= BMInputFlags.MOVE_LEFT;
   else if (dx > 0.15) flags |= BMInputFlags.MOVE_RIGHT;
   if (dy < -0.15) flags |= BMInputFlags.MOVE_FORWARD;
@@ -87,6 +114,7 @@ interface UseBonkimalsSocketOptions {
   onSkillTriggered?: (payload: SkillTriggeredPayload) => void;
   onItemEvent?: (payload: ItemEventPayload) => void;
   onGhostHaunt?: (payload: GhostHauntPayload) => void;
+  onEmoteTriggered?: (payload: EmoteTriggeredPayload) => void;
   onPlayerJoined?: (payload: PlayerJoinedPayload) => void;
   onPlayerLeft?: (payload: PlayerLeftPayload) => void;
 }
@@ -107,6 +135,7 @@ export function useBonkimalsSocket({
   onSkillTriggered,
   onItemEvent,
   onGhostHaunt,
+  onEmoteTriggered,
   onPlayerJoined,
   onPlayerLeft,
 }: UseBonkimalsSocketOptions) {
@@ -136,6 +165,7 @@ export function useBonkimalsSocket({
     onSkillTriggered,
     onItemEvent,
     onGhostHaunt,
+    onEmoteTriggered,
     onPlayerJoined,
     onPlayerLeft,
   });
@@ -150,6 +180,7 @@ export function useBonkimalsSocket({
     onSkillTriggered,
     onItemEvent,
     onGhostHaunt,
+    onEmoteTriggered,
     onPlayerJoined,
     onPlayerLeft,
   };
@@ -293,6 +324,10 @@ export function useBonkimalsSocket({
               if (mySession !== sessionIdRef.current) return;
               handlersRef.current.onGhostHaunt?.(payload);
             },
+            onEmoteTriggered: (payload) => {
+              if (mySession !== sessionIdRef.current) return;
+              handlersRef.current.onEmoteTriggered?.(payload);
+            },
             onPlayerJoined: (payload) => {
               if (mySession !== sessionIdRef.current) return;
               handlersRef.current.onPlayerJoined?.(payload);
@@ -363,9 +398,20 @@ export function useBonkimalsSocket({
 
   const sendAction = useCallback((action: BonkimalsAction) => {
     const { dx, dy } = lastMoveRef.current;
-    const flags = moveFlags(dx, dy) | (ACTION_FLAGS[action] ?? BMInputFlags.NONE);
+    const flags = moveFlags(dx, dy, ACTION_FLAGS[action] ?? BMInputFlags.NONE);
     const lookYaw = Math.hypot(dx, dy) > 0.05 ? Math.atan2(dx, dy) : 0;
     clientRef.current?.sendInput(flags, dx, dy, lookYaw);
+  }, []);
+
+  const sendRawInput = useCallback((flags: number, dx: number, dy: number, lookYaw?: number) => {
+    lastMoveRef.current = { dx, dy };
+    const resolvedYaw =
+      lookYaw !== undefined
+        ? lookYaw
+        : Math.hypot(dx, dy) > 0.05
+          ? Math.atan2(dx, dy)
+          : 0;
+    clientRef.current?.sendInput(flags, dx, dy, resolvedYaw);
   }, []);
 
   const sendReady = useCallback((ready: boolean) => {
@@ -378,6 +424,26 @@ export function useBonkimalsSocket({
 
   const sendRematch = useCallback(() => {
     clientRef.current?.sendRematch();
+  }, []);
+
+  const sendUpdateConfig = useCallback((payload: UpdateConfigPayload) => {
+    clientRef.current?.sendUpdateConfig(payload);
+  }, []);
+
+  const sendUpdateCustomization = useCallback((payload: UpdateCustomizationPayload) => {
+    clientRef.current?.sendUpdateCustomization(payload);
+  }, []);
+
+  const sendSelectTeam = useCallback((teamId: number | null) => {
+    clientRef.current?.sendSelectTeam(teamId);
+  }, []);
+
+  const sendConfigureBots = useCallback((botCount: number, botDifficulty?: string | null) => {
+    clientRef.current?.sendConfigureBots(botCount, botDifficulty);
+  }, []);
+
+  const sendEmote = useCallback((emoteIndexOrId: number | string, emoteId?: string) => {
+    clientRef.current?.sendEmote(emoteIndexOrId, emoteId);
   }, []);
 
   // The Rust server broadcasts snapshots at 20Hz and room_state on every change,
@@ -411,9 +477,15 @@ export function useBonkimalsSocket({
       sendClientInput,
       sendMove,
       sendAction,
+      sendRawInput,
       sendReady,
       sendRequestStart,
       sendRematch,
+      sendUpdateConfig,
+      sendUpdateCustomization,
+      sendSelectTeam,
+      sendConfigureBots,
+      sendEmote,
       sendSync,
     }),
     [
@@ -426,9 +498,15 @@ export function useBonkimalsSocket({
       sendClientInput,
       sendMove,
       sendAction,
+      sendRawInput,
       sendReady,
       sendRequestStart,
       sendRematch,
+      sendUpdateConfig,
+      sendUpdateCustomization,
+      sendSelectTeam,
+      sendConfigureBots,
+      sendEmote,
       sendSync,
     ],
   );

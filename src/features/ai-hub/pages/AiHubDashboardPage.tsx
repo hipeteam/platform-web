@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -9,10 +10,12 @@ import {
   Divider,
   Grid,
   IconButton,
+  MenuItem,
   Paper,
   Stack,
   Tab,
   Tabs,
+  TextField,
   Tooltip,
   Typography,
   useTheme,
@@ -24,17 +27,21 @@ import {
   ContentCopy as CopyIcon,
   HubOutlined as HubIcon,
   InsightsOutlined as InsightsIcon,
+  PlayArrowOutlined as PlayIcon,
   SpeedOutlined as SpeedIcon,
   VpnKeyOutlined as KeyIcon,
 } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   getAiHubApiBaseUrl,
+  runAiHubPlaygroundChat,
   useAiHubAccounts,
+  useAiHubCombos,
   useAiHubProviders,
   useAiHubQuota,
   useAiHubUsage,
 } from '../api';
+import type { AiHubPlaygroundResponse } from '../types';
 import { useAiHubWorkspace } from '../workspace-context';
 import {
   AiHubEmptyState,
@@ -43,6 +50,7 @@ import {
   AiHubUnauthorizedState,
 } from '../components/AiHubState';
 import { AiHubStatusChip } from '../components/AiHubStatusChip';
+import { extractApiErrorMessage } from '@/features/admin';
 import { useLanguage } from '@/lib/language-context';
 
 function extractModels(capabilities: Record<string, unknown> | undefined): string[] {
@@ -66,9 +74,36 @@ export function AiHubDashboardPage() {
   const accounts = useAiHubAccounts(workspaceId ?? 1);
   const usage = useAiHubUsage(workspaceId ?? 1);
   const quota = useAiHubQuota(workspaceId ?? 1);
+  const combos = useAiHubCombos(workspaceId ?? 1);
 
-  const [snippetTab, setSnippetTab] = useState<'curl' | 'js' | 'ide'>('curl');
+  const [snippetTab, setSnippetTab] = useState<'curl' | 'js' | 'ide' | 'claude'>('curl');
   const [copiedKey, setCopiedKey] = useState<'url' | 'snippet' | null>(null);
+
+  const [pgModel, setPgModel] = useState('');
+  const [pgTokenSaver, setPgTokenSaver] = useState<'off' | 'rtk' | 'caveman'>('off');
+  const [pgPrompt, setPgPrompt] = useState('');
+  const [pgLoading, setPgLoading] = useState(false);
+  const [pgError, setPgError] = useState<string | null>(null);
+  const [pgResult, setPgResult] = useState<AiHubPlaygroundResponse | null>(null);
+
+  const providerList = useMemo(() => providers.data ?? [], [providers.data]);
+  const accountList = useMemo(() => accounts.data ?? [], [accounts.data]);
+  const usageList = useMemo(() => usage.data ?? [], [usage.data]);
+  const comboList = useMemo(() => combos.data ?? [], [combos.data]);
+
+  const modelChoices = useMemo(() => {
+    const out: string[] = [];
+    for (const c of comboList) {
+      if (c.enabled && !out.includes(c.name)) out.push(c.name);
+    }
+    for (const p of providerList) {
+      if (!p.enabled) continue;
+      for (const m of extractModels(p.capabilities_json)) {
+        if (!out.includes(m)) out.push(m);
+      }
+    }
+    return out.length > 0 ? out : ['gpt-4o-mini'];
+  }, [comboList, providerList]);
 
   if (workspaceId === null) return <AiHubUnauthorizedState />;
   if ([providers, accounts, usage, quota].some((query) => query.isLoading)) return <AiHubLoadingState />;
@@ -85,23 +120,21 @@ export function AiHubDashboardPage() {
     );
   }
 
-  const providerList = providers.data ?? [];
-  const accountList = accounts.data ?? [];
-  const usageList = usage.data ?? [];
-
   const enabledProvidersCount = providerList.filter((p) => p.enabled).length;
   const activeAccountsCount = accountList.filter((a) => a.enabled).length;
   const totalTokens = usageList.reduce(
     (sum, ev) => sum + (ev.input_tokens ?? 0) + (ev.output_tokens ?? 0),
     0,
   );
-  const firstModel =
-    providerList.flatMap((p) => extractModels(p.capabilities_json))[0] ?? 'gpt-4o-mini';
+  const firstModel = modelChoices[0] ?? 'gpt-4o-mini';
+  const selectedModel = pgModel && modelChoices.includes(pgModel) ? pgModel : firstModel;
 
   const gatewayBaseUrl = `${getAiHubApiBaseUrl().replace(/\/+$/, '')}/v1`;
-  const snippets: Record<'curl' | 'js' | 'ide', string> = {
+  const anthropicBaseUrl = gatewayBaseUrl.replace(/\/v1$/, '');
+  const snippets: Record<'curl' | 'js' | 'ide' | 'claude', string> = {
     curl: `curl ${gatewayBaseUrl}/chat/completions \\
   -H "Authorization: Bearer <YOUR_GATEWAY_KEY>" \\
+  -H "x-token-saver: rtk" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"${firstModel}","messages":[{"role":"user","content":"Hello"}]}'`,
     js: `import OpenAI from "openai";
@@ -114,6 +147,11 @@ const client = new OpenAI({
 Base URL: ${gatewayBaseUrl}
 API Key:  <YOUR_GATEWAY_KEY>
 Model:    ${firstModel}`,
+    claude: `# Claude Code (Anthropic Messages API)
+export ANTHROPIC_BASE_URL="${anthropicBaseUrl}"
+export ANTHROPIC_API_KEY="<YOUR_GATEWAY_KEY>"
+export ANTHROPIC_MODEL="${firstModel}"
+claude`,
   };
 
   const handleCopy = async (kind: 'url' | 'snippet', text: string) => {
@@ -123,6 +161,25 @@ Model:    ${firstModel}`,
       window.setTimeout(() => setCopiedKey(null), 1600);
     } catch {
       // ignore clipboard errors in restricted contexts
+    }
+  };
+
+  const handlePlaygroundRun = async () => {
+    if (!pgPrompt.trim()) return;
+    setPgLoading(true);
+    setPgError(null);
+    try {
+      const res = await runAiHubPlaygroundChat({
+        workspace_id: workspaceId,
+        model: selectedModel,
+        prompt: pgPrompt.trim(),
+        token_saver: pgTokenSaver,
+      });
+      setPgResult(res);
+    } catch (err) {
+      setPgError(extractApiErrorMessage(err, 'Không thể gọi model qua AI Gateway.'));
+    } finally {
+      setPgLoading(false);
     }
   };
 
@@ -166,7 +223,7 @@ Model:    ${firstModel}`,
   ];
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={2.5} sx={{ minWidth: 0 }}>
       {/* Header + Quick Actions */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
@@ -174,10 +231,10 @@ Model:    ${firstModel}`,
         justifyContent="space-between"
         spacing={1.5}
       >
-        <Box>
+        <Box sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Typography variant="h5" component="h1" fontWeight={850} sx={{ letterSpacing: '-0.02em' }}>
-              AI Hub Gateway
+              AI Gateway
             </Typography>
             <Chip
               size="small"
@@ -199,8 +256,8 @@ Model:    ${firstModel}`,
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
             {t(
-              'Cổng OpenAI-compatible hợp nhất Providers, Accounts, Routing Fallback và Gateway Keys.',
-              'Unified OpenAI-compatible gateway for Providers, Accounts, Fallback Routing, and Gateway Keys.',
+              'Cổng OpenAI & Anthropic tương thích — Đa tài khoản, Combo Fallback 3 tầng & Kho Free LLM.',
+              'Unified OpenAI & Anthropic gateway — Multi-account rotation, 3-tier fallback combos & Free LLM catalog.',
             )}
           </Typography>
         </Box>
@@ -214,7 +271,7 @@ Model:    ${firstModel}`,
             startIcon={<RoutingIcon fontSize="small" />}
             sx={{ borderRadius: '10px', fontWeight: 700 }}
           >
-            {t('Định tuyến', 'Routing')}
+            {t('Định tuyến & Combos', 'Routing & Combos')}
           </Button>
           <Button
             component={RouterLink}
@@ -233,17 +290,7 @@ Model:    ${firstModel}`,
       <Grid container spacing={2}>
         {statCards.map((card) => (
           <Grid item xs={12} sm={6} md={3} key={card.label}>
-            <Card
-              variant="outlined"
-              sx={{
-                ...cardSurfaceSx,
-                transition: 'transform 0.18s ease, border-color 0.18s ease',
-                '&:hover': {
-                  transform: 'translateY(-2px)',
-                  borderColor: isDark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(37, 99, 235, 0.3)',
-                },
-              }}
-            >
+            <Card variant="outlined" sx={cardSurfaceSx}>
               <CardActionArea component={RouterLink} to={card.to} sx={{ borderRadius: '16px' }}>
                 <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
                   <Box sx={{ minWidth: 0 }}>
@@ -274,13 +321,13 @@ Model:    ${firstModel}`,
         ))}
       </Grid>
 
-      {/* Main Grid: Provider Health Matrix (Left) + Quick Connect (Right) */}
+      {/* Main Grid: Provider Matrix + Recent Requests (Left) & Quick Connect (Right) */}
       <Grid container spacing={2.5} alignItems="stretch">
         <Grid item xs={12} lg={7}>
           <Card variant="outlined" sx={{ ...cardSurfaceSx, height: '100%' }}>
             <CardContent sx={{ p: 2.25 }}>
               <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.75 }}>
-                <Box>
+                <Box sx={{ minWidth: 0 }}>
                   <Typography variant="subtitle1" fontWeight={800}>
                     {t('Ma trận Nhà cung cấp (Providers)', 'Provider Health Matrix')}
                   </Typography>
@@ -302,7 +349,7 @@ Model:    ${firstModel}`,
                 />
               ) : (
                 <Grid container spacing={1.5}>
-                  {providerList.map((p) => {
+                  {providerList.slice(0, 6).map((p) => {
                     const models = extractModels(p.capabilities_json);
                     const pAccounts = accountList.filter((a) => a.provider_id === p.id);
                     const activePAccounts = pAccounts.filter((a) => a.enabled).length;
@@ -331,11 +378,11 @@ Model:    ${firstModel}`,
 
                           {models.length > 0 && (
                             <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
-                              {models.slice(0, 3).map((m) => (
+                              {models.slice(0, 2).map((m) => (
                                 <Chip key={m} label={m} size="small" variant="outlined" sx={{ fontSize: '0.68rem', height: 20 }} />
                               ))}
-                              {models.length > 3 && (
-                                <Chip label={`+${models.length - 3}`} size="small" sx={{ fontSize: '0.68rem', height: 20 }} />
+                              {models.length > 2 && (
+                                <Chip label={`+${models.length - 2}`} size="small" sx={{ fontSize: '0.68rem', height: 20 }} />
                               )}
                             </Stack>
                           )}
@@ -346,7 +393,6 @@ Model:    ${firstModel}`,
                 </Grid>
               )}
 
-              {/* Recent Request Stream */}
               <Divider sx={{ my: 2 }} />
               <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
                 <Typography variant="subtitle2" fontWeight={800}>
@@ -362,7 +408,7 @@ Model:    ${firstModel}`,
                 </Typography>
               ) : (
                 <Stack spacing={0.75}>
-                  {usageList.slice(0, 5).map((ev) => (
+                  {usageList.slice(0, 4).map((ev) => (
                     <Stack
                       key={ev.id}
                       direction="row"
@@ -398,12 +444,12 @@ Model:    ${firstModel}`,
           <Card variant="outlined" sx={{ ...cardSurfaceSx, height: '100%' }}>
             <CardContent sx={{ p: 2.25, display: 'flex', flexDirection: 'column', height: '100%' }}>
               <Typography variant="subtitle1" fontWeight={800}>
-                {t('Kết nối nhanh (OpenAI-Compatible)', 'Quick Connect (OpenAI-Compatible)')}
+                {t('Kết nối nhanh (OpenAI & Claude Code)', 'Quick Connect (OpenAI & Claude Code)')}
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5 }}>
                 {t(
-                  'Dán Base URL và Gateway Key vào Cursor, Cline, Claude Code hoặc SDK.',
-                  'Plug this Base URL and a Gateway Key into Cursor, Cline, or any OpenAI SDK.',
+                  'Hỗ trợ header `x-token-saver: rtk | caveman` để nén output tool và tiết kiệm token.',
+                  'Supports `x-token-saver: rtk | caveman` header to compress long tool outputs.',
                 )}
               </Typography>
 
@@ -424,7 +470,7 @@ Model:    ${firstModel}`,
                   {gatewayBaseUrl}
                 </Typography>
                 <Tooltip title={copiedKey === 'url' ? t('Đã chép', 'Copied') : t('Chép URL', 'Copy URL')}>
-                  <IconButton size="small" onClick={() => handleCopy('url', gatewayBaseUrl)} aria-label="Copy gateway URL">
+                  <IconButton size="small" onClick={() => void handleCopy('url', gatewayBaseUrl)} aria-label="Copy gateway URL">
                     {copiedKey === 'url' ? <CheckIcon fontSize="small" color="success" /> : <CopyIcon fontSize="small" />}
                   </IconButton>
                 </Tooltip>
@@ -433,12 +479,14 @@ Model:    ${firstModel}`,
               <Tabs
                 value={snippetTab}
                 onChange={(_, v) => setSnippetTab(v)}
-                variant="fullWidth"
-                sx={{ mt: 1.5, minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontWeight: 700, fontSize: '0.78rem' } }}
+                variant="scrollable"
+                scrollButtons="auto"
+                sx={{ mt: 1.5, minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontWeight: 700, fontSize: '0.74rem', minWidth: 68 } }}
               >
                 <Tab value="curl" label="cURL" />
-                <Tab value="js" label="OpenAI JS" />
-                <Tab value="ide" label="IDE / CLI" />
+                <Tab value="js" label="OpenAI SDK" />
+                <Tab value="ide" label="Cursor/Cline" />
+                <Tab value="claude" label="Claude Code" />
               </Tabs>
 
               <Box
@@ -451,7 +499,7 @@ Model:    ${firstModel}`,
                   bgcolor: isDark ? 'rgba(2, 6, 23, 0.72)' : '#0f172a',
                   color: '#e2e8f0',
                   fontFamily: 'monospace',
-                  fontSize: '0.74rem',
+                  fontSize: '0.72rem',
                   lineHeight: 1.55,
                   overflowX: 'auto',
                   whiteSpace: 'pre-wrap',
@@ -461,7 +509,7 @@ Model:    ${firstModel}`,
                 <Tooltip title={copiedKey === 'snippet' ? t('Đã chép', 'Copied') : t('Chép mã', 'Copy snippet')}>
                   <IconButton
                     size="small"
-                    onClick={() => handleCopy('snippet', snippets[snippetTab])}
+                    onClick={() => void handleCopy('snippet', snippets[snippetTab])}
                     aria-label="Copy code snippet"
                     sx={{ position: 'absolute', top: 6, right: 6, color: '#94a3b8' }}
                   >
@@ -474,6 +522,86 @@ Model:    ${firstModel}`,
           </Card>
         </Grid>
       </Grid>
+
+      {/* Quick Playground */}
+      <Card variant="outlined" sx={cardSurfaceSx}>
+        <CardContent sx={{ p: 2.25 }}>
+          <Stack spacing={1.5}>
+            <Box>
+              <Typography variant="subtitle1" fontWeight={800}>
+                {t('Thử nghiệm nhanh (Quick Playground)', 'Quick Playground')}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t(
+                  'Gửi thử 1 prompt qua AI Gateway để kiểm tra định tuyến Model / Combo và thời gian phản hồi thực tế.',
+                  'Test a prompt through AI Gateway to verify model/combo routing and live latency.',
+                )}
+              </Typography>
+            </Box>
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField
+                select
+                size="small"
+                label="Model hoặc Combo"
+                value={selectedModel}
+                onChange={(e) => setPgModel(e.target.value)}
+                sx={{ minWidth: { xs: '100%', sm: 240 } }}
+              >
+                {modelChoices.map((m) => (
+                  <MenuItem key={m} value={m}>
+                    {m}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                size="small"
+                label="Token Saver"
+                value={pgTokenSaver}
+                onChange={(e) => setPgTokenSaver(e.target.value as 'off' | 'rtk' | 'caveman')}
+                sx={{ minWidth: { xs: '100%', sm: 165 } }}
+              >
+                <MenuItem value="off">Off (Mặc định)</MenuItem>
+                <MenuItem value="rtk">RTK (Nén tool log)</MenuItem>
+                <MenuItem value="caveman">Caveman (Trả lời gọn)</MenuItem>
+              </TextField>
+              <TextField
+                size="small"
+                fullWidth
+                label="Prompt thử nghiệm"
+                value={pgPrompt}
+                onChange={(e) => setPgPrompt(e.target.value)}
+                placeholder="Xin chào, bạn đang chạy trên model nào?"
+              />
+              <Button
+                variant="contained"
+                startIcon={<PlayIcon />}
+                disabled={pgLoading || !pgPrompt.trim()}
+                onClick={() => void handlePlaygroundRun()}
+                sx={{ flexShrink: 0, borderRadius: '10px', fontWeight: 700 }}
+              >
+                {pgLoading ? t('Đang chạy…', 'Running…') : t('Gửi thử', 'Send')}
+              </Button>
+            </Stack>
+
+            {pgError && <Alert severity="error">{pgError}</Alert>}
+            {pgResult && (
+              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '12px' }}>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                  <Chip size="small" color="primary" label={`Provider: ${pgResult.provider_key}`} />
+                  <Chip size="small" variant="outlined" label={`Model: ${pgResult.resolved_model}`} />
+                  <Chip size="small" variant="outlined" label={`${pgResult.latency_ms} ms`} />
+                  <Chip size="small" variant="outlined" label={`${pgResult.input_tokens} in / ${pgResult.output_tokens} out`} />
+                </Stack>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                  {pgResult.reply}
+                </Typography>
+              </Paper>
+            )}
+          </Stack>
+        </CardContent>
+      </Card>
     </Stack>
   );
 }

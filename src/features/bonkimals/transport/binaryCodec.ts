@@ -5,8 +5,11 @@ import type {
   BMPlayerState,
   ClientInput,
   GhostSnapshot,
+  GiantCandySnapshot,
   GroundItemSnapshot,
   HazardSnapshot,
+  KnockoutZoneSnapshot,
+  PartyCupStanding,
   PlayerSnapshot,
   PodiumEntry,
   RoomSnapshot,
@@ -339,6 +342,15 @@ class BincodeWriter {
     this.writeRawBytes(bytes);
   }
 
+  writeOption<T>(val: T | null | undefined, writeInner: (v: T) => void): void {
+    if (val !== null && val !== undefined) {
+      this.writeU8(1);
+      writeInner(val);
+    } else {
+      this.writeU8(0);
+    }
+  }
+
   finish(): Uint8Array {
     return this.buf.slice(0, this.pos);
   }
@@ -502,6 +514,15 @@ function writeCompactPlayer(w: BincodeWriter, p: PlayerSnapshot): void {
   w.writeF32(p.look_yaw ?? 0);
   w.writeU32(p.last_processed_input_seq ?? 0);
   w.writeF32(p.muscle_strength ?? 1.0);
+  w.writeF32(p.dizzy ?? 0);
+  w.writeF32(p.ko_remaining ?? 0);
+  w.writeBool(p.grab_left_active ?? false);
+  w.writeBool(p.grab_right_active ?? false);
+  w.writeOption(p.held_item, (item) => w.writeString(item));
+  w.writeOption(p.team_id, (tid) => w.writeU8(tid));
+  w.writeOption(p.color, (col) => w.writeString(col));
+  w.writeString(p.accessory ?? '');
+  w.writeBool(p.is_bot ?? false);
 }
 
 function readCompactPlayer(r: BincodeReader): PlayerSnapshot {
@@ -531,6 +552,15 @@ function readCompactPlayer(r: BincodeReader): PlayerSnapshot {
   const look_yaw = r.readF32();
   const last_processed_input_seq = r.readU32();
   const muscle_strength = r.readF32();
+  const dizzy = r.readF32();
+  const ko_remaining = r.readF32();
+  const grab_left_active = r.readBool();
+  const grab_right_active = r.readBool();
+  const held_item = r.readOption(() => r.readString());
+  const team_id = r.readOption(() => r.readU8());
+  const color = r.readOption(() => r.readString());
+  const accessory = r.readString();
+  const is_bot = r.readBool();
 
   return {
     id,
@@ -551,6 +581,15 @@ function readCompactPlayer(r: BincodeReader): PlayerSnapshot {
     look_yaw,
     last_processed_input_seq,
     muscle_strength,
+    dizzy,
+    ko_remaining,
+    grab_left_active,
+    grab_right_active,
+    held_item,
+    team_id,
+    color,
+    accessory,
+    is_bot,
   };
 }
 
@@ -661,6 +700,64 @@ function readPodiumEntry(r: BincodeReader): PodiumEntry {
   };
 }
 
+function writeGiantCandy(w: BincodeWriter, gc: GiantCandySnapshot): void {
+  w.writeVec3(gc.position);
+  w.writeU64(gc.carrier_ids.length);
+  for (const cid of gc.carrier_ids) {
+    w.writeString(cid);
+  }
+  w.writeU8(gc.holder_count);
+}
+
+function readGiantCandy(r: BincodeReader): GiantCandySnapshot {
+  const position = r.readVec3();
+  const count = r.readLen('carrier_ids');
+  const carrier_ids: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    carrier_ids.push(r.readString());
+  }
+  const holder_count = r.readU8();
+  return { position, carrier_ids, holder_count };
+}
+
+function writeKnockoutZone(w: BincodeWriter, kz: KnockoutZoneSnapshot): void {
+  w.writeF32(kz.min_x);
+  w.writeF32(kz.max_x);
+  w.writeF32(kz.min_z);
+  w.writeF32(kz.max_z);
+  w.writeF32(kz.water_level);
+}
+
+function readKnockoutZone(r: BincodeReader): KnockoutZoneSnapshot {
+  return {
+    min_x: r.readF32(),
+    max_x: r.readF32(),
+    min_z: r.readF32(),
+    max_z: r.readF32(),
+    water_level: r.readF32(),
+  };
+}
+
+function writePartyCupStanding(w: BincodeWriter, s: PartyCupStanding): void {
+  w.writeUuid(s.player_id);
+  w.writeString(s.name);
+  w.writeString(s.plushie_type);
+  w.writeU32(s.crowns);
+  w.writeU32(s.total_score);
+  w.writeU32(s.placement);
+}
+
+function readPartyCupStanding(r: BincodeReader): PartyCupStanding {
+  return {
+    player_id: r.readUuid(),
+    name: r.readString(),
+    plushie_type: r.readString(),
+    crowns: r.readU32(),
+    total_score: r.readU32(),
+    placement: r.readU32(),
+  };
+}
+
 function writeCompactRoomSnapshot(w: BincodeWriter, snap: RoomSnapshot): void {
   w.writeString(snap.room_code);
   w.writeU32(enumIndex(GAME_MODES, snap.mode, 'BMGameMode'));
@@ -687,12 +784,32 @@ function writeCompactRoomSnapshot(w: BincodeWriter, snap: RoomSnapshot): void {
   w.writeU64(snap.podium.length);
   for (const entry of snap.podium) writePodiumEntry(w, entry);
 
-  if (snap.winner_id) {
-    w.writeU8(1);
-    w.writeUuid(snap.winner_id);
-  } else {
-    w.writeU8(0);
-  }
+  w.writeOption(snap.winner_id, (id) => w.writeUuid(id));
+
+  w.writeBool(snap.team_mode ?? false);
+  w.writeU8(snap.bot_count ?? 0);
+  w.writeString(snap.bot_difficulty ?? 'normal');
+  w.writeOption(snap.safe_color, (c) => w.writeString(c));
+  w.writeOption(snap.safe_icon, (ic) => w.writeString(ic));
+  w.writeOption(snap.tile_grid, (grid) => {
+    w.writeU64(grid.length);
+    for (const row of grid) {
+      w.writeU64(row.length);
+      for (const cell of row) {
+        w.writeString(cell);
+      }
+    }
+  });
+  w.writeOption(snap.giant_candy, (gc) => writeGiantCandy(w, gc));
+  const scores = snap.team_scores ?? [0, 0];
+  w.writeU32(scores[0]);
+  w.writeU32(scores[1]);
+  w.writeOption(snap.knockout_zone, (kz) => writeKnockoutZone(w, kz));
+  w.writeOption(snap.active_chaos_card, (cc) => w.writeString(cc));
+
+  const standings = snap.party_cup_standings ?? [];
+  w.writeU64(standings.length);
+  for (const st of standings) writePartyCupStanding(w, st);
 }
 
 function readCompactRoomSnapshot(r: BincodeReader): RoomSnapshot {
@@ -727,6 +844,33 @@ function readCompactRoomSnapshot(r: BincodeReader): RoomSnapshot {
   for (let i = 0; i < podiumCount; i += 1) podium.push(readPodiumEntry(r));
 
   const winner_id = r.readOption(() => r.readUuid());
+  const team_mode = r.readBool();
+  const bot_count = r.readU8();
+  const bot_difficulty = r.readString();
+  const safe_color = r.readOption(() => r.readString());
+  const safe_icon = r.readOption(() => r.readString());
+  const tile_grid = r.readOption(() => {
+    const rowCount = r.readLen('tile_grid rows');
+    const rows: string[][] = [];
+    for (let rowIdx = 0; rowIdx < rowCount; rowIdx += 1) {
+      const colCount = r.readLen('tile_grid cols');
+      const cols: string[] = [];
+      for (let colIdx = 0; colIdx < colCount; colIdx += 1) {
+        cols.push(r.readString());
+      }
+      rows.push(cols);
+    }
+    return rows;
+  });
+  const giant_candy = r.readOption(() => readGiantCandy(r));
+  const team_scores: [number, number] = [r.readU32(), r.readU32()];
+  const knockout_zone = r.readOption(() => readKnockoutZone(r));
+  const active_chaos_card = r.readOption(() => r.readString());
+  const standingsCount = r.readLen('party_cup_standings');
+  const party_cup_standings: PartyCupStanding[] = [];
+  for (let i = 0; i < standingsCount; i += 1) {
+    party_cup_standings.push(readPartyCupStanding(r));
+  }
 
   return {
     room_code,
@@ -744,6 +888,17 @@ function readCompactRoomSnapshot(r: BincodeReader): RoomSnapshot {
     ghosts,
     podium,
     winner_id,
+    team_mode,
+    bot_count,
+    bot_difficulty,
+    safe_color,
+    safe_icon,
+    tile_grid,
+    giant_candy,
+    team_scores,
+    knockout_zone,
+    active_chaos_card,
+    party_cup_standings,
   };
 }
 

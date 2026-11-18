@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_BM_PLAYER_STATES, mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
+import {
+  ALL_BM_PLAYER_STATES,
+  mapPhysicsStateToLiveFrame,
+  mapRoomSnapshotToLiveFrame,
+} from '../lib/snapshotToLiveFrame';
+import { ALL_GROUND_ITEM_KINDS, PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
 import type { RoomSnapshot } from '../transport/roomSnapshot';
 
 describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping', () => {
@@ -346,5 +351,39 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping',
     expect(frame.hazards?.[1].hazardType).toBe('moving_lid');
     expect(frame.hazards?.[2].hazardType).toBe('tilt_platform');
     expect(frame.hazards?.[2].rotation).toEqual([0.1, 0, 0.05, 0.9937]);
+  });
+
+  it('maps local PartyPhysicsEngine weapons, ghosts, safeIcon, teamScores, and KO muscleStrength', () => {
+    expect(ALL_GROUND_ITEM_KINDS).toHaveLength(13);
+    const engine = new PartyPhysicsEngine(
+      'color_rush',
+      'gummy_spring_box',
+      [
+        { id: 'p1', name: 'A', plushieId: 'bo', color: '#ff0000', accessory: 'crown', teamId: 'red', isHost: true, isLocal: true },
+        { id: 'p2', name: 'B', plushieId: 'miu', color: '#0000ff', accessory: 'none', teamId: 'blue', isHost: false, isLocal: false },
+      ],
+      'p1',
+    );
+    const st = engine.getState();
+    st.safeColor = 'purple';
+    const p1 = st.players.get('p1')!;
+    const p2 = st.players.get('p2')!;
+    p1.score = 4;
+    p1.heldItem = 'freeze_gun';
+    p1.dizzyUntil = 2.0;
+    p2.score = 2;
+    p2.eliminated = true;
+    p2.hauntCooldown = 1.5;
+
+    const frame = mapPhysicsStateToLiveFrame(st, 'p1');
+    expect(frame.safeIcon).toBe('moon');
+    expect(frame.teamScores).toEqual([4, 2]);
+    expect(frame.ghosts).toHaveLength(1);
+    expect(frame.ghosts?.[0]).toMatchObject({ playerId: 'p2', hauntCooldown: 1.5 });
+    const f1 = frame.players.find((p) => p.id === 'p1')!;
+    expect(f1.heldItemName).toBe('freeze_gun');
+    expect(f1.grabRight).toBe(true);
+    expect(f1.muscleStrength).toBe(0.0);
+    expect(f1.koRemaining).toBe(2.0);
   });
 });

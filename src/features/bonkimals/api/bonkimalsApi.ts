@@ -114,10 +114,29 @@ export async function reconnectBonkimalsRoom(roomCode: string): Promise<HCMatchS
   return data;
 }
 
+export interface BonkimalsLeaderboardEntry {
+  subject_id: string;
+  display_name: string;
+  wins: number;
+  matches_played: number;
+  total_score: number;
+  best_score: number;
+  rank: number;
+}
+
 export async function issueBonkimalsTicket(roomCode: string): Promise<HCTicketResponse> {
   requireAuth();
   const { data } = await api.post<HCTicketResponse>('/bonkimals/rooms/ticket', {
     room_code: roomCode.trim().toUpperCase(),
   });
   return data;
+}
+
+export async function fetchBonkimalsLeaderboard(
+  limit = 10,
+): Promise<BonkimalsLeaderboardEntry[]> {
+  const { data } = await api.get<BonkimalsLeaderboardEntry[]>('/bonkimals/leaderboard', {
+    params: { limit },
+  });
+  return Array.isArray(data) ? data : [];
 }

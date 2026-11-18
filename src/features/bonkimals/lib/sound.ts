@@ -1,7 +1,15 @@
-﻿// Lightweight WebAudio sound effects for Bonkimals Color Rush.
-// - No assets: every SFX is synthesized from oscillators + gain envelopes.
-// - The AudioContext is created lazily on the first user gesture (autoplay-safe).
-// - Mute state persists in localStorage and broadcasts a `hc-sound-muted` event.
+﻿// Sound facade bridging legacy `sound.play(...)` call-sites onto
+// `engine/audio/SpatialAudioEngine.ts` (`spatialAudio`) for unified BGM,
+// mute persistence, 12 weapon/impact SFX, and 8 species voice pitches.
+
+import {
+  getAudioContext,
+  spatialAudio,
+  type BgmMode,
+  type ImpactSfxName,
+  type SpatialVec3,
+  type SpeciesVocalReaction,
+} from '../engine/audio';
 
 export type SfxName =
   | 'countdown'
@@ -23,19 +31,47 @@ export type SfxName =
   | 'squish'
   | 'pop'
   | 'hammer'
-  | 'splash';
+  | 'splash'
+  | ImpactSfxName;
 
 const MUTE_KEY = 'hc-muted';
 const MUTE_EVENT = 'hc-sound-muted';
 
 type AudioContextCtor = typeof AudioContext;
 
+const IMPACT_SFX_MAP: Partial<Record<SfxName, ImpactSfxName>> = {
+  bump: 'plush_thud',
+  slap: 'heavy_slap',
+  hammer: 'toy_hammer',
+  splash: 'water_splash',
+  pop: 'bubble_pop',
+  pickup: 'grab_latch',
+  resolveHit: 'ko_ding',
+  finish: 'crowd_cheer',
+  victory: 'crowd_cheer',
+  plush_thud: 'plush_thud',
+  heavy_slap: 'heavy_slap',
+  toy_hammer: 'toy_hammer',
+  frying_pan_clang: 'frying_pan_clang',
+  freeze_ray: 'freeze_ray',
+  taser_zap: 'taser_zap',
+  bomb_boom: 'bomb_boom',
+  bubble_pop: 'bubble_pop',
+  water_splash: 'water_splash',
+  grab_latch: 'grab_latch',
+  ko_ding: 'ko_ding',
+  crowd_cheer: 'crowd_cheer',
+};
+
 function readMuted(): boolean {
   try {
-    return localStorage.getItem(MUTE_KEY) === '1';
+    const legacy = localStorage.getItem(MUTE_KEY);
+    if (legacy === '1') return true;
+    if (legacy === '0') return false;
   } catch {
-    return false;
+    // ignore storage failures
   }
+  return spatialAudio.isMuted;
 }
 
 function writeMuted(muted: boolean): void {
@@ -48,8 +84,13 @@ function writeMuted(muted: boolean): void {
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
-
   private _muted: boolean = readMuted();
+
+  constructor() {
+    if (this._muted !== spatialAudio.isMuted) {
+      spatialAudio.setMuted(this._muted);
+    }
+  }
 
   get muted(): boolean {
     return this._muted;
@@ -58,6 +99,7 @@ class SoundEngine {
   setMuted(muted: boolean): void {
     this._muted = muted;
     writeMuted(muted);
+    spatialAudio.setMuted(muted);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(MUTE_EVENT, { detail: muted }));
     }
@@ -69,10 +111,33 @@ class SoundEngine {
 
   /** Call from a click/keydown handler so browsers allow audio playback. */
   unlock(): void {
+    void spatialAudio.unlock();
     this.ensureContext();
   }
 
+  startBgm(mode: BgmMode): void {
+    spatialAudio.startBgm(mode);
+  }
+
+  stopBgm(): void {
+    spatialAudio.stopBgm();
+  }
+
+  setFinalSeconds(remainingSeconds: number | null | undefined): void {
+    spatialAudio.setFinalSeconds(remainingSeconds);
+  }
+
+  playSpeciesVocal(
+    speciesId: string,
+    reaction: SpeciesVocalReaction,
+    pos?: SpatialVec3,
+  ): void {
+    spatialAudio.playSpeciesVocal(speciesId, reaction, pos);
+  }
+
   private ensureContext(): AudioContext | null {
+    const shared = getAudioContext();
+    if (shared && shared.state !== 'closed') return shared;
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const Ctor: AudioContextCtor | undefined =
@@ -122,10 +187,10 @@ class SoundEngine {
     filterType: BiquadFilterType = 'bandpass',
   ): void {
     const start = ctx.currentTime + startOffset;
-    const bufferSize = ctx.sampleRate * duration;
+    const bufferSize = Math.max(256, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
+    for (let i = 0; i < bufferSize; i += 1) {
       data[i] = Math.random() * 2 - 1;
     }
     const source = ctx.createBufferSource();
@@ -144,11 +209,24 @@ class SoundEngine {
     source.stop(start + duration + 0.02);
   }
 
-  play(name: SfxName): void {
+  play(name: SfxName, pos?: SpatialVec3): void {
     if (this._muted) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
     try {
+      const impact = IMPACT_SFX_MAP[name];
+      if (impact) {
+        if (getAudioContext()) {
+          spatialAudio.playImpactSfx(impact, pos);
+          return;
+        }
+        void spatialAudio.unlock().then((readyCtx) => {
+          if (readyCtx) spatialAudio.playImpactSfx(impact, pos);
+        });
+        return;
+      }
+
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+
       switch (name) {
         case 'countdown':
           this.tone(ctx, 660, 0, 0.09, 'triangle', 0.18);
@@ -166,16 +244,6 @@ class SoundEngine {
           this.tone(ctx, 880, 0.09, 0.16, 'sine', 0.18);
           this.tone(ctx, 1320, 0.18, 0.2, 'sine', 0.16);
           break;
-        case 'resolveHit':
-          this.tone(ctx, 150, 0, 0.26, 'sawtooth', 0.16);
-          this.tone(ctx, 90, 0.04, 0.28, 'square', 0.1);
-          break;
-        case 'finish':
-          this.tone(ctx, 523, 0, 0.16, 'triangle', 0.2);
-          this.tone(ctx, 659, 0.14, 0.16, 'triangle', 0.2);
-          this.tone(ctx, 784, 0.28, 0.18, 'triangle', 0.2);
-          this.tone(ctx, 1046, 0.42, 0.28, 'sine', 0.2);
-          break;
         case 'join':
           this.tone(ctx, 520, 0, 0.08, 'sine', 0.14);
           this.tone(ctx, 780, 0.07, 0.1, 'sine', 0.14);
@@ -183,75 +251,25 @@ class SoundEngine {
         case 'click':
           this.tone(ctx, 440, 0, 0.04, 'square', 0.08);
           break;
-
-        // New Party Animals sounds
-        case 'bump':
-          // Heavy squishy impact
-          this.tone(ctx, 180, 0, 0.12, 'sine', 0.25);
-          this.tone(ctx, 120, 0.02, 0.15, 'triangle', 0.2);
-          this.noiseBurst(ctx, 0, 0.08, 0.15, 200, 'lowpass');
-          break;
-        case 'slap':
-          // Sharp bouncy slap
-          this.tone(ctx, 320, 0, 0.06, 'square', 0.22);
-          this.tone(ctx, 480, 0.01, 0.08, 'triangle', 0.18);
-          this.noiseBurst(ctx, 0, 0.05, 0.12, 800, 'highpass');
-          break;
         case 'emote':
-          // Cheerful chime
           this.tone(ctx, 660, 0, 0.08, 'sine', 0.14);
           this.tone(ctx, 880, 0.06, 0.1, 'sine', 0.12);
           this.tone(ctx, 1100, 0.12, 0.12, 'sine', 0.1);
           break;
-        case 'pickup':
-          // Pop sound for grabbing item
-          this.tone(ctx, 800, 0, 0.04, 'sine', 0.18);
-          this.tone(ctx, 1200, 0.02, 0.06, 'sine', 0.14);
-          break;
         case 'throw':
-          // Whoosh + thud
           this.noiseBurst(ctx, 0, 0.15, 0.12, 400, 'lowpass');
           this.tone(ctx, 200, 0.15, 0.08, 'sine', 0.15);
           break;
         case 'dizzy':
-          // Spiral wobble
           this.tone(ctx, 300, 0, 0.3, 'sawtooth', 0.1);
           this.tone(ctx, 280, 0.05, 0.35, 'triangle', 0.08);
-          this.tone(ctx, 260, 0.1, 0.4, 'sine', 0.06);
           break;
         case 'exhausted':
-          // Heavy breathing
           this.noiseBurst(ctx, 0, 0.4, 0.08, 200, 'lowpass');
-          this.noiseBurst(ctx, 0.5, 0.4, 0.06, 180, 'lowpass');
-          break;
-        case 'victory':
-          // Fanfare
-          this.tone(ctx, 523, 0, 0.12, 'triangle', 0.2);
-          this.tone(ctx, 659, 0.1, 0.12, 'triangle', 0.2);
-          this.tone(ctx, 784, 0.2, 0.12, 'triangle', 0.2);
-          this.tone(ctx, 1046, 0.3, 0.25, 'sine', 0.22);
-          this.tone(ctx, 1318, 0.5, 0.3, 'sine', 0.18);
           break;
         case 'squish':
-          // Soft squish for movement
           this.tone(ctx, 220, 0, 0.08, 'sine', 0.12);
           this.tone(ctx, 180, 0.03, 0.1, 'triangle', 0.1);
-          break;
-        case 'pop':
-          // Bubble pop
-          this.tone(ctx, 1000, 0, 0.03, 'sine', 0.2);
-          this.tone(ctx, 1500, 0.01, 0.04, 'sine', 0.15);
-          break;
-        case 'hammer':
-          // Squeaky heavy toy hammer bonk
-          this.tone(ctx, 140, 0, 0.14, 'sine', 0.28);
-          this.tone(ctx, 760, 0.02, 0.08, 'triangle', 0.16);
-          this.noiseBurst(ctx, 0, 0.09, 0.18, 320, 'lowpass');
-          break;
-        case 'splash':
-          // Water balloon / tub splash
-          this.noiseBurst(ctx, 0, 0.18, 0.2, 1100, 'bandpass');
-          this.tone(ctx, 360, 0.01, 0.12, 'sine', 0.14);
           break;
         default:
           break;

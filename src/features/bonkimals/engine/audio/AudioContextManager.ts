@@ -10,6 +10,15 @@ let audioContext: AudioContext | null = null;
 let initializationPromise: Promise<AudioContext> | null = null;
 let unlockHandlersAttached = false;
 let pendingResumes: Array<() => void> = [];
+let activeUnlockHandler: (() => Promise<void>) | null = null;
+
+function resolveAudioContextCtor(): typeof AudioContext | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  );
+}
 
 export function getAudioContext(): AudioContext | null {
   return audioContext;
@@ -17,6 +26,10 @@ export function getAudioContext(): AudioContext | null {
 
 export function isAudioContextInitialized(): boolean {
   return audioContext !== null && audioContext.state !== 'closed';
+}
+
+export function getPendingResumeCount(): number {
+  return pendingResumes.length;
 }
 
 export function getAudioContextState(): AudioContextState {
@@ -33,8 +46,8 @@ export function getAudioContextState(): AudioContextState {
     initialized: true,
     suspended: audioContext.state === 'suspended',
     sampleRate: audioContext.sampleRate,
-    baseLatency: audioContext.baseLatency,
-    outputLatency: audioContext.outputLatency,
+    baseLatency: audioContext.baseLatency ?? 0,
+    outputLatency: audioContext.outputLatency ?? 0,
   };
 }
 
@@ -43,9 +56,7 @@ async function initAudioContext(): Promise<AudioContext> {
     return audioContext;
   }
 
-  const AudioContextClass =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const AudioContextClass = resolveAudioContextCtor();
   if (!AudioContextClass) {
     throw new Error('Web Audio API not supported');
   }
@@ -57,8 +68,9 @@ async function initAudioContext(): Promise<AudioContext> {
 
   audioContext.addEventListener('statechange', () => {
     if (audioContext?.state === 'running') {
-      pendingResumes.forEach(cb => cb());
+      const callbacks = pendingResumes.slice();
       pendingResumes = [];
+      callbacks.forEach((cb) => cb());
     }
   });
 
@@ -70,12 +82,15 @@ export async function initializeAudioContext(): Promise<AudioContext> {
     return initializationPromise;
   }
 
-  initializationPromise = initAudioContext();
+  initializationPromise = initAudioContext().catch((err) => {
+    initializationPromise = null;
+    throw err;
+  });
   return initializationPromise;
 }
 
 function attachUnlockHandlers(): void {
-  if (unlockHandlersAttached) return;
+  if (unlockHandlersAttached || typeof document === 'undefined') return;
   unlockHandlersAttached = true;
 
   const unlock = async () => {
@@ -86,30 +101,45 @@ function attachUnlockHandlers(): void {
         console.warn('Failed to resume audio context:', e);
       }
     }
-    document.removeEventListener('pointerdown', unlock);
-    document.removeEventListener('keydown', unlock);
-    document.removeEventListener('touchstart', unlock);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+      document.removeEventListener('touchstart', unlock);
+    }
+    unlockHandlersAttached = false;
+    activeUnlockHandler = null;
   };
 
+  activeUnlockHandler = unlock;
   document.addEventListener('pointerdown', unlock, { once: true, passive: true });
   document.addEventListener('keydown', unlock, { once: true, passive: true });
   document.addEventListener('touchstart', unlock, { once: true, passive: true });
 }
 
-export async function ensureAudioContextRunning(): Promise<AudioContext> {
+export async function ensureAudioContextRunning(timeoutMs = 5000): Promise<AudioContext> {
   const ctx = await initializeAudioContext();
   attachUnlockHandlers();
 
   if (ctx.state === 'suspended') {
     return new Promise((resolve, reject) => {
-      pendingResumes.push(() => resolve(ctx));
-      setTimeout(() => {
-        const idx = pendingResumes.indexOf(() => resolve(ctx));
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+      const resumeCb = () => {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+          timeoutId = undefined;
+        }
+        resolve(ctx);
+      };
+
+      pendingResumes.push(resumeCb);
+      timeoutId = setTimeout(() => {
+        const idx = pendingResumes.indexOf(resumeCb);
         if (idx !== -1) {
           pendingResumes.splice(idx, 1);
-          reject(new Error('Audio context resume timeout'));
         }
-      }, 5000);
+        reject(new Error('Audio context resume timeout'));
+      }, timeoutMs);
     });
   }
 
@@ -123,8 +153,19 @@ export async function suspendAudioContext(): Promise<void> {
 }
 
 export async function closeAudioContext(): Promise<void> {
+  pendingResumes = [];
+  if (activeUnlockHandler && typeof document !== 'undefined') {
+    document.removeEventListener('pointerdown', activeUnlockHandler);
+    document.removeEventListener('keydown', activeUnlockHandler);
+    document.removeEventListener('touchstart', activeUnlockHandler);
+    activeUnlockHandler = null;
+  }
+  unlockHandlersAttached = false;
+
   if (audioContext) {
-    await audioContext.close();
+    if (audioContext.state !== 'closed') {
+      await audioContext.close();
+    }
     audioContext = null;
     initializationPromise = null;
   }

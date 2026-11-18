@@ -44,6 +44,29 @@ export type BMPlayerState =
   | 'eliminated'
   | 'ghost';
 
+export interface GiantCandySnapshot {
+  position: [number, number, number];
+  carrier_ids: string[];
+  holder_count: number;
+}
+
+export interface KnockoutZoneSnapshot {
+  min_x: number;
+  max_x: number;
+  min_z: number;
+  max_z: number;
+  water_level: number;
+}
+
+export interface PartyCupStanding {
+  player_id: string;
+  name: string;
+  plushie_type: string;
+  crowns: number;
+  total_score: number;
+  placement: number;
+}
+
 export interface PlayerSnapshot {
   id: string;
   name: string;
@@ -63,6 +86,15 @@ export interface PlayerSnapshot {
   look_yaw?: number;
   last_processed_input_seq?: number;
   muscle_strength?: number;
+  dizzy?: number;
+  ko_remaining?: number;
+  grab_left_active?: boolean;
+  grab_right_active?: boolean;
+  held_item?: string | null;
+  team_id?: number | null;
+  color?: string | null;
+  accessory?: string;
+  is_bot?: boolean;
 }
 
 export interface PodiumEntry {
@@ -118,6 +150,17 @@ export interface RoomSnapshot {
   ghosts: GhostSnapshot[];
   podium: PodiumEntry[];
   winner_id: string | null;
+  team_mode?: boolean;
+  bot_count?: number;
+  bot_difficulty?: string;
+  safe_color?: string | null;
+  safe_icon?: string | null;
+  tile_grid?: string[][] | null;
+  giant_candy?: GiantCandySnapshot | null;
+  team_scores?: [number, number];
+  knockout_zone?: KnockoutZoneSnapshot | null;
+  active_chaos_card?: string | null;
+  party_cup_standings?: PartyCupStanding[];
 }
 
 /** Bit flags matching Rust `BMInputFlags`. */
@@ -137,6 +180,13 @@ export const BMInputFlags = {
   MASH: 1 << 11,
   LEDGE_GRAB: 1 << 12,
   HAUNT: 1 << 13,
+  GRAB_LEFT: 1 << 14,
+  GRAB_RIGHT: 1 << 15,
+  CHARGED_SLAP: 1 << 16,
+  KICK: 1 << 17,
+  HEADBUTT: 1 << 18,
+  DROPKICK: 1 << 19,
+  WAKE_UP: 1 << 20,
 } as const;
 
 export interface ClientInput {
@@ -170,7 +220,8 @@ export type ServerMessageType =
   | 'item_picked_up'
   | 'item_used'
   | 'item_dropped'
-  | 'ghost_haunt';
+  | 'ghost_haunt'
+  | 'emote_triggered';
 
 export type ClientMessageType =
   | 'join_room'
@@ -182,7 +233,12 @@ export type ClientMessageType =
   | 'use_skill'
   | 'mash'
   | 'haunt'
-  | 'rematch';
+  | 'rematch'
+  | 'update_config'
+  | 'update_customization'
+  | 'select_team'
+  | 'configure_bots'
+  | 'emote';
 
 export interface ServerMessage<T = unknown> {
   message_type: ServerMessageType;
@@ -201,6 +257,55 @@ export interface JoinRoomPayload {
   is_guest: boolean;
 }
 
+export interface UpdateConfigPayload {
+  mode?: BMGameMode | null;
+  map_id?: BMMapId | null;
+  max_rounds?: number | null;
+  win_target?: number | null;
+  round_duration_seconds?: number | null;
+  team_mode?: boolean | null;
+}
+
+export interface UpdateCustomizationPayload {
+  plushie_type?: string | null;
+  color?: string | null;
+  accessory?: string | null;
+}
+
+export interface SelectTeamPayload {
+  team_id: number | null;
+}
+
+export interface ConfigureBotsPayload {
+  bot_count: number;
+  bot_difficulty?: string | null;
+}
+
+export interface EmotePayload {
+  emote_id?: string | null;
+  emote_index?: number | null;
+}
+
+export interface EmoteTriggeredPayload {
+  player_id: string;
+  emote_index: number;
+  emote_id: string;
+}
+
+export interface RoomConfigPayload {
+  mode: BMGameMode;
+  map_id: BMMapId;
+  max_players: number;
+  max_rounds: number;
+  win_target: number;
+  round_duration_seconds: number;
+  is_private: boolean;
+  password: string | null;
+  team_mode: boolean;
+  bot_count: number;
+  bot_difficulty: string;
+}
+
 export interface WelcomePayload {
   player_id: string;
   room_code: string;
@@ -213,11 +318,17 @@ export interface RoomStatePlayer {
   is_host: boolean;
   is_ready: boolean;
   is_guest: boolean;
+  team_id?: number | null;
+  color?: string | null;
+  accessory?: string;
+  is_bot?: boolean;
+  connected?: boolean;
 }
 
 export interface RoomStatePayload {
   room_code: string;
   state: string;
+  config?: RoomConfigPayload;
   players: RoomStatePlayer[];
   host_id: string | null;
 }

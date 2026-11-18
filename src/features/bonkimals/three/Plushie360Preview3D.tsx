@@ -1,15 +1,16 @@
 ﻿import React from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Box } from '@mui/material';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
+import { PlushieRigV2 } from './PlushieRigV2';
 import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
-import { Box } from '@mui/material';
-import { PlushieAnimationController } from './animation/PlushieAnimationController';
 
 interface Plushie360Preview3DProps {
   plushieId: string;
   customColor?: string | null;
-  accessory?: HCPlushieAccessory;
+  accessory?: HCPlushieAccessory | 'bowtie';
   expression?: PlushieExpression;
   meshStyle?: PlushieMeshStyle;
   size?: number;
@@ -29,159 +30,154 @@ export function Plushie360Preview3D({
   meshStyle = '3d-glb',
   size = 210,
   yawDeg,
-  pitchDeg: _pitchDeg,
+  pitchDeg,
   onYawChange,
   onPitchChange,
   vi = true,
   reducedMotion = false,
-}: Plushie360Preview3DProps) {
+}: Plushie360Preview3DProps): React.JSX.Element {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const rigRef = React.useRef<Plushie3DRig | null>(null);
-  const controllerRef = React.useRef<PlushieAnimationController | null>(null);
   const sceneRef = React.useRef<THREE.Scene | null>(null);
-  const cameraRef = React.useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = React.useRef<THREE.WebGLRenderer | null>(null);
-  const timeRef = React.useRef(0);
-  const lastTimeRef = React.useRef(0);
-  const animationIdRef = React.useRef<number | null>(null);
+  const cameraRef = React.useRef<THREE.PerspectiveCamera | null>(null);
+  const rigRef = React.useRef<Plushie3DRig | null>(null);
+  const rigV2Ref = React.useRef<PlushieRigV2 | null>(null);
+
+  const yawRef = React.useRef(yawDeg);
+  yawRef.current = yawDeg;
+  const pitchRef = React.useRef(pitchDeg);
+  pitchRef.current = pitchDeg;
+  const exprRef = React.useRef(expression);
+  exprRef.current = expression;
+  const accRef = React.useRef(accessory);
+  accRef.current = accessory;
+  const reducedRef = React.useRef(reducedMotion);
+  reducedRef.current = reducedMotion;
+
   const isDraggingRef = React.useRef(false);
   const lastPosRef = React.useRef({ x: 0, y: 0 });
+  const smoothYawRef = React.useRef((yawDeg * Math.PI) / 180);
+  const smoothPitchRef = React.useRef((pitchDeg * Math.PI) / 180);
 
-  // Initialize Three.js scene
+  // Initialize stable WebGL studio scene once per size/reducedMotion
   React.useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: false,
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
+    } catch {
+      return;
+    }
+
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 0.92;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(size, size, false);
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setClearColor(0x000000, 0);
     rendererRef.current = renderer;
 
-    // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // Camera
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0, 0.5, 3);
-    camera.lookAt(0, 0.5, 0);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.70;
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    camera.position.set(0, 1.05, 3.35);
+    camera.lookAt(0, 0.78, 0);
     cameraRef.current = camera;
 
-    // Lighting - Cozy Toybox Studio
-    const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x334155, 1.1);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-    dirLight.position.set(3, 5, 3);
+    const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x475569, 0.82);
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.3);
+    dirLight.position.set(3, 5, 3.5);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
-    dirLight.shadow.camera.near = 0.1;
-    dirLight.shadow.camera.far = 20;
-    dirLight.shadow.camera.left = -5;
-    dirLight.shadow.camera.right = 5;
-    dirLight.shadow.camera.top = 5;
-    dirLight.shadow.camera.bottom = -5;
+    dirLight.shadow.mapSize.set(1024, 1024);
     dirLight.shadow.bias = -0.001;
-    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0xfff2dc, 0.45);
+    rimLight.position.set(-3, 3, -3);
+    scene.add(hemiLight, dirLight, rimLight);
 
-    // Ground plane for shadows
-    const groundGeo = new THREE.PlaneGeometry(10, 10);
-    const groundMat = new THREE.ShadowMaterial({ opacity: 0.15 });
+    const groundGeo = new THREE.PlaneGeometry(8, 8);
+    const groundMat = new THREE.ShadowMaterial({ opacity: 0.16 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -1.2;
+    ground.position.y = -0.01;
     ground.receiveShadow = true;
-    scene.add(ground);
 
-    // Turntable base
-    const baseGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.08, 32);
-    const baseMat = new THREE.MeshPhysicalMaterial({
-      color: 0xFFD43B,
-      roughness: 0.3,
-      metalness: 0.1,
-      clearcoat: 0.2,
-    });
+    const baseGeo = new THREE.CylinderGeometry(0.95, 1.02, 0.08, 32);
+    const baseMat = new THREE.MeshPhysicalMaterial({ color: 0xffd43b, roughness: 0.28, metalness: 0.1, clearcoat: 0.25 });
     const base = new THREE.Mesh(baseGeo, baseMat);
-    base.position.y = -1.16;
+    base.position.y = -0.04;
     base.receiveShadow = true;
-    scene.add(base);
 
-    const ringGeo = new THREE.RingGeometry(1.2, 1.35, 64);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xFFD43B,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.3,
-    });
+    const ringGeo = new THREE.RingGeometry(0.96, 1.08, 48);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd43b, side: THREE.DoubleSide, transparent: true, opacity: 0.36 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -1.12;
-    scene.add(ring);
+    ring.position.y = 0.005;
+    scene.add(ground, base, ring);
 
-    // Create plushie rig
-    const plushie = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
-    const rig = createPlushie3DMesh(plushie, customColor, meshStyle);
-    rigRef.current = rig;
-    controllerRef.current = new PlushieAnimationController(rig);
-    controllerRef.current.setReducedMotion(reducedMotion);
-    controllerRef.current.setAccessory(accessory);
-    scene.add(rig.group);
+    let rafId = 0;
+    let lastTime = performance.now();
 
-    // Animation loop
-    const animate = (timestamp: number) => {
-      const delta = (timestamp - lastTimeRef.current) / 1000;
-      lastTimeRef.current = timestamp;
-      timeRef.current = timestamp;
+    const animate = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
 
-      // Update animation controller
-      if (controllerRef.current && rigRef.current) {
-        controllerRef.current.update(delta, {
-          expression,
-          speed: expression === 'walk' || expression === 'panic' ? 1 : 0,
-          yawRad: (yawDeg * Math.PI) / 180,
-          angularVel: 0,
-        });
+      const targetYawRad = (yawRef.current * Math.PI) / 180;
+      const targetPitchRad = (pitchRef.current * Math.PI) / 180;
+      const smoothAlpha = 1 - Math.exp(-14 * dt);
+      smoothYawRef.current += (targetYawRad - smoothYawRef.current) * smoothAlpha;
+      smoothPitchRef.current += (targetPitchRad - smoothPitchRef.current) * smoothAlpha;
+
+      const rig = rigRef.current;
+      const rigV2 = rigV2Ref.current;
+      if (rig) {
+        rig.setAccessory(accRef.current);
+        rig.group.rotation.y = smoothYawRef.current;
+        rig.group.rotation.x = smoothPitchRef.current * 0.45;
       }
-
-      if (rigRef.current) {
-        rigRef.current.update(timestamp / 1000, {
-          expression: 'idle', // Controller handles animation state
-          speed: expression === 'walk' || expression === 'panic' ? 1 : 0,
-          yawRad: (yawDeg * Math.PI) / 180,
+      if (rigV2) {
+        const expr = exprRef.current;
+        const speed = expr === 'walk' || expr === 'panic' ? 1.0 : 0;
+        rigV2.updateFrame({
+          dt,
+          timeSec: now / 1000,
+          actionState: expr,
+          speed,
+          yaw: smoothYawRef.current,
+          reducedMotion: reducedRef.current,
+        });
+      } else if (rig) {
+        const expr = exprRef.current;
+        rig.update(now / 1000, {
+          expression: expr,
+          speed: expr === 'walk' || expr === 'panic' ? 1.0 : 0,
+          yawRad: smoothYawRef.current,
           angularVel: 0,
         });
       }
 
       renderer.render(scene, camera);
-      animationIdRef.current = requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
     };
 
-    lastTimeRef.current = performance.now();
-    animationIdRef.current = requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
 
-    // Update accessory when it changes
-    if (controllerRef.current && accessory) {
-      controllerRef.current.setAccessory(accessory);
-    }
-    if (rigRef.current && accessory) {
-      rigRef.current.setAccessory(accessory);
-    }
-
-    // Cleanup
     return () => {
-      if (animationIdRef.current) cancelAnimationFrame(animationIdRef.current);
-      renderer.dispose();
-      rig.dispose();
+      cancelAnimationFrame(rafId);
+      scene.environment = null;
+      envTarget.dispose();
       groundGeo.dispose();
       groundMat.dispose();
       baseGeo.dispose();
@@ -190,13 +186,47 @@ export function Plushie360Preview3D({
       ringMat.dispose();
       hemiLight.dispose();
       dirLight.dispose();
-      ground.dispose();
-      base.dispose();
-      ring.dispose();
+      rimLight.dispose();
+      renderer.dispose();
+      rendererRef.current = null;
+      sceneRef.current = null;
+      cameraRef.current = null;
     };
-  }, [plushieId, customColor, expression, meshStyle, size, yawDeg, accessory, reducedMotion]);
+  }, [size]);
 
-  // Handle pointer events for manual rotation
+  // Swap plushie rig cleanly when species, custom color, or mesh style changes
+  React.useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const plushie = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
+
+    // Per-skinType environment tuning: smooth species need lower env to let clearcoat pop,
+    // feather slightly lower than fur, fur keeps default.
+    const skinType = plushie.skinType ?? 'fur';
+    if (scene.environmentIntensity !== undefined) {
+      scene.environmentIntensity = skinType === 'smooth' ? 0.60 : skinType === 'feather' ? 0.65 : 0.70;
+    }
+
+    const rigV2 =
+      meshStyle === '3d-glb'
+        ? new PlushieRigV2(plushie, customColor, { reducedMotion })
+        : null;
+    const rig: Plushie3DRig = rigV2 ?? createPlushie3DMesh(plushie, customColor, meshStyle);
+    rig.setAccessory(accRef.current);
+    rig.group.position.set(0, 0.02, 0);
+    scene.add(rig.group);
+    rigRef.current = rig;
+    rigV2Ref.current = rigV2;
+
+    return () => {
+      scene.remove(rig.group);
+      rig.dispose();
+      if (rigRef.current === rig) rigRef.current = null;
+      if (rigV2Ref.current === rigV2) rigV2Ref.current = null;
+    };
+  }, [plushieId, customColor, meshStyle, reducedMotion]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     isDraggingRef.current = true;
     lastPosRef.current = { x: e.clientX, y: e.clientY };
@@ -208,48 +238,23 @@ export function Plushie360Preview3D({
     const dx = e.clientX - lastPosRef.current.x;
     const dy = e.clientY - lastPosRef.current.y;
     lastPosRef.current = { x: e.clientX, y: e.clientY };
-    
     onYawChange((prev) => {
       const next = (prev + dx * 1.2) % 360;
       return next < 0 ? next + 360 : Math.round(next);
     });
-    
-    onPitchChange((prev) => {
-      const next = Math.max(-15, Math.min(25, prev - dy * 0.8));
-      return Math.round(next);
-    });
+    onPitchChange((prev) => Math.round(Math.max(-15, Math.min(25, prev - dy * 0.8))));
   };
 
   const handlePointerUp = () => {
     isDraggingRef.current = false;
   };
 
-  // Resize handler
-  React.useEffect(() => {
-    const canvas = canvasRef.current;
-    const renderer = rendererRef.current;
-    const camera = cameraRef.current;
-    if (!canvas || !renderer || !camera) return;
-    
-    const handleResize = () => {
-      const width = size;
-      const height = size;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    };
-    
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [size]);
-
   return (
     <Box
-      sx={{ 
-        position: 'relative', 
-        width: size, 
-        height: size, 
+      sx={{
+        position: 'relative',
+        width: size,
+        height: size,
         cursor: isDraggingRef.current ? 'grabbing' : 'grab',
         borderRadius: 2,
         overflow: 'hidden',

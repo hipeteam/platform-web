@@ -3,14 +3,26 @@ import { api as client, setAccessToken, type AuthSessionResponse } from '@/servi
 import type { CloudPlayer } from '@/core/auth/authEvents'
 import type {
   AiHubAccount,
+  AiHubAccountCreateInput,
+  AiHubAccountHealthResponse,
+  AiHubAccountUpdateInput,
   AiHubActivityEvent,
+  AiHubCombo,
+  AiHubComboCreateInput,
+  AiHubComboUpdateInput,
   AiHubGatewayKeyCreateResponse,
   AiHubGatewayKeySummary,
   AiHubIdentity,
+  AiHubPlaygroundRequest,
+  AiHubPlaygroundResponse,
   AiHubProvider,
+  AiHubProviderCreateInput,
+  AiHubProviderUpdateInput,
   AiHubQuota,
   AiHubRoutingMode,
   AiHubRoutingPolicy,
+  AiHubSeedPresetsResponse,
+  AiHubUsageAnalyticsRow,
   AiHubUsageEvent,
   PlatformQuotaReset,
   UserQuotaRecord,
@@ -81,8 +93,46 @@ export async function getAiHubProviders(): Promise<AiHubProvider[]> {
   return data
 }
 
+export async function createAiHubProvider(payload: AiHubProviderCreateInput): Promise<AiHubProvider> {
+  const { data } = await client.post<AiHubProvider>('/ai-hub/providers', payload)
+  return data
+}
+
+export async function updateAiHubProvider(providerId: number, payload: AiHubProviderUpdateInput): Promise<AiHubProvider> {
+  const { data } = await client.put<AiHubProvider>(`/ai-hub/providers/${providerId}`, payload)
+  return data
+}
+
+export async function deleteAiHubProvider(providerId: number): Promise<void> {
+  await client.delete(`/ai-hub/providers/${providerId}`)
+}
+
+export async function seedAiHubPresetProviders(): Promise<AiHubSeedPresetsResponse> {
+  const { data } = await client.post<AiHubSeedPresetsResponse>('/ai-hub/providers/seed-presets')
+  return data
+}
+
 export async function getAiHubAccounts(workspaceId: number): Promise<AiHubAccount[]> {
   const { data } = await client.get<AiHubAccount[]>('/ai-hub/accounts', { params: { workspace_id: workspaceId } })
+  return data
+}
+
+export async function createAiHubAccount(payload: AiHubAccountCreateInput): Promise<AiHubAccount> {
+  const { data } = await client.post<AiHubAccount>('/ai-hub/accounts', payload)
+  return data
+}
+
+export async function updateAiHubAccount(accountId: number, payload: AiHubAccountUpdateInput): Promise<AiHubAccount> {
+  const { data } = await client.put<AiHubAccount>(`/ai-hub/accounts/${accountId}`, payload)
+  return data
+}
+
+export async function deleteAiHubAccount(accountId: number): Promise<void> {
+  await client.delete(`/ai-hub/accounts/${accountId}`)
+}
+
+export async function checkAiHubAccountHealth(accountId: number): Promise<AiHubAccountHealthResponse> {
+  const { data } = await client.post<AiHubAccountHealthResponse>(`/ai-hub/accounts/${accountId}/health`)
   return data
 }
 
@@ -206,6 +256,121 @@ export async function getAiHubActivity(workspaceId: number): Promise<AiHubActivi
     if (isNotFoundError(err)) return []
     throw err
   }
+}
+
+export async function getAiHubCombos(workspaceId: number): Promise<AiHubCombo[]> {
+  try {
+    const { data } = await client.get<AiHubCombo[]>('/ai-hub/combos', {
+      params: { workspace_id: workspaceId },
+    })
+    return data
+  } catch (err) {
+    if (isNotFoundError(err)) return []
+    throw err
+  }
+}
+
+export async function createAiHubCombo(payload: AiHubComboCreateInput): Promise<AiHubCombo> {
+  const { data } = await client.post<AiHubCombo>('/ai-hub/combos', payload)
+  return data
+}
+
+export async function updateAiHubCombo(comboId: number, payload: AiHubComboUpdateInput): Promise<AiHubCombo> {
+  const { data } = await client.put<AiHubCombo>(`/ai-hub/combos/${comboId}`, payload)
+  return data
+}
+
+export async function deleteAiHubCombo(comboId: number): Promise<void> {
+  await client.delete(`/ai-hub/combos/${comboId}`)
+}
+
+export async function runAiHubPlaygroundChat(payload: AiHubPlaygroundRequest): Promise<AiHubPlaygroundResponse> {
+  const { data } = await client.post<AiHubPlaygroundResponse>('/ai-hub/playground/chat', payload)
+  return data
+}
+
+/**
+ * Run the playground in streaming mode. Returns the raw `EventSource`-compatible
+ * fetch stream. The caller is responsible for consuming and closing it.
+ * Compatible with the `usePlaygroundStream` hook in components.
+ */
+export async function streamAiHubPlaygroundChat(
+  payload: AiHubPlaygroundRequest & { stream: true },
+  onChunk: (text: string) => void,
+  onDone: () => void,
+  onError: (err: string) => void,
+): Promise<void> {
+  const baseUrl = getAiHubApiBaseUrl()
+  const url = `${baseUrl}/ai-hub/playground/chat`
+  const token = client.defaults.headers?.common?.['Authorization'] as string | undefined
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: token } : {}),
+    },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => `HTTP ${response.status}`)
+    onError(text)
+    return
+  }
+
+  const reader = response.body?.getReader()
+  if (!reader) { onError('No response body'); return }
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) { onDone(); break }
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6).trim()
+        if (data === '[DONE]') { onDone(); return }
+        try {
+          const json = JSON.parse(data)
+          const text = json?.choices?.[0]?.delta?.content
+          if (typeof text === 'string' && text.length > 0) onChunk(text)
+        } catch { /* non-JSON frame, skip */ }
+      }
+    }
+  }
+}
+
+export async function getAiHubUsageAnalytics(
+  workspaceId: number,
+  days = 7,
+): Promise<AiHubUsageAnalyticsRow[]> {
+  const { data } = await client.get<AiHubUsageAnalyticsRow[]>('/ai-hub/usage/analytics', {
+    params: { workspace_id: workspaceId, days },
+  })
+  return data
+}
+
+export function useAiHubUsageAnalytics(workspaceId: number | null, days = 7) {
+  return useQuery({
+    queryKey: ['ai-hub', 'usage-analytics', workspaceId, days],
+    queryFn: () => getAiHubUsageAnalytics(workspaceId as number, days),
+    enabled: workspaceId !== null,
+    staleTime: 60_000,
+  })
+}
+
+export function useAiHubCombos(workspaceId: number | null) {
+  return useQuery({
+    queryKey: ['ai-hub', 'combos', workspaceId],
+    queryFn: () => getAiHubCombos(workspaceId as number),
+    enabled: workspaceId !== null,
+    staleTime: 30_000,
+  })
 }
 
 export function useAiHubProviders() {

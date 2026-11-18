@@ -171,7 +171,7 @@ export function populateSculptedAccessoryGroup(
     l2.position.set(0.07, crownY + 0.15, 0);
     l2.rotation.z = -0.42;
     accessoryGroup.add(stem, l1, l2);
-  } else if (acc === 'ribbon') {
+  } else if (acc === 'ribbon' || acc === 'bowtie') {
     // High-contrast 3D front bowtie dynamically contrasted against active fur color
     const bowMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(pal.ribbonPrimary),

@@ -34,14 +34,14 @@ export const MEDAL_COLORS: Record<number, string> = {
 
 /** 8 Bonkimals Plushie Characters — each with unique personality & visual identity. */
 export const PLUSHIES: readonly PlushieDef[] = [
-  { id: 'bo',       name: 'Bơ',       species: 'Corgi',      emoji: '🐶', color: '#D4A574', accent: '#8B5E3C', personality: 'bouncy',   desc: 'Tai cụp nảy tưng tưng, mông lắc khi chạy' },
-  { id: 'miu',      name: 'Miu',      species: 'Mèo Tam Thể', emoji: '🐱', color: '#F5D6BA', accent: '#D4A574', personality: 'sly',      desc: 'Đuôi dài uốn lượn, mắt tinh nghịch' },
-  { id: 'mochi',    name: 'Mochi',    species: 'Thỏ Trắng',   emoji: '🐰', color: '#FFFFFF', accent: '#FFB3D9', personality: 'energetic', desc: 'Hai tai dài vẫy trễ theo quán tính' },
-  { id: 'bep',      name: 'Bếp',      species: 'Vịt Vàng',    emoji: '🐥', color: '#FFD43B', accent: '#E67700', personality: 'waddler',  desc: 'Bước đi lạch bạch nghiêng trái/phải' },
-  { id: 'com',      name: 'Cốm',      species: 'Ếch Xanh',    emoji: '🐸', color: '#51CF66', accent: '#2B8A3E', personality: 'panicker', desc: 'Phồng má khi lấy đà húc bụng' },
-  { id: 'bong',     name: 'Xù',       species: 'Gấu Trúc Đỏ', emoji: '🐼', color: '#E87A5C', accent: '#C92A2A', personality: 'fluffy',   desc: 'Đuôi xù kẻ sọc rất dễ nhận diện' },
-  { id: 'hatde',    name: 'Hạt Dẻ',   species: 'Capybara',    emoji: '🐹', color: '#B8956A', accent: '#8B6B4A', personality: 'chill',    desc: 'Đợi đội quả quýt trên đầu, biểu cảm ngơ ngác' },
-  { id: 'bu',       name: 'Bự',       species: 'Khủng Long',  emoji: '🦖', color: '#74C0FC', accent: '#4DABF7', personality: 'gentle',   desc: 'Hàng gai lưng bằng vải nỉ tròn' },
+  { id: 'bo',    name: 'Bơ',     species: 'Corgi',       emoji: '🐶', color: '#D4A574', accent: '#8B5E3C', personality: 'bouncy',    desc: 'Tai cụp nảy tưng tưng, mông lắc khi chạy',      skinType: 'fur'     },
+  { id: 'miu',   name: 'Miu',    species: 'Mèo Tam Thể', emoji: '🐱', color: '#F5D6BA', accent: '#D4A574', personality: 'sly',       desc: 'Đuôi dài uốn lượn, mắt tinh nghịch',            skinType: 'fur'     },
+  { id: 'mochi', name: 'Mochi',  species: 'Thỏ Trắng',   emoji: '🐰', color: '#FFFFFF', accent: '#FFB3D9', personality: 'energetic', desc: 'Hai tai dài vẫy trễ theo quán tính',             skinType: 'fur'     },
+  { id: 'bep',   name: 'Bếp',    species: 'Vịt Vàng',    emoji: '🐥', color: '#FFD43B', accent: '#E67700', personality: 'waddler',   desc: 'Bước đi lạch bạch nghiêng trái/phải',           skinType: 'feather' },
+  { id: 'com',   name: 'Cốm',    species: 'Ếch Xanh',    emoji: '🐸', color: '#51CF66', accent: '#2B8A3E', personality: 'panicker',  desc: 'Phồng má khi lấy đà húc bụng',                  skinType: 'smooth'  },
+  { id: 'bong',  name: 'Xù',     species: 'Gấu Trúc Đỏ', emoji: '🐼', color: '#E87A5C', accent: '#C92A2A', personality: 'fluffy',    desc: 'Đuôi xù kẻ sọc rất dễ nhận diện',               skinType: 'fur'     },
+  { id: 'hatde', name: 'Hạt Dẻ', species: 'Capybara',    emoji: '🐹', color: '#B8956A', accent: '#8B6B4A', personality: 'chill',     desc: 'Đợi đội quả quýt trên đầu, biểu cảm ngơ ngác',  skinType: 'fur'     },
+  { id: 'bu',    name: 'Bự',     species: 'Khủng Long',  emoji: '🦖', color: '#74C0FC', accent: '#4DABF7', personality: 'gentle',    desc: 'Hàng gai lưng bằng vải nỉ tròn',                skinType: 'smooth'  },
 ];
 
 export const PLUSHIE_COLOR_SWATCHES: ReadonlyArray<{ id: string; label: string; viLabel: string; color: string | null }> = [
@@ -64,6 +64,8 @@ export interface PlushieDef {
   accent: string;     // accent color (ears, paws, cheeks)
   personality: PlushiePersonality;
   desc: string;
+  /** Skin type controls fur/feather shell rendering in 3D geometric mode. */
+  skinType: 'fur' | 'smooth' | 'feather';
 }
 
 export type PlushiePersonality = 'bouncy' | 'sly' | 'energetic' | 'waddler' | 'panicker' | 'fluffy' | 'chill' | 'gentle';
@@ -134,6 +136,7 @@ export function tileIcon(name: string | null | undefined): string {
 
 /** Accessory definitions for plushie customization. */
 export type HCPlushieAccessory = 'none' | 'crown' | 'sunglasses' | 'headphones' | 'sprout' | 'ribbon';
+export type HCSocketAccessoryId = 'none' | 'crown' | 'bowtie' | 'headphones' | 'sprout' | 'sunglasses';
 
 export const PLUSHIE_ACCESSORIES: ReadonlyArray<{
   id: HCPlushieAccessory;
@@ -148,3 +151,36 @@ export const PLUSHIE_ACCESSORIES: ReadonlyArray<{
   { id: 'sprout', label: 'Sprout', viLabel: 'Mầm Non', icon: '🌱' },
   { id: 'ribbon', label: 'Ribbon', viLabel: 'Ruy Băng', icon: '🎀' },
 ];
+
+/** Canonical 5 socket accessories matching GLB rig sockets + 'none'. */
+export const SOCKET_ACCESSORIES: ReadonlyArray<{
+  id: HCSocketAccessoryId;
+  label: string;
+  viLabel: string;
+  icon: string;
+}> = [
+  { id: 'none', label: 'None', viLabel: 'Không', icon: '✕' },
+  { id: 'crown', label: 'Crown', viLabel: 'Vương Miện', icon: '👑' },
+  { id: 'bowtie', label: 'Bowtie', viLabel: 'Nơ Cổ', icon: '🎀' },
+  { id: 'headphones', label: 'Headphones', viLabel: 'Tai Nghe', icon: '🎧' },
+  { id: 'sprout', label: 'Sprout', viLabel: 'Mầm Non', icon: '🌱' },
+  { id: 'sunglasses', label: 'Sunglasses', viLabel: 'Kính Râm', icon: '🕶️' },
+];
+
+export function normalizeAccessoryForAvatar(acc: string | null | undefined): HCPlushieAccessory {
+  if (!acc || acc === 'none') return 'none';
+  if (acc === 'bowtie') return 'ribbon';
+  if (acc === 'crown' || acc === 'sunglasses' || acc === 'headphones' || acc === 'sprout' || acc === 'ribbon') {
+    return acc;
+  }
+  return 'none';
+}
+
+export const COLOR_RUSH_SHAPE_ICONS: Record<string, { glyph: string; label: string; viLabel: string; colorKey: string }> = {
+  heart: { glyph: '♥', label: 'Heart', viLabel: 'Trái Tim', colorKey: 'red' },
+  diamond: { glyph: '◆', label: 'Diamond', viLabel: 'Hình Thoi', colorKey: 'blue' },
+  leaf: { glyph: '♣', label: 'Leaf', viLabel: 'Lá Cây', colorKey: 'green' },
+  star: { glyph: '★', label: 'Star', viLabel: 'Ngôi Sao', colorKey: 'yellow' },
+  moon: { glyph: '●', label: 'Moon', viLabel: 'Tròn / Trăng', colorKey: 'purple' },
+  cloud: { glyph: '▲', label: 'Cloud', viLabel: 'Tam Giác / Mây', colorKey: 'orange' },
+};

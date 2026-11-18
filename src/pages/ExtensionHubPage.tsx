@@ -361,15 +361,15 @@ export function ExtensionHubPage() {
             {[
               {
                 key: 'ai-hub',
-                title: 'AI Hub Gateway',
-                badge: t('LLM & Quota', 'LLM & Quota'),
+                title: 'AI Gateway',
+                badge: t('LLM Router & Quota', 'LLM Router & Quota'),
                 desc: t(
-                  'Quản lý Providers, Accounts, Routing Fallback, Gateway Keys và Quota người dùng.',
-                  'Manage AI providers, accounts, fallback routing, gateway keys, and user quotas.'
+                  'Định tuyến đa nhà cung cấp, Combo Fallback 3 tầng, Kho Free LLM, Gateway Keys và Quota.',
+                  'Multi-provider LLM router, 3-tier fallback combos, Free LLM catalog, gateway keys, and quotas.'
                 ),
                 to: '/admin/ai-hub',
                 icon: <HubIcon sx={{ color: 'primary.main' }} />,
-                cta: t('Mở AI Hub', 'Open AI Hub'),
+                cta: t('Mở AI Gateway', 'Open AI Gateway'),
               },
               {
                 key: 'agentflow',

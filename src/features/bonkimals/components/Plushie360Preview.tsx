@@ -605,7 +605,8 @@ export function Plushie360Preview({
           }}
         />
         
-        {/* Render mode toggle */}
+        {/* Render mode toggle — dev-only, hidden in production */}
+        {import.meta.env.DEV && (
         <Tooltip title={isGlb ? (vi ? 'Chuyển sang 3D Hình học' : 'Switch to 3D Geo') : (vi ? 'Chuyển sang 3D GLB' : 'Switch to 3D GLB')}>
           <IconButton
             size="small"
@@ -625,6 +626,7 @@ export function Plushie360Preview({
             <ViewInArIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+        )}
         
         <Tooltip title={autoSpin ? (vi ? 'Tạm dừng xoay' : 'Pause rotation') : (vi ? 'Tự động xoay 360°' : 'Auto-rotate 360°')}>
           <IconButton

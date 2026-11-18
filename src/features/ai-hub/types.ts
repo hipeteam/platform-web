@@ -1,9 +1,37 @@
+export interface AiHubProviderCapabilities {
+  base_url?: string
+  models?: string[]
+  tier?: 'free' | 'freemium' | 'paid' | 'local' | string
+  rate_limit_note?: string
+  signup_url?: string
+  preset?: boolean
+  [key: string]: unknown
+}
+
 export interface AiHubProvider {
   id: number
   key: string
   display_name: string
   enabled: boolean
-  capabilities_json: Record<string, unknown>
+  capabilities_json: AiHubProviderCapabilities
+}
+
+export interface AiHubProviderCreateInput {
+  key: string
+  display_name: string
+  enabled?: boolean
+  capabilities_json: AiHubProviderCapabilities
+}
+
+export interface AiHubProviderUpdateInput {
+  display_name?: string
+  enabled?: boolean
+  capabilities_json?: AiHubProviderCapabilities
+}
+
+export interface AiHubSeedPresetsResponse {
+  seeded_count: number
+  providers: AiHubProvider[]
 }
 
 export interface AiHubAccount {
@@ -14,6 +42,80 @@ export interface AiHubAccount {
   state: string
   enabled: boolean
   credential_status: string
+}
+
+export interface AiHubAccountCreateInput {
+  workspace_id: number
+  provider_id: number
+  name: string
+  api_key?: string
+  secret_ref?: string
+  enabled?: boolean
+}
+
+export interface AiHubAccountUpdateInput {
+  name?: string
+  state?: string
+  enabled?: boolean
+  api_key?: string
+  secret_ref?: string
+}
+
+export interface AiHubAccountHealthResponse {
+  account_id: number
+  provider_id: number
+  provider_key: string
+  state: string
+  credential_status: string
+  healthy: boolean
+  latency_ms: number
+  detail: string | null
+  checked_at: string
+}
+
+export interface AiHubCombo {
+  id: number
+  workspace_id: number
+  name: string
+  description: string
+  targets: string[]
+  enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AiHubComboCreateInput {
+  workspace_id: number
+  name: string
+  description?: string
+  targets: string[]
+  enabled?: boolean
+}
+
+export interface AiHubComboUpdateInput {
+  name?: string
+  description?: string
+  targets?: string[]
+  enabled?: boolean
+}
+
+export interface AiHubPlaygroundRequest {
+  workspace_id: number
+  model: string
+  prompt: string
+  system_prompt?: string
+  token_saver?: 'off' | 'rtk' | 'caveman'
+}
+
+export interface AiHubPlaygroundResponse {
+  reply: string
+  requested_model: string
+  resolved_model: string
+  provider_key: string
+  account_id: number
+  latency_ms: number
+  input_tokens: number
+  output_tokens: number
 }
 
 export interface AiHubUsageEvent {
@@ -141,4 +243,27 @@ export interface AiHubActivityEvent {
   resource_id: string | null
   request_id: string | null
   created_at: string
+}
+
+// ── Usage Analytics ──────────────────────────────────────────────────────────
+
+export interface AiHubUsageAnalyticsRow {
+  day: string            // ISO date string, e.g. "2026-11-18"
+  provider_id: number | null
+  model: string
+  request_count: number
+  total_input_tokens: number
+  total_output_tokens: number
+  total_cost: number
+}
+
+// ── Gateway key create extended ──────────────────────────────────────────────
+
+export type AiHubProviderTier = 'free' | 'freemium' | 'paid' | 'local'
+export type AiHubProviderProtocol = 'openai' | 'anthropic'
+
+// Extended capabilities including the new protocol field added to preset providers.
+export interface AiHubProviderCapabilitiesV2 extends AiHubProviderCapabilities {
+  protocol?: AiHubProviderProtocol
+  rpm_limit?: number
 }

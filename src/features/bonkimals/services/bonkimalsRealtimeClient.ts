@@ -5,6 +5,9 @@ import type {
   ChaosCardPayload,
   ClientInput,
   ClientMessage,
+  ConfigureBotsPayload,
+  EmotePayload,
+  EmoteTriggeredPayload,
   GhostHauntPayload,
   InputAckPayload,
   ItemEventKind,
@@ -17,8 +20,11 @@ import type {
   RoomSnapshot,
   RoomStatePayload,
   RoundEndPayload,
+  SelectTeamPayload,
   ServerMessage,
   SkillTriggeredPayload,
+  UpdateConfigPayload,
+  UpdateCustomizationPayload,
   WelcomePayload,
 } from '../transport/roomSnapshot';
 
@@ -39,6 +45,7 @@ export interface BonkimalsSocketHandlers {
   onSkillTriggered?: (payload: SkillTriggeredPayload) => void;
   onItemEvent?: (payload: ItemEventPayload) => void;
   onGhostHaunt?: (payload: GhostHauntPayload) => void;
+  onEmoteTriggered?: (payload: EmoteTriggeredPayload) => void;
   onPing?: (payload: Record<string, unknown>) => void;
   onPong?: (payload: Record<string, unknown>) => void;
   onUnexpectedClose?: (code: number, reason: string) => void;
@@ -278,6 +285,9 @@ export class BonkimalsRealtimeClient {
       case 'ghost_haunt':
         this.handlers.onGhostHaunt?.(msg.payload as GhostHauntPayload);
         break;
+      case 'emote_triggered':
+        this.handlers.onEmoteTriggered?.(msg.payload as EmoteTriggeredPayload);
+        break;
       default:
         break;
     }
@@ -353,6 +363,45 @@ export class BonkimalsRealtimeClient {
     this.send({
       message_type: 'haunt',
       payload: targetPlayerId ? { target_player_id: targetPlayerId } : {},
+    });
+  }
+
+  sendUpdateConfig(payload: UpdateConfigPayload): void {
+    this.send<UpdateConfigPayload>({
+      message_type: 'update_config',
+      payload,
+    });
+  }
+
+  sendUpdateCustomization(payload: UpdateCustomizationPayload): void {
+    this.send<UpdateCustomizationPayload>({
+      message_type: 'update_customization',
+      payload,
+    });
+  }
+
+  sendSelectTeam(teamId: number | null): void {
+    this.send<SelectTeamPayload>({
+      message_type: 'select_team',
+      payload: { team_id: teamId },
+    });
+  }
+
+  sendConfigureBots(botCount: number, botDifficulty?: string | null): void {
+    this.send<ConfigureBotsPayload>({
+      message_type: 'configure_bots',
+      payload: { bot_count: botCount, bot_difficulty: botDifficulty ?? null },
+    });
+  }
+
+  sendEmote(emoteIndexOrId: number | string, emoteId?: string): void {
+    const payload: EmotePayload =
+      typeof emoteIndexOrId === 'number'
+        ? { emote_index: emoteIndexOrId, emote_id: emoteId ?? `emote_${emoteIndexOrId}` }
+        : { emote_id: emoteIndexOrId, emote_index: null };
+    this.send<EmotePayload>({
+      message_type: 'emote',
+      payload,
     });
   }
 

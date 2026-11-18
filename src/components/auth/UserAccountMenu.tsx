@@ -388,7 +388,7 @@ export const UserAccountMenu: React.FC = () => {
                   />
                 </MenuItem>
 
-                {/* Bảng Điều Khiển AI Hub */}
+                {/* Bảng Điều Khiển AI Gateway */}
                 <MenuItem
                   onClick={() => {
                     handleCloseMenu();
@@ -405,10 +405,10 @@ export const UserAccountMenu: React.FC = () => {
                     <DashboardIcon sx={{ fontSize: 19 }} />
                   </ListItemIcon>
                   <ListItemText
-                    primary={lang === 'vi' ? 'Tổng quan AI Hub' : 'AI Hub Dashboard'}
+                    primary={lang === 'vi' ? 'Tổng quan AI Gateway' : 'AI Gateway Console'}
                     secondary={
                       isAiHubAdmin
-                        ? (lang === 'vi' ? 'Nhà cung cấp · Tài khoản · Gateway' : 'Providers · Accounts · Gateway')
+                        ? (lang === 'vi' ? 'Providers · Combos · Gateway Keys' : 'Providers · Combos · Gateway Keys')
                         : (lang === 'vi' ? 'Yêu cầu mật khẩu Quản trị' : 'Admin password required')
                     }
                     primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 700 }}

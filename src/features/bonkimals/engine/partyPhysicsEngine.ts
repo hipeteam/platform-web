@@ -7,10 +7,46 @@ import type {
   HCMapId,
   HCTeamId,
   HCSnapshotMessage,
+  HCGroundItemKind,
+  HCHeldItemKind,
 } from '../types';
 import type { HCPlushieAccessory } from '../theme';
 import { ChaosDeck } from './chaos/ChaosDeck';
 import type { HCChaosCard } from './chaos/chaosCards';
+
+export type { HCGroundItemKind, HCHeldItemKind };
+
+export const ALL_GROUND_ITEM_KINDS: readonly HCGroundItemKind[] = [
+  'toy_hammer',
+  'lollipop_bat',
+  'plastic_shovel',
+  'frying_pan',
+  'racket',
+  'sticky_plunger',
+  'freeze_gun',
+  'taser_gun',
+  'plunger_crossbow',
+  'water_blaster',
+  'bomb',
+  'banana',
+  'water_balloon',
+];
+
+const MELEE_WEAPON_SPECS: Partial<Record<HCGroundItemKind, { uses: number; force: number; dizzy: number }>> = {
+  toy_hammer: { uses: 3, force: 4.5, dizzy: 1.4 },
+  lollipop_bat: { uses: 4, force: 4.2, dizzy: 1.3 },
+  plastic_shovel: { uses: 4, force: 3.8, dizzy: 1.1 },
+  frying_pan: { uses: 4, force: 4.0, dizzy: 1.8 },
+  racket: { uses: 5, force: 4.3, dizzy: 1.2 },
+  sticky_plunger: { uses: 4, force: 3.2, dizzy: 1.1 },
+};
+
+const GADGET_WEAPON_SPECS: Partial<Record<HCGroundItemKind, { uses: number; range: number; force: number; dizzy: number }>> = {
+  freeze_gun: { uses: 3, range: 6.5, force: 0.5, dizzy: 2.5 },
+  taser_gun: { uses: 3, range: 5.5, force: 1.2, dizzy: 2.2 },
+  plunger_crossbow: { uses: 4, range: 6.0, force: -5.5, dizzy: 1.0 },
+  water_blaster: { uses: 6, range: 5.0, force: 5.5, dizzy: 0.8 },
+};
 
 // Physics constants
 const PHYSICS_TICK_HZ = 60;
@@ -104,6 +140,36 @@ const MAP_CONFIGS: Record<HCMapId, MapPhysicsConfig> = {
       { x: 6, y: 4, radius: 1.5, damage: 10, knockback: 8 }, // train hitbox
     ],
   },
+  velvet_valley: {
+    friction: 0.72,
+    conveyorBelts: [
+      { x: 2, y: 0, w: 2, h: 1, vx: 0.4, vy: 0 },
+      { x: 8, y: 7, w: 2, h: 1, vx: -0.4, vy: 0 },
+    ],
+  },
+  sweet_canyon: {
+    hazards: [
+      { x: 5.5, y: 1.5, radius: 0.6, damage: 0, knockback: 3 },
+      { x: 5.5, y: 6.5, radius: 0.6, damage: 0, knockback: 3 },
+    ],
+  },
+  marshmallow_maze: {
+    hazards: [
+      { x: 5.5, y: 2.5, radius: 0.55, damage: 0, knockback: 4 },
+      { x: 5.5, y: 5.5, radius: 0.55, damage: 0, knockback: 4 },
+    ],
+  },
+  gummy_plains: {},
+  cotton_peaks: {
+    gravity: 0.92,
+    windForce: { x: 0.25, y: 0, interval: 4 },
+  },
+  bouncy_arena: {
+    hazards: [
+      { x: 4, y: 2, radius: 0.5, damage: 0, knockback: 6 },
+      { x: 8, y: 6, radius: 0.5, damage: 0, knockback: 6 },
+    ],
+  },
 };
 
 // Player state for physics simulation
@@ -122,7 +188,7 @@ export interface PhysicsPlayerState {
   yaw: number;
   stamina: number;
   actionState: 'idle' | 'dash' | 'slap' | 'grab' | 'throw' | 'stunned' | 'exhausted' | 'ledge_grab';
-  heldItem: 'none' | 'giant_candy' | 'banana' | 'water_balloon' | 'toy_hammer' | 'bomb';
+  heldItem: HCHeldItemKind;
   dizzyUntil: number;
   teamId: HCTeamId;
   score: number;
@@ -180,10 +246,10 @@ export interface PhysicsGameState {
   activeChaosCard: HCChaosCard | null;
   activeChaosEndsAt: number;
   chaosDrawAtTick: number;
-  // Ground items (banana peel / bomb / water balloon) that players can pick up.
+  // Ground items (12 weapons + traps/throwables) that players can pick up.
   groundItems: Array<{
     id: string;
-    kind: 'banana' | 'bomb' | 'water_balloon' | 'toy_hammer';
+    kind: HCGroundItemKind;
     x: number;
     y: number;
     vz: number;
@@ -746,22 +812,52 @@ export class PartyPhysicsEngine {
   private applySlap(player: PhysicsPlayerState) {
     if (player.stamina < STAMINA_COST_SLAP) return;
 
-    const hasHammer = player.heldItem === 'toy_hammer' && player.itemUsesLeft > 0;
-    player.stamina -= hasHammer ? Math.round(STAMINA_COST_SLAP * 0.5) : STAMINA_COST_SLAP;
+    const held = player.heldItem;
+    const meleeSpec = held !== 'none' ? MELEE_WEAPON_SPECS[held as HCGroundItemKind] : undefined;
+    const gadgetSpec = held !== 'none' ? GADGET_WEAPON_SPECS[held as HCGroundItemKind] : undefined;
+    const hasWeapon = (meleeSpec || gadgetSpec) && player.itemUsesLeft > 0;
+
+    player.stamina -= hasWeapon ? Math.round(STAMINA_COST_SLAP * 0.5) : STAMINA_COST_SLAP;
     player.actionState = 'slap';
     player.squashY = 0.85;
-    player.hitstopRemaining = hasHammer ? 0.06 : 0.04;
-    player.cameraImpulse = hasHammer ? 1.0 : 0.6;
+    player.hitstopRemaining = hasWeapon ? 0.06 : 0.04;
+    player.cameraImpulse = hasWeapon ? 1.0 : 0.6;
 
-    // Toy Hammer boosts slap range/knockback and stuns instantly (resolved in collisions).
-    if (hasHammer) {
+    if (gadgetSpec && player.itemUsesLeft > 0) {
+      const fx = Math.cos(player.yaw);
+      const fy = Math.sin(player.yaw);
+      this.state.players.forEach((other, id) => {
+        if (id === player.id || !other.connected || other.eliminated) return;
+        const dx = other.x - player.x;
+        const dy = other.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.05 && dist <= gadgetSpec.range) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          if (nx * fx + ny * fy >= 0.45) {
+            other.vx += nx * gadgetSpec.force;
+            other.vy += ny * gadgetSpec.force;
+            other.vz = 0.8;
+            other.actionState = 'stunned';
+            other.dizzyUntil = Math.max(other.dizzyUntil, gadgetSpec.dizzy);
+            if (other.mashEscapeGrace <= 0) {
+              other.mashRemaining = Math.max(other.mashRemaining, 2.2);
+              other.mashPresses = 0;
+              other.mashRequired = 8;
+            }
+          }
+        }
+      });
+    }
+
+    if (hasWeapon) {
       player.itemUsesLeft -= 1;
       if (player.itemUsesLeft <= 0) {
         player.heldItem = 'none';
       }
       this.notifyStateChange();
     }
-    this.triggerHitstop(hasHammer ? 0.06 : 0.04);
+    this.triggerHitstop(hasWeapon ? 0.06 : 0.04);
 
     // Slap creates a hitbox in front of player
     // The actual hit resolution happens in resolvePlayerCollisions
@@ -824,7 +920,8 @@ export class PartyPhysicsEngine {
       const [item] = this.state.groundItems.splice(itemIndex, 1);
       player.heldItem = item.kind;
       player.actionState = 'grab';
-      player.itemUsesLeft = item.kind === 'toy_hammer' ? 3 : 1;
+      player.itemUsesLeft =
+        MELEE_WEAPON_SPECS[item.kind]?.uses ?? GADGET_WEAPON_SPECS[item.kind]?.uses ?? 1;
       player.itemFuse = item.kind === 'bomb' || item.kind === 'water_balloon' ? 2.5 : 0;
       this.notifyStateChange();
       return;
@@ -887,11 +984,11 @@ export class PartyPhysicsEngine {
       return;
     }
 
-    // Throw banana / bomb / water balloon / toy hammer forward as a ground projectile.
+    // Throw held item / weapon forward as a ground projectile.
     const kind = player.heldItem;
     this.state.groundItems.push({
       id: `gitem_${this.state.nextGroundItemId++}`,
-      kind: kind as 'banana' | 'bomb' | 'water_balloon' | 'toy_hammer',
+      kind: kind as HCGroundItemKind,
       x: player.x + Math.cos(player.yaw) * 0.6,
       y: player.y + Math.sin(player.yaw) * 0.6,
       z: 0.5,
@@ -1200,19 +1297,23 @@ export class PartyPhysicsEngine {
           b.x += pushX;
           b.y += pushY;
 
-          const aHasHammer = a.heldItem === 'toy_hammer' && a.itemUsesLeft > 0 && a.actionState === 'slap';
-          const bHasHammer = b.heldItem === 'toy_hammer' && b.itemUsesLeft > 0 && b.actionState === 'slap';
-          
+          const aMelee = a.heldItem !== 'none' && a.itemUsesLeft > 0 && a.actionState === 'slap'
+            ? MELEE_WEAPON_SPECS[a.heldItem as HCGroundItemKind]
+            : undefined;
+          const bMelee = b.heldItem !== 'none' && b.itemUsesLeft > 0 && b.actionState === 'slap'
+            ? MELEE_WEAPON_SPECS[b.heldItem as HCGroundItemKind]
+            : undefined;
+
           // Bump/slap collision resolution
           if (a.actionState === 'dash' || a.actionState === 'slap') {
-            const force = aHasHammer ? 4.5 : 2;
+            const force = aMelee ? aMelee.force : 2;
             b.vx += pushX * force;
             b.vy += pushY * force;
             b.vz = 0.5;
             if (a.actionState === 'slap' || b.actionState === 'stunned') {
               b.actionState = 'stunned';
-              b.dizzyUntil = aHasHammer ? 1.4 : 0.8;
-              this.triggerHitstop(aHasHammer ? 0.06 : 0.04);
+              b.dizzyUntil = aMelee ? aMelee.dizzy : 0.8;
+              this.triggerHitstop(aMelee ? 0.06 : 0.04);
               if (b.mashEscapeGrace <= 0) {
                 b.mashRemaining = Math.max(b.mashRemaining, 2.5);
                 b.mashPresses = 0;
@@ -1221,14 +1322,14 @@ export class PartyPhysicsEngine {
             }
           }
           if (b.actionState === 'dash' || b.actionState === 'slap') {
-            const force = bHasHammer ? 4.5 : 2;
+            const force = bMelee ? bMelee.force : 2;
             a.vx -= pushX * force;
             a.vy -= pushY * force;
             a.vz = 0.5;
             if (b.actionState === 'slap' || a.actionState === 'stunned') {
               a.actionState = 'stunned';
-              a.dizzyUntil = bHasHammer ? 1.4 : 0.8;
-              this.triggerHitstop(bHasHammer ? 0.06 : 0.04);
+              a.dizzyUntil = bMelee ? bMelee.dizzy : 0.8;
+              this.triggerHitstop(bMelee ? 0.06 : 0.04);
               if (a.mashEscapeGrace <= 0) {
                 a.mashRemaining = Math.max(a.mashRemaining, 2.5);
                 a.mashPresses = 0;
@@ -1480,8 +1581,8 @@ export class PartyPhysicsEngine {
           continue;
         }
       }
-      // Toy hammer rests until picked up; expires after a while to avoid clutter.
-      if (it.kind === 'toy_hammer' && it.z <= 0.01) {
+      // Resting weapons and gadgets decelerate cleanly on floor contact.
+      if (it.kind !== 'banana' && it.z <= 0.01) {
         it.vx *= 0.8;
         it.vy *= 0.8;
       }
@@ -1489,13 +1590,7 @@ export class PartyPhysicsEngine {
   }
 
   private spawnRandomItem() {
-    const kinds: Array<'banana' | 'bomb' | 'water_balloon' | 'toy_hammer'> = [
-      'toy_hammer',
-      'banana',
-      'water_balloon',
-      'bomb',
-    ];
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const kind = ALL_GROUND_ITEM_KINDS[Math.floor(Math.random() * ALL_GROUND_ITEM_KINDS.length)];
     // Spawn near a random edge so players must move to collect it.
     const edge = Math.floor(Math.random() * 4);
     let x = 1 + Math.random() * (WORLD_WIDTH - 2);

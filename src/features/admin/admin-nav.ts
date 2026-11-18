@@ -41,7 +41,7 @@ export interface AdminNavGroup {
 
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   { id: 'agentflow', labelVi: 'AgentFlow', labelEn: 'AgentFlow' },
-  { id: 'ai-hub', labelVi: 'AI Hub', labelEn: 'AI Hub' },
+  { id: 'ai-hub', labelVi: 'AI Gateway', labelEn: 'AI Gateway' },
 ]
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
@@ -138,13 +138,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: 'settings',
     permission: 'agentflow.view',
   },
-  // AI Hub
+  // AI Gateway
   {
     id: 'hub-overview',
     group: 'ai-hub',
     path: '/admin/ai-hub',
-    labelVi: 'Tổng quan Gateway',
-    labelEn: 'Gateway Overview',
+    labelVi: 'Tổng quan',
+    labelEn: 'Overview',
     icon: 'dashboard',
     permission: 'ai_hub.view',
     exact: true,
@@ -162,7 +162,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     id: 'hub-users',
     group: 'ai-hub',
     path: '/admin/ai-hub/users',
-    labelVi: 'Người dùng',
+    labelVi: 'Người dùng & Vai trò',
     labelEn: 'Users & Roles',
     icon: 'users',
     permission: 'ai_hub.view',
@@ -171,8 +171,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     id: 'hub-providers',
     group: 'ai-hub',
     path: '/admin/ai-hub/providers',
-    labelVi: 'Nhà cung cấp',
-    labelEn: 'Providers',
+    labelVi: 'Providers & Free APIs',
+    labelEn: 'Providers & Free APIs',
     icon: 'providers',
     permission: 'ai_hub.view',
   },
@@ -180,8 +180,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     id: 'hub-accounts',
     group: 'ai-hub',
     path: '/admin/ai-hub/accounts',
-    labelVi: 'Tài khoản kết nối',
-    labelEn: 'Connected Accounts',
+    labelVi: 'Tài khoản & API Keys',
+    labelEn: 'Accounts & API Keys',
     icon: 'accounts',
     permission: 'ai_hub.view',
   },
@@ -189,8 +189,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     id: 'hub-usage',
     group: 'ai-hub',
     path: '/admin/ai-hub/usage',
-    labelVi: 'Lượt sử dụng',
-    labelEn: 'Usage',
+    labelVi: 'Lưu lượng & Token',
+    labelEn: 'Usage & Tokens',
     icon: 'usage',
     permission: 'ai_hub.view',
   },
@@ -198,8 +198,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     id: 'hub-routing',
     group: 'ai-hub',
     path: '/admin/ai-hub/routing',
-    labelVi: 'Định tuyến',
-    labelEn: 'Routing',
+    labelVi: 'Định tuyến & Combos',
+    labelEn: 'Routing & Combos',
     icon: 'routing',
     permission: 'ai_hub.view',
   },

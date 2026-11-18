@@ -100,7 +100,7 @@ export function AiHubLoginPage() {
               >
                 {usingGameSession
                   ? t('Đang kết nối…', 'Connecting…')
-                  : t('Dùng phiên đăng nhập game để vào AI Hub', 'Use game session to access AI Hub')}
+                  : t('Dùng phiên đăng nhập game để vào AI Gateway', 'Use game session to access AI Gateway')}
               </Button>
               <Divider sx={{ my: 1 }} />
               <Typography color="text.secondary" variant="body2" align="center" sx={{ mb: 2 }}>

@@ -1,7 +1,26 @@
 /// <reference types="vite/client" />
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'path'
+
+function bonkimalsDevPreviewPlugin(): Plugin {
+  const previewPath = resolve(import.meta.dirname, 'scripts/blender/bonkimals-preview.html')
+  return {
+    name: 'bonkimals-dev-preview',
+    configureServer(server) {
+      server.middlewares.use('/bonkimals-preview.html', (_req, res, next) => {
+        if (!existsSync(previewPath)) {
+          next()
+          return
+        }
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(readFileSync(previewPath, 'utf-8'))
+      })
+    },
+  }
+}
 
 function resolveApiProxyTarget(configuredApiUrl: string | undefined): string {
   const value = configuredApiUrl?.trim()
@@ -19,7 +38,7 @@ export default defineConfig(({ mode }) => {
   const apiTarget = resolveApiProxyTarget(process.env.VITE_API_PROXY_TARGET || env.VITE_API_URL)
 
   return {
-    plugins: [react()],
+    plugins: [react(), bonkimalsDevPreviewPlugin()],
     build: {
       chunkSizeWarningLimit: 550,
       rollupOptions: {
@@ -57,6 +76,10 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           ws: true,
         },
+        '/v1': {
+          target: apiTarget,
+          changeOrigin: true,
+        },
       },
     },
     preview: {
@@ -66,6 +89,10 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
           ws: true,
+        },
+        '/v1': {
+          target: apiTarget,
+          changeOrigin: true,
         },
       },
     },

@@ -227,6 +227,16 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
               />
             )}
 
+            {hud.mode === 'plushie_knockout' && hud.remainingSec <= 30 && hud.remainingSec > 0 && (
+              <Chip
+                data-testid="bonkimals-sudden-death-badge"
+                size="small"
+                color="error"
+                label={vi ? '🔥 TỬ CHIẾN' : '🔥 SUDDEN DEATH'}
+                sx={{ fontWeight: 900, fontSize: '0.7rem' }}
+              />
+            )}
+
             <Typography sx={{ fontWeight: 900, fontSize: { xs: '0.84rem', sm: '0.96rem' }, color: hud.remainingSec <= 30 ? 'error.main' : 'primary.main' }}>
               {hud.remainingSec}s
             </Typography>

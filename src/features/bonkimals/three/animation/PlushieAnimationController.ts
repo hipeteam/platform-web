@@ -342,8 +342,22 @@ export class PlushieAnimationController {
     return false;
   }
 
+  private hitStopRemaining = 0;
+
+  /** Trigger a brief Party Animals-style impact hit-stop (60-90ms freeze). */
+  triggerHitStop(durationSec = 0.075): void {
+    this.hitStopRemaining = Math.max(
+      this.hitStopRemaining,
+      Math.min(0.12, Math.max(0.04, durationSec)),
+    );
+  }
+
   update(deltaTime: number, state: Plushie3DState): void {
     const dt = Math.min(0.05, Math.max(0.001, deltaTime));
+    if (this.hitStopRemaining > 0) {
+      this.hitStopRemaining = Math.max(0, this.hitStopRemaining - dt);
+      return;
+    }
     this.timeAccumulator += dt;
     this.captureRestPoses();
 

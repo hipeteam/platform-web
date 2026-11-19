@@ -374,7 +374,7 @@ export function createBonkimalsInputController(
 
   const triggerCommandoRoll = () => {
     pulseLocalBool('commandoRoll', 260);
-    pulseFlag(BMInputFlags.DASH, 240);
+    pulseFlag(BMInputFlags.DASH | BMInputFlags.ROLL, 260);
     emitAction('bump');
   };
 

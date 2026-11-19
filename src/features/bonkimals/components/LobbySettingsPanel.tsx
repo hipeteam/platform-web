@@ -17,11 +17,13 @@ import { Check as CheckIcon, ContentCopy as ContentCopyIcon } from '@mui/icons-m
 import { Plushie360Preview3D } from '../three/Plushie360Preview3D';
 import type { PlushieMeshStyle } from '../three/plushie3DBuilder';
 import {
+  PLAYABLE_PLUSHIES,
   PLUSHIES,
   PLUSHIE_COLOR_SWATCHES,
   SOCKET_ACCESSORIES,
   type HCSocketAccessoryId,
 } from '../theme';
+import { resolveMapThemePalette } from '../three/arenaThemes';
 import { HC_MAPS, HC_MIN_PLAYERS, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 
 export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
@@ -238,7 +240,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
         </Stack>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.6 }}>
-          {PLUSHIES.map((pl) => {
+          {PLAYABLE_PLUSHIES.map((pl) => {
             const selected = pl.id === selectedPlushieId;
             return (
               <Box
@@ -353,6 +355,9 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.5, maxHeight: 132, overflowY: 'auto' }}>
             {mapsToShow.map((m) => {
               const active = selectedMapId === m.id;
+              const pal = resolveMapThemePalette(m.id);
+              const skyHex = pal.skyLight;
+              const floorHex = `#${pal.deckColor.toString(16).padStart(6, '0')}`;
               return (
                 <Box
                   key={m.id}
@@ -367,8 +372,22 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
                     bgcolor: active ? (isDark ? 'rgba(56,189,248,0.14)' : 'rgba(3,105,161,0.08)') : 'transparent',
                   }}
                 >
+                  <Box
+                    sx={{
+                      height: 22,
+                      borderRadius: '6px',
+                      mb: 0.45,
+                      background: `linear-gradient(135deg, ${skyHex} 0%, ${floorHex} 100%)`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '0.85rem',
+                    }}
+                  >
+                    {m.thumbnail}
+                  </Box>
                   <Typography sx={{ fontSize: '0.72rem', fontWeight: 800 }} noWrap>
-                    {m.thumbnail} {vi ? m.viLabel : m.label}
+                    {vi ? m.viLabel : m.label}
                   </Typography>
                 </Box>
               );

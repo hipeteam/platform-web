@@ -18,6 +18,7 @@ import { useTheme } from '@mui/material/styles';
 import { Check as CheckIcon } from '@mui/icons-material';
 import { getPlushieStats } from '../engine/plushieStats';
 import {
+  PLAYABLE_PLUSHIES,
   PLUSHIES,
   PLUSHIE_COLOR_SWATCHES,
   SOCKET_ACCESSORIES,
@@ -191,7 +192,7 @@ export function PlushieRosterModal({
                 {vi ? 'Chọn thú bông' : 'Choose Plushie'}
               </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1 }}>
-                {PLUSHIES.map((pl) => {
+                {PLAYABLE_PLUSHIES.map((pl) => {
                   const selected = pl.id === plushieId;
                   return (
                     <Box

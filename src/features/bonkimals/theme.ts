@@ -50,6 +50,13 @@ export const PLUSHIES: readonly PlushieDef[] = [
   { id: 'mai',   name: 'Mai',    species: 'Rùa',         emoji: '🐢', color: '#6FBC9A', accent: '#3D7058', personality: 'steady',    desc: 'Mai xanh bo tròn, chân ngắn và đầu nhỏ',        skinType: 'smooth'  },
 ];
 
+/** Quality-gated plushies with approved 3D models (8 original SDF + Pilot #1 bang). */
+export const APPROVED_PLUSHIE_IDS = new Set<string>([
+  'bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu', 'bang',
+]);
+
+export const PLAYABLE_PLUSHIES: readonly PlushieDef[] = PLUSHIES.filter((p) => APPROVED_PLUSHIE_IDS.has(p.id));
+
 export const PLUSHIE_COLOR_SWATCHES: ReadonlyArray<{ id: string; label: string; viLabel: string; color: string | null }> = [
   { id: 'default', label: 'Original', viLabel: 'Mặc định', color: null },
   { id: 'berry',   label: 'Berry',    viLabel: 'Dâu Đỏ',   color: '#FF6B6B' },

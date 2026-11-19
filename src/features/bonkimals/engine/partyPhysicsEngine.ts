@@ -2706,7 +2706,7 @@ export class PartyPhysicsEngine {
       case 'COUNTDOWN':
         if (mode === 'plushie_knockout') {
           this.state.phase = 'SCRAMBLE';
-          this.state.phaseEndsAt = this.tick + 45 * PHYSICS_TICK_HZ;
+          this.state.phaseEndsAt = this.tick + 75 * PHYSICS_TICK_HZ;
         } else {
           this.state.phase = 'ANNOUNCE';
           this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;

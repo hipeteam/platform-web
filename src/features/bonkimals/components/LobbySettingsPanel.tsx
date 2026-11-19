@@ -54,6 +54,12 @@ export const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDe
   bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn', desc: 'Rolls fast knocking rivals', viDesc: 'Lăn nhanh hất ngã đối thủ' },
   hatde: { name: 'Tangerine Drop', viName: 'Quýt May Mắn', desc: 'Drops mini candies & peel', viDesc: 'Thả quýt kẹo nhỏ & vỏ trơn' },
   bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers rivals', viDesc: 'Sóng rung làm đối thủ choáng' },
+  bang: { name: 'Ice Slide', viName: 'Trượt Băng', desc: 'Slides forward and bumps rivals', viDesc: 'Lướt tới và hất đối thủ phía trước' },
+  suong: { name: 'Snow Puff', viName: 'Bão Tuyết', desc: 'A snowy burst pushes nearby rivals', viDesc: 'Luồng tuyết đẩy lùi đối thủ quanh mình' },
+  gai: { name: 'Quill Guard', viName: 'Gai Phòng Thủ', desc: 'A close-range quill burst knocks rivals back', viDesc: 'Gai nỉ bật ra, đẩy lùi đối thủ ở gần' },
+  bot: { name: 'Bubble Burst', viName: 'Bong Bóng Bụp', desc: 'A bubble pop launches nearby rivals', viDesc: 'Bong bóng nổ hất đối thủ xung quanh lên' },
+  li: { name: 'River Dash', viName: 'Lướt Dòng', desc: 'Dashes forward through rivals', viDesc: 'Lướt nhanh xuyên qua đối thủ phía trước' },
+  mai: { name: 'Shell Bash', viName: 'Húc Mai', desc: 'A heavy shell-first burst stuns nearby rivals', viDesc: 'Húc mai mạnh làm đối thủ gần đó choáng' },
 };
 
 export function canStartLobbyMatch(

@@ -12,7 +12,21 @@ export type ImpactSfxName =
   | 'ko_ding'
   | 'crowd_cheer';
 
-export type SpeciesId = 'bo' | 'miu' | 'mochi' | 'bep' | 'com' | 'bong' | 'hatde' | 'bu';
+export type SpeciesId =
+  | 'bo'
+  | 'miu'
+  | 'mochi'
+  | 'bep'
+  | 'com'
+  | 'bong'
+  | 'hatde'
+  | 'bu'
+  | 'bang'
+  | 'suong'
+  | 'gai'
+  | 'bot'
+  | 'li'
+  | 'mai';
 export type SpeciesVocalReaction = 'happy' | 'hurt' | 'effort' | 'ko' | 'skill';
 export type BgmMode = 'lobby' | 'brawl';
 
@@ -98,6 +112,60 @@ export const SPECIES_VOCAL_PROFILES: Record<SpeciesId, SpeciesVocalProfile> = {
     formantHz: 480,
     durationSec: 0.22,
     chirpRatio: 0.84,
+  },
+  bang: {
+    speciesId: 'bang',
+    baseHz: 330,
+    pitchScale: 0.86,
+    waveform: 'triangle',
+    formantHz: 920,
+    durationSec: 0.17,
+    chirpRatio: 1.08,
+  },
+  suong: {
+    speciesId: 'suong',
+    baseHz: 520,
+    pitchScale: 1.34,
+    waveform: 'sine',
+    formantHz: 1540,
+    durationSec: 0.16,
+    chirpRatio: 1.26,
+  },
+  gai: {
+    speciesId: 'gai',
+    baseHz: 270,
+    pitchScale: 0.70,
+    waveform: 'triangle',
+    formantHz: 820,
+    durationSec: 0.15,
+    chirpRatio: 0.94,
+  },
+  bot: {
+    speciesId: 'bot',
+    baseHz: 360,
+    pitchScale: 0.93,
+    waveform: 'sine',
+    formantHz: 1020,
+    durationSec: 0.20,
+    chirpRatio: 1.16,
+  },
+  li: {
+    speciesId: 'li',
+    baseHz: 470,
+    pitchScale: 1.20,
+    waveform: 'triangle',
+    formantHz: 1390,
+    durationSec: 0.15,
+    chirpRatio: 1.30,
+  },
+  mai: {
+    speciesId: 'mai',
+    baseHz: 230,
+    pitchScale: 0.60,
+    waveform: 'sine',
+    formantHz: 690,
+    durationSec: 0.19,
+    chirpRatio: 0.90,
   },
 };
 

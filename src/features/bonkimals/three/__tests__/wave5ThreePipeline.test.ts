@@ -18,7 +18,9 @@ import {
 } from '../rigPoseMath';
 import { VerletSpringSolver } from '../VerletSpringSolver';
 import {
+  ARENA_BACKDROP_PROP_ASSET_IDS,
   ACCESSORY_ASSET_IDS,
+  getArenaBackdropPropGlbUrl,
   getAccessoryGlbUrl,
   getWeaponGlbUrl,
   normalizeAccessoryAssetId,
@@ -202,9 +204,12 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(selectPlushieLod(5, 8, false)).toBe(1);
     expect(resolveClipNameForAction('skill', 'hatde', 0)).toEqual({ clipName: 'skill_hatde', loop: false });
 
-    // 14 weapons & 5 accessories
+    // 14 weapons, 5 accessories, and 2 backdrop props
     expect(WEAPON_ASSET_IDS).toHaveLength(14);
     expect(ACCESSORY_ASSET_IDS).toHaveLength(5);
+    expect(ARENA_BACKDROP_PROP_ASSET_IDS).toEqual(['prize-wheel', 'prizes']);
+    expect(getArenaBackdropPropGlbUrl('prize-wheel')).toBe('/assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb');
+    expect(getArenaBackdropPropGlbUrl('prizes')).toBe('/assets/bonkimals/props/kenney-mini-arcade/prizes.glb');
     expect(getWeaponGlbUrl('toy_hammer')).toBe('/assets/bonkimals/weapons/toy_hammer.glb');
     expect(getAccessoryGlbUrl('bowtie')).toBe('/assets/bonkimals/accessories/bowtie.glb');
     expect(normalizeAccessoryAssetId('ribbon')).toBe('bowtie');

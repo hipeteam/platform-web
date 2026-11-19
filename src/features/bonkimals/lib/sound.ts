@@ -1,6 +1,6 @@
 ﻿// Sound facade bridging legacy `sound.play(...)` call-sites onto
 // `engine/audio/SpatialAudioEngine.ts` (`spatialAudio`) for unified BGM,
-// mute persistence, 12 weapon/impact SFX, and 8 species voice pitches.
+// mute persistence, 12 weapon/impact SFX, and species-specific voice pitches.
 
 import {
   getAudioContext,

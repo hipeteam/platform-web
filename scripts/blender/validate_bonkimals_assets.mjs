@@ -3,10 +3,10 @@
  * Comprehensive Wave-5 3D Asset & Pose-Table QA Validator for Bonkimals.
  *
  * Checks:
- * 1. Khronos gltf-validator: 0 errors required on ALL 35 .glb files (16 models + 14 weapons + 5 accessories).
+ * 1. Khronos gltf-validator: 0 errors required on all character, weapon, accessory, and arena prop GLBs.
  * 2. Character LOD0 (.glb):
  *    - skins.length === 1, exact 28 bones with Tier-1 bones at indices 0..=11
- *    - >= 28 animations (verifies all 43 canonical + 9 legacy aliases = 52 clips)
+ *    - >= 28 animations (verifies all 49 canonical + 9 legacy aliases = 58 clips)
  *    - exact 7 morph target names (blink, eyes_x, eyes_happy, mouth_open, mouth_ouch, squash, stretch) with non-zero displacement
  *    - 3500 <= tris <= 5500
  *    - TEXCOORD_0 present & in [0, 1], JOINTS_0 & WEIGHTS_0 normalized (~1.0), PBR textures embedded
@@ -47,6 +47,7 @@ const EXPECTED_WEAPONS = [
   'water_balloon', 'giant_candy',
 ];
 const EXPECTED_ACCESSORIES = ['crown', 'bowtie', 'headphones', 'sprout', 'sunglasses'];
+const EXPECTED_ARENA_PROPS = ['prize-wheel', 'prizes'];
 
 function assert(cond, msg) {
   if (!cond) {
@@ -78,7 +79,7 @@ async function main() {
   let totalErrors = 0;
   const summaryRows = [];
 
-  // 1. Validate 8 LOD0 + 8 LOD1 character GLBs
+  // 1. Validate LOD0 + LOD1 for all 14 character species
   for (const sid of Object.keys(SPECIES_SPECS)) {
     for (const lod of [0, 1]) {
       const fileName = lod === 0 ? `${sid}.glb` : `${sid}_lod1.glb`;
@@ -216,10 +217,11 @@ async function main() {
     }
   }
 
-  // 2. Validate 14 weapons + 5 accessories
+  // 2. Validate 14 weapons + 5 accessories + 2 arena props
   const staticChecks = [
     ...EXPECTED_WEAPONS.map((w) => ['weapons', `${w}.glb`]),
     ...EXPECTED_ACCESSORIES.map((a) => ['accessories', `${a}.glb`]),
+    ...EXPECTED_ARENA_PROPS.map((p) => ['props/kenney-mini-arcade', `${p}.glb`]),
   ];
   for (const [folder, fileName] of staticChecks) {
     const fullPath = path.join(ASSETS_DIR, folder, fileName);

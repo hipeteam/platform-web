@@ -1,6 +1,6 @@
 /**
  * Procedural 512x512 Albedo + Tangent-Space Plush Fabric/Stitch Normal Map + Roughness Map
- * generator using `sharp` for all 8 Bonkimals species.
+ * generator using `sharp` for all Bonkimals species.
  *
  * Non-overlapping UV_ATLAS layout (glTF 2.0: (0,0) = top-left, (1,1) = bottom-right).
  */
@@ -192,6 +192,132 @@ export const SPECIES_SPECS = {
     tailBase: [0.0, 0.34, -0.26],
     tailTip: [0.0, 0.26, -0.62],
   },
+  bang: {
+    id: 'bang',
+    name: 'Bang',
+    viName: 'Băng',
+    species: 'Chim Cánh Cụt',
+    baseHex: '#72C7E5',
+    accentHex: '#315A7D',
+    bellyHex: '#F7FAFC',
+    noseHex: '#F4A340',
+    earInnerHex: '#D9F1F8',
+    crownHeight: 1.50,
+    eyeSocketCenter: [0.16, 1.05, 0.40],
+    eyeScale: [0.94, 1.10, 0.54],
+    eyeTiltY: 0.20,
+    noseCenter: [0, 0.925, 0.49],
+    noseScale: [1.65, 0.78, 1.05],
+    halfLidded: false,
+    earBase: [0.12, 1.40, 0.0],
+    tailBase: [0.0, 0.32, -0.29],
+    tailTip: [0.0, 0.29, -0.43],
+  },
+  suong: {
+    id: 'suong',
+    name: 'Suong',
+    viName: 'Sương',
+    species: 'Cáo Tuyết',
+    baseHex: '#D9E5F0',
+    accentHex: '#8198B0',
+    bellyHex: '#F7FAFC',
+    noseHex: '#35465C',
+    earInnerHex: '#F0BDD0',
+    crownHeight: 1.72,
+    eyeSocketCenter: [0.17, 1.055, 0.40],
+    eyeScale: [0.94, 1.10, 0.54],
+    eyeTiltY: 0.23,
+    noseCenter: [0, 0.925, 0.52],
+    noseScale: [1.0, 0.78, 0.72],
+    halfLidded: false,
+    earBase: [0.22, 1.30, -0.01],
+    tailBase: [0.0, 0.34, -0.29],
+    tailTip: [0.04, 0.48, -0.58],
+  },
+  gai: {
+    id: 'gai',
+    name: 'Gai',
+    viName: 'Gai',
+    species: 'Nhím',
+    baseHex: '#D8B182',
+    accentHex: '#6B4E3D',
+    bellyHex: '#F1DFC7',
+    noseHex: '#362217',
+    earInnerHex: '#E8B4A0',
+    crownHeight: 1.56,
+    eyeSocketCenter: [0.16, 1.04, 0.39],
+    eyeScale: [0.94, 1.08, 0.52],
+    eyeTiltY: 0.20,
+    noseCenter: [0, 0.925, 0.49],
+    noseScale: [0.95, 0.70, 0.66],
+    halfLidded: false,
+    earBase: [0.27, 1.28, 0.0],
+    tailBase: [0.0, 0.32, -0.29],
+    tailTip: [0.0, 0.35, -0.40],
+  },
+  bot: {
+    id: 'bot',
+    name: 'Bot',
+    viName: 'Bọt',
+    species: 'Hải Cẩu',
+    baseHex: '#CFEAF0',
+    accentHex: '#5795A5',
+    bellyHex: '#F7FAFC',
+    noseHex: '#233F49',
+    earInnerHex: '#B9DEE5',
+    crownHeight: 1.43,
+    eyeSocketCenter: [0.16, 1.02, 0.42],
+    eyeScale: [1.02, 1.08, 0.54],
+    eyeTiltY: 0.18,
+    noseCenter: [0, 0.91, 0.52],
+    noseScale: [0.95, 0.72, 0.70],
+    halfLidded: false,
+    earBase: [0.30, 1.20, -0.02],
+    tailBase: [0.0, 0.30, -0.27],
+    tailTip: [0.0, 0.28, -0.42],
+  },
+  li: {
+    id: 'li',
+    name: 'Li',
+    viName: 'Lì',
+    species: 'Rái Cá',
+    baseHex: '#9A674A',
+    accentHex: '#F0D1A8',
+    bellyHex: '#F0D1A8',
+    noseHex: '#35241B',
+    earInnerHex: '#D6A98A',
+    crownHeight: 1.48,
+    eyeSocketCenter: [0.165, 1.04, 0.40],
+    eyeScale: [0.96, 1.10, 0.54],
+    eyeTiltY: 0.22,
+    noseCenter: [0, 0.92, 0.52],
+    noseScale: [1.0, 0.75, 0.72],
+    halfLidded: false,
+    earBase: [0.31, 1.30, -0.04],
+    tailBase: [0.0, 0.32, -0.28],
+    tailTip: [0.0, 0.24, -0.63],
+  },
+  mai: {
+    id: 'mai',
+    name: 'Mai',
+    viName: 'Mai',
+    species: 'Rùa',
+    baseHex: '#6FBC9A',
+    accentHex: '#3D7058',
+    bellyHex: '#D8C99A',
+    noseHex: '#345A49',
+    earInnerHex: '#A6D8C1',
+    crownHeight: 1.48,
+    eyeSocketCenter: [0.16, 1.04, 0.37],
+    eyeScale: [0.96, 1.08, 0.52],
+    eyeTiltY: 0.18,
+    noseCenter: [0, 0.92, 0.48],
+    noseScale: [0.80, 0.62, 0.56],
+    halfLidded: false,
+    earBase: [0.21, 1.25, 0.06],
+    tailBase: [0.0, 0.30, -0.30],
+    tailTip: [0.0, 0.30, -0.40],
+  },
 };
 
 function parseHex(hex) {
@@ -365,6 +491,36 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
           const spotL = softEllipse(uLoc, vLoc, 0.28, 0.24, 0.055, 0.055, 0.25);
           const spotR = softEllipse(uLoc, vLoc, 0.72, 0.24, 0.055, 0.055, 0.25);
           rgb = mixRgb(rgb, accentRgb, Math.max(spotL, spotR) * 0.75);
+        } else if (speciesId === 'bang') {
+          const hood = smoothstep(0.67, 0.76, vLoc);
+          const belly = softEllipse(uLoc, vLoc, 0.5, 0.23, 0.16, 0.17, 0.2);
+          const beakPatch = softEllipse(uLoc, vLoc, 0.5, 0.57, 0.085, 0.06, 0.24);
+          rgb = mixRgb(rgb, accentRgb, hood);
+          rgb = mixRgb(rgb, bellyRgb, belly);
+          rgb = mixRgb(rgb, noseRgb, beakPatch);
+        } else if (speciesId === 'suong') {
+          const muzzle = softEllipse(uLoc, vLoc, 0.5, 0.56, 0.15, 0.075, 0.2);
+          rgb = mixRgb(rgb, bellyRgb, muzzle);
+        } else if (speciesId === 'gai') {
+          const face = softEllipse(uLoc, vLoc, 0.5, 0.58, 0.16, 0.10, 0.2);
+          const quillSide = Math.max(
+            softEllipse(uLoc, vLoc, 0.06, 0.54, 0.07, 0.38, 0.2),
+            softEllipse(uLoc, vLoc, 0.94, 0.54, 0.07, 0.38, 0.2),
+          );
+          rgb = mixRgb(rgb, bellyRgb, face * 0.85);
+          rgb = mixRgb(rgb, accentRgb, quillSide);
+        } else if (speciesId === 'bot') {
+          const muzzle = softEllipse(uLoc, vLoc, 0.5, 0.56, 0.15, 0.075, 0.2);
+          rgb = mixRgb(rgb, bellyRgb, muzzle);
+        } else if (speciesId === 'li') {
+          const muzzle = softEllipse(uLoc, vLoc, 0.5, 0.57, 0.15, 0.075, 0.2);
+          rgb = mixRgb(rgb, bellyRgb, muzzle);
+        } else if (speciesId === 'mai') {
+          const shellBack = Math.max(
+            softEllipse(uLoc, vLoc, 0.02, 0.42, 0.12, 0.36, 0.16),
+            softEllipse(uLoc, vLoc, 0.98, 0.42, 0.12, 0.36, 0.16),
+          );
+          rgb = mixRgb(rgb, accentRgb, shellBack);
         }
 
         // Back center plush stitch seam (uLoc near 0.0 or 1.0)
@@ -383,9 +539,9 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
         const pawCol =
           speciesId === 'bo' || speciesId === 'miu'
             ? whiteRgb
-            : speciesId === 'mochi'
+            : speciesId === 'mochi' || speciesId === 'bang' || speciesId === 'bot' || speciesId === 'li'
               ? earInRgb
-              : speciesId === 'bong' || speciesId === 'hatde'
+              : speciesId === 'bong' || speciesId === 'hatde' || speciesId === 'gai' || speciesId === 'mai'
                 ? accentRgb
                 : bellyRgb;
         rgb = mixRgb(rgb, pawCol, tipMask * 0.9);
@@ -402,7 +558,7 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
             ? orangePawRgb
             : speciesId === 'bo' || speciesId === 'miu'
               ? whiteRgb
-              : speciesId === 'bong' || speciesId === 'hatde'
+              : speciesId === 'bong' || speciesId === 'hatde' || speciesId === 'bang' || speciesId === 'bot' || speciesId === 'gai' || speciesId === 'li' || speciesId === 'mai'
                 ? accentRgb
                 : bellyRgb;
         rgb = mixRgb(rgb, footCol, tipMask * 0.92);
@@ -418,6 +574,8 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
           rgb = mixRgb(rgb, inEarL ? orangeRgb : chocoRgb, 0.92);
         } else if (speciesId === 'bu') {
           rgb = [...accentRgb];
+        } else if (speciesId === 'suong' || speciesId === 'gai' || speciesId === 'li' || speciesId === 'mai') {
+          rgb = mixRgb(rgb, earInRgb, 0.85);
         }
         const innerEar = softEllipse(uLoc, vLoc, 0.5, 0.45, 0.22, 0.34, 0.25);
         if (speciesId !== 'bep' && speciesId !== 'com' && speciesId !== 'bu') {
@@ -435,6 +593,10 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
           rgb = mixRgb(rgb, chocoRgb, smoothstep(0.55, 0.78, vLoc));
         } else if (speciesId === 'bo' || speciesId === 'mochi') {
           rgb = mixRgb(rgb, whiteRgb, 0.4 * vLoc);
+        } else if (speciesId === 'suong') {
+          rgb = mixRgb(rgb, whiteRgb, smoothstep(0.62, 0.88, vLoc));
+        } else if (speciesId === 'li') {
+          rgb = mixRgb(rgb, accentRgb, smoothstep(0.65, 0.90, vLoc));
         }
       }
 
@@ -448,6 +610,8 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
           rgb = [...accentRgb];
         } else if (speciesId === 'bo' || speciesId === 'mochi') {
           rgb = [...whiteRgb];
+        } else if (speciesId === 'bang' || speciesId === 'gai' || speciesId === 'mai') {
+          rgb = [...accentRgb];
         }
       }
 

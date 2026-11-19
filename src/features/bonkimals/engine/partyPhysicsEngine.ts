@@ -1639,7 +1639,7 @@ export class PartyPhysicsEngine {
     const stats = getPlushieStats(player.plushieId);
     player.skillCooldown = stats.skillCooldownSec;
 
-    // All 8 Plushie signature arena skills
+    // Species signature arena skills
     const skills: Record<string, () => void> = {
       bo: () => this.skillButtSlam(player), // Corgi: Hip Bump 180° knockback
       miu: () => this.skillPounce(player), // Cat: Quick Pounce lunge
@@ -1649,6 +1649,12 @@ export class PartyPhysicsEngine {
       bong: () => this.skillFluffyRoll(player), // Red Panda: Fluff Roll bowling charge
       hatde: () => this.skillTangerineSlide(player), // Capybara: Tangerine Drop hazard peel
       bu: () => this.skillDinoStomp(player), // Dino: Dino Stomp AoE stun
+      bang: () => this.skillIceSlide(player),
+      suong: () => this.skillSnowPuff(player),
+      gai: () => this.skillQuillBurst(player),
+      bot: () => this.skillBubbleBurst(player),
+      li: () => this.skillRiverDash(player),
+      mai: () => this.skillShellBash(player),
     };
 
     const skillFn = skills[player.plushieId];
@@ -1837,6 +1843,143 @@ export class PartyPhysicsEngine {
         other.actionState = 'stunned';
         other.dizzyUntil = Math.max(other.dizzyUntil, 1.5);
         other.vz = 1.6;
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillIceSlide(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.15;
+    player.vy = fy * BUMP_IMPULSE * 1.15;
+    player.squashY = 0.78;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.5 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.35) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (6.1 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.0;
+        other.actionState = 'hit_react';
+        other.actionTimer = 0.24;
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillSnowPuff(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.8 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (5.8 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.0;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.75);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillQuillBurst(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    player.squashY = 1.18;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.0 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (7.1 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 0.8;
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.55);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillBubbleBurst(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    player.squashY = 1.22;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.6 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (4.8 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 2.0;
+        other.actionState = 'hit_react';
+        other.actionTimer = 0.24;
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillRiverDash(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.3;
+    player.vy = fy * BUMP_IMPULSE * 1.3;
+    player.squashY = 0.76;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.3 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.25) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (5.8 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.2;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.7);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private skillShellBash(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 0.9;
+    player.vy = fy * BUMP_IMPULSE * 0.9;
+    player.squashY = 0.72;
+    this.triggerHitstop(0.04);
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.2 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.1) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (6.0 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.4;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.0);
         this.recordHitAttribution(other, player, 'bonk');
       }
     });

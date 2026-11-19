@@ -171,11 +171,14 @@ describe('AudioContextManager & SpatialAudioEngine', () => {
     expect(getPendingResumeCount()).toBe(0);
   });
 
-  it('provides distinct pitch-shifted vocal profiles for all 8 species and persists mute/volume', async () => {
+  it('provides distinct pitch-shifted vocal profiles for all 14 species and persists mute/volume', async () => {
     const mockCtx = createMockAudioContext('running');
     const storage = setupGlobals(mockCtx);
 
-    const speciesIds = ['bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu'] as const;
+    const speciesIds = [
+      'bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu',
+      'bang', 'suong', 'gai', 'bot', 'li', 'mai',
+    ] as const;
     const pitches = new Set<number>();
     for (const sid of speciesIds) {
       const profile = resolveSpeciesVocalProfile(sid);
@@ -183,7 +186,7 @@ describe('AudioContextManager & SpatialAudioEngine', () => {
       expect(SPECIES_VOCAL_PROFILES[sid].baseHz).toBe(profile.baseHz);
       pitches.add(profile.baseHz);
     }
-    expect(pitches.size).toBe(8);
+    expect(pitches.size).toBe(14);
 
     const engine = new SpatialAudioEngine();
     await engine.unlock();

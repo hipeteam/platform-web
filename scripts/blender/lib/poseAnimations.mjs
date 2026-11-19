@@ -811,7 +811,7 @@ function evalClipFrame(clipName, u, sid = 'bo') {
       break;
     }
 
-    // ── SPECIES SIGNATURE SKILLS (8) ─────────────────────────────────────────
+    // ── SPECIES SIGNATURE SKILLS ──────────────────────────────────────────────
     case 'skill_bo': {
       // Bo Corgi Belly-Bounce Shockwave Slam
       const wind = strike(u, 0.0, 0.30, 0.48);
@@ -940,6 +940,102 @@ function evalClipFrame(clipName, u, sid = 'bo') {
       p.morph[5] = 0.75 * stomp;
       break;
     }
+    case 'skill_bang': {
+      const glide = strike(u, 0.08, 0.46, 0.94);
+      p.pelvisDy = -0.035 * (1 - glide) + 0.06 * glide;
+      addRot(p, 'pelvis', 18 - 24 * glide, 0, 0);
+      addRot(p, 'spine', 10 - 12 * glide, 0, 0);
+      addRot(p, 'chest', 10 - 14 * glide, 0, 0);
+      addRot(p, 'head', -12 - 12 * glide, 0, 0);
+      addRot(p, 'upper_arm_l', -18 - 24 * glide, 0, -44 - 10 * s1);
+      addRot(p, 'upper_arm_r', -18 - 24 * glide, 0, 44 + 10 * s1);
+      addRot(p, 'thigh_l', -28 + 20 * glide, 0, 0);
+      addRot(p, 'thigh_r', -28 + 20 * glide, 0, 0);
+      p.morph[5] = 0.45 * (1 - glide);
+      p.morph[6] = 0.30 * glide;
+      break;
+    }
+    case 'skill_suong': {
+      const gather = strike(u, 0.0, 0.35, 0.50);
+      const burst = strike(u, 0.40, 0.64, 1.0);
+      p.pelvisDy = -0.045 * gather + 0.035 * burst;
+      addRot(p, 'pelvis', 8 * gather - 12 * burst, 0, 0);
+      addRot(p, 'chest', -12 * gather + 18 * burst, 0, 0);
+      addRot(p, 'head', 10 * gather - 18 * burst, 0, 0);
+      addRot(p, 'upper_arm_l', -40 * gather - 58 * burst, 0, -18 - 48 * burst);
+      addRot(p, 'upper_arm_r', -40 * gather - 58 * burst, 0, 18 + 48 * burst);
+      addRot(p, 'fx_ear_l', 10 * burst, 0, -18 * burst);
+      addRot(p, 'fx_ear_r', 10 * burst, 0, 18 * burst);
+      addRot(p, 'fx_tail_1', 18 * burst, 22 * s1, 0);
+      addRot(p, 'fx_tail_2', 24 * burst, 28 * s1, 0);
+      p.morph[3] = 0.55 * burst;
+      p.morph[6] = 0.25 * burst;
+      break;
+    }
+    case 'skill_gai': {
+      const curl = strike(u, 0.0, 0.32, 0.48);
+      const flare = strike(u, 0.38, 0.62, 1.0);
+      p.pelvisDy = -0.06 * curl + 0.025 * flare;
+      addRot(p, 'pelvis', 20 * curl - 10 * flare, 0, 0);
+      addRot(p, 'spine', 16 * curl - 14 * flare, 0, 0);
+      addRot(p, 'chest', 12 * curl - 20 * flare, 0, 0);
+      addRot(p, 'head', 12 * curl - 14 * flare, 0, 0);
+      addRot(p, 'upper_arm_l', -18 * curl - 68 * flare, 0, -18 - 26 * flare);
+      addRot(p, 'upper_arm_r', -18 * curl - 68 * flare, 0, 18 + 26 * flare);
+      addRot(p, 'fx_cheek_l', 0, -10 * flare, -12 * flare);
+      addRot(p, 'fx_cheek_r', 0, 10 * flare, 12 * flare);
+      p.morph[5] = 0.48 * curl;
+      p.morph[3] = 0.35 * flare;
+      break;
+    }
+    case 'skill_bot': {
+      const inhale = strike(u, 0.0, 0.34, 0.52);
+      const pop = strike(u, 0.42, 0.66, 1.0);
+      p.pelvisDy = -0.055 * inhale + 0.07 * pop;
+      addRot(p, 'pelvis', 8 * inhale - 10 * pop, 0, 0);
+      addRot(p, 'spine', -8 * inhale + 12 * pop, 0, 0);
+      addRot(p, 'chest', -14 * inhale + 20 * pop, 0, 0);
+      addRot(p, 'head', -8 * inhale - 10 * pop, 0, 0);
+      addRot(p, 'upper_arm_l', -22 * inhale - 55 * pop, 0, -72 * pop);
+      addRot(p, 'upper_arm_r', -22 * inhale - 55 * pop, 0, 72 * pop);
+      p.morph[3] = 0.8 * pop;
+      p.morph[5] = 0.35 * pop;
+      p.morph[6] = 0.28 * pop;
+      break;
+    }
+    case 'skill_li': {
+      const coil = strike(u, 0.0, 0.25, 0.42);
+      const dash = strike(u, 0.32, 0.58, 1.0);
+      p.pelvisDy = -0.055 * coil + 0.08 * dash;
+      addRot(p, 'pelvis', 18 * coil + 20 * dash, 0, 0);
+      addRot(p, 'spine', 12 * coil + 12 * dash, 0, 0);
+      addRot(p, 'chest', 8 * coil + 10 * dash, 0, 0);
+      addRot(p, 'head', -16 * dash, 0, 0);
+      addRot(p, 'upper_arm_l', -72 * dash, 0, -16);
+      addRot(p, 'upper_arm_r', -72 * dash, 0, 16);
+      addRot(p, 'thigh_l', -34 * coil + 28 * dash, 0, 0);
+      addRot(p, 'thigh_r', -34 * coil + 28 * dash, 0, 0);
+      addRot(p, 'fx_tail_1', -22 * dash, 16 * s1, 0);
+      addRot(p, 'fx_tail_2', -32 * dash, 22 * s1, 0);
+      p.morph[6] = 0.42 * dash;
+      break;
+    }
+    case 'skill_mai': {
+      const tuck = strike(u, 0.0, 0.32, 0.48);
+      const bash = strike(u, 0.38, 0.62, 1.0);
+      p.pelvisDy = -0.075 * tuck - 0.06 * bash;
+      addRot(p, 'pelvis', 24 * tuck - 18 * bash, 0, 0);
+      addRot(p, 'spine', 16 * tuck - 12 * bash, 0, 0);
+      addRot(p, 'chest', 18 * tuck - 20 * bash, 0, 0);
+      addRot(p, 'head', 20 * tuck - 22 * bash, 0, 0);
+      addRot(p, 'upper_arm_l', -22 * tuck - 34 * bash, 0, -24 - 18 * bash);
+      addRot(p, 'upper_arm_r', -22 * tuck - 34 * bash, 0, 24 + 18 * bash);
+      addRot(p, 'thigh_l', -32 * tuck + 14 * bash, 0, 0);
+      addRot(p, 'thigh_r', -32 * tuck + 14 * bash, 0, 0);
+      p.morph[5] = 0.72 * tuck + 0.35 * bash;
+      p.morph[4] = 0.3 * bash;
+      break;
+    }
     default:
       break;
   }
@@ -948,7 +1044,7 @@ function evalClipFrame(clipName, u, sid = 'bo') {
 }
 
 /**
- * Canonical clip specs (43 Wave-5 clips + 9 legacy compatibility aliases).
+ * Canonical clip specs (49 clips after species expansion + 9 legacy aliases).
  */
 export const CANONICAL_CLIP_SPECS = [
   // Locomotion (8)
@@ -991,7 +1087,7 @@ export const CANONICAL_CLIP_SPECS = [
   { name: 'emote_4', frames: 36, loop: false },
   { name: 'emote_5', frames: 30, loop: false },
   { name: 'emote_6', frames: 30, loop: false },
-  // Species Skills (8)
+  // Species Skills (14)
   { name: 'skill_bo', frames: 24, loop: false },
   { name: 'skill_miu', frames: 20, loop: false },
   { name: 'skill_mochi', frames: 24, loop: false },
@@ -1000,6 +1096,12 @@ export const CANONICAL_CLIP_SPECS = [
   { name: 'skill_bong', frames: 24, loop: false },
   { name: 'skill_hatde', frames: 30, loop: false },
   { name: 'skill_bu', frames: 26, loop: false },
+  { name: 'skill_bang', frames: 24, loop: false },
+  { name: 'skill_suong', frames: 26, loop: false },
+  { name: 'skill_gai', frames: 24, loop: false },
+  { name: 'skill_bot', frames: 24, loop: false },
+  { name: 'skill_li', frames: 24, loop: false },
+  { name: 'skill_mai', frames: 24, loop: false },
 ];
 
 /** Legacy clip aliases for backwards compatibility with existing PlushieAnimationController. */

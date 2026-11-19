@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { worldToScene, type LiveRenderFrame, type LiveRenderGhost } from './dioramaTypes';
-import { instantiateWeaponProp, type ClonedPropInstance } from './WeaponAttachmentLoader';
+import {
+  instantiateArenaBackdropProp,
+  instantiateWeaponProp,
+  type ArenaBackdropPropId,
+  type ClonedPropInstance,
+} from './WeaponAttachmentLoader';
 import type { VfxSystem } from './VfxSystem';
 
 interface GhostVisual {
@@ -8,11 +13,23 @@ interface GhostVisual {
   reticle: THREE.Mesh;
 }
 
+const BACKDROP_PROPS: ReadonlyArray<{
+  id: ArenaBackdropPropId;
+  position: [number, number, number];
+  rotationY: number;
+  scale: number;
+}> = [
+  { id: 'prize-wheel', position: [-7.2, -0.22, -7.6], rotationY: 0.18, scale: 1.15 },
+  { id: 'prizes', position: [7.2, -0.22, -7.6], rotationY: -0.18, scale: 1.05 },
+];
+
 export class ArenaBackdropAndProps {
   private readonly scene: THREE.Scene;
   private readonly worldGroup = new THREE.Group();
   private readonly ownedGeos: THREE.BufferGeometry[] = [];
   private readonly ownedMats: THREE.Material[] = [];
+  private readonly backdropProps: ClonedPropInstance[] = [];
+  private readonly cancelBackdropPropLoads: Array<() => void> = [];
 
   private readonly itemProps = new Map<string, { prop: ClonedPropInstance; kind: string; sx: number; sz: number }>();
   private readonly ghostVisuals = new Map<string, GhostVisual>();
@@ -22,6 +39,7 @@ export class ArenaBackdropAndProps {
   private ghostWispMat!: THREE.Material;
   private ghostReticleGeo!: THREE.BufferGeometry;
   private ghostReticleMat!: THREE.Material;
+  private disposed = false;
 
   constructor(scene: THREE.Scene, isDark: boolean) {
     this.scene = scene;
@@ -36,6 +54,7 @@ export class ArenaBackdropAndProps {
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }),
     );
     this.buildBackdrop(isDark);
+    this.loadBackdropProps();
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -100,6 +119,29 @@ export class ArenaBackdropAndProps {
     const wireGeo = this.trackGeo(new THREE.BufferGeometry().setFromPoints(wirePts));
     const wireMat = this.trackMat(new THREE.LineBasicMaterial({ color: 0x475569 }));
     this.worldGroup.add(new THREE.Line(wireGeo, wireMat));
+  }
+
+  private loadBackdropProps(): void {
+    BACKDROP_PROPS.forEach((spec) => {
+      const cancel = instantiateArenaBackdropProp(
+        spec.id,
+        (prop) => {
+          if (this.disposed) {
+            prop.dispose();
+            return;
+          }
+          prop.group.position.set(...spec.position);
+          prop.group.rotation.y = spec.rotationY;
+          prop.group.scale.setScalar(spec.scale);
+          this.worldGroup.add(prop.group);
+          this.backdropProps.push(prop);
+        },
+        (error) => {
+          console.error(`Failed to load Bonkimals backdrop prop "${spec.id}"`, error);
+        },
+      );
+      this.cancelBackdropPropLoads.push(cancel);
+    });
   }
 
   syncItemsAndBombs(frame: LiveRenderFrame | null | undefined, dt: number, timeSec: number, vfx: VfxSystem): void {
@@ -185,6 +227,11 @@ export class ArenaBackdropAndProps {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.cancelBackdropPropLoads.forEach((cancel) => cancel());
+    this.cancelBackdropPropLoads.length = 0;
+    this.backdropProps.forEach((prop) => prop.dispose());
+    this.backdropProps.length = 0;
     this.clearDynamic();
     this.ownedGeos.forEach((g) => g.dispose());
     this.ownedMats.forEach((m) => m.dispose());

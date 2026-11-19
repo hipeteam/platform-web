@@ -6,7 +6,13 @@
   | 'com'
   | 'bong'
   | 'hatde'
-  | 'bu';
+  | 'bu'
+  | 'bang'
+  | 'suong'
+  | 'gai'
+  | 'bot'
+  | 'li'
+  | 'mai';
 
 export interface SpeciesVisualDefaults {
   id: BonkimalsSpeciesId;
@@ -150,6 +156,84 @@ export const SPECIES_VISUAL_DEFAULTS: Record<BonkimalsSpeciesId, SpeciesVisualDe
     halfLidded: false,
     crownHeight: 1.46,
   },
+  bang: {
+    id: 'bang',
+    defaultBaseHex: '#72C7E5',
+    accentHex: '#315A7D',
+    noseHex: '#F4A340',
+    eyeTiltY: 0.20,
+    eyeSocketCenter: [0.16, 1.05, 0.40],
+    eyeScale: [0.94, 1.10, 0.52],
+    noseCenter: [0, 0.925, 0.49],
+    noseScale: [1.65, 0.78, 1.05],
+    halfLidded: false,
+    crownHeight: 1.50,
+  },
+  suong: {
+    id: 'suong',
+    defaultBaseHex: '#D9E5F0',
+    accentHex: '#8198B0',
+    noseHex: '#35465C',
+    eyeTiltY: 0.23,
+    eyeSocketCenter: [0.17, 1.05, 0.40],
+    eyeScale: [0.94, 1.10, 0.54],
+    noseCenter: [0, 0.925, 0.52],
+    noseScale: [1.0, 0.78, 0.72],
+    halfLidded: false,
+    crownHeight: 1.72,
+  },
+  gai: {
+    id: 'gai',
+    defaultBaseHex: '#D8B182',
+    accentHex: '#6B4E3D',
+    noseHex: '#362217',
+    eyeTiltY: 0.20,
+    eyeSocketCenter: [0.16, 1.04, 0.39],
+    eyeScale: [0.94, 1.08, 0.52],
+    noseCenter: [0, 0.925, 0.49],
+    noseScale: [0.95, 0.70, 0.66],
+    halfLidded: false,
+    crownHeight: 1.56,
+  },
+  bot: {
+    id: 'bot',
+    defaultBaseHex: '#CFEAF0',
+    accentHex: '#5795A5',
+    noseHex: '#233F49',
+    eyeTiltY: 0.18,
+    eyeSocketCenter: [0.16, 1.02, 0.42],
+    eyeScale: [1.02, 1.08, 0.54],
+    noseCenter: [0, 0.91, 0.52],
+    noseScale: [0.95, 0.72, 0.70],
+    halfLidded: false,
+    crownHeight: 1.43,
+  },
+  li: {
+    id: 'li',
+    defaultBaseHex: '#9A674A',
+    accentHex: '#F0D1A8',
+    noseHex: '#35241B',
+    eyeTiltY: 0.22,
+    eyeSocketCenter: [0.165, 1.04, 0.40],
+    eyeScale: [0.96, 1.10, 0.54],
+    noseCenter: [0, 0.92, 0.52],
+    noseScale: [1.0, 0.75, 0.72],
+    halfLidded: false,
+    crownHeight: 1.48,
+  },
+  mai: {
+    id: 'mai',
+    defaultBaseHex: '#6FBC9A',
+    accentHex: '#3D7058',
+    noseHex: '#345A49',
+    eyeTiltY: 0.18,
+    eyeSocketCenter: [0.16, 1.04, 0.37],
+    eyeScale: [0.96, 1.08, 0.52],
+    noseCenter: [0, 0.92, 0.48],
+    noseScale: [0.80, 0.62, 0.56],
+    halfLidded: false,
+    crownHeight: 1.48,
+  },
 };
 
 export function resolveSpeciesId(id: string): BonkimalsSpeciesId {
@@ -253,13 +337,20 @@ function sdTaperedCapsule(
 }
 
 /**
- * Watertight Organic Smooth-Minimum SDF for all 8 Bonkimals plushie species.
+ * Watertight Organic Smooth-Minimum SDF for all Bonkimals plushie species.
  */
 export function evaluateSpeciesSDF(speciesId: BonkimalsSpeciesId, x: number, y: number, z: number): number {
   const ax = Math.abs(x);
 
   // 1. Plump Chibi Torso
-  const torsoRx = speciesId === 'hatde' ? 0.365 : speciesId === 'com' ? 0.36 : 0.34;
+  const torsoRx =
+    speciesId === 'hatde' || speciesId === 'bot'
+      ? 0.38
+      : speciesId === 'com' || speciesId === 'gai' || speciesId === 'mai'
+        ? 0.36
+        : speciesId === 'li'
+          ? 0.33
+          : 0.34;
   const dTorso = sdTaperedCapsule(x, y, z, 0, 0.37, 0.02, 0, 0.69, 0.0, torsoRx, 0.28);
 
   // 2. Two Distinct Short Legs + Clean Inner Separation + Toe Clefts
@@ -276,7 +367,7 @@ export function evaluateSpeciesSDF(speciesId: BonkimalsSpeciesId, x: number, y: 
   }
 
   // 3. Chubby Curved Plushie Arms / Wings in cozy hug-pose
-  if (speciesId === 'bep') {
+  if (speciesId === 'bep' || speciesId === 'bang' || speciesId === 'bot') {
     const dWing = sdTaperedCapsule(ax, y, z, 0.25, 0.63, 0.01, 0.50, 0.42, -0.02, 0.128, 0.082);
     dBody = smin(dBody, dWing, 0.06);
   } else {
@@ -292,6 +383,30 @@ export function evaluateSpeciesSDF(speciesId: BonkimalsSpeciesId, x: number, y: 
     const dSkull = sdEllipsoid(x, y, z, 0, 0.99, 0.01, 0.495, 0.355, 0.415);
     const dEyeDome = sdEllipsoid(ax, y, z, 0.225, 1.29, 0.09, 0.145, 0.145, 0.145);
     dHead = smin(dSkull, dEyeDome, 0.055);
+  } else if (speciesId === 'bang') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.03, 0.0, 0.425, 0.385, 0.39);
+    const dCheeks = sdEllipsoid(ax, y, z, 0.19, 0.92, 0.08, 0.22, 0.18, 0.24);
+    dHead = smin(dSkull, dCheeks, 0.07);
+  } else if (speciesId === 'suong') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.05, 0.0, 0.43, 0.39, 0.405);
+    const dCheeks = sdEllipsoid(ax, y, z, 0.19, 0.94, 0.07, 0.24, 0.19, 0.24);
+    dHead = smin(dSkull, dCheeks, 0.07);
+  } else if (speciesId === 'gai') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.04, 0.0, 0.445, 0.40, 0.415);
+    const dCheeks = sdEllipsoid(ax, y, z, 0.20, 0.92, 0.07, 0.24, 0.19, 0.24);
+    dHead = smin(dSkull, dCheeks, 0.07);
+  } else if (speciesId === 'bot') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.00, 0.0, 0.45, 0.36, 0.40);
+    const dMuzzle = sdEllipsoid(x, y, z, 0, 0.91, 0.31, 0.22, 0.15, 0.19);
+    dHead = smin(dSkull, dMuzzle, 0.06);
+  } else if (speciesId === 'li') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.04, 0.0, 0.435, 0.39, 0.41);
+    const dCheeks = sdEllipsoid(ax, y, z, 0.19, 0.93, 0.08, 0.24, 0.19, 0.24);
+    dHead = smin(dSkull, dCheeks, 0.07);
+  } else if (speciesId === 'mai') {
+    const dSkull = sdEllipsoid(x, y, z, 0, 1.00, 0.04, 0.405, 0.355, 0.38);
+    const dCheeks = sdEllipsoid(ax, y, z, 0.18, 0.91, 0.10, 0.22, 0.17, 0.22);
+    dHead = smin(dSkull, dCheeks, 0.06);
   } else if (speciesId === 'hatde') {
     const dSkull = sdEllipsoid(x, y, z, 0, 1.03, -0.03, 0.41, 0.38, 0.42);
     const dBoxSnout = sdTaperedCapsule(x, y, z, 0, 1.00, 0.05, 0, 0.99, 0.36, 0.27, 0.22);
@@ -393,6 +508,23 @@ export function evaluateSpeciesSDF(speciesId: BonkimalsSpeciesId, x: number, y: 
       const dSpike = sdEllipsoid(x, y, z, 0, sy, sz, sr * 0.65, sr * 1.05, sr * 1.35);
       dBody = smin(dBody, dSpike, 0.022);
     }
+  } else if (speciesId === 'suong') {
+    const dEar = sdTaperedCapsule(ax, y, z, 0.22, 1.28, -0.01, 0.31, 1.70, -0.04, 0.13, 0.025);
+    dBody = smin(dBody, dEar, 0.045);
+  } else if (speciesId === 'gai') {
+    for (const [sy, sz, sr] of [[1.38, -0.16, 0.09], [1.19, -0.28, 0.10], [0.98, -0.32, 0.10], [0.76, -0.30, 0.095], [0.56, -0.25, 0.08]] as const) {
+      const dQuill = sdEllipsoid(x, y, z, 0, sy, sz, sr * 0.7, sr, sr * 1.25);
+      dBody = smin(dBody, dQuill, 0.018);
+    }
+  } else if (speciesId === 'li') {
+    const dEar = sdEllipsoid(ax, y, z, 0.31, 1.32, -0.04, 0.095, 0.10, 0.065);
+    dBody = smin(dBody, dEar, 0.035);
+  } else if (speciesId === 'mai') {
+    const dShell = sdEllipsoid(x, y, z, 0, 0.57, -0.12, 0.39, 0.28, 0.38);
+    dBody = smin(dBody, dShell, 0.04);
+  } else if (speciesId === 'bang') {
+    const dCrest = sdTaperedCapsule(x, y, z, -0.015, 1.40, 0.0, 0.055, 1.55, -0.03, 0.05, 0.024);
+    dBody = smin(dBody, dCrest, 0.025);
   }
 
   // 6. Tails
@@ -407,7 +539,14 @@ export function evaluateSpeciesSDF(speciesId: BonkimalsSpeciesId, x: number, y: 
   } else if (speciesId === 'bu') {
     const dTail = sdTaperedCapsule(x, y, z, 0, 0.35, -0.24, 0, 0.25, -0.67, 0.20, 0.085);
     dBody = smin(dBody, dTail, 0.055);
-  } else if (speciesId === 'hatde' || speciesId === 'com') {
+  } else if (speciesId === 'suong') {
+    const dTailBase = sdTaperedCapsule(x, y, z, 0, 0.34, -0.28, 0.04, 0.43, -0.50, 0.16, 0.18);
+    const dTailTip = sdEllipsoid(x, y, z, 0.04, 0.48, -0.57, 0.18, 0.18, 0.20);
+    dBody = smin(dBody, smin(dTailBase, dTailTip, 0.08), 0.06);
+  } else if (speciesId === 'li') {
+    const dTail = sdTaperedCapsule(x, y, z, 0, 0.32, -0.28, 0, 0.24, -0.63, 0.12, 0.075);
+    dBody = smin(dBody, dTail, 0.05);
+  } else if (speciesId === 'hatde' || speciesId === 'com' || speciesId === 'mai') {
     const dTail = sdEllipsoid(x, y, z, 0, 0.32, -0.30, 0.08, 0.075, 0.08);
     dBody = smin(dBody, dTail, 0.035);
   } else {
@@ -483,6 +622,13 @@ const COL_CAPY_DARK = hexToLinearRgb('#6E4E33');
 const COL_DINO_CREAM = hexToLinearRgb('#D0EBFF');
 const COL_DINO_SPIKE = hexToLinearRgb('#228BE6');
 const COL_ORANGE_PAW = hexToLinearRgb('#FF922B');
+const COL_PENGUIN_DARK = hexToLinearRgb('#315A7D');
+const COL_FOX_WHITE = hexToLinearRgb('#F7FAFC');
+const COL_HEDGEHOG_CREAM = hexToLinearRgb('#F1DFC7');
+const COL_SEAL_SHADE = hexToLinearRgb('#5795A5');
+const COL_OTTER_CREAM = hexToLinearRgb('#F0D1A8');
+const COL_TURTLE_BELLY = hexToLinearRgb('#D8C99A');
+const COL_TURTLE_SHELL = hexToLinearRgb('#3D7058');
 
 export function computeSpeciesVertexColor(
   speciesId: BonkimalsSpeciesId,
@@ -691,6 +837,87 @@ export function computeSpeciesVertexColor(
 
     const blushDist = Math.hypot((ax - 0.28) / 0.068, (y - 0.94) / 0.042);
     lerpRgb(col, COL_CHEEK_BLUSH, (1 - smoothstep(0.65, 1.15, blushDist)) * smoothstep(0.20, 0.30, z) * 0.42);
+  } else if (speciesId === 'bang') {
+    const bellyMask =
+      (1 - smoothstep(0.22, 0.28, ax)) *
+      smoothstep(0.12, 0.20, y) *
+      (1 - smoothstep(0.70, 0.76, y)) *
+      smoothstep(0.08, 0.19, z);
+    const hoodMask = smoothstep(0.92, 1.02, y) * smoothstep(0.12, 0.20, z);
+    const beakMask =
+      (1 - smoothstep(0.10, 0.18, ax)) *
+      smoothstep(0.86, 0.91, y) *
+      (1 - smoothstep(0.99, 1.04, y)) *
+      smoothstep(0.40, 0.48, z);
+    lerpRgb(col, COL_PENGUIN_DARK, hoodMask);
+    lerpRgb(col, COL_WHITE, bellyMask);
+    lerpRgb(col, COL_ORANGE_PAW, beakMask);
+    lerpRgb(col, COL_CHEEK_BLUSH, (1 - smoothstep(0.65, 1.1, Math.hypot((ax - 0.27) / 0.07, (y - 0.91) / 0.045))) * smoothstep(0.22, 0.32, z) * 0.35);
+  } else if (speciesId === 'suong') {
+    const bellyMask =
+      (1 - smoothstep(0.21, 0.27, ax)) *
+      smoothstep(0.14, 0.22, y) *
+      (1 - smoothstep(0.67, 0.73, y)) *
+      smoothstep(0.08, 0.19, z);
+    const muzzleMask =
+      (1 - smoothstep(0.17, 0.24, ax)) *
+      smoothstep(0.80, 0.87, y) *
+      (1 - smoothstep(1.02, 1.08, y)) *
+      smoothstep(0.32, 0.42, z);
+    const earTipMask = smoothstep(1.53, 1.63, y) * smoothstep(0.18, 0.24, ax);
+    const tailTipMask = smoothstep(-0.49, -0.56, z) * smoothstep(0.35, 0.44, y);
+    lerpRgb(col, COL_FOX_WHITE, Math.max(bellyMask, muzzleMask));
+    lerpRgb(col, COL_CHOCO_PATCH, Math.max(earTipMask, tailTipMask) * 0.48);
+  } else if (speciesId === 'gai') {
+    const faceMask =
+      (1 - smoothstep(0.20, 0.28, ax)) *
+      smoothstep(0.78, 0.85, y) *
+      (1 - smoothstep(1.12, 1.20, y)) *
+      smoothstep(0.22, 0.31, z);
+    const bellyMask =
+      (1 - smoothstep(0.22, 0.28, ax)) *
+      smoothstep(0.14, 0.22, y) *
+      (1 - smoothstep(0.62, 0.69, y)) *
+      smoothstep(0.08, 0.19, z);
+    const quillMask = smoothstep(-0.02, -0.12, z) * smoothstep(0.48, 0.62, y) * (1 - smoothstep(1.48, 1.58, y));
+    lerpRgb(col, COL_HEDGEHOG_CREAM, Math.max(faceMask, bellyMask));
+    lerpRgb(col, COL_CHOCO_PATCH, quillMask * 0.75);
+  } else if (speciesId === 'bot') {
+    const bellyMask =
+      (1 - smoothstep(0.22, 0.29, ax)) *
+      smoothstep(0.15, 0.22, y) *
+      (1 - smoothstep(0.62, 0.69, y)) *
+      smoothstep(0.08, 0.19, z);
+    const flipperMask = 1 - smoothstep(0.085, 0.14, Math.hypot(ax - 0.48, y - 0.42, z + 0.02));
+    lerpRgb(col, COL_WHITE, bellyMask);
+    lerpRgb(col, COL_SEAL_SHADE, flipperMask * 0.62);
+    lerpRgb(col, COL_CHEEK_BLUSH, (1 - smoothstep(0.65, 1.1, Math.hypot((ax - 0.26) / 0.07, (y - 0.91) / 0.045))) * smoothstep(0.22, 0.32, z) * 0.3);
+  } else if (speciesId === 'li') {
+    const bellyMask =
+      (1 - smoothstep(0.21, 0.28, ax)) *
+      smoothstep(0.14, 0.22, y) *
+      (1 - smoothstep(0.70, 0.77, y)) *
+      smoothstep(0.08, 0.19, z);
+    const muzzleMask =
+      (1 - smoothstep(0.16, 0.23, ax)) *
+      smoothstep(0.81, 0.88, y) *
+      (1 - smoothstep(1.03, 1.10, y)) *
+      smoothstep(0.34, 0.43, z);
+    const tailTipMask = smoothstep(-0.48, -0.58, z) * (1 - smoothstep(0.30, 0.40, y));
+    lerpRgb(col, COL_OTTER_CREAM, Math.max(bellyMask, muzzleMask));
+    lerpRgb(col, COL_CAPY_DARK, tailTipMask * 0.45);
+  } else if (speciesId === 'mai') {
+    const bellyMask =
+      (1 - smoothstep(0.22, 0.29, ax)) *
+      smoothstep(0.13, 0.21, y) *
+      (1 - smoothstep(0.65, 0.72, y)) *
+      smoothstep(0.08, 0.19, z);
+    const shellMask =
+      smoothstep(-0.12, -0.22, z) *
+      smoothstep(0.43, 0.51, y) *
+      (1 - smoothstep(0.88, 0.96, y));
+    lerpRgb(col, COL_TURTLE_BELLY, bellyMask);
+    lerpRgb(col, COL_TURTLE_SHELL, shellMask * 0.82);
   }
 
   col[0] *= ao;

@@ -50,7 +50,21 @@ export const HC_TEAM_COLORS: Record<Exclude<HCTeamId, null>, string> = {
 // export type HCPlushieAccessory = 'none' | 'crown' | 'sunglasses' | 'headphones' | 'sprout' | 'ribbon';
 
 /** Plushie species IDs for customization. */
-export type HCPlushieId = 'bo' | 'miu' | 'mochi' | 'bep' | 'com' | 'bong' | 'hatde' | 'bu';
+export type HCPlushieId =
+  | 'bo'
+  | 'miu'
+  | 'mochi'
+  | 'bep'
+  | 'com'
+  | 'bong'
+  | 'hatde'
+  | 'bu'
+  | 'bang'
+  | 'suong'
+  | 'gai'
+  | 'bot'
+  | 'li'
+  | 'mai';
 
 /** Map layouts matching Rust `BMMapId` (12 total: 4 per mode). */
 export type HCMapId =

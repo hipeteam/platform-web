@@ -446,6 +446,47 @@ function sampleUnifiedBodyProfile(speciesId, uLoc, vLoc) {
       const boxWidth = Math.exp(-Math.pow(sinT / 0.55, 4));
       zOff += snoutBell * cosT * boxWidth * 0.19;
     }
+  } else if (speciesId === 'bang') {
+    // Penguin: broad lower body and narrower shoulders under a dark hood.
+    if (vLoc < 0.46) rx *= 1.10;
+    else if (vLoc > 0.62) rx *= 0.90;
+    rz += Math.max(0, 0.42 - vLoc) * cosT * 0.045;
+  } else if (speciesId === 'suong') {
+    // Snow fox: tapered muzzle and a slightly narrow runner's torso.
+    if (vLoc < 0.42) rx *= 0.95;
+    if (vLoc > 0.48 && cosT > 0) {
+      const muzzle = Math.exp(-(Math.pow(sinT / 0.42, 2) + Math.pow((vLoc - 0.57) / 0.09, 2)));
+      zOff += muzzle * 0.14;
+    }
+  } else if (speciesId === 'gai') {
+    // Hedgehog: round pear-shaped body leaves room for the dorsal quill mantle.
+    if (vLoc < 0.48) rx *= 1.07;
+    if (cosT < -0.15 && vLoc > 0.30 && vLoc < 0.86) rx += 0.035;
+  } else if (speciesId === 'bot') {
+    // Seal: low, broad torso with a smooth tapered head.
+    if (vLoc < 0.53) {
+      rx *= 1.12;
+      rz *= 1.08;
+      yOff -= 0.025;
+    } else if (vLoc > 0.68) {
+      rx *= 0.91;
+    }
+  } else if (speciesId === 'li') {
+    // Otter: long, streamlined body and a small forward muzzle.
+    if (vLoc < 0.48) {
+      rx *= 0.93;
+      rz *= 1.08;
+    }
+    if (vLoc > 0.49 && cosT > 0) {
+      const muzzle = Math.exp(-(Math.pow(sinT / 0.43, 2) + Math.pow((vLoc - 0.57) / 0.10, 2)));
+      zOff += muzzle * 0.12;
+    }
+  } else if (speciesId === 'mai') {
+    // Turtle: compact neck and a raised shell silhouette along the back.
+    if (vLoc < 0.47) rx *= 1.06;
+    if (cosT < -0.1 && vLoc > 0.22 && vLoc < 0.67) {
+      zOff -= Math.sin(clamp01((vLoc - 0.22) / 0.45) * Math.PI) * 0.12;
+    }
   } else if (speciesId === 'bo' || speciesId === 'miu' || speciesId === 'bong') {
     // Fluffy side cheek ruffs
     const cheekArea = smoothstep(0.50, 0.60, vLoc) * (1 - smoothstep(0.68, 0.78, vLoc));
@@ -624,7 +665,7 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     const isL = side < 0;
     const tile = isL ? UV_ATLAS.arm_l : UV_ATLAS.arm_r;
     const chain = isL ? ['chest', 'upper_arm_l', 'forearm_l'] : ['chest', 'upper_arm_r', 'forearm_r'];
-    if (speciesId === 'bep') {
+    if (speciesId === 'bep' || speciesId === 'bang' || speciesId === 'bot') {
       addLimbCapsule(
         fur,
         armU,
@@ -635,9 +676,9 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
           [side * 0.40, 0.52, 0.0],
           [side * 0.52, 0.40, -0.02],
         ],
-        [0.115, 0.11, 0.075],
+        speciesId === 'bep' ? [0.115, 0.11, 0.075] : [0.13, 0.12, 0.07],
         chain,
-        { flattenZ: 0.58 },
+        { flattenZ: speciesId === 'bot' ? 0.38 : 0.58 },
       );
     } else {
       addLimbCapsule(
@@ -725,10 +766,26 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
       fur.addEllipsoid(earV, earU, tile, [side * 0.34, 1.38, -0.02], [0.135, 0.135, 0.082], side * 0.2, wEar, { role: 'ear' });
     } else if (speciesId === 'hatde') {
       fur.addEllipsoid(earV, earU, tile, [side * 0.34, 1.31, -0.08], [0.085, 0.085, 0.052], side * 0.3, wEar, { role: 'ear' });
+    } else if (speciesId === 'suong') {
+      addLimbCapsule(
+        fur, earU, earV, tile,
+        [[side * 0.22, 1.29, -0.01], [side * 0.27, 1.50, -0.03], [side * 0.31, 1.72, -0.04]],
+        [0.13, 0.10, 0.018],
+        ['head', earBone, earBone],
+        { flattenZ: 0.64 },
+      );
+    } else if (speciesId === 'gai') {
+      fur.addEllipsoid(earV, earU, tile, [side * 0.31, 1.30, -0.01], [0.075, 0.08, 0.052], side * 0.2, wEar, { role: 'ear' });
+    } else if (speciesId === 'bot') {
+      fur.addEllipsoid(earV, earU, tile, [side * 0.35, 1.23, -0.02], [0.045, 0.045, 0.028], side * 0.2, wEar, { role: 'ear' });
+    } else if (speciesId === 'li') {
+      fur.addEllipsoid(earV, earU, tile, [side * 0.31, 1.31, -0.04], [0.082, 0.082, 0.052], side * 0.2, wEar, { role: 'ear' });
+    } else if (speciesId === 'mai') {
+      fur.addEllipsoid(earV, earU, tile, [side * 0.23, 1.25, 0.05], [0.045, 0.05, 0.03], side * 0.15, wEar, { role: 'ear' });
     }
   }
 
-  // Species extras (tangerine, dino spikes, corgi chest tuft, mochi tooth, bu fangs)
+  // Species extras (tangerine, dorsal details, shell, and facial accents)
   const spU = isLod1 ? 5 : 10;
   const spV = isLod1 ? 3 : 6;
   if (speciesId === 'hatde') {
@@ -778,6 +835,32 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
   } else if (speciesId === 'bo') {
     // Cozy white chest fluff tuft
     fur.addEllipsoid(spV, spU, UV_ATLAS.species, [0, 0.66, 0.28], [0.11, 0.065, 0.055], 0, { chest: 0.8, fx_belly: 0.2 }, { role: 'tuft' });
+  } else if (speciesId === 'bang') {
+    fur.addEllipsoid(spV, spU, UV_ATLAS.species, [0.02, 1.48, 0.015], [0.075, 0.09, 0.07], -0.15, { fx_species_crown: 0.75, head: 0.25 }, { role: 'crest' });
+  } else if (speciesId === 'gai') {
+    const quills = [
+      [-0.20, 1.18, -0.20, 0.080],
+      [-0.10, 1.36, -0.24, 0.086],
+      [0.00, 1.40, -0.23, 0.090],
+      [0.10, 1.36, -0.24, 0.086],
+      [0.20, 1.18, -0.20, 0.080],
+      [-0.20, 0.88, -0.28, 0.082],
+      [0.00, 0.96, -0.34, 0.086],
+      [0.20, 0.88, -0.28, 0.082],
+    ];
+    for (const [qx, qy, qz, qr] of quills) {
+      const bone = qy > 1.05 ? 'head' : qy > 0.70 ? 'chest' : 'spine';
+      fur.addEllipsoid(isLod1 ? 2 : 3, isLod1 ? 4 : 6, UV_ATLAS.species, [qx, qy, qz], [qr * 0.75, qr, qr * 1.45], qx * 0.8, { [bone]: 0.8, chest: bone === 'head' ? 0.2 : 0.0 }, { role: 'quill' });
+    }
+  } else if (speciesId === 'mai') {
+    fur.addEllipsoid(isLod1 ? 4 : 7, isLod1 ? 6 : 10, UV_ATLAS.body, [0, 0.58, -0.22], [0.34, 0.255, 0.31], 0, { chest: 0.65, spine: 0.35 }, { role: 'shell' });
+    const shellPlates = [
+      [-0.16, 0.69, -0.28], [0, 0.78, -0.27], [0.16, 0.69, -0.28],
+      [-0.12, 0.50, -0.40], [0.12, 0.50, -0.40],
+    ];
+    for (const [sx, sy, sz] of shellPlates) {
+      fur.addEllipsoid(isLod1 ? 2 : 3, isLod1 ? 4 : 5, UV_ATLAS.species, [sx, sy, sz], [0.09, 0.065, 0.035], 0, { chest: 0.65, spine: 0.35 }, { role: 'shell_plate' });
+    }
   }
 
   // 5. Articulated Tails
@@ -802,6 +885,20 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
       fur, tailU, tailV, UV_ATLAS.tail,
       [[0.0, 0.34, -0.24], [0.0, 0.29, -0.45], [0.0, 0.24, -0.66]],
       [0.185, 0.125, 0.075],
+      ['pelvis', 'fx_tail_1', 'fx_tail_2'],
+    );
+  } else if (speciesId === 'suong') {
+    addLimbCapsule(
+      fur, tailU, tailV, UV_ATLAS.tail,
+      [[0.0, 0.32, -0.27], [0.02, 0.40, -0.48], [0.04, 0.48, -0.62]],
+      [0.13, 0.18, 0.17],
+      ['pelvis', 'fx_tail_1', 'fx_tail_2'],
+    );
+  } else if (speciesId === 'li') {
+    addLimbCapsule(
+      fur, tailU, tailV, UV_ATLAS.tail,
+      [[0.0, 0.31, -0.25], [0.0, 0.27, -0.47], [0.0, 0.23, -0.64]],
+      [0.11, 0.10, 0.065],
       ['pelvis', 'fx_tail_1', 'fx_tail_2'],
     );
   } else {
@@ -930,6 +1027,9 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     // Upper duck bill + hinged lower duck bill (mouth_open hinges lower bill down!)
     snout.addEllipsoid(snV, snU, UV_ATLAS.snout, [nx, ny + 0.012, nz + 0.015], [0.056 * nsx, 0.036 * nsy, 0.056 * nsz], 0, { head: 1.0 }, { role: 'beak_upper' });
     snout.addEllipsoid(snV - 1, snU - 2, UV_ATLAS.snout, [nx, ny - 0.016, nz + 0.005], [0.048 * nsx, 0.026 * nsy, 0.048 * nsz], 0, { head: 1.0 }, { role: 'beak_lower' });
+  } else if (speciesId === 'bang') {
+    snout.addEllipsoid(snV, snU, UV_ATLAS.snout, [nx, ny + 0.006, nz], [0.050 * nsx, 0.035 * nsy, 0.052 * nsz], 0, { head: 1.0 }, { role: 'beak_upper' });
+    snout.addEllipsoid(snV - 1, snU - 2, UV_ATLAS.snout, [nx, ny - 0.018, nz - 0.004], [0.042 * nsx, 0.022 * nsy, 0.043 * nsz], 0, { head: 1.0 }, { role: 'beak_lower' });
   } else if (speciesId !== 'com') {
     // Frog (com) has no protruding button nose — just its cute wide smile!
     snout.addEllipsoid(snV, snU, UV_ATLAS.snout, [nx, ny, nz], [0.056 * nsx, 0.056 * nsy, 0.056 * nsz], 0, { head: 1.0 }, { role: 'nose' });

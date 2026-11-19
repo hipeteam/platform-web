@@ -106,6 +106,13 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
   }, testInfo) => {
     skipOnMobile320(testInfo);
     const trace = trackConsole(page);
+    const backdropPropResponses = new Map<string, number>();
+    page.on('response', (response) => {
+      const pathname = new URL(response.url()).pathname;
+      if (pathname.startsWith('/assets/bonkimals/props/kenney-mini-arcade/')) {
+        backdropPropResponses.set(pathname, response.status());
+      }
+    });
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 1. Home screen
@@ -134,6 +141,8 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     await expect(page.getByTestId('bonkimals-arena-mode-badge')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-testid="bonkimals-diorama-lobby"] canvas')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('bonkimals-stage-loading')).toBeHidden({ timeout: 10_000 });
+    await expect.poll(() => backdropPropResponses.size).toBe(2);
+    expect(Array.from(backdropPropResponses.values()).every((status) => status === 200)).toBe(true);
 
     // 4. Start BOT-PARTY Match
     await page.getByRole('button', { name: /bắt đầu trận|start match/i }).first().click();

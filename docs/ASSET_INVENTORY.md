@@ -3,7 +3,7 @@
 > **Pipeline Generator:** [`scripts/blender/build_rigged_bonkimals_assets.mjs`](../scripts/blender/build_rigged_bonkimals_assets.mjs) + [`scripts/blender/bake_bonkimals_glb.py`](../scripts/blender/bake_bonkimals_glb.py)
 > **Validation Gate:** [`scripts/blender/validate_bonkimals_assets.mjs`](../scripts/blender/validate_bonkimals_assets.mjs) (`gltf-validator` + `@gltf-transform/cli` + Three.js `GLTFLoader` parse)
 > **License:** Proprietary / Project-Original (`platform-web` / `platform-api`, generated procedurally & via project-local turnaround references)
-> **Last Verified:** `2026-11-18`
+> **Last Verified:** `2026-11-19`
 
 ---
 
@@ -67,7 +67,18 @@ All `14` GLBs have quad-derived indexed geometry, smooth normals, `TEXCOORD_0` U
 
 ---
 
-## 4. Shared 30fps Binary Pose Tables (`anim/*.bin`)
+## 4. Arena Backdrop Props (`public/assets/bonkimals/props/kenney-mini-arcade/`)
+
+Static decorative props only; they are outside the knockout platform and do not have gameplay collision. The models are from Kenney's Mini Arcade pack, released under CC0 1.0. The source GLBs were copied through `gltf-transform` to embed the shared texture for reliable local loading.
+
+| Asset ID | File Path | Source | License | Tris | Size | Runtime Usage |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- |
+| `prize-wheel` | [prize-wheel.glb](../public/assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb) | [Kenney Mini Arcade](https://kenney.nl/assets/mini-arcade), pinned mirror [commit `3694c687`](https://github.com/shorepine/kenney/tree/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/mini-arcade) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `224` | `29.8 KB` | Background set dressing |
+| `prizes` | [prizes.glb](../public/assets/bonkimals/props/kenney-mini-arcade/prizes.glb) | [Kenney Mini Arcade](https://kenney.nl/assets/mini-arcade), pinned mirror [commit `3694c687`](https://github.com/shorepine/kenney/tree/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/mini-arcade) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `464` | `49.4 KB` | Background set dressing |
+
+---
+
+## 5. Shared 30fps Binary Pose Tables (`anim/*.bin`)
 
 Mirrored identically in:
 - Frontend: `C:/laragon/www/platform-web/public/assets/bonkimals/anim/` ([manifest.json](file:///C:/laragon/www/platform-web/public/assets/bonkimals/anim/manifest.json))
@@ -123,7 +134,7 @@ Binary layout (`bm-pose-table-v1`, Little-Endian): `u32 frame_count`, `u32 fps (
 
 ---
 
-## 5. Visual References & Pipeline Scripts
+## 6. Visual References & Pipeline Scripts
 
 - [bonkimals_roster_lineup.png](file:///C:/laragon/www/platform-web/public/assets/bonkimals/references/bonkimals_roster_lineup.png) — `1376×768` PNG (`1,079.2 KB`) 8-species lineup sheet
 - [bonkimals_turnaround_sheet.png](file:///C:/laragon/www/platform-web/public/assets/bonkimals/references/bonkimals_turnaround_sheet.png) — `1376×768` PNG (`1,308.2 KB`) orthographic turnaround & prop guide

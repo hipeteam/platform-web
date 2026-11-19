@@ -3,8 +3,8 @@
  * Deterministic Headless Wave-5 3D Asset & Pose-Table Builder for Bonkimals.
  *
  * Outputs (strictly inside owned paths):
- * - public/assets/bonkimals/models/{bo,miu,mochi,bep,com,bong,hatde,bu}.glb        (LOD0: 3,500-5,500 tris)
- * - public/assets/bonkimals/models/{bo,miu,mochi,bep,com,bong,hatde,bu}_lod1.glb   (LOD1: <= 1,500 tris)
+ * - public/assets/bonkimals/models/{species}.glb        (LOD0: 3,500-5,500 tris)
+ * - public/assets/bonkimals/models/{species}_lod1.glb   (LOD1: <= 1,500 tris)
  * - public/assets/bonkimals/weapons/*.glb                                          (12 weapons + 2 props)
  * - public/assets/bonkimals/accessories/*.glb                                      (5 socket accessories)
  * - public/assets/bonkimals/anim/*.bin + manifest.json                             (43 30fps Tier-1 pose tables)
@@ -471,9 +471,24 @@ async function copyReferenceSheets() {
 
 async function main() {
   await MeshoptEncoder.ready;
+  const speciesArg = process.argv.find((arg) => arg.startsWith('--species='));
+  const requestedSpecies = speciesArg
+    ? speciesArg.slice('--species='.length).split(',').map((sid) => sid.trim()).filter(Boolean)
+    : null;
+  const speciesOnly = process.argv.includes('--species-only');
+  if (speciesOnly && !requestedSpecies) {
+    throw new Error('--species-only requires a comma-separated --species list.');
+  }
+  const unknownSpecies = requestedSpecies?.filter((sid) => !(sid in SPECIES_SPECS)) ?? [];
+  if (unknownSpecies.length > 0) {
+    throw new Error(`Unknown species: ${unknownSpecies.join(', ')}`);
+  }
+  const speciesIds = requestedSpecies ?? Object.keys(SPECIES_SPECS);
   fs.mkdirSync(MODELS_DIR, { recursive: true });
-  fs.mkdirSync(WEAPONS_DIR, { recursive: true });
-  fs.mkdirSync(ACCESSORIES_DIR, { recursive: true });
+  if (!speciesOnly) {
+    fs.mkdirSync(WEAPONS_DIR, { recursive: true });
+    fs.mkdirSync(ACCESSORIES_DIR, { recursive: true });
+  }
 
   const io = new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
@@ -483,10 +498,10 @@ async function main() {
   const sharedNormal256 = await generatePlushStitchNormalPng(256);
   const sharedRough256 = await generatePlushRoughnessPng(256);
 
-  console.log('2) Building 8 rigged SkinnedMesh characters (LOD0 + LOD1)...');
+  console.log(`2) Building ${speciesIds.length} rigged SkinnedMesh characters (LOD0 + LOD1)...`);
   console.log('Species   | LOD0 Tris | LOD0 Size | LOD1 Tris | LOD1 Size | Clips');
   console.log('----------|-----------|-----------|-----------|-----------|------');
-  for (const sid of Object.keys(SPECIES_SPECS)) {
+  for (const sid of speciesIds) {
     const lod0 = await buildCharacterGlb(sid, 0, sharedNormal256, sharedRough256, io);
     const lod1 = await buildCharacterGlb(sid, 1, sharedNormal256, sharedRough256, io);
     fs.writeFileSync(path.join(MODELS_DIR, `${sid}.glb`), lod0.glbBytes);
@@ -500,25 +515,27 @@ async function main() {
   const binCount = exportSharedPoseTables();
   console.log(`Exported ${binCount} binary pose tables + manifest.json to:\n  - ${ANIM_WEB_DIR}\n  - ${API_ANIM_DIR}`);
 
-  console.log('\n4) Building 14 weapon & prop GLBs...');
-  const weapons = buildAllWeapons();
-  for (const [wName, wSpec] of Object.entries(weapons)) {
-    const { glbBytes, tris } = await buildStaticPropGlb(wName, wSpec, io);
-    fs.writeFileSync(path.join(WEAPONS_DIR, `${wName}.glb`), glbBytes);
-    console.log(`  weapon: ${wName.padEnd(18)} | ${String(tris).padStart(5)} tris | ${(glbBytes.length / 1024).toFixed(1).padStart(6)} KB`);
-  }
+  if (!speciesOnly) {
+    console.log('\n4) Building 14 weapon & prop GLBs...');
+    const weapons = buildAllWeapons();
+    for (const [wName, wSpec] of Object.entries(weapons)) {
+      const { glbBytes, tris } = await buildStaticPropGlb(wName, wSpec, io);
+      fs.writeFileSync(path.join(WEAPONS_DIR, `${wName}.glb`), glbBytes);
+      console.log(`  weapon: ${wName.padEnd(18)} | ${String(tris).padStart(5)} tris | ${(glbBytes.length / 1024).toFixed(1).padStart(6)} KB`);
+    }
 
-  console.log('\n5) Building 5 accessory GLBs...');
-  const accessories = buildAllAccessories();
-  for (const [aName, aSpec] of Object.entries(accessories)) {
-    const { glbBytes, tris } = await buildStaticPropGlb(aName, aSpec, io);
-    fs.writeFileSync(path.join(ACCESSORIES_DIR, `${aName}.glb`), glbBytes);
-    console.log(`  accessory: ${aName.padEnd(15)} | ${String(tris).padStart(5)} tris | ${(glbBytes.length / 1024).toFixed(1).padStart(6)} KB`);
-  }
+    console.log('\n5) Building 5 accessory GLBs...');
+    const accessories = buildAllAccessories();
+    for (const [aName, aSpec] of Object.entries(accessories)) {
+      const { glbBytes, tris } = await buildStaticPropGlb(aName, aSpec, io);
+      fs.writeFileSync(path.join(ACCESSORIES_DIR, `${aName}.glb`), glbBytes);
+      console.log(`  accessory: ${aName.padEnd(15)} | ${String(tris).padStart(5)} tris | ${(glbBytes.length / 1024).toFixed(1).padStart(6)} KB`);
+    }
 
-  console.log('\n6) Converting visual bible turnaround reference sheets...');
-  const refs = await copyReferenceSheets();
-  for (const r of refs) console.log('  reference:', r);
+    console.log('\n6) Converting visual bible turnaround reference sheets...');
+    const refs = await copyReferenceSheets();
+    for (const r of refs) console.log('  reference:', r);
+  }
 
   console.log('\nBuild completed successfully.');
 }

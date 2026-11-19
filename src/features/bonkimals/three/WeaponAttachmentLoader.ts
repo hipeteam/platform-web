@@ -19,6 +19,7 @@ export type WeaponAssetId =
   | 'giant_candy';
 
 export type AccessoryAssetId = 'crown' | 'bowtie' | 'headphones' | 'sprout' | 'sunglasses';
+export type ArenaBackdropPropId = 'prize-wheel' | 'prizes';
 
 export type RigSocketName =
   | 'socket_head'
@@ -51,6 +52,11 @@ export const ACCESSORY_ASSET_IDS: readonly AccessoryAssetId[] = [
   'headphones',
   'sprout',
   'sunglasses',
+];
+
+export const ARENA_BACKDROP_PROP_ASSET_IDS: readonly ArenaBackdropPropId[] = [
+  'prize-wheel',
+  'prizes',
 ];
 
 const WEAPON_SET = new Set<string>(WEAPON_ASSET_IDS);
@@ -106,6 +112,10 @@ export function getAccessoryGlbUrl(accessoryId: AccessoryAssetId): string {
   return `/assets/bonkimals/accessories/${accessoryId}.glb`;
 }
 
+export function getArenaBackdropPropGlbUrl(propId: ArenaBackdropPropId): string {
+  return `/assets/bonkimals/props/kenney-mini-arcade/${propId}.glb`;
+}
+
 function loadPropGlb(cacheKey: string, url: string): Promise<GLTF> {
   const cachedPromise = propPromiseCache.get(cacheKey);
   if (cachedPromise) return cachedPromise;
@@ -134,6 +144,36 @@ export function loadWeaponGlb(weaponId: WeaponAssetId): Promise<GLTF> {
 
 export function loadAccessoryGlb(accessoryId: AccessoryAssetId): Promise<GLTF> {
   return loadPropGlb(`acc:${accessoryId}`, getAccessoryGlbUrl(accessoryId));
+}
+
+export function instantiateArenaBackdropProp(
+  propId: ArenaBackdropPropId,
+  onReady: (instance: ClonedPropInstance) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  let cancelled = false;
+  const cacheKey = `arena:${propId}`;
+  const cached = resolvedPropCache.get(cacheKey);
+  if (cached) {
+    onReady(cloneGlbPropScene(cached, true));
+    return () => {
+      cancelled = true;
+    };
+  }
+
+  void loadPropGlb(cacheKey, getArenaBackdropPropGlbUrl(propId))
+    .then((gltf) => {
+      if (!cancelled) {
+        onReady(cloneGlbPropScene(gltf, true));
+      }
+    })
+    .catch((error: unknown) => {
+      if (!cancelled) onError(error);
+    });
+
+  return () => {
+    cancelled = true;
+  };
 }
 
 export function getCachedWeaponGlb(weaponId: WeaponAssetId): GLTF | undefined {

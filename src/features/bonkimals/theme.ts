@@ -32,7 +32,7 @@ export const MEDAL_COLORS: Record<number, string> = {
   3: '#d97706', // bronze
 };
 
-/** 8 Bonkimals Plushie Characters — each with unique personality & visual identity. */
+/** 14 Bonkimals Plushie Characters — each with unique personality & visual identity. */
 export const PLUSHIES: readonly PlushieDef[] = [
   { id: 'bo',    name: 'Bơ',     species: 'Corgi',       emoji: '🐶', color: '#D4A574', accent: '#8B5E3C', personality: 'bouncy',    desc: 'Tai cụp nảy tưng tưng, mông lắc khi chạy',      skinType: 'fur'     },
   { id: 'miu',   name: 'Miu',    species: 'Mèo Tam Thể', emoji: '🐱', color: '#F5D6BA', accent: '#D4A574', personality: 'sly',       desc: 'Đuôi dài uốn lượn, mắt tinh nghịch',            skinType: 'fur'     },
@@ -42,6 +42,12 @@ export const PLUSHIES: readonly PlushieDef[] = [
   { id: 'bong',  name: 'Xù',     species: 'Gấu Trúc Đỏ', emoji: '🐼', color: '#E87A5C', accent: '#C92A2A', personality: 'fluffy',    desc: 'Đuôi xù kẻ sọc rất dễ nhận diện',               skinType: 'fur'     },
   { id: 'hatde', name: 'Hạt Dẻ', species: 'Capybara',    emoji: '🐹', color: '#B8956A', accent: '#8B6B4A', personality: 'chill',     desc: 'Đợi đội quả quýt trên đầu, biểu cảm ngơ ngác',  skinType: 'fur'     },
   { id: 'bu',    name: 'Bự',     species: 'Khủng Long',  emoji: '🦖', color: '#74C0FC', accent: '#4DABF7', personality: 'gentle',    desc: 'Hàng gai lưng bằng vải nỉ tròn',                skinType: 'smooth'  },
+  { id: 'bang',  name: 'Băng',   species: 'Chim Cánh Cụt', emoji: '🐧', color: '#72C7E5', accent: '#315A7D', personality: 'waddler',   desc: 'Bụng trắng, cánh ngắn và mỏ cam mềm',           skinType: 'feather' },
+  { id: 'suong', name: 'Sương',  species: 'Cáo Tuyết',   emoji: '🦊', color: '#D9E5F0', accent: '#8198B0', personality: 'swift',     desc: 'Tai nhọn, mõm sáng và đuôi bông lớn',           skinType: 'fur'     },
+  { id: 'gai',   name: 'Gai',    species: 'Nhím',        emoji: '🦔', color: '#D8B182', accent: '#6B4E3D', personality: 'guarded',   desc: 'Lưng phủ gai nỉ tròn, mặt kem hiền',            skinType: 'fur'     },
+  { id: 'bot',   name: 'Bọt',    species: 'Hải Cẩu',     emoji: '🦭', color: '#CFEAF0', accent: '#5795A5', personality: 'bubbly',    desc: 'Thân tròn mượt, ria ngắn và vây mềm',           skinType: 'smooth'  },
+  { id: 'li',    name: 'Lì',     species: 'Rái Cá',      emoji: '🦦', color: '#9A674A', accent: '#F0D1A8', personality: 'playful',   desc: 'Yếm kem, tai nhỏ và chiếc đuôi dài',            skinType: 'fur'     },
+  { id: 'mai',   name: 'Mai',    species: 'Rùa',         emoji: '🐢', color: '#6FBC9A', accent: '#3D7058', personality: 'steady',    desc: 'Mai xanh bo tròn, chân ngắn và đầu nhỏ',        skinType: 'smooth'  },
 ];
 
 export const PLUSHIE_COLOR_SWATCHES: ReadonlyArray<{ id: string; label: string; viLabel: string; color: string | null }> = [
@@ -68,7 +74,20 @@ export interface PlushieDef {
   skinType: 'fur' | 'smooth' | 'feather';
 }
 
-export type PlushiePersonality = 'bouncy' | 'sly' | 'energetic' | 'waddler' | 'panicker' | 'fluffy' | 'chill' | 'gentle';
+export type PlushiePersonality =
+  | 'bouncy'
+  | 'sly'
+  | 'energetic'
+  | 'waddler'
+  | 'panicker'
+  | 'fluffy'
+  | 'chill'
+  | 'gentle'
+  | 'swift'
+  | 'guarded'
+  | 'bubbly'
+  | 'playful'
+  | 'steady';
 
 /** Stable hash → non-negative integer. */
 function hashString(value: string): number {

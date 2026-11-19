@@ -107,6 +107,7 @@ REQUIRED_CLIPS = [
     "celebrate_1", "celebrate_2", "celebrate_3",
     "emote_1", "emote_2", "emote_3", "emote_4", "emote_5", "emote_6",
     "skill_bo", "skill_miu", "skill_mochi", "skill_bep", "skill_com", "skill_bong", "skill_hatde", "skill_bu",
+    "skill_bang", "skill_suong", "skill_gai", "skill_bot", "skill_li", "skill_mai",
 ]
 
 LOD0_MIN_TRIS = 3500

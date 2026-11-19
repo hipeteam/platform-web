@@ -16,8 +16,9 @@ import { sanitizePredictedFrame } from '../hooks/useWasmPrediction';
 import type { RoomSnapshot } from '../transport/roomSnapshot';
 import type { HCMapId, HCPlushieId } from '../types';
 
-const ALL_8_SPECIES: readonly HCPlushieId[] = [
+const ALL_14_SPECIES: readonly HCPlushieId[] = [
   'bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu',
+  'bang', 'suong', 'gai', 'bot', 'li', 'mai',
 ];
 
 function makeArenaEngine(
@@ -80,11 +81,11 @@ function makeRoomSnap(tick: number, overrides: Partial<RoomSnapshot> = {}): Room
   };
 }
 
-describe('Phase F — 8 Plushie Stats & Unique Arena Skills (F3)', () => {
-  it('defines balanced stats inside 0.90..1.12 multipliers for all 8 species', () => {
-    expect(Object.keys(PLUSHIE_STATS).sort()).toEqual([...ALL_8_SPECIES].sort());
+describe('Phase F — 14 Plushie Stats & Unique Arena Skills (F3)', () => {
+  it('defines balanced stats inside 0.90..1.12 multipliers for all 14 species', () => {
+    expect(Object.keys(PLUSHIE_STATS).sort()).toEqual([...ALL_14_SPECIES].sort());
 
-    for (const id of ALL_8_SPECIES) {
+    for (const id of ALL_14_SPECIES) {
       const s = getPlushieStats(id);
       expect(s.id).toBe(id);
       expect(s.speed).toBeGreaterThanOrEqual(1);
@@ -111,12 +112,12 @@ describe('Phase F — 8 Plushie Stats & Unique Arena Skills (F3)', () => {
     expect(getPlushieStats('unknown_species').id).toBe('bo');
   });
 
-  it('executes all 8 distinct signature arena skills with cooldowns', () => {
+  it('executes all 14 distinct signature arena skills with cooldowns', () => {
     const baseInput = {
       dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: true, emote: 0, mash: false, haunt: false,
     };
 
-    for (const species of ALL_8_SPECIES) {
+    for (const species of ALL_14_SPECIES) {
       const engine = makeArenaEngine(species, 'bo', 'bouncy_arena');
       const st = engine.getState();
       st.phase = 'SCRAMBLE';

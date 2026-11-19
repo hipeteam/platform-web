@@ -115,7 +115,7 @@ export function PlushieRosterModal({
       data-testid="bonkimals-roster-modal"
     >
       <DialogTitle sx={{ fontWeight: 900, pb: 1 }}>
-        🧸 {vi ? 'Tủ đồ & Chọn Thú Bông (8 loài)' : 'Wardrobe & Plushie Roster (8 species)'}
+        🧸 {vi ? 'Tủ đồ & Chọn Thú Bông (14 loài)' : 'Wardrobe & Plushie Roster (14 species)'}
       </DialogTitle>
       <DialogContent dividers>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '240px 1fr' }, gap: 2.5, alignItems: 'start' }}>
@@ -184,7 +184,7 @@ export function PlushieRosterModal({
             </Stack>
           </Paper>
 
-          {/* Right: 8 Plushies + Color Swatches + 5 Accessories */}
+          {/* Right: Plushies + Color Swatches + 5 Accessories */}
           <Stack spacing={2}>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>

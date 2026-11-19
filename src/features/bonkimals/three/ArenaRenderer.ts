@@ -212,10 +212,18 @@ export class ArenaRenderer {
   }
 
   updateForLobbyOrTitle(isDark: boolean, mapId: HCMapId): void {
-    this.tileGroup.visible = true;
-    this.knockoutGroup.visible = false;
+    const isColorRushMap = mapId === 'gummy_spring_box' || mapId === 'tet_candy_tray';
+    this.tileGroup.visible = isColorRushMap;
+    this.knockoutGroup.visible = !isColorRushMap;
     this.candyGroup.visible = false;
     this.applyMapPalette(mapId, isDark);
+    if (!isColorRushMap) {
+      const pal = resolveMapThemePalette(mapId);
+      this.koPlatform.scale.set(1, 1, 1);
+      this.koRing.scale.set(1, 1, 1);
+      this.waterSurgeMesh.visible = pal.waterVisible;
+      this.knockoutGroup.rotation.z = 0;
+    }
     this.backdrop.clearDynamic();
   }
 

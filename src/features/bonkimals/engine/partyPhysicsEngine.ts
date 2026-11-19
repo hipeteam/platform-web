@@ -1851,11 +1851,6 @@ export class PartyPhysicsEngine {
     const ghostCapable = this.state.mode === 'plushie_knockout' || this.state.mode === 'gummy_candy_rush';
     if (!ghostCapable || this.state.phase !== 'SCRAMBLE') return;
 
-    this.prevGrabState.clear();
-    this.prevClimbState.clear();
-    this.prevRollState.clear();
-    this.prevDropWeaponState.clear();
-    this.prevThrowState.clear();
     this.state.players.forEach((player) => {
       if (player.hauntCooldown > 0) {
         player.hauntCooldown = Math.max(0, player.hauntCooldown - PHYSICS_DT);

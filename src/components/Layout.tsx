@@ -664,7 +664,7 @@ export function Layout({ children }: LayoutProps) {
         }}
       >
         <Box sx={{ width: '100%', maxWidth: hideOuterNav ? 'none' : 1536, mx: 'auto', height: isImmersiveGame ? '100%' : undefined }}>
-          {isBonkimalsGame && (
+          {isBonkimalsGame && !location.pathname.startsWith('/bonkimals/rooms') && (
             <Box
               component={Link}
               to="/"

@@ -620,6 +620,32 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         )}
 
         <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pointerEvents: 'auto' }}>
+          {inActiveMatch && (
+            <Paper
+              elevation={0}
+              data-testid="bonkimals-ping-pill"
+              sx={{
+                ...pillSx,
+                px: 1.1,
+                py: 0.35,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+              }}
+            >
+              <Box
+                sx={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  bgcolor: isLocalBotRoom ? '#22c55e' : socket.status === 'connected' ? '#22c55e' : '#f59e0b',
+                }}
+              />
+              <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.7rem', letterSpacing: 0.2 }}>
+                {isLocalBotRoom ? 'LOCAL' : socket.status === 'connected' ? 'ONLINE' : '...'}
+              </Typography>
+            </Paper>
+          )}
           {/* 3D Render mode toggle — dev-only & lobby-only */}
           {!inActiveMatch && webglSupported && import.meta.env.DEV && (
             <Paper elevation={0} sx={{ ...pillSx, p: 0.25, display: 'flex', alignItems: 'center' }}>

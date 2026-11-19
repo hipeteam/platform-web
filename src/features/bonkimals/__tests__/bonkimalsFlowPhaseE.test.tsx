@@ -295,10 +295,10 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
 
     try {
       expect(loadBonkimalsSettings()).toEqual(DEFAULT_BONKIMALS_SETTINGS);
-      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9 });
-      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0 });
+      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9, arenaSize: 'large' });
+      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large' });
       expect(store.get(BONKIMALS_SETTINGS_STORAGE_KEY)).toBeTruthy();
-      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0 });
+      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large' });
     } finally {
       Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
       Object.defineProperty(globalThis, 'localStorage', { value: prevStorage, configurable: true });
@@ -310,7 +310,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
           open
           vi
           muted={false}
-          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2 }}
+          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2, arenaSize: 'normal' }}
           onResume={() => undefined}
           onToggleMute={() => undefined}
           onSettingsChange={() => undefined}

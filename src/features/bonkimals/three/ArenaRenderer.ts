@@ -228,7 +228,9 @@ export class ArenaRenderer {
     timeSec: number,
     reducedMotion: boolean,
     vfx: VfxSystem,
+    arenaScale = 1.0,
   ): void {
+    const safeArenaScale = Number.isFinite(arenaScale) ? Math.max(0.6, Math.min(1.6, arenaScale)) : 1.0;
     const activeMode = frame?.mode ?? fallbackMode;
     const mapId = frame?.mapId ?? fallbackMapId;
     this.applyMapPalette(mapId, isDark);
@@ -237,10 +239,13 @@ export class ArenaRenderer {
     this.knockoutGroup.visible = activeMode === 'plushie_knockout';
     this.candyGroup.visible = activeMode === 'gummy_candy_rush';
 
+    this.tileGroup.scale.set(safeArenaScale, 1, safeArenaScale);
+    this.candyGroup.scale.set(safeArenaScale, 1, safeArenaScale);
+
     if (activeMode === 'color_rush') {
       this.updateColorRushTiles(frame, dt, timeSec, reducedMotion);
     } else if (activeMode === 'plushie_knockout') {
-      const ratio = computeKnockoutScaleRatio(frame?.knockoutZone);
+      const ratio = computeKnockoutScaleRatio(frame?.knockoutZone) * safeArenaScale;
       this.koPlatform.scale.set(ratio, 1, ratio);
       this.koRing.scale.set(ratio, ratio, 1);
       const pal = resolveMapThemePalette(mapId);

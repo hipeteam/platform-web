@@ -35,6 +35,7 @@ export function BonkimalsStage({
   cameraYawRef,
   cameraSensitivity = 1.0,
   graphicsQuality = 'medium',
+  arenaScale = 1.0,
   paused = false,
   onStageReady,
   onWebglError,
@@ -64,6 +65,8 @@ export function BonkimalsStage({
   cameraSensRef.current = cameraSensitivity;
   const qualityRef = React.useRef(graphicsQuality);
   qualityRef.current = graphicsQuality;
+  const arenaScaleRef = React.useRef(arenaScale);
+  arenaScaleRef.current = arenaScale;
   const pausedRef = React.useRef(paused);
   pausedRef.current = paused;
   const onStageReadyRef = React.useRef(onStageReady);
@@ -302,7 +305,7 @@ export function BonkimalsStage({
           }
           prevPhase = frame?.phase ?? '';
 
-          arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx);
+          arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx, arenaScaleRef.current);
           const framing = actorMgr.syncMatchPlayers(
             frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
             camera, container, overlayRef.current,

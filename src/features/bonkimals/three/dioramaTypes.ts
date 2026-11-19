@@ -148,6 +148,7 @@ export interface BonkimalsDiorama3DProps {
   cameraYawRef?: React.MutableRefObject<number>;
   cameraSensitivity?: number;
   graphicsQuality?: GraphicsQuality;
+  arenaScale?: number;
   paused?: boolean;
   onStageReady?: () => void;
   onWebglError?: (reason: string) => void;

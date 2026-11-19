@@ -86,7 +86,7 @@ export class StageActorManager {
     const rigV2 = style === '3d-glb' ? new PlushieRigV2(def, pColor, telemetry) : null;
     const rig: Plushie3DRig = rigV2 ?? createPlushie3DMesh(def, pColor, style);
     rig.setAccessory(pAcc);
-    rig.group.scale.setScalar(0.55);
+    rig.group.scale.setScalar(0.75);
     this.scene.add(rig.group);
 
     const shadowMat = new THREE.MeshBasicMaterial({

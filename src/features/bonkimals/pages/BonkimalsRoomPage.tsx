@@ -44,6 +44,7 @@ import { buildHudFromRoomSnapshot, normalizeBmPhase, resolveBmMapId, useRoomMatc
 import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
 import { useWasmPrediction } from '../hooks/useWasmPrediction';
 import {
+  ARENA_SIZE_SCALES,
   loadBonkimalsSettings,
   saveBonkimalsSettings,
   type BonkimalsSettings,
@@ -545,6 +546,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               cameraYawRef={cameraYawRef}
               cameraSensitivity={settings.cameraSensitivity}
               graphicsQuality={settings.graphicsQuality}
+              arenaScale={ARENA_SIZE_SCALES[settings.arenaSize]}
               paused={pauseOpen}
               onStageReady={handleStageReady}
               onWebglError={handleWebglError}

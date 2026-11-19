@@ -20,7 +20,7 @@ import {
   VolumeOff as VolumeOffIcon,
   VolumeUp as VolumeUpIcon,
 } from '@mui/icons-material';
-import { type BonkimalsSettings, type GraphicsQuality } from '../lib/bonkimalsSettings';
+import { type ArenaSizePreset, type BonkimalsSettings, type GraphicsQuality } from '../lib/bonkimalsSettings';
 
 export interface PauseSettingsModalProps {
   open: boolean;
@@ -107,6 +107,31 @@ export function PauseSettingsModal({
               </ToggleButton>
               <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
                 {vi ? 'Cao' : 'High'}
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
+              {vi ? 'Kích thước sàn đấu' : 'Arena Size'}
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={settings.arenaSize}
+              onChange={(_, val: ArenaSizePreset | null) => {
+                if (val) onSettingsChange({ ...settings, arenaSize: val });
+              }}
+            >
+              <ToggleButton value="small" data-testid="bonkimals-arena-small" sx={{ fontWeight: 800 }}>
+                {vi ? 'Nhỏ' : 'Small'}
+              </ToggleButton>
+              <ToggleButton value="normal" data-testid="bonkimals-arena-normal" sx={{ fontWeight: 800 }}>
+                {vi ? 'Chuẩn' : 'Normal'}
+              </ToggleButton>
+              <ToggleButton value="large" data-testid="bonkimals-arena-large" sx={{ fontWeight: 800 }}>
+                {vi ? 'Rộng' : 'Large'}
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>

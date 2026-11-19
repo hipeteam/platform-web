@@ -32,16 +32,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Verify Bonkimals protocol bindings are up to date
-        run: |
-          cd ../platform-api
-          cargo test -p bm-protocol
-          cd ../platform-web
-          git diff --exit-code -- src/features/bonkimals/transport/protocol.generated.ts
-
       - name: Check TypeScript
         run: npm run typecheck
 

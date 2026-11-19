@@ -45,7 +45,7 @@ import {
   saveBonkimalsSettings,
 } from '../lib/bonkimalsSettings';
 import { BonkimalsLobbyPage } from '../pages/BonkimalsLobbyPage';
-import { PLUSHIES } from '../theme';
+import { PLAYABLE_PLUSHIES } from '../theme';
 import { api } from '@/services/api';
 
 const theme = createTheme();
@@ -85,7 +85,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
       ),
     );
     expect(html).toContain('bonkimals-roster-modal');
-    for (const pl of PLUSHIES) {
+    for (const pl of PLAYABLE_PLUSHIES) {
       expect(html).toContain(`roster-species-${pl.id}`);
     }
     expect(html).toContain('/5');

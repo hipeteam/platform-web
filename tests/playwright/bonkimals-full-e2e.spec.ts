@@ -271,7 +271,7 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     const trace = trackConsole(page);
     await page.addInitScript(() => {
       const origGetContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
         if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
           return null;
         }

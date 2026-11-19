@@ -39,6 +39,57 @@ function sendProxyJson(res: ServerResponse, status: number, body: unknown): void
   res.end(JSON.stringify(body))
 }
 
+function handleOfflineApiFallback(req: IncomingMessage, res: ServerResponse): boolean {
+  if (!('headersSent' in res) || res.headersSent) return true
+  const url = (req.url || '').split('?')[0]
+  const method = req.method || 'GET'
+
+  if (method === 'GET' && url === '/api/health') {
+    sendProxyJson(res, 200, { status: 'ok', offline: true })
+    return true
+  }
+  if (
+    url === '/api/auth/refresh'
+    || url === '/api/auth/me'
+    || url === '/api/ai-hub/auth/me'
+  ) {
+    sendProxyJson(res, 401, { detail: 'Backend offline' })
+    return true
+  }
+  if (
+    method === 'GET'
+    && (url === '/api/accounts/save' || url === '/api/anima/accounts/save')
+  ) {
+    sendProxyJson(res, 200, { revision: 0, snapshot: null })
+    return true
+  }
+  if (
+    method === 'GET'
+    && (url === '/api/versions' || url.startsWith('/api/versions/latest'))
+  ) {
+    sendProxyJson(res, 200, [])
+    return true
+  }
+  if (url.startsWith('/api/') || url.startsWith('/v1/')) {
+    sendProxyJson(res, 503, { detail: 'Backend offline' })
+    return true
+  }
+  return false
+}
+
+function offlinePreviewApiPlugin(enabled: boolean): Plugin {
+  return {
+    name: 'offline-preview-api-fallback',
+    configurePreviewServer(server) {
+      if (!enabled) return
+      server.middlewares.use((req, res, next) => {
+        if (handleOfflineApiFallback(req, res)) return
+        next()
+      })
+    },
+  }
+}
+
 function buildProxyConfig(apiTarget: string): ProxyOptions {
   return {
     target: apiTarget,
@@ -47,39 +98,7 @@ function buildProxyConfig(apiTarget: string): ProxyOptions {
     configure(proxy, _options) {
       void _options
       proxy.on('error', (_err, req, res) => {
-        if (!('headersSent' in res) || res.headersSent) return
-        const url = (req.url || '').split('?')[0]
-        const method = req.method || 'GET'
-
-        if (method === 'GET' && url === '/api/health') {
-          sendProxyJson(res, 200, { status: 'ok', offline: true })
-          return
-        }
-        if (
-          url === '/api/auth/refresh'
-          || url === '/api/auth/me'
-          || url === '/api/ai-hub/auth/me'
-        ) {
-          sendProxyJson(res, 401, { detail: 'Backend offline' })
-          return
-        }
-        if (
-          method === 'GET'
-          && (url === '/api/accounts/save' || url === '/api/anima/accounts/save')
-        ) {
-          sendProxyJson(res, 200, { revision: 0, snapshot: null })
-          return
-        }
-        if (
-          method === 'GET'
-          && (url === '/api/versions' || url.startsWith('/api/versions/latest'))
-        ) {
-          sendProxyJson(res, 200, [])
-          return
-        }
-        if (url.startsWith('/api/') || url.startsWith('/v1/')) {
-          sendProxyJson(res, 503, { detail: 'Backend offline' })
-        }
+        handleOfflineApiFallback(req, res as ServerResponse)
       })
     },
   }
@@ -88,9 +107,10 @@ function buildProxyConfig(apiTarget: string): ProxyOptions {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_')
   const apiTarget = resolveApiProxyTarget(process.env.VITE_API_PROXY_TARGET || env.VITE_API_URL)
+  const useOfflinePreviewApi = process.env.PW_PREVIEW === '1' && !process.env.VITE_API_PROXY_TARGET
 
   return {
-    plugins: [react(), bonkimalsDevPreviewPlugin()],
+    plugins: [react(), bonkimalsDevPreviewPlugin(), offlinePreviewApiPlugin(useOfflinePreviewApi)],
     build: {
       chunkSizeWarningLimit: 550,
       rollupOptions: {
@@ -129,10 +149,14 @@ export default defineConfig(({ mode }) => {
     },
     preview: {
       port: 3000,
-      proxy: {
-        '/api': buildProxyConfig(apiTarget),
-        '/v1': buildProxyConfig(apiTarget),
-      },
+      ...(useOfflinePreviewApi
+        ? {}
+        : {
+            proxy: {
+              '/api': buildProxyConfig(apiTarget),
+              '/v1': buildProxyConfig(apiTarget),
+            },
+          }),
     },
     resolve: {
       alias: {

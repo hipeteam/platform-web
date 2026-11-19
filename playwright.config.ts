@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/playwright',
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  workers: 4,
   reporter: [['html', { open: 'never' }], ['list']],
   webServer: {
     command: process.env.PW_PREVIEW

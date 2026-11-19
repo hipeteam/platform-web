@@ -393,10 +393,12 @@ describe('Code Review Regression Fixes — Sprint, Carry, Rising-Edge & Cone Kic
     expect(p1.z).toBe(0);
     expect(p2.z).toBeGreaterThan(0.5);
 
-    // Carrier can walk with victim overhead
+    // Carrier can walk with victim overhead (send input each tick like stepLoop)
     const xBefore = p1.x;
-    engine.setLocalInput({ dx: 1, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false });
-    for (let i = 0; i < 10; i += 1) engine.step(1 / 60);
+    for (let i = 0; i < 10; i += 1) {
+      engine.setLocalInput({ dx: 1, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false });
+      engine.step(1 / 60);
+    }
     expect(p1.x).toBeGreaterThan(xBefore);
     expect(p2.x).toBeCloseTo(p1.x, 4);
 

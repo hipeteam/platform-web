@@ -592,25 +592,36 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         )}
       </Box>
 
-      {/* Top Floating Bar */}
+      {/* Top Floating Bar — ultra-clean during active match (only Mute + Pause), full room controls in lobby */}
       <Box
         sx={{
-          position: 'absolute', top: 10, left: { xs: 96, sm: 132 }, right: 10, zIndex: 5,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, flexWrap: 'wrap', pointerEvents: 'none',
+          position: 'absolute',
+          top: 10,
+          left: inActiveMatch ? 12 : { xs: 96, sm: 132 },
+          right: 12,
+          zIndex: 5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: inActiveMatch ? 'flex-end' : 'space-between',
+          gap: 0.5,
+          flexWrap: 'wrap',
+          pointerEvents: 'none',
         }}
       >
-        <Paper elevation={0} sx={{ ...pillSx, px: 1.25, py: 0.3, display: 'flex', alignItems: 'center', gap: 0.4, pointerEvents: 'auto' }}>
-          <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.72rem', sm: '0.88rem' } }}>{roomCode}</Typography>
-          <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
-            <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => { void navigator.clipboard?.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} size="small">
-              <ContentCopyIcon sx={{ fontSize: 14 }} />
-            </IconButton>
-          </Tooltip>
-        </Paper>
+        {!inActiveMatch && (
+          <Paper elevation={0} sx={{ ...pillSx, px: 1.25, py: 0.3, display: 'flex', alignItems: 'center', gap: 0.4, pointerEvents: 'auto' }}>
+            <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.72rem', sm: '0.88rem' } }}>{roomCode}</Typography>
+            <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
+              <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => { void navigator.clipboard?.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} size="small">
+                <ContentCopyIcon sx={{ fontSize: 14 }} />
+              </IconButton>
+            </Tooltip>
+          </Paper>
+        )}
 
         <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pointerEvents: 'auto' }}>
-          {/* 3D Render mode toggle — dev-only */}
-          {webglSupported && import.meta.env.DEV && (
+          {/* 3D Render mode toggle — dev-only & lobby-only */}
+          {!inActiveMatch && webglSupported && import.meta.env.DEV && (
             <Paper elevation={0} sx={{ ...pillSx, p: 0.25, display: 'flex', alignItems: 'center' }}>
               <Button size="small" onClick={() => setRenderMode('3d-glb')} variant={renderMode === '3d-glb' ? 'contained' : 'text'} startIcon={<ViewInArIcon sx={{ fontSize: 14 }} />} sx={{ minWidth: 0, py: 0.2, px: { xs: 0.7, sm: 1 }, borderRadius: '999px', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 800, whiteSpace: 'nowrap' }}>
                 GLB
@@ -620,23 +631,25 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               </Button>
             </Paper>
           )}
-          <Button
-            data-testid="bonkimals-tutorial-btn"
-            size="small"
-            variant="outlined"
-            onClick={() => setTutorialOpen(true)}
-            sx={{
-              ...pillSx,
-              minWidth: 0,
-              px: { xs: 0.9, sm: 1.25 },
-              py: 0.3,
-              fontWeight: 800,
-              fontSize: { xs: '0.68rem', sm: '0.76rem' },
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {vi ? '🎓 Hướng dẫn 45s' : '🎓 45s Tutorial'}
-          </Button>
+          {!inActiveMatch && (
+            <Button
+              data-testid="bonkimals-tutorial-btn"
+              size="small"
+              variant="outlined"
+              onClick={() => setTutorialOpen(true)}
+              sx={{
+                ...pillSx,
+                minWidth: 0,
+                px: { xs: 0.9, sm: 1.25 },
+                py: 0.3,
+                fontWeight: 800,
+                fontSize: { xs: '0.68rem', sm: '0.76rem' },
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {vi ? 'Hướng dẫn' : 'Tutorial'}
+            </Button>
+          )}
           <Paper elevation={0} sx={pillSx}>
             <IconButton aria-label={t('Bật/tắt âm thanh', 'Toggle sound')} onClick={toggleMute} size="small">
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
@@ -656,9 +669,11 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               </Tooltip>
             </Paper>
           )}
-          <Button size="small" variant="contained" onClick={() => setConfirmLeave(true)} disabled={busy !== null} sx={{ borderRadius: '999px', fontWeight: 700, minWidth: 0, px: { xs: 1, sm: 1.5 }, fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
-            {vi ? 'Rời' : 'Leave'}
-          </Button>
+          {!inActiveMatch && (
+            <Button size="small" variant="contained" onClick={() => setConfirmLeave(true)} disabled={busy !== null} sx={{ borderRadius: '999px', fontWeight: 700, minWidth: 0, px: { xs: 1, sm: 1.5 }, fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
+              {vi ? '← Sảnh' : '← Lobby'}
+            </Button>
+          )}
         </Stack>
       </Box>
 

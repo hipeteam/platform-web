@@ -224,7 +224,8 @@ export class StageActorManager {
       actor.y += (py - actor.y) * alpha;
       actor.z += (pz - actor.z) * alpha;
 
-      const yawTarget = speed > 0.35 ? pyaw : actor.yaw;
+      // Always face the actual forward movement vector (+Z forward mesh convention)
+      const yawTarget = speed > 0.25 ? Math.atan2(pvx, pvy) : actor.yaw;
       actor.prevYaw = actor.yaw;
       actor.yaw += shortestAngleDiff(actor.yaw, yawTarget) * Math.min(1, dt * 16);
 

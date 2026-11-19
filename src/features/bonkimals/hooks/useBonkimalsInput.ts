@@ -260,6 +260,7 @@ export function createBonkimalsInputController(
   const keys = new Set<string>();
   const joystick = { dx: 0, dy: 0 };
   const mouseButtons = new Map<0 | 2, MouseHoldEntry>();
+  const localBoolTimers = new Map<keyof LocalEngineInput, ReturnType<typeof setTimeout>>();
   let heldFlags = 0;
   let pulseFlags = 0;
   let punchStartMs: number | null = null;
@@ -269,10 +270,16 @@ export function createBonkimalsInputController(
 
   const pulseLocalBool = (key: keyof LocalEngineInput, durationMs = 150) => {
     if (typeof input[key] !== 'boolean') return;
+    const prevTimer = localBoolTimers.get(key);
+    if (prevTimer !== undefined) {
+      cancelTimeout(prevTimer);
+    }
     (input[key] as boolean) = true;
-    scheduleTimeout(() => {
+    const nextTimer = scheduleTimeout(() => {
+      localBoolTimers.delete(key);
       (input[key] as boolean) = false;
     }, durationMs);
+    localBoolTimers.set(key, nextTimer);
   };
 
   const syncKeyboardMove = () => {
@@ -280,15 +287,11 @@ export function createBonkimalsInputController(
       (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0) -
       (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? 1 : 0);
     const ky =
-      (keys.has('ArrowDown') || keys.has('s') || kHasUp('s', false) ? 1 : 0) -
+      (keys.has('ArrowDown') || keys.has('s') || keys.has('S') ? 1 : 0) -
       (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
     input.dx = kx !== 0 ? kx : joystick.dx;
     input.dy = ky !== 0 ? ky : joystick.dy;
   };
-
-  function kHasUp(ch: string, _unused: boolean): boolean {
-    return keys.has(ch.toUpperCase());
-  }
 
   const pulseFlag = (flag: number, durationMs = 110) => {
     if (flag === BMInputFlags.NONE) return;
@@ -445,7 +448,6 @@ export function createBonkimalsInputController(
       if (e.key === 'Shift') {
         heldFlags |= BMInputFlags.DASH;
         input.dash = true;
-        input.bump = true;
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         if (state.emoteWheelOpen && ['1', '2', '3', '4', '5', '6'].includes(e.key)) {
           opts.onFireEmote(Number(e.key));
@@ -523,7 +525,6 @@ export function createBonkimalsInputController(
     if (e.key === 'Shift') {
       heldFlags &= ~BMInputFlags.DASH;
       input.dash = false;
-      input.bump = false;
     }
     syncKeyboardMove();
   };
@@ -658,6 +659,10 @@ export function createBonkimalsInputController(
       }
     }
     mouseButtons.clear();
+    for (const timerId of localBoolTimers.values()) {
+      cancelTimeout(timerId);
+    }
+    localBoolTimers.clear();
     heldFlags = 0;
     punchStartMs = null;
     lastJumpAtMs = null;
@@ -878,6 +883,21 @@ export function useBonkimalsInput({
       }
 
       if (isLocalBotRoom) {
+        // Keyboard/mouse paths already pulse controller.input booleans via emitAction();
+        // touch HUD callers use triggerAction() directly so skip only if already pulsed cleanly.
+      } else if (socketConnected) {
+        emitSocketAction(action);
+      }
+    },
+    [arenaContainerRef, controller, emitSocketAction, isLocalBotRoom, reducedMotion, socketConnected],
+  );
+  emitActionEffectsRef.current = applyActionEffects;
+
+  const triggerAction = React.useCallback(
+    (action: BonkimalsAction) => {
+      const flag = ACTION_FLAGS[action] ?? BMInputFlags.NONE;
+      controller.pulseFlag(flag);
+      if (isLocalBotRoom) {
         const localKey: keyof LocalEngineInput =
           action === 'jump'
             ? 'jump'
@@ -904,21 +924,10 @@ export function useBonkimalsInput({
             (controller.input[localKey] as boolean) = false;
           }, 150);
         }
-      } else if (socketConnected) {
-        emitSocketAction(action);
       }
-    },
-    [arenaContainerRef, controller, emitSocketAction, isLocalBotRoom, reducedMotion, socketConnected],
-  );
-  emitActionEffectsRef.current = applyActionEffects;
-
-  const triggerAction = React.useCallback(
-    (action: BonkimalsAction) => {
-      const flag = ACTION_FLAGS[action] ?? BMInputFlags.NONE;
-      controller.pulseFlag(flag);
       applyActionEffects(action);
     },
-    [applyActionEffects, controller],
+    [applyActionEffects, controller, isLocalBotRoom],
   );
 
   const fireEmote = React.useCallback(

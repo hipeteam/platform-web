@@ -141,6 +141,7 @@ interface UseRoomMatchLoopOptions {
   isLocalBotRoom: boolean;
   socketStatus: string;
   inActiveMatch: boolean;
+  paused?: boolean;
   predictionReady: boolean;
   reducedMotion: boolean;
   skillsEnabled: boolean;
@@ -173,7 +174,7 @@ interface UseRoomMatchLoopOptions {
 
 export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   const {
-    isLocalBotRoom, socketStatus, inActiveMatch, predictionReady, reducedMotion,
+    isLocalBotRoom, socketStatus, inActiveMatch, paused = false, predictionReady, reducedMotion,
     skillsEnabled, selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
     meId, arenaContainerRef, liveFrameRef, inputRef, myPlayerIdRef, cameraYawRef,
     getInterpolated, predictFrame, sendClientInput, sendRawInput, pollCombinedInput,
@@ -182,6 +183,8 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
 
   const camYawRef = React.useRef(cameraYawRef);
   camYawRef.current = cameraYawRef;
+  const pausedRef = React.useRef(paused);
+  pausedRef.current = paused;
 
   const engineRef = React.useRef<PartyPhysicsEngine | null>(null);
   const rafSimRef = React.useRef<number>(0);
@@ -401,6 +404,10 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       const stepLoop = (now: number) => {
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
+        if (pausedRef.current) {
+          rafSimRef.current = requestAnimationFrame(stepLoop);
+          return;
+        }
         pollRef.current();
         const camYaw = camYawRef.current?.current ?? 0;
         const rotatedMove = rotateInputByCameraYaw(inputRef.current.dx, inputRef.current.dy, camYaw);
@@ -441,7 +448,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             activeChaosCard: st.activeChaosCard
               ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
               : null,
-            mash: me && !me.eliminated && (me.actionState === 'stunned' || me.carriedPlayerId)
+            mash: me && !me.eliminated && (me.actionState === 'stunned' || Boolean(me.isBeingCarried))
               ? { presses: me.mashPresses, required: me.mashRequired, remaining: me.mashRemaining }
               : null,
             eliminated: !!me?.eliminated,

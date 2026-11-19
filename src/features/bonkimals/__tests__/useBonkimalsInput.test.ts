@@ -205,11 +205,11 @@ describe('useBonkimalsInput controller — Official Party Animals PC Keyboard & 
     expect(p1.heldItem).toBe('none');
     expect(engine.getState().groundItems.some((it) => it.kind === 'toy_hammer')).toBe(true);
 
-    // Shift -> DASH held + sprint
+    // Shift -> DASH held + pure Sprint (no belly-bump spam)
     ctrl.handleKeyDown({ key: 'Shift' }, state);
     expect(ctrl.getCombinedFlags() & BMInputFlags.DASH).not.toBe(0);
     expect(ctrl.input.dash).toBe(true);
-    expect(ctrl.input.bump).toBe(true);
+    expect(ctrl.input.bump).toBe(false);
 
     // Shift + C -> Commando Roll combo
     ctrl.handleKeyDown({ key: 'c', shiftKey: true }, state);

@@ -350,3 +350,99 @@ describe('Phase F — Multiplayer Sync, Interpolation & Reconnect Hardening (F6)
     expect(computeReconnectDelayMs(Number.NaN, 0)).toBeNull();
   });
 });
+
+describe('Code Review Regression Fixes — Sprint, Carry, Rising-Edge & Cone Kick', () => {
+  it('Shift sprint boosts movement speed smoothly without spamming belly bump or draining 35 stamina', () => {
+    const walkEngine = makeArenaEngine('bo', 'miu', 'bouncy_arena', 1);
+    const runEngine = makeArenaEngine('bo', 'miu', 'bouncy_arena', 1);
+    walkEngine.getState().phase = 'SCRAMBLE';
+    runEngine.getState().phase = 'SCRAMBLE';
+    const w1 = walkEngine.getState().players.get('p1')!;
+    const r1 = runEngine.getState().players.get('p1')!;
+    const startX = w1.x;
+
+    for (let i = 0; i < 15; i += 1) {
+      walkEngine.setLocalInput({ dx: 1, dy: 0, bump: false, dash: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false });
+      runEngine.setLocalInput({ dx: 1, dy: 0, bump: false, dash: true, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false });
+      walkEngine.step(1 / 60);
+      runEngine.step(1 / 60);
+    }
+
+    expect(r1.x - startX).toBeGreaterThan(w1.x - startX);
+    expect(r1.actionState).not.toBe('dash');
+    expect(r1.stamina).toBeGreaterThan(90);
+  });
+
+  it('keeps carrier mobile during Grab -> Carry -> Throw and credits thrower', () => {
+    const engine = makeArenaEngine('bo', 'miu', 'bouncy_arena', 1);
+    const st = engine.getState();
+    st.phase = 'SCRAMBLE';
+    const p1 = st.players.get('p1')!;
+    const p2 = st.players.get('p2')!;
+    p2.x = p1.x + 0.35;
+    p2.y = p1.y;
+    p2.actionState = 'stunned';
+    p2.dizzyUntil = 1.5;
+
+    engine.setLocalInput({ dx: 0, dy: 0, bump: false, slap: false, grab: true, skill: false, emote: 0, mash: false, haunt: false });
+    engine.step(1 / 60);
+
+    expect(p1.carriedPlayerId).toBe('p2');
+    expect(p1.isBeingCarried).toBe(false);
+    expect(p2.isBeingCarried).toBe(true);
+    expect(p1.z).toBe(0);
+    expect(p2.z).toBeGreaterThan(0.5);
+
+    // Carrier can walk with victim overhead
+    const xBefore = p1.x;
+    engine.setLocalInput({ dx: 1, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false });
+    for (let i = 0; i < 10; i += 1) engine.step(1 / 60);
+    expect(p1.x).toBeGreaterThan(xBefore);
+    expect(p2.x).toBeCloseTo(p1.x, 4);
+
+    // Throw victim and verify hit attribution
+    engine.setLocalInput({ dx: 1, dy: 0, bump: false, slap: false, grab: false, throwAction: true, skill: false, emote: 0, mash: false, haunt: false });
+    engine.step(1 / 60);
+    expect(p1.carriedPlayerId).toBeNull();
+    expect(p2.isBeingCarried).toBe(false);
+    expect(p2.lastHitById).toBe('p1');
+    expect(p2.vx).toBeGreaterThan(2);
+  });
+
+  it('fires climb and commandoRoll only once per rising edge when held across 10 ticks', () => {
+    const engine = makeArenaEngine('bo', 'miu', 'bouncy_arena', 1);
+    const st = engine.getState();
+    st.phase = 'SCRAMBLE';
+    const p1 = st.players.get('p1')!;
+
+    for (let i = 0; i < 10; i += 1) {
+      engine.setLocalInput({ dx: 0, dy: 0, bump: false, slap: false, grab: false, commandoRoll: true, climb: true, skill: false, emote: 0, mash: false, haunt: false });
+      engine.step(1 / 60);
+    }
+
+    // Should fire once (16 stamina cost for roll, gentle height from single climb) — NOT 10x stamina wipeout
+    expect(p1.stamina).toBeGreaterThanOrEqual(84);
+    expect(p1.z).toBeLessThan(2.0);
+  });
+
+  it('RMB kick lands cone knockback and dizzy on a rival in front', () => {
+    const engine = makeArenaEngine('bo', 'miu', 'bouncy_arena', 1);
+    const st = engine.getState();
+    st.phase = 'SCRAMBLE';
+    const p1 = st.players.get('p1')!;
+    const p2 = st.players.get('p2')!;
+    p1.x = 5.0;
+    p1.y = 4.0;
+    p1.yaw = 0;
+    p2.x = 6.0;
+    p2.y = 4.0;
+
+    engine.setLocalInput({ dx: 0, dy: 0, bump: false, slap: false, kick: true, grab: false, skill: false, emote: 0, mash: false, haunt: false });
+    engine.step(1 / 60);
+
+    expect(p1.actionState).toBe('kick');
+    expect(p2.lastHitById).toBe('p1');
+    expect(p2.vx).toBeGreaterThan(2.0);
+    expect(p2.dizzyUntil).toBeGreaterThan(0);
+  });
+});

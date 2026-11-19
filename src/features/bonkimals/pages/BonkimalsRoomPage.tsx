@@ -253,7 +253,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         if (!norm.you_are_member) norm = { ...norm, you_are_member: true };
       }
       if (norm.config?.mode) setSelectedLobbyMode(norm.config.mode);
-      if (norm.config?.map_id) setSelectedMapId(resolveBmMapId(norm.config.map_id, 'gummy_spring_box'));
+      if (norm.config?.map_id) setSelectedMapId(resolveBmMapId(norm.config.map_id, 'bouncy_arena'));
       if (typeof norm.config?.team_mode === 'boolean') setTeamMode(norm.config.team_mode);
       if (typeof norm.config?.bot_count === 'number') setBotCount(norm.config.bot_count);
       if (norm.config?.bot_difficulty) setBotDifficulty(norm.config.bot_difficulty);
@@ -286,7 +286,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     onRoomState: (payload) => {
       if (payload.config) {
         setSelectedLobbyMode(payload.config.mode);
-        setSelectedMapId(resolveBmMapId(payload.config.map_id, 'gummy_spring_box'));
+        setSelectedMapId(resolveBmMapId(payload.config.map_id, 'bouncy_arena'));
         setTeamMode(Boolean(payload.config.team_mode));
         setBotCount(payload.config.bot_count ?? 0);
         setBotDifficulty(payload.config.bot_difficulty || 'normal');
@@ -339,8 +339,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   myPlayerIdRef.current = socket.playerId ?? meId;
   socketBufRef.current = socket.inputBuffer;
 
+  const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave;
+
   const input = useBonkimalsInput({
-    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED',
+    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED' && !matchModalOpen,
     isLocalBotRoom,
     socketConnected: socket.status === 'connected',
     skillsEnabled,
@@ -356,6 +358,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     isLocalBotRoom,
     socketStatus: socket.status,
     inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED',
+    paused: matchModalOpen,
     predictionReady: prediction.ready,
     reducedMotion,
     skillsEnabled,
@@ -425,7 +428,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
   const handleSelectMode = (mode: HCRoomModeChoice) => {
     setSelectedLobbyMode(mode);
-    const sub: HCGameMode = mode === 'party_cup' ? 'color_rush' : mode;
+    const sub: HCGameMode = mode === 'party_cup' ? 'plushie_knockout' : mode;
     const validMaps = getMapsForMode(sub);
     const nextMap = validMaps.includes(selectedMapId) ? selectedMapId : (validMaps[0] ?? selectedMapId);
     setSelectedMapId(nextMap);
@@ -462,6 +465,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
   const onStart = async () => {
     if (!roomCode) return;
+    setPauseOpen(false);
     sound.play('click');
     if (isLocalBotRoom) {
       startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, { maxRounds, botDifficulty, chaosEnabled });
@@ -476,6 +480,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
   const onQuickRematch = async () => {
     if (!roomCode) return;
+    setPauseOpen(false);
     sound.play('click');
     setBusy('rematch');
     if (isLocalBotRoom) {
@@ -739,6 +744,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           onQuickRematch={() => void onQuickRematch()}
           onRestart={() => void onStart()}
           onBackToLobby={() => {
+            setPauseOpen(false);
             stopLocalSimulation();
             setHud(null);
             setRoom((prev) => (prev ? { ...prev, status: 'lobby' } : prev));

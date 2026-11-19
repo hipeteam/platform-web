@@ -803,6 +803,7 @@ export class PartyPhysicsEngine {
         const victim = this.state.players.get(player.carriedPlayerId);
         if (!victim || victim.carriedPlayerId !== player.id || victim.eliminated || !victim.connected) {
           player.carriedPlayerId = null;
+      player.isBeingCarried = false;
         }
       }
       
@@ -841,11 +842,27 @@ export class PartyPhysicsEngine {
       const grabRisingEdge = grabHeld && !prevGrab;
       this.prevGrabState.set(id, grabHeld);
 
-      // A stunned/carried player can still mash but cannot move or attack.
+      const climbHeld = Boolean(input.climb);
+      const climbRising = climbHeld && !(this.prevClimbState.get(id) ?? false);
+      this.prevClimbState.set(id, climbHeld);
+
+      const rollHeld = Boolean(input.commandoRoll);
+      const rollRising = rollHeld && !(this.prevRollState.get(id) ?? false);
+      this.prevRollState.set(id, rollHeld);
+
+      const dropWeaponHeld = Boolean(input.dropWeapon);
+      const dropWeaponRising = dropWeaponHeld && !(this.prevDropWeaponState.get(id) ?? false);
+      this.prevDropWeaponState.set(id, dropWeaponHeld);
+
+      const throwHeld = Boolean(input.throwAction);
+      const throwRising = throwHeld && !(this.prevThrowState.get(id) ?? false);
+      this.prevThrowState.set(id, throwHeld);
+
+      // A stunned/carried victim can still mash but cannot move or attack; the carrier stays mobile.
       const isIncapacitated =
         player.actionState === 'stunned' ||
         player.actionState === 'ko_fly' ||
-        player.carriedPlayerId !== null ||
+        Boolean(player.isBeingCarried) ||
         player.hitstopRemaining > 0;
 
       // Skip physics if exhausted/hitstop (stunned handled below)
@@ -853,10 +870,10 @@ export class PartyPhysicsEngine {
         player.actionState === 'exhausted' ||
         player.hitstopRemaining > 0
       ) {
-        // Apply damping only — but allow a carried player to still be thrown.
+        // Apply damping only — but allow a carrier to still throw a carried rival.
         player.vx *= PLAYER_DAMPING;
         player.vy *= PLAYER_DAMPING;
-        if (player.carriedPlayerId && (grabRisingEdge || input.throwAction)) {
+        if (player.carriedPlayerId && !player.isBeingCarried && (grabRisingEdge || throwRising)) {
           this.applyThrow(player);
         }
       } else if (!isIncapacitated && (isScramble || phase === 'COUNTDOWN' || phase === 'ANNOUNCE')) {
@@ -870,13 +887,13 @@ export class PartyPhysicsEngine {
           player.actionTimer = 1.1;
         }
 
-        // Drop Weapon (F)
-        if (input.dropWeapon && player.heldItem !== 'none') {
+        // Drop Weapon (F) — rising edge only
+        if (dropWeaponRising && player.heldItem !== 'none') {
           this.applyDropWeapon(player);
         }
 
-        // Combo: Climb (Hold LMB + Spacebar)
-        if (input.climb) {
+        // Combo: Climb (Hold LMB + Spacebar) — rising edge only
+        if (climbRising && player.z < 1.6) {
           player.vz = 4.6;
           player.z = Math.max(player.z, 0.14);
           player.vx += Math.cos(player.yaw) * 2.2;
@@ -893,25 +910,23 @@ export class PartyPhysicsEngine {
           player.actionTimer = 0.25;
         }
 
-        // Combo: Commando Roll (Hold Left Shift + MMB / Scroll / C)
-        if (input.commandoRoll) {
+        // Combo: Commando Roll (Hold Left Shift + MMB / Scroll / C) — rising edge only
+        if (rollRising && player.stamina >= 16 && player.actionState !== 'dash') {
           this.applyCommandoRoll(player);
         }
 
-        // Dropkick (F when not holding)
+        // Dropkick (Spacebar + RMB)
         if (input.dropkick && player.actionState !== 'dropkick') {
           this.applyDropkick(player);
         }
 
-        // Kick (K)
-        if (input.kick && player.actionState !== 'kick') {
-          player.actionState = 'kick';
-          player.actionTimer = 0.24;
-          player.squashY = 0.9;
+        // Kick (RMB)
+        if (input.kick && player.actionState !== 'kick' && player.stamina >= 10) {
+          this.applyKick(player);
         }
 
-        // Throw (F while holding / LMB or RMB hold release)
-        if (input.throwAction) {
+        // Throw (Hold LMB + RMB) — rising edge only
+        if (throwRising) {
           if (player.carriedPlayerId || player.heldItem !== 'none') {
             this.applyThrow(player);
           } else if (player.actionState !== 'throw') {
@@ -921,8 +936,8 @@ export class PartyPhysicsEngine {
           }
         }
 
-        // Headbutt / Block (C or Ctrl)
-        if (input.headbutt && player.actionState !== 'headbutt') {
+        // Headbutt / Block (MMB / Wheel / C)
+        if (input.headbutt && player.actionState !== 'headbutt' && player.stamina >= 12) {
           this.applyHeadbutt(player);
         } else if (input.block && (player.actionTimer ?? 0) <= 0) {
           player.actionState = 'block';
@@ -930,19 +945,19 @@ export class PartyPhysicsEngine {
           player.actionState = 'idle';
         }
 
-        // Dash / Bump (Shift)
-        if ((input.bump || input.dash) && player.stamina >= STAMINA_COST_BUMP && player.actionState !== 'dash') {
+        // Dash / Belly Bump (explicit input.bump only — holding Shift sprint uses input.dash in movement)
+        if (input.bump && player.stamina >= STAMINA_COST_BUMP && player.actionState !== 'dash') {
           this.applyBump(player);
         }
 
-        // Left / Right Punch / Slap (LMB / RMB tap)
+        // Left / Right Punch / Slap (LMB tap)
         if (input.punchLeft && player.stamina >= STAMINA_COST_SLAP && player.actionState !== 'punch_l') {
           this.applySlap(player, 'left');
         } else if ((input.punchRight || input.slap) && player.stamina >= STAMINA_COST_SLAP && player.actionState !== 'punch_r' && player.actionState !== 'punch_l') {
           this.applySlap(player, 'right');
         }
 
-        // Left / Right Grab (LMB / RMB hold or Q / E)
+        // Left / Right Grab (LMB hold or Q / E)
         if (grabRisingEdge) {
           this.applyGrab(player, input);
         }
@@ -958,7 +973,7 @@ export class PartyPhysicsEngine {
         }
       } else if (isIncapacitated) {
         // Stunned / KO-flying players still carry knockback momentum across the arena!
-        if (!player.carriedPlayerId && player.hitstopRemaining <= 0) {
+        if (!player.isBeingCarried && player.hitstopRemaining <= 0) {
           player.x += player.vx * PHYSICS_DT;
           player.y += player.vy * PHYSICS_DT;
           const airDrag = player.actionState === 'ko_fly' ? 0.96 : PLAYER_DAMPING;
@@ -968,13 +983,10 @@ export class PartyPhysicsEngine {
           player.vx *= PLAYER_DAMPING;
           player.vy *= PLAYER_DAMPING;
         }
-        if (player.carriedPlayerId && player.z < 0.8 && (grabRisingEdge || input.throwAction)) {
-          this.applyThrow(player);
-        }
       }
 
       // Vertical jump/knockup gravity integration for non-carried players
-      if (!player.carriedPlayerId && (player.z > 0 || player.vz !== 0)) {
+      if (!player.isBeingCarried && (player.z > 0 || player.vz !== 0)) {
         const prevZ = player.z;
         player.z += player.vz * PHYSICS_DT;
         player.vz -= GRAVITY * PHYSICS_DT;
@@ -1159,7 +1171,13 @@ export class PartyPhysicsEngine {
 
   private applyMovementPhysics(player: PhysicsPlayerState, input: InputSnapshot, config: MapPhysicsConfig) {
     const stats = getPlushieStats(player.plushieId);
-    const maxSpeed = PLAYER_MAX_SPEED * stats.speedMul * (input.dash ? 1.15 : 1.0);
+    const isMoving = Math.abs(input.dx) > 0.01 || Math.abs(input.dy) > 0.01;
+    const isSprinting = Boolean(input.dash) && isMoving && player.stamina > 2;
+    if (isSprinting) {
+      player.stamina = Math.max(0, player.stamina - 10 * PHYSICS_DT);
+    }
+    const carryFactor = player.carriedPlayerId && !player.isBeingCarried ? 0.78 : 1.0;
+    const maxSpeed = PLAYER_MAX_SPEED * stats.speedMul * (isSprinting ? 1.28 : 1.0) * carryFactor;
     
     // Apply input acceleration
     if (input.dx !== 0 || input.dy !== 0) {
@@ -1282,6 +1300,92 @@ export class PartyPhysicsEngine {
     this.notifyStateChange();
   }
 
+  private applyMeleeConeStrike(
+    attacker: PhysicsPlayerState,
+    opts: {
+      range: number;
+      force: number;
+      lift: number;
+      dizzy: number;
+      heavy: boolean;
+      cause?: KillFeedEvent['cause'];
+    },
+  ): boolean {
+    const attackerStats = getPlushieStats(attacker.plushieId);
+    const fx = Math.cos(attacker.yaw);
+    const fy = Math.sin(attacker.yaw);
+    const reach = opts.range * attackerStats.reachMul;
+    let landed = false;
+
+    this.state.players.forEach((other, id) => {
+      if (id === attacker.id || !other.connected || other.eliminated || other.isBeingCarried) return;
+      const dx = other.x - attacker.x;
+      const dy = other.y - attacker.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > reach) return;
+      const nx = dist > 0.01 ? dx / dist : fx;
+      const ny = dist > 0.01 ? dy / dist : fy;
+      if (dist >= PLAYER_RADIUS * 2.1 && nx * fx + ny * fy < 0.35) return;
+
+      if ((other.puffReflectTimer ?? 0) > 0) {
+        attacker.vx -= nx * 5.8;
+        attacker.vy -= ny * 5.8;
+        attacker.vz = 1.2;
+        attacker.actionState = 'stunned';
+        attacker.dizzyUntil = Math.max(attacker.dizzyUntil, 0.7);
+        other.puffReflectTimer = 0;
+        this.recordHitAttribution(attacker, other, 'bonk');
+        this.triggerHitstop(0.06);
+        landed = true;
+        return;
+      }
+
+      const otherStats = getPlushieStats(other.plushieId);
+      const guardFactor = other.actionState === 'block' ? 0.45 : 1.0;
+      const force = ((opts.force * attackerStats.powerMul) / otherStats.weightMul) * guardFactor;
+      other.vx += nx * force;
+      other.vy += ny * force;
+      other.vz = Math.max(other.vz, opts.lift * guardFactor);
+      this.recordHitAttribution(other, attacker, opts.cause ?? 'bonk');
+
+      if (other.actionState === 'block') {
+        other.actionState = 'hit_react';
+        other.actionTimer = 0.2;
+        this.triggerHitstop(0.04);
+      } else {
+        other.actionState = opts.heavy ? 'ko_fly' : 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, opts.dizzy);
+        if (other.mashEscapeGrace <= 0) {
+          other.mashRemaining = Math.max(other.mashRemaining, 2.4);
+          other.mashPresses = 0;
+          other.mashRequired = 8;
+        }
+        this.triggerHitstop(opts.heavy ? 0.06 : 0.045);
+      }
+      landed = true;
+    });
+
+    return landed;
+  }
+
+  private applyKick(player: PhysicsPlayerState) {
+    if (player.stamina < 10) return;
+    player.stamina -= 10;
+    player.actionState = 'kick';
+    player.actionTimer = 0.24;
+    player.squashY = 0.9;
+    player.vx += Math.cos(player.yaw) * 2.4;
+    player.vy += Math.sin(player.yaw) * 2.4;
+    player.cameraImpulse = 0.55;
+    this.applyMeleeConeStrike(player, {
+      range: 1.35,
+      force: 4.4,
+      lift: 1.25,
+      dizzy: 0.75,
+      heavy: false,
+    });
+  }
+
   private applyDropkick(player: PhysicsPlayerState) {
     player.stamina = Math.max(0, player.stamina - 18);
     player.actionState = 'dropkick';
@@ -1292,6 +1396,13 @@ export class PartyPhysicsEngine {
     player.vz = 2.4;
     player.z = Math.max(player.z, 0.08);
     player.cameraImpulse = 0.75;
+    this.applyMeleeConeStrike(player, {
+      range: 1.5,
+      force: 5.4,
+      lift: 1.9,
+      dizzy: 1.15,
+      heavy: true,
+    });
   }
 
   private applyHeadbutt(player: PhysicsPlayerState) {
@@ -1301,6 +1412,14 @@ export class PartyPhysicsEngine {
     player.squashY = 0.86;
     player.vx += Math.cos(player.yaw) * 3.2;
     player.vy += Math.sin(player.yaw) * 3.2;
+    player.cameraImpulse = 0.7;
+    this.applyMeleeConeStrike(player, {
+      range: 1.25,
+      force: 4.8,
+      lift: 1.3,
+      dizzy: 1.0,
+      heavy: true,
+    });
   }
 
   private applySlap(player: PhysicsPlayerState, hand: 'left' | 'right' = 'right') {
@@ -1335,6 +1454,7 @@ export class PartyPhysicsEngine {
             other.vz = 1.6;
             other.actionState = 'ko_fly';
             other.dizzyUntil = Math.max(other.dizzyUntil, gadgetSpec.dizzy);
+            this.recordHitAttribution(other, player, 'weapon');
             if (other.mashEscapeGrace <= 0) {
               other.mashRemaining = Math.max(other.mashRemaining, 2.2);
               other.mashPresses = 0;
@@ -1342,6 +1462,23 @@ export class PartyPhysicsEngine {
             }
           }
         }
+      });
+    } else if (meleeSpec && player.itemUsesLeft > 0) {
+      this.applyMeleeConeStrike(player, {
+        range: 1.55,
+        force: meleeSpec.force,
+        lift: 1.9,
+        dizzy: meleeSpec.dizzy,
+        heavy: true,
+        cause: 'weapon',
+      });
+    } else {
+      this.applyMeleeConeStrike(player, {
+        range: 1.25,
+        force: 3.6,
+        lift: 0.95,
+        dizzy: 0.75,
+        heavy: false,
       });
     }
 
@@ -1367,13 +1504,13 @@ export class PartyPhysicsEngine {
       return;
     }
 
-    // 1) Try to grab a stunned/exhausted rival in range (Party Animals style carry).
+    // 1) Try to grab a stunned/dizzy/exhausted rival in range (Party Animals style carry).
     let grabbed: PhysicsPlayerState | null = null;
     this.state.players.forEach((other, id) => {
       if (grabbed) return;
       if (id === player.id) return;
-      if (!other.connected || other.mashEscapeGrace > 0) return;
-      if (other.actionState !== 'stunned' && other.actionState !== 'exhausted') return;
+      if (!other.connected || other.eliminated || other.isBeingCarried || other.mashEscapeGrace > 0) return;
+      if (other.actionState !== 'stunned' && other.actionState !== 'exhausted' && other.dizzyUntil <= 0.2) return;
       const dx = other.x - player.x;
       const dy = other.y - player.y;
       if (Math.sqrt(dx * dx + dy * dy) <= GRAB_RANGE) {
@@ -1383,9 +1520,11 @@ export class PartyPhysicsEngine {
     if (grabbed) {
       const victim = grabbed as PhysicsPlayerState;
       player.carriedPlayerId = victim.id;
+      player.isBeingCarried = false;
       player.actionState = 'grab';
       player.stamina = Math.max(0, player.stamina - 8);
       victim.carriedPlayerId = player.id;
+      victim.isBeingCarried = true;
       victim.actionState = 'grab';
       victim.mashRemaining = 3.5;
       victim.mashPresses = 0;
@@ -1433,11 +1572,14 @@ export class PartyPhysicsEngine {
     if (player.carriedPlayerId) {
       const victim = this.state.players.get(player.carriedPlayerId);
       player.carriedPlayerId = null;
+      player.isBeingCarried = false;
       player.actionState = 'throw';
+      player.actionTimer = 0.24;
       player.squashY = 0.8;
       player.hitstopRemaining = 0.04;
       if (victim) {
         victim.carriedPlayerId = null;
+        victim.isBeingCarried = false;
         victim.actionState = 'stunned';
         victim.dizzyUntil = 1.2;
         victim.mashRemaining = 0;
@@ -1446,6 +1588,7 @@ export class PartyPhysicsEngine {
         victim.vz = THROW_LIFT;
         victim.z = Math.max(victim.z, 0.2);
         victim.hitstopRemaining = 0.04;
+        this.recordHitAttribution(victim, player, 'bonk');
       }
       this.triggerHitstop(0.05);
       this.notifyStateChange();
@@ -1708,6 +1851,11 @@ export class PartyPhysicsEngine {
     const ghostCapable = this.state.mode === 'plushie_knockout' || this.state.mode === 'gummy_candy_rush';
     if (!ghostCapable || this.state.phase !== 'SCRAMBLE') return;
 
+    this.prevGrabState.clear();
+    this.prevClimbState.clear();
+    this.prevRollState.clear();
+    this.prevDropWeaponState.clear();
+    this.prevThrowState.clear();
     this.state.players.forEach((player) => {
       if (player.hauntCooldown > 0) {
         player.hauntCooldown = Math.max(0, player.hauntCooldown - PHYSICS_DT);
@@ -1767,6 +1915,16 @@ export class PartyPhysicsEngine {
     ) {
       player.connected = false; // becomes ghost
       player.eliminated = true;
+      if (player.carriedPlayerId) {
+        const partner = this.state.players.get(player.carriedPlayerId);
+        if (partner && partner.carriedPlayerId === player.id) {
+          partner.carriedPlayerId = null;
+          partner.isBeingCarried = false;
+          if (partner.actionState === 'grab') partner.actionState = 'idle';
+        }
+        player.carriedPlayerId = null;
+        player.isBeingCarried = false;
+      }
       player.actionState = 'stunned';
       player.dizzyUntil = 999; // permanent until next round
       player.vx = 0;
@@ -1895,8 +2053,8 @@ export class PartyPhysicsEngine {
         const a = players[i];
         const b = players[j];
 
-        // A carried player is positioned above its carrier — skip physical separation.
-        if (a.carriedPlayerId || b.carriedPlayerId) continue;
+        // A carried victim rides overhead — skip physical separation with their carrier or others.
+        if (a.isBeingCarried || b.isBeingCarried) continue;
         
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -1940,7 +2098,7 @@ export class PartyPhysicsEngine {
           const nx = dx / dist;
           const ny = dy / dist;
 
-          if (isAttacking(a.actionState)) {
+          if (isAttacking(a.actionState) && (b.lastHitAtTick ?? -1) < this.tick) {
             if ((b.puffReflectTimer ?? 0) > 0) {
               // Frog Puff Shield reflects knockback back onto attacker!
               a.vx -= nx * 5.8;
@@ -1975,7 +2133,7 @@ export class PartyPhysicsEngine {
               }
             }
           }
-          if (isAttacking(b.actionState)) {
+          if (isAttacking(b.actionState) && (a.lastHitAtTick ?? -1) < this.tick) {
             if ((a.puffReflectTimer ?? 0) > 0) {
               b.vx += nx * 5.8;
               b.vy += ny * 5.8;
@@ -2032,7 +2190,7 @@ export class PartyPhysicsEngine {
   /** A stunned/carried player mashes to shorten their stun or break free from a grab. */
   private handleMashInput(player: PhysicsPlayerState) {
     const stunned = player.actionState === 'stunned';
-    const carried = player.carriedPlayerId !== null;
+    const carried = Boolean(player.isBeingCarried && player.carriedPlayerId !== null);
     if (!stunned && !carried) return;
     // Start the mash window on the first mash press if it is not already running.
     if (player.mashRemaining <= 0) {
@@ -2063,10 +2221,12 @@ export class PartyPhysicsEngine {
         const carrier = this.state.players.get(player.carriedPlayerId);
         if (carrier && carrier.carriedPlayerId === player.id) {
           carrier.carriedPlayerId = null;
+          carrier.isBeingCarried = false;
           carrier.actionState = 'idle';
           carrier.stamina = Math.max(0, carrier.stamina - 10);
         }
         player.carriedPlayerId = null;
+        player.isBeingCarried = false;
       }
       this.notifyStateChange();
     } else {
@@ -2341,6 +2501,11 @@ export class PartyPhysicsEngine {
       { x: 7.0, y: 4.0 },
     ];
     let i = 0;
+    this.prevGrabState.clear();
+    this.prevClimbState.clear();
+    this.prevRollState.clear();
+    this.prevDropWeaponState.clear();
+    this.prevThrowState.clear();
     this.state.players.forEach((player) => {
       const sp = arenaSpawns[i % arenaSpawns.length];
       player.x = sp.x;
@@ -2356,6 +2521,7 @@ export class PartyPhysicsEngine {
       player.heldItem = 'none';
       player.itemUsesLeft = 0;
       player.carriedPlayerId = null;
+      player.isBeingCarried = false;
       player.mashRemaining = 0;
       player.mashPresses = 0;
       player.eliminated = false;
@@ -2484,7 +2650,12 @@ export class PartyPhysicsEngine {
       
       // Reset player positions
       let i = 0;
-      this.state.players.forEach((player) => {
+      this.prevGrabState.clear();
+    this.prevClimbState.clear();
+    this.prevRollState.clear();
+    this.prevDropWeaponState.clear();
+    this.prevThrowState.clear();
+    this.state.players.forEach((player) => {
         const spawnX = 2 + (i % 4) * 2.5;
         const spawnY = 2 + Math.floor(i / 4) * 3;
         player.x = spawnX;
@@ -2618,6 +2789,11 @@ export class PartyPhysicsEngine {
     this.onSnapshot = null;
     this.inputBuffer.clear();
     this.pendingInputs.clear();
+    this.prevGrabState.clear();
+    this.prevClimbState.clear();
+    this.prevRollState.clear();
+    this.prevDropWeaponState.clear();
+    this.prevThrowState.clear();
   }
 }
 

@@ -2413,9 +2413,9 @@ export class PartyPhysicsEngine {
       this.state.activeChaosCard = null;
     }
     this.updateGroundItems();
-    if (this.tick >= this.state.nextItemSpawnAtTick && this.state.groundItems.length < 4) {
+    if (this.tick >= this.state.nextItemSpawnAtTick && this.state.groundItems.length < 6) {
       this.spawnRandomItem();
-      const intervalSec = this.state.mode === 'plushie_knockout' ? 7 : 12;
+      const intervalSec = this.state.mode === 'plushie_knockout' ? 4 : 7;
       this.state.nextItemSpawnAtTick = this.tick + (intervalSec + Math.floor(Math.random() * 4)) * PHYSICS_TICK_HZ;
     }
   }

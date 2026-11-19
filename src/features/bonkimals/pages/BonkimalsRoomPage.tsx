@@ -232,7 +232,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     if (isLocalBotRoom) {
       const playerName = user?.displayName || readStorage('bonkimals_guest_name', 'Bạn');
       const localId = user?.id ?? 'guest_player';
-      setBotCount(3);
+      setBotCount(5);
       setRoom({
         room_code: roomCode, room_id: roomCode, host_player_id: localId, status: 'lobby',
         player_count: 1, max_players: 10, you_are_member: true, bot_count: 3, bot_difficulty: 'normal',

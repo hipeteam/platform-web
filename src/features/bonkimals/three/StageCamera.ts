@@ -11,10 +11,10 @@ export interface GroupFramingInput {
   hasFocus: boolean;
 }
 
-const DEFAULT_ORBIT_PITCH = 0.775;
+const DEFAULT_ORBIT_PITCH = 0.58;
 const MIN_ORBIT_PITCH = 0.24;
 const MAX_ORBIT_PITCH = 1.05;
-const BASE_ORBIT_RADIUS = Math.hypot(9.6, 9.8);
+const BASE_ORBIT_RADIUS = 10.4;
 const MIN_CAMERA_HEIGHT = 1.8;
 
 export class StageCamera {
@@ -118,19 +118,21 @@ export class StageCamera {
         : 4.5;
     const spread = Number.isFinite(rawSpread) ? rawSpread : 4.5;
 
-    let targetZoom = Math.max(0.86, Math.min(1.28, 0.82 + spread * 0.048));
+    let targetZoom = Math.max(0.76, Math.min(1.38, 0.72 + spread * 0.062));
+    const groupMidX = hasFiniteBounds ? (framing.minX + framing.maxX) * 0.5 : 0;
+    const groupMidZ = hasFiniteBounds ? (framing.minZ + framing.maxZ) * 0.5 : 0;
     let targetX =
       framing.hasFocus && Number.isFinite(framing.focusX)
-        ? framing.focusX
-        : hasFiniteBounds
-          ? (framing.minX + framing.maxX) * 0.15
-          : 0;
+        ? hasFiniteBounds
+          ? framing.focusX * 0.62 + groupMidX * 0.38
+          : framing.focusX
+        : groupMidX;
     let targetZCenter =
       framing.hasFocus && Number.isFinite(framing.focusZ)
-        ? framing.focusZ
-        : hasFiniteBounds
-          ? (framing.minZ + framing.maxZ) * 0.15
-          : 0;
+        ? hasFiniteBounds
+          ? framing.focusZ * 0.62 + groupMidZ * 0.38
+          : framing.focusZ
+        : groupMidZ;
 
     if (this.koPulseRemaining > 0) {
       const pulseWeight = Math.sin((this.koPulseRemaining / 0.55) * Math.PI);

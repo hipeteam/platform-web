@@ -146,9 +146,11 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(Math.abs(bones.spine.quaternion.angleTo(new THREE.Quaternion()))).toBeLessThan(1e-4);
     expect(Math.abs(bones.chest.quaternion.angleTo(q90Y))).toBeLessThan(1e-4);
 
-    // Partial slerp blend via muscleStrength
-    expect(computePhysicsBlendWeight('idle', 1.0)).toBeCloseTo(0.0, 4);
+    // Active-ragdoll blend floor: always retains server physics weight in idle & combat
+    expect(computePhysicsBlendWeight('idle', 1.0)).toBeCloseTo(0.22, 4);
     expect(computePhysicsBlendWeight('idle', 0.4)).toBeCloseTo(0.6, 4);
+    expect(computePhysicsBlendWeight('punch_l', 1.0)).toBeCloseTo(0.55, 4);
+    expect(computePhysicsBlendWeight('run', 1.0)).toBeCloseTo(0.55, 4);
     expect(computePhysicsBlendWeight('ragdoll', 1.0)).toBeGreaterThanOrEqual(0.96);
 
     // Legacy 6-bone fallback

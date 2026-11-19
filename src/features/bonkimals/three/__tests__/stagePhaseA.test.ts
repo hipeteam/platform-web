@@ -139,7 +139,7 @@ describe('Bonkimals Phase A: StageCamera, bright arena sky, and StageErrorBounda
     cam.startMatchIntro(true);
 
     expect(cam.getOrbitYaw()).toBe(0);
-    expect(cam.getOrbitPitch()).toBeCloseTo(0.775, 3);
+    expect(cam.getOrbitPitch()).toBeCloseTo(0.58, 3);
 
     // Apply horizontal + vertical mouse delta with sensitivity 1.0
     cam.applyOrbitDelta(100, -500, 1.0);

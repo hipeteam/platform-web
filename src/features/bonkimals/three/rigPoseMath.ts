@@ -163,7 +163,19 @@ export function computePhysicsBlendWeight(actionState: string, muscleStrength = 
   if (actionState === 'recovering') {
     return 1.0 - Math.min(muscle, 0.45);
   }
-  return 1.0 - muscle;
+  // Party Animals active-ragdoll feel: always blend server 12-bone physics into limbs/torso
+  // even when muscleStrength is 1.0 so punches, grabs, runs, and bumps carry real weight.
+  if (
+    actionState === 'idle' ||
+    actionState === 'idle_bored' ||
+    actionState === 'win' ||
+    actionState === 'lose' ||
+    actionState === 'celebrate' ||
+    actionState === 'emote'
+  ) {
+    return Math.max(0.22, 1.0 - muscle);
+  }
+  return Math.max(0.55, 1.0 - muscle);
 }
 
 export function blendTier1RigPoses(

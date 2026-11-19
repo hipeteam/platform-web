@@ -397,7 +397,9 @@ test.describe('AgentFlow admin pages', () => {
     const delBtn = page.getByRole('button', { name: /Xóa agent Reviewer Updated/i }).first()
     if (await delBtn.isVisible()) {
       await delBtn.click()
-      await page.getByRole('button', { name: /Xóa/ }).last().click()
+      const confirmDialog = page.getByRole('dialog')
+      await confirmDialog.getByLabel(/Nhập "Reviewer Updated" để xác nhận/).fill('Reviewer Updated')
+      await confirmDialog.getByRole('button', { name: 'Xóa', exact: true }).click()
       await expect(page.getByText('Reviewer Updated', { exact: true })).not.toBeVisible()
     }
   })

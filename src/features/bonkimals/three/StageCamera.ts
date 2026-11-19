@@ -76,8 +76,9 @@ export class StageCamera {
   updateLobby(camera: THREE.PerspectiveCamera): void {
     const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1;
     const zoomScale = this.computeAspectZoom(aspect);
-    camera.position.set(0, 1.28 * zoomScale, 4.95 * zoomScale);
-    camera.lookAt(0, 0.78, 0);
+    // Wide elevated overview so players see the full 3D arena + their plushie when picking maps
+    camera.position.set(0, 4.2 * zoomScale, 8.6 * zoomScale);
+    camera.lookAt(0, 0.55, 0);
   }
 
   updateTitle(camera: THREE.PerspectiveCamera, timeSec: number, reducedMotion: boolean): void {

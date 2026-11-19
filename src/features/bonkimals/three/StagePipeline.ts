@@ -113,8 +113,8 @@ export class StagePipeline {
     this.renderer.shadowMap.enabled = !this.isSoftwareGpu;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
-    // Neutral balanced exposure for soft matte plushies without blown-out highlights
-    this.renderer.toneMappingExposure = 0.96;
+    // Warm, bright, cozy exposure inspired by Birdie Bash & Party Animals
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setPixelRatio(this.currentDpr);
 
@@ -131,9 +131,9 @@ export class StagePipeline {
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 
-    // Soft balanced matte lighting: 1 HemisphereLight + 1 soft DirectionalLight (no rim glare)
-    const hemi = new THREE.HemisphereLight(0xfff8eb, isDark ? 0xa594b8 : 0x94a3b8, 0.62);
-    const key = new THREE.DirectionalLight(0xfff5e4, 0.72);
+    // Bright warm pastel lighting inspired by Birdie Bash & Party Animals
+    const hemi = new THREE.HemisphereLight(0xfffaf0, isDark ? 0xc4b5d8 : 0xdbeafe, 1.15);
+    const key = new THREE.DirectionalLight(0xfff8eb, 1.28);
     key.position.set(6, 14, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);

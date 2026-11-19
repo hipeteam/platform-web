@@ -53,9 +53,19 @@ export function PauseSettingsModal({
       fullWidth
       disablePortal={typeof document === 'undefined'}
       data-testid="bonkimals-pause-modal"
+      PaperProps={{
+        sx: {
+          borderRadius: '24px',
+          bgcolor: '#fffdfb',
+          color: '#1e293b',
+          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)',
+          px: 0.5,
+          py: 0.5,
+        },
+      }}
     >
-      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1 }}>
-        ⏸️ {vi ? 'Tạm dừng' : 'Paused'}
+      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: '#1e293b' }}>
+        {vi ? 'Tạm dừng' : 'Paused'}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -65,9 +75,30 @@ export function PauseSettingsModal({
             size="large"
             startIcon={<PlayArrowIcon />}
             onClick={onResume}
-            sx={{ borderRadius: '999px', fontWeight: 800 }}
+            sx={{
+              borderRadius: '999px',
+              fontWeight: 900,
+              py: 1.1,
+              background: 'linear-gradient(135deg, #f43f5e 0%, #ec4899 100%)',
+              boxShadow: '0 8px 20px rgba(244, 63, 94, 0.35)',
+              '&:hover': { background: 'linear-gradient(135deg, #e11d48 0%, #db2777 100%)' },
+            }}
           >
             {vi ? 'Tiếp tục' : 'Resume'}
+            <Box
+              component="span"
+              sx={{
+                ml: 1,
+                px: 0.75,
+                py: 0.15,
+                borderRadius: '6px',
+                fontSize: '0.68rem',
+                fontWeight: 800,
+                bgcolor: 'rgba(255,255,255,0.22)',
+              }}
+            >
+              ESC
+            </Box>
           </Button>
 
           <Divider />

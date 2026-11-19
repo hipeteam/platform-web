@@ -438,6 +438,20 @@ export class PlushieRigV2 implements Plushie3DRig {
   }
 
   private attachStaticFacialDetails(root: THREE.Object3D): void {
+    const isOriginalSdf =
+      this.speciesId === 'bo' ||
+      this.speciesId === 'miu' ||
+      this.speciesId === 'mochi' ||
+      this.speciesId === 'bep' ||
+      this.speciesId === 'com' ||
+      this.speciesId === 'bong' ||
+      this.speciesId === 'hatde' ||
+      this.speciesId === 'bu';
+    if (!isOriginalSdf) return;
+
+    // Offset matches LEG_EXTEND (+0.14m) applied when lengthening the 8 original SDF plushies in Blender 5.3
+    const legLiftY = this.skinnedMeshes.length > 0 ? 0.14 : 0;
+
     const smileMat = new THREE.MeshStandardMaterial({ color: 0x261a14, roughness: 0.55, metalness: 0.0, envMapIntensity: 0.0 });
     this.ownedMaterials.push(smileMat);
 
@@ -448,7 +462,7 @@ export class PlushieRigV2 implements Plushie3DRig {
         const fx = -0.15 + f * 0.30;
         const fy = 0.86 - Math.sin(f * Math.PI) * 0.045;
         const p = projectPointOntoSpeciesSurface(this.speciesId, fx, fy, 0.43, 0.006);
-        frogPoints.push(new THREE.Vector3(...p));
+        frogPoints.push(new THREE.Vector3(p[0], p[1] + legLiftY, p[2]));
       }
       const frogGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frogPoints), 20, 0.010, 8, false);
       this.ownedGeometries.push(frogGeo);
@@ -460,7 +474,11 @@ export class PlushieRigV2 implements Plushie3DRig {
         const p0 = projectPointOntoSpeciesSurface(this.speciesId, 0, mouthY, mouthZ, 0.005);
         const p1 = projectPointOntoSpeciesSurface(this.speciesId, side * 0.025, mouthY - 0.015, mouthZ, 0.005);
         const p2 = projectPointOntoSpeciesSurface(this.speciesId, side * 0.050, mouthY + 0.002, mouthZ - 0.01, 0.005);
-        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(...p0), new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(p0[0], p0[1] + legLiftY, p0[2]),
+          new THREE.Vector3(p1[0], p1[1] + legLiftY, p1[2]),
+          new THREE.Vector3(p2[0], p2[1] + legLiftY, p2[2]),
+        ]);
         const tubeGeo = new THREE.TubeGeometry(curve, 12, 0.007, 8, false);
         this.ownedGeometries.push(tubeGeo);
         root.add(new THREE.Mesh(tubeGeo, smileMat));
@@ -474,7 +492,7 @@ export class PlushieRigV2 implements Plushie3DRig {
       this.ownedGeometries.push(toothGeo);
       const tp = projectPointOntoSpeciesSurface(this.speciesId, 0, 0.855, 0.49, 0.004);
       const tooth = new THREE.Mesh(toothGeo, toothMat);
-      tooth.position.set(...tp);
+      tooth.position.set(tp[0], tp[1] + legLiftY, tp[2]);
       root.add(tooth);
     } else if (this.speciesId === 'bu') {
       const fangMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.0 });

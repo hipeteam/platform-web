@@ -35,43 +35,50 @@ import { mapPhysicsStateToLiveFrame } from '../BonkimalsDiorama3D';
 import { PartyPhysicsEngine } from '../../engine/partyPhysicsEngine';
 import { GUMMY_TILE_COLORS, PLUSHIES } from '../../theme';
 import { createPlushieRigV2 } from '../PlushieRigV2';
+import { getPlushieGlbUrl } from '../plushieGlbLoader';
 import { VfxSystem } from '../VfxSystem';
 import { StageCamera } from '../StageCamera';
 
 describe('Wave 5 Three.js rendering & rig pipeline', () => {
-  it('adapts fur shell count across desktop, mobile, reducedMotion, and low-tier GPU telemetry', () => {
-    const desktop = resolveFurShellConfig({ reducedMotion: false, isMobile: false, hardwareConcurrency: 8, maxTextureSize: 8192, avgFps: 60 });
+  it('disables glary fur shells by default and adapts when forceEnable is set', () => {
+    const defaultCfg = resolveFurShellConfig({ reducedMotion: false, isMobile: false, hardwareConcurrency: 8, maxTextureSize: 8192, avgFps: 60 });
+    expect(defaultCfg.enabled).toBe(false);
+    expect(defaultCfg.shellCount).toBe(0);
+    expect(defaultCfg.tier).toBe('disabled');
+
+    const desktop = resolveFurShellConfig({ forceEnable: true, reducedMotion: false, isMobile: false, hardwareConcurrency: 8, maxTextureSize: 8192, avgFps: 60 });
     expect(desktop.enabled).toBe(true);
     expect(desktop.shellCount).toBe(5);
     expect(desktop.tier).toBe('desktop');
 
-    const mobile = resolveFurShellConfig({ reducedMotion: false, isMobile: true, hardwareConcurrency: 4, maxTextureSize: 4096, avgFps: 58 });
+    const mobile = resolveFurShellConfig({ forceEnable: true, reducedMotion: false, isMobile: true, hardwareConcurrency: 4, maxTextureSize: 4096, avgFps: 58 });
     expect(mobile.enabled).toBe(true);
     expect(mobile.shellCount).toBe(3);
     expect(mobile.tier).toBe('mobile');
 
-    const highPlayerCount = resolveFurShellConfig({ reducedMotion: false, isMobile: false, actorCount: 10 });
+    const highPlayerCount = resolveFurShellConfig({ forceEnable: true, reducedMotion: false, isMobile: false, actorCount: 10 });
     expect(highPlayerCount.shellCount).toBe(3);
 
-    const reduced = resolveFurShellConfig({ reducedMotion: true, isMobile: false });
+    const reduced = resolveFurShellConfig({ forceEnable: true, reducedMotion: true, isMobile: false });
     expect(reduced.enabled).toBe(false);
     expect(reduced.shellCount).toBe(0);
 
-    const lowCpu = resolveFurShellConfig({ hardwareConcurrency: 2 });
-    const lowFps = resolveFurShellConfig({ avgFps: 40 });
-    const lowGpu = resolveFurShellConfig({ isLowTierGpu: true });
+    const lowCpu = resolveFurShellConfig({ forceEnable: true, hardwareConcurrency: 2 });
+    const lowFps = resolveFurShellConfig({ forceEnable: true, avgFps: 40 });
+    const lowGpu = resolveFurShellConfig({ forceEnable: true, isLowTierGpu: true });
     expect(lowCpu.enabled).toBe(false);
     expect(lowFps.enabled).toBe(false);
     expect(lowGpu.enabled).toBe(false);
   });
 
-  it('builds PlushieFurMaterial with matte plush sheen=0.95, sheenRoughness=0.42, zero emissive, lighter sheenColor, and instanced shells', () => {
+  it('builds PlushieFurMaterial as non-glare matte MeshStandardMaterial (roughness>=0.9, metalness=0, zero emissive/IBL)', () => {
     const baseHex = '#E59A4C';
     const mat = createPlushieFurMaterial({ baseHex });
-    expect(mat.sheen).toBe(0.95);
-    expect(mat.sheenRoughness).toBe(0.42);
-    expect(mat.emissiveIntensity).toBe(0.0);
+    expect(mat).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mat.roughness).toBeGreaterThanOrEqual(0.9);
     expect(mat.metalness).toBe(0.0);
+    expect(mat.envMapIntensity).toBe(0.0);
+    expect(mat.emissiveIntensity).toBe(0.0);
 
     const baseCol = new THREE.Color(baseHex);
     const sheenCol = computeLighterSheenColor(baseHex);
@@ -79,7 +86,11 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     const sheenLum = sheenCol.r * 0.299 + sheenCol.g * 0.587 + sheenCol.b * 0.114;
     expect(sheenLum).toBeGreaterThan(baseLum);
 
-    // Build minimal skinned mesh to verify instanced fur shell binding and disposal
+    // Keep consistent 9189916 GLB across LOD0 and LOD1 (no Wave-4 _lod1 pop-in)
+    expect(getPlushieGlbUrl('bo', 0)).toBe('/assets/bonkimals/models/bo.glb');
+    expect(getPlushieGlbUrl('bo', 1)).toBe('/assets/bonkimals/models/bo.glb');
+
+    // Build minimal skinned mesh to verify instanced fur shell binding and disposal when explicitly enabled
     const geo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
     const vCount = geo.attributes.position.count;
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(vCount * 4), 4));
@@ -96,7 +107,7 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     baseMesh.morphTargetDictionary = { blink: 0 };
     baseMesh.morphTargetInfluences = [0.25];
 
-    const shellCfg = resolveFurShellConfig({ isMobile: false });
+    const shellCfg = resolveFurShellConfig({ forceEnable: true, isMobile: false });
     const handle = createInstancedFurShellPass(baseMesh, shellCfg, { baseHex });
     expect(handle).not.toBeNull();
     expect(handle!.geometry.instanceCount).toBe(5);

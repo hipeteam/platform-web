@@ -83,6 +83,11 @@ Load only the `SKILL.md` required for the current task. All skills in `.agents/s
   - Enforce local CI parity automatically before push via `.githooks/pre-push` (mirrored in `.git/hooks/pre-push`; activate tracked hooks with `npm run prepare:hooks`).
 - Keep the API base URL environment-driven through `import.meta.env.VITE_API_URL || '/api'`.
 - Do not hardcode secrets, tokens, credentials, account IDs, production URLs, or API keys.
+
+## Auth store convention
+
+- Token state in `src/services/api.ts` is held by the `AuthTokenStore` singleton (`accessToken`, `loveLabToken`, `roles`, `scopes`, `refreshPromise`, `refreshIsForeground`) rather than bare module-level `let` bindings. All consumers use `getAccessToken`/`setAccessToken`/`clearAccessToken`/`getLoveLabToken`/`setLoveLabToken`/`clearLoveLabToken`/`refreshAuthSession`, so there is a single canonical token source (Phase 4). Do not reintroduce module-level token variables; add new auth state to the store instead.
+- Scoped claims live on the store: `setClaims(roles, scopes)`/`clearClaims()` plus `hasScope`/`hasRole`/`getRoles`/`getScopes`/`scopesForRoles`. `AuthContext` populates claims on `login`/`register`/`establishSession` and clears them on `clearSession`. Love Lab keeps its own isolated token slot (unlock/lock never mutates the main platform `accessToken`).
 - Preserve `Backlog2RedminePage` (`/backlog2redmine`), `AnimaArenaPage` (`/anima-arena*`, `/arena`), and existing routes unless scope removal is explicitly approved (`Pet World` and `Faction Survival` are approved for full removal).
 
 ## 5. Routing, Data, and UI Rules

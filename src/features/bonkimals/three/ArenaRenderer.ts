@@ -49,8 +49,8 @@ export class ArenaRenderer {
   private readonly candyGroup = new THREE.Group();
   private readonly landmarkGroup = new THREE.Group();
 
-  private koPlatform!: THREE.Mesh;
-  private koRing!: THREE.Mesh;
+  private koPlatform!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+  private koRing!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private waterSurgeMesh!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private giantCandyHolder = new THREE.Group();
   private giantCandyGlow!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -136,19 +136,19 @@ export class ArenaRenderer {
   private buildKnockoutArena(): void {
     this.knockoutGroup.visible = false;
     this.koPlatform = new THREE.Mesh(
-      this.trackGeo(new THREE.CylinderGeometry(4.4, 4.7, 0.45, 48)),
+      this.trackGeo(new THREE.CylinderGeometry(5.4, 5.7, 0.45, 48)),
       this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf4a261, roughness: 0.55, clearcoat: 0.18 })),
     );
-    this.koPlatform.position.set(0, -0.15, 0);
+    this.koPlatform.position.set(0, -0.17, 0);
     this.koPlatform.receiveShadow = true;
     this.koPlatform.castShadow = true;
 
     this.koRing = new THREE.Mesh(
-      this.trackGeo(new THREE.TorusGeometry(4.45, 0.18, 12, 48)),
+      this.trackGeo(new THREE.TorusGeometry(5.45, 0.18, 12, 48)),
       this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.35, emissive: 0xff4757, emissiveIntensity: 0.22 })),
     );
     this.koRing.rotation.x = Math.PI / 2;
-    this.koRing.position.set(0, 0.04, 0);
+    this.koRing.position.set(0, 0.05, 0);
 
     this.waterSurgeMesh = new THREE.Mesh(
       this.trackGeo(new THREE.PlaneGeometry(24, 20)),
@@ -289,10 +289,16 @@ export class ArenaRenderer {
     if (this.currentThemeKey === key) return;
     this.currentThemeKey = key;
     const pal = resolveMapThemePalette(mapId);
-    this.backdrop.setDeckColor(isDark ? 0x2f254a : pal.deckColor);
-    const sky = isDark ? pal.skyDark : pal.skyLight;
-    this.scene.background = new THREE.Color(sky);
-    this.scene.fog = new THREE.Fog(sky, 22, 56);
+    // Always keep bright warm arena floor & skybox colors instead of dark void navy
+    this.backdrop.setDeckColor(pal.deckColor);
+    const skyColor = new THREE.Color(pal.skyLight);
+    if (isDark) {
+      skyColor.lerp(new THREE.Color('#f5d9cf'), 0.2);
+    }
+    this.scene.background = skyColor;
+    this.scene.fog = new THREE.Fog(skyColor, 24, 60);
+    this.koPlatform.material.color.setHex(pal.floorColor);
+    this.koRing.material.color.setHex(pal.rimColor);
     this.waterSurgeMesh.material.color.setHex(pal.waterColor);
   }
 
@@ -370,12 +376,77 @@ export class ArenaRenderer {
       if (mapId === 'toy_train_station') {
         this.landmarkGroup.add(createInteractiveHazardObject('toy_train', this.landmarkGeos, this.landmarkMats));
       } else if (mapId === 'steaming_dimsum_table') {
-        [[2, 2], [10, 2], [2, 6], [10, 6]].forEach(([x, y]) => {
+        [[2.2, 2.0], [9.8, 2.0], [2.2, 6.0], [9.8, 6.0]].forEach(([x, y]) => {
           const s = createInteractiveHazardObject('steamer', this.landmarkGeos, this.landmarkMats);
           const p = worldToScene(x, y);
           s.position.set(p.sx, 0.12, p.sz);
           this.landmarkGroup.add(s);
         });
+      } else if (mapId === 'bouncy_arena') {
+        const padGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.14, 18);
+        const rimGeo = new THREE.TorusGeometry(0.54, 0.06, 8, 20);
+        const padMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.55 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.48 });
+        this.landmarkGeos.push(padGeo, rimGeo);
+        this.landmarkMats.push(padMat, rimMat);
+        [[3.2, 2.4], [8.8, 2.4], [3.2, 5.6], [8.8, 5.6]].forEach(([x, y]) => {
+          const g = new THREE.Group();
+          g.userData = { hazardType: 'bounce_pad' };
+          const pad = new THREE.Mesh(padGeo, padMat);
+          const rim = new THREE.Mesh(rimGeo, rimMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = 0.08;
+          g.add(pad, rim);
+          const p = worldToScene(x, y);
+          g.position.set(p.sx, 0.08, p.sz);
+          this.landmarkGroup.add(g);
+        });
+      } else if (mapId === 'velvet_valley') {
+        [[6.0, 1.6], [6.0, 6.4]].forEach(([x, y]) => {
+          const belt = createInteractiveHazardObject('conveyor_belt', this.landmarkGeos, this.landmarkMats);
+          const p = worldToScene(x, y);
+          belt.position.set(p.sx, 0.07, p.sz);
+          belt.scale.set(2.2, 0.6, 0.7);
+          this.landmarkGroup.add(belt);
+        });
+      } else if (mapId === 'cotton_peaks') {
+        [[1.4, 4.0], [10.6, 4.0]].forEach(([x, y], idx) => {
+          const fan = createInteractiveHazardObject('wind_fan', this.landmarkGeos, this.landmarkMats);
+          const p = worldToScene(x, y);
+          fan.position.set(p.sx, 0.35, p.sz);
+          fan.rotation.y = idx === 0 ? 0 : Math.PI;
+          fan.scale.setScalar(0.8);
+          this.landmarkGroup.add(fan);
+        });
+        const padGeo = new THREE.CylinderGeometry(0.5, 0.56, 0.14, 16);
+        const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+        this.landmarkGeos.push(padGeo);
+        this.landmarkMats.push(padMat);
+        [[3.2, 4.0], [8.8, 4.0]].forEach(([x, y]) => {
+          const pad = new THREE.Mesh(padGeo, padMat);
+          pad.userData = { hazardType: 'bounce_pad' };
+          const p = worldToScene(x, y);
+          pad.position.set(p.sx, 0.09, p.sz);
+          this.landmarkGroup.add(pad);
+        });
+      } else if (mapId === 'marshmallow_maze') {
+        const blockGeo = new THREE.BoxGeometry(0.95, 0.65, 0.95);
+        const blockMat = new THREE.MeshStandardMaterial({ color: 0xffe3ec, roughness: 0.82 });
+        this.landmarkGeos.push(blockGeo);
+        this.landmarkMats.push(blockMat);
+        [[4.5, 2.6], [7.5, 2.6], [4.5, 5.4], [7.5, 5.4]].forEach(([x, y]) => {
+          const block = new THREE.Mesh(blockGeo, blockMat);
+          block.userData = { hazardType: 'bounce_pad' };
+          const p = worldToScene(x, y);
+          block.position.set(p.sx, 0.34, p.sz);
+          block.castShadow = true;
+          this.landmarkGroup.add(block);
+        });
+        const belt = createInteractiveHazardObject('conveyor_belt', this.landmarkGeos, this.landmarkMats);
+        const center = worldToScene(6.0, 4.0);
+        belt.position.set(center.sx, 0.07, center.sz);
+        belt.scale.set(0.9, 0.6, 0.65);
+        this.landmarkGroup.add(belt);
       } else if (mapSpec) {
         for (let r = 0; r < mapSpec.height; r += 1) {
           for (let c = 0; c < mapSpec.width; c += 1) {
@@ -391,12 +462,18 @@ export class ArenaRenderer {
         }
       }
     }
-    if (!reduced && mapId === 'toy_train_station') {
-      this.landmarkGroup.children.forEach((child) => {
+    if (!reduced) {
+      this.landmarkGroup.children.forEach((child, idx) => {
         if (child.userData.hazardType === 'toy_train') {
           const a = timeSec * 0.65;
           child.position.set(Math.cos(a) * 4.2, 0.35, Math.sin(a) * 2.6);
           child.rotation.y = -a;
+        } else if (child.userData.hazardType === 'bounce_pad') {
+          const pulse = 1 + Math.sin(timeSec * 4.2 + idx) * 0.05;
+          child.scale.set(pulse, 1, pulse);
+        } else {
+          const blades = child.getObjectByName('fan_blades');
+          if (blades) blades.rotation.x += 0.25;
         }
       });
     }

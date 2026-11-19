@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type { GraphicsQuality } from '../lib/bonkimalsSettings';
 
 export interface PipelineTelemetry {
   fps: number;
@@ -12,27 +12,75 @@ export interface PipelineTelemetry {
   isMobile: boolean;
 }
 
+export interface StagePipelineOptions {
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
+  onFatalError?: (message: string) => void;
+}
+
 export class StagePipeline {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly options: StagePipelineOptions;
   private readonly composer: EffectComposer;
   private readonly renderPass: RenderPass;
   private readonly bloomPass: UnrealBloomPass;
   private readonly outputPass: OutputPass;
-  private readonly envTarget: THREE.WebGLRenderTarget;
+  private readonly keyLight: THREE.DirectionalLight;
   private readonly lights: THREE.Light[] = [];
 
   private currentDpr: number;
-  private readonly maxDpr: number;
+  private maxDpr: number;
+  private presetMaxDpr = 1.5;
+  private qualityPreset: GraphicsQuality = 'medium';
   private readonly isMobile: boolean;
   private lowTierGpu = false;
   private fpsSamples = 0;
   private fpsAccumTime = 0;
   private currentFps = 60;
   private lastAdaptAt = 0;
+  private lastWidth = 1;
+  private lastHeight = 1;
+  private contextLost = false;
+  private disposed = false;
+  private fatalReported = false;
+  private contextLostTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(canvas: HTMLCanvasElement, isDark: boolean, reducedMotion: boolean) {
+  private readonly handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (this.disposed || this.contextLost) return;
+    this.contextLost = true;
+    this.options.onContextLost?.();
+    if (this.contextLostTimer) clearTimeout(this.contextLostTimer);
+    this.contextLostTimer = setTimeout(() => {
+      if (!this.disposed && this.contextLost) {
+        this.reportFatal('WebGL context lost and did not restore');
+      }
+    }, 1500);
+  };
+
+  private readonly handleContextRestored = () => {
+    if (this.disposed) return;
+    if (this.contextLostTimer) {
+      clearTimeout(this.contextLostTimer);
+      this.contextLostTimer = null;
+    }
+    this.contextLost = false;
+    this.fatalReported = false;
+    this.resize(this.lastWidth, this.lastHeight);
+    this.options.onContextRestored?.();
+  };
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    isDark: boolean,
+    _reducedMotion: boolean,
+    options: StagePipelineOptions = {},
+  ) {
+    this.canvas = canvas;
+    this.options = options;
     this.isMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.maxDpr = Math.min(nativeDpr, this.isMobile ? 1.5 : 2.0);
@@ -40,31 +88,29 @@ export class StagePipeline {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
-    // Calibrated soft studio exposure to prevent washed-out sheen / blown-out textures
-    this.renderer.toneMappingExposure = isDark ? 0.94 : 0.92;
+    // Neutral balanced exposure for soft matte plushies without blown-out highlights
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setPixelRatio(this.currentDpr);
 
-    this.scene = new THREE.Scene();
-    const sky = isDark ? '#231942' : '#fce1d4';
-    this.scene.background = new THREE.Color(sky);
-    this.scene.fog = new THREE.Fog(sky, 22, 56);
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envTarget = pmrem.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envTarget.texture;
-    this.scene.environmentIntensity = isDark ? 0.58 : 0.70;
-    roomEnv.dispose();
-    pmrem.dispose();
+    this.scene = new THREE.Scene();
+    // Keep bright, warm sky backdrop in both light and dark UI modes (avoid dark void navy)
+    const sky = isDark ? '#f5d9cf' : '#fce1d4';
+    this.scene.background = new THREE.Color(sky);
+    this.scene.fog = new THREE.Fog(sky, 24, 60);
+    // Disable RoomEnvironment IBL to avoid specular/sheen glare on matte plushies
+    this.scene.environment = null;
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 
-    // Cozy studio pastel 3-point lighting: soft balanced ambient + directional key + gentle rim
-    const hemi = new THREE.HemisphereLight(isDark ? 0xffe8cc : 0xfff8eb, isDark ? 0x3b2d54 : 0x94a3b8, isDark ? 0.85 : 0.92);
-    const key = new THREE.DirectionalLight(0xfff5e4, 1.18);
+    // Soft balanced matte lighting: 1 HemisphereLight + 1 soft DirectionalLight (no rim glare)
+    const hemi = new THREE.HemisphereLight(0xfff8eb, isDark ? 0xa594b8 : 0x94a3b8, 0.62);
+    const key = new THREE.DirectionalLight(0xfff5e4, 0.72);
     key.position.set(6, 14, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -75,26 +121,62 @@ export class StagePipeline {
     key.shadow.camera.top = 10;
     key.shadow.camera.bottom = -10;
     key.shadow.bias = -0.0008;
-    const rim = new THREE.DirectionalLight(0xfff2dc, 0.52);
-    rim.position.set(-8, 6, -8);
+    this.keyLight = key;
 
-    this.lights.push(hemi, key, rim);
-    this.scene.add(hemi, key, rim);
+    this.lights.push(hemi, key);
+    this.scene.add(hemi, key);
 
-    // Post-processing: RenderPass -> subtle UnrealBloomPass -> OutputPass (AgX)
+    // Post-processing: RenderPass -> OutputPass (AgX); bloom disabled to eliminate glow/glare
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), reducedMotion ? 0 : 0.2, 0.42, 0.9);
-    this.bloomPass.enabled = !reducedMotion;
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0, 0.42, 0.9);
+    this.bloomPass.enabled = false;
     this.outputPass = new OutputPass();
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.outputPass);
   }
 
+  private reportFatal(message: string): void {
+    if (this.fatalReported || this.disposed) return;
+    this.fatalReported = true;
+    this.options.onFatalError?.(message);
+  }
+
+  setQualityPreset(quality: GraphicsQuality, width?: number, height?: number): void {
+    this.qualityPreset = quality;
+    const shadowsEnabled = quality !== 'low';
+    this.presetMaxDpr = quality === 'low' ? 1.0 : quality === 'medium' ? 1.5 : 2.0;
+
+    if (this.renderer.shadowMap.enabled !== shadowsEnabled) {
+      this.renderer.shadowMap.enabled = shadowsEnabled;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.keyLight.castShadow = shadowsEnabled;
+
+    const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const cap = this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr;
+    this.maxDpr = Math.min(nativeDpr, cap);
+    this.currentDpr = Math.min(this.maxDpr, Math.max(0.75, this.maxDpr));
+    this.resize(width ?? this.lastWidth, height ?? this.lastHeight);
+  }
+
+  getQualityPreset(): GraphicsQuality {
+    return this.qualityPreset;
+  }
+
   resize(width: number, height: number): void {
-    const w = Math.max(1, width);
-    const h = Math.max(1, height);
+    const w = Math.max(1, Number.isFinite(width) ? Math.round(width) : 1);
+    const h = Math.max(1, Number.isFinite(height) ? Math.round(height) : 1);
+    this.lastWidth = w;
+    this.lastHeight = h;
+    if (this.disposed || this.contextLost) return;
+
+    const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const cap = this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr;
+    this.maxDpr = Math.min(nativeDpr, cap);
+    this.currentDpr = Math.min(this.maxDpr, Math.max(0.75, this.currentDpr));
+
     this.renderer.setPixelRatio(this.currentDpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(this.currentDpr);
@@ -131,7 +213,6 @@ export class StagePipeline {
     const nextLowTier = this.currentFps < 46 && this.currentDpr <= 1.0;
     if (nextLowTier !== this.lowTierGpu) {
       this.lowTierGpu = nextLowTier;
-      this.bloomPass.enabled = !nextLowTier;
     }
 
     return {
@@ -142,17 +223,37 @@ export class StagePipeline {
     };
   }
 
-  render(): void {
-    this.composer.render();
+  render(): boolean {
+    if (this.disposed || this.contextLost) return false;
+    try {
+      const gl = this.renderer.getContext();
+      if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) {
+        this.contextLost = true;
+        this.options.onContextLost?.();
+        return false;
+      }
+      this.composer.render();
+      return true;
+    } catch (err) {
+      this.reportFatal(err instanceof Error ? err.message : 'WebGL render failed');
+      return false;
+    }
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.contextLostTimer) {
+      clearTimeout(this.contextLostTimer);
+      this.contextLostTimer = null;
+    }
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.lights.forEach((l) => {
       this.scene.remove(l);
       l.dispose();
     });
     this.scene.environment = null;
-    this.envTarget.dispose();
     this.renderPass.dispose();
     this.bloomPass.dispose();
     this.outputPass.dispose();

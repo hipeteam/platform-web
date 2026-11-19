@@ -4,7 +4,7 @@ import { Box } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PlushieRigV2 } from './PlushieRigV2';
-import { preloadAllPlushieGlbs } from './plushieGlbLoader';
+import { loadPlushieGlb, preloadAllPlushieGlbs } from './plushieGlbLoader';
 import { preloadAllWeaponsAndAccessories } from './WeaponAttachmentLoader';
 import { PLUSHIES } from '../theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -32,6 +32,12 @@ export function BonkimalsStage({
   gameMode = 'color_rush',
   mapId = 'gummy_spring_box',
   renderFrameRef,
+  cameraYawRef,
+  cameraSensitivity = 1.0,
+  graphicsQuality = 'medium',
+  paused = false,
+  onStageReady,
+  onWebglError,
 }: BonkimalsDiorama3DProps): React.JSX.Element {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -40,6 +46,7 @@ export function BonkimalsStage({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
+  const pipelineRef = React.useRef<StagePipeline | null>(null);
 
   const modeRef = React.useRef(mode);
   modeRef.current = mode;
@@ -51,20 +58,65 @@ export function BonkimalsStage({
   mapIdRef.current = mapId;
   const lobbySelRef = React.useRef({ plushieId, customColor, accessory });
   lobbySelRef.current = { plushieId, customColor, accessory };
+  const cameraYawPropRef = React.useRef(cameraYawRef);
+  cameraYawPropRef.current = cameraYawRef;
+  const cameraSensRef = React.useRef(cameraSensitivity);
+  cameraSensRef.current = cameraSensitivity;
+  const qualityRef = React.useRef(graphicsQuality);
+  qualityRef.current = graphicsQuality;
+  const pausedRef = React.useRef(paused);
+  pausedRef.current = paused;
+  const onStageReadyRef = React.useRef(onStageReady);
+  onStageReadyRef.current = onStageReady;
+  const onWebglErrorRef = React.useRef(onWebglError);
+  onWebglErrorRef.current = onWebglError;
 
   const lobbyYawRef = React.useRef(0.32);
   const lobbyVelRef = React.useRef(0);
   const draggingRef = React.useRef({ active: false, lastX: 0 });
 
   React.useEffect(() => {
+    if (paused && typeof document !== 'undefined' && document.pointerLockElement === canvasRef.current) {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // ignore pointer lock release errors
+      }
+    }
+  }, [paused]);
+
+  React.useEffect(() => {
+    const p = pipelineRef.current;
+    const c = containerRef.current;
+    if (p && c) {
+      p.setQualityPreset(graphicsQuality, c.clientWidth, c.clientHeight);
+    }
+  }, [graphicsQuality]);
+
+  React.useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) return;
 
+    let disposed = false;
+    let fatalError = false;
+    let readyNotified = false;
+    let initialAssetSettled = meshStyleRef.current !== '3d-glb';
+
     let pipeline: StagePipeline;
     try {
-      pipeline = new StagePipeline(canvas, isDark, reduced);
-    } catch {
+      pipeline = new StagePipeline(canvas, isDark, reduced, {
+        onFatalError: (reason) => {
+          fatalError = true;
+          onWebglErrorRef.current?.(reason);
+        },
+      });
+      pipeline.setQualityPreset(qualityRef.current, container.clientWidth, container.clientHeight);
+      pipelineRef.current = pipeline;
+    } catch (err) {
+      onWebglErrorRef.current?.(
+        err instanceof Error ? err.message : 'WebGL initialization failed',
+      );
       return;
     }
 
@@ -76,6 +128,17 @@ export function BonkimalsStage({
 
     preloadAllPlushieGlbs();
     preloadAllWeaponsAndAccessories();
+
+    const readyCapTimer = setTimeout(() => {
+      initialAssetSettled = true;
+    }, 1000);
+    if (!initialAssetSettled) {
+      void loadPlushieGlb(lobbySelRef.current.plushieId, 0)
+        .catch(() => undefined)
+        .finally(() => {
+          initialAssetSettled = true;
+        });
+    }
 
     const shadowTex = createSoftShadowTexture();
     const shadowGeo = new THREE.CircleGeometry(0.55, 24);
@@ -103,6 +166,17 @@ export function BonkimalsStage({
     window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
     window.addEventListener('keydown', unlockOnce, { once: true, passive: true });
 
+    const onMouseMove = (e: MouseEvent) => {
+      if (modeRef.current !== 'match' || pausedRef.current) return;
+      if (typeof document !== 'undefined' && document.pointerLockElement === canvas) {
+        stageCam.applyOrbitDelta(e.movementX, e.movementY, cameraSensRef.current);
+        if (cameraYawPropRef.current) {
+          cameraYawPropRef.current.current = stageCam.getOrbitYaw();
+        }
+      }
+    };
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+
     const updateSize = () => pipeline.resize(container.clientWidth, container.clientHeight);
     updateSize();
     const ro = new ResizeObserver(updateSize);
@@ -113,135 +187,169 @@ export function BonkimalsStage({
     const shakeVec = new THREE.Vector3();
 
     const animate = (now: number) => {
+      if (disposed || fatalError) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
       const activeMode = modeRef.current;
       const activeStyle = meshStyleRef.current;
 
-      if (activeMode !== prevMode) {
-        prevMode = activeMode;
-        if (activeMode === 'match') {
-          stageCam.startMatchIntro(reduced);
-          spatialAudio.startBgm('brawl');
-        } else {
-          spatialAudio.startBgm('lobby');
-          spatialAudio.setFinalSeconds(null);
-        }
-      }
-
-      const telemetry = pipeline.recordFrameAndAdapt(dt, t, container.clientWidth, container.clientHeight);
-      if (telemetry) {
-        isLowTierGpu = telemetry.isLowTierGpu;
-        isMobileTelemetry = telemetry.isMobile;
-        actorMgr.updateTelemetry({ reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, avgFps: telemetry.fps });
-      }
-      spatialAudio.setListenerPosition(camera.position.x, camera.position.y, camera.position.z);
-
-      if (activeMode === 'lobby') {
-        actorMgr.clearAll();
-        vfx.pruneDizzyStars(new Set());
-        stageCam.updateLobby(camera);
-        arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
-        lobbyShadow.visible = true;
-
-        const sel = lobbySelRef.current;
-        const desiredKey = `${sel.plushieId}:${sel.customColor ?? 'default'}:${activeStyle}`;
-        if (!lobbyRig || lobbyRigKey !== desiredKey) {
-          if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
-          const def = PLUSHIES.find((p) => p.id === sel.plushieId) ?? PLUSHIES[0];
-          lobbyRig = activeStyle === '3d-glb'
-            ? new PlushieRigV2(def, sel.customColor, { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry })
-            : createPlushie3DMesh(def, sel.customColor, activeStyle);
-          lobbyRig.group.scale.setScalar(0.8);
-          lobbyRig.group.position.set(0, 0.06, 0.55);
-          scene.add(lobbyRig.group);
-          lobbyRigKey = desiredKey;
-        }
-        lobbyRig.setAccessory(sel.accessory);
-        if (!draggingRef.current.active && Math.abs(lobbyVelRef.current) > 0.001) {
-          lobbyYawRef.current += lobbyVelRef.current * dt;
-          lobbyVelRef.current *= Math.pow(0.04, dt);
-        }
-        lobbyRig.group.rotation.y = lobbyYawRef.current;
-        if (lobbyRig instanceof PlushieRigV2) {
-          lobbyRig.updateFrame({ dt, timeSec: t, actionState: 'idle', speed: 0, yaw: lobbyYawRef.current, reducedMotion: reduced });
-        } else {
-          lobbyRig.update(t, { expression: 'idle', speed: 0, yawRad: lobbyYawRef.current, angularVel: lobbyVelRef.current });
-        }
-      } else if (activeMode === 'title') {
-        lobbyShadow.visible = false;
-        if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
-        stageCam.updateTitle(camera, t, reduced);
-        arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
-
-        const seen = new Set<string>();
-        DEMO_BOTS.forEach((bot, idx) => {
-          seen.add(bot.id);
-          const actor = actorMgr.getOrCreateActor(
-            bot.id, bot.plushieId, null, 'none', '', false, false, activeStyle, null,
-            { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry },
-          );
-          const angle = t * (0.85 + idx * 0.12) + bot.phase;
-          const tx = 6 + Math.cos(angle) * (2.6 + (idx % 2) * 1.1);
-          const ty = 4 + Math.sin(angle * 1.3) * 1.9;
-          const dx = tx - actor.x;
-          const dy = ty - actor.y;
-          actor.x += dx * Math.min(1, dt * 10);
-          actor.y += dy * Math.min(1, dt * 10);
-          const speed = Math.hypot(dx, dy) / Math.max(dt, 0.016);
-          actor.yaw += shortestAngleDiff(actor.yaw, Math.atan2(dx, dy)) * Math.min(1, dt * 12);
-          const pos = worldToScene(actor.x, actor.y);
-          actor.rig.group.position.set(pos.sx, 0.06, pos.sz);
-          actor.rig.group.rotation.y = actor.yaw;
-          actor.shadow.position.set(pos.sx, 0.065, pos.sz);
-          if (actor.rigV2) {
-            actor.rigV2.updateFrame({ dt, timeSec: t, actionState: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), vx: dx / dt, vz: dy / dt, yaw: actor.yaw, reducedMotion: reduced });
+      try {
+        if (activeMode !== prevMode) {
+          prevMode = activeMode;
+          if (activeMode === 'match') {
+            stageCam.startMatchIntro(reduced);
+            spatialAudio.startBgm('brawl');
           } else {
-            actor.rig.update(t, { expression: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), yawRad: actor.yaw, angularVel: 0 });
+            spatialAudio.startBgm('lobby');
+            spatialAudio.setFinalSeconds(null);
           }
-        });
-        Array.from(actorMgr.actors.keys()).forEach((id) => { if (!seen.has(id)) actorMgr.removeActor(id); });
-      } else {
-        lobbyShadow.visible = false;
-        if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
-
-        const frame = renderFrameRef?.current;
-        const simScale = vfx.consumeHitStop(dt) * stageCam.getKoTimeScale();
-        const simDt = dt * simScale;
-
-        if (frame?.roundTimeRemaining !== undefined || frame?.remainingSec !== undefined) {
-          spatialAudio.setFinalSeconds(frame.roundTimeRemaining ?? frame.remainingSec);
         }
-        if (frame?.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
-          vfx.spawnConfettiBurst(0, 2.8, 0, 42);
-          spatialAudio.playImpactSfx('crowd_cheer');
-        }
-        prevPhase = frame?.phase ?? '';
 
-        arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx);
-        const framing = actorMgr.syncMatchPlayers(
-          frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
-          camera, container, overlayRef.current,
-          { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, actorCount: frame?.players.length ?? 1 },
-          vfx, stageCam,
+        const telemetry = pipeline.recordFrameAndAdapt(dt, t, container.clientWidth, container.clientHeight);
+        if (telemetry) {
+          isLowTierGpu = telemetry.isLowTierGpu;
+          isMobileTelemetry = telemetry.isMobile;
+          actorMgr.updateTelemetry({ reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, avgFps: telemetry.fps });
+        }
+
+        if (activeMode === 'lobby') {
+          actorMgr.clearAll();
+          vfx.pruneDizzyStars(new Set());
+          stageCam.updateLobby(camera);
+          arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
+          lobbyShadow.visible = true;
+
+          const sel = lobbySelRef.current;
+          const desiredKey = `${sel.plushieId}:${sel.customColor ?? 'default'}:${activeStyle}`;
+          if (!lobbyRig || lobbyRigKey !== desiredKey) {
+            if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
+            const def = PLUSHIES.find((p) => p.id === sel.plushieId) ?? PLUSHIES[0];
+            lobbyRig = activeStyle === '3d-glb'
+              ? new PlushieRigV2(def, sel.customColor, { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry })
+              : createPlushie3DMesh(def, sel.customColor, activeStyle);
+            lobbyRig.group.scale.setScalar(0.8);
+            lobbyRig.group.position.set(0, 0.06, 0.55);
+            scene.add(lobbyRig.group);
+            lobbyRigKey = desiredKey;
+          }
+          lobbyRig.setAccessory(sel.accessory);
+          if (!draggingRef.current.active && Math.abs(lobbyVelRef.current) > 0.001) {
+            lobbyYawRef.current += lobbyVelRef.current * dt;
+            lobbyVelRef.current *= Math.pow(0.04, dt);
+          }
+          lobbyRig.group.rotation.y = lobbyYawRef.current;
+          if (lobbyRig instanceof PlushieRigV2) {
+            lobbyRig.updateFrame({ dt, timeSec: t, actionState: 'idle', speed: 0, yaw: lobbyYawRef.current, reducedMotion: reduced });
+          } else {
+            lobbyRig.update(t, { expression: 'idle', speed: 0, yawRad: lobbyYawRef.current, angularVel: lobbyVelRef.current });
+          }
+        } else if (activeMode === 'title') {
+          lobbyShadow.visible = false;
+          if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
+          stageCam.updateTitle(camera, t, reduced);
+          arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
+
+          const seen = new Set<string>();
+          DEMO_BOTS.forEach((bot, idx) => {
+            seen.add(bot.id);
+            const actor = actorMgr.getOrCreateActor(
+              bot.id, bot.plushieId, null, 'none', '', false, false, activeStyle, null,
+              { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry },
+            );
+            const angle = t * (0.85 + idx * 0.12) + bot.phase;
+            const tx = 6 + Math.cos(angle) * (2.6 + (idx % 2) * 1.1);
+            const ty = 4 + Math.sin(angle * 1.3) * 1.9;
+            const dx = tx - actor.x;
+            const dy = ty - actor.y;
+            actor.x += dx * Math.min(1, dt * 10);
+            actor.y += dy * Math.min(1, dt * 10);
+            const speed = Math.hypot(dx, dy) / Math.max(dt, 0.016);
+            actor.yaw += shortestAngleDiff(actor.yaw, Math.atan2(dx, dy)) * Math.min(1, dt * 12);
+            const pos = worldToScene(actor.x, actor.y);
+            actor.rig.group.position.set(pos.sx, 0.06, pos.sz);
+            actor.rig.group.rotation.y = actor.yaw;
+            actor.shadow.position.set(pos.sx, 0.065, pos.sz);
+            if (actor.rigV2) {
+              actor.rigV2.updateFrame({ dt, timeSec: t, actionState: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), vx: dx / dt, vz: dy / dt, yaw: actor.yaw, reducedMotion: reduced });
+            } else {
+              actor.rig.update(t, { expression: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), yawRad: actor.yaw, angularVel: 0 });
+            }
+          });
+          Array.from(actorMgr.actors.keys()).forEach((id) => { if (!seen.has(id)) actorMgr.removeActor(id); });
+        } else {
+          lobbyShadow.visible = false;
+          if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); lobbyRig = null; lobbyRigKey = ''; }
+
+          const frame = renderFrameRef?.current;
+          const simScale = vfx.consumeHitStop(dt) * stageCam.getKoTimeScale();
+          const simDt = dt * simScale;
+
+          if (frame?.roundTimeRemaining !== undefined || frame?.remainingSec !== undefined) {
+            spatialAudio.setFinalSeconds(frame.roundTimeRemaining ?? frame.remainingSec);
+          }
+          if (frame?.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
+            vfx.spawnConfettiBurst(0, 2.8, 0, 42);
+            spatialAudio.playImpactSfx('crowd_cheer');
+          }
+          prevPhase = frame?.phase ?? '';
+
+          arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx);
+          const framing = actorMgr.syncMatchPlayers(
+            frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
+            camera, container, overlayRef.current,
+            { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, actorCount: frame?.players.length ?? 1 },
+            vfx, stageCam,
+          );
+          vfx.update(dt);
+          vfx.getShakeOffset(shakeVec);
+          stageCam.updateMatch(camera, dt, framing, shakeVec);
+          if (cameraYawPropRef.current) {
+            cameraYawPropRef.current.current = stageCam.getOrbitYaw();
+          }
+        }
+
+        if (
+          Number.isFinite(camera.position.x) &&
+          Number.isFinite(camera.position.y) &&
+          Number.isFinite(camera.position.z)
+        ) {
+          try {
+            spatialAudio.setListenerPosition(camera.position.x, camera.position.y, camera.position.z);
+          } catch {
+            // Audio context issues must never halt the 3D render loop
+          }
+        }
+
+        const rendered = pipeline.render();
+        if (rendered && initialAssetSettled && !readyNotified) {
+          readyNotified = true;
+          onStageReadyRef.current?.();
+        }
+      } catch (err) {
+        fatalError = true;
+        onWebglErrorRef.current?.(
+          err instanceof Error ? err.message : '3D stage frame failed',
         );
-        vfx.update(dt);
-        vfx.getShakeOffset(shakeVec);
-        stageCam.updateMatch(camera, dt, framing, shakeVec);
+        return;
       }
 
-      pipeline.render();
-      rafId = requestAnimationFrame(animate);
+      if (!disposed && !fatalError) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
 
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
+      pipelineRef.current = null;
+      clearTimeout(readyCapTimer);
       cancelAnimationFrame(rafId);
       ro.disconnect();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
+      window.removeEventListener('mousemove', onMouseMove);
       spatialAudio.stopBgm();
       if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
       actorMgr.clearAll();
@@ -272,10 +380,24 @@ export function BonkimalsStage({
 
   const onPointerUp = () => { draggingRef.current.active = false; };
 
+  const onDoubleClick = () => {
+    if (mode !== 'match' || paused) return;
+    const canvas = canvasRef.current;
+    if (!canvas || typeof document === 'undefined') return;
+    if (document.pointerLockElement !== canvas) {
+      try {
+        void canvas.requestPointerLock?.();
+      } catch {
+        // ignore pointer-lock restrictions
+      }
+    }
+  };
+
   return (
     <Box
       ref={containerRef}
       data-testid={`bonkimals-diorama-${mode}`}
+      onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

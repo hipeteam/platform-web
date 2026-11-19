@@ -10,6 +10,7 @@ export interface FurShellTelemetryOptions {
   maxTextureSize?: number;
   avgFps?: number;
   actorCount?: number;
+  forceEnable?: boolean;
 }
 
 export interface FurShellConfig {
@@ -39,13 +40,15 @@ export function resolveFurShellConfig(options: FurShellTelemetryOptions = {}): F
     maxTextureSize,
     avgFps,
     actorCount = 1,
+    forceEnable = false,
   } = options;
 
   const lowCpu = hardwareConcurrency !== undefined && hardwareConcurrency <= 2;
   const lowTex = maxTextureSize !== undefined && maxTextureSize < 4096;
   const lowFps = avgFps !== undefined && avgFps < 45;
 
-  if (reducedMotion || isLowTierGpu || lowCpu || lowTex || lowFps) {
+  // Phase D: disable fur shells by default for clean matte plush silhouettes without glare/noise
+  if (!forceEnable || reducedMotion || isLowTierGpu || lowCpu || lowTex || lowFps) {
     return { enabled: false, shellCount: 0, furLength: 0, furDroop: 0, tier: 'disabled' };
   }
 

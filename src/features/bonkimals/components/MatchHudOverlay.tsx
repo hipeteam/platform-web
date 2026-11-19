@@ -2,15 +2,30 @@ import React from 'react';
 import { Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import type { BonkimalsAction } from '../hooks/useBonkimalsSocket';
-import { COLOR_RUSH_SHAPE_ICONS, GUMMY_TILE_COLORS, normalizeAccessoryForAvatar, type HCSocketAccessoryId } from '../theme';
+import { useDeviceInputMode, type DeviceInputMode } from '../hooks/useDeviceInputMode';
+import { COLOR_RUSH_SHAPE_ICONS, GUMMY_TILE_COLORS, PLUSHIES, normalizeAccessoryForAvatar, type HCSocketAccessoryId } from '../theme';
 import { BMInputFlags, type PartyCupStanding } from '../transport/roomSnapshot';
 import type { HCEnginePlayer, HCGameMode, HCPlushieId } from '../types';
+import { AnimationDebugPanel, isDebugAnimUrlEnabled } from './AnimationDebugPanel';
 import { ChaosCardOverlay, type ChaosCardView } from './ChaosCardOverlay';
+import { CountdownOverlay } from './CountdownOverlay';
+import { DesktopKeyHints } from './DesktopKeyHints';
 import { EmoteWheelHud, type ActiveEmoteToast } from './EmoteWheelHud';
 import { PartyCupManager } from './PartyCupManager';
+import { PhaseBanner } from './PhaseBanner';
 import { ResultsPodium, type PodiumPlacement } from './ResultsPodium';
 import { StaminaRingHud } from './StaminaRingHud';
 import { VirtualJoystick } from './VirtualJoystick';
+
+export interface KillFeedItem {
+  id: string;
+  victimId: string;
+  victimName: string;
+  killerId?: string | null;
+  killerName?: string | null;
+  cause: 'ring_out' | 'bonk' | 'hazard' | 'weapon';
+  timestamp: number;
+}
 
 export interface MatchHudSnapshot {
   mode: HCGameMode;
@@ -39,9 +54,25 @@ export interface MatchHudSnapshot {
   waterAlert?: boolean;
   partyCupStandings?: PartyCupStanding[];
   placements: PodiumPlacement[];
+  killFeed?: KillFeedItem[];
+  roundWinnerName?: string | null;
+  roundWinnerId?: string | null;
+  aliveCount?: number;
+  totalCount?: number;
+  countdownSec?: number | null;
+  playerRoster?: Array<{
+    id: string;
+    name: string;
+    plushieId: string;
+    score: number;
+    roundWins: number;
+    eliminated: boolean;
+    dizzy: number;
+    isBot?: boolean;
+  }>;
 }
 
-interface MatchHudOverlayProps {
+export interface MatchHudOverlayProps {
   vi: boolean;
   hud: MatchHudSnapshot;
   meId: string | null;
@@ -54,6 +85,7 @@ interface MatchHudOverlayProps {
   emoteWheelOpen: boolean;
   recentEmote: ActiveEmoteToast | null;
   chargeProgress: number;
+  inputModeOverride?: DeviceInputMode;
   onJoystickMove: (dx: number, dy: number) => void;
   onTriggerAction: (action: BonkimalsAction) => void;
   onHoldAction: (flag: number, pressed: boolean) => void;
@@ -69,7 +101,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
   const {
     vi, hud, meId, busy, skillsEnabled, reducedMotion,
     selectedPlushieId, selectedColor, selectedAccessory,
-    emoteWheelOpen, recentEmote, chargeProgress,
+    emoteWheelOpen, recentEmote, chargeProgress, inputModeOverride,
     onJoystickMove, onTriggerAction, onHoldAction,
     onToggleEmoteWheel, onSelectEmote, onCloseEmoteWheel,
     onQuickRematch, onRestart, onBackToLobby,
@@ -78,6 +110,25 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [cupOpen, setCupOpen] = React.useState(false);
+  const detectedInputMode = useDeviceInputMode();
+  const isTouchMode = (inputModeOverride ?? detectedInputMode) === 'touch';
+  const showAnimDebug = Boolean(import.meta.env.DEV && isDebugAnimUrlEnabled());
+
+  const prevPhaseRef = React.useRef<string>(hud.phase);
+  const [showBonk, setShowBonk] = React.useState(false);
+  React.useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = hud.phase;
+    if (prev === 'COUNTDOWN' && hud.phase === 'SCRAMBLE') {
+      setShowBonk(true);
+      const t = setTimeout(() => setShowBonk(false), 850);
+      return () => clearTimeout(t);
+    }
+    if (hud.phase === 'COUNTDOWN' || hud.phase === 'FINISHED') {
+      setShowBonk(false);
+    }
+    return undefined;
+  }, [hud.phase]);
 
   const panelSx = {
     borderRadius: '20px',
@@ -165,7 +216,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
               />
             )}
 
-            {hud.partyCupMode && (
+            {hud.partyCupMode && hud.mode !== 'plushie_knockout' && (
               <Chip
                 data-testid="bonkimals-party-cup-btn"
                 size="small"
@@ -195,7 +246,134 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         </Stack>
       </Box>
 
+      {/* Top-Left Live Scoreboard */}
+      {hud.phase !== 'FINISHED' && ((hud.playerRoster && hud.playerRoster.length > 0) || hud.placements.length > 0) && (
+        <Paper
+          data-testid="bonkimals-live-scoreboard"
+          elevation={0}
+          sx={{
+            ...panelSx,
+            position: 'absolute',
+            top: { xs: 56, sm: 54 },
+            left: 10,
+            zIndex: 5,
+            px: 1.1,
+            py: 0.75,
+            width: { xs: 146, sm: 188 },
+            pointerEvents: 'none',
+          }}
+        >
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
+            <Typography sx={{ fontSize: '0.66rem', fontWeight: 900, letterSpacing: '0.04em', color: 'text.secondary' }}>
+              {vi ? 'ĐẤU TRƯỜNG' : 'ARENA'}
+            </Typography>
+            {typeof hud.aliveCount === 'number' && typeof hud.totalCount === 'number' && (
+              <Typography sx={{ fontSize: '0.66rem', fontWeight: 900, color: 'success.main' }}>
+                {hud.aliveCount}/{hud.totalCount}
+              </Typography>
+            )}
+          </Stack>
+          <Stack spacing={0.35}>
+            {(hud.playerRoster && hud.playerRoster.length > 0
+              ? hud.playerRoster
+              : hud.placements.map((p) => ({
+                  id: p.player_id,
+                  name: p.display_name ?? p.player_id,
+                  plushieId: 'bo',
+                  score: p.score ?? 0,
+                  roundWins: p.safe_rounds ?? 0,
+                  eliminated: false,
+                  dizzy: 0,
+                }))
+            ).slice(0, 6).map((row) => {
+              const isMe = row.id === meId;
+              const pl = PLUSHIES.find((p) => p.id === row.plushieId) ?? PLUSHIES[0];
+              return (
+                <Stack
+                  key={row.id}
+                  direction="row"
+                  alignItems="center"
+                  spacing={0.5}
+                  sx={{
+                    opacity: row.eliminated ? 0.5 : 1,
+                    bgcolor: isMe ? (isDark ? 'rgba(56,189,248,0.16)' : 'rgba(3,105,161,0.1)') : 'transparent',
+                    borderRadius: 1,
+                    px: 0.4,
+                    py: 0.15,
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.78rem', lineHeight: 1 }}>{pl.emoji}</Typography>
+                  <Typography sx={{ fontSize: '0.68rem', fontWeight: isMe ? 900 : 700, flexGrow: 1, textDecoration: row.eliminated ? 'line-through' : 'none' }} noWrap>
+                    {row.name}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.68rem', fontWeight: 900, color: row.eliminated ? 'error.main' : 'warning.main' }}>
+                    {row.eliminated ? 'KO' : `${row.roundWins}🏆`}
+                  </Typography>
+                </Stack>
+              );
+            })}
+          </Stack>
+        </Paper>
+      )}
+
+      {/* Top-Right Kill-Feed Toasts */}
+      {hud.phase !== 'FINISHED' && hud.killFeed && hud.killFeed.length > 0 && (
+        <Stack
+          data-testid="bonkimals-kill-feed"
+          spacing={0.5}
+          alignItems="flex-end"
+          sx={{
+            position: 'absolute',
+            top: { xs: 56, sm: 54 },
+            right: 10,
+            zIndex: 5,
+            pointerEvents: 'none',
+            maxWidth: { xs: 170, sm: 240 },
+          }}
+        >
+          {hud.killFeed.slice(-4).map((kf) => {
+            const causeIcon = kf.cause === 'weapon' ? '🔨' : kf.cause === 'hazard' ? '⚠️' : kf.cause === 'ring_out' ? '🌊' : '💥';
+            return (
+              <Paper
+                key={kf.id}
+                elevation={0}
+                sx={{
+                  ...panelSx,
+                  borderRadius: '999px',
+                  px: 1.1,
+                  py: 0.3,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                }}
+              >
+                <Typography sx={{ fontSize: '0.7rem', fontWeight: 800 }} noWrap>
+                  {kf.killerName ? `${kf.killerName} ${causeIcon} ${kf.victimName}` : `${causeIcon} ${kf.victimName} KO`}
+                </Typography>
+              </Paper>
+            );
+          })}
+        </Stack>
+      )}
+
+      <CountdownOverlay
+        remaining={hud.phase === 'COUNTDOWN' ? (hud.countdownSec ?? hud.remainingSec) : null}
+        showBonk={showBonk}
+      />
+
+      <PhaseBanner
+        state={hud.phase}
+        safeColor={hud.safeColor}
+        safeLabel={safeGlyph || (colorKey ? colorKey.slice(0, 1).toUpperCase() : '')}
+        roundNumber={hud.roundNumber}
+        roundWinnerName={hud.roundWinnerName}
+        activeChaosCard={hud.activeChaosCard}
+        vi={vi}
+      />
+
       <ChaosCardOverlay card={hud.activeChaosCard ?? null} reducedMotion={reducedMotion} topOffset={74} />
+
+      {showAnimDebug && <AnimationDebugPanel />}
 
       {hud.phase !== 'FINISHED' && !hud.eliminated && (
         <StaminaRingHud
@@ -225,7 +403,9 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         <Box sx={{ position: 'absolute', bottom: { xs: 140, sm: 98 }, left: '50%', transform: 'translateX(-50%)', zIndex: 7, pointerEvents: 'none' }}>
           <Paper elevation={0} sx={{ ...panelSx, borderRadius: '999px', px: 2, py: 0.7, border: '2px solid', borderColor: 'warning.main' }}>
             <Typography sx={{ fontWeight: 900, fontSize: '0.8rem', textAlign: 'center' }}>
-              {vi ? 'Giãy thoát! Nhấn SPACE / TAP' : 'Mash SPACE / TAP'}
+              {isTouchMode
+                ? (vi ? 'Giãy thoát! Chạm liên tục' : 'Tap rapidly to break free!')
+                : (vi ? 'Giãy thoát! Nhấn SPACE liên tục' : 'Mash SPACE to break free!')}
             </Typography>
           </Paper>
         </Box>
@@ -239,8 +419,17 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         vi={vi}
       />
 
-      {/* Bottom Controls (320px safe) */}
-      {hud.phase !== 'FINISHED' && (
+      {/* Bottom Controls: Touch-only HUD on coarse-pointer devices; non-clickable key-cap hints on Desktop */}
+      {hud.phase !== 'FINISHED' && !isTouchMode && (
+        <DesktopKeyHints
+          vi={vi}
+          skillsEnabled={skillsEnabled}
+          eliminated={Boolean(hud.eliminated)}
+          mashActive={Boolean(hud.mash && hud.mash.remaining > 0)}
+        />
+      )}
+
+      {hud.phase !== 'FINISHED' && isTouchMode && (
         <Box
           data-testid="bonkimals-touch-hud"
           sx={{
@@ -331,6 +520,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
               plushieIdOverride={selectedPlushieId as HCPlushieId}
               customColor={selectedColor}
               selectedAccessory={normalizeAccessoryForAvatar(selectedAccessory)}
+              arenaMode={hud.mode === 'plushie_knockout'}
             />
             <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
               <Button variant="contained" onClick={onQuickRematch} disabled={busy === 'rematch'} sx={{ borderRadius: '999px', fontWeight: 800 }}>

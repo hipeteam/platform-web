@@ -19,14 +19,24 @@ interface BufferedSnapshot {
 export const RENDER_DELAY_MS = 85;
 const MAX_SNAPSHOT_BUFFER = 6;
 
+function safeNum(v: number, fallback = 0): number {
+  return Number.isFinite(v) ? v : fallback;
+}
+
 function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+  const sa = safeNum(a);
+  const sb = safeNum(b, sa);
+  const st = Math.max(0, Math.min(1, safeNum(t, 1)));
+  return sa + (sb - sa) * st;
 }
 
 function lerpAngle(a: number, b: number, t: number): number {
-  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  const sa = safeNum(a);
+  const sb = safeNum(b, sa);
+  const st = Math.max(0, Math.min(1, safeNum(t, 1)));
+  let diff = ((sb - sa + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * t;
+  return sa + diff * st;
 }
 
 export function slerpQuat(
@@ -34,32 +44,42 @@ export function slerpQuat(
   b: readonly [number, number, number, number],
   t: number,
 ): [number, number, number, number] {
-  let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-  const bx = dot < 0 ? -b[0] : b[0];
-  const by = dot < 0 ? -b[1] : b[1];
-  const bz = dot < 0 ? -b[2] : b[2];
-  const bw = dot < 0 ? -b[3] : b[3];
+  const ax = safeNum(a[0], 0);
+  const ay = safeNum(a[1], 0);
+  const az = safeNum(a[2], 0);
+  const aw = safeNum(a[3], 1);
+  const rbx = safeNum(b[0], 0);
+  const rby = safeNum(b[1], 0);
+  const rbz = safeNum(b[2], 0);
+  const rbw = safeNum(b[3], 1);
+  const st = Math.max(0, Math.min(1, safeNum(t, 1)));
+
+  let dot = ax * rbx + ay * rby + az * rbz + aw * rbw;
+  const bx = dot < 0 ? -rbx : rbx;
+  const by = dot < 0 ? -rby : rby;
+  const bz = dot < 0 ? -rbz : rbz;
+  const bw = dot < 0 ? -rbw : rbw;
   dot = Math.min(1, Math.abs(dot));
 
   if (dot > 0.9995) {
-    const lx = lerp(a[0], bx, t);
-    const ly = lerp(a[1], by, t);
-    const lz = lerp(a[2], bz, t);
-    const lw = lerp(a[3], bw, t);
+    const lx = lerp(ax, bx, st);
+    const ly = lerp(ay, by, st);
+    const lz = lerp(az, bz, st);
+    const lw = lerp(aw, bw, st);
     const len = Math.hypot(lx, ly, lz, lw) || 1;
     return [lx / len, ly / len, lz / len, lw / len];
   }
   const theta0 = Math.acos(dot);
-  const theta = theta0 * t;
+  const theta = theta0 * st;
   const sinTheta = Math.sin(theta);
-  const sinTheta0 = Math.sin(theta0);
+  const sinTheta0 = Math.sin(theta0) || 1;
   const s0 = Math.cos(theta) - (dot * sinTheta) / sinTheta0;
   const s1 = sinTheta / sinTheta0;
   return [
-    s0 * a[0] + s1 * bx,
-    s0 * a[1] + s1 * by,
-    s0 * a[2] + s1 * bz,
-    s0 * a[3] + s1 * bw,
+    s0 * ax + s1 * bx,
+    s0 * ay + s1 * by,
+    s0 * az + s1 * bz,
+    s0 * aw + s1 * bw,
   ];
 }
 
@@ -196,45 +216,58 @@ export function interpolateSnapshots(
   };
 }
 
-export function useSnapshotInterpolation() {
-  const bufferRef = useRef<BufferedSnapshot[]>([]);
+export class SnapshotBuffer {
+  private readonly buf: BufferedSnapshot[] = [];
 
-  const resetBuffer = useCallback(() => {
-    bufferRef.current = [];
-  }, []);
+  reset(): void {
+    this.buf.length = 0;
+  }
 
-  const pushSnapshot = useCallback((snapshot: RoomSnapshot) => {
-    const now = performance.now();
-    const buf = bufferRef.current;
-    const prev = buf[buf.length - 1]?.snapshot;
-    if (
-      prev &&
-      (prev.room_code !== snapshot.room_code ||
+  size(): number {
+    return this.buf.length;
+  }
+
+  /**
+   * Push a snapshot into the interpolation ring buffer.
+   * - Resets cleanly on room, phase, or round transitions.
+   * - Drops stale or out-of-order ticks within the same phase & round.
+   * Returns `true` if accepted, `false` if dropped as stale.
+   */
+  push(snapshot: RoomSnapshot, receivedAt = performance.now()): boolean {
+    const prev = this.buf[this.buf.length - 1]?.snapshot;
+    if (prev) {
+      const transitioned =
+        prev.room_code !== snapshot.room_code ||
         prev.phase !== snapshot.phase ||
-        snapshot.tick < prev.tick)
-    ) {
-      buf.length = 0;
+        prev.round_number !== snapshot.round_number;
+
+      if (transitioned) {
+        this.buf.length = 0;
+      } else if (snapshot.tick <= prev.tick) {
+        // Ignore stale or duplicate out-of-order snapshot inside the same round/phase
+        return false;
+      }
     }
 
-    buf.push({ snapshot, receivedAt: now });
-    while (buf.length > MAX_SNAPSHOT_BUFFER) {
-      buf.shift();
+    this.buf.push({ snapshot, receivedAt });
+    while (this.buf.length > MAX_SNAPSHOT_BUFFER) {
+      this.buf.shift();
     }
-  }, []);
+    return true;
+  }
 
-  const getInterpolated = useCallback((): RoomSnapshot | null => {
-    const buf = bufferRef.current;
-    if (buf.length === 0) return null;
-    if (buf.length === 1) return buf[0].snapshot;
+  getInterpolated(nowMs = performance.now()): RoomSnapshot | null {
+    if (this.buf.length === 0) return null;
+    if (this.buf.length === 1) return this.buf[0].snapshot;
 
-    const renderTime = performance.now() - RENDER_DELAY_MS;
-    if (renderTime <= buf[0].receivedAt) {
-      return buf[0].snapshot;
+    const renderTime = nowMs - RENDER_DELAY_MS;
+    if (renderTime <= this.buf[0].receivedAt) {
+      return this.buf[0].snapshot;
     }
 
-    for (let i = buf.length - 1; i > 0; i -= 1) {
-      const to = buf[i];
-      const from = buf[i - 1];
+    for (let i = this.buf.length - 1; i > 0; i -= 1) {
+      const to = this.buf[i];
+      const from = this.buf[i - 1];
       if (renderTime >= from.receivedAt && renderTime <= to.receivedAt) {
         const duration = to.receivedAt - from.receivedAt;
         const t = duration > 0 ? (renderTime - from.receivedAt) / duration : 1;
@@ -242,7 +275,23 @@ export function useSnapshotInterpolation() {
       }
     }
 
-    return buf[buf.length - 1].snapshot;
+    return this.buf[this.buf.length - 1].snapshot;
+  }
+}
+
+export function useSnapshotInterpolation() {
+  const bufferRef = useRef<SnapshotBuffer>(new SnapshotBuffer());
+
+  const resetBuffer = useCallback(() => {
+    bufferRef.current.reset();
+  }, []);
+
+  const pushSnapshot = useCallback((snapshot: RoomSnapshot) => {
+    bufferRef.current.push(snapshot, performance.now());
+  }, []);
+
+  const getInterpolated = useCallback((): RoomSnapshot | null => {
+    return bufferRef.current.getInterpolated(performance.now());
   }, []);
 
   return { pushSnapshot, getInterpolated, resetBuffer };

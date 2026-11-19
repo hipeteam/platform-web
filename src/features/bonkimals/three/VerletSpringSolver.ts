@@ -13,6 +13,18 @@ export const VERLET_SPRING_BONES = [
 
 export type VerletSpringBoneName = (typeof VERLET_SPRING_BONES)[number];
 
+/** Fallback bone/node aliases supporting Tier-1, sculpted rigs, and 9189916 GLB props. */
+export const VERLET_BONE_ALIASES: Record<VerletSpringBoneName, readonly string[]> = {
+  fx_ear_l: ['fx_ear_l', 'ear_left', 'leftEar', 'LeftEar'],
+  fx_ear_r: ['fx_ear_r', 'ear_right', 'rightEar', 'RightEar'],
+  fx_tail_1: ['fx_tail_1', 'tail', 'Tail'],
+  fx_tail_2: ['fx_tail_2', 'tail_tip'],
+  fx_cheek_l: ['fx_cheek_l', 'cheek_left', 'leftBlush'],
+  fx_cheek_r: ['fx_cheek_r', 'cheek_right', 'rightBlush'],
+  fx_belly: ['fx_belly', 'belly'],
+  fx_species_crown: ['fx_species_crown', 'Leaf', 'SpeciesProp'],
+};
+
 interface SpringBoneConfig {
   stiffness: number;
   damping: number;
@@ -24,14 +36,14 @@ interface SpringBoneConfig {
 }
 
 const SPRING_CONFIGS: Record<VerletSpringBoneName, SpringBoneConfig> = {
-  fx_ear_l: { stiffness: 88, damping: 0.78, maxAngle: 0.48, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.0 },
-  fx_ear_r: { stiffness: 88, damping: 0.78, maxAngle: 0.48, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.2 },
-  fx_tail_1: { stiffness: 74, damping: 0.80, maxAngle: 0.54, sensitivityPitch: 0.042, sensitivityRoll: 0.065, sensitivitySquash: 0.18, phaseOffset: 0.4 },
-  fx_tail_2: { stiffness: 60, damping: 0.79, maxAngle: 0.62, sensitivityPitch: 0.052, sensitivityRoll: 0.085, sensitivitySquash: 0.22, phaseOffset: 0.9 },
-  fx_cheek_l: { stiffness: 125, damping: 0.76, maxAngle: 0.28, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
-  fx_cheek_r: { stiffness: 125, damping: 0.76, maxAngle: 0.28, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
-  fx_belly: { stiffness: 110, damping: 0.78, maxAngle: 0.30, sensitivityPitch: 0.035, sensitivityRoll: 0.025, sensitivitySquash: 0.40, phaseOffset: 0.0 },
-  fx_species_crown: { stiffness: 100, damping: 0.79, maxAngle: 0.38, sensitivityPitch: 0.046, sensitivityRoll: 0.046, sensitivitySquash: 0.26, phaseOffset: 0.3 },
+  fx_ear_l: { stiffness: 88, damping: 0.78, maxAngle: 0.46, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.0 },
+  fx_ear_r: { stiffness: 88, damping: 0.78, maxAngle: 0.46, sensitivityPitch: 0.052, sensitivityRoll: 0.048, sensitivitySquash: 0.30, phaseOffset: 0.2 },
+  fx_tail_1: { stiffness: 74, damping: 0.80, maxAngle: 0.52, sensitivityPitch: 0.042, sensitivityRoll: 0.065, sensitivitySquash: 0.18, phaseOffset: 0.4 },
+  fx_tail_2: { stiffness: 60, damping: 0.79, maxAngle: 0.60, sensitivityPitch: 0.052, sensitivityRoll: 0.085, sensitivitySquash: 0.22, phaseOffset: 0.9 },
+  fx_cheek_l: { stiffness: 125, damping: 0.76, maxAngle: 0.26, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
+  fx_cheek_r: { stiffness: 125, damping: 0.76, maxAngle: 0.26, sensitivityPitch: 0.025, sensitivityRoll: 0.030, sensitivitySquash: 0.36, phaseOffset: 0.1 },
+  fx_belly: { stiffness: 110, damping: 0.78, maxAngle: 0.28, sensitivityPitch: 0.035, sensitivityRoll: 0.025, sensitivitySquash: 0.40, phaseOffset: 0.0 },
+  fx_species_crown: { stiffness: 100, damping: 0.79, maxAngle: 0.36, sensitivityPitch: 0.046, sensitivityRoll: 0.046, sensitivitySquash: 0.26, phaseOffset: 0.3 },
 };
 
 interface VerletBoneState {
@@ -47,7 +59,27 @@ const tmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
 const tmpQuat = new THREE.Quaternion();
 
 function clampMag(val: number, maxVal: number): number {
+  if (!Number.isFinite(val)) return 0;
   return val < -maxVal ? -maxVal : val > maxVal ? maxVal : val;
+}
+
+function resolveSpringBone(
+  bones: Partial<Record<string, THREE.Object3D | null | undefined>>,
+  canonicalName: VerletSpringBoneName,
+): THREE.Object3D | undefined {
+  const aliases = VERLET_BONE_ALIASES[canonicalName];
+  for (const key of aliases) {
+    const obj = bones[key];
+    if (obj) return obj;
+  }
+  return undefined;
+}
+
+function canonicalizeSpringName(name: string): VerletSpringBoneName | null {
+  for (const canonical of VERLET_SPRING_BONES) {
+    if (VERLET_BONE_ALIASES[canonical].includes(name)) return canonical;
+  }
+  return null;
 }
 
 export class VerletSpringSolver {
@@ -79,7 +111,7 @@ export class VerletSpringSolver {
   }
 
   stepAndApply(
-    bones: Partial<Record<string, THREE.Object3D>>,
+    bones: Partial<Record<string, THREE.Object3D | null | undefined>>,
     dt: number,
     vx: number,
     vz: number,
@@ -92,31 +124,36 @@ export class VerletSpringSolver {
       return;
     }
 
-    const safeDt = Math.min(0.033, Math.max(0.001, dt));
+    const safeDt = Math.min(0.033, Math.max(0.001, Number.isFinite(dt) ? dt : 1 / 60));
+    const svx = Number.isFinite(vx) ? vx : 0;
+    const svz = Number.isFinite(vz) ? vz : 0;
+    const svy = Number.isFinite(vy) ? vy : 0;
+    const syaw = Number.isFinite(yaw) ? yaw : 0;
+
     if (!this.initialized) {
-      this.prevVx = vx;
-      this.prevVz = vz;
-      this.prevVy = vy;
+      this.prevVx = svx;
+      this.prevVz = svz;
+      this.prevVy = svy;
       this.initialized = true;
     }
 
-    const ax = clampMag((vx - this.prevVx) / safeDt, 28);
-    const az = clampMag((vz - this.prevVz) / safeDt, 28);
-    const ay = clampMag((vy - this.prevVy) / safeDt, 32);
-    this.prevVx = vx;
-    this.prevVz = vz;
-    this.prevVy = vy;
+    const ax = clampMag((svx - this.prevVx) / safeDt, 28);
+    const az = clampMag((svz - this.prevVz) / safeDt, 28);
+    const ay = clampMag((svy - this.prevVy) / safeDt, 32);
+    this.prevVx = svx;
+    this.prevVz = svz;
+    this.prevVy = svy;
 
     // Project world acceleration into character local forward (+Z) & lateral (+X)
-    const sinY = Math.sin(yaw);
-    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(syaw);
+    const cosY = Math.cos(syaw);
     const localFwdAccel = ax * sinY + az * cosY;
     const localSideAccel = ax * cosY - az * sinY;
 
     const dtSq = safeDt * safeDt;
 
     for (const name of VERLET_SPRING_BONES) {
-      const bone = bones[name];
+      const bone = resolveSpringBone(bones, name);
       const st = this.states.get(name);
       if (!bone || !st) continue;
 
@@ -147,8 +184,9 @@ export class VerletSpringSolver {
     }
   }
 
-  getBoneOffset(name: VerletSpringBoneName): { rx: number; ry: number; rz: number } {
-    const st = this.states.get(name);
+  getBoneOffset(name: VerletSpringBoneName | string): { rx: number; ry: number; rz: number } {
+    const canonical = canonicalizeSpringName(name);
+    const st = canonical ? this.states.get(canonical) : undefined;
     return st ? { rx: st.rx, ry: st.ry, rz: st.rz } : { rx: 0, ry: 0, rz: 0 };
   }
 }

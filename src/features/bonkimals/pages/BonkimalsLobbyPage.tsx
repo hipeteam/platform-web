@@ -3,23 +3,41 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { ViewInAr as ViewInArIcon, Layers as LayersIcon } from '@mui/icons-material';
+import {
+  Close as CloseIcon,
+  Layers as LayersIcon,
+  Refresh as RefreshIcon,
+  ViewInAr as ViewInArIcon,
+} from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/language-context';
 import { useServerWakeupNotice } from '@/core/api/coldStart';
 import { getApiErrorMessage } from '@/services/api';
-import { createBonkimalsRoom, joinBonkimalsRoom } from '../api/bonkimalsApi';
+import {
+  createBonkimalsRoom,
+  joinBonkimalsRoom,
+  listBonkimalsRooms,
+  type BonkimalsPublicRoomSummary,
+} from '../api/bonkimalsApi';
 import { useRenderMode } from '../lib/useRenderMode';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { BonkimalsDiorama3D } from '../three/BonkimalsDiorama3D';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
+import { PlushieRosterModal } from '../components/PlushieRosterModal';
 
 const GUEST_NAME_STORAGE_KEY = 'bonkimals_guest_name';
 
@@ -60,6 +78,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const { lang } = useLanguage();
   const vi = lang === 'vi';
   const { renderMode, setRenderMode, webglSupported } = useRenderMode();
+  const reducedMotion = useReducedMotion();
   const { showWakeupNotice } = useServerWakeupNotice(true);
 
   const [roomCode, setRoomCode] = React.useState('');
@@ -67,6 +86,22 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const [busy, setBusy] = React.useState<'create' | 'join' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [tutorialOpen, setTutorialOpen] = React.useState(false);
+  const [rosterOpen, setRosterOpen] = React.useState(false);
+  const [roomsOpen, setRoomsOpen] = React.useState(false);
+  const [roomsLoading, setRoomsLoading] = React.useState(false);
+  const [publicRooms, setPublicRooms] = React.useState<BonkimalsPublicRoomSummary[]>([]);
+
+  const refreshRooms = React.useCallback(async () => {
+    setRoomsLoading(true);
+    const list = await listBonkimalsRooms();
+    setPublicRooms(list);
+    setRoomsLoading(false);
+  }, []);
+
+  const openRoomsModal = () => {
+    setRoomsOpen(true);
+    void refreshRooms();
+  };
 
   const persistGuestName = (name: string) => {
     setGuestName(name);
@@ -103,9 +138,8 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
     }
   };
 
-  const onJoin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = roomCode.trim().toUpperCase();
+  const joinByCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
     if (!code) return;
     setError(null);
     setBusy('join');
@@ -126,6 +160,11 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
     } finally {
       setBusy(null);
     }
+  };
+
+  const onJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await joinByCode(roomCode);
   };
 
   const floatingPanelSx = {
@@ -271,6 +310,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
             />
 
             <Button
+              data-testid="bonkimals-home-quick-play"
               variant="contained"
               size="large"
               onClick={onInstantBotPlay}
@@ -283,10 +323,11 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 fontSize: '0.98rem',
               }}
             >
-              {vi ? 'Chơi với Bot' : 'Play vs Bot'}
+              {vi ? '⚡ Chơi nhanh / Bot' : '⚡ Quick Play / Bot'}
             </Button>
 
             <Button
+              data-testid="bonkimals-home-create-room"
               variant="contained"
               size="large"
               color="secondary"
@@ -306,43 +347,44 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 },
               }}
             >
-              {busy === 'create' ? (vi ? 'Đang tạo...' : 'Creating...') : (vi ? 'Tạo phòng mới' : 'Create room')}
+              {busy === 'create' ? (vi ? 'Đang tạo...' : 'Creating...') : (vi ? '➕ Tạo phòng mới' : '➕ Create room')}
             </Button>
 
-            <Box component="form" onSubmit={onJoin} sx={{ display: 'flex', gap: 1 }}>
-              <TextField
-                label={vi ? 'Mã phòng' : 'Room code'}
-                value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                placeholder="ABCD12"
-                size="small"
-                fullWidth
-                inputProps={{ maxLength: 16, style: { fontWeight: 800, letterSpacing: 1.2, textAlign: 'center' } }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '999px',
-                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.95)',
-                  },
-                }}
-                disabled={busy !== null}
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={busy !== null || !roomCode.trim()}
-                sx={{
-                  minWidth: 88,
-                  borderRadius: '999px',
-                  fontWeight: 800,
-                  '&.Mui-disabled': {
-                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(226, 232, 240, 0.9)',
-                    color: isDark ? 'rgba(248, 250, 252, 0.5)' : 'rgba(15, 23, 42, 0.45)',
-                  },
-                }}
-              >
-                {busy === 'join' ? '...' : (vi ? 'Vào' : 'Join')}
-              </Button>
-            </Box>
+            <Button
+              data-testid="bonkimals-home-rooms-btn"
+              variant="outlined"
+              size="medium"
+              onClick={openRoomsModal}
+              disabled={busy !== null}
+              fullWidth
+              sx={{
+                minHeight: 42,
+                borderRadius: '999px',
+                fontWeight: 800,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {vi ? '🚪 Danh sách phòng / Nhập mã' : '🚪 Rooms List / Enter Code'}
+            </Button>
+
+            <Button
+              data-testid="bonkimals-home-roster-btn"
+              variant="outlined"
+              size="medium"
+              onClick={() => setRosterOpen(true)}
+              disabled={busy !== null}
+              fullWidth
+              sx={{
+                minHeight: 42,
+                borderRadius: '999px',
+                fontWeight: 800,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {vi ? '🧸 Tủ đồ / Chọn thú' : '🧸 Wardrobe / Plushies'}
+            </Button>
 
             <Button
               data-testid="bonkimals-tutorial-btn"
@@ -406,6 +448,100 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
           </Stack>
         </Paper>
       </Box>
+
+      {/* Rooms List + Enter Code Modal */}
+      <Dialog open={roomsOpen} onClose={() => setRoomsOpen(false)} maxWidth="sm" fullWidth data-testid="bonkimals-rooms-modal">
+        <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>🚪 {vi ? 'Danh sách phòng & Nhập mã' : 'Rooms List & Join by Code'}</span>
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <IconButton aria-label={vi ? 'Làm mới' : 'Refresh'} onClick={() => void refreshRooms()} size="small">
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+            <IconButton aria-label={vi ? 'Đóng' : 'Close'} onClick={() => setRoomsOpen(false)} size="small">
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Box component="form" onSubmit={onJoin} sx={{ display: 'flex', gap: 1 }}>
+              <TextField
+                label={vi ? 'Nhập mã phòng' : 'Enter room code'}
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                placeholder="ABCD12"
+                size="small"
+                fullWidth
+                inputProps={{ maxLength: 16, style: { fontWeight: 800, letterSpacing: 1.2, textAlign: 'center' } }}
+                disabled={busy !== null}
+              />
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={busy !== null || !roomCode.trim()}
+                sx={{ minWidth: 92, borderRadius: '999px', fontWeight: 800 }}
+              >
+                {busy === 'join' ? '...' : (vi ? 'Vào phòng' : 'Join')}
+              </Button>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
+                {vi ? 'Phòng đang mở' : 'Open Arena Rooms'}
+              </Typography>
+              {roomsLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                  <CircularProgress size={22} />
+                </Box>
+              ) : publicRooms.length === 0 ? (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, textAlign: 'center' }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    {vi ? 'Chưa có phòng công khai nào đang chờ.' : 'No open public rooms right now.'}
+                  </Typography>
+                  <Button size="small" variant="contained" onClick={onInstantBotPlay} sx={{ borderRadius: '999px', fontWeight: 800 }}>
+                    {vi ? '⚡ Chơi ngay với Bot' : '⚡ Play vs Bots now'}
+                  </Button>
+                </Paper>
+              ) : (
+                <Stack spacing={1}>
+                  {publicRooms.map((r) => (
+                    <Paper
+                      key={r.room_code}
+                      variant="outlined"
+                      sx={{ p: 1.25, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}
+                    >
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Chip size="small" label={r.room_code} color="primary" sx={{ fontWeight: 900 }} />
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                          {r.player_count}/{r.max_players} {vi ? 'người' : 'players'}
+                        </Typography>
+                      </Stack>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        onClick={() => void joinByCode(r.room_code)}
+                        disabled={busy !== null}
+                        sx={{ borderRadius: '999px', fontWeight: 800 }}
+                      >
+                        {vi ? 'Vào' : 'Join'}
+                      </Button>
+                    </Paper>
+                  ))}
+                </Stack>
+              )}
+            </Box>
+          </Stack>
+        </DialogContent>
+      </Dialog>
+
+      <PlushieRosterModal
+        open={rosterOpen}
+        vi={vi}
+        meshStyle={renderMode}
+        reducedMotion={reducedMotion}
+        webglSupported={webglSupported}
+        onClose={() => setRosterOpen(false)}
+      />
 
       <BonkimalsTutorialModal
         open={tutorialOpen}

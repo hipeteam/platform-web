@@ -2,13 +2,17 @@ import * as THREE from 'three';
 import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PlushieRigV2 } from './PlushieRigV2';
-import { selectPlushieLod } from './rigPoseMath';
+import { resolveClipNameForAction, selectPlushieLod } from './rigPoseMath';
 import type { FurShellTelemetryOptions } from './PlushieFurMaterial';
 import { shortestAngleDiff, worldToScene, type LiveRenderPlayer } from './dioramaTypes';
 import type { VfxSystem } from './VfxSystem';
 import type { StageCamera } from './StageCamera';
 import type { GroupFramingInput } from './StageCamera';
 import { spatialAudio } from '../engine/audio';
+import {
+  getDebugAnimationOverride,
+  reportDebugAnimationTelemetry,
+} from '../components/AnimationDebugPanel';
 
 export interface StageActor {
   rig: Plushie3DRig;
@@ -24,6 +28,8 @@ export interface StageActor {
   prevActionState: string;
   prevEliminated: boolean;
   labelEl: HTMLDivElement | null;
+  bonkBarFillEl: HTMLDivElement | null;
+  staminaBarFillEl: HTMLDivElement | null;
 }
 
 export function createSoftShadowTexture(): THREE.CanvasTexture | null {
@@ -96,10 +102,32 @@ export class StageActorManager {
     this.scene.add(shadow);
 
     let labelEl: HTMLDivElement | null = null;
+    let bonkBarFillEl: HTMLDivElement | null = null;
+    let staminaBarFillEl: HTMLDivElement | null = null;
     if (showLabel && overlayEl) {
       labelEl = document.createElement('div');
-      labelEl.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;color:${isMe ? '#0b1220' : '#f8fafc'};background:${isMe ? '#ffd43b' : 'rgba(15,23,42,0.78)'};border:${isMe ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.18)'};transform:translate3d(-9999px,-9999px,0)`;
-      labelEl.textContent = name;
+      labelEl.setAttribute('data-testid', 'bonkimals-overhead-label');
+      labelEl.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate3d(-9999px,-9999px,0)';
+
+      const nameTag = document.createElement('div');
+      nameTag.style.cssText = `padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;color:${isMe ? '#0b1220' : '#f8fafc'};background:${isMe ? '#ffd43b' : 'rgba(15,23,42,0.78)'};border:${isMe ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.18)'}`;
+      nameTag.textContent = name;
+      labelEl.appendChild(nameTag);
+
+      // Compact stamina / bonk-dizzy overhead gauge
+      const barWrap = document.createElement('div');
+      barWrap.setAttribute('data-testid', 'bonkimals-overhead-bar');
+      barWrap.style.cssText = 'width:48px;height:6px;border-radius:999px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.28);overflow:hidden;position:relative';
+
+      staminaBarFillEl = document.createElement('div');
+      staminaBarFillEl.style.cssText = 'height:100%;width:100%;background:#51cf66;transition:width 80ms linear';
+      barWrap.appendChild(staminaBarFillEl);
+
+      bonkBarFillEl = document.createElement('div');
+      bonkBarFillEl.style.cssText = 'position:absolute;inset:0;height:100%;width:0%;background:#f59e0b;transition:width 80ms linear';
+      barWrap.appendChild(bonkBarFillEl);
+
+      labelEl.appendChild(barWrap);
       overlayEl.appendChild(labelEl);
     }
 
@@ -117,6 +145,8 @@ export class StageActorManager {
       prevActionState: 'idle',
       prevEliminated: false,
       labelEl,
+      bonkBarFillEl,
+      staminaBarFillEl,
     };
     this.actors.set(id, actor);
     return actor;
@@ -171,23 +201,30 @@ export class StageActorManager {
       const actor = this.getOrCreateActor(
         p.id, p.plushieId, p.color, p.accessory, p.name, p.isMe, true, activeStyle, overlayEl, telemetry,
       );
+      const px = Number.isFinite(p.x) ? p.x : 6;
+      const py = Number.isFinite(p.y) ? p.y : 4;
+      const pz = Number.isFinite(p.z) ? p.z : 0;
+      const pvx = Number.isFinite(p.vx) ? p.vx : 0;
+      const pvy = Number.isFinite(p.vy) ? p.vy : 0;
+      const pyaw = Number.isFinite(p.yaw) ? p.yaw : 0;
+
       if (isNew) {
-        actor.x = p.x;
-        actor.y = p.y;
-        actor.z = p.z;
-        actor.prevZ = p.z;
-        actor.yaw = p.yaw;
+        actor.x = px;
+        actor.y = py;
+        actor.z = pz;
+        actor.prevZ = pz;
+        actor.yaw = pyaw;
       }
 
-      const speed = Math.hypot(p.vx, p.vy);
-      const drift = Math.hypot(p.x - actor.x, p.y - actor.y);
+      const speed = Math.hypot(pvx, pvy);
+      const drift = Math.hypot(px - actor.x, py - actor.y);
       const alpha = isOnline ? (drift > 1.5 || !p.isMe || drift <= 0.08 ? 1.0 : 1 - Math.exp(-16 * dt)) : 1 - Math.exp(-18 * dt);
       actor.prevZ = actor.z;
-      actor.x += (p.x - actor.x) * alpha;
-      actor.y += (p.y - actor.y) * alpha;
-      actor.z += (p.z - actor.z) * alpha;
+      actor.x += (px - actor.x) * alpha;
+      actor.y += (py - actor.y) * alpha;
+      actor.z += (pz - actor.z) * alpha;
 
-      const yawTarget = speed > 0.35 ? p.yaw : actor.yaw;
+      const yawTarget = speed > 0.35 ? pyaw : actor.yaw;
       actor.prevYaw = actor.yaw;
       actor.yaw += shortestAngleDiff(actor.yaw, yawTarget) * Math.min(1, dt * 16);
 
@@ -200,20 +237,58 @@ export class StageActorManager {
         vfx.spawnFluffBurst(pos.sx, 0.06, pos.sz, 4);
         vfx.spawnImpactRing(pos.sx, pos.sz, 0xfff8f0, 0.06);
         vfx.spawnSlideDust(pos.sx, pos.sz, 4);
-      } else if (speed > 4.8 || (speed > 2.0 && Math.abs(shortestAngleDiff(actor.prevYaw, actor.yaw)) > 0.35)) {
-        if (Math.random() < 0.32) {
+        if (timeSec - this.lastImpactSfxAt > 0.12) {
+          this.lastImpactSfxAt = timeSec;
+          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: 0.06, z: pos.sz });
+        }
+      } else if (
+        actor.z <= 0.08 &&
+        (speed > 1.9 || (speed > 1.2 && Math.abs(shortestAngleDiff(actor.prevYaw, actor.yaw)) > 0.3))
+      ) {
+        if (Math.random() < (speed > 3.2 ? 0.36 : 0.16)) {
           vfx.spawnSlideDust(pos.sx, pos.sz, 2);
         }
       }
 
       const rawState = p.actionState || 'idle';
+      let emoteIndex = 0;
+      let normalizedRaw = rawState;
+      if (rawState.startsWith('emote_')) {
+        const parsed = Number(rawState.slice('emote_'.length));
+        if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 6) {
+          emoteIndex = parsed;
+        }
+        normalizedRaw = 'emote';
+      }
+
+      const debugOverride = import.meta.env.DEV && p.isMe ? getDebugAnimationOverride() : null;
       const actionState =
-        (p.koRemaining ?? 0) > 0
+        debugOverride ??
+        ((p.koRemaining ?? 0) > 0
           ? 'ko_sleep'
-          : rawState === 'grabbing' && p.grabLeft && !p.grabRight
-            ? 'grab_left'
-            : rawState;
+          : normalizedRaw === 'grabbing' && p.grabLeft && !p.grabRight
+            ? 'grab_l'
+            : normalizedRaw === 'grabbing' && p.grabRight && !p.grabLeft
+              ? 'grab_r'
+              : normalizedRaw);
+
+      if (actionState === 'dropkick' || actionState === 'dash' || actionState === 'dashing') {
+        if (Math.random() < 0.55) {
+          vfx.spawnDropkickTrail(pos.sx, heightOffset, pos.sz, actor.yaw, actionState === 'dropkick' ? 0xffd43b : 0x7dd3fc, 2);
+        }
+      }
+
       this.handleActionEffects(actor, p, actionState, pos.sx, heightOffset, pos.sz, timeSec, vfx);
+
+      if (import.meta.env.DEV && p.isMe) {
+        const { clipName } = resolveClipNameForAction(actionState, p.plushieId, speed, emoteIndex);
+        reportDebugAnimationTelemetry({
+          actionState,
+          clipName,
+          speciesId: p.plushieId,
+          speed,
+        });
+      }
 
       if (!actor.prevEliminated && p.eliminated) {
         stageCam.triggerKoPulse(pos.sx, pos.sz, reduced);
@@ -224,6 +299,7 @@ export class StageActorManager {
 
       const nearestTarget = this.findNearestTarget(players, p.id, pos.sx, pos.sz);
       const ghostLike = actionState === 'ghost' || p.eliminated === true;
+      const verticalVel = (actor.z - actor.prevZ) / Math.max(dt, 0.001);
       if (actor.rigV2) {
         const distCam = camera.position.distanceTo(actor.rig.group.position);
         actor.rigV2.setLod(selectPlushieLod(distCam, players.length, telemetry.isMobile));
@@ -232,12 +308,14 @@ export class StageActorManager {
           timeSec,
           actionState,
           speed,
-          vx: p.vx,
-          vz: p.vy,
+          vx: pvx,
+          vy: verticalVel,
+          vz: pvy,
           yaw: actor.yaw,
           angularVel: (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001),
           squashY: p.squashY,
           dizzy: p.dizzy,
+          emoteIndex,
           rigPoses: p.rigPoses ?? p.rig_poses,
           muscleStrength: p.muscleStrength ?? 1.0,
           reducedMotion: reduced,
@@ -273,10 +351,22 @@ export class StageActorManager {
       }
 
       if (actor.labelEl) {
-        this.projVec.set(pos.sx, 1.38 + heightOffset, pos.sz).project(camera);
+        this.projVec.set(pos.sx, 1.42 + heightOffset, pos.sz).project(camera);
         const hw = container.clientWidth / 2;
         const hh = container.clientHeight / 2;
         actor.labelEl.style.transform = `translate3d(${Math.round(this.projVec.x * hw + hw)}px,${Math.round(-this.projVec.y * hh + hh)}px,0) translate(-50%,-100%)`;
+        actor.labelEl.style.opacity = ghostLike ? '0.58' : '1';
+        if (actor.staminaBarFillEl) {
+          const maxStam = Math.max(1, p.maxStamina ?? 100);
+          const stamPct = Math.max(0, Math.min(100, Math.round(((p.stamina ?? 100) / maxStam) * 100)));
+          actor.staminaBarFillEl.style.width = `${ghostLike ? 0 : stamPct}%`;
+          actor.staminaBarFillEl.style.background = stamPct > 50 ? '#51cf66' : stamPct > 24 ? '#ffd43b' : '#ff6b6b';
+        }
+        if (actor.bonkBarFillEl) {
+          const dizzyPct = Math.max(0, Math.min(100, Math.round(p.dizzy ?? 0)));
+          actor.bonkBarFillEl.style.width = `${ghostLike ? 0 : dizzyPct}%`;
+          actor.bonkBarFillEl.style.background = dizzyPct >= 75 ? '#ef4444' : '#f59e0b';
+        }
       }
     }
 
@@ -299,22 +389,109 @@ export class StageActorManager {
     vfx: VfxSystem,
   ): void {
     if (actor.prevActionState === actionState) return;
-    if (actionState === 'ragdoll' || actionState === 'stunned' || actionState === 'tumbling') {
+    const spatialPos = { x: sx, y: heightOffset, z: sz };
+    const canPlaySfx = timeSec - this.lastImpactSfxAt > 0.12;
+
+    if (
+      actionState === 'ragdoll' ||
+      actionState === 'stunned' ||
+      actionState === 'tumbling' ||
+      actionState === 'ko_fly' ||
+      actionState === 'hit_react'
+    ) {
+      const heavy = actionState === 'ko_fly' || actionState === 'ragdoll' || actionState === 'tumbling';
       vfx.spawnImpactRing(sx, sz, actionState === 'stunned' ? 0xffd43b : 0xff6b6b);
-      vfx.spawnFluffBurst(sx, 0.08, sz, 5);
+      vfx.spawnBonkStars(sx, heightOffset, sz, heavy ? 8 : 5);
+      vfx.spawnFluffBurst(sx, 0.08, sz, heavy ? 6 : 4);
       if (p.heldItem === 'taser_gun') vfx.spawnTaserArc(sx, heightOffset, sz, 2);
       if (p.heldItem === 'freeze_gun') vfx.spawnIceBurst(sx, heightOffset, sz, 6);
-      vfx.addTrauma(p.isMe ? 0.55 : 0.25);
-      if (p.isMe) vfx.triggerHitStop(0.036);
-      if (timeSec - this.lastImpactSfxAt > 0.14) {
+      vfx.addTrauma(p.isMe ? (heavy ? 0.55 : 0.34) : 0.22);
+      if (p.isMe || heavy) vfx.triggerHitStop(heavy ? 0.06 : 0.04);
+      if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
-        spatialAudio.playImpactSfx(p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'plush_thud', { x: sx, y: heightOffset, z: sz });
-        spatialAudio.playSpeciesVocal(p.plushieId, 'hurt', { x: sx, y: heightOffset, z: sz });
+        spatialAudio.playImpactSfx(
+          heavy ? 'ko_ding' : p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'plush_thud',
+          spatialPos,
+        );
+        spatialAudio.playSpeciesVocal(p.plushieId, heavy ? 'ko' : 'hurt', spatialPos);
       }
-    } else if (actionState === 'slapping' && p.isMe && timeSec - this.lastImpactSfxAt > 0.14) {
-      this.lastImpactSfxAt = timeSec;
-      const sfxName = p.heldItem === 'frying_pan' ? 'frying_pan_clang' : p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'heavy_slap';
-      spatialAudio.playImpactSfx(sfxName, { x: sx, y: heightOffset, z: sz });
+    } else if (
+      actionState === 'slapping' ||
+      actionState === 'slap' ||
+      actionState === 'punch_l' ||
+      actionState === 'punch_r' ||
+      actionState === 'kick'
+    ) {
+      vfx.spawnImpactRing(sx, sz, 0xffd43b, 0.14);
+      vfx.spawnBonkStars(sx, heightOffset, sz, 4);
+      if (p.isMe) vfx.addTrauma(0.14);
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        const sfxName = p.heldItem === 'frying_pan' ? 'frying_pan_clang' : p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'heavy_slap';
+        spatialAudio.playImpactSfx(sfxName, spatialPos);
+      }
+    } else if (actionState === 'dropkick') {
+      vfx.spawnImpactRing(sx, sz, 0xff922b, 0.16);
+      vfx.spawnDropkickTrail(sx, heightOffset, sz, actor.yaw, 0xffd43b, 3);
+      vfx.spawnBonkStars(sx, heightOffset, sz, 5);
+      if (p.isMe) vfx.addTrauma(0.24);
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playImpactSfx('heavy_slap', spatialPos);
+        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+      }
+    } else if (actionState === 'headbutt') {
+      vfx.spawnImpactRing(sx, sz, 0xff8fab, 0.14);
+      vfx.spawnBonkStars(sx, heightOffset, sz, 5);
+      if (p.isMe) vfx.addTrauma(0.22);
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playImpactSfx('plush_thud', spatialPos);
+        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+      }
+    } else if (
+      actionState === 'grab_l' ||
+      actionState === 'grab_r' ||
+      actionState === 'grab_left' ||
+      actionState === 'grabbing' ||
+      actionState === 'grab'
+    ) {
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playImpactSfx('grab_latch', spatialPos);
+      }
+    } else if (actionState === 'throw' || actionState === 'throwing') {
+      vfx.spawnFluffBurst(sx, heightOffset + 0.2, sz, 4);
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playImpactSfx('plush_thud', spatialPos);
+        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+      }
+    } else if (actionState === 'jump_up' || actionState === 'jumping') {
+      vfx.spawnSlideDust(sx, sz, 3);
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playImpactSfx('bubble_pop', spatialPos);
+      }
+    } else if (actionState === 'skill') {
+      vfx.spawnImpactRing(sx, sz, 0x38bdf8, 0.16);
+      vfx.spawnBonkStars(sx, heightOffset, sz, 6);
+      if (p.isMe) {
+        vfx.addTrauma(0.28);
+        vfx.triggerHitStop(0.06);
+      }
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playSpeciesVocal(p.plushieId, 'skill', spatialPos);
+      }
+    } else if (actionState === 'emote' || actionState === 'win' || actionState === 'celebrate') {
+      if (canPlaySfx) {
+        this.lastImpactSfxAt = timeSec;
+        spatialAudio.playSpeciesVocal(p.plushieId, 'happy', spatialPos);
+        if (actionState === 'win' || actionState === 'celebrate') {
+          spatialAudio.playImpactSfx('crowd_cheer', spatialPos);
+        }
+      }
     }
     actor.prevActionState = actionState;
   }

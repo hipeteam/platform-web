@@ -7,10 +7,12 @@ import { sound } from '../lib/sound';
 interface CountdownOverlayProps {
   /** Seconds remaining (float). Null when not applicable. */
   remaining: number | null;
+  /** Optional brief "BONK!" callout shown right as scramble begins. */
+  showBonk?: boolean;
 }
 
-/** Big 3 → 2 → 1 overlay shown during the COUNTDOWN phase. */
-export function CountdownOverlay({ remaining }: CountdownOverlayProps): React.JSX.Element | null {
+/** Big 3 → 2 → 1 → BONK! overlay shown during the COUNTDOWN phase. */
+export function CountdownOverlay({ remaining, showBonk = false }: CountdownOverlayProps): React.JSX.Element | null {
   const { t } = useLanguage();
   const reduced = useReducedMotion();
   const value = remaining == null ? null : Math.ceil(remaining);
@@ -24,25 +26,30 @@ export function CountdownOverlay({ remaining }: CountdownOverlayProps): React.JS
     }
   }, [value]);
 
-  if (value == null || value <= 0) return null;
+  const isBonk = showBonk || (value !== null && value === 0 && remaining !== null);
+  if (!isBonk && (value == null || value <= 0)) return null;
+
+  const displayText = isBonk ? 'BONK!' : String(value);
 
   return (
     <Box
+      data-testid="bonkimals-countdown-overlay"
       sx={{
         position: 'absolute',
         inset: 0,
         display: 'grid',
         placeItems: 'center',
-        bgcolor: 'rgba(2,6,23,0.55)',
-        backdropFilter: 'blur(2px)',
+        bgcolor: 'transparent',
+        backdropFilter: 'none',
+        pointerEvents: 'none',
         zIndex: 6,
       }}
     >
       <Box
-        key={value}
+        key={displayText}
         sx={{
           textAlign: 'center',
-          animation: reduced ? 'none' : 'hcPop 900ms cubic-bezier(0.16,1,0.3,1)',
+          animation: reduced ? 'none' : 'hcPop 850ms cubic-bezier(0.16,1,0.3,1)',
         }}
       >
         <Typography
@@ -50,14 +57,14 @@ export function CountdownOverlay({ remaining }: CountdownOverlayProps): React.JS
             fontSize: { xs: '4.5rem', sm: '5.5rem', md: '6.5rem' },
             fontWeight: 900,
             lineHeight: 1,
-            color: '#ffffff',
-            textShadow: '0 6px 28px rgba(56,189,248,0.65)',
+            color: isBonk ? '#ffd43b' : '#ffffff',
+            textShadow: isBonk ? '0 8px 32px rgba(255,212,59,0.75)' : '0 6px 28px rgba(56,189,248,0.65)',
           }}
         >
-          {value}
+          {displayText}
         </Typography>
-        <Typography sx={{ color: '#e2e8f0', fontWeight: 700, letterSpacing: 2, mt: 0.5 }}>
-          {t('SẮP BẮT ĐẦU', 'GET READY')}
+        <Typography sx={{ color: '#f8fafc', fontWeight: 800, letterSpacing: 2, mt: 0.5 }}>
+          {isBonk ? t('CHIẾN THÔI!', 'FIGHT!') : t('SẮP BẮT ĐẦU', 'GET READY')}
         </Typography>
       </Box>
       {!reduced && (

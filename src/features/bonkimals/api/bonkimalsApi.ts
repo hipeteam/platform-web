@@ -132,6 +132,28 @@ export async function issueBonkimalsTicket(roomCode: string): Promise<HCTicketRe
   return data;
 }
 
+export interface BonkimalsPublicRoomSummary {
+  room_code: string;
+  state: string;
+  player_count: number;
+  max_players: number;
+  mode?: string;
+  map_id?: string;
+}
+
+export async function listBonkimalsRooms(): Promise<BonkimalsPublicRoomSummary[]> {
+  try {
+    const { data } = await api.get<unknown>('/bonkimals/rooms', { timeout: 3500 });
+    if (Array.isArray(data)) return data as BonkimalsPublicRoomSummary[];
+    if (data && typeof data === 'object' && Array.isArray((data as { rooms?: unknown }).rooms)) {
+      return (data as { rooms: BonkimalsPublicRoomSummary[] }).rooms;
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchBonkimalsLeaderboard(
   limit = 10,
 ): Promise<BonkimalsLeaderboardEntry[]> {

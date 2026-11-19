@@ -45,10 +45,30 @@ export interface LocalEngineInput {
   emote: number;
   mash: boolean;
   haunt: boolean;
+  jump?: boolean;
+  punchLeft?: boolean;
+  punchRight?: boolean;
+  grabLeft?: boolean;
+  grabRight?: boolean;
+  dropkick?: boolean;
+  kick?: boolean;
+  throwAction?: boolean;
+  block?: boolean;
+  headbutt?: boolean;
+  dash?: boolean;
+  dropWeapon?: boolean;
+  climb?: boolean;
+  commandoRoll?: boolean;
 }
 
 const STICK_DEADZONE = 0.18;
 export const CHARGED_PUNCH_HOLD_MS = 600;
+/** Hold threshold for Official Party Animals LMB tap (Punch) vs hold (Grab). */
+export const MOUSE_GRAB_HOLD_MS = 150;
+/** Window after Spacebar jump where clicking RMB triggers a flying Drop Kick combo. */
+export const DROPKICK_JUMP_WINDOW_MS = 350;
+/** Throttle interval for Mouse Wheel Headbutt / Commando Roll. */
+export const WHEEL_HEADBUTT_THROTTLE_MS = 220;
 
 const RUMBLE_PRESETS: Record<
   'hit' | 'ko' | 'explosion',
@@ -62,6 +82,622 @@ const RUMBLE_PRESETS: Record<
 function isBtn(pad: GamepadLike, idx: number): boolean {
   const b = pad.buttons[idx];
   return Boolean(b && (b.pressed || (typeof b.value === 'number' && b.value > 0.5)));
+}
+
+/** Returns true when an event target is an editable text field or contentEditable node. */
+export function isEditableEventTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as {
+    tagName?: unknown;
+    isContentEditable?: unknown;
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => unknown;
+  };
+
+  if (typeof el.tagName === 'string') {
+    const tag = el.tagName.toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  }
+
+  if (el.isContentEditable === true) return true;
+
+  if (typeof el.getAttribute === 'function') {
+    const ce = el.getAttribute('contenteditable');
+    if (ce !== null && ce.toLowerCase() !== 'false') return true;
+  }
+
+  if (typeof el.closest === 'function') {
+    try {
+      if (el.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) {
+        return true;
+      }
+    } catch {
+      // Ignore malformed selector errors in non-DOM test doubles
+    }
+  }
+
+  return false;
+}
+
+/** Returns true when a pointer target is an interactive UI control (button/link/dialog). */
+export function isInteractiveUiTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as {
+    tagName?: unknown;
+    closest?: (selector: string) => unknown;
+  };
+  if (typeof el.tagName === 'string') {
+    const tag = el.tagName.toUpperCase();
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return true;
+    }
+  }
+  if (typeof el.closest === 'function') {
+    try {
+      if (el.closest('button, a, [role="button"], [role="dialog"]')) {
+        return true;
+      }
+    } catch {
+      // Ignore non-DOM test doubles
+    }
+  }
+  return false;
+}
+
+export interface KeyboardEventLike {
+  key: string;
+  code?: string;
+  repeat?: boolean;
+  shiftKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  target?: unknown;
+  preventDefault?: () => void;
+}
+
+export interface PointerEventLike {
+  button: number;
+  pointerType?: string;
+  shiftKey?: boolean;
+  target?: unknown;
+  preventDefault?: () => void;
+}
+
+export interface WheelEventLike {
+  deltaY?: number;
+  shiftKey?: boolean;
+  target?: unknown;
+  preventDefault?: () => void;
+}
+
+export interface ContextMenuEventLike {
+  target?: unknown;
+  preventDefault?: () => void;
+}
+
+export interface InputControllerState {
+  inActiveMatch: boolean;
+  skillsEnabled: boolean;
+  mashActive: boolean;
+  eliminated: boolean;
+  emoteWheelOpen: boolean;
+  isHolding?: boolean;
+}
+
+export interface InputControllerOptions {
+  onTriggerAction: (action: BonkimalsAction) => void;
+  onToggleEmoteWheel: () => void;
+  onFireEmote: (index: number) => void;
+  onChargeProgress?: (progress: number) => void;
+  now?: () => number;
+  scheduleTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  cancelTimeout?: (id: ReturnType<typeof setTimeout>) => void;
+}
+
+interface MouseHoldEntry {
+  downAt: number;
+  grabEngaged: boolean;
+  consumedByCombo: boolean;
+  timerId: ReturnType<typeof setTimeout> | null;
+}
+
+export interface BonkimalsInputController {
+  input: LocalEngineInput;
+  pulseFlag: (flag: number, durationMs?: number) => void;
+  setHoldAction: (flag: number, pressed: boolean) => void;
+  setJoystickMove: (dx: number, dy: number) => void;
+  handleKeyDown: (e: KeyboardEventLike, state: InputControllerState) => void;
+  handleKeyUp: (e: KeyboardEventLike) => void;
+  handleArenaPointerDown: (e: PointerEventLike, state: InputControllerState) => void;
+  handlePointerUp: (e: PointerEventLike) => void;
+  handleArenaWheel: (e: WheelEventLike, state: InputControllerState) => void;
+  handleArenaContextMenu: (e: ContextMenuEventLike, state: InputControllerState) => void;
+  reset: () => void;
+  getChargeProgress: () => number;
+  getHeldFlags: () => number;
+  getPulseFlags: () => number;
+  getCombinedFlags: (extraFlags?: number) => number;
+}
+
+/**
+ * Pure input state machine for Official Party Animals PC Controls + Combos
+ * and mobile touch controls. Shared directly by `useBonkimalsInput` and unit tests.
+ */
+export function createBonkimalsInputController(
+  opts: InputControllerOptions,
+): BonkimalsInputController {
+  const now = opts.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+  const scheduleTimeout = opts.scheduleTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancelTimeout = opts.cancelTimeout ?? ((id) => clearTimeout(id));
+
+  const input: LocalEngineInput = {
+    dx: 0,
+    dy: 0,
+    bump: false,
+    slap: false,
+    grab: false,
+    skill: false,
+    emote: 0,
+    mash: false,
+    haunt: false,
+    jump: false,
+    punchLeft: false,
+    punchRight: false,
+    grabLeft: false,
+    grabRight: false,
+    dropkick: false,
+    kick: false,
+    throwAction: false,
+    block: false,
+    headbutt: false,
+    dash: false,
+    dropWeapon: false,
+    climb: false,
+    commandoRoll: false,
+  };
+
+  const keys = new Set<string>();
+  const joystick = { dx: 0, dy: 0 };
+  const mouseButtons = new Map<0 | 2, MouseHoldEntry>();
+  let heldFlags = 0;
+  let pulseFlags = 0;
+  let punchStartMs: number | null = null;
+  let lastPunchHand: 'left' | 'right' = 'left';
+  let lastJumpAtMs: number | null = null;
+  let lastWheelAtMs: number | null = null;
+
+  const pulseLocalBool = (key: keyof LocalEngineInput, durationMs = 150) => {
+    if (typeof input[key] !== 'boolean') return;
+    (input[key] as boolean) = true;
+    scheduleTimeout(() => {
+      (input[key] as boolean) = false;
+    }, durationMs);
+  };
+
+  const syncKeyboardMove = () => {
+    const kx =
+      (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0) -
+      (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? 1 : 0);
+    const ky =
+      (keys.has('ArrowDown') || keys.has('s') || kHasUp('s', false) ? 1 : 0) -
+      (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
+    input.dx = kx !== 0 ? kx : joystick.dx;
+    input.dy = ky !== 0 ? ky : joystick.dy;
+  };
+
+  function kHasUp(ch: string, _unused: boolean): boolean {
+    return keys.has(ch.toUpperCase());
+  }
+
+  const pulseFlag = (flag: number, durationMs = 110) => {
+    if (flag === BMInputFlags.NONE) return;
+    pulseFlags |= flag;
+    scheduleTimeout(() => {
+      pulseFlags &= ~flag;
+    }, durationMs);
+  };
+
+  const emitAction = (action: BonkimalsAction, hand?: 'left' | 'right') => {
+    const flag = ACTION_FLAGS[action] ?? BMInputFlags.NONE;
+    pulseFlag(flag);
+    if (action === 'slap' || action === 'charged_slap') {
+      const resolvedHand = hand ?? lastPunchHand;
+      lastPunchHand = resolvedHand === 'left' ? 'right' : 'left';
+      pulseLocalBool(resolvedHand === 'left' ? 'punchLeft' : 'punchRight', 160);
+      pulseLocalBool('slap', 160);
+    } else if (action === 'jump') {
+      pulseLocalBool('jump', 140);
+    } else if (action === 'dropkick') {
+      pulseLocalBool('dropkick', 180);
+    } else if (action === 'kick') {
+      pulseLocalBool('kick', 160);
+    } else if (action === 'throw') {
+      pulseLocalBool('throwAction', 160);
+    } else if (action === 'headbutt') {
+      pulseLocalBool('headbutt', 160);
+    } else if (action === 'skill') {
+      pulseLocalBool('skill', 200);
+    } else if (action === 'mash') {
+      pulseLocalBool('mash', 140);
+    } else if (action === 'haunt') {
+      pulseLocalBool('haunt', 140);
+    } else if (action === 'bump') {
+      pulseLocalBool('bump', 140);
+    }
+    opts.onTriggerAction(action);
+  };
+
+  const setHoldAction = (flag: number, pressed: boolean) => {
+    if (pressed) {
+      heldFlags |= flag;
+      if (flag === BMInputFlags.GRAB_LEFT) {
+        input.grabLeft = true;
+        input.grab = true;
+      } else if (flag === BMInputFlags.GRAB_RIGHT) {
+        input.grabRight = true;
+        input.grab = true;
+      }
+      if (flag === BMInputFlags.SLAP && punchStartMs === null) {
+        punchStartMs = now();
+      }
+    } else {
+      heldFlags &= ~flag;
+      if (flag === BMInputFlags.GRAB_LEFT) input.grabLeft = false;
+      if (flag === BMInputFlags.GRAB_RIGHT) input.grabRight = false;
+      if ((heldFlags & (BMInputFlags.GRAB_LEFT | BMInputFlags.GRAB_RIGHT)) === 0) {
+        input.grab = false;
+      }
+      if (flag === BMInputFlags.SLAP && punchStartMs !== null) {
+        const heldMs = now() - punchStartMs;
+        punchStartMs = null;
+        opts.onChargeProgress?.(0);
+        emitAction(heldMs >= CHARGED_PUNCH_HOLD_MS ? 'charged_slap' : 'slap');
+      }
+    }
+  };
+
+  const isShiftHeld = (eventShift?: boolean): boolean =>
+    Boolean(eventShift || keys.has('Shift') || (heldFlags & BMInputFlags.DASH) !== 0);
+
+  const isLmbHeldOrGrabbing = (state?: InputControllerState): boolean => {
+    const lmbEntry = mouseButtons.get(0);
+    return Boolean(
+      lmbEntry ||
+      (heldFlags & (BMInputFlags.GRAB_LEFT | BMInputFlags.GRAB_RIGHT)) !== 0 ||
+      state?.isHolding,
+    );
+  };
+
+  const triggerCommandoRoll = () => {
+    pulseLocalBool('commandoRoll', 260);
+    pulseFlag(BMInputFlags.DASH, 240);
+    emitAction('bump');
+  };
+
+  const setJoystickMove = (dx: number, dy: number) => {
+    joystick.dx = dx;
+    joystick.dy = dy;
+    syncKeyboardMove();
+  };
+
+  const handleKeyDown = (e: KeyboardEventLike, state: InputControllerState) => {
+    if (isEditableEventTarget(e.target)) return;
+
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault?.();
+    }
+
+    if (state.inActiveMatch && !e.repeat) {
+      const keyLower = e.key.toLowerCase();
+
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault?.();
+        if (state.eliminated) {
+          emitAction('haunt');
+          return;
+        }
+        if (state.mashActive) {
+          emitAction('mash');
+          return;
+        }
+
+        // Combo: Climb (Hold LMB + Spacebar)
+        const lmbEntry = mouseButtons.get(0);
+        if (lmbEntry || (heldFlags & BMInputFlags.GRAB_LEFT) !== 0) {
+          if (lmbEntry && !lmbEntry.grabEngaged) {
+            if (lmbEntry.timerId !== null) {
+              cancelTimeout(lmbEntry.timerId);
+              lmbEntry.timerId = null;
+            }
+            lmbEntry.grabEngaged = true;
+            setHoldAction(BMInputFlags.GRAB_LEFT, true);
+          }
+          pulseLocalBool('climb', 240);
+          pulseFlag(BMInputFlags.LEDGE_GRAB, 240);
+          lastJumpAtMs = now();
+          emitAction('jump');
+          return;
+        }
+
+        lastJumpAtMs = now();
+        emitAction('jump');
+        return;
+      }
+
+      if (e.key === 'Tab' || e.code === 'Tab') {
+        e.preventDefault?.();
+        opts.onToggleEmoteWheel();
+        return;
+      }
+
+      if (e.key === 'Control') {
+        if (isShiftHeld(e.shiftKey)) {
+          triggerCommandoRoll();
+        } else {
+          heldFlags |= BMInputFlags.HEADBUTT;
+          input.block = true;
+          emitAction('headbutt');
+        }
+        return;
+      }
+
+      if (e.key === 'Shift') {
+        heldFlags |= BMInputFlags.DASH;
+        input.dash = true;
+        input.bump = true;
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (state.emoteWheelOpen && ['1', '2', '3', '4', '5', '6'].includes(e.key)) {
+          opts.onFireEmote(Number(e.key));
+          return;
+        }
+        if (keyLower === 'v' || keyLower === 't') {
+          opts.onToggleEmoteWheel();
+          return;
+        }
+        if (keyLower === 'q') {
+          setHoldAction(BMInputFlags.GRAB_LEFT, true);
+          return;
+        }
+        if (keyLower === 'e') {
+          setHoldAction(BMInputFlags.GRAB_RIGHT, true);
+          return;
+        }
+        if (keyLower === 'f') {
+          // Official Party Animals PC binding: F = Drop Weapon
+          pulseLocalBool('dropWeapon', 180);
+          pulseFlag(BMInputFlags.THROW, 120);
+          sound.play('dropWeapon');
+          return;
+        }
+        if (keyLower === 'r') {
+          if (state.skillsEnabled) {
+            emitAction('skill');
+          }
+          return;
+        }
+        if (keyLower === 'c') {
+          if (isShiftHeld(e.shiftKey)) {
+            triggerCommandoRoll();
+          } else {
+            heldFlags |= BMInputFlags.HEADBUTT;
+            input.block = true;
+            emitAction('headbutt');
+          }
+          return;
+        }
+        if (keyLower === 'h' && state.eliminated) {
+          emitAction('haunt');
+          return;
+        }
+        if (keyLower === 'j') {
+          setHoldAction(BMInputFlags.SLAP, true);
+          return;
+        }
+        if (keyLower === 'k') {
+          emitAction(isShiftHeld(e.shiftKey) ? 'dropkick' : 'kick');
+          return;
+        }
+      }
+    }
+
+    if (!e.metaKey && !e.altKey) {
+      keys.add(e.key);
+      syncKeyboardMove();
+    }
+  };
+
+  const handleKeyUp = (e: KeyboardEventLike) => {
+    keys.delete(e.key);
+    keys.delete(e.key.toLowerCase());
+    keys.delete(e.key.toUpperCase());
+
+    const keyLower = e.key.toLowerCase();
+    if (keyLower === 'j') setHoldAction(BMInputFlags.SLAP, false);
+    if (keyLower === 'q') setHoldAction(BMInputFlags.GRAB_LEFT, false);
+    if (keyLower === 'e') setHoldAction(BMInputFlags.GRAB_RIGHT, false);
+    if (keyLower === 'c' || e.key === 'Control') {
+      heldFlags &= ~BMInputFlags.HEADBUTT;
+      input.block = false;
+    }
+    if (e.key === 'Shift') {
+      heldFlags &= ~BMInputFlags.DASH;
+      input.dash = false;
+      input.bump = false;
+    }
+    syncKeyboardMove();
+  };
+
+  const handleArenaPointerDown = (e: PointerEventLike, state: InputControllerState) => {
+    if (!state.inActiveMatch) return;
+    if (e.pointerType === 'touch') return;
+    if (isEditableEventTarget(e.target) || isInteractiveUiTarget(e.target)) return;
+
+    // Middle Click (button === 1): Headbutt or Shift + MMB Commando Roll
+    if (e.button === 1) {
+      e.preventDefault?.();
+      if (isShiftHeld(e.shiftKey)) {
+        triggerCommandoRoll();
+      } else {
+        emitAction('headbutt');
+      }
+      return;
+    }
+
+    // Right Click (button === 2):
+    // 1) Hold LMB + Click RMB -> Throw
+    // 2) Spacebar + Click RMB (within 350ms window) -> Drop Kick
+    // 3) Otherwise -> Kick
+    if (e.button === 2) {
+      if (isLmbHeldOrGrabbing(state)) {
+        const lmbEntry = mouseButtons.get(0);
+        if (lmbEntry) {
+          lmbEntry.consumedByCombo = true;
+          if (lmbEntry.timerId !== null) {
+            cancelTimeout(lmbEntry.timerId);
+            lmbEntry.timerId = null;
+          }
+        }
+        setHoldAction(BMInputFlags.GRAB_LEFT, false);
+        setHoldAction(BMInputFlags.GRAB_RIGHT, false);
+        emitAction('throw');
+        return;
+      }
+
+      const currentMs = now();
+      if (lastJumpAtMs !== null && currentMs - lastJumpAtMs <= DROPKICK_JUMP_WINDOW_MS) {
+        lastJumpAtMs = null;
+        emitAction('dropkick');
+        return;
+      }
+
+      emitAction('kick');
+      return;
+    }
+
+    // Left Click (button === 0): Quick tap (<150ms) = Punch; Hold (>=150ms) = Grab
+    if (e.button === 0) {
+      const existing = mouseButtons.get(0);
+      if (existing?.timerId !== null && existing?.timerId !== undefined) {
+        cancelTimeout(existing.timerId);
+      }
+
+      const entry: MouseHoldEntry = {
+        downAt: now(),
+        grabEngaged: false,
+        consumedByCombo: false,
+        timerId: null,
+      };
+
+      entry.timerId = scheduleTimeout(() => {
+        const current = mouseButtons.get(0);
+        if (current !== entry) return;
+        entry.timerId = null;
+        entry.grabEngaged = true;
+        setHoldAction(BMInputFlags.GRAB_LEFT, true);
+      }, MOUSE_GRAB_HOLD_MS);
+
+      mouseButtons.set(0, entry);
+    }
+  };
+
+  const handlePointerUp = (e: PointerEventLike) => {
+    if (e.button !== 0) return;
+    const entry = mouseButtons.get(0);
+    if (!entry) return;
+
+    mouseButtons.delete(0);
+    if (entry.timerId !== null) {
+      cancelTimeout(entry.timerId);
+      entry.timerId = null;
+    }
+
+    if (entry.consumedByCombo) {
+      setHoldAction(BMInputFlags.GRAB_LEFT, false);
+      return;
+    }
+
+    const heldMs = now() - entry.downAt;
+    if (entry.grabEngaged || heldMs >= MOUSE_GRAB_HOLD_MS) {
+      // Releasing LMB grab simply drops the grab
+      setHoldAction(BMInputFlags.GRAB_LEFT, false);
+    } else {
+      // Quick LMB tap (<150ms) -> Left Punch
+      emitAction('slap', 'left');
+    }
+  };
+
+  const handleArenaWheel = (e: WheelEventLike, state: InputControllerState) => {
+    if (!state.inActiveMatch) return;
+    if (isEditableEventTarget(e.target) || isInteractiveUiTarget(e.target)) return;
+
+    const currentMs = now();
+    if (lastWheelAtMs !== null && currentMs - lastWheelAtMs < WHEEL_HEADBUTT_THROTTLE_MS) {
+      return;
+    }
+    lastWheelAtMs = currentMs;
+
+    if (isShiftHeld(e.shiftKey)) {
+      triggerCommandoRoll();
+    } else {
+      emitAction('headbutt');
+    }
+  };
+
+  const handleArenaContextMenu = (e: ContextMenuEventLike, state: InputControllerState) => {
+    if (!state.inActiveMatch) return;
+    if (isEditableEventTarget(e.target)) return;
+    e.preventDefault?.();
+  };
+
+  const reset = () => {
+    keys.clear();
+    for (const entry of mouseButtons.values()) {
+      if (entry.timerId !== null) {
+        cancelTimeout(entry.timerId);
+      }
+    }
+    mouseButtons.clear();
+    heldFlags = 0;
+    punchStartMs = null;
+    lastJumpAtMs = null;
+    lastWheelAtMs = null;
+    input.bump = false;
+    input.dash = false;
+    input.grab = false;
+    input.grabLeft = false;
+    input.grabRight = false;
+    input.block = false;
+    input.dropWeapon = false;
+    input.climb = false;
+    input.commandoRoll = false;
+    opts.onChargeProgress?.(0);
+    syncKeyboardMove();
+  };
+
+  const getChargeProgress = () => {
+    if (punchStartMs === null) return 0;
+    return Math.min(1, Math.max(0, (now() - punchStartMs) / CHARGED_PUNCH_HOLD_MS));
+  };
+
+  return {
+    input,
+    pulseFlag,
+    setHoldAction,
+    setJoystickMove,
+    handleKeyDown,
+    handleKeyUp,
+    handleArenaPointerDown,
+    handlePointerUp,
+    handleArenaWheel,
+    handleArenaContextMenu,
+    reset,
+    getChargeProgress,
+    getHeldFlags: () => heldFlags,
+    getPulseFlags: () => pulseFlags,
+    getCombinedFlags: (extraFlags = 0) =>
+      moveFlags(input.dx, input.dy, heldFlags | pulseFlags | extraFlags),
+  };
 }
 
 /** Pure HTML5 Gamepad state decoder (stick, face buttons, shoulders, triggers, D-pad). */
@@ -136,7 +772,7 @@ export function triggerGamepadRumble(
   return played;
 }
 
-interface UseBonkimalsInputOptions {
+export interface UseBonkimalsInputOptions {
   inActiveMatch: boolean;
   isLocalBotRoom: boolean;
   socketConnected: boolean;
@@ -144,6 +780,7 @@ interface UseBonkimalsInputOptions {
   reducedMotion: boolean;
   mashActive: boolean;
   eliminated: boolean;
+  isHolding?: boolean;
   arenaContainerRef: React.RefObject<HTMLDivElement | null>;
   emitSocketAction: (action: BonkimalsAction) => void;
   emitEmote: (index: number) => void;
@@ -157,210 +794,173 @@ export function useBonkimalsInput({
   reducedMotion,
   mashActive,
   eliminated,
+  isHolding = false,
   arenaContainerRef,
   emitSocketAction,
   emitEmote,
 }: UseBonkimalsInputOptions) {
-  const inputRef = React.useRef<LocalEngineInput>({
-    dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false,
-  });
-  const keysRef = React.useRef<Set<string>>(new Set());
-  const heldFlagsRef = React.useRef<number>(0);
-  const pulseFlagsRef = React.useRef<number>(0);
-  const joystickRef = React.useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
-  const punchStartMsRef = React.useRef<number | null>(null);
-  const lastPadEmoteRef = React.useRef<number | null>(null);
-  const padPunchStartRef = React.useRef<number | null>(null);
-
   const [emoteWheelOpen, setEmoteWheelOpen] = React.useState(false);
   const [chargeProgress, setChargeProgress] = React.useState(0);
 
-  const mashActiveRef = React.useRef(mashActive);
-  mashActiveRef.current = mashActive;
-  const eliminatedRef = React.useRef(eliminated);
-  eliminatedRef.current = eliminated;
-  const skillsRef = React.useRef(skillsEnabled);
-  skillsRef.current = skillsEnabled;
-  const emoteOpenRef = React.useRef(emoteWheelOpen);
-  emoteOpenRef.current = emoteWheelOpen;
+  const lastPadEmoteRef = React.useRef<number | null>(null);
+  const padPunchStartRef = React.useRef<number | null>(null);
 
-  const pulseFlag = React.useCallback((flag: number, durationMs = 110) => {
-    pulseFlagsRef.current |= flag;
-    window.setTimeout(() => {
-      pulseFlagsRef.current &= ~flag;
-    }, durationMs);
-  }, []);
+  const stateRef = React.useRef<InputControllerState>({
+    inActiveMatch,
+    skillsEnabled,
+    mashActive,
+    eliminated,
+    emoteWheelOpen,
+    isHolding,
+  });
+  stateRef.current = {
+    inActiveMatch,
+    skillsEnabled,
+    mashActive,
+    eliminated,
+    emoteWheelOpen,
+    isHolding,
+  };
 
-  const triggerAction = React.useCallback(
+  const emitActionEffectsRef = React.useRef<(action: BonkimalsAction) => void>(() => undefined);
+  const fireEmoteRef = React.useRef<(index: number) => void>(() => undefined);
+
+  const controllerRef = React.useRef<BonkimalsInputController | null>(null);
+  if (!controllerRef.current) {
+    controllerRef.current = createBonkimalsInputController({
+      onTriggerAction: (action) => emitActionEffectsRef.current(action),
+      onToggleEmoteWheel: () => setEmoteWheelOpen((v) => !v),
+      onFireEmote: (index) => fireEmoteRef.current(index),
+      onChargeProgress: setChargeProgress,
+    });
+  }
+  const controller = controllerRef.current;
+
+  const inputRef = React.useRef<LocalEngineInput>(controller.input);
+  inputRef.current = controller.input;
+
+  const applyActionEffects = React.useCallback(
     (action: BonkimalsAction) => {
-      if (action === 'slap' || action === 'charged_slap' || action === 'dropkick' || action === 'kick') {
+      if (action === 'slap' || action === 'charged_slap' || action === 'dropkick') {
         sound.play('slap');
-      } else if (action === 'bump' || action === 'headbutt') {
-        sound.play('bump');
+      } else if (action === 'kick') {
+        sound.play('kick');
+      } else if (action === 'headbutt') {
+        sound.play('headbutt');
+      } else if (action === 'bump') {
+        sound.play(controller.input.commandoRoll ? 'commandoRoll' : 'bump');
+      } else if (action === 'jump' && controller.input.climb) {
+        sound.play('climb');
       } else if (action === 'throw') {
         sound.play('throw');
       } else {
         sound.play('click');
       }
 
-      const flag = ACTION_FLAGS[action] ?? BMInputFlags.NONE;
-      pulseFlag(flag);
-
-      if (!reducedMotion && arenaContainerRef.current && (action === 'bump' || action === 'slap' || action === 'charged_slap' || action === 'dropkick' || action === 'skill')) {
+      if (
+        !reducedMotion &&
+        arenaContainerRef.current &&
+        (action === 'bump' ||
+          action === 'slap' ||
+          action === 'charged_slap' ||
+          action === 'dropkick' ||
+          action === 'kick' ||
+          action === 'headbutt' ||
+          action === 'skill')
+      ) {
         const rect = arenaContainerRef.current.getBoundingClientRect();
-        spawnHitSparks(arenaContainerRef.current, rect.width * 0.5, rect.height * 0.55, action === 'charged_slap' ? 18 : 12);
+        spawnHitSparks(
+          arenaContainerRef.current,
+          rect.width * 0.5,
+          rect.height * 0.55,
+          action === 'charged_slap' || action === 'dropkick' ? 18 : 12,
+        );
       }
 
       if (isLocalBotRoom) {
         const localKey: keyof LocalEngineInput =
-          action === 'jump' || action === 'dropkick' || action === 'headbutt'
-            ? 'bump'
-            : action === 'charged_slap' || action === 'kick'
-              ? 'slap'
-              : action === 'grab_left' || action === 'grab_right' || action === 'throw' || action === 'wake_up'
-                ? 'grab'
-                : action;
-        if (typeof inputRef.current[localKey] === 'boolean') {
-          (inputRef.current[localKey] as boolean) = true;
+          action === 'jump'
+            ? 'jump'
+            : action === 'dropkick'
+              ? 'dropkick'
+              : action === 'kick'
+                ? 'kick'
+                : action === 'headbutt'
+                  ? 'headbutt'
+                  : action === 'charged_slap'
+                    ? 'slap'
+                    : action === 'throw'
+                      ? 'throwAction'
+                      : action === 'grab_left'
+                        ? 'grabLeft'
+                        : action === 'grab_right'
+                          ? 'grabRight'
+                          : action === 'wake_up'
+                            ? 'grab'
+                            : action;
+        if (typeof controller.input[localKey] === 'boolean') {
+          (controller.input[localKey] as boolean) = true;
           window.setTimeout(() => {
-            (inputRef.current[localKey] as boolean) = false;
-          }, 120);
+            (controller.input[localKey] as boolean) = false;
+          }, 150);
         }
       } else if (socketConnected) {
         emitSocketAction(action);
       }
     },
-    [arenaContainerRef, emitSocketAction, isLocalBotRoom, pulseFlag, reducedMotion, socketConnected],
+    [arenaContainerRef, controller, emitSocketAction, isLocalBotRoom, reducedMotion, socketConnected],
   );
+  emitActionEffectsRef.current = applyActionEffects;
 
-  const triggerActionRef = React.useRef(triggerAction);
-  triggerActionRef.current = triggerAction;
+  const triggerAction = React.useCallback(
+    (action: BonkimalsAction) => {
+      const flag = ACTION_FLAGS[action] ?? BMInputFlags.NONE;
+      controller.pulseFlag(flag);
+      applyActionEffects(action);
+    },
+    [applyActionEffects, controller],
+  );
 
   const fireEmote = React.useCallback(
     (idx: number) => {
       sound.play('emote');
       setEmoteWheelOpen(false);
       if (isLocalBotRoom) {
-        inputRef.current.emote = idx;
-        window.setTimeout(() => { inputRef.current.emote = 0; }, 160);
+        controller.input.emote = idx;
+        window.setTimeout(() => {
+          controller.input.emote = 0;
+        }, 160);
       } else if (socketConnected) {
         emitEmote(idx);
       }
     },
-    [emitEmote, isLocalBotRoom, socketConnected],
+    [controller, emitEmote, isLocalBotRoom, socketConnected],
   );
-  const fireEmoteRef = React.useRef(fireEmote);
   fireEmoteRef.current = fireEmote;
 
-  const setHoldAction = React.useCallback((flag: number, pressed: boolean) => {
-    if (pressed) {
-      heldFlagsRef.current |= flag;
-      if (flag === BMInputFlags.GRAB_LEFT || flag === BMInputFlags.GRAB_RIGHT) {
-        inputRef.current.grab = true;
-      }
-      if (flag === BMInputFlags.SLAP && punchStartMsRef.current === null) {
-        punchStartMsRef.current = performance.now();
-      }
-    } else {
-      heldFlagsRef.current &= ~flag;
-      if ((heldFlagsRef.current & (BMInputFlags.GRAB_LEFT | BMInputFlags.GRAB_RIGHT)) === 0) {
-        inputRef.current.grab = false;
-      }
-      if (flag === BMInputFlags.SLAP && punchStartMsRef.current !== null) {
-        const heldMs = performance.now() - punchStartMsRef.current;
-        punchStartMsRef.current = null;
-        setChargeProgress(0);
-        triggerActionRef.current(heldMs >= CHARGED_PUNCH_HOLD_MS ? 'charged_slap' : 'slap');
-      }
-    }
-  }, []);
+  const setHoldAction = React.useCallback(
+    (flag: number, pressed: boolean) => {
+      controller.setHoldAction(flag, pressed);
+    },
+    [controller],
+  );
 
-  const setJoystickMove = React.useCallback((dx: number, dy: number) => {
-    joystickRef.current = { dx, dy };
-    inputRef.current.dx = dx;
-    inputRef.current.dy = dy;
-  }, []);
-
-  const syncKeyboardMove = React.useCallback(() => {
-    const k = keysRef.current;
-    const kx = (k.has('ArrowRight') || k.has('d') || k.has('D') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') || k.has('A') ? 1 : 0);
-    const ky = (k.has('ArrowDown') || k.has('s') || k.has('S') ? 1 : 0) - (k.has('ArrowUp') || k.has('w') || k.has('W') ? 1 : 0);
-    inputRef.current.dx = kx !== 0 ? kx : joystickRef.current.dx;
-    inputRef.current.dy = ky !== 0 ? ky : joystickRef.current.dy;
-  }, []);
+  const setJoystickMove = React.useCallback(
+    (dx: number, dy: number) => {
+      controller.setJoystickMove(dx, dy);
+    },
+    [controller],
+  );
 
   React.useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
-
-      if (inActiveMatch && !e.repeat) {
-        if (e.code === 'Space') {
-          e.preventDefault();
-          triggerActionRef.current(eliminatedRef.current ? 'haunt' : mashActiveRef.current ? 'mash' : 'jump');
-          return;
-        }
-        if (e.key === 'h' || e.key === 'H') {
-          if (eliminatedRef.current) { triggerActionRef.current('haunt'); return; }
-        }
-        if (e.key === 't' || e.key === 'T') {
-          setEmoteWheelOpen((v) => !v);
-          return;
-        }
-        if (emoteOpenRef.current && ['1', '2', '3', '4', '5', '6'].includes(e.key)) {
-          fireEmoteRef.current(Number(e.key));
-          return;
-        }
-        if (e.key === 'j' || e.key === 'J') {
-          setHoldAction(BMInputFlags.SLAP, true);
-          return;
-        }
-        if (e.key === 'k' || e.key === 'K') {
-          triggerActionRef.current(e.shiftKey || keysRef.current.has('Shift') ? 'dropkick' : 'kick');
-          return;
-        }
-        if (e.key === 'c' || e.key === 'C') { triggerActionRef.current('headbutt'); return; }
-        if (e.key === 'q' || e.key === 'Q') { setHoldAction(BMInputFlags.GRAB_LEFT, true); return; }
-        if (e.key === 'e' || e.key === 'E') { setHoldAction(BMInputFlags.GRAB_RIGHT, true); return; }
-        if (e.key === 'f' || e.key === 'F') {
-          triggerActionRef.current('throw');
-          pulseFlag(BMInputFlags.WAKE_UP);
-          return;
-        }
-        if ((e.key === 'r' || e.key === 'R') && skillsRef.current) {
-          triggerActionRef.current('skill');
-          return;
-        }
-        if (e.key === 'Shift') {
-          heldFlagsRef.current |= BMInputFlags.DASH;
-          inputRef.current.bump = true;
-        }
-      }
-      keysRef.current.add(e.key);
-      syncKeyboardMove();
+      controller.handleKeyDown(e, stateRef.current);
     };
-
     const onUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key);
-      keysRef.current.delete(e.key.toLowerCase());
-      keysRef.current.delete(e.key.toUpperCase());
-      if (e.key === 'j' || e.key === 'J') setHoldAction(BMInputFlags.SLAP, false);
-      if (e.key === 'q' || e.key === 'Q') setHoldAction(BMInputFlags.GRAB_LEFT, false);
-      if (e.key === 'e' || e.key === 'E') setHoldAction(BMInputFlags.GRAB_RIGHT, false);
-      if (e.key === 'Shift') {
-        heldFlagsRef.current &= ~BMInputFlags.DASH;
-        inputRef.current.bump = false;
-      }
-      syncKeyboardMove();
+      controller.handleKeyUp(e);
     };
-
     const onBlur = () => {
-      keysRef.current.clear();
-      heldFlagsRef.current = 0;
-      punchStartMsRef.current = null;
-      setChargeProgress(0);
-      syncKeyboardMove();
+      controller.reset();
     };
 
     window.addEventListener('keydown', onDown);
@@ -371,39 +971,55 @@ export function useBonkimalsInput({
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [inActiveMatch, pulseFlag, setHoldAction, syncKeyboardMove]);
+  }, [controller]);
 
-  // Pointer LMB (punch / hold 0.6s charged punch) & RMB (grab_right) directly on arena canvas
+  // Official Party Animals PC mouse bindings & combos on arena
   React.useEffect(() => {
     const el = arenaContainerRef.current;
-    if (!el || !inActiveMatch) return;
+    if (!el || !inActiveMatch) {
+      controller.reset();
+      return undefined;
+    }
+
     const onPointerDown = (e: PointerEvent) => {
-      if ((e.target as HTMLElement)?.tagName !== 'CANVAS') return;
-      if (e.button === 0) setHoldAction(BMInputFlags.SLAP, true);
-      else if (e.button === 2) setHoldAction(BMInputFlags.GRAB_RIGHT, true);
+      controller.handleArenaPointerDown(e, stateRef.current);
     };
     const onPointerUp = (e: PointerEvent) => {
-      if (e.button === 0) setHoldAction(BMInputFlags.SLAP, false);
-      else if (e.button === 2) setHoldAction(BMInputFlags.GRAB_RIGHT, false);
+      controller.handlePointerUp(e);
+    };
+    const onPointerCancel = () => {
+      controller.reset();
+    };
+    const onWheel = (e: WheelEvent) => {
+      controller.handleArenaWheel(e, stateRef.current);
     };
     const onCtx = (e: MouseEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'CANVAS') e.preventDefault();
+      controller.handleArenaContextMenu(e, stateRef.current);
     };
+
     el.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('contextmenu', onCtx);
+
     return () => {
       el.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      el.removeEventListener('wheel', onWheel);
       el.removeEventListener('contextmenu', onCtx);
+      controller.reset();
     };
-  }, [arenaContainerRef, inActiveMatch, setHoldAction]);
+  }, [arenaContainerRef, controller, inActiveMatch]);
 
   const pollCombinedInput = React.useCallback(() => {
     const now = performance.now();
-    if (punchStartMsRef.current !== null) {
-      setChargeProgress(Math.min(1, (now - punchStartMsRef.current) / CHARGED_PUNCH_HOLD_MS));
+    const charge = controller.getChargeProgress();
+    if (charge > 0) {
+      setChargeProgress(charge);
     }
+
     let gpFlags = 0;
     let gpDx = 0;
     let gpDy = 0;
@@ -412,9 +1028,9 @@ export function useBonkimalsInput({
         const pads = navigator.getGamepads();
         const pad = Array.from(pads).find((p) => p !== null);
         const res = readGamepadInput(pad, {
-          isEliminated: eliminatedRef.current,
-          isMash: mashActiveRef.current,
-          skillsEnabled: skillsRef.current,
+          isEliminated: stateRef.current.eliminated,
+          isMash: stateRef.current.mashActive,
+          skillsEnabled: stateRef.current.skillsEnabled,
         });
         gpDx = res.dx;
         gpDy = res.dy;
@@ -424,7 +1040,7 @@ export function useBonkimalsInput({
         } else if (!res.punchPressed && padPunchStartRef.current !== null) {
           const heldMs = now - padPunchStartRef.current;
           padPunchStartRef.current = null;
-          if (heldMs >= CHARGED_PUNCH_HOLD_MS) pulseFlag(BMInputFlags.CHARGED_SLAP);
+          if (heldMs >= CHARGED_PUNCH_HOLD_MS) controller.pulseFlag(BMInputFlags.CHARGED_SLAP);
         }
         if (res.emoteIndex !== null && res.emoteIndex !== lastPadEmoteRef.current) {
           lastPadEmoteRef.current = res.emoteIndex;
@@ -437,13 +1053,13 @@ export function useBonkimalsInput({
       }
     }
 
-    const dx = Math.abs(gpDx) > 0.05 ? gpDx : inputRef.current.dx;
-    const dy = Math.abs(gpDy) > 0.05 ? gpDy : inputRef.current.dy;
-    inputRef.current.dx = dx;
-    inputRef.current.dy = dy;
-    const flags = moveFlags(dx, dy, heldFlagsRef.current | pulseFlagsRef.current | gpFlags);
+    const dx = Math.abs(gpDx) > 0.05 ? gpDx : controller.input.dx;
+    const dy = Math.abs(gpDy) > 0.05 ? gpDy : controller.input.dy;
+    controller.input.dx = dx;
+    controller.input.dy = dy;
+    const flags = controller.getCombinedFlags(gpFlags);
     return { dx, dy, flags };
-  }, [pulseFlag]);
+  }, [controller]);
 
   return {
     inputRef,

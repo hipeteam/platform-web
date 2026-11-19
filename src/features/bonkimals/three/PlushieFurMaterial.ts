@@ -23,9 +23,8 @@ export interface PlushieFurMaterialOptions {
   baseHex: string;
   customColorHex?: string | null;
   sourceMaterial?: THREE.Material | null;
-  sssWrap?: number;
-  sssStrength?: number;
   stitchNormalMap?: THREE.Texture | null;
+  vertexColors?: boolean;
 }
 
 let cachedFallbackStitchNormal: THREE.CanvasTexture | null = null;
@@ -63,84 +62,61 @@ export function getFallbackStitchNormalTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): THREE.MeshPhysicalMaterial {
+export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): THREE.MeshStandardMaterial {
   const {
     baseHex,
     customColorHex = null,
     sourceMaterial = null,
-    sssWrap = 0.55,
-    sssStrength = 0.38,
     stitchNormalMap = null,
+    vertexColors,
   } = options;
 
   const activeHex = customColorHex ?? baseHex;
-  const sheenColor = computeLighterSheenColor(activeHex);
   const srcStd = sourceMaterial instanceof THREE.MeshStandardMaterial ? sourceMaterial : null;
-  const normalMap = stitchNormalMap ?? srcStd?.normalMap ?? null;
+  const normalMap = stitchNormalMap ?? srcStd?.normalMap ?? getFallbackStitchNormalTexture();
 
   const defaultCol = new THREE.Color(baseHex);
   const customCol = new THREE.Color(activeHex);
   const isWhiteBase = defaultCol.r > 0.88 && defaultCol.g > 0.88 && defaultCol.b > 0.85 ? 1.0 : 0.0;
+  const hasVertexColors = vertexColors ?? Boolean(srcStd?.vertexColors);
 
-  const mat = new THREE.MeshPhysicalMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ffffff'),
     map: srcStd?.map ?? null,
     normalMap: normalMap ?? null,
-    normalScale: new THREE.Vector2(0.16, 0.16),
+    normalScale: new THREE.Vector2(0.08, 0.08),
     roughnessMap: srcStd?.roughnessMap ?? null,
-    roughness: 0.94,
+    roughness: 0.92,
     metalness: 0.0,
-    specularIntensity: 0.03,
-    sheen: 0.95,
-    sheenRoughness: 0.42,
-    sheenColor,
-    clearcoat: 0.0,
-    vertexColors: Boolean(srcStd?.vertexColors),
+    envMapIntensity: 0.0,
+    vertexColors: hasVertexColors,
     emissive: new THREE.Color('#000000'),
     emissiveIntensity: 0.0,
   });
 
-  const uSssWrap = { value: sssWrap };
-  const uSssStrength = { value: sssStrength };
-  const uUseCustomColor = { value: customColorHex ? 1.0 : 0.0 };
-  const uCustomColor = { value: customCol };
-  const uDefaultBaseColor = { value: defaultCol };
-  const uIsWhiteBase = { value: isWhiteBase };
+  // Skip fragment recolor shader when geometry vertexColors are already recolored directly
+  if (customColorHex && !hasVertexColors) {
+    const uCustomColor = { value: customCol };
+    const uDefaultBaseColor = { value: defaultCol };
+    const uIsWhiteBase = { value: isWhiteBase };
 
-  mat.customProgramCacheKey = () => 'bonkimals-plushie-fur-v2';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSssWrap = uSssWrap;
-    shader.uniforms.uSssStrength = uSssStrength;
-    shader.uniforms.uUseCustomColor = uUseCustomColor;
-    shader.uniforms.uCustomColor = uCustomColor;
-    shader.uniforms.uDefaultBaseColor = uDefaultBaseColor;
-    shader.uniforms.uIsWhiteBase = uIsWhiteBase;
+    mat.customProgramCacheKey = () => 'bonkimals-plushie-matte-tint-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uCustomColor = uCustomColor;
+      shader.uniforms.uDefaultBaseColor = uDefaultBaseColor;
+      shader.uniforms.uIsWhiteBase = uIsWhiteBase;
 
-    const patchedLightsPars = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-      'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-      `float rawNL = dot( geometryNormal, directLight.direction );
-      float dotNL = saturate( rawNL );
-      float wrapNL = clamp( ( rawNL + uSssWrap ) / ( 1.0 + uSssWrap ), 0.0, 1.0 );
-      float furRimSss = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.2 );
-      reflectedLight.directDiffuse += directLight.color * material.diffuseColor * ( wrapNL * ( 1.0 - dotNL ) * ( uSssStrength + furRimSss * 0.28 ) ) * 0.31830988618;`,
-    );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform float uSssWrap;
-        uniform float uSssStrength;
-        uniform float uUseCustomColor;
-        uniform vec3 uCustomColor;
-        uniform vec3 uDefaultBaseColor;
-        uniform float uIsWhiteBase;`,
-      )
-      .replace('#include <lights_physical_pars_fragment>', patchedLightsPars)
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        if ( uUseCustomColor > 0.5 ) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uCustomColor;
+          uniform vec3 uDefaultBaseColor;
+          uniform float uIsWhiteBase;`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
           float texDist = length( diffuseColor.rgb - uDefaultBaseColor );
           float baseLuma = max( 0.08, dot( uDefaultBaseColor, vec3( 0.299, 0.587, 0.114 ) ) );
           float pixLuma = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
@@ -148,10 +124,10 @@ export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): TH
           float matchWeight = uIsWhiteBase > 0.5
             ? ( 1.0 - smoothstep( 0.04, 0.16, pinkChroma ) ) * smoothstep( 0.45, 0.72, pixLuma )
             : ( 1.0 - smoothstep( 0.09, 0.36, texDist ) );
-          diffuseColor.rgb = mix( diffuseColor.rgb, uCustomColor * clamp( pixLuma / baseLuma, 0.72, 1.18 ), matchWeight );
-        }`,
-      );
-  };
+          diffuseColor.rgb = mix( diffuseColor.rgb, uCustomColor * clamp( pixLuma / baseLuma, 0.72, 1.18 ), matchWeight );`,
+        );
+    };
+  }
   return mat;
 }
 
@@ -163,7 +139,8 @@ export function setFurMaterialGhostState(mat: THREE.Material, isGhost: boolean):
       mat.emissive.setHex(0x38bdf8);
       mat.emissiveIntensity = 0.24;
     } else {
-      mat.emissiveIntensity = 0.04;
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0.0;
     }
     mat.needsUpdate = true;
   }

@@ -3,8 +3,8 @@
 const map: HCMapData = {
   id: 'cotton_peaks',
   name: 'Cotton Peaks',
-  description: 'Rolling hills of cotton tiles with bouncy peaks. High mobility map for Color Rush.',
-  mode: 'color_rush',
+  description: 'Wind-swept cotton highland with gust corridors and bouncy ridges. Hold your footing!',
+  mode: 'plushie_knockout',
   width: 12,
   height: 8,
   tiles: [

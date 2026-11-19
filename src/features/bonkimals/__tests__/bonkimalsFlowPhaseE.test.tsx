@@ -1,0 +1,328 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/language-context', () => ({
+  useLanguage: () => ({
+    lang: 'vi' as const,
+    setLang: () => undefined,
+    toggleLang: () => undefined,
+    t: (viText: string) => viText,
+  }),
+  LanguageProviderWrapper: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+}));
+
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({
+    status: 'anonymous' as const,
+    user: null,
+    isAuthenticated: false,
+    login: async () => ({ success: false, message: '' }),
+    register: async () => ({ success: false, message: '' }),
+    logout: async () => undefined,
+    refresh: async () => false,
+  }),
+}));
+
+import { CountdownOverlay } from '../components/CountdownOverlay';
+import {
+  ARENA_MAP_IDS,
+  LobbySettingsPanel,
+  ROOM_MODE_OPTIONS,
+} from '../components/LobbySettingsPanel';
+import { MatchHudOverlay, type KillFeedItem, type MatchHudSnapshot } from '../components/MatchHudOverlay';
+import { PauseSettingsModal } from '../components/PauseSettingsModal';
+import { PhaseBanner } from '../components/PhaseBanner';
+import { PlushieRosterModal } from '../components/PlushieRosterModal';
+import { ResultsPodium } from '../components/ResultsPodium';
+import { listBonkimalsRooms } from '../api/bonkimalsApi';
+import {
+  BONKIMALS_SETTINGS_STORAGE_KEY,
+  DEFAULT_BONKIMALS_SETTINGS,
+  loadBonkimalsSettings,
+  saveBonkimalsSettings,
+} from '../lib/bonkimalsSettings';
+import { BonkimalsLobbyPage } from '../pages/BonkimalsLobbyPage';
+import { PLUSHIES } from '../theme';
+import { api } from '@/services/api';
+
+const theme = createTheme();
+
+function withProviders(node: React.ReactElement): React.ReactElement {
+  return (
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>{node}</MemoryRouter>
+    </ThemeProvider>
+  );
+}
+
+describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
+  it('renders BonkimalsLobbyPage Home with all 5 primary actions and safe listBonkimalsRooms fallback', async () => {
+    const html = renderToStaticMarkup(withProviders(<BonkimalsLobbyPage />));
+    expect(html).toContain('bonkimals-home-quick-play');
+    expect(html).toContain('bonkimals-home-create-room');
+    expect(html).toContain('bonkimals-home-rooms-btn');
+    expect(html).toContain('bonkimals-home-roster-btn');
+    expect(html).toContain('bonkimals-tutorial-btn');
+
+    const getSpy = vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('Network offline'));
+    const rooms = await listBonkimalsRooms();
+    expect(rooms).toEqual([]);
+    getSpy.mockRestore();
+  });
+
+  it('renders PlushieRosterModal with all 8 plushie species and stat bars', () => {
+    const html = renderToStaticMarkup(
+      withProviders(
+        <PlushieRosterModal
+          open
+          vi
+          webglSupported={false}
+          onClose={() => undefined}
+        />,
+      ),
+    );
+    expect(html).toContain('bonkimals-roster-modal');
+    for (const pl of PLUSHIES) {
+      expect(html).toContain(`roster-species-${pl.id}`);
+    }
+    expect(html).toContain('/5');
+  });
+
+  it('locks LobbySettingsPanel to Arena-only mode with 6 arena maps, round options 3/5/6, and waiting roster slots', () => {
+    expect(ROOM_MODE_OPTIONS).toHaveLength(1);
+    expect(ROOM_MODE_OPTIONS[0].id).toBe('plushie_knockout');
+    expect(ARENA_MAP_IDS).toHaveLength(6);
+
+    const html = renderToStaticMarkup(
+      withProviders(
+        <LobbySettingsPanel
+          vi
+          isHost
+          isLocalBotRoom
+          busy={null}
+          meId="guest_player"
+          maxPlayers={8}
+          players={[
+            {
+              player_id: 'guest_player',
+              display_name: 'Bạn',
+              is_host: true,
+              ready: true,
+              connected: true,
+              plushie_type: 'bo',
+            },
+          ]}
+          myReady
+          myTeamId={0}
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          selectedLobbyMode="plushie_knockout"
+          selectedMapId="steaming_dimsum_table"
+          teamMode={false}
+          botCount={3}
+          botDifficulty="normal"
+          skillsEnabled
+          meshStyle="3d-glb"
+          reducedMotion={false}
+          mobileTab="match"
+          roomCode="BOT-PARTY"
+          maxRounds={5}
+          chaosEnabled
+          onMobileTabChange={() => undefined}
+          onSelectPlushie={() => undefined}
+          onSelectColor={() => undefined}
+          onSelectAccessory={() => undefined}
+          onSelectMode={() => undefined}
+          onSelectMap={() => undefined}
+          onSelectMaxRounds={() => undefined}
+          onToggleChaos={() => undefined}
+          onToggleTeamMode={() => undefined}
+          onSelectTeam={() => undefined}
+          onConfigureBots={() => undefined}
+          onToggleSkills={() => undefined}
+          onStart={() => undefined}
+          onReady={() => undefined}
+        />,
+      ),
+    );
+
+    expect(html).toContain('bonkimals-arena-mode-badge');
+    expect(html).toContain('lobby-copy-room-code');
+    expect(html).toContain('lobby-rounds-3');
+    expect(html).toContain('lobby-rounds-5');
+    expect(html).toContain('lobby-rounds-6');
+    expect(html).toContain('lobby-roster-slot-0');
+    expect(html).toContain('lobby-roster-slot-3');
+    expect(html).not.toContain('Sàn Màu');
+    expect(html).not.toContain('Tranh Kẹo');
+    expect(html).not.toContain('Party Cup');
+  });
+
+  it('renders CountdownOverlay (3..1 + BONK!), Live Scoreboard, Kill-Feed, Round Banner, and ResultsPodium', () => {
+    const cd3 = renderToStaticMarkup(withProviders(<CountdownOverlay remaining={2.4} />));
+    expect(cd3).toContain('bonkimals-countdown-overlay');
+    expect(cd3).toContain('3');
+
+    const cdBonk = renderToStaticMarkup(withProviders(<CountdownOverlay remaining={null} showBonk />));
+    expect(cdBonk).toContain('BONK!');
+
+    const killFeed: KillFeedItem[] = [
+      {
+        id: 'kf-1',
+        victimId: 'bot_1',
+        victimName: 'Mochi Bot',
+        killerId: 'guest_player',
+        killerName: 'Bạn',
+        cause: 'ring_out',
+        timestamp: 1000,
+      },
+    ];
+
+    const hud: MatchHudSnapshot = {
+      mode: 'plushie_knockout',
+      partyCupMode: false,
+      phase: 'SCRAMBLE',
+      roundNumber: 1,
+      maxRounds: 3,
+      safeColor: null,
+      remainingSec: 45,
+      chaosCard: null,
+      activeChaosCard: null,
+      stamina: 88,
+      maxStamina: 100,
+      dizzy: 12,
+      koRemaining: 0,
+      heldItem: null,
+      grabLeft: false,
+      grabRight: false,
+      aliveCount: 3,
+      totalCount: 4,
+      killFeed,
+      playerRoster: [
+        { id: 'guest_player', name: 'Bạn', plushieId: 'bo', score: 10, roundWins: 1, eliminated: false, dizzy: 0 },
+        { id: 'bot_1', name: 'Mochi Bot', plushieId: 'mochi', score: 0, roundWins: 0, eliminated: true, dizzy: 100, isBot: true },
+      ],
+      placements: [
+        { player_id: 'guest_player', display_name: 'Bạn', score: 10, safe_rounds: 1, rank: 1 },
+        { player_id: 'bot_1', display_name: 'Mochi Bot', score: 0, safe_rounds: 0, rank: 2 },
+      ],
+    };
+
+    const hudHtml = renderToStaticMarkup(
+      withProviders(
+        <MatchHudOverlay
+          vi
+          hud={hud}
+          meId="guest_player"
+          busy={null}
+          skillsEnabled
+          reducedMotion={false}
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          emoteWheelOpen={false}
+          recentEmote={null}
+          chargeProgress={0}
+          inputModeOverride="desktop"
+          onJoystickMove={() => undefined}
+          onTriggerAction={() => undefined}
+          onHoldAction={() => undefined}
+          onToggleEmoteWheel={() => undefined}
+          onSelectEmote={() => undefined}
+          onCloseEmoteWheel={() => undefined}
+          onQuickRematch={() => undefined}
+          onRestart={() => undefined}
+          onBackToLobby={() => undefined}
+        />,
+      ),
+    );
+    expect(hudHtml).toContain('bonkimals-live-scoreboard');
+    expect(hudHtml).toContain('bonkimals-kill-feed');
+    expect(hudHtml).toContain('Mochi Bot');
+    expect(hudHtml).toContain('bonkimals-desktop-key-hints');
+    expect(hudHtml).not.toContain('bonkimals-touch-hud');
+
+    const bannerHtml = renderToStaticMarkup(
+      withProviders(
+        <PhaseBanner
+          state="RESOLVE"
+          safeColor={null}
+          roundNumber={1}
+          roundWinnerName="Bạn"
+          activeChaosCard={{ id: 'low_gravity', name: 'Low Gravity', description: 'Float', rarity: 'rare' }}
+          vi
+        />,
+      ),
+    );
+    expect(bannerHtml).toContain('bonkimals-round-banner');
+    expect(bannerHtml).toContain('Bạn');
+    expect(bannerHtml).toContain('Low Gravity');
+
+    const podiumHtml = renderToStaticMarkup(
+      withProviders(
+        <ResultsPodium
+          arenaMode
+          myPlayerId="guest_player"
+          placements={[
+            { player_id: 'guest_player', display_name: 'Bạn', score: 25, safe_rounds: 2, rank: 1 },
+            { player_id: 'bot_1', display_name: 'Mochi Bot', score: 10, safe_rounds: 1, rank: 2 },
+          ]}
+        />,
+      ),
+    );
+    expect(podiumHtml).toContain('bonkimals-results-podium');
+    expect(podiumHtml).toContain('Quán quân');
+    expect(podiumHtml).toContain('Hiệp thắng');
+  });
+
+  it('persists PauseSettingsModal graphics & sensitivity settings cleanly', () => {
+    const store = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+    Object.defineProperty(globalThis, 'window', { value: {}, configurable: true });
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+      },
+      configurable: true,
+    });
+
+    try {
+      expect(loadBonkimalsSettings()).toEqual(DEFAULT_BONKIMALS_SETTINGS);
+      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9 });
+      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0 });
+      expect(store.get(BONKIMALS_SETTINGS_STORAGE_KEY)).toBeTruthy();
+      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0 });
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
+      Object.defineProperty(globalThis, 'localStorage', { value: prevStorage, configurable: true });
+    }
+
+    const pauseHtml = renderToStaticMarkup(
+      withProviders(
+        <PauseSettingsModal
+          open
+          vi
+          muted={false}
+          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2 }}
+          onResume={() => undefined}
+          onToggleMute={() => undefined}
+          onSettingsChange={() => undefined}
+          onOpenTutorial={() => undefined}
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    expect(pauseHtml).toContain('bonkimals-pause-modal');
+    expect(pauseHtml).toContain('bonkimals-pause-resume');
+    expect(pauseHtml).toContain('bonkimals-graphics-low');
+    expect(pauseHtml).toContain('bonkimals-graphics-medium');
+    expect(pauseHtml).toContain('bonkimals-graphics-high');
+  });
+});

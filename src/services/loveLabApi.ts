@@ -1,9 +1,14 @@
 import type { AxiosRequestConfig } from 'axios';
 import {
   api,
+  clearLoveLabToken,
   getApiErrorMessage,
   getAuthLoginErrorMessage,
+  getLoveLabToken,
+  setLoveLabToken,
 } from './api';
+
+export { clearLoveLabToken, getLoveLabToken, setLoveLabToken };
 
 export interface LoveExperienceSummary {
   id: string;
@@ -100,16 +105,8 @@ export interface UpdateLoveExperiencePayload {
   content_config?: LoveExperienceContentConfig;
 }
 
-// Isolated studio token so Love Lab unlock/lock never mutates the main platform auth session.
-let loveLabToken: string | null = null;
-
-export function getLoveLabToken(): string | null {
-  return loveLabToken;
-}
-
-export function clearLoveLabToken(): void {
-  loveLabToken = null;
-}
+// Love Lab studio token lives in the single AuthTokenStore (services/api.ts) so
+// unlock/lock never mutates the main platform access token (isolated slot).
 
 function getPreferredLang(): 'vi' | 'en' {
   const isEn =
@@ -125,7 +122,7 @@ function buildStudioRequestConfig(extra?: AxiosRequestConfig): AxiosRequestConfi
     withCredentials: true,
     _skipGlobalAuthLogout: true,
     headers: {
-      ...(loveLabToken ? { Authorization: `Bearer ${loveLabToken}` } : {}),
+      ...(getLoveLabToken() ? { Authorization: `Bearer ${getLoveLabToken()}` } : {}),
       ...(extra?.headers as Record<string, string> | undefined),
     },
   };
@@ -171,7 +168,7 @@ export async function unlockLoveLab(
     );
 
     if (!data?.authenticated) {
-      loveLabToken = null;
+      clearLoveLabToken();
       return {
         success: false,
         message:
@@ -183,7 +180,7 @@ export async function unlockLoveLab(
     }
 
     const token = data.access_token || data.token || null;
-    loveLabToken = token;
+    setLoveLabToken(token);
 
     return {
       success: true,
@@ -194,7 +191,7 @@ export async function unlockLoveLab(
           : 'Mở khóa Xưởng Tình Yêu thành công.'),
     };
   } catch (error) {
-    loveLabToken = null;
+    clearLoveLabToken();
     return {
       success: false,
       message: getAuthLoginErrorMessage(error, lang),
@@ -206,7 +203,7 @@ export async function lockLoveLab(): Promise<void> {
   try {
     await api.post('/love-lab/lock', {}, buildStudioRequestConfig());
   } finally {
-    loveLabToken = null;
+    clearLoveLabToken();
   }
 }
 

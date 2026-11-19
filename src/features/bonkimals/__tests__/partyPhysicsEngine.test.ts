@@ -163,4 +163,25 @@ describe('PartyPhysicsEngine chaos + items', () => {
     expect(p1.heldItem).toBe('toy_hammer');
     expect(p1.itemUsesLeft).toBe(3);
   });
+
+  it('uses picked-up melee weapon for boosted knockback and attributes weapon hits', () => {
+    const engine = makeEngine();
+    const state = engine.getState();
+    const p1 = state.players.get('p1')!;
+    const p2 = state.players.get('p2')!;
+    p1.x = 5.5;
+    p1.y = 4.0;
+    p1.heldItem = 'toy_hammer';
+    p1.itemUsesLeft = 3;
+    p2.x = 6.0;
+    p2.y = 4.0;
+
+    engine.setLocalInput({ dx: 0, dy: 0, bump: false, slap: true, punchRight: true, grab: false, skill: false, emote: 0, mash: false });
+    engine.step(1 / 60);
+
+    expect(p1.itemUsesLeft).toBe(2);
+    expect(p2.lastHitById).toBe('p1');
+    expect(p2.lastHitCause).toBe('weapon');
+    expect(p2.vx).toBeGreaterThan(2.0);
+  });
 });

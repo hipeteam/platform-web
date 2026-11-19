@@ -13,8 +13,30 @@ import type {
 import type { HCPlushieAccessory } from '../theme';
 import { ChaosDeck } from './chaos/ChaosDeck';
 import type { HCChaosCard } from './chaos/chaosCards';
+import { computeArenaBotInput, normalizeBotDifficulty, type BotDifficulty } from './arenaBotAi';
+import { getPlushieStats } from './plushieStats';
 
 export type { HCGroundItemKind, HCHeldItemKind };
+
+export interface KillFeedEvent {
+  id: string;
+  victimId: string;
+  victimName: string;
+  killerId?: string | null;
+  killerName?: string | null;
+  cause: 'ring_out' | 'bonk' | 'hazard' | 'weapon';
+  timestamp: number;
+}
+
+export const ARENA_WEAPON_SPAWN_KINDS: readonly HCGroundItemKind[] = [
+  'toy_hammer',
+  'frying_pan',
+  'lollipop_bat',
+  'banana',
+  'bomb',
+  'freeze_gun',
+  'taser_gun',
+];
 
 export const ALL_GROUND_ITEM_KINDS: readonly HCGroundItemKind[] = [
   'toy_hammer',
@@ -82,20 +104,26 @@ export interface MapPhysicsConfig {
   friction?: number;
   windForce?: { x: number; y: number; interval: number };
   conveyorBelts?: Array<{ x: number; y: number; w: number; h: number; vx: number; vy: number }>;
-  hazards?: Array<{ x: number; y: number; radius: number; damage: number; knockback: number }>;
+  hazards?: Array<{
+    x: number;
+    y: number;
+    radius: number;
+    damage: number;
+    knockback: number;
+    lift?: number;
+    periodicIntervalTicks?: number;
+  }>;
   movingPlatforms?: Array<{ x: number; y: number; w: number; h: number; path: Array<{ x: number; y: number }>; speed: number }>;
 }
 
 const MAP_CONFIGS: Record<HCMapId, MapPhysicsConfig> = {
   gummy_spring_box: {
-    // Color Rush: Spring bumpers on certain tiles
     hazards: [
-      { x: 3, y: 2, radius: 0.6, damage: 0, knockback: 4 },
-      { x: 8, y: 5, radius: 0.6, damage: 0, knockback: 4 },
+      { x: 3, y: 2, radius: 0.6, damage: 0, knockback: 4, lift: 1.5 },
+      { x: 8, y: 5, radius: 0.6, damage: 0, knockback: 4, lift: 1.5 },
     ],
   },
   tet_candy_tray: {
-    // Color Rush: Lotus bumpers that push players
     hazards: [
       { x: 6, y: 4, radius: 0.8, damage: 0, knockback: 3 },
     ],
@@ -105,72 +133,114 @@ const MAP_CONFIGS: Record<HCMapId, MapPhysicsConfig> = {
     ],
   },
   steaming_dimsum_table: {
-    // Plushie Knockout: Steam pillars knock players
+    // Plushie Knockout: Periodic steam knockback bursts at 4 corners
     hazards: [
-      { x: 2, y: 2, radius: 0.5, damage: 0, knockback: 5 },
-      { x: 10, y: 2, radius: 0.5, damage: 0, knockback: 5 },
-      { x: 2, y: 6, radius: 0.5, damage: 0, knockback: 5 },
-      { x: 10, y: 6, radius: 0.5, damage: 0, knockback: 5 },
+      { x: 2.2, y: 2.0, radius: 0.6, damage: 0, knockback: 5.5, lift: 1.6, periodicIntervalTicks: 180 },
+      { x: 9.8, y: 2.0, radius: 0.6, damage: 0, knockback: 5.5, lift: 1.6, periodicIntervalTicks: 180 },
+      { x: 2.2, y: 6.0, radius: 0.6, damage: 0, knockback: 5.5, lift: 1.6, periodicIntervalTicks: 180 },
+      { x: 9.8, y: 6.0, radius: 0.6, damage: 0, knockback: 5.5, lift: 1.6, periodicIntervalTicks: 180 },
     ],
     movingPlatforms: [
-      { x: 5, y: 4, w: 2, h: 1, path: [{ x: 5, y: 4 }, { x: 7, y: 4 }], speed: 0.8 },
+      { x: 5, y: 3.5, w: 2, h: 1, path: [{ x: 5, y: 3.5 }, { x: 7, y: 3.5 }], speed: 0.8 },
     ],
   },
   floating_ducky_tub: {
-    // Plushie Knockout: Tilted floor with waves
-    gravity: 0.15, // slight slide toward center
-    windForce: { x: 0.3, y: 0, interval: 3 }, // periodic wave push
+    // Plushie Knockout: Tilted rocking deck + oscillating wave push
+    gravity: 0.22,
+    windForce: { x: 2.4, y: 0.6, interval: 3 },
   },
   boba_milk_tea_factory: {
-    // Gummy Candy Rush: Syrup puddles slow, pearls bounce
     hazards: [
-      { x: 4, y: 3, radius: 1, damage: 0, knockback: 0 }, // syrup puddle (slow)
+      { x: 4, y: 3, radius: 1, damage: 0, knockback: 0 },
       { x: 8, y: 5, radius: 1, damage: 0, knockback: 0 },
     ],
     conveyorBelts: [
-      { x: 6, y: 0, w: 1, h: 8, vx: 0, vy: 0.4 }, // vertical conveyor
+      { x: 6, y: 0, w: 1, h: 8, vx: 0, vy: 0.4 },
     ],
   },
   toy_train_station: {
-    // Gummy Candy Rush: Train cuts through
     movingPlatforms: [
       { x: 0, y: 4, w: 3, h: 1, path: [{ x: -3, y: 4 }, { x: 15, y: 4 }], speed: 2.5 },
     ],
     hazards: [
-      { x: 6, y: 4, radius: 1.5, damage: 10, knockback: 8 }, // train hitbox
+      { x: 6, y: 4, radius: 1.5, damage: 10, knockback: 8 },
     ],
   },
   velvet_valley: {
+    // Plushie Knockout: Smooth velvet slopes with opposing conveyor currents
     friction: 0.72,
     conveyorBelts: [
-      { x: 2, y: 0, w: 2, h: 1, vx: 0.4, vy: 0 },
-      { x: 8, y: 7, w: 2, h: 1, vx: -0.4, vy: 0 },
+      { x: 1.5, y: 1.0, w: 9, h: 1.2, vx: 2.2, vy: 0 },
+      { x: 1.5, y: 5.8, w: 9, h: 1.2, vx: -2.2, vy: 0 },
     ],
   },
   sweet_canyon: {
     hazards: [
-      { x: 5.5, y: 1.5, radius: 0.6, damage: 0, knockback: 3 },
-      { x: 5.5, y: 6.5, radius: 0.6, damage: 0, knockback: 3 },
+      { x: 5.5, y: 1.5, radius: 0.6, damage: 0, knockback: 3.5 },
+      { x: 5.5, y: 6.5, radius: 0.6, damage: 0, knockback: 3.5 },
     ],
   },
   marshmallow_maze: {
+    // Plushie Knockout: Soft marshmallow bounce blocks + center belt
     hazards: [
-      { x: 5.5, y: 2.5, radius: 0.55, damage: 0, knockback: 4 },
-      { x: 5.5, y: 5.5, radius: 0.55, damage: 0, knockback: 4 },
+      { x: 4.5, y: 2.6, radius: 0.65, damage: 0, knockback: 5.0, lift: 1.2 },
+      { x: 7.5, y: 2.6, radius: 0.65, damage: 0, knockback: 5.0, lift: 1.2 },
+      { x: 4.5, y: 5.4, radius: 0.65, damage: 0, knockback: 5.0, lift: 1.2 },
+      { x: 7.5, y: 5.4, radius: 0.65, damage: 0, knockback: 5.0, lift: 1.2 },
+    ],
+    conveyorBelts: [
+      { x: 4.8, y: 3.5, w: 2.4, h: 1.0, vx: 1.8, vy: 0 },
     ],
   },
   gummy_plains: {},
   cotton_peaks: {
-    gravity: 0.92,
-    windForce: { x: 0.25, y: 0, interval: 4 },
+    // Plushie Knockout: Periodic alpine wind gusts + cotton launch ridges
+    gravity: 0.12,
+    windForce: { x: 3.2, y: 0.8, interval: 4 },
+    hazards: [
+      { x: 3.2, y: 4.0, radius: 0.55, damage: 0, knockback: 4.2, lift: 2.4 },
+      { x: 8.8, y: 4.0, radius: 0.55, damage: 0, knockback: 4.2, lift: 2.4 },
+    ],
   },
   bouncy_arena: {
+    // Plushie Knockout: 4 corner spring launch pads
     hazards: [
-      { x: 4, y: 2, radius: 0.5, damage: 0, knockback: 6 },
-      { x: 8, y: 6, radius: 0.5, damage: 0, knockback: 6 },
+      { x: 3.2, y: 2.4, radius: 0.6, damage: 0, knockback: 6.2, lift: 3.0 },
+      { x: 8.8, y: 2.4, radius: 0.6, damage: 0, knockback: 6.2, lift: 3.0 },
+      { x: 3.2, y: 5.6, radius: 0.6, damage: 0, knockback: 6.2, lift: 3.0 },
+      { x: 8.8, y: 5.6, radius: 0.6, damage: 0, knockback: 6.2, lift: 3.0 },
     ],
   },
 };
+
+export type PhysicsActionState =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'dash'
+  | 'jump_up'
+  | 'fall'
+  | 'land'
+  | 'slap'
+  | 'punch_l'
+  | 'punch_r'
+  | 'grab'
+  | 'grab_l'
+  | 'grab_r'
+  | 'throw'
+  | 'kick'
+  | 'dropkick'
+  | 'block'
+  | 'headbutt'
+  | 'skill'
+  | 'hit_react'
+  | 'stunned'
+  | 'ko_fly'
+  | 'exhausted'
+  | 'ledge_grab'
+  | 'emote'
+  | 'win'
+  | 'lose';
 
 // Player state for physics simulation
 export interface PhysicsPlayerState {
@@ -187,7 +257,9 @@ export interface PhysicsPlayerState {
   vz: number;
   yaw: number;
   stamina: number;
-  actionState: 'idle' | 'dash' | 'slap' | 'grab' | 'throw' | 'stunned' | 'exhausted' | 'ledge_grab';
+  actionState: PhysicsActionState;
+  actionTimer?: number;
+  emoteIndex?: number;
   heldItem: HCHeldItemKind;
   dizzyUntil: number;
   teamId: HCTeamId;
@@ -196,7 +268,38 @@ export interface PhysicsPlayerState {
   connected: boolean;
   isHost: boolean;
   isLocal: boolean;
-  input: { dx: number; dy: number; bump: boolean; slap: boolean; grab: boolean; skill: boolean; emote: number; mash: boolean; haunt: boolean };
+  isBot?: boolean;
+  skillCooldown?: number;
+  puffReflectTimer?: number;
+  lastHitById?: string | null;
+  lastHitByName?: string | null;
+  lastHitCause?: KillFeedEvent['cause'] | null;
+  lastHitAtTick?: number;
+  input: {
+    dx: number;
+    dy: number;
+    bump: boolean;
+    slap: boolean;
+    grab: boolean;
+    skill: boolean;
+    emote: number;
+    mash: boolean;
+    haunt: boolean;
+    jump?: boolean;
+    punchLeft?: boolean;
+    punchRight?: boolean;
+    grabLeft?: boolean;
+    grabRight?: boolean;
+    dropkick?: boolean;
+    kick?: boolean;
+    throwAction?: boolean;
+    block?: boolean;
+    headbutt?: boolean;
+    dash?: boolean;
+    dropWeapon?: boolean;
+    climb?: boolean;
+    commandoRoll?: boolean;
+  };
   // Animation state
   animTime: number;
   animState: string;
@@ -206,8 +309,10 @@ export interface PhysicsPlayerState {
   // Camera impulse magnitude for this player's last impact
   cameraImpulse: number;
   // === Grab → Carry → Throw & Active Mash ===
-  // Player this player is currently carrying (null when not carrying anyone).
+  // Linked partner id for carry (for carrier: victim id; for victim: carrier id).
   carriedPlayerId: string | null;
+  // True ONLY for the victim riding overhead (carrier stays mobile and can walk/throw).
+  isBeingCarried?: boolean;
   // Active Mash: when > 0 this player is mashing to escape a stun/grab.
   mashRemaining: number;
   mashPresses: number;
@@ -262,6 +367,11 @@ export interface PhysicsGameState {
   nextGroundItemId: number;
   partyCupScores: Map<string, number>;
   partyCupRound: number;
+  killFeed: KillFeedEvent[];
+  roundWinnerId: string | null;
+  roundWinnerName: string | null;
+  botDifficulty: BotDifficulty;
+  chaosEnabled: boolean;
 }
 
 // Input snapshot for reconciliation
@@ -276,6 +386,20 @@ export interface InputSnapshot {
   emote: number;
   mash: boolean;
   haunt: boolean;
+  jump?: boolean;
+  punchLeft?: boolean;
+  punchRight?: boolean;
+  grabLeft?: boolean;
+  grabRight?: boolean;
+  dropkick?: boolean;
+  kick?: boolean;
+  throwAction?: boolean;
+  block?: boolean;
+  headbutt?: boolean;
+  dash?: boolean;
+  dropWeapon?: boolean;
+  climb?: boolean;
+  commandoRoll?: boolean;
 }
 
 /**
@@ -294,13 +418,20 @@ export class PartyPhysicsEngine {
   private snapshotInterval = 0;
   private lastSnapshotTick = 0;
   private localPlayerId: string | null = null;
+  private prevGrabState: Map<string, boolean> = new Map();
+  private prevClimbState: Map<string, boolean> = new Map();
+  private prevRollState: Map<string, boolean> = new Map();
+  private prevDropWeaponState: Map<string, boolean> = new Map();
+  private prevThrowState: Map<string, boolean> = new Map();
+  private killFeedSeq = 0;
 
   constructor(
     mode: HCGameMode,
     mapId: HCMapId,
-    players: Array<{ id: string; name: string; plushieId: string; color: string; accessory: HCPlushieAccessory; teamId: HCTeamId; isHost: boolean; isLocal: boolean }>,
+    players: Array<{ id: string; name: string; plushieId: string; color: string; accessory: HCPlushieAccessory; teamId: HCTeamId; isHost: boolean; isLocal: boolean; isBot?: boolean }>,
     localPlayerId: string,
-    maxRounds = 6
+    maxRounds = 6,
+    options?: { botDifficulty?: string; chaosEnabled?: boolean },
   ) {
     this.localPlayerId = localPlayerId;
     
@@ -308,9 +439,20 @@ export class PartyPhysicsEngine {
     const playerMap = new Map<string, PhysicsPlayerState>();
     const partyCupScores = new Map<string, number>();
     
+    const arenaSpawns = [
+      { x: 4.0, y: 3.4 },
+      { x: 8.0, y: 3.4 },
+      { x: 4.0, y: 4.8 },
+      { x: 8.0, y: 4.8 },
+      { x: 6.0, y: 2.6 },
+      { x: 6.0, y: 5.4 },
+      { x: 5.0, y: 4.0 },
+      { x: 7.0, y: 4.0 },
+    ];
     players.forEach((p, i) => {
-      const spawnX = 2 + (i % 4) * 2.5;
-      const spawnY = 2 + Math.floor(i / 4) * 3;
+      const sp = arenaSpawns[i % arenaSpawns.length];
+      const spawnX = sp.x;
+      const spawnY = sp.y;
       
       playerMap.set(p.id, {
         id: p.id,
@@ -335,6 +477,13 @@ export class PartyPhysicsEngine {
         connected: true,
         isHost: p.isHost,
         isLocal: p.isLocal,
+        isBot: Boolean(p.isBot || p.id.startsWith('bot_')),
+        skillCooldown: 0,
+        puffReflectTimer: 0,
+        lastHitById: null,
+        lastHitByName: null,
+        lastHitCause: null,
+        lastHitAtTick: 0,
         input: { dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false },
         animTime: 0,
         animState: 'idle',
@@ -342,6 +491,7 @@ export class PartyPhysicsEngine {
         hitstopRemaining: 0,
         cameraImpulse: 0,
         carriedPlayerId: null,
+        isBeingCarried: false,
         mashRemaining: 0,
         mashPresses: 0,
         mashRequired: 12,
@@ -384,6 +534,11 @@ export class PartyPhysicsEngine {
       nextGroundItemId: 1,
       partyCupScores,
       partyCupRound: 0,
+      killFeed: [],
+      roundWinnerId: null,
+      roundWinnerName: null,
+      botDifficulty: normalizeBotDifficulty(options?.botDifficulty),
+      chaosEnabled: options?.chaosEnabled !== false,
     };
 
     this.inputBuffer.set(localPlayerId, []);
@@ -450,7 +605,31 @@ export class PartyPhysicsEngine {
     this.snapshotInterval = PHYSICS_TICK_HZ / intervalHz;
   }
 
-  public setLocalInput(input: { dx: number; dy: number; bump: boolean; slap: boolean; grab: boolean; skill: boolean; emote: number; mash?: boolean; haunt?: boolean }) {
+  public setLocalInput(input: {
+    dx: number;
+    dy: number;
+    bump: boolean;
+    slap: boolean;
+    grab: boolean;
+    skill: boolean;
+    emote: number;
+    mash?: boolean;
+    haunt?: boolean;
+    jump?: boolean;
+    punchLeft?: boolean;
+    punchRight?: boolean;
+    grabLeft?: boolean;
+    grabRight?: boolean;
+    dropkick?: boolean;
+    kick?: boolean;
+    throwAction?: boolean;
+    block?: boolean;
+    headbutt?: boolean;
+    dash?: boolean;
+    dropWeapon?: boolean;
+    climb?: boolean;
+    commandoRoll?: boolean;
+  }) {
     if (!this.localPlayerId) return;
     this.pendingInputs.set(this.localPlayerId, {
       tick: this.tick,
@@ -474,9 +653,13 @@ export class PartyPhysicsEngine {
     this.state.phaseEndsAt = this.tick + 3 * PHYSICS_TICK_HZ; // 3 seconds
     this.state.tileGrid = this.generateTileGrid(this.getCurrentSubMode());
     this.state.safeColor = this.pickSafeColor();
-    // Schedule the first chaos draw ~12s into the match and the first item spawn ~8s in.
+    this.state.knockoutZone = this.getKnockoutZone(this.state.mapId);
+    this.state.roundWinnerId = null;
+    this.state.roundWinnerName = null;
+    this.state.killFeed = [];
+    // Schedule the first chaos draw ~12s into the match and first arena weapon spawn ~5s in.
     this.state.chaosDrawAtTick = this.tick + 12 * PHYSICS_TICK_HZ;
-    this.state.nextItemSpawnAtTick = this.tick + 8 * PHYSICS_TICK_HZ;
+    this.state.nextItemSpawnAtTick = this.tick + 5 * PHYSICS_TICK_HZ;
     this.notifyStateChange();
   }
 
@@ -570,13 +753,22 @@ export class PartyPhysicsEngine {
         }
       }
       
-      // Stamina drain for grab/ledge
-      if (player.actionState === 'grab') {
+      // Stamina drain for grab/ledge (only carrier drains grab stamina, victim rides overhead)
+      if (player.actionState === 'grab' && !player.isBeingCarried) {
         player.stamina = Math.max(0, player.stamina - STAMINA_COST_GRAB_PER_S * PHYSICS_DT);
         if (player.stamina <= 0) {
           player.actionState = 'exhausted';
           player.heldItem = 'none';
+          if (player.carriedPlayerId) {
+            const carriedVictim = this.state.players.get(player.carriedPlayerId);
+            if (carriedVictim && carriedVictim.carriedPlayerId === player.id) {
+              carriedVictim.carriedPlayerId = null;
+              carriedVictim.isBeingCarried = false;
+              carriedVictim.actionState = 'idle';
+            }
+          }
           player.carriedPlayerId = null;
+          player.isBeingCarried = false;
         }
       }
       if (player.actionState === 'ledge_grab') {
@@ -586,11 +778,13 @@ export class PartyPhysicsEngine {
         }
       }
       
-      // Carried players follow their carrier above the head, draining stamina until thrown or escaped.
-      if (player.carriedPlayerId) {
+      // Only the carried victim rides overhead above their carrier; the carrier stays mobile to walk & throw.
+      if (player.carriedPlayerId && player.isBeingCarried) {
         const carrier = player.carriedPlayerId === player.id ? undefined : this.state.players.get(player.carriedPlayerId);
-        if (!carrier || carrier.carriedPlayerId !== player.id || carrier.actionState !== 'grab') {
+        if (!carrier || carrier.carriedPlayerId !== player.id || carrier.eliminated || !carrier.connected || carrier.actionState === 'exhausted') {
           player.carriedPlayerId = null;
+          player.isBeingCarried = false;
+          if (player.actionState === 'grab') player.actionState = 'idle';
         } else {
           player.x = carrier.x;
           player.y = carrier.y;
@@ -605,8 +799,34 @@ export class PartyPhysicsEngine {
             player.mashRequired = 12;
           }
         }
+      } else if (player.carriedPlayerId && !player.isBeingCarried) {
+        const victim = this.state.players.get(player.carriedPlayerId);
+        if (!victim || victim.carriedPlayerId !== player.id || victim.eliminated || !victim.connected) {
+          player.carriedPlayerId = null;
+        }
       }
       
+      // Tick down timed action states & skill/reflect cooldowns on the fixed 60Hz clock
+      if ((player.skillCooldown ?? 0) > 0) {
+        player.skillCooldown = Math.max(0, (player.skillCooldown ?? 0) - PHYSICS_DT);
+      }
+      if ((player.puffReflectTimer ?? 0) > 0) {
+        player.puffReflectTimer = Math.max(0, (player.puffReflectTimer ?? 0) - PHYSICS_DT);
+      }
+      if ((player.actionTimer ?? 0) > 0) {
+        player.actionTimer = Math.max(0, (player.actionTimer ?? 0) - PHYSICS_DT);
+        if (player.actionTimer <= 0) {
+          const timedStates: readonly PhysicsActionState[] = [
+            'dash', 'slap', 'punch_l', 'punch_r', 'throw', 'kick', 'dropkick',
+            'headbutt', 'skill', 'land', 'hit_react', 'emote',
+          ];
+          if (timedStates.includes(player.actionState)) {
+            player.actionState = 'idle';
+            player.emoteIndex = 0;
+          }
+        }
+      }
+
       // Get input for this tick
       const input = this.getInputForTick(id, this.tick);
       player.input = input;
@@ -615,10 +835,16 @@ export class PartyPhysicsEngine {
       if (input.mash) {
         this.handleMashInput(player);
       }
-      
+
+      const grabHeld = Boolean(input.grab || input.grabLeft || input.grabRight);
+      const prevGrab = this.prevGrabState.get(id) ?? false;
+      const grabRisingEdge = grabHeld && !prevGrab;
+      this.prevGrabState.set(id, grabHeld);
+
       // A stunned/carried player can still mash but cannot move or attack.
       const isIncapacitated =
         player.actionState === 'stunned' ||
+        player.actionState === 'ko_fly' ||
         player.carriedPlayerId !== null ||
         player.hitstopRemaining > 0;
 
@@ -630,30 +856,148 @@ export class PartyPhysicsEngine {
         // Apply damping only — but allow a carried player to still be thrown.
         player.vx *= PLAYER_DAMPING;
         player.vy *= PLAYER_DAMPING;
-        if (player.carriedPlayerId && input.grab) {
+        if (player.carriedPlayerId && (grabRisingEdge || input.throwAction)) {
           this.applyThrow(player);
         }
       } else if (!isIncapacitated && (isScramble || phase === 'COUNTDOWN' || phase === 'ANNOUNCE')) {
         // Normal movement physics
         this.applyMovementPhysics(player, input, config);
-        
-        // Actions
-        if (input.bump && player.stamina >= STAMINA_COST_BUMP) {
+
+        // Emote trigger
+        if (input.emote > 0 && player.actionState !== 'emote') {
+          player.actionState = 'emote';
+          player.emoteIndex = input.emote;
+          player.actionTimer = 1.1;
+        }
+
+        // Drop Weapon (F)
+        if (input.dropWeapon && player.heldItem !== 'none') {
+          this.applyDropWeapon(player);
+        }
+
+        // Combo: Climb (Hold LMB + Spacebar)
+        if (input.climb) {
+          player.vz = 4.6;
+          player.z = Math.max(player.z, 0.14);
+          player.vx += Math.cos(player.yaw) * 2.2;
+          player.vy += Math.sin(player.yaw) * 2.2;
+          player.squashY = 1.22;
+          player.actionState = 'ledge_grab';
+          player.actionTimer = 0.28;
+        } else if (input.jump && player.z <= 0.05) {
+          // Jump (Space)
+          player.vz = 4.2;
+          player.z = 0.06;
+          player.squashY = 1.24;
+          player.actionState = 'jump_up';
+          player.actionTimer = 0.25;
+        }
+
+        // Combo: Commando Roll (Hold Left Shift + MMB / Scroll / C)
+        if (input.commandoRoll) {
+          this.applyCommandoRoll(player);
+        }
+
+        // Dropkick (F when not holding)
+        if (input.dropkick && player.actionState !== 'dropkick') {
+          this.applyDropkick(player);
+        }
+
+        // Kick (K)
+        if (input.kick && player.actionState !== 'kick') {
+          player.actionState = 'kick';
+          player.actionTimer = 0.24;
+          player.squashY = 0.9;
+        }
+
+        // Throw (F while holding / LMB or RMB hold release)
+        if (input.throwAction) {
+          if (player.carriedPlayerId || player.heldItem !== 'none') {
+            this.applyThrow(player);
+          } else if (player.actionState !== 'throw') {
+            player.actionState = 'throw';
+            player.actionTimer = 0.2;
+            player.squashY = 0.88;
+          }
+        }
+
+        // Headbutt / Block (C or Ctrl)
+        if (input.headbutt && player.actionState !== 'headbutt') {
+          this.applyHeadbutt(player);
+        } else if (input.block && (player.actionTimer ?? 0) <= 0) {
+          player.actionState = 'block';
+        } else if (!input.block && player.actionState === 'block') {
+          player.actionState = 'idle';
+        }
+
+        // Dash / Bump (Shift)
+        if ((input.bump || input.dash) && player.stamina >= STAMINA_COST_BUMP && player.actionState !== 'dash') {
           this.applyBump(player);
         }
-        if (input.slap && player.stamina >= STAMINA_COST_SLAP) {
-          this.applySlap(player);
+
+        // Left / Right Punch / Slap (LMB / RMB tap)
+        if (input.punchLeft && player.stamina >= STAMINA_COST_SLAP && player.actionState !== 'punch_l') {
+          this.applySlap(player, 'left');
+        } else if ((input.punchRight || input.slap) && player.stamina >= STAMINA_COST_SLAP && player.actionState !== 'punch_r' && player.actionState !== 'punch_l') {
+          this.applySlap(player, 'right');
         }
-        if (input.grab) {
+
+        // Left / Right Grab (LMB / RMB hold or Q / E)
+        if (grabRisingEdge) {
           this.applyGrab(player, input);
         }
-        if (input.skill) {
+        if (grabHeld && !player.carriedPlayerId && player.heldItem === 'none' && (player.actionTimer ?? 0) <= 0) {
+          player.actionState = input.grabLeft && !input.grabRight ? 'grab_l' : 'grab_r';
+        } else if (!grabHeld && (player.actionState === 'grab_l' || player.actionState === 'grab_r')) {
+          player.actionState = 'idle';
+        }
+
+        // Special Skill (R)
+        if (input.skill && player.actionState !== 'skill') {
           this.applySkill(player);
         }
       } else if (isIncapacitated) {
-        // Stunned or carried players drift with damping and cannot act.
-        player.vx *= PLAYER_DAMPING;
-        player.vy *= PLAYER_DAMPING;
+        // Stunned / KO-flying players still carry knockback momentum across the arena!
+        if (!player.carriedPlayerId && player.hitstopRemaining <= 0) {
+          player.x += player.vx * PHYSICS_DT;
+          player.y += player.vy * PHYSICS_DT;
+          const airDrag = player.actionState === 'ko_fly' ? 0.96 : PLAYER_DAMPING;
+          player.vx *= airDrag;
+          player.vy *= airDrag;
+        } else {
+          player.vx *= PLAYER_DAMPING;
+          player.vy *= PLAYER_DAMPING;
+        }
+        if (player.carriedPlayerId && player.z < 0.8 && (grabRisingEdge || input.throwAction)) {
+          this.applyThrow(player);
+        }
+      }
+
+      // Vertical jump/knockup gravity integration for non-carried players
+      if (!player.carriedPlayerId && (player.z > 0 || player.vz !== 0)) {
+        const prevZ = player.z;
+        player.z += player.vz * PHYSICS_DT;
+        player.vz -= GRAVITY * PHYSICS_DT;
+        if (player.z <= 0) {
+          player.z = 0;
+          if (prevZ > 0.08 && player.vz < -1.2 && player.actionState !== 'stunned' && player.actionState !== 'ko_fly') {
+            player.squashY = 0.74;
+            player.actionState = 'land';
+            player.actionTimer = 0.16;
+          }
+          player.vz = 0;
+          if (player.actionState === 'ko_fly') {
+            player.actionState = 'stunned';
+          }
+        } else if (
+          player.z > 0.08 &&
+          player.actionState !== 'dropkick' &&
+          player.actionState !== 'skill' &&
+          player.actionState !== 'stunned' &&
+          player.actionState !== 'ko_fly'
+        ) {
+          player.actionState = player.vz > 0.1 ? 'jump_up' : 'fall';
+        }
       }
       
       // Mode-specific physics
@@ -684,6 +1028,12 @@ export class PartyPhysicsEngine {
     // Resolve collisions between players
     this.resolvePlayerCollisions();
 
+    // Gradually shrink knockout zone during active arena scramble & check last-survivor win
+    if (mode === 'plushie_knockout' && isScramble) {
+      this.shrinkKnockoutZoneStep();
+      this.checkArenaRoundSurvivor();
+    }
+
     // Advance chaos / item systems while a round is live.
     if (phase !== 'WAITING' && phase !== 'FINISHED' && phase !== 'CANCELLED') {
       this.updateChaosAndItems();
@@ -692,6 +1042,79 @@ export class PartyPhysicsEngine {
     // Chaos card timer
     if (this.state.chaosCard && this.tick >= this.state.chaosCardEndsAt) {
       this.state.chaosCard = null;
+    }
+  }
+
+  private shrinkKnockoutZoneStep() {
+    const kz = this.state.knockoutZone;
+    const minSpanX = 5.4;
+    const minSpanY = 4.0;
+    const rate = 0.032 * PHYSICS_DT; // gentle ~1.9 units per minute per edge
+    if (kz.maxX - kz.minX > minSpanX) {
+      kz.minX += rate;
+      kz.maxX -= rate;
+    }
+    if (kz.maxY - kz.minY > minSpanY) {
+      kz.minY += rate * 0.72;
+      kz.maxY -= rate * 0.72;
+    }
+  }
+
+  private checkArenaRoundSurvivor() {
+    if (this.state.players.size < 2 || this.state.phase !== 'SCRAMBLE') return;
+    const alive = Array.from(this.state.players.values()).filter((p) => p.connected && !p.eliminated);
+    if (alive.length <= 1) {
+      const winner = alive[0] ?? null;
+      if (winner) {
+        this.state.roundWinnerId = winner.id;
+        this.state.roundWinnerName = winner.name;
+        winner.safeRounds += 1;
+        winner.score += 25;
+      }
+      this.state.phase = 'RESOLVE';
+      this.state.phaseEndsAt = this.tick + Math.round(2.5 * PHYSICS_TICK_HZ);
+      this.notifyStateChange();
+    }
+  }
+
+  private recordHitAttribution(
+    victim: PhysicsPlayerState,
+    attacker: PhysicsPlayerState | null,
+    cause: KillFeedEvent['cause'],
+  ) {
+    victim.lastHitById = attacker ? attacker.id : null;
+    victim.lastHitByName = attacker ? attacker.name : null;
+    victim.lastHitCause = cause;
+    victim.lastHitAtTick = this.tick;
+  }
+
+  private pushKillFeed(victim: PhysicsPlayerState, fallbackCause: KillFeedEvent['cause'] = 'ring_out') {
+    const recentHit =
+      victim.lastHitById &&
+      victim.lastHitById !== victim.id &&
+      this.tick - (victim.lastHitAtTick ?? 0) <= 4 * PHYSICS_TICK_HZ;
+    const killerId = recentHit ? (victim.lastHitById ?? null) : null;
+    const killerName = recentHit ? (victim.lastHitByName ?? null) : null;
+    const cause: KillFeedEvent['cause'] = recentHit
+      ? (victim.lastHitCause ?? fallbackCause)
+      : fallbackCause;
+
+    if (killerId) {
+      const killer = this.state.players.get(killerId);
+      if (killer) killer.score += 10;
+    }
+
+    this.state.killFeed.push({
+      id: `kf_${++this.killFeedSeq}_${this.tick}`,
+      victimId: victim.id,
+      victimName: victim.name,
+      killerId,
+      killerName,
+      cause,
+      timestamp: Date.now(),
+    });
+    if (this.state.killFeed.length > 8) {
+      this.state.killFeed.splice(0, this.state.killFeed.length - 8);
     }
   }
 
@@ -707,7 +1130,7 @@ export class PartyPhysicsEngine {
     
     // For remote players, use buffered input
     const buffer = this.inputBuffer.get(playerId);
-    if (buffer) {
+    if (buffer && buffer.length > 0) {
       const input = buffer.find(i => i.tick === tick);
       if (input) return input;
       
@@ -717,13 +1140,26 @@ export class PartyPhysicsEngine {
         return { ...latest, tick };
       }
     }
+
+    // Smart Arena Bot AI for bot players during active scramble
+    const player = this.state.players.get(playerId);
+    if (player?.isBot && this.state.phase === 'SCRAMBLE') {
+      return computeArenaBotInput(
+        player,
+        this.state,
+        tick,
+        this.state.botDifficulty,
+        (player.skillCooldown ?? 0) <= 0,
+      );
+    }
     
     // Default empty input
     return { tick, dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false };
   }
 
   private applyMovementPhysics(player: PhysicsPlayerState, input: InputSnapshot, config: MapPhysicsConfig) {
-    const maxSpeed = PLAYER_MAX_SPEED;
+    const stats = getPlushieStats(player.plushieId);
+    const maxSpeed = PLAYER_MAX_SPEED * stats.speedMul * (input.dash ? 1.15 : 1.0);
     
     // Apply input acceleration
     if (input.dx !== 0 || input.dy !== 0) {
@@ -744,16 +1180,21 @@ export class PartyPhysicsEngine {
       for (const belt of config.conveyorBelts) {
         if (player.x >= belt.x && player.x < belt.x + belt.w &&
             player.y >= belt.y && player.y < belt.y + belt.h) {
-          player.vx += belt.vx * PHYSICS_DT;
-          player.vy += belt.vy * PHYSICS_DT;
+          player.vx += belt.vx * PHYSICS_DT * 2.5;
+          player.vy += belt.vy * PHYSICS_DT * 2.5;
         }
       }
     }
     
-    // Apply wind force
-    if (config.windForce && this.tick % (config.windForce.interval * PHYSICS_TICK_HZ) === 0) {
-      player.vx += config.windForce.x * PHYSICS_DT;
-      player.vy += config.windForce.y * PHYSICS_DT;
+    // Apply periodic wind gusts / ocean wave pushes (alternating direction cleanly)
+    if (config.windForce && config.windForce.interval > 0) {
+      const periodTicks = Math.max(30, Math.round(config.windForce.interval * PHYSICS_TICK_HZ));
+      const phaseInCycle = this.tick % periodTicks;
+      if (phaseInCycle < 45) {
+        const dirSign = Math.floor(this.tick / periodTicks) % 2 === 0 ? 1 : -1;
+        player.vx += config.windForce.x * dirSign * PHYSICS_DT;
+        player.vy += config.windForce.y * dirSign * PHYSICS_DT;
+      }
     }
     
     // Apply gravity (for tilted maps)
@@ -788,28 +1229,81 @@ export class PartyPhysicsEngine {
 
   private applyBump(player: PhysicsPlayerState) {
     if (player.stamina < STAMINA_COST_BUMP) return;
-    
+
     player.stamina -= STAMINA_COST_BUMP;
     player.actionState = 'dash';
-    player.squashY = 0.7;
-    
+    player.actionTimer = 0.22;
+    player.squashY = 0.72;
+
     // Dash impulse in facing direction
     const dashVx = Math.cos(player.yaw) * BUMP_IMPULSE;
     const dashVy = Math.sin(player.yaw) * BUMP_IMPULSE;
     player.vx = dashVx;
     player.vy = dashVy;
-    player.vz = 0.5; // slight hop
-    
-    // Reset dash state after short duration
-    setTimeout(() => {
-      if (player.actionState === 'dash') {
-        player.actionState = 'idle';
-        player.squashY = 1;
-      }
-    }, 150);
+    player.vz = 1.1;
   }
 
-  private applySlap(player: PhysicsPlayerState) {
+  private applyCommandoRoll(player: PhysicsPlayerState) {
+    player.stamina = Math.max(0, player.stamina - 16);
+    player.actionState = 'dash';
+    player.actionTimer = 0.28;
+    player.squashY = 0.62;
+    player.dizzyUntil = Math.max(0, player.dizzyUntil - 0.35);
+    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.25;
+    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.25;
+    player.vz = 0.85;
+  }
+
+  private applyDropWeapon(player: PhysicsPlayerState) {
+    if (player.heldItem === 'none') return;
+    if (player.heldItem === 'giant_candy') {
+      if (this.state.giantCandy && this.state.giantCandy.holderId === player.id) {
+        this.state.giantCandy.holderId = null;
+        this.state.giantCandy.x = player.x + Math.cos(player.yaw) * 0.5;
+        this.state.giantCandy.y = player.y + Math.sin(player.yaw) * 0.5;
+      }
+    } else {
+      const kind = player.heldItem;
+      this.state.groundItems.push({
+        id: `gitem_${this.state.nextGroundItemId++}`,
+        kind: kind as HCGroundItemKind,
+        x: player.x + Math.cos(player.yaw) * 0.45,
+        y: player.y + Math.sin(player.yaw) * 0.45,
+        z: 0.25,
+        vz: 0.6,
+        vx: Math.cos(player.yaw) * 1.2,
+        vy: Math.sin(player.yaw) * 1.2,
+        fuse: kind === 'bomb' || kind === 'water_balloon' ? Math.max(1.5, player.itemFuse) : 0,
+      });
+    }
+    player.heldItem = 'none';
+    player.itemUsesLeft = 0;
+    player.itemFuse = 0;
+    this.notifyStateChange();
+  }
+
+  private applyDropkick(player: PhysicsPlayerState) {
+    player.stamina = Math.max(0, player.stamina - 18);
+    player.actionState = 'dropkick';
+    player.actionTimer = 0.36;
+    player.squashY = 1.14;
+    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.15;
+    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.15;
+    player.vz = 2.4;
+    player.z = Math.max(player.z, 0.08);
+    player.cameraImpulse = 0.75;
+  }
+
+  private applyHeadbutt(player: PhysicsPlayerState) {
+    player.stamina = Math.max(0, player.stamina - 12);
+    player.actionState = 'headbutt';
+    player.actionTimer = 0.24;
+    player.squashY = 0.86;
+    player.vx += Math.cos(player.yaw) * 3.2;
+    player.vy += Math.sin(player.yaw) * 3.2;
+  }
+
+  private applySlap(player: PhysicsPlayerState, hand: 'left' | 'right' = 'right') {
     if (player.stamina < STAMINA_COST_SLAP) return;
 
     const held = player.heldItem;
@@ -818,7 +1312,8 @@ export class PartyPhysicsEngine {
     const hasWeapon = (meleeSpec || gadgetSpec) && player.itemUsesLeft > 0;
 
     player.stamina -= hasWeapon ? Math.round(STAMINA_COST_SLAP * 0.5) : STAMINA_COST_SLAP;
-    player.actionState = 'slap';
+    player.actionState = hand === 'left' ? 'punch_l' : 'punch_r';
+    player.actionTimer = 0.24;
     player.squashY = 0.85;
     player.hitstopRemaining = hasWeapon ? 0.06 : 0.04;
     player.cameraImpulse = hasWeapon ? 1.0 : 0.6;
@@ -837,8 +1332,8 @@ export class PartyPhysicsEngine {
           if (nx * fx + ny * fy >= 0.45) {
             other.vx += nx * gadgetSpec.force;
             other.vy += ny * gadgetSpec.force;
-            other.vz = 0.8;
-            other.actionState = 'stunned';
+            other.vz = 1.6;
+            other.actionState = 'ko_fly';
             other.dizzyUntil = Math.max(other.dizzyUntil, gadgetSpec.dizzy);
             if (other.mashEscapeGrace <= 0) {
               other.mashRemaining = Math.max(other.mashRemaining, 2.2);
@@ -858,15 +1353,6 @@ export class PartyPhysicsEngine {
       this.notifyStateChange();
     }
     this.triggerHitstop(hasWeapon ? 0.06 : 0.04);
-
-    // Slap creates a hitbox in front of player
-    // The actual hit resolution happens in resolvePlayerCollisions
-    setTimeout(() => {
-      if (player.actionState === 'slap') {
-        player.actionState = 'idle';
-        player.squashY = 1;
-      }
-    }, 100);
   }
 
   private applyGrab(player: PhysicsPlayerState, _input: InputSnapshot) {
@@ -1006,97 +1492,209 @@ export class PartyPhysicsEngine {
   }
 
   private applySkill(player: PhysicsPlayerState) {
-    // Plushie-specific ultimate skills (Skill E)
+    if ((player.skillCooldown ?? 0) > 0) return;
+    const stats = getPlushieStats(player.plushieId);
+    player.skillCooldown = stats.skillCooldownSec;
+
+    // All 8 Plushie signature arena skills
     const skills: Record<string, () => void> = {
-      bo: () => this.skillButtSlam(player), // Corgi: Butt Slam 180°
-      miu: () => this.skillPounce(player), // Cat: Quick Pounce
-      mochi: () => this.skillSpringJump(player), // Rabbit: Spring Jump
-      bep: () => this.skillQuackWave(player), // Duck: Quack Wave
-      com: () => this.skillPuffCounter(player), // Frog: Puff Counter
-      bong: () => this.skillFluffyRoll(player), // Red Panda: Fluffy Roll
-      hatde: () => this.skillTangerineSlide(player), // Capybara: Tangerine Slide
-      bu: () => this.skillDinoStomp(player), // Dino: Stomp
+      bo: () => this.skillButtSlam(player), // Corgi: Hip Bump 180° knockback
+      miu: () => this.skillPounce(player), // Cat: Quick Pounce lunge
+      mochi: () => this.skillSpringJump(player), // Rabbit: Bunny Hop leap + shockwave
+      bep: () => this.skillQuackWave(player), // Duck: Sonic Quack 360° push
+      com: () => this.skillPuffCounter(player), // Frog: Puff Shield reflect/pull
+      bong: () => this.skillFluffyRoll(player), // Red Panda: Fluff Roll bowling charge
+      hatde: () => this.skillTangerineSlide(player), // Capybara: Tangerine Drop hazard peel
+      bu: () => this.skillDinoStomp(player), // Dino: Dino Stomp AoE stun
     };
-    
+
     const skillFn = skills[player.plushieId];
     if (skillFn) {
       skillFn();
     }
+    player.actionState = 'skill';
+    player.actionTimer = 0.42;
   }
 
   private skillButtSlam(player: PhysicsPlayerState) {
-    // Corgi: 180° butt slam - dash backward with huge knockback
-    player.actionState = 'dash';
-    player.vx = -Math.cos(player.yaw) * BUMP_IMPULSE * 1.5;
-    player.vy = -Math.sin(player.yaw) * BUMP_IMPULSE * 1.5;
-    player.vz = 0.8;
-    player.squashY = 0.6;
+    // Corgi (Bơ): Hip Bump 180° backward-arc knockback
+    const stats = getPlushieStats(player.plushieId);
+    player.vx = -Math.cos(player.yaw) * BUMP_IMPULSE * 1.15;
+    player.vy = -Math.sin(player.yaw) * BUMP_IMPULSE * 1.15;
+    player.vz = 1.0;
+    player.squashY = 0.65;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.3 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (7.2 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.6;
+        other.actionState = 'ko_fly';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.9);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillPounce(player: PhysicsPlayerState) {
-    // Cat: Quick pounce - instant dash with iframe
-    player.actionState = 'dash';
-    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.3;
-    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.3;
-    player.dizzyUntil = 0; // clear any stun
+    // Cat (Miu): Quick Pounce forward lunge clearing stun & striking target
+    const stats = getPlushieStats(player.plushieId);
+    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.35;
+    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.35;
+    player.vz = 1.3;
+    player.dizzyUntil = 0;
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.2 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.35) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (6.4 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.2;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.85);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillSpringJump(player: PhysicsPlayerState) {
-    // Rabbit: High jump over hazards
-    player.vz = 2.5;
-    player.actionState = 'dash';
+    // Rabbit (Mochi): Bunny Hop high leap + shockwave push
+    const stats = getPlushieStats(player.plushieId);
+    player.vz = 3.4;
+    player.z = Math.max(player.z, 0.2);
+    player.squashY = 1.28;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.2 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (5.6 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.8;
+        other.actionState = 'hit_react';
+        other.actionTimer = 0.24;
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillQuackWave(player: PhysicsPlayerState) {
-    // Duck: 360° sound wave pushes nearby players
+    // Duck (Bép): Sonic Quack 360° sound wave pushes & dizzies nearby rivals
+    const stats = getPlushieStats(player.plushieId);
     this.state.players.forEach((other, id) => {
-      if (id === player.id) return;
+      if (id === player.id || !other.connected || other.eliminated) return;
       const dx = other.x - player.x;
       const dy = other.y - player.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= 2.5 && dist > 0.1) {
-        other.vx += (dx / dist) * 6;
-        other.vy += (dy / dist) * 6;
-        other.vz = 0.5;
+      if (dist <= 2.7 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (6.6 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.1;
         other.actionState = 'stunned';
-        other.dizzyUntil = 1.0;
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.0);
+        this.recordHitAttribution(other, player, 'bonk');
       }
     });
   }
 
   private skillPuffCounter(player: PhysicsPlayerState) {
-    // Frog: Puff up - reflect next hit
-    player.actionState = 'idle'; // special state handled in collision
-    player.squashY = 1.3;
-    // Would need a "reflect" flag on player
+    // Frog (Cốm): Puff Shield — reflects incoming hits for 1.4s & tugs nearby rival off-balance
+    const stats = getPlushieStats(player.plushieId);
+    player.squashY = 1.32;
+    player.puffReflectTimer = 1.4;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = player.x - other.x;
+      const dy = player.y - other.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.4 * stats.reachMul && dist > 0.5) {
+        other.vx += (dx / dist) * 3.8;
+        other.vy += (dy / dist) * 3.8;
+        other.actionState = 'hit_react';
+        other.actionTimer = 0.22;
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillFluffyRoll(player: PhysicsPlayerState) {
-    // Red Panda: Roll into ball - invulnerable, fast movement
-    player.actionState = 'dash';
-    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.2;
-    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.2;
-    player.squashY = 0.7;
+    // Red Panda (Bông): Fluff Roll bowling charge knocking enemies aside
+    const stats = getPlushieStats(player.plushieId);
+    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.35;
+    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.35;
+    player.squashY = 0.72;
+    this.state.players.forEach((other, id) => {
+      if (id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 1.9 * stats.reachMul && dist > 0.05) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const knock = (6.8 * stats.powerMul) / otherStats.weightMul;
+        other.vx += (dx / dist) * knock;
+        other.vy += (dy / dist) * knock;
+        other.vz = 1.4;
+        other.actionState = 'ko_fly';
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillTangerineSlide(player: PhysicsPlayerState) {
-    // Capybara: Slide on tangerine - low friction, high speed
-    player.actionState = 'dash';
-    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.4;
-    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.4;
+    // Capybara (Hạt Dẻ): Tangerine Drop — forward slide + drops slippery peel hazard behind
+    player.vx = Math.cos(player.yaw) * BUMP_IMPULSE * 1.25;
+    player.vy = Math.sin(player.yaw) * BUMP_IMPULSE * 1.25;
+    this.state.groundItems.push({
+      id: `tangerine_${this.state.nextGroundItemId++}`,
+      kind: 'banana',
+      x: player.x - Math.cos(player.yaw) * 0.75,
+      y: player.y - Math.sin(player.yaw) * 0.75,
+      z: 0.15,
+      vz: 0.8,
+      vx: -Math.cos(player.yaw) * 1.2,
+      vy: -Math.sin(player.yaw) * 1.2,
+      fuse: 0,
+    });
+    this.notifyStateChange();
   }
 
   private skillDinoStomp(player: PhysicsPlayerState) {
-    // Dino: Ground stomp - stun nearby, create shockwave
+    // Dino (Bự): Dino Stomp heavy AoE shockwave stun
+    const stats = getPlushieStats(player.plushieId);
+    player.squashY = 0.7;
+    this.triggerHitstop(0.06);
     this.state.players.forEach((other, id) => {
-      if (id === player.id) return;
+      if (id === player.id || !other.connected || other.eliminated) return;
       const dx = other.x - player.x;
       const dy = other.y - player.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= 2.0) {
+      if (dist <= 2.4 * stats.reachMul) {
+        const otherStats = getPlushieStats(other.plushieId);
+        const nx = dist > 0.05 ? dx / dist : 1;
+        const ny = dist > 0.05 ? dy / dist : 0;
+        const knock = (6.5 * stats.powerMul) / otherStats.weightMul;
+        other.vx += nx * knock;
+        other.vy += ny * knock;
         other.actionState = 'stunned';
-        other.dizzyUntil = 1.5;
-        other.vz = 0.8;
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.5);
+        other.vz = 1.6;
+        this.recordHitAttribution(other, player, 'bonk');
       }
     });
   }
@@ -1158,35 +1756,47 @@ export class PartyPhysicsEngine {
 
   private applyKnockoutPhysics(player: PhysicsPlayerState) {
     const { knockoutZone } = this.state;
-    
-    // Check if player is out of bounds
-    if (player.x < knockoutZone.minX || player.x > knockoutZone.maxX ||
-        player.y < knockoutZone.minY || player.y > knockoutZone.maxY) {
-      // Player knocked out!
+    if (player.eliminated) return;
+
+    // Check if player is out of bounds -> Ring-Out KO!
+    if (
+      player.x < knockoutZone.minX ||
+      player.x > knockoutZone.maxX ||
+      player.y < knockoutZone.minY ||
+      player.y > knockoutZone.maxY
+    ) {
       player.connected = false; // becomes ghost
       player.eliminated = true;
       player.actionState = 'stunned';
-      player.dizzyUntil = 999; // permanent until match end
+      player.dizzyUntil = 999; // permanent until next round
       player.vx = 0;
       player.vy = 0;
       player.vz = 1; // float up
       player.hauntCooldown = 0; // ready to haunt immediately
+      this.pushKillFeed(player, 'ring_out');
+      this.notifyStateChange();
+      return;
     }
-    
-    // Ledge grab mechanic
-    const margin = 0.3;
+
+    // Ledge grab mechanic (only triggers when moving slowly near edge — hard knockbacks ring out!)
+    const speed = Math.hypot(player.vx, player.vy);
+    const margin = 0.28;
     const nearLeftEdge = player.x - PLAYER_RADIUS < knockoutZone.minX + margin && player.vx < 0;
     const nearRightEdge = player.x + PLAYER_RADIUS > knockoutZone.maxX - margin && player.vx > 0;
     const nearTopEdge = player.y - PLAYER_RADIUS < knockoutZone.minY + margin && player.vy < 0;
     const nearBottomEdge = player.y + PLAYER_RADIUS > knockoutZone.maxY - margin && player.vy > 0;
-    
-    if ((nearLeftEdge || nearRightEdge || nearTopEdge || nearBottomEdge) && 
-        player.stamina > 0 && player.actionState !== 'ledge_grab') {
-      // Auto ledge grab
+
+    if (
+      (nearLeftEdge || nearRightEdge || nearTopEdge || nearBottomEdge) &&
+      speed < 4.8 &&
+      player.actionState !== 'stunned' &&
+      player.actionState !== 'ko_fly' &&
+      player.stamina > 0 &&
+      player.actionState !== 'ledge_grab'
+    ) {
       player.actionState = 'ledge_grab';
       player.vx = 0;
       player.vy = 0;
-      // Push back into arena
       if (nearLeftEdge) player.x = knockoutZone.minX + PLAYER_RADIUS + 0.1;
       if (nearRightEdge) player.x = knockoutZone.maxX - PLAYER_RADIUS - 0.1;
       if (nearTopEdge) player.y = knockoutZone.minY + PLAYER_RADIUS + 0.1;
@@ -1251,20 +1861,26 @@ export class PartyPhysicsEngine {
       }
     }
     
-    // Hazards (damage/knockback)
+    // Hazards (launch pads, steam bursts, bounce blocks)
     if (config.hazards) {
+      const pStats = getPlushieStats(player.plushieId);
       for (const hazard of config.hazards) {
+        if (hazard.periodicIntervalTicks && this.tick % hazard.periodicIntervalTicks > 36) {
+          continue;
+        }
         const dx = player.x - hazard.x;
         const dy = player.y - hazard.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist <= hazard.radius + PLAYER_RADIUS) {
-          if (hazard.knockback > 0 && dist > 0.1) {
-            player.vx += (dx / dist) * hazard.knockback;
-            player.vy += (dy / dist) * hazard.knockback;
-            player.vz = 0.5;
-          }
-          if (hazard.damage > 0) {
-            // Could implement health system here
+          if (hazard.knockback > 0) {
+            const nx = dist > 0.05 ? dx / dist : Math.cos(player.yaw);
+            const ny = dist > 0.05 ? dy / dist : Math.sin(player.yaw);
+            const kb = hazard.knockback / pStats.weightMul;
+            player.vx += nx * kb;
+            player.vy += ny * kb;
+            player.vz = Math.max(player.vz, hazard.lift ?? 0.9);
+            player.z = Math.max(player.z, 0.06);
+            this.recordHitAttribution(player, null, 'hazard');
           }
         }
       }
@@ -1297,43 +1913,99 @@ export class PartyPhysicsEngine {
           b.x += pushX;
           b.y += pushY;
 
-          const aMelee = a.heldItem !== 'none' && a.itemUsesLeft > 0 && a.actionState === 'slap'
+          const isAttacking = (st: PhysicsActionState) =>
+            st === 'dash' ||
+            st === 'slap' ||
+            st === 'punch_l' ||
+            st === 'punch_r' ||
+            st === 'kick' ||
+            st === 'dropkick' ||
+            st === 'headbutt' ||
+            st === 'skill';
+          const isHeavyStrike = (st: PhysicsActionState) =>
+            st === 'dropkick' || st === 'headbutt' || st === 'skill';
+          const isSlapStrike = (st: PhysicsActionState) =>
+            st === 'slap' || st === 'punch_l' || st === 'punch_r' || st === 'kick' || isHeavyStrike(st);
+
+          const aMelee = a.heldItem !== 'none' && a.itemUsesLeft > 0 && isSlapStrike(a.actionState)
             ? MELEE_WEAPON_SPECS[a.heldItem as HCGroundItemKind]
             : undefined;
-          const bMelee = b.heldItem !== 'none' && b.itemUsesLeft > 0 && b.actionState === 'slap'
+          const bMelee = b.heldItem !== 'none' && b.itemUsesLeft > 0 && isSlapStrike(b.actionState)
             ? MELEE_WEAPON_SPECS[b.heldItem as HCGroundItemKind]
             : undefined;
 
-          // Bump/slap collision resolution
-          if (a.actionState === 'dash' || a.actionState === 'slap') {
-            const force = aMelee ? aMelee.force : 2;
-            b.vx += pushX * force;
-            b.vy += pushY * force;
-            b.vz = 0.5;
-            if (a.actionState === 'slap' || b.actionState === 'stunned') {
-              b.actionState = 'stunned';
-              b.dizzyUntil = aMelee ? aMelee.dizzy : 0.8;
-              this.triggerHitstop(aMelee ? 0.06 : 0.04);
-              if (b.mashEscapeGrace <= 0) {
-                b.mashRemaining = Math.max(b.mashRemaining, 2.5);
-                b.mashPresses = 0;
-                b.mashRequired = 8;
+          // Attack collision resolution (with species power/weight multipliers & Puff Shield reflect)
+          const aStats = getPlushieStats(a.plushieId);
+          const bStats = getPlushieStats(b.plushieId);
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          if (isAttacking(a.actionState)) {
+            if ((b.puffReflectTimer ?? 0) > 0) {
+              // Frog Puff Shield reflects knockback back onto attacker!
+              a.vx -= nx * 5.8;
+              a.vy -= ny * 5.8;
+              a.vz = 1.2;
+              a.actionState = 'stunned';
+              a.dizzyUntil = Math.max(a.dizzyUntil, 0.7);
+              b.puffReflectTimer = 0;
+              this.recordHitAttribution(a, b, 'bonk');
+              this.triggerHitstop(0.06);
+            } else {
+              const guardFactor = b.actionState === 'block' ? 0.45 : 1.0;
+              const baseForce = aMelee ? aMelee.force : isHeavyStrike(a.actionState) ? 5.2 : 3.4;
+              const force = ((baseForce * aStats.powerMul) / bStats.weightMul) * guardFactor;
+              b.vx += nx * force;
+              b.vy += ny * force;
+              b.vz = isHeavyStrike(a.actionState) ? 2.1 * guardFactor : 0.95 * guardFactor;
+              this.recordHitAttribution(b, a, aMelee ? 'weapon' : 'bonk');
+              if (b.actionState === 'block') {
+                b.actionState = 'hit_react';
+                b.actionTimer = 0.2;
+                this.triggerHitstop(0.04);
+              } else if (isSlapStrike(a.actionState) || b.actionState === 'stunned') {
+                b.actionState = isHeavyStrike(a.actionState) || aMelee ? 'ko_fly' : 'stunned';
+                b.dizzyUntil = aMelee ? aMelee.dizzy : isHeavyStrike(a.actionState) ? 1.2 : 0.8;
+                this.triggerHitstop(aMelee || isHeavyStrike(a.actionState) ? 0.06 : 0.045);
+                if (b.mashEscapeGrace <= 0) {
+                  b.mashRemaining = Math.max(b.mashRemaining, 2.5);
+                  b.mashPresses = 0;
+                  b.mashRequired = 8;
+                }
               }
             }
           }
-          if (b.actionState === 'dash' || b.actionState === 'slap') {
-            const force = bMelee ? bMelee.force : 2;
-            a.vx -= pushX * force;
-            a.vy -= pushY * force;
-            a.vz = 0.5;
-            if (b.actionState === 'slap' || a.actionState === 'stunned') {
-              a.actionState = 'stunned';
-              a.dizzyUntil = bMelee ? bMelee.dizzy : 0.8;
-              this.triggerHitstop(bMelee ? 0.06 : 0.04);
-              if (a.mashEscapeGrace <= 0) {
-                a.mashRemaining = Math.max(a.mashRemaining, 2.5);
-                a.mashPresses = 0;
-                a.mashRequired = 8;
+          if (isAttacking(b.actionState)) {
+            if ((a.puffReflectTimer ?? 0) > 0) {
+              b.vx += nx * 5.8;
+              b.vy += ny * 5.8;
+              b.vz = 1.2;
+              b.actionState = 'stunned';
+              b.dizzyUntil = Math.max(b.dizzyUntil, 0.7);
+              a.puffReflectTimer = 0;
+              this.recordHitAttribution(b, a, 'bonk');
+              this.triggerHitstop(0.06);
+            } else {
+              const guardFactor = a.actionState === 'block' ? 0.45 : 1.0;
+              const baseForce = bMelee ? bMelee.force : isHeavyStrike(b.actionState) ? 5.2 : 3.4;
+              const force = ((baseForce * bStats.powerMul) / aStats.weightMul) * guardFactor;
+              a.vx -= nx * force;
+              a.vy -= ny * force;
+              a.vz = isHeavyStrike(b.actionState) ? 2.1 * guardFactor : 0.95 * guardFactor;
+              this.recordHitAttribution(a, b, bMelee ? 'weapon' : 'bonk');
+              if (a.actionState === 'block') {
+                a.actionState = 'hit_react';
+                a.actionTimer = 0.2;
+                this.triggerHitstop(0.04);
+              } else if (isSlapStrike(b.actionState) || a.actionState === 'stunned') {
+                a.actionState = isHeavyStrike(b.actionState) || bMelee ? 'ko_fly' : 'stunned';
+                a.dizzyUntil = bMelee ? bMelee.dizzy : isHeavyStrike(b.actionState) ? 1.2 : 0.8;
+                this.triggerHitstop(bMelee || isHeavyStrike(b.actionState) ? 0.06 : 0.045);
+                if (a.mashEscapeGrace <= 0) {
+                  a.mashRemaining = Math.max(a.mashRemaining, 2.5);
+                  a.mashPresses = 0;
+                  a.mashRequired = 8;
+                }
               }
             }
           }
@@ -1406,21 +2078,22 @@ export class PartyPhysicsEngine {
   // === Chaos Card System (engine/chaos) ===
   private updateChaosAndItems() {
     const deck = this.state.chaosDeck;
-    if (deck) {
+    if (deck && this.state.chaosEnabled) {
       deck.update(PHYSICS_DT);
       if (this.tick >= this.state.chaosDrawAtTick) {
         this.drawChaosCard();
-        // Draw a new card every 25–30s.
-        this.state.chaosDrawAtTick = this.tick + (25 + Math.floor(Math.random() * 6)) * PHYSICS_TICK_HZ;
+        // Draw a new card every 22–28s.
+        this.state.chaosDrawAtTick = this.tick + (22 + Math.floor(Math.random() * 6)) * PHYSICS_TICK_HZ;
       }
     }
     if (this.state.activeChaosCard && this.tick >= this.state.activeChaosEndsAt) {
       this.state.activeChaosCard = null;
     }
     this.updateGroundItems();
-    if (this.tick >= this.state.nextItemSpawnAtTick) {
+    if (this.tick >= this.state.nextItemSpawnAtTick && this.state.groundItems.length < 4) {
       this.spawnRandomItem();
-      this.state.nextItemSpawnAtTick = this.tick + (12 + Math.floor(Math.random() * 7)) * PHYSICS_TICK_HZ;
+      const intervalSec = this.state.mode === 'plushie_knockout' ? 7 : 12;
+      this.state.nextItemSpawnAtTick = this.tick + (intervalSec + Math.floor(Math.random() * 4)) * PHYSICS_TICK_HZ;
     }
   }
 
@@ -1590,21 +2263,22 @@ export class PartyPhysicsEngine {
   }
 
   private spawnRandomItem() {
-    const kind = ALL_GROUND_ITEM_KINDS[Math.floor(Math.random() * ALL_GROUND_ITEM_KINDS.length)];
-    // Spawn near a random edge so players must move to collect it.
-    const edge = Math.floor(Math.random() * 4);
-    let x = 1 + Math.random() * (WORLD_WIDTH - 2);
-    let y = 1 + Math.random() * (WORLD_HEIGHT - 2);
-    if (edge === 0) y = 0.6;
-    else if (edge === 1) y = WORLD_HEIGHT - 0.6;
-    else if (edge === 2) x = 0.6;
-    else x = WORLD_WIDTH - 0.6;
+    const pool =
+      this.state.mode === 'plushie_knockout' ? ARENA_WEAPON_SPAWN_KINDS : ALL_GROUND_ITEM_KINDS;
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    const kz = this.state.knockoutZone;
+    const minX = Math.min(kz.maxX - 1, kz.minX + 1.0);
+    const maxX = Math.max(minX + 0.5, kz.maxX - 1.0);
+    const minY = Math.min(kz.maxY - 1, kz.minY + 1.0);
+    const maxY = Math.max(minY + 0.5, kz.maxY - 1.0);
+    const x = minX + Math.random() * (maxX - minX);
+    const y = minY + Math.random() * (maxY - minY);
     this.state.groundItems.push({
       id: `gitem_${this.state.nextGroundItemId++}`,
       kind,
       x,
       y,
-      z: 0,
+      z: 0.4,
       vz: 0,
       vx: 0,
       vy: 0,
@@ -1613,9 +2287,9 @@ export class PartyPhysicsEngine {
     this.notifyStateChange();
   }
 
-  /** Brief hitstop for weighty impacts (slap/hammer/throw/bomb). */
+  /** Brief hitstop for weighty impacts (~60ms on heavy hits). */
   private triggerHitstop(seconds: number) {
-    const duration = Math.min(0.05, Math.max(0.03, seconds));
+    const duration = Math.min(0.065, Math.max(0.03, seconds));
     for (const p of this.state.players.values()) {
       if (p.connected) {
         p.hitstopRemaining = Math.max(p.hitstopRemaining, duration);
@@ -1625,24 +2299,16 @@ export class PartyPhysicsEngine {
 
   private updateAnimationState(player: PhysicsPlayerState) {
     player.animTime += PHYSICS_DT;
-    
+
     const speed = Math.sqrt(player.vx * player.vx + player.vy * player.vy);
-    
-    if (player.actionState === 'stunned') {
-      player.animState = 'stunned';
+
+    if (player.actionState !== 'idle' && player.actionState !== 'walk' && player.actionState !== 'run') {
+      player.animState = player.actionState;
     } else if (player.carriedPlayerId) {
       player.animState = 'grab';
-    } else if (player.actionState === 'dash') {
-      player.animState = 'dash';
-    } else if (player.actionState === 'slap') {
-      player.animState = 'slap';
-    } else if (player.actionState === 'grab' || player.actionState === 'throw') {
-      player.animState = 'grab';
-    } else if (player.actionState === 'ledge_grab') {
-      player.animState = 'ledge_grab';
-    } else if (player.actionState === 'exhausted') {
-      player.animState = 'exhausted';
-    } else if (speed > 0.5) {
+    } else if (speed > 2.2) {
+      player.animState = 'run';
+    } else if (speed > 0.35) {
       player.animState = 'walk';
     } else {
       player.animState = 'idle';
@@ -1658,54 +2324,113 @@ export class PartyPhysicsEngine {
     }
   }
 
+  private resetArenaForNextRound() {
+    this.state.knockoutZone = this.getKnockoutZone(this.state.mapId);
+    this.state.roundWinnerId = null;
+    this.state.roundWinnerName = null;
+    this.state.groundItems = [];
+    this.state.nextItemSpawnAtTick = this.tick + 5 * PHYSICS_TICK_HZ;
+    const arenaSpawns = [
+      { x: 4.0, y: 3.4 },
+      { x: 8.0, y: 3.4 },
+      { x: 4.0, y: 4.8 },
+      { x: 8.0, y: 4.8 },
+      { x: 6.0, y: 2.6 },
+      { x: 6.0, y: 5.4 },
+      { x: 5.0, y: 4.0 },
+      { x: 7.0, y: 4.0 },
+    ];
+    let i = 0;
+    this.state.players.forEach((player) => {
+      const sp = arenaSpawns[i % arenaSpawns.length];
+      player.x = sp.x;
+      player.y = sp.y;
+      player.z = 0;
+      player.vx = 0;
+      player.vy = 0;
+      player.vz = 0;
+      player.stamina = STAMINA_MAX;
+      player.actionState = 'idle';
+      player.actionTimer = 0;
+      player.dizzyUntil = 0;
+      player.heldItem = 'none';
+      player.itemUsesLeft = 0;
+      player.carriedPlayerId = null;
+      player.mashRemaining = 0;
+      player.mashPresses = 0;
+      player.eliminated = false;
+      player.connected = true;
+      player.hauntCooldown = 0;
+      player.skillCooldown = 0;
+      player.puffReflectTimer = 0;
+      player.lastHitById = null;
+      player.lastHitByName = null;
+      player.lastHitCause = null;
+      i += 1;
+    });
+  }
+
   private advancePhase() {
-    const { phase, roundNumber, maxRounds } = this.state;
-    
+    const { phase, roundNumber, maxRounds, mode } = this.state;
+
     switch (phase) {
       case 'COUNTDOWN':
-        this.state.phase = 'ANNOUNCE';
-        this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;
-        this.state.safeColor = this.pickSafeColor();
-        this.state.tileGrid = this.generateTileGrid(this.getCurrentSubMode());
-        break;
-        
-      case 'ANNOUNCE':
-        this.state.phase = 'SCRAMBLE';
-        this.state.phaseEndsAt = this.tick + 5 * PHYSICS_TICK_HZ;
-        break;
-        
-      case 'SCRAMBLE':
-        this.state.phase = 'RESOLVE';
-        this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;
-        this.resolveRound();
-        break;
-        
-      case 'RESOLVE':
-        if (roundNumber >= maxRounds) {
-          this.state.phase = 'FINISHED';
+        if (mode === 'plushie_knockout') {
+          this.state.phase = 'SCRAMBLE';
+          this.state.phaseEndsAt = this.tick + 45 * PHYSICS_TICK_HZ;
         } else {
-          this.state.roundNumber++;
           this.state.phase = 'ANNOUNCE';
           this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;
           this.state.safeColor = this.pickSafeColor();
           this.state.tileGrid = this.generateTileGrid(this.getCurrentSubMode());
         }
         break;
-        
+
+      case 'ANNOUNCE':
+        this.state.phase = 'SCRAMBLE';
+        this.state.phaseEndsAt = this.tick + 5 * PHYSICS_TICK_HZ;
+        break;
+
+      case 'SCRAMBLE':
+        this.state.phase = 'RESOLVE';
+        this.state.phaseEndsAt = this.tick + Math.round(2.5 * PHYSICS_TICK_HZ);
+        this.resolveRound();
+        break;
+
+      case 'RESOLVE':
+        if (roundNumber >= maxRounds) {
+          this.state.phase = 'FINISHED';
+        } else {
+          this.state.roundNumber += 1;
+          if (mode === 'plushie_knockout') {
+            this.resetArenaForNextRound();
+            if (this.state.chaosEnabled) {
+              this.drawChaosCard();
+            }
+            this.state.phase = 'COUNTDOWN';
+            this.state.phaseEndsAt = this.tick + 3 * PHYSICS_TICK_HZ;
+          } else {
+            this.state.phase = 'ANNOUNCE';
+            this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;
+            this.state.safeColor = this.pickSafeColor();
+            this.state.tileGrid = this.generateTileGrid(this.getCurrentSubMode());
+          }
+        }
+        break;
+
       case 'FINISHED':
-        // Handle Party Cup progression
         if (this.state.mode === 'party_cup') {
           this.advancePartyCup();
         }
         break;
     }
-    
+
     this.notifyStateChange();
   }
 
   private resolveRound() {
     const { mode, safeColor, tileGrid, players } = this.state;
-    
+
     switch (mode) {
       case 'color_rush':
         players.forEach((player) => {
@@ -1720,14 +2445,25 @@ export class PartyPhysicsEngine {
           }
         });
         break;
-        
-      case 'plushie_knockout':
-        // Score based on survival time / knockouts
-        // Handled in knockout physics
+
+      case 'plushie_knockout': {
+        // Award round win to surviving player (or highest-score survivor on timeout)
+        if (!this.state.roundWinnerId) {
+          const alive = Array.from(players.values())
+            .filter((p) => p.connected && !p.eliminated)
+            .sort((a, b) => b.score - a.score);
+          const winner = alive[0] ?? null;
+          if (winner) {
+            this.state.roundWinnerId = winner.id;
+            this.state.roundWinnerName = winner.name;
+            winner.safeRounds += 1;
+            winner.score += 25;
+          }
+        }
         break;
-        
+      }
+
       case 'gummy_candy_rush':
-        // Scoring handled in candy rush physics when delivering to base
         break;
     }
   }

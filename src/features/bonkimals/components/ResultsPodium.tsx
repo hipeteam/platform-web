@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Chip, Stack, Typography } from '@mui/material';
 import { useLanguage } from '@/lib/language-context';
 import { MEDAL_COLORS } from '../theme';
 import { PlushieAvatar, type HCPlushieAccessory } from './PlushieAvatar';
@@ -23,6 +23,8 @@ interface ResultsPodiumProps {
   customColor?: string | null;
   /** Accessory equipped on all players (for customization). */
   selectedAccessory?: HCPlushieAccessory;
+  /** Show Arena Knockout round-win labels instead of Color Rush safe-round labels. */
+  arenaMode?: boolean;
 }
 
 function rankOf(item: PodiumPlacement, index: number): number {
@@ -41,6 +43,7 @@ export function ResultsPodium({
   plushieIdOverride,
   customColor,
   selectedAccessory,
+  arenaMode = false,
 }: ResultsPodiumProps): React.JSX.Element {
   const { t } = useLanguage();
   const sorted = [...placements].sort((a, b) => rankOf(a, 0) - rankOf(b, 0));
@@ -49,10 +52,16 @@ export function ResultsPodium({
   const podiumOrder = [top[1], top[0], top[2]];
 
   const heights: Record<number, number> = { 1: 96, 2: 72, 3: 56 };
+  const badgeForRank = (rank: number): string | null => {
+    if (rank === 1) return t('👑 Quán quân', '👑 Champion');
+    if (rank === 2) return t('🥈 Á quân', '🥈 Runner-up');
+    if (rank === 3) return t('🥉 Hạng 3', '🥉 3rd Place');
+    return null;
+  };
 
   return (
-    <Box sx={{ mt: 1 }}>
-      <Typography sx={{ fontWeight: 800, mb: 1.5, textAlign: 'center' }}>
+    <Box sx={{ mt: 1 }} data-testid="bonkimals-results-podium">
+      <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', mb: 1.5, textAlign: 'center' }}>
         {t('Kết quả cuối', 'Final results')}
       </Typography>
 
@@ -63,13 +72,21 @@ export function ResultsPodium({
             const rank = rankOf(item, sorted.indexOf(item));
             const isYou = item.player_id === myPlayerId;
             const medal = MEDAL_COLORS[rank] ?? 'primary.main';
+            const badge = badgeForRank(rank);
             return (
               <Stack
                 key={item.player_id}
                 alignItems="center"
-                spacing={0.5}
-                sx={{ width: { xs: 72, sm: 96 } }}
+                spacing={0.4}
+                sx={{ width: { xs: 76, sm: 104 } }}
               >
+                {badge && (
+                  <Chip
+                    size="small"
+                    label={badge}
+                    sx={{ height: 18, fontSize: '0.6rem', fontWeight: 900, bgcolor: medal, color: '#0b1220' }}
+                  />
+                )}
                 <PlushieAvatar
                   name={nameOf(item)}
                   playerId={item.player_id}
@@ -129,8 +146,8 @@ export function ResultsPodium({
                 {nameOf(item)}
                 {isYou ? t(' (Bạn)', ' (You)') : ''}
               </Typography>
-              <Typography sx={{ fontWeight: 700, color: 'text.secondary' }}>
-                {t('An toàn', 'Safe')} {item.safe_rounds ?? 0}
+              <Typography sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.78rem' }}>
+                {arenaMode ? t('Hiệp thắng', 'Wins') : t('An toàn', 'Safe')} {item.safe_rounds ?? 0}
               </Typography>
               <Typography sx={{ fontWeight: 800, minWidth: 40, textAlign: 'right' }}>
                 {item.score ?? 0}

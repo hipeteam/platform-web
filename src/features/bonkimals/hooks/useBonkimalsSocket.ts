@@ -50,12 +50,15 @@ const RECONNECT_MAX_DELAY_MS = 4_000;
  * Returns `null` once attempts or the grace window are exhausted.
  */
 export function computeReconnectDelayMs(attempt: number, elapsedMs: number): number | null {
-  if (attempt < 0 || attempt >= MAX_RECONNECT_ATTEMPTS) return null;
+  if (!Number.isFinite(attempt) || !Number.isFinite(elapsedMs) || attempt < 0 || attempt >= MAX_RECONNECT_ATTEMPTS) {
+    return null;
+  }
+  const safeElapsed = Math.max(0, elapsedMs);
   const delayMs = Math.min(
     RECONNECT_MAX_DELAY_MS,
     RECONNECT_BASE_DELAY_MS * 2 ** attempt,
   );
-  if (elapsedMs + delayMs > RECONNECT_GRACE_WINDOW_MS) return null;
+  if (safeElapsed + delayMs > RECONNECT_GRACE_WINDOW_MS) return null;
   return delayMs;
 }
 
@@ -281,6 +284,7 @@ export function useBonkimalsSocket({
               if (mySession !== sessionIdRef.current) return;
               reconnectAttemptRef.current = 0;
               reconnectStartedAtRef.current = 0;
+              inputBufferRef.current.clear();
               if (w.player_id) setPlayerId(String(w.player_id));
             },
             onSnapshot: (snap) => {
@@ -298,10 +302,12 @@ export function useBonkimalsSocket({
             },
             onPhaseChange: (payload) => {
               if (mySession !== sessionIdRef.current) return;
+              inputBufferRef.current.clear();
               handlersRef.current.onPhaseChange?.(payload);
             },
             onRoundEnd: (payload) => {
               if (mySession !== sessionIdRef.current) return;
+              inputBufferRef.current.clear();
               handlersRef.current.onRoundEnd?.(payload);
             },
             onMatchEnd: (payload) => {

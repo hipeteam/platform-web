@@ -121,19 +121,23 @@ export class SpatialAudioEngine {
   }
 
   setListenerPosition(x: number, y: number, z: number, forwardX = 0, forwardY = -0.5, forwardZ = -0.866): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+    const fx = Number.isFinite(forwardX) ? forwardX : 0;
+    const fy = Number.isFinite(forwardY) ? forwardY : -0.5;
+    const fz = Number.isFinite(forwardZ) ? forwardZ : -0.866;
     this.listenerPos = { x, y, z };
     const ctx = getAudioContext();
     if (!ctx?.listener) return;
     const listener = ctx.listener;
+    const t = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
     if ('positionX' in listener && listener.positionX) {
-      const t = ctx.currentTime;
       listener.positionX.setValueAtTime(x, t);
       listener.positionY.setValueAtTime(y, t);
       listener.positionZ.setValueAtTime(z, t);
       if (listener.forwardX) {
-        listener.forwardX.setValueAtTime(forwardX, t);
-        listener.forwardY.setValueAtTime(forwardY, t);
-        listener.forwardZ.setValueAtTime(forwardZ, t);
+        listener.forwardX.setValueAtTime(fx, t);
+        listener.forwardY.setValueAtTime(fy, t);
+        listener.forwardZ.setValueAtTime(fz, t);
       }
       if (listener.upX) {
         listener.upX.setValueAtTime(0, t);
@@ -275,14 +279,22 @@ export class SpatialAudioEngine {
 
   private createSpatialTarget(ctx: AudioContext, pos?: SpatialVec3): AudioNode {
     const dest = this.sfxGain ?? ctx.destination;
-    if (!pos || typeof ctx.createPanner !== 'function') return dest;
+    if (
+      !pos ||
+      !Number.isFinite(pos.x) ||
+      !Number.isFinite(pos.y) ||
+      !Number.isFinite(pos.z) ||
+      typeof ctx.createPanner !== 'function'
+    ) {
+      return dest;
+    }
     const panner = ctx.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
     panner.refDistance = 2.5;
     panner.maxDistance = 32;
     panner.rolloffFactor = 0.9;
-    const t = ctx.currentTime;
+    const t = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
     if ('positionX' in panner && panner.positionX) {
       panner.positionX.setValueAtTime(pos.x, t);
       panner.positionY.setValueAtTime(pos.y, t);

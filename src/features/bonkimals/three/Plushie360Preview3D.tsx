@@ -1,6 +1,5 @@
 ﻿import React from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Box } from '@mui/material';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PlushieRigV2 } from './PlushieRigV2';
@@ -72,9 +71,9 @@ export function Plushie360Preview3D({
     }
 
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 0.92;
+    renderer.toneMappingExposure = 0.96;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(size, size, false);
@@ -82,30 +81,21 @@ export function Plushie360Preview3D({
     rendererRef.current = renderer;
 
     const scene = new THREE.Scene();
+    scene.environment = null;
     sceneRef.current = scene;
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.70;
-    roomEnv.dispose();
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
     camera.position.set(0, 1.05, 3.35);
     camera.lookAt(0, 0.78, 0);
     cameraRef.current = camera;
 
-    const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x475569, 0.82);
-    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.3);
+    const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x94a3b8, 0.62);
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.72);
     dirLight.position.set(3, 5, 3.5);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     dirLight.shadow.bias = -0.001;
-    const rimLight = new THREE.DirectionalLight(0xfff2dc, 0.45);
-    rimLight.position.set(-3, 3, -3);
-    scene.add(hemiLight, dirLight, rimLight);
+    scene.add(hemiLight, dirLight);
 
     const groundGeo = new THREE.PlaneGeometry(8, 8);
     const groundMat = new THREE.ShadowMaterial({ opacity: 0.16 });
@@ -115,7 +105,7 @@ export function Plushie360Preview3D({
     ground.receiveShadow = true;
 
     const baseGeo = new THREE.CylinderGeometry(0.95, 1.02, 0.08, 32);
-    const baseMat = new THREE.MeshPhysicalMaterial({ color: 0xffd43b, roughness: 0.28, metalness: 0.1, clearcoat: 0.25 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.88, metalness: 0.0 });
     const base = new THREE.Mesh(baseGeo, baseMat);
     base.position.y = -0.04;
     base.receiveShadow = true;
@@ -177,7 +167,6 @@ export function Plushie360Preview3D({
     return () => {
       cancelAnimationFrame(rafId);
       scene.environment = null;
-      envTarget.dispose();
       groundGeo.dispose();
       groundMat.dispose();
       baseGeo.dispose();
@@ -186,7 +175,6 @@ export function Plushie360Preview3D({
       ringMat.dispose();
       hemiLight.dispose();
       dirLight.dispose();
-      rimLight.dispose();
       renderer.dispose();
       rendererRef.current = null;
       sceneRef.current = null;
@@ -200,13 +188,6 @@ export function Plushie360Preview3D({
     if (!scene) return;
 
     const plushie = PLUSHIES.find((p) => p.id === plushieId) ?? PLUSHIES[0];
-
-    // Per-skinType environment tuning: smooth species need lower env to let clearcoat pop,
-    // feather slightly lower than fur, fur keeps default.
-    const skinType = plushie.skinType ?? 'fur';
-    if (scene.environmentIntensity !== undefined) {
-      scene.environmentIntensity = skinType === 'smooth' ? 0.60 : skinType === 'feather' ? 0.65 : 0.70;
-    }
 
     const rigV2 =
       meshStyle === '3d-glb'

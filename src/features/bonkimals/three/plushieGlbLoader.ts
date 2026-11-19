@@ -17,25 +17,23 @@ function getGlbLoader(): GLTFLoader {
   return loaderInstance;
 }
 
-function cacheKey(sid: string, lod: PlushieLodLevel): string {
-  return `${sid}:lod${lod}`;
+function cacheKey(sid: string): string {
+  return `${sid}:lod0`;
 }
 
-export function getPlushieGlbUrl(plushieId: string, lod: PlushieLodLevel = 0): string {
+export function getPlushieGlbUrl(plushieId: string, _lod: PlushieLodLevel = 0): string {
   const sid = resolveSpeciesId(plushieId);
-  return lod === 1
-    ? `/assets/bonkimals/models/${sid}_lod1.glb`
-    : `/assets/bonkimals/models/${sid}.glb`;
+  return `/assets/bonkimals/models/${sid}.glb`;
 }
 
-export function getCachedPlushieGlb(plushieId: string, lod: PlushieLodLevel = 0): GLTF | undefined {
+export function getCachedPlushieGlb(plushieId: string, _lod: PlushieLodLevel = 0): GLTF | undefined {
   const sid = resolveSpeciesId(plushieId);
-  return resolvedGlbCache.get(cacheKey(sid, lod));
+  return resolvedGlbCache.get(cacheKey(sid));
 }
 
 export function loadPlushieGlb(plushieId: string, lod: PlushieLodLevel = 0): Promise<GLTF> {
   const sid = resolveSpeciesId(plushieId);
-  const key = cacheKey(sid, lod);
+  const key = cacheKey(sid);
   const existing = glbPromiseCache.get(key);
   if (existing) return existing;
 
@@ -63,6 +61,5 @@ export function preloadAllPlushieGlbs(): void {
   if (typeof window === 'undefined') return;
   PLUSHIES.forEach((p) => {
     void loadPlushieGlb(p.id, 0).catch(() => undefined);
-    void loadPlushieGlb(p.id, 1).catch(() => undefined);
   });
 }

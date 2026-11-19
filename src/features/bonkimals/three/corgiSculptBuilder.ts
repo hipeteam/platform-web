@@ -289,24 +289,22 @@ export function recolorSculptedGeometry(
 }
 
 /**
- * Attaches a custom GLSL brushed micro-fur fiber & warm velvet rim shader onto MeshPhysicalMaterial,
- * eliminating plastic specular highlights while rendering soft directional plush hairs.
+ * Attaches a subtle micro-fur fiber grain shader onto soft matte MeshStandardMaterial,
+ * eliminating rim glow and specular glare.
  */
-export function applyMattePlushFurShader(mat: THREE.MeshPhysicalMaterial): void {
-  mat.customProgramCacheKey = () => 'bonkimals-matte-plush-fur-v1';
+export function applyMattePlushFurShader(mat: THREE.MeshStandardMaterial): void {
+  mat.customProgramCacheKey = () => 'bonkimals-matte-plush-fur-v2';
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vFurModelPos;
-        varying vec3 vFurViewNormal;`,
+        varying vec3 vFurModelPos;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vFurModelPos = position;
-        vFurViewNormal = normalize(normalMatrix * normal);`,
+        vFurModelPos = position;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -314,7 +312,6 @@ export function applyMattePlushFurShader(mat: THREE.MeshPhysicalMaterial): void 
         '#include <common>',
         `#include <common>
         varying vec3 vFurModelPos;
-        varying vec3 vFurViewNormal;
         float hcFurHash(vec3 p) {
           p = fract(p * 0.3183099 + 0.1);
           p *= 17.0;
@@ -337,14 +334,8 @@ export function applyMattePlushFurShader(mat: THREE.MeshPhysicalMaterial): void 
         `#include <color_fragment>
         float furGrain = hcFurNoise(vFurModelPos * vec3(110.0, 34.0, 110.0));
         float furFine = hcFurNoise(vFurModelPos * vec3(220.0, 90.0, 220.0));
-        float furMod = (furGrain * 0.65 + furFine * 0.35 - 0.5) * 0.085;
+        float furMod = (furGrain * 0.65 + furFine * 0.35 - 0.5) * 0.06;
         diffuseColor.rgb *= (1.0 + furMod);`,
-      )
-      .replace(
-        '#include <dithering_fragment>',
-        `float furRim = pow(1.0 - clamp(abs(normalize(vFurViewNormal).z), 0.0, 1.0), 2.8);
-        gl_FragColor.rgb += furRim * 0.22 * vec3(1.0, 0.94, 0.86);
-        #include <dithering_fragment>`,
       );
   };
 }
@@ -365,17 +356,13 @@ export function buildSculptedPlushieRig(
   const ownedMaterials: THREE.Material[] = [];
 
   const bodyGeo = buildSpeciesGeometry(sid, baseHex);
-  const bodyMat = new THREE.MeshPhysicalMaterial({
+  const bodyMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.96,
+    roughness: 0.92,
     metalness: 0.0,
-    specularIntensity: 0.05,
-    sheen: 1.0,
-    sheenRoughness: 0.38,
-    sheenColor: new THREE.Color('#FFF2DC'),
-    clearcoat: 0.0,
-    emissive: new THREE.Color(baseHex),
-    emissiveIntensity: 0.07,
+    envMapIntensity: 0.0,
+    emissive: new THREE.Color('#000000'),
+    emissiveIntensity: 0.0,
   });
   applyMattePlushFurShader(bodyMat);
   ownedMaterials.push(bodyMat);

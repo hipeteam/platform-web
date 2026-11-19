@@ -93,4 +93,26 @@ describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
     );
     expect(html).not.toContain('bonkimals-tutorial-modal');
   });
+
+  it('documents official Party Animals PC controls & combos without click-button instructions', () => {
+    const allKeys = TUTORIAL_STEPS.flatMap((s) => s.keys).join(' | ');
+    expect(allKeys).toContain('WASD');
+    expect(allKeys).toContain('Space (Jump)');
+    expect(allKeys).toContain('Left Shift (Run)');
+    expect(allKeys).toContain('Shift + MMB/Wheel (Commando Roll)');
+    expect(allKeys).toContain('LMB Tap (Punch)');
+    expect(allKeys).toContain('RMB Click (Kick)');
+    expect(allKeys).toContain('MMB / Wheel / C (Headbutt)');
+    expect(allKeys).toContain('Space + RMB (Drop Kick)');
+    expect(allKeys).toContain('Hold LMB (Grab)');
+    expect(allKeys).toContain('Hold LMB + Space (Climb)');
+    expect(allKeys).toContain('Hold LMB + RMB (Throw)');
+    expect(allKeys).toContain('F (Drop Weapon)');
+    expect(allKeys).toContain('R (Skill)');
+    expect(allKeys).toContain('V / Tab');
+
+    const allCopy = TUTORIAL_STEPS.map((s) => `${s.descVi} ${s.descEn}`).join(' ');
+    expect(allCopy.toLowerCase()).not.toContain('click nút');
+    expect(allCopy.toLowerCase()).not.toContain('joystick');
+  });
 });

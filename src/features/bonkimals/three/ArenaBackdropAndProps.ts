@@ -55,7 +55,7 @@ export class ArenaBackdropAndProps {
   private buildBackdrop(isDark: boolean): void {
     const deckGeo = this.trackGeo(new THREE.BoxGeometry(17.5, 0.6, 13.5));
     const deckMat = this.trackMat(
-      new THREE.MeshPhysicalMaterial({ color: isDark ? 0x2f254a : 0xe8d5c4, roughness: 0.84, metalness: 0.02 }),
+      new THREE.MeshPhysicalMaterial({ color: isDark ? 0xe0cbbd : 0xe8d5c4, roughness: 0.84, metalness: 0.02 }),
     );
     this.deckMesh = new THREE.Mesh(deckGeo, deckMat);
     this.deckMesh.position.set(0, -0.52, 0);
@@ -63,7 +63,7 @@ export class ArenaBackdropAndProps {
     this.worldGroup.add(this.deckMesh);
 
     const bldgGeo = this.trackGeo(new THREE.BoxGeometry(2.6, 5.5, 2.2));
-    const bldgMat = this.trackMat(new THREE.MeshStandardMaterial({ color: isDark ? 0x1a1333 : 0xdcc7be, roughness: 0.9 }));
+    const bldgMat = this.trackMat(new THREE.MeshStandardMaterial({ color: isDark ? 0xd4bfb5 : 0xdcc7be, roughness: 0.9 }));
     [-9.5, -5.8, -1.8, 2.2, 6.2, 9.8].forEach((bx, i) => {
       const bldg = new THREE.Mesh(bldgGeo, bldgMat);
       bldg.scale.set(0.9 + (i % 2) * 0.25, 0.75 + (i % 3) * 0.3, 1);

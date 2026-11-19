@@ -26,7 +26,7 @@ export function VirtualJoystick({
   const [knobPos, setKnobPos] = React.useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = React.useState(false);
   const baseRef = React.useRef<HTMLDivElement>(null);
-  const animationRef = React.useRef<number>();
+  const animationRef = React.useRef<number | undefined>(undefined);
 
   const maxKnobDistance = size * 0.35;
 
@@ -146,6 +146,7 @@ export function VirtualJoystick({
   return (
     <Box
       ref={baseRef}
+      data-testid="bonkimals-virtual-joystick"
       onPointerDown={handlePointerDown}
       onTouchStart={handlePointerDown}
       sx={baseStyle}
@@ -219,50 +220,6 @@ export function VirtualJoystick({
             pointerEvents: 'none',
           }}
         />
-      </Box>
-
-      {/* Action buttons hint */}
-      <Box
-        sx={{
-          position: 'absolute',
-          bottom: size + 16,
-          left: isLeft ? 0 : 'auto',
-          right: isLeft ? 'auto' : 0,
-          display: 'flex',
-          gap: 8,
-          pointerEvents: 'none',
-        }}
-      >
-        <Box
-          sx={{
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            background: 'rgba(255,107,107,0.9)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '1rem',
-            boxShadow: '0 2px 8px rgba(255,107,107,0.4)',
-          }}
-        >
-          💨
-        </Box>
-        <Box
-          sx={{
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            background: 'rgba(255,212,59,0.9)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '1rem',
-            boxShadow: '0 2px 8px rgba(255,212,59,0.4)',
-          }}
-        >
-          🥊
-        </Box>
       </Box>
     </Box>
   );

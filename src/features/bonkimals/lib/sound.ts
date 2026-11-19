@@ -22,6 +22,12 @@ export type SfxName =
   | 'click'
   | 'bump'
   | 'slap'
+  | 'punch'
+  | 'kick'
+  | 'headbutt'
+  | 'dropWeapon'
+  | 'climb'
+  | 'commandoRoll'
   | 'emote'
   | 'pickup'
   | 'throw'
@@ -42,6 +48,8 @@ type AudioContextCtor = typeof AudioContext;
 const IMPACT_SFX_MAP: Partial<Record<SfxName, ImpactSfxName>> = {
   bump: 'plush_thud',
   slap: 'heavy_slap',
+  punch: 'heavy_slap',
+  headbutt: 'plush_thud',
   hammer: 'toy_hammer',
   splash: 'water_splash',
   pop: 'bubble_pop',
@@ -259,6 +267,22 @@ class SoundEngine {
         case 'throw':
           this.noiseBurst(ctx, 0, 0.15, 0.12, 400, 'lowpass');
           this.tone(ctx, 200, 0.15, 0.08, 'sine', 0.15);
+          break;
+        case 'kick':
+          this.noiseBurst(ctx, 0, 0.11, 0.14, 520, 'bandpass');
+          this.tone(ctx, 185, 0, 0.10, 'triangle', 0.18);
+          break;
+        case 'dropWeapon':
+          this.tone(ctx, 360, 0, 0.06, 'triangle', 0.12);
+          this.tone(ctx, 240, 0.05, 0.08, 'sine', 0.14);
+          break;
+        case 'climb':
+          this.tone(ctx, 320, 0, 0.07, 'sine', 0.14);
+          this.tone(ctx, 480, 0.06, 0.09, 'triangle', 0.16);
+          break;
+        case 'commandoRoll':
+          this.noiseBurst(ctx, 0, 0.18, 0.12, 340, 'lowpass');
+          this.tone(ctx, 260, 0.02, 0.12, 'sine', 0.14);
           break;
         case 'dizzy':
           this.tone(ctx, 300, 0, 0.3, 'sawtooth', 0.1);

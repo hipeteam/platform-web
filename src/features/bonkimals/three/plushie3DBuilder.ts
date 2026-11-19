@@ -348,54 +348,21 @@ function createPlushieMaterial(
   mapTex?: THREE.Texture | null,
   useFur = true,
   skinType: GeoSkinType = 'fur',
-): THREE.MeshPhysicalMaterial {
+): THREE.MeshStandardMaterial {
   const baseColor = new THREE.Color(mapTex ? '#ffffff' : color);
-  const sheenColor = new THREE.Color(color).multiplyScalar(1.32);
-  sheenColor.r = Math.min(1, Math.max(0, sheenColor.r));
-  sheenColor.g = Math.min(1, Math.max(0, sheenColor.g));
-  sheenColor.b = Math.min(1, Math.max(0, sheenColor.b));
-
   const bumpMap = useFur && skinType !== 'smooth' ? getFurBumpTexture() : null;
+  const roughness = skinType === 'smooth' ? 0.85 : 0.92;
 
-  // Per-skinType physical params
-  let roughness = 0.82;
-  let sheen = 0.45;
-  let sheenRoughness = 0.86;
-  let clearcoat = 0.02;
-  let clearcoatRoughness = 0.35;
-  let emissiveIntensity = mapTex ? 0.08 : 0.0;
-
-  if (skinType === 'smooth') {
-    // Amphibian/reptile: glossy, clearcoat, no fur sheen
-    roughness = 0.68;
-    sheen = 0.18;
-    sheenRoughness = 0.72;
-    clearcoat = 0.30;
-    clearcoatRoughness = 0.38;
-  } else if (skinType === 'feather') {
-    // Bird: softer than fur
-    roughness = 0.78;
-    sheen = 0.35;
-    sheenRoughness = 0.80;
-    clearcoat = 0.0;
-    clearcoatRoughness = 0.35;
-  }
-  // 'fur': defaults above (roughness 0.82, sheen 0.45, sheenRoughness 0.86)
-
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color: baseColor,
     map: mapTex ?? null,
-    emissive: new THREE.Color(color),
-    emissiveIntensity,
+    emissive: new THREE.Color('#000000'),
+    emissiveIntensity: 0.0,
     roughness,
     metalness: 0.0,
-    sheen,
-    sheenRoughness,
-    sheenColor,
-    clearcoat,
-    clearcoatRoughness,
+    envMapIntensity: 0.0,
     bumpMap: bumpMap ?? null,
-    bumpScale: bumpMap ? 0.018 : 0,
+    bumpScale: bumpMap ? 0.012 : 0,
   });
 }
 

@@ -3,8 +3,8 @@
 const map: HCMapData = {
   id: 'marshmallow_maze',
   name: 'Marshmallow Maze',
-  description: 'Soft marshmallow walls form a shifting maze. Find the candy caches before opponents!',
-  mode: 'gummy_candy_rush',
+  description: 'Soft marshmallow bounce blocks and center belts turn close-quarters brawls into pinball chaos!',
+  mode: 'plushie_knockout',
   width: 12,
   height: 8,
   tiles: [

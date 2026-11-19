@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { GraphicsQuality } from '../lib/bonkimalsSettings';
 import type { PlushieMeshStyle } from './plushie3DBuilder';
 import type { HCPlushieAccessory } from '../theme';
 import {
@@ -144,6 +145,12 @@ export interface BonkimalsDiorama3DProps {
   gameMode?: HCGameMode;
   mapId?: HCMapId;
   renderFrameRef?: React.MutableRefObject<LiveRenderFrame | null>;
+  cameraYawRef?: React.MutableRefObject<number>;
+  cameraSensitivity?: number;
+  graphicsQuality?: GraphicsQuality;
+  paused?: boolean;
+  onStageReady?: () => void;
+  onWebglError?: (reason: string) => void;
 }
 
 export function worldToScene(wx: number, wy: number): { sx: number; sz: number } {

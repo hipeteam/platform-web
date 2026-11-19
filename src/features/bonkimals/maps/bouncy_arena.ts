@@ -15,7 +15,7 @@ const map: HCMapData = {
     [{type:'bouncy'},{type:'velvet'},{type:'velvet'},{type:'cotton'},{type:'gummy'},{type:'gummy'},{type:'gummy'},{type:'gummy'},{type:'cotton'},{type:'velvet'},{type:'velvet'},{type:'bouncy'}],
     [{type:'bouncy'},{type:'bouncy'},{type:'gummy'},{type:'cotton'},{type:'cotton'},{type:'hazard',hazardDamage:15},{type:'hazard',hazardDamage:15},{type:'cotton'},{type:'cotton'},{type:'gummy'},{type:'bouncy'},{type:'bouncy'}],
     [{type:'gummy'},{type:'bouncy'},{type:'bouncy'},{type:'velvet'},{type:'velvet'},{type:'gummy'},{type:'gummy'},{type:'velvet'},{type:'velvet'},{type:'bouncy'},{type:'bouncy'},{type:'gummy'}],
-    [{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'ledge',ledgeNormal:{x:0,y:-1}}],
+    [{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'bouncy'},{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'ledge',ledgeNormal:{x:0,y:-1}}],
   ],
   spawnPoints: [
     { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 8, y: 1 }, { x: 9, y: 1 },

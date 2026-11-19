@@ -29,6 +29,27 @@ export function resolveBmMapId(mapId: string | undefined, fallback: HCMapId): HC
   return fallback;
 }
 
+/**
+ * Rotate 2D screen-space movement `(dx, dy)` into world-space `(dx, dy)`
+ * relative to the active third-person orbit camera yaw.
+ * When `cameraYaw === 0`, `(dx, dy)` is returned unchanged.
+ */
+export function rotateInputByCameraYaw(
+  dx: number,
+  dy: number,
+  cameraYaw: number,
+): { dx: number; dy: number } {
+  if (!Number.isFinite(cameraYaw) || Math.abs(cameraYaw) < 1e-5) {
+    return { dx, dy };
+  }
+  const c = Math.cos(cameraYaw);
+  const s = Math.sin(cameraYaw);
+  return {
+    dx: dx * c + dy * s,
+    dy: -dx * s + dy * c,
+  };
+}
+
 export function buildHudFromRoomSnapshot(
   snap: RoomSnapshot,
   myId: string | null,
@@ -63,6 +84,13 @@ export function buildHudFromRoomSnapshot(
   const spanX = kz ? Math.max(2, kz.max_x - kz.min_x) : 12;
   const zoneShrinkPercent = kz ? Math.max(0, Math.min(80, Math.round((1 - spanX / 12) * 100))) : 0;
   const waterAlert = Boolean(kz && kz.water_level > -1.1);
+  const remainingSec = Math.max(0, Math.ceil(snap.round_time_remaining ?? 0));
+  const aliveCount = snapPlayers.filter(
+    (p) => !p.is_eliminated && p.state !== 'eliminated' && p.state !== 'ghost',
+  ).length;
+  const winnerPlayer = snap.winner_id
+    ? snapPlayers.find((p) => p.id === snap.winner_id)
+    : sorted[0];
 
   return {
     mode: frame.mode,
@@ -72,7 +100,8 @@ export function buildHudFromRoomSnapshot(
     maxRounds: snap.max_rounds ?? HC_CR_ROUNDS,
     safeColor: frame.safeColor,
     safeIcon: frame.safeIcon ?? null,
-    remainingSec: Math.max(0, Math.ceil(snap.round_time_remaining ?? 0)),
+    remainingSec,
+    countdownSec: phase === 'COUNTDOWN' ? remainingSec : null,
     chaosCard: frame.chaosCard ?? null,
     activeChaosCard: frame.activeChaosCard ?? null,
     mash: null,
@@ -91,6 +120,20 @@ export function buildHudFromRoomSnapshot(
     waterAlert,
     partyCupStandings: snap.party_cup_standings ?? [],
     placements,
+    aliveCount,
+    totalCount: snapPlayers.length,
+    roundWinnerId: phase === 'RESOLVE' ? (winnerPlayer?.id ?? null) : null,
+    roundWinnerName: phase === 'RESOLVE' ? (winnerPlayer?.name ?? null) : null,
+    playerRoster: sorted.map((p) => ({
+      id: p.id,
+      name: p.name,
+      plushieId: p.plushie_type,
+      score: p.score ?? 0,
+      roundWins: p.round_wins ?? 0,
+      eliminated: Boolean(p.is_eliminated || p.state === 'eliminated' || p.state === 'ghost'),
+      dizzy: p.dizzy ?? 0,
+      isBot: Boolean(p.is_bot),
+    })),
   };
 }
 
@@ -111,6 +154,7 @@ interface UseRoomMatchLoopOptions {
   inputRef: React.MutableRefObject<LocalEngineInput>;
   myPlayerIdRef: React.MutableRefObject<string | null>;
   socketInputBufferRef: React.MutableRefObject<InputRingBuffer | undefined>;
+  cameraYawRef?: React.MutableRefObject<number>;
   getInterpolated: () => RoomSnapshot | null;
   predictFrame: (
     move: { dx: number; dy: number },
@@ -131,10 +175,13 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   const {
     isLocalBotRoom, socketStatus, inActiveMatch, predictionReady, reducedMotion,
     skillsEnabled, selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
-    meId, arenaContainerRef, liveFrameRef, inputRef, myPlayerIdRef,
+    meId, arenaContainerRef, liveFrameRef, inputRef, myPlayerIdRef, cameraYawRef,
     getInterpolated, predictFrame, sendClientInput, sendRawInput, pollCombinedInput,
     rumble, setHud, onLocalMatchStarted,
   } = opts;
+
+  const camYawRef = React.useRef(cameraYawRef);
+  camYawRef.current = cameraYawRef;
 
   const engineRef = React.useRef<PartyPhysicsEngine | null>(null);
   const rafSimRef = React.useRef<number>(0);
@@ -200,7 +247,10 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       const dtSec = Math.min(0.1, Math.max(0.0005, (nowMs - lastTime) / 1000));
       lastTime = nowMs;
 
-      const { dx, dy, flags } = pollRef.current();
+      const polled = pollRef.current();
+      const camYaw = camYawRef.current?.current ?? 0;
+      const { dx, dy } = rotateInputByCameraYaw(polled.dx, polled.dy, camYaw);
+      const flags = polled.flags;
       if (Math.hypot(dx, dy) > 0.05) lastLookYaw = Math.atan2(dx, dy);
 
       const snap = interpRef.current();
@@ -284,6 +334,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       players: HCRoomPlayer[],
       teamMode: boolean,
       botCount: number,
+      options?: { maxRounds?: number; botDifficulty?: string; chaosEnabled?: boolean },
     ) => {
       stopLocalSimulation();
       const myDef = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
@@ -305,6 +356,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             teamId: teamMode || lobbyMode === 'gummy_candy_rush' ? (p.team_id === 1 ? ('blue' as const) : ('red' as const)) : null,
             isHost: p.is_host,
             isLocal: isMe,
+            isBot: false,
           };
         }),
         ...Array.from({ length: totalBots }, (_, idx) => {
@@ -319,19 +371,26 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             teamId: teamMode || lobbyMode === 'gummy_candy_rush' ? ((idx + 1) % 2 === 0 ? ('red' as const) : ('blue' as const)) : null,
             isHost: false,
             isLocal: false,
+            isBot: true,
           };
         }),
       ];
 
+      const effectiveMaxRounds = Math.max(1, Math.min(9, options?.maxRounds ?? HC_CR_ROUNDS));
       const engine = new PartyPhysicsEngine(
         lobbyMode as HCGameMode,
         mapId,
         simPlayers,
         meId ?? 'guest_player',
-        HC_CR_ROUNDS,
+        effectiveMaxRounds,
+        {
+          botDifficulty: options?.botDifficulty,
+          chaosEnabled: options?.chaosEnabled,
+        },
       );
       engine.startMatch();
       engineRef.current = engine;
+      liveFrameRef.current = mapPhysicsStateToLiveFrame(engine.getState(), meId);
       onLocalMatchStarted();
       sound.play('go');
 
@@ -343,9 +402,13 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         pollRef.current();
+        const camYaw = camYawRef.current?.current ?? 0;
+        const rotatedMove = rotateInputByCameraYaw(inputRef.current.dx, inputRef.current.dy, camYaw);
 
         engine.setLocalInput({
           ...inputRef.current,
+          dx: rotatedMove.dx,
+          dy: rotatedMove.dy,
           skill: skillsEnabled ? inputRef.current.skill : false,
         });
         engine.step(dt);
@@ -357,8 +420,13 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
           lastHudSync = now;
           prevPhase = st.phase;
           const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
-          const sorted = Array.from(st.players.values()).sort((a, b) => b.score - a.score);
+          const remainingSec = Math.ceil(remainingTicks / 60);
+          const allPlayers = Array.from(st.players.values());
+          const sorted = [...allPlayers].sort((a, b) => (b.safeRounds - a.safeRounds) || (b.score - a.score));
           const me = meId ? st.players.get(meId) : undefined;
+          const aliveCount = allPlayers.filter((p) => p.connected && !p.eliminated).length;
+          const spanX = Math.max(2, st.knockoutZone.maxX - st.knockoutZone.minX);
+          const zoneShrinkPercent = Math.max(0, Math.min(80, Math.round((1 - spanX / 11) * 100)));
           setHud({
             mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
             partyCupMode: st.mode === 'party_cup',
@@ -367,7 +435,8 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             maxRounds: st.maxRounds,
             safeColor: st.safeColor,
             safeIcon: null,
-            remainingSec: Math.ceil(remainingTicks / 60),
+            remainingSec,
+            countdownSec: st.phase === 'COUNTDOWN' ? remainingSec : null,
             chaosCard: st.chaosCard,
             activeChaosCard: st.activeChaosCard
               ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
@@ -382,8 +451,24 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             dizzy: me && me.dizzyUntil > 0 ? Math.min(100, Math.round(me.dizzyUntil * 40)) : 0,
             koRemaining: 0,
             heldItem: me && me.heldItem !== 'none' ? me.heldItem : null,
-            grabLeft: me?.actionState === 'grab',
-            grabRight: me?.actionState === 'grab',
+            grabLeft: me?.actionState === 'grab' || me?.actionState === 'grab_l',
+            grabRight: me?.actionState === 'grab' || me?.actionState === 'grab_r',
+            zoneShrinkPercent,
+            killFeed: [...st.killFeed],
+            roundWinnerId: st.roundWinnerId,
+            roundWinnerName: st.roundWinnerName,
+            aliveCount,
+            totalCount: allPlayers.length,
+            playerRoster: sorted.map((p) => ({
+              id: p.id,
+              name: p.name,
+              plushieId: p.plushieId,
+              score: p.score,
+              roundWins: p.safeRounds,
+              eliminated: p.eliminated,
+              dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
+              isBot: Boolean(p.isBot),
+            })),
             placements: sorted.map((p, idx) => ({
               player_id: p.id,
               display_name: p.name,

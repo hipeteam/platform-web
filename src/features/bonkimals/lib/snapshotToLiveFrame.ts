@@ -41,6 +41,18 @@ export function mapPhysicsStateToLiveFrame(
     const koRemaining = p.dizzyUntil > 1.5 ? p.dizzyUntil : 0;
     const muscleStrength = p.dizzyUntil > 1.5 ? 0.0 : p.dizzyUntil > 0 ? 0.3 : 1.0;
 
+    let resolvedActionState: string = p.actionState ?? 'idle';
+    if (st.phase === 'FINISHED') {
+      const topScore = Math.max(0, ...Array.from(st.players.values()).map((pl) => pl.score ?? 0));
+      resolvedActionState = (p.score ?? 0) >= topScore && !p.eliminated ? 'win' : 'lose';
+    } else if (p.eliminated) {
+      resolvedActionState = 'ghost';
+    } else if (resolvedActionState === 'emote' && (p.emoteIndex ?? 0) >= 1) {
+      resolvedActionState = `emote_${p.emoteIndex}`;
+    } else if (resolvedActionState === 'idle' && p.animState && p.animState !== 'idle') {
+      resolvedActionState = p.animState;
+    }
+
     players.push({
       id,
       name: p.name ?? id,
@@ -54,7 +66,8 @@ export function mapPhysicsStateToLiveFrame(
       vy: p.vy ?? 0,
       yaw: p.yaw ?? 0,
       stamina: p.stamina ?? 100,
-      actionState: p.actionState ?? 'idle',
+      actionState: resolvedActionState,
+      squashY: p.squashY ?? 1,
       isMe: id === meId,
       eliminated: p.eliminated ?? false,
       hauntCooldown: p.hauntCooldown ?? 0,
@@ -64,8 +77,8 @@ export function mapPhysicsStateToLiveFrame(
       teamId: p.teamId ?? null,
       heldItem: held ?? '',
       heldItemName: held,
-      grabLeft: p.actionState === 'grab',
-      grabRight: p.actionState === 'grab' || Boolean(held),
+      grabLeft: p.actionState === 'grab' || p.actionState === 'grab_l',
+      grabRight: p.actionState === 'grab' || p.actionState === 'grab_r' || Boolean(held),
     });
   });
 

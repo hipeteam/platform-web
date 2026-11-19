@@ -3,8 +3,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PlushieDef } from '../theme';
 import type { Plushie3DRig, Plushie3DState } from './plushie3DBuilder';
-import { buildSculptedPlushieRig } from './corgiSculptBuilder';
-import { SPECIES_VISUAL_DEFAULTS, resolveSpeciesId, type BonkimalsSpeciesId } from './plushieSculptMath';
+import { buildSculptedPlushieRig, populateSculptedAccessoryGroup, recolorSculptedGeometry } from './corgiSculptBuilder';
+import { SPECIES_VISUAL_DEFAULTS, projectPointOntoSpeciesSurface, resolveSpeciesId, type BonkimalsSpeciesId } from './plushieSculptMath';
 import { getCachedPlushieGlb, loadPlushieGlb, type PlushieLodLevel } from './plushieGlbLoader';
 import {
   resolveFurShellConfig,
@@ -13,7 +13,7 @@ import {
   type FurShellTelemetryOptions,
   type InstancedFurShellHandle,
 } from './PlushieFurMaterial';
-import { upgradeSkinnedMeshMaterial, type PlushieSkinType } from './PlushieRigVisuals';
+import { upgradePlushieMeshMaterial, type PlushieSkinType } from './PlushieRigVisuals';
 import { VerletSpringSolver } from './VerletSpringSolver';
 import {
   instantiateAccessoryProp,
@@ -24,12 +24,15 @@ import {
   type RigSocketName,
 } from './WeaponAttachmentLoader';
 import {
+  applyProceduralActionPose,
   blendTier1RigPoses,
   computeEyeLookAtAngles,
   computeFacialMorphWeights,
   computePhysicsBlendWeight,
   MORPH_TARGET_NAMES,
   resolveClipNameForAction,
+  type ProceduralPoseInput,
+  type ProceduralRigParts,
 } from './rigPoseMath';
 
 export interface PlushieRigFrameParams {
@@ -49,9 +52,9 @@ const HEAD_LOOK_QUAT = new THREE.Quaternion();
 export class PlushieRigV2 implements Plushie3DRig {
   readonly group = new THREE.Group();
   get head(): THREE.Object3D { return this.bonesByName.head ?? this.fallbackRig?.head ?? this.group; }
-  get torso(): THREE.Object3D { return this.bonesByName.pelvis ?? this.fallbackRig?.torso ?? this.group; }
+  get torso(): THREE.Object3D { return this.bonesByName.pelvis ?? this.activeRoot ?? this.fallbackRig?.torso ?? this.group; }
   get belly(): THREE.Object3D { return this.bonesByName.fx_belly ?? this.bonesByName.spine ?? this.fallbackRig?.belly ?? this.group; }
-  get snout(): THREE.Object3D | null { return this.bonesByName.head ?? this.fallbackRig?.snout ?? null; }
+  get snout(): THREE.Object3D | null { return this.namedNodes.Snout ?? this.bonesByName.head ?? this.fallbackRig?.snout ?? null; }
   get leftEar(): THREE.Object3D | null { return this.bonesByName.fx_ear_l ?? this.fallbackRig?.leftEar ?? null; }
   get rightEar(): THREE.Object3D | null { return this.bonesByName.fx_ear_r ?? this.fallbackRig?.rightEar ?? null; }
   get leftArm(): THREE.Object3D { return this.bonesByName.upper_arm_l ?? this.fallbackRig?.leftArm ?? this.group; }
@@ -59,8 +62,8 @@ export class PlushieRigV2 implements Plushie3DRig {
   get leftFoot(): THREE.Object3D { return this.bonesByName.thigh_l ?? this.fallbackRig?.leftFoot ?? this.group; }
   get rightFoot(): THREE.Object3D { return this.bonesByName.thigh_r ?? this.fallbackRig?.rightFoot ?? this.group; }
   get tail(): THREE.Object3D { return this.bonesByName.fx_tail_1 ?? this.fallbackRig?.tail ?? this.group; }
-  get leftEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.bonesByName.head ?? this.fallbackRig?.leftEye ?? this.group; }
-  get rightEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.bonesByName.head ?? this.fallbackRig?.rightEye ?? this.group; }
+  get leftEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.LeftEye ?? this.bonesByName.head ?? this.fallbackRig?.leftEye ?? this.group; }
+  get rightEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.RightEye ?? this.bonesByName.head ?? this.fallbackRig?.rightEye ?? this.group; }
   get leftBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_l ?? this.fallbackRig?.leftBlush ?? this.group; }
   get rightBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_r ?? this.fallbackRig?.rightBlush ?? this.group; }
   readonly backAccessory = null;
@@ -79,14 +82,22 @@ export class PlushieRigV2 implements Plushie3DRig {
   private activeRoot: THREE.Object3D | null = null;
   private skinnedMeshes: THREE.SkinnedMesh[] = [];
   private bonesByName: Partial<Record<string, THREE.Object3D>> = {};
+  private namedNodes: Partial<Record<string, THREE.Object3D>> = {};
+  private outlineMeshes: THREE.Mesh[] = [];
+  private xEyeGroups: THREE.Group[] = [];
+  private eyeDetailNodes: THREE.Object3D[] = [];
+  private ownedGeometries: THREE.BufferGeometry[] = [];
   private ownedMaterials: THREE.Material[] = [];
   private furShellHandles: InstancedFurShellHandle[] = [];
   private furShellConfig: FurShellConfig;
   private fallbackRig: Plushie3DRig | null = null;
 
   private readonly springSolver = new VerletSpringSolver();
+  private readonly restPoses = new Map<THREE.Object3D, { pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }>();
   private activeAction: THREE.AnimationAction | null = null;
   private currentClipName = '';
+  private lastActionState = 'idle';
+  private stateElapsed = 0;
   private currentLod: PlushieLodLevel = 0;
   private requestedLod: PlushieLodLevel = 0;
   private disposed = false;
@@ -127,10 +138,14 @@ export class PlushieRigV2 implements Plushie3DRig {
   }
 
   setLod(lod: PlushieLodLevel): void {
-    if (!this.disposed && this.requestedLod !== lod) {
-      this.requestedLod = lod;
-      this.loadAndAttachLod(lod);
+    if (this.disposed || this.requestedLod === lod) return;
+    this.requestedLod = lod;
+    if (this.activeRoot) {
+      // Phase D: keep consistent 9189916 GLB mesh across LOD0 and LOD1
+      this.currentLod = lod;
+      return;
     }
+    this.loadAndAttachLod(lod);
   }
 
   setAccessory(accessory: string): void {
@@ -186,40 +201,81 @@ export class PlushieRigV2 implements Plushie3DRig {
 
   updateFrame(params: PlushieRigFrameParams): void {
     if (this.disposed) return;
+    const dt = Math.min(0.05, Math.max(0.001, params.dt));
+    const actionState = params.actionState || 'idle';
+    if (actionState !== this.lastActionState) {
+      this.lastActionState = actionState;
+      this.stateElapsed = 0;
+    } else {
+      this.stateElapsed += dt;
+    }
     if (this.fallbackRig) {
       this.fallbackRig.update(params.timeSec, {
-        expression: (params.actionState || 'idle') as Plushie3DState['expression'],
+        expression: actionState as Plushie3DState['expression'],
         speed: params.speed, yawRad: params.yaw ?? 0, angularVel: params.angularVel ?? 0,
       });
       return;
     }
-    const dt = Math.min(0.05, Math.max(0.001, params.dt));
-    const actionState = params.actionState || 'idle';
     const reduced = params.reducedMotion === true;
 
     if (params.heldItem !== undefined || params.heldItemLeft !== undefined) {
       this.setHeldItem(params.heldItem, params.heldItemLeft);
     }
     const { clipName, loop } = resolveClipNameForAction(actionState, this.speciesId, params.speed, params.emoteIndex ?? 0);
-    this.playAnimation(clipName, loop, 0.14);
+    this.playAnimation(clipName, loop, 0.12);
 
     if (this.mixer && !reduced) this.mixer.update(Math.min(dt, 1 / 30));
 
-    if (params.rigPoses && params.rigPoses.length >= 6) {
+    const hasActiveGlbClip = Boolean(this.activeAction && this.clips.size > 0);
+    const parts: ProceduralRigParts = {
+      group: this.group,
+      torso: this.bonesByName.pelvis ?? this.activeRoot,
+      head: this.bonesByName.head ?? null,
+      leftArm: this.bonesByName.upper_arm_l ?? null,
+      rightArm: this.bonesByName.upper_arm_r ?? null,
+      leftFoot: this.bonesByName.thigh_l ?? null,
+      rightFoot: this.bonesByName.thigh_r ?? null,
+      leftEar: this.bonesByName.fx_ear_l ?? null,
+      rightEar: this.bonesByName.fx_ear_r ?? null,
+      tail: this.bonesByName.fx_tail_1 ?? null,
+    };
+    const poseInput: ProceduralPoseInput = {
+      actionState,
+      timeSec: params.timeSec,
+      dt,
+      stateElapsed: this.stateElapsed,
+      speed: params.speed,
+      vx: params.vx,
+      vz: params.vz,
+      vy: params.vy,
+      yaw: params.yaw,
+      angularVel: params.angularVel,
+      squashY: params.squashY,
+      dizzy: params.dizzy,
+      hasActiveGlbClip,
+      reducedMotion: reduced,
+      emoteIndex: params.emoteIndex,
+    };
+    applyProceduralActionPose(parts, this.restPoses, poseInput);
+
+    if (params.rigPoses && params.rigPoses.length >= 6 && Object.keys(this.bonesByName).length > 0) {
       const weight = computePhysicsBlendWeight(actionState, params.muscleStrength ?? 1.0);
       if (weight > 0.001) blendTier1RigPoses(this.bonesByName, params.rigPoses, this.group.quaternion, weight);
     }
     this.applyHeadLookAt(dt, actionState, params);
     this.springSolver.stepAndApply(this.bonesByName, dt, params.vx ?? 0, params.vz ?? 0, params.vy ?? 0, params.yaw ?? 0, reduced);
 
-    this.applyMorphWeights(computeFacialMorphWeights({
+    const morphWeights = computeFacialMorphWeights({
       actionState, timeSec: params.timeSec, squashY: params.squashY ?? 1.0, dizzy: params.dizzy ?? 0, reducedMotion: reduced,
-    }));
+    });
+    this.applyMorphWeights(morphWeights);
+    this.applyStaticEyeExpressions(morphWeights);
 
     const isGhost = params.isGhost === true || actionState === 'ghost';
     if (isGhost !== this.ghostState) {
       this.ghostState = isGhost;
       this.ownedMaterials.forEach((m) => setFurMaterialGhostState(m, isGhost));
+      this.outlineMeshes.forEach((om) => { om.visible = !isGhost; });
     }
     for (const handle of this.furShellHandles) {
       handle.setVisible(!isGhost && !reduced && this.furShellConfig.enabled);
@@ -248,6 +304,7 @@ export class PlushieRigV2 implements Plushie3DRig {
           this.fallbackRig = buildSculptedPlushieRig(this.plushieDef, this.customColor);
           this.fallbackRig.setAccessory(this.currentAccessory);
           this.group.add(this.fallbackRig.group);
+          this.captureRestPoses();
         }
       });
   }
@@ -259,10 +316,19 @@ export class PlushieRigV2 implements Plushie3DRig {
     this.currentClipName = '';
     this.clips.clear();
     this.bonesByName = {};
+    this.namedNodes = {};
     this.bones = {};
     this.skinnedMeshes = [];
+    this.outlineMeshes = [];
+    this.xEyeGroups = [];
+    this.eyeDetailNodes = [];
+    this.restPoses.clear();
+    this.accessoryGroup.clear();
+    this.accessoryGroup.removeFromParent();
     this.furShellHandles.forEach((h) => { h.mesh.removeFromParent(); h.dispose(); });
     this.furShellHandles = [];
+    this.ownedGeometries.forEach((g) => g.dispose());
+    this.ownedGeometries = [];
     this.ownedMaterials.forEach((m) => m.dispose());
     this.ownedMaterials = [];
     if (this.activeRoot) { this.group.remove(this.activeRoot); this.activeRoot = null; }
@@ -282,24 +348,56 @@ export class PlushieRigV2 implements Plushie3DRig {
     this.group.add(cloned);
 
     const res = { ownedMaterials: this.ownedMaterials, furShellHandles: this.furShellHandles };
+    const bodyMeshes: THREE.Mesh[] = [];
     cloned.traverse((obj) => {
+      if (obj.name) this.namedNodes[obj.name] = obj;
       if (obj instanceof THREE.Bone) {
         this.bonesByName[obj.name] = obj;
-      } else if (obj instanceof THREE.SkinnedMesh) {
+      } else if (obj instanceof THREE.Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
         obj.frustumCulled = false;
-        this.skinnedMeshes.push(obj);
-        upgradeSkinnedMeshMaterial(obj, this.baseHex, this.customColor, this.furShellConfig, res, (this.plushieDef.skinType ?? 'fur') as PlushieSkinType);
+        if (obj instanceof THREE.SkinnedMesh) {
+          this.skinnedMeshes.push(obj);
+        } else if (obj.name === 'Body' && this.customColor) {
+          const clonedGeo = obj.geometry.clone();
+          recolorSculptedGeometry(clonedGeo, this.speciesId, this.customColor);
+          obj.geometry = clonedGeo;
+          this.ownedGeometries.push(clonedGeo);
+        }
+        upgradePlushieMeshMaterial(obj, this.baseHex, this.customColor, this.furShellConfig, res, (this.plushieDef.skinType ?? 'fur') as PlushieSkinType);
+        if (obj.name === 'Body' && !(obj instanceof THREE.SkinnedMesh)) {
+          bodyMeshes.push(obj);
+        }
       }
     });
 
+    // Add subtle dark inverted-hull outline on static 9189916 Body mesh for silhouette readability
+    for (const bodyMesh of bodyMeshes) {
+      const outlineMat = new THREE.MeshBasicMaterial({ color: 0x261812, side: THREE.BackSide });
+      this.ownedMaterials.push(outlineMat);
+      const outlineMesh = new THREE.Mesh(bodyMesh.geometry, outlineMat);
+      outlineMesh.scale.setScalar(1.024);
+      outlineMesh.castShadow = false;
+      outlineMesh.receiveShadow = false;
+      outlineMesh.visible = !this.ghostState;
+      bodyMesh.add(outlineMesh);
+      this.outlineMeshes.push(outlineMesh);
+    }
+
+    if (this.skinnedMeshes.length === 0) {
+      this.attachStaticFacialDetails(cloned);
+      cloned.add(this.accessoryGroup);
+    }
+
     this.bones = {
-      torso: this.bonesByName.pelvis, head: this.bonesByName.head,
+      torso: this.bonesByName.pelvis ?? cloned, head: this.bonesByName.head,
       left_arm: this.bonesByName.upper_arm_l, right_arm: this.bonesByName.upper_arm_r,
       left_foot: this.bonesByName.thigh_l, right_foot: this.bonesByName.thigh_r,
       ear_left: this.bonesByName.fx_ear_l, ear_right: this.bonesByName.fx_ear_r, tail: this.bonesByName.fx_tail_1,
     };
+
+    this.captureRestPoses();
 
     this.mixer = new THREE.AnimationMixer(cloned);
     (gltf.animations ?? []).forEach((c) => { if (c?.name) this.clips.set(c.name, c); });
@@ -307,6 +405,124 @@ export class PlushieRigV2 implements Plushie3DRig {
     if (this.currentWeaponRight) this.attachWeaponToSocket(this.currentWeaponRight, 'socket_hand_r', 'right');
     if (this.currentWeaponLeft) this.attachWeaponToSocket(this.currentWeaponLeft, 'socket_hand_l', 'left');
     this.playAnimation('idle', true, 0.05);
+  }
+
+  private captureRestPoses(): void {
+    this.restPoses.clear();
+    const candidates: Array<THREE.Object3D | null | undefined> = [
+      this.bonesByName.pelvis ?? this.activeRoot,
+      this.bonesByName.head,
+      this.bonesByName.upper_arm_l,
+      this.bonesByName.upper_arm_r,
+      this.bonesByName.thigh_l,
+      this.bonesByName.thigh_r,
+      this.bonesByName.fx_ear_l,
+      this.bonesByName.fx_ear_r,
+      this.bonesByName.fx_tail_1,
+      this.namedNodes.LeftEye,
+      this.namedNodes.RightEye,
+    ];
+    for (const obj of candidates) {
+      if (!obj || this.restPoses.has(obj)) continue;
+      this.restPoses.set(obj, {
+        pos: obj.position.clone(),
+        quat: obj.quaternion.clone(),
+        scale: obj.scale.clone(),
+      });
+    }
+  }
+
+  private attachStaticFacialDetails(root: THREE.Object3D): void {
+    const smileMat = new THREE.MeshStandardMaterial({ color: 0x261a14, roughness: 0.55, metalness: 0.0, envMapIntensity: 0.0 });
+    this.ownedMaterials.push(smileMat);
+
+    if (this.speciesId === 'com') {
+      const frogPoints: THREE.Vector3[] = [];
+      for (let i = 0; i <= 12; i += 1) {
+        const f = i / 12;
+        const fx = -0.15 + f * 0.30;
+        const fy = 0.86 - Math.sin(f * Math.PI) * 0.045;
+        const p = projectPointOntoSpeciesSurface(this.speciesId, fx, fy, 0.43, 0.006);
+        frogPoints.push(new THREE.Vector3(...p));
+      }
+      const frogGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frogPoints), 20, 0.010, 8, false);
+      this.ownedGeometries.push(frogGeo);
+      root.add(new THREE.Mesh(frogGeo, smileMat));
+    } else if (this.speciesId !== 'bep') {
+      const mouthY = this.speciesId === 'hatde' ? 0.90 : 0.883;
+      const mouthZ = this.speciesId === 'hatde' ? 0.52 : 0.50;
+      ([-1, 1] as const).forEach((side) => {
+        const p0 = projectPointOntoSpeciesSurface(this.speciesId, 0, mouthY, mouthZ, 0.005);
+        const p1 = projectPointOntoSpeciesSurface(this.speciesId, side * 0.025, mouthY - 0.015, mouthZ, 0.005);
+        const p2 = projectPointOntoSpeciesSurface(this.speciesId, side * 0.050, mouthY + 0.002, mouthZ - 0.01, 0.005);
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(...p0), new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
+        const tubeGeo = new THREE.TubeGeometry(curve, 12, 0.007, 8, false);
+        this.ownedGeometries.push(tubeGeo);
+        root.add(new THREE.Mesh(tubeGeo, smileMat));
+      });
+    }
+
+    if (this.speciesId === 'mochi') {
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.0 });
+      const toothGeo = new THREE.BoxGeometry(0.036, 0.034, 0.016);
+      this.ownedMaterials.push(toothMat);
+      this.ownedGeometries.push(toothGeo);
+      const tp = projectPointOntoSpeciesSurface(this.speciesId, 0, 0.855, 0.49, 0.004);
+      const tooth = new THREE.Mesh(toothGeo, toothMat);
+      tooth.position.set(...tp);
+      root.add(tooth);
+    } else if (this.speciesId === 'bu') {
+      const fangMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.0 });
+      const fangGeo = new THREE.ConeGeometry(0.024, 0.055, 10);
+      fangGeo.rotateX(Math.PI);
+      this.ownedMaterials.push(fangMat);
+      this.ownedGeometries.push(fangGeo);
+      ([-1, 1] as const).forEach((side) => {
+        const fp = projectPointOntoSpeciesSurface(this.speciesId, side * 0.07, 0.865, 0.49, 0.010);
+        const fang = new THREE.Mesh(fangGeo, fangMat);
+        fang.position.set(...fp);
+        root.add(fang);
+      });
+    }
+
+    // Add X-eye cross overlays for hit/stun expressions on static 9189916 GLB eyes
+    const xMat = new THREE.MeshBasicMaterial({ color: 0x1e0e08 });
+    const barGeo = new THREE.BoxGeometry(0.09, 0.02, 0.016);
+    this.ownedMaterials.push(xMat);
+    this.ownedGeometries.push(barGeo);
+    [this.namedNodes.LeftEye, this.namedNodes.RightEye].forEach((eye) => {
+      if (!eye) return;
+      eye.children.forEach((ch) => this.eyeDetailNodes.push(ch));
+      const xGrp = new THREE.Group();
+      xGrp.position.set(0, 0, 0.042);
+      xGrp.visible = false;
+      const b1 = new THREE.Mesh(barGeo, xMat);
+      b1.rotation.z = Math.PI / 4;
+      const b2 = new THREE.Mesh(barGeo, xMat);
+      b2.rotation.z = -Math.PI / 4;
+      xGrp.add(b1, b2);
+      eye.add(xGrp);
+      this.xEyeGroups.push(xGrp);
+    });
+  }
+
+  private applyStaticEyeExpressions(weights: Record<string, number>): void {
+    if (this.skinnedMeshes.length > 0) return;
+    const isX = (weights.eyes_x ?? 0) > 0.5;
+    const isHappyOrBlink = !isX && ((weights.eyes_happy ?? 0) > 0.5 || (weights.blink ?? 0) > 0.5);
+    for (const xGrp of this.xEyeGroups) {
+      xGrp.visible = isX;
+    }
+    for (const detail of this.eyeDetailNodes) {
+      detail.visible = !isX;
+    }
+    const targetScaleY = isX ? 0.55 : isHappyOrBlink ? 0.14 : 1.0;
+    [this.namedNodes.LeftEye, this.namedNodes.RightEye].forEach((eye) => {
+      if (!eye) return;
+      const rest = this.restPoses.get(eye);
+      const baseY = rest ? rest.scale.y : 1.0;
+      eye.scale.y = baseY * targetScaleY;
+    });
   }
 
   private applyHeadLookAt(dt: number, actionState: string, params: PlushieRigFrameParams): void {
@@ -344,19 +560,36 @@ export class PlushieRigV2 implements Plushie3DRig {
   private detachAccessory(): void {
     this.cancelAccessoryLoad?.();
     this.cancelAccessoryLoad = null;
+    this.accessoryGroup.clear();
     if (this.activeAccessoryProp) { this.activeAccessoryProp.group.removeFromParent(); this.activeAccessoryProp.dispose(); this.activeAccessoryProp = null; }
   }
 
   private attachAccessoryToSocket(accessory: string): void {
     this.detachAccessory();
+    if (!accessory || accessory === 'none') return;
     const socketName: RigSocketName | null = resolveAccessorySocket(accessory);
-    if (!socketName || !this.bonesByName[socketName]) return;
-    this.cancelAccessoryLoad = instantiateAccessoryProp(accessory, (instance) => {
-      const sock = this.bonesByName[socketName];
-      if (this.disposed || this.currentAccessory !== accessory || !sock) { instance.dispose(); return; }
-      this.activeAccessoryProp = instance;
-      sock.add(instance.group);
-    });
+    if (socketName && this.bonesByName[socketName]) {
+      this.cancelAccessoryLoad = instantiateAccessoryProp(accessory, (instance) => {
+        const sock = this.bonesByName[socketName];
+        if (this.disposed || this.currentAccessory !== accessory || !sock) { instance.dispose(); return; }
+        this.activeAccessoryProp = instance;
+        sock.add(instance.group);
+      });
+      return;
+    }
+    if (this.activeRoot && this.skinnedMeshes.length === 0) {
+      const spec = SPECIES_VISUAL_DEFAULTS[this.speciesId];
+      const activeHex = this.customColor ?? this.baseHex;
+      populateSculptedAccessoryGroup(
+        this.accessoryGroup,
+        accessory,
+        this.speciesId,
+        spec,
+        activeHex,
+        this.ownedGeometries,
+        this.ownedMaterials,
+      );
+    }
   }
 
   private detachWeaponSlot(slot: 'left' | 'right'): void {

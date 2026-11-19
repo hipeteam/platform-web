@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -19,6 +20,7 @@ import { useTheme } from '@mui/material/styles';
 import {
   ContentCopy as ContentCopyIcon,
   Layers as LayersIcon,
+  Pause as PauseIcon,
   ViewInAr as ViewInArIcon,
   VolumeOff as VolumeOffIcon,
   VolumeUp as VolumeUpIcon,
@@ -29,9 +31,11 @@ import { useLanguage } from '@/lib/language-context';
 import { getApiErrorMessage } from '@/services/api';
 import { getBonkimalsRoom, joinBonkimalsRoom, leaveBonkimalsRoom } from '../api/bonkimalsApi';
 import type { ActiveEmoteToast } from '../components/EmoteWheelHud';
-import { LobbySettingsPanel } from '../components/LobbySettingsPanel';
+import { ARENA_MAP_IDS, LobbySettingsPanel } from '../components/LobbySettingsPanel';
 import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
+import { PauseSettingsModal } from '../components/PauseSettingsModal';
+import { StageErrorBoundary } from '../components/StageErrorBoundary';
 import { burstConfetti } from '../components/ParticleSystem';
 import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
 import { useBonkimalsInput } from '../hooks/useBonkimalsInput';
@@ -39,6 +43,11 @@ import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
 import { buildHudFromRoomSnapshot, normalizeBmPhase, resolveBmMapId, useRoomMatchLoop } from '../hooks/useRoomMatchLoop';
 import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
 import { useWasmPrediction } from '../hooks/useWasmPrediction';
+import {
+  loadBonkimalsSettings,
+  saveBonkimalsSettings,
+  type BonkimalsSettings,
+} from '../lib/bonkimalsSettings';
 import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -68,12 +77,13 @@ function readSavedAccessory(): HCSocketAccessoryId {
 }
 
 function resolveModeFromRoomCode(code: string): HCRoomModeChoice {
-  if (code.includes('PLUSHIE_KNOCKOUT')) return 'plushie_knockout';
   if (code.includes('GUMMY_CANDY_RUSH')) return 'gummy_candy_rush';
   if (code.includes('COLOR_RUSH')) return 'color_rush';
-  const saved = readStorage('bonkimals_game_mode', 'party_cup');
-  if (saved === 'plushie_knockout' || saved === 'gummy_candy_rush' || saved === 'color_rush' || saved === 'party_cup') return saved;
-  return 'party_cup';
+  return 'plushie_knockout';
+}
+
+function resolveDefaultMapForMode(_mode: HCRoomModeChoice): HCMapId {
+  return ARENA_MAP_IDS[0] ?? 'steaming_dimsum_table';
 }
 
 function roomStateToStatus(state: string): string {
@@ -168,6 +178,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [copied, setCopied] = React.useState(false);
   const [confirmLeave, setConfirmLeave] = React.useState(false);
   const [tutorialOpen, setTutorialOpen] = React.useState(false);
+  const [pauseOpen, setPauseOpen] = React.useState(false);
+  const [settings, setSettings] = React.useState<BonkimalsSettings>(loadBonkimalsSettings);
   const [mobileTab, setMobileTab] = React.useState<'character' | 'match'>('character');
 
   const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
@@ -176,16 +188,28 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   });
   const [selectedAccessory, setSelectedAccessory] = React.useState<HCSocketAccessoryId>(readSavedAccessory);
   const [selectedLobbyMode, setSelectedLobbyMode] = React.useState<HCRoomModeChoice>(() => resolveModeFromRoomCode(roomCode));
-  const [selectedMapId, setSelectedMapId] = React.useState<HCMapId>('gummy_spring_box');
+  const [selectedMapId, setSelectedMapId] = React.useState<HCMapId>(() =>
+    resolveDefaultMapForMode(resolveModeFromRoomCode(roomCode)),
+  );
+  const [stageError, setStageError] = React.useState<string | null>(null);
+  const [stageReady, setStageReady] = React.useState(false);
+  const handleStageReady = React.useCallback(() => setStageReady(true), []);
+  const handleWebglError = React.useCallback((reason: string) => {
+    setStageError(reason);
+    setStageReady(true);
+  }, []);
   const [teamMode, setTeamMode] = React.useState(false);
   const [myTeamId, setMyTeamId] = React.useState<number | null>(0);
   const [botCount, setBotCount] = React.useState(0);
   const [botDifficulty, setBotDifficulty] = React.useState('normal');
+  const [maxRounds, setMaxRounds] = React.useState<number>(3);
+  const [chaosEnabled, setChaosEnabled] = React.useState(true);
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
   const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
   const [recentEmote, setRecentEmote] = React.useState<ActiveEmoteToast | null>(null);
 
   const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
+  const cameraYawRef = React.useRef<number>(0);
   const arenaContainerRef = React.useRef<HTMLDivElement | null>(null);
   const myPlayerIdRef = React.useRef<string | null>(null);
   const prevHudPhaseRef = React.useRef<string>('');
@@ -345,6 +369,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     inputRef: input.inputRef,
     myPlayerIdRef,
     socketInputBufferRef: socketBufRef,
+    cameraYawRef,
     getInterpolated,
     predictFrame: prediction.predictFrame,
     sendClientInput: socket.sendClientInput,
@@ -354,6 +379,21 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     setHud,
     onLocalMatchStarted: () => setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev)),
   });
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (!inActiveMatch || hud?.phase === 'FINISHED' || tutorialOpen || confirmLeave) return;
+      e.preventDefault();
+      setPauseOpen((prev) => !prev);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inActiveMatch, hud?.phase, tutorialOpen, confirmLeave]);
+
+  const handleSettingsChange = React.useCallback((next: BonkimalsSettings) => {
+    setSettings(saveBonkimalsSettings(next));
+  }, []);
 
   const players = room?.players ?? [];
   const isHost = !!(room && meId && room.host_player_id === meId);
@@ -424,7 +464,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     if (!roomCode) return;
     sound.play('click');
     if (isLocalBotRoom) {
-      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount);
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, { maxRounds, botDifficulty, chaosEnabled });
       return;
     }
     setBusy('start');
@@ -439,7 +479,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     sound.play('click');
     setBusy('rematch');
     if (isLocalBotRoom) {
-      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount);
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, { maxRounds, botDifficulty, chaosEnabled });
       setBusy(null);
       return;
     }
@@ -466,31 +506,81 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
   };
-  const stageMode: HCGameMode = hud?.mode ?? (selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode);
+  const stageMode: HCGameMode = hud?.mode ?? (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode);
+  const use3DStage = webglSupported && !stageError;
+
+  const fallback25D = (
+    <ObliqueArena25D
+      mode={inActiveMatch ? 'match' : 'lobby'}
+      plushieId={selectedPlushieId}
+      customColor={selectedColor}
+      accessory={normalizeAccessoryForAvatar(selectedAccessory)}
+      gameMode={stageMode}
+      renderFrameRef={liveFrameRef}
+    />
+  );
 
   return (
     <Box sx={{ position: 'relative', width: '100%', height: '100dvh', minHeight: '100dvh', overflow: 'hidden' }}>
       <Box ref={arenaContainerRef} sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-        {webglSupported ? (
-          <BonkimalsDiorama3D
-            mode={inActiveMatch ? 'match' : 'lobby'}
-            meshStyle={renderMode}
-            plushieId={selectedPlushieId}
-            customColor={selectedColor}
-            accessory={selectedAccessory}
-            gameMode={stageMode}
-            mapId={selectedMapId}
-            renderFrameRef={liveFrameRef}
-          />
+        {use3DStage ? (
+          <StageErrorBoundary
+            fallback={fallback25D}
+            onError={(err) => handleWebglError(err.message)}
+          >
+            <BonkimalsDiorama3D
+              mode={inActiveMatch ? 'match' : 'lobby'}
+              meshStyle={renderMode}
+              plushieId={selectedPlushieId}
+              customColor={selectedColor}
+              accessory={selectedAccessory}
+              gameMode={stageMode}
+              mapId={selectedMapId}
+              renderFrameRef={liveFrameRef}
+              cameraYawRef={cameraYawRef}
+              cameraSensitivity={settings.cameraSensitivity}
+              graphicsQuality={settings.graphicsQuality}
+              paused={pauseOpen}
+              onStageReady={handleStageReady}
+              onWebglError={handleWebglError}
+            />
+          </StageErrorBoundary>
         ) : (
-          <ObliqueArena25D
-            mode={inActiveMatch ? 'match' : 'lobby'}
-            plushieId={selectedPlushieId}
-            customColor={selectedColor}
-            accessory={normalizeAccessoryForAvatar(selectedAccessory)}
-            gameMode={stageMode}
-            renderFrameRef={liveFrameRef}
-          />
+          fallback25D
+        )}
+
+        {use3DStage && !stageReady && (
+          <Box
+            data-testid="bonkimals-stage-loading"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+              bgcolor: 'rgba(252, 225, 212, 0.45)',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            <Paper
+              elevation={0}
+              sx={{
+                ...pillSx,
+                px: 2.2,
+                py: 1.1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.25,
+              }}
+            >
+              <CircularProgress size={20} />
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {vi ? 'Đang tải sân 3D…' : 'Loading 3D arena…'}
+              </Typography>
+            </Paper>
+          </Box>
         )}
       </Box>
 
@@ -544,6 +634,20 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
             </IconButton>
           </Paper>
+          {inActiveMatch && hud?.phase !== 'FINISHED' && (
+            <Paper elevation={0} sx={pillSx}>
+              <Tooltip title={vi ? 'Tạm dừng (Esc)' : 'Pause (Esc)'}>
+                <IconButton
+                  data-testid="bonkimals-pause-btn"
+                  aria-label={vi ? 'Tạm dừng' : 'Pause'}
+                  onClick={() => setPauseOpen(true)}
+                  size="small"
+                >
+                  <PauseIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Paper>
+          )}
           <Button size="small" variant="contained" onClick={() => setConfirmLeave(true)} disabled={busy !== null} sx={{ borderRadius: '999px', fontWeight: 700, minWidth: 0, px: { xs: 1, sm: 1.5 }, fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
             {vi ? 'Rời' : 'Leave'}
           </Button>
@@ -551,6 +655,18 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       </Box>
 
       {loading && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} />}
+      {!use3DStage && (
+        <Alert
+          severity="warning"
+          variant="filled"
+          data-testid="bonkimals-webgl-fallback-banner"
+          sx={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', zIndex: 10, fontWeight: 700 }}
+        >
+          {stageError
+            ? (vi ? `Không thể hiển thị 3D (${stageError}) — đã chuyển sang chế độ 2.5D.` : `3D stage unavailable (${stageError}) — switched to 2.5D fallback.`)
+            : (vi ? 'Trình duyệt không hỗ trợ WebGL — đang chạy chế độ 2.5D.' : 'WebGL unavailable — running 2.5D fallback.')}
+        </Alert>
+      )}
       {(error || socket.error) && (
         <Alert severity="error" sx={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
           {error ?? socket.error}
@@ -580,12 +696,17 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           meshStyle={renderMode}
           reducedMotion={reducedMotion}
           mobileTab={mobileTab}
+          roomCode={roomCode}
+          maxRounds={maxRounds}
+          chaosEnabled={chaosEnabled}
           onMobileTabChange={setMobileTab}
           onSelectPlushie={handleSelectPlushie}
           onSelectColor={handleSelectColor}
           onSelectAccessory={handleSelectAccessory}
           onSelectMode={handleSelectMode}
           onSelectMap={handleSelectMap}
+          onSelectMaxRounds={setMaxRounds}
+          onToggleChaos={setChaosEnabled}
           onToggleTeamMode={handleToggleTeamMode}
           onSelectTeam={handleSelectTeam}
           onConfigureBots={handleConfigureBots}
@@ -641,6 +762,24 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <PauseSettingsModal
+        open={pauseOpen}
+        vi={vi}
+        muted={muted}
+        settings={settings}
+        onResume={() => setPauseOpen(false)}
+        onToggleMute={toggleMute}
+        onSettingsChange={handleSettingsChange}
+        onOpenTutorial={() => {
+          setPauseOpen(false);
+          setTutorialOpen(true);
+        }}
+        onLeaveRoom={() => {
+          setPauseOpen(false);
+          setConfirmLeave(true);
+        }}
+      />
 
       <BonkimalsTutorialModal
         open={tutorialOpen}

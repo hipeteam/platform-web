@@ -46,6 +46,8 @@ export class VfxSystem {
   private readonly ringGeo = new THREE.RingGeometry(0.18, 0.34, 24);
   private readonly iceGeo = new THREE.OctahedronGeometry(0.085, 0);
   private readonly starGeo = new THREE.OctahedronGeometry(0.06, 0);
+  private readonly bonkStarGeo = new THREE.OctahedronGeometry(0.09, 0);
+  private readonly trailGeo = new THREE.PlaneGeometry(0.32, 0.14);
   private readonly confettiGeo = new THREE.PlaneGeometry(0.13, 0.065);
   private readonly starMat = new THREE.MeshBasicMaterial({ color: 0xffd43b, side: THREE.DoubleSide });
 
@@ -53,6 +55,8 @@ export class VfxSystem {
   private readonly dustPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly ringPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly icePool: MovingParticle<THREE.MeshPhysicalMaterial>[];
+  private readonly bonkStarPool: MovingParticle<THREE.MeshBasicMaterial>[];
+  private readonly trailPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly confettiPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly taserPool: TaserBolt[] = [];
   private readonly dizzyClusters = new Map<string, THREE.Group>();
@@ -77,6 +81,12 @@ export class VfxSystem {
     );
     this.icePool = createPool(scene, 20, this.iceGeo, () =>
       new THREE.MeshPhysicalMaterial({ color: 0x74c0fc, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.15, transparent: true, opacity: 0.82 }),
+    );
+    this.bonkStarPool = createPool(scene, 24, this.bonkStarGeo, (i) =>
+      new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffd43b : 0xff922b, transparent: true, opacity: 0.95, depthWrite: false }),
+    );
+    this.trailPool = createPool(scene, 18, this.trailGeo, () =>
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
     );
     this.confettiPool = createPool(scene, 48, this.confettiGeo, (i) =>
       new THREE.MeshBasicMaterial({ color: CONFETTI_COLORS[i % CONFETTI_COLORS.length], side: THREE.DoubleSide, transparent: true, opacity: 0.95 }),
@@ -177,6 +187,56 @@ export class VfxSystem {
       r.mesh.material.opacity = 0.88;
       r.mesh.visible = true;
       break;
+    }
+  }
+
+  /** Radial bonk star burst on punches, headbutts, dropkicks, and KO impacts. */
+  spawnBonkStars(sx: number, sy: number, sz: number, count = 6): void {
+    if (this.reducedMotion) return;
+    let n = 0;
+    for (const s of this.bonkStarPool) {
+      if (s.active) continue;
+      const angle = (n / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
+      const radialSpeed = 1.6 + Math.random() * 1.1;
+      s.active = true;
+      s.life = 0;
+      s.maxLife = 0.38 + Math.random() * 0.14;
+      s.vx = Math.cos(angle) * radialSpeed;
+      s.vy = 1.4 + Math.random() * 1.1;
+      s.vz = Math.sin(angle) * radialSpeed;
+      s.spinX = 8 + Math.random() * 6;
+      s.spinY = 10 + Math.random() * 6;
+      s.mesh.position.set(sx, sy + 0.55, sz);
+      s.mesh.scale.setScalar(0.9 + Math.random() * 0.35);
+      s.mesh.material.opacity = 0.95;
+      s.mesh.visible = true;
+      if (++n >= count) break;
+    }
+  }
+
+  /** Air-streak motion trail behind dropkicks and high-speed dashes. */
+  spawnDropkickTrail(sx: number, sy: number, sz: number, yaw = 0, colorHex = 0xffd43b, count = 2): void {
+    if (this.reducedMotion) return;
+    let n = 0;
+    for (const tr of this.trailPool) {
+      if (tr.active) continue;
+      tr.active = true;
+      tr.life = 0;
+      tr.maxLife = 0.22;
+      tr.vx = -Math.sin(yaw) * 0.6;
+      tr.vy = 0.12;
+      tr.vz = -Math.cos(yaw) * 0.6;
+      tr.mesh.position.set(
+        sx - Math.sin(yaw) * (0.25 + n * 0.18),
+        Math.max(0.18, sy + 0.38),
+        sz - Math.cos(yaw) * (0.25 + n * 0.18),
+      );
+      tr.mesh.rotation.set(-Math.PI / 2, yaw, 0);
+      tr.mesh.scale.set(1.0 + n * 0.25, 1.0, 1.0);
+      tr.mesh.material.color.setHex(colorHex);
+      tr.mesh.material.opacity = 0.72;
+      tr.mesh.visible = true;
+      if (++n >= count) break;
     }
   }
 
@@ -286,6 +346,19 @@ export class VfxSystem {
       c.mesh.rotation.y += 6 * dt;
       c.mesh.material.opacity = 0.82 * (1 - k);
     });
+    this.stepPool(this.bonkStarPool, dt, (s, k) => {
+      s.vy -= 4.8 * dt;
+      s.mesh.position.set(s.mesh.position.x + s.vx * dt, Math.max(0.08, s.mesh.position.y + s.vy * dt), s.mesh.position.z + s.vz * dt);
+      s.mesh.rotation.x += s.spinX * dt;
+      s.mesh.rotation.y += s.spinY * dt;
+      s.mesh.scale.setScalar(Math.max(0.2, 1.15 - k * 0.85));
+      s.mesh.material.opacity = 0.95 * (1 - k);
+    });
+    this.stepPool(this.trailPool, dt, (tr, k) => {
+      tr.mesh.position.set(tr.mesh.position.x + tr.vx * dt, tr.mesh.position.y + tr.vy * dt, tr.mesh.position.z + tr.vz * dt);
+      tr.mesh.scale.set(1 + k * 0.9, 1 - k * 0.45, 1);
+      tr.mesh.material.opacity = 0.72 * (1 - k);
+    });
     this.stepPool(this.confettiPool, dt, (c, k) => {
       c.vy -= 3.8 * dt;
       c.mesh.position.set(c.mesh.position.x + c.vx * dt + Math.sin(c.life * 8) * 0.4 * dt, c.mesh.position.y + c.vy * dt, c.mesh.position.z + c.vz * dt);
@@ -310,6 +383,8 @@ export class VfxSystem {
     disposePool(this.dustPool);
     disposePool(this.ringPool);
     disposePool(this.icePool);
+    disposePool(this.bonkStarPool);
+    disposePool(this.trailPool);
     disposePool(this.confettiPool);
     this.taserPool.forEach((b) => { this.scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); });
     this.dizzyClusters.forEach((g) => this.scene.remove(g));
@@ -319,6 +394,8 @@ export class VfxSystem {
     this.ringGeo.dispose();
     this.iceGeo.dispose();
     this.starGeo.dispose();
+    this.bonkStarGeo.dispose();
+    this.trailGeo.dispose();
     this.confettiGeo.dispose();
     this.starMat.dispose();
   }

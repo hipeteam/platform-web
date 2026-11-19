@@ -1,11 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
+  clearClaims,
   getAccessToken,
   getApiErrorMessage,
   getAuthLoginErrorMessage,
   refreshAuthSession,
+  scopesForRoles,
   setAccessToken,
+  setClaims,
   type AuthSessionResponse,
 } from '@/services/api';
 import {
@@ -147,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearSession = useCallback(() => {
     lastEmittedTokenRef.current = null;
     setAccessToken(null);
+    clearClaims();
     emitAuthLoggedOut();
     setUser(null);
     setStatus('anonymous');
@@ -158,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const player = await loadCurrentPlayer(sessionPlayer ? { player: sessionPlayer } : undefined);
       const profile = profileFromPlayer(player);
       setUser(profile);
+      if (player.role) setClaims([player.role], scopesForRoles([player.role]));
       setStatus('authenticated');
       notifySessionReady(player, token, 'establish');
       return profile;
@@ -235,6 +240,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const player = await loadCurrentPlayer(data);
       lastEmittedTokenRef.current = token;
       setUser(profileFromPlayer(player));
+      if (player.role) setClaims([player.role], scopesForRoles([player.role]));
       setStatus('authenticated');
       dispatchWorkspaceSynced(data.workspace_id);
 
@@ -281,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const player = await loadCurrentPlayer(session);
       lastEmittedTokenRef.current = token;
       setUser(profileFromPlayer(player));
+      if (player.role) setClaims([player.role], scopesForRoles([player.role]));
       setStatus('authenticated');
       dispatchWorkspaceSynced(session.workspace_id);
 

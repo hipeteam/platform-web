@@ -1,26 +1,47 @@
 ﻿import * as THREE from 'three';
 import type { Plushie3DRig, Plushie3DState } from '../plushie3DBuilder';
-import { blendTier1RigPoses } from '../rigPoseMath';
+import {
+  applyProceduralActionPose,
+  blendTier1RigPoses,
+  resolveClipNameForAction,
+  type ProceduralRestPose,
+} from '../rigPoseMath';
 
 export type AnimationState =
   | 'idle'
   | 'walk'
   | 'run'
   | 'jump'
+  | 'jump_up'
+  | 'fall'
+  | 'land'
+  | 'punch_l'
+  | 'punch_r'
+  | 'grab_l'
+  | 'grab_r'
+  | 'throw'
+  | 'kick'
+  | 'dropkick'
+  | 'block'
+  | 'headbutt'
+  | 'skill'
+  | 'hit_react'
   | 'stunned'
+  | 'ko_fly'
+  | 'win'
+  | 'lose'
+  | 'emote'
   | 'celebrate'
   | 'bump'
   | 'slap'
   | 'grab'
-  | 'throw'
   | 'tumble'
   | 'ragdoll'
   | 'recover'
   | 'ledge_hang'
   | 'ledge_climb'
   | 'eliminated'
-  | 'ghost'
-  | 'skill';
+  | 'ghost';
 
 export interface AnimationConfig {
   priority: number;
@@ -29,25 +50,41 @@ export interface AnimationConfig {
   speed: number;
 }
 
-const animationConfigs: Record<AnimationState, AnimationConfig> = {
-  idle: { priority: 0, loop: true, crossfade: 0.15, speed: 1.0 },
-  walk: { priority: 1, loop: true, crossfade: 0.15, speed: 1.0 },
-  run: { priority: 2, loop: true, crossfade: 0.1, speed: 1.3 },
-  jump: { priority: 3, loop: false, crossfade: 0.1, speed: 1.0 },
-  stunned: { priority: 10, loop: true, crossfade: 0.2, speed: 1.0 },
-  celebrate: { priority: 6, loop: true, crossfade: 0.15, speed: 1.0 },
-  bump: { priority: 6, loop: false, crossfade: 0.08, speed: 1.5 },
-  slap: { priority: 6, loop: false, crossfade: 0.08, speed: 1.5 },
-  grab: { priority: 5, loop: false, crossfade: 0.1, speed: 1.0 },
+export const ANIMATION_CONFIGS: Record<AnimationState, AnimationConfig> = {
+  idle: { priority: 0, loop: true, crossfade: 0.14, speed: 1.0 },
+  walk: { priority: 1, loop: true, crossfade: 0.14, speed: 1.0 },
+  run: { priority: 2, loop: true, crossfade: 0.10, speed: 1.3 },
+  jump: { priority: 3, loop: false, crossfade: 0.08, speed: 1.0 },
+  jump_up: { priority: 3, loop: false, crossfade: 0.08, speed: 1.1 },
+  fall: { priority: 3, loop: true, crossfade: 0.10, speed: 1.0 },
+  land: { priority: 4, loop: false, crossfade: 0.08, speed: 1.2 },
+  grab: { priority: 5, loop: true, crossfade: 0.10, speed: 1.0 },
+  grab_l: { priority: 5, loop: true, crossfade: 0.10, speed: 1.0 },
+  grab_r: { priority: 5, loop: true, crossfade: 0.10, speed: 1.0 },
+  block: { priority: 5, loop: true, crossfade: 0.08, speed: 1.0 },
+  emote: { priority: 5, loop: true, crossfade: 0.14, speed: 1.0 },
+  bump: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
+  slap: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
+  punch_l: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
+  punch_r: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
+  kick: { priority: 6, loop: false, crossfade: 0.08, speed: 1.3 },
+  dropkick: { priority: 7, loop: false, crossfade: 0.08, speed: 1.2 },
+  headbutt: { priority: 6, loop: false, crossfade: 0.08, speed: 1.3 },
   throw: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
-  tumble: { priority: 11, loop: true, crossfade: 0.12, speed: 1.0 },
-  ragdoll: { priority: 12, loop: true, crossfade: 0.08, speed: 1.0 },
-  recover: { priority: 7, loop: false, crossfade: 0.15, speed: 1.0 },
+  celebrate: { priority: 6, loop: true, crossfade: 0.14, speed: 1.0 },
+  win: { priority: 6, loop: true, crossfade: 0.14, speed: 1.0 },
+  lose: { priority: 6, loop: true, crossfade: 0.14, speed: 0.9 },
+  skill: { priority: 7, loop: false, crossfade: 0.09, speed: 1.1 },
+  recover: { priority: 7, loop: false, crossfade: 0.14, speed: 1.0 },
+  hit_react: { priority: 8, loop: false, crossfade: 0.08, speed: 1.2 },
   ledge_hang: { priority: 9, loop: true, crossfade: 0.12, speed: 1.0 },
   ledge_climb: { priority: 9, loop: false, crossfade: 0.12, speed: 1.0 },
-  eliminated: { priority: 13, loop: true, crossfade: 0.2, speed: 0.8 },
-  ghost: { priority: 14, loop: true, crossfade: 0.2, speed: 0.9 },
-  skill: { priority: 7, loop: false, crossfade: 0.1, speed: 1.0 },
+  stunned: { priority: 10, loop: true, crossfade: 0.14, speed: 1.0 },
+  tumble: { priority: 11, loop: true, crossfade: 0.10, speed: 1.0 },
+  ko_fly: { priority: 11, loop: true, crossfade: 0.08, speed: 1.1 },
+  ragdoll: { priority: 12, loop: true, crossfade: 0.08, speed: 1.0 },
+  eliminated: { priority: 13, loop: true, crossfade: 0.15, speed: 0.8 },
+  ghost: { priority: 14, loop: true, crossfade: 0.15, speed: 0.9 },
 };
 
 export interface AccessoryAnimationOffset {
@@ -68,21 +105,152 @@ const accessoryOffsets: Record<string, AccessoryAnimationOffset> = {
   none: {},
 };
 
+export function normalizeActionToAnimationState(action: string, speed = 0): AnimationState {
+  const st = (action || '').toLowerCase();
+  switch (st) {
+    case 'idle':
+      return speed > 1.5 ? 'run' : speed > 0.15 ? 'walk' : 'idle';
+    case 'walk':
+    case 'walking':
+      return 'walk';
+    case 'run':
+    case 'running':
+    case 'dash':
+    case 'dashing':
+    case 'sprint':
+    case 'panic':
+      return 'run';
+    case 'jump_up':
+    case 'jump':
+    case 'jumping':
+      return 'jump_up';
+    case 'fall':
+    case 'jump_air':
+      return 'fall';
+    case 'land':
+      return 'land';
+    case 'punch_l':
+      return 'punch_l';
+    case 'punch_r':
+    case 'slap':
+    case 'slapping':
+    case 'charged_slap':
+    case 'charge_punch':
+      return 'punch_r';
+    case 'bump':
+      return 'bump';
+    case 'grab_l':
+    case 'grab_left':
+      return 'grab_l';
+    case 'grab_r':
+    case 'grab_right':
+    case 'grab':
+    case 'grabbing':
+    case 'carry':
+    case 'carry_overhead':
+      return 'grab_r';
+    case 'throw':
+    case 'throwing':
+      return 'throw';
+    case 'kick':
+      return 'kick';
+    case 'dropkick':
+      return 'dropkick';
+    case 'block':
+    case 'guard':
+      return 'block';
+    case 'headbutt':
+      return 'headbutt';
+    case 'skill':
+      return 'skill';
+    case 'hit_react':
+      return 'hit_react';
+    case 'stunned':
+    case 'stunned_loop':
+      return 'stunned';
+    case 'ko_fly':
+    case 'tumble':
+    case 'tumbling':
+      return 'ko_fly';
+    case 'ragdoll':
+    case 'ko_sleep':
+      return 'ragdoll';
+    case 'recover':
+    case 'recovering':
+      return 'recover';
+    case 'ledge_hang':
+    case 'ledge_hanging':
+    case 'ledge_grab':
+    case 'hang':
+      return 'ledge_hang';
+    case 'ledge_climb':
+    case 'ledge_climbing':
+    case 'climb':
+      return 'ledge_climb';
+    case 'win':
+    case 'celebrate':
+    case 'victory':
+      return 'win';
+    case 'lose':
+    case 'defeat':
+      return 'lose';
+    case 'emote':
+      return 'emote';
+    case 'eliminated':
+      return 'eliminated';
+    case 'ghost':
+      return 'ghost';
+    default:
+      if (st.startsWith('emote_')) return 'emote';
+      if (speed > 1.5) return 'run';
+      if (speed > 0.15) return 'walk';
+      return 'idle';
+  }
+}
+
 export class PlushieAnimationController {
   private rig: Plushie3DRig;
   private currentState: AnimationState = 'idle';
   private targetState: AnimationState = 'idle';
   private transitionProgress = 1.0;
-  private transitionDuration = 0.15;
+  private transitionDuration = 0.14;
   private reducedMotion = false;
   private accessoryName = 'none';
+  private speciesId = 'bo';
   private timeAccumulator = 0;
   private stateStartTime = 0;
   private activeAction: THREE.AnimationAction | null = null;
+  private activeClipName = 'idle';
   private boundMixer: THREE.AnimationMixer | null = null;
+  private readonly restPoses = new Map<THREE.Object3D, ProceduralRestPose>();
 
-  constructor(rig: Plushie3DRig) {
+  constructor(rig: Plushie3DRig, speciesId = 'bo') {
     this.rig = rig;
+    this.speciesId = speciesId;
+    this.captureRestPoses();
+  }
+
+  private captureRestPoses(): void {
+    const parts = [
+      this.rig.group,
+      this.rig.torso,
+      this.rig.head,
+      this.rig.leftArm,
+      this.rig.rightArm,
+      this.rig.leftFoot,
+      this.rig.rightFoot,
+      this.rig.leftEar,
+      this.rig.rightEar,
+      this.rig.tail,
+    ];
+    for (const part of parts) {
+      if (!part || this.restPoses.has(part)) continue;
+      this.restPoses.set(part, {
+        pos: part.position.clone(),
+        quat: part.quaternion.clone(),
+        scale: part.scale.clone(),
+      });
+    }
   }
 
   setReducedMotion(enabled: boolean): void {
@@ -93,46 +261,68 @@ export class PlushieAnimationController {
     this.accessoryName = accessory;
   }
 
-  private resolveClip(state: AnimationState): THREE.AnimationClip | undefined {
+  setSpeciesId(speciesId: string): void {
+    this.speciesId = speciesId;
+  }
+
+  private resolveClip(state: AnimationState, speed = 0, emoteIndex = 0): THREE.AnimationClip | undefined {
     const clips = this.rig.clips;
     if (!clips) return undefined;
+    const { clipName } = resolveClipNameForAction(state, this.speciesId, speed, emoteIndex);
     const fallbacks: Partial<Record<AnimationState, string[]>> = {
-      bump: ['slap', 'run'],
-      throw: ['slap', 'grab'],
-      tumble: ['stunned'],
-      ragdoll: ['stunned'],
-      recover: ['idle'],
-      eliminated: ['stunned', 'idle'],
-      ghost: ['idle'],
-      run: ['run', 'walk'],
+      jump_up: ['jump_up', 'jump_air', 'jump'],
+      fall: ['fall', 'jump_air', 'jump'],
+      land: ['land', 'idle'],
+      punch_l: ['punch_l', 'punch_r', 'slap'],
+      punch_r: ['punch_r', 'slap'],
+      grab_l: ['grab_l', 'grab_reach_l', 'grab'],
+      grab_r: ['grab_r', 'grab_reach_r', 'grab'],
+      bump: ['punch_r', 'slap', 'run'],
+      throw: ['throw', 'slap', 'grab'],
+      kick: ['kick', 'punch_r', 'slap'],
+      dropkick: ['dropkick', 'kick', 'jump_air'],
+      block: ['block', 'idle'],
+      headbutt: ['headbutt', 'bump', 'slap'],
+      hit_react: ['hit_react', 'stunned_loop', 'stunned'],
+      ko_fly: ['ko_fly', 'ko_sleep', 'stunned'],
+      tumble: ['ko_fly', 'ko_sleep', 'stunned'],
+      ragdoll: ['ko_sleep', 'stunned'],
+      recover: ['get_up_front', 'idle'],
+      win: ['win', 'celebrate_1', 'celebrate'],
+      lose: ['lose', 'idle'],
+      emote: ['emote_1', 'celebrate_1', 'idle'],
+      eliminated: ['ghost_float', 'stunned', 'idle'],
+      ghost: ['ghost_float', 'idle'],
+      run: ['sprint', 'run', 'walk'],
     };
-    const candidates = [state, ...(fallbacks[state] ?? [])];
+    const candidates = [clipName, state, ...(fallbacks[state] ?? [])];
     for (const c of candidates) {
       const clip = clips.get(c);
       if (clip && clip.tracks.length > 0) return clip;
     }
-    return clips.get(state);
+    return clips.get(clipName) ?? clips.get(state);
   }
 
-  requestState(newState: AnimationState, force = false): boolean {
-    const currentConfig = animationConfigs[this.currentState];
-    const newConfig = animationConfigs[newState];
+  requestState(newState: AnimationState, force = false, speed = 0, emoteIndex = 0): boolean {
+    const currentConfig = ANIMATION_CONFIGS[this.currentState] ?? ANIMATION_CONFIGS.idle;
+    const newConfig = ANIMATION_CONFIGS[newState] ?? ANIMATION_CONFIGS.idle;
 
     if (!force && newConfig.priority <= currentConfig.priority) {
       return false;
     }
 
-    // Re-bind if GLB mixer swapped in asynchronously after construction
+    const { clipName } = resolveClipNameForAction(newState, this.speciesId, speed, emoteIndex);
     const mixerSwapped = this.rig.mixer && this.rig.mixer !== this.boundMixer;
     if (this.targetState !== newState || mixerSwapped) {
       this.targetState = newState;
-      this.transitionDuration = newConfig.crossfade;
+      this.transitionDuration = Math.max(0.08, Math.min(0.15, newConfig.crossfade));
       this.transitionProgress = 0;
       this.stateStartTime = this.timeAccumulator;
+      this.activeClipName = clipName;
 
       if (this.rig.mixer && this.rig.clips) {
         this.boundMixer = this.rig.mixer;
-        const clip = this.resolveClip(newState);
+        const clip = this.resolveClip(newState, speed, emoteIndex);
         if (clip) {
           const nextAction = this.rig.mixer.clipAction(clip);
           if (this.activeAction && this.activeAction !== nextAction) {
@@ -143,6 +333,7 @@ export class PlushieAnimationController {
           nextAction.timeScale = newConfig.speed;
           nextAction.reset().fadeIn(this.transitionDuration).play();
           this.activeAction = nextAction;
+          this.activeClipName = clip.name;
         }
       }
 
@@ -152,17 +343,19 @@ export class PlushieAnimationController {
   }
 
   update(deltaTime: number, state: Plushie3DState): void {
-    this.timeAccumulator += deltaTime;
+    const dt = Math.min(0.05, Math.max(0.001, deltaTime));
+    this.timeAccumulator += dt;
+    this.captureRestPoses();
 
     if (this.transitionProgress < 1.0) {
-      this.transitionProgress = Math.min(1.0, this.transitionProgress + deltaTime / this.transitionDuration);
+      this.transitionProgress = Math.min(1.0, this.transitionProgress + dt / this.transitionDuration);
       if (this.transitionProgress >= 1.0) this.currentState = this.targetState;
     }
     if (this.rig.mixer && !this.reducedMotion) {
-      this.rig.mixer.update(Math.min(deltaTime, 1 / 30));
+      this.rig.mixer.update(Math.min(dt, 1 / 30));
     }
-    this.updateAccessoryAnimations(deltaTime, state);
-    this.updateProceduralAnimations(state);
+    this.updateAccessoryAnimations(dt, state);
+    this.updateProceduralAnimations(state, dt);
   }
 
   private updateAccessoryAnimations(_deltaTime: number, _state: Plushie3DState): void {
@@ -193,96 +386,58 @@ export class PlushieAnimationController {
     });
   }
 
-  private updateProceduralAnimations(state: Plushie3DState): void {
+  private updateProceduralAnimations(state: Plushie3DState, dt = 1 / 60): void {
     const { expression, speed } = state;
     const action = (expression || 'idle') as string;
     const isMoving = speed > 0.15;
 
     if (this.reducedMotion) {
-      if (action === 'stunned' || action === 'ragdoll' || action === 'tumbling') {
-        this.requestState('stunned', true);
-      } else if (action === 'celebrate' || action === 'victory') {
-        this.requestState('celebrate', true);
+      if (action === 'stunned' || action === 'ragdoll' || action === 'tumbling' || action === 'ko_fly') {
+        this.requestState('stunned', true, speed);
+      } else if (action === 'celebrate' || action === 'victory' || action === 'win') {
+        this.requestState('win', true, speed);
       } else if (isMoving && this.currentState === 'idle') {
-        this.requestState('walk');
+        this.requestState('walk', false, speed);
       } else if (!isMoving && (this.currentState === 'walk' || this.currentState === 'run')) {
-        this.requestState('idle');
+        this.requestState('idle', false, speed);
       }
-      return;
+    } else {
+      const nextState = normalizeActionToAnimationState(action, speed);
+      this.requestState(nextState, true, speed);
     }
 
-    switch (action) {
-      case 'stunned':
-        this.requestState('stunned', true);
-        break;
-      case 'victory':
-      case 'celebrate':
-        this.requestState('celebrate', true);
-        break;
-      case 'dashing':
-      case 'running':
-      case 'dash':
-      case 'panic':
-        this.requestState('run', true);
-        break;
-      case 'jumping':
-        this.requestState('jump', true);
-        break;
-      case 'slapping':
-      case 'slap':
-        this.requestState('slap', true);
-        break;
-      case 'grabbing':
-      case 'grab':
-        this.requestState('grab', true);
-        break;
-      case 'throwing':
-        this.requestState('throw', true);
-        break;
-      case 'tumbling':
-        this.requestState('tumble', true);
-        break;
-      case 'ragdoll':
-        this.requestState('ragdoll', true);
-        break;
-      case 'recovering':
-        this.requestState('recover', true);
-        break;
-      case 'ledge_hanging':
-        this.requestState('ledge_hang', true);
-        break;
-      case 'ledge_climbing':
-        this.requestState('ledge_climb', true);
-        break;
-      case 'eliminated':
-        this.requestState('eliminated', true);
-        break;
-      case 'ghost':
-        this.requestState('ghost', true);
-        break;
-      case 'bump':
-        this.requestState('bump', true);
-        break;
-      case 'skill':
-        this.requestState('skill', true);
-        break;
-      case 'walking':
-        this.requestState('walk', true);
-        break;
-      case 'idle':
-      default:
-        if (isMoving) {
-          this.requestState(speed > 1.5 ? 'run' : 'walk', true);
-        } else {
-          this.requestState('idle', true);
-        }
-    }
+    const hasActiveGlbClip = Boolean(this.activeAction && this.activeAction.isRunning());
+    applyProceduralActionPose(
+      {
+        group: this.rig.group,
+        torso: this.rig.torso,
+        head: this.rig.head,
+        leftArm: this.rig.leftArm,
+        rightArm: this.rig.rightArm,
+        leftFoot: this.rig.leftFoot,
+        rightFoot: this.rig.rightFoot,
+        leftEar: this.rig.leftEar,
+        rightEar: this.rig.rightEar,
+        tail: this.rig.tail,
+      },
+      this.restPoses,
+      {
+        actionState: this.targetState,
+        timeSec: this.timeAccumulator,
+        dt,
+        stateElapsed: Math.max(0, this.timeAccumulator - this.stateStartTime),
+        speed,
+        yaw: state.yawRad,
+        angularVel: state.angularVel,
+        hasActiveGlbClip,
+        reducedMotion: this.reducedMotion,
+      },
+    );
   }
 
-  requestStateForAction(actionState: string, speed = 0): void {
-    // Bridge BMPlayerState/action strings into controller states while preserving locomotion fallback.
-    const pseudoExpr = actionState || (speed > 0.15 ? (speed > 1.5 ? 'running' : 'walking') : 'idle');
-    this.updateProceduralAnimations({ expression: pseudoExpr as Plushie3DState['expression'], speed, yawRad: 0, angularVel: 0 });
+  requestStateForAction(actionState: string, speed = 0, emoteIndex = 0): void {
+    const mapped = normalizeActionToAnimationState(actionState, speed);
+    this.requestState(mapped, true, speed, emoteIndex);
   }
 
   /**
@@ -359,12 +514,23 @@ export class PlushieAnimationController {
   applyUpperBodyActionOverlay(actionState: string, timeSec: number): void {
     const rArm = this.rig.bones?.right_arm ?? this.rig.rightArm;
     const lArm = this.rig.bones?.left_arm ?? this.rig.leftArm;
-    if (actionState === 'slapping') {
+    if (actionState === 'slapping' || actionState === 'punch_r') {
       const swing = Math.sin(timeSec * 24) * 0.9 - 0.6;
       if (rArm instanceof THREE.Object3D) {
         rArm.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(swing, 0, -0.35)));
       }
-    } else if (actionState === 'grabbing') {
+    } else if (actionState === 'punch_l') {
+      const swing = Math.sin(timeSec * 24) * 0.9 - 0.6;
+      if (lArm instanceof THREE.Object3D) {
+        lArm.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(swing, 0, 0.35)));
+      }
+    } else if (actionState === 'grab_l') {
+      const reachQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0));
+      if (lArm instanceof THREE.Object3D) lArm.quaternion.multiply(reachQ);
+    } else if (actionState === 'grab_r') {
+      const reachQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0));
+      if (rArm instanceof THREE.Object3D) rArm.quaternion.multiply(reachQ);
+    } else if (actionState === 'grabbing' || actionState === 'grab') {
       const reachQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0));
       if (rArm instanceof THREE.Object3D) rArm.quaternion.multiply(reachQ);
       if (lArm instanceof THREE.Object3D) lArm.quaternion.multiply(reachQ);
@@ -376,11 +542,19 @@ export class PlushieAnimationController {
   }
 
   triggerJump(): void {
-    this.requestState('jump', true);
+    this.requestState('jump_up', true);
   }
 
   getCurrentState(): AnimationState {
     return this.currentState;
+  }
+
+  getTargetState(): AnimationState {
+    return this.targetState;
+  }
+
+  getActiveClipName(): string {
+    return this.activeClipName;
   }
 
   isTransitioning(): boolean {
@@ -388,6 +562,6 @@ export class PlushieAnimationController {
   }
 }
 
-export function createAnimationController(rig: Plushie3DRig): PlushieAnimationController {
-  return new PlushieAnimationController(rig);
+export function createAnimationController(rig: Plushie3DRig, speciesId = 'bo'): PlushieAnimationController {
+  return new PlushieAnimationController(rig, speciesId);
 }

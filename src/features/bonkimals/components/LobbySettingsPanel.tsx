@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { Check as CheckIcon } from '@mui/icons-material';
+import { Check as CheckIcon, ContentCopy as ContentCopyIcon } from '@mui/icons-material';
 import { Plushie360Preview3D } from '../three/Plushie360Preview3D';
 import type { PlushieMeshStyle } from '../three/plushie3DBuilder';
 import {
@@ -22,14 +22,22 @@ import {
   SOCKET_ACCESSORIES,
   type HCSocketAccessoryId,
 } from '../theme';
-import { HC_MAPS, HC_MIN_PLAYERS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
+import { HC_MAPS, HC_MIN_PLAYERS, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
+
+export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
+  'steaming_dimsum_table',
+  'floating_ducky_tub',
+  'velvet_valley',
+  'bouncy_arena',
+  'cotton_peaks',
+  'marshmallow_maze',
+];
 
 export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
-  { id: 'party_cup', label: 'Party Cup', viLabel: 'Party Cup' },
-  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Màu' },
-  { id: 'plushie_knockout', label: 'Knockout', viLabel: 'Đấu Trường' },
-  { id: 'gummy_candy_rush', label: 'Candy Rush', viLabel: 'Tranh Kẹo' },
+  { id: 'plushie_knockout', label: 'Arena Knockout', viLabel: 'Đấu Trường' },
 ];
+
+export const ROUND_COUNT_OPTIONS: readonly number[] = [3, 5, 6];
 
 export const BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{ id: 'chill' | 'normal' | 'chaotic'; label: string; viLabel: string }> = [
   { id: 'chill', label: 'Chill', viLabel: 'Dễ' },
@@ -102,12 +110,17 @@ export interface LobbySettingsPanelProps {
   meshStyle: PlushieMeshStyle;
   reducedMotion: boolean;
   mobileTab: 'character' | 'match';
+  roomCode?: string;
+  maxRounds?: number;
+  chaosEnabled?: boolean;
   onMobileTabChange: (tab: 'character' | 'match') => void;
   onSelectPlushie: (id: string) => void;
   onSelectColor: (color: string | null) => void;
   onSelectAccessory: (acc: HCSocketAccessoryId) => void;
   onSelectMode: (mode: HCRoomModeChoice) => void;
   onSelectMap: (mapId: HCMapId) => void;
+  onSelectMaxRounds?: (rounds: number) => void;
+  onToggleChaos?: (enabled: boolean) => void;
   onToggleTeamMode: (enabled: boolean) => void;
   onSelectTeam: (teamId: number | null) => void;
   onConfigureBots: (count: number, difficulty: string) => void;
@@ -119,10 +132,11 @@ export interface LobbySettingsPanelProps {
 export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.Element {
   const {
     vi, isHost, isLocalBotRoom, busy, meId, maxPlayers, players, myReady, myTeamId,
-    selectedPlushieId, selectedColor, selectedAccessory, selectedLobbyMode, selectedMapId,
+    selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
     teamMode, botCount, botDifficulty, skillsEnabled, meshStyle, reducedMotion,
-    mobileTab, onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
-    onSelectMode, onSelectMap, onToggleTeamMode, onSelectTeam, onConfigureBots,
+    mobileTab, roomCode, maxRounds = 3, chaosEnabled = true,
+    onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
+    onSelectMap, onSelectMaxRounds, onToggleChaos, onToggleTeamMode, onSelectTeam, onConfigureBots,
     onToggleSkills, onStart, onReady,
   } = props;
 
@@ -130,7 +144,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
   const isDark = theme.palette.mode === 'dark';
   const [previewYaw, setPreviewYaw] = React.useState(24);
   const [previewPitch, setPreviewPitch] = React.useState(8);
-  const [showAllMaps, setShowAllMaps] = React.useState(selectedLobbyMode === 'party_cup');
+  const [copiedCode, setCopiedCode] = React.useState(false);
 
   const panelSx = {
     borderRadius: '20px',
@@ -142,12 +156,9 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
 
   const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
   const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
-  const subMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'color_rush' : selectedLobbyMode;
-  const mapsToShow = showAllMaps || selectedLobbyMode === 'party_cup'
-    ? HC_MAPS
-    : HC_MAPS.filter((m) => m.mode === subMode);
-  const effectiveTeamMode = teamMode || selectedLobbyMode === 'gummy_candy_rush';
-  const roster = buildDisplayRoster(players, botCount, effectiveTeamMode);
+  const mapsToShow = HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id));
+  const effectiveTeamMode = teamMode;
+  const roster = buildDisplayRoster(players, botCount, effectiveTeamMode).slice(0, 8);
   const canStart = canStartLobbyMatch(players, botCount, isLocalBotRoom);
 
   return (
@@ -291,45 +302,48 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
         </Stack>
       </Paper>
 
-      {/* Right: Modes + 12 Maps + Teams + Bots + Roster + Start/Ready */}
+      {/* Right: Arena-Only Maps + Rounds + Bots + Roster + Start/Ready */}
       <Paper
         elevation={0}
         sx={{
           ...panelSx,
-          width: { xs: '100%', md: 326 },
+          width: { xs: '100%', md: 332 },
           maxHeight: { xs: '46dvh', md: 'calc(100dvh - 104px)' },
           overflowY: 'auto', overflowX: 'hidden', p: 1.5, pointerEvents: 'auto',
           display: { xs: mobileTab === 'match' ? 'flex' : 'none', md: 'flex' },
           flexDirection: 'column', gap: 1,
         }}
       >
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.6 }}>
-          {ROOM_MODE_OPTIONS.map((opt) => (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+          <Chip
+            size="small"
+            color="primary"
+            data-testid="bonkimals-arena-mode-badge"
+            label={vi ? '⚔️ Đấu Trường (Knockout)' : '⚔️ Arena Knockout'}
+            sx={{ fontWeight: 900, fontSize: '0.74rem' }}
+          />
+          {roomCode && (
             <Button
-              key={opt.id}
               size="small"
-              disabled={!isHost && !isLocalBotRoom}
-              variant={selectedLobbyMode === opt.id ? 'contained' : 'outlined'}
-              onClick={() => onSelectMode(opt.id)}
-              sx={{ borderRadius: '10px', fontWeight: 800, fontSize: '0.74rem', py: 0.55 }}
+              variant="outlined"
+              data-testid="lobby-copy-room-code"
+              startIcon={<ContentCopyIcon sx={{ fontSize: 13 }} />}
+              onClick={() => {
+                void navigator.clipboard?.writeText(roomCode);
+                setCopiedCode(true);
+                setTimeout(() => setCopiedCode(false), 1500);
+              }}
+              sx={{ borderRadius: '999px', fontWeight: 800, fontSize: '0.68rem', py: 0.2, px: 1 }}
             >
-              {vi ? opt.viLabel : opt.label}
+              {copiedCode ? (vi ? 'Đã chép!' : 'Copied!') : roomCode}
             </Button>
-          ))}
-        </Box>
+          )}
+        </Stack>
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800 }}>
-              {vi ? `Bản đồ (${mapsToShow.length}/12)` : `Maps (${mapsToShow.length}/12)`}
-            </Typography>
-            <Chip
-              size="small"
-              label={showAllMaps ? (vi ? 'Theo chế độ' : 'By mode') : (vi ? 'Xem cả 12' : 'Show all 12')}
-              onClick={() => setShowAllMaps((s) => !s)}
-              sx={{ height: 20, fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
-            />
-          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, display: 'block', mb: 0.4 }}>
+            {vi ? `Sân đấu trường (${mapsToShow.length})` : `Arena Maps (${mapsToShow.length})`}
+          </Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.5, maxHeight: 132, overflowY: 'auto' }}>
             {mapsToShow.map((m) => {
               const active = selectedMapId === m.id;
@@ -356,6 +370,27 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
           </Box>
         </Box>
 
+        {/* Round Count (3 / 5 / 6) */}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+          <Typography variant="caption" sx={{ fontWeight: 800 }}>
+            {vi ? 'Số hiệp' : 'Rounds'}
+          </Typography>
+          <Stack direction="row" spacing={0.5}>
+            {ROUND_COUNT_OPTIONS.map((r) => (
+              <Chip
+                key={r}
+                size="small"
+                data-testid={`lobby-rounds-${r}`}
+                label={`${r}`}
+                color={maxRounds === r ? 'primary' : 'default'}
+                variant={maxRounds === r ? 'filled' : 'outlined'}
+                onClick={() => { if ((isHost || isLocalBotRoom) && onSelectMaxRounds) onSelectMaxRounds(r); }}
+                sx={{ fontWeight: 800, fontSize: '0.72rem', minWidth: 34, cursor: isHost || isLocalBotRoom ? 'pointer' : 'default' }}
+              />
+            ))}
+          </Stack>
+        </Stack>
+
         {/* Team Mode 2v2 / 4v4 + Red/Blue Switcher */}
         <Stack spacing={0.5}>
           <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -365,7 +400,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
             <Switch
               size="small"
               checked={effectiveTeamMode}
-              disabled={!isHost && !isLocalBotRoom || selectedLobbyMode === 'gummy_candy_rush'}
+              disabled={!isHost && !isLocalBotRoom}
               onChange={(e) => onToggleTeamMode(e.target.checked)}
             />
           </Stack>
@@ -444,28 +479,64 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
           <Switch checked={skillsEnabled} onChange={(e) => onToggleSkills(e.target.checked)} size="small" />
         </Stack>
 
-        {/* Roster */}
+        {onToggleChaos && (
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="caption" sx={{ fontWeight: 700 }}>{vi ? 'Thẻ hỗn loạn' : 'Chaos Cards'}</Typography>
+            <Switch
+              data-testid="lobby-chaos-toggle"
+              checked={chaosEnabled}
+              disabled={!isHost && !isLocalBotRoom}
+              onChange={(e) => onToggleChaos(e.target.checked)}
+              size="small"
+            />
+          </Stack>
+        )}
+
+        {/* Waiting Room 2–8 Slot Roster Cards */}
         <Box>
-          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-            {vi ? `Thành viên (${roster.length}/${maxPlayers})` : `Roster (${roster.length}/${maxPlayers})`}
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.4 }}>
+            {vi ? `Sảnh chờ (${roster.length}/${Math.min(8, maxPlayers)} slot)` : `Waiting Roster (${roster.length}/${Math.min(8, maxPlayers)} slots)`}
           </Typography>
-          <Stack direction="row" spacing={0.45} flexWrap="wrap" useFlexGap sx={{ mt: 0.4 }}>
-            {roster.map((p) => {
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.5 }}>
+            {roster.map((p, idx) => {
               const isMe = p.player_id === meId;
-              const teamTag = p.team_id === 0 ? '🔴' : p.team_id === 1 ? '🔵' : '';
-              const roleTag = p.is_bot ? '🤖' : p.is_host ? '👑' : p.ready ? '✓' : '…';
+              const speciesDef = PLUSHIES.find((pl) => pl.id === (isMe ? selectedPlushieId : p.plushie_type)) ?? PLUSHIES[idx % PLUSHIES.length];
+              const teamTag = p.team_id === 0 ? '🔴 ' : p.team_id === 1 ? '🔵 ' : '';
+              const statusLabel = p.is_host
+                ? (vi ? '👑 Chủ phòng' : '👑 Host')
+                : p.is_bot
+                  ? '🤖 Bot'
+                  : p.ready
+                    ? (vi ? '✓ Sẵn sàng' : '✓ Ready')
+                    : (vi ? '… Chờ' : '… Wait');
               return (
-                <Chip
+                <Box
                   key={p.player_id}
-                  size="small"
-                  label={`${teamTag}${p.display_name}${isMe ? ' (YOU)' : ''} ${roleTag}`}
-                  variant={isMe ? 'filled' : 'outlined'}
-                  color={isMe ? 'primary' : p.ready ? 'success' : 'default'}
-                  sx={{ fontWeight: 700, fontSize: '0.68rem', maxWidth: '100%' }}
-                />
+                  data-testid={`lobby-roster-slot-${idx}`}
+                  sx={{
+                    p: 0.55,
+                    borderRadius: '10px',
+                    border: isMe ? `1.5px solid ${theme.palette.primary.main}` : '1px solid rgba(148,163,184,0.28)',
+                    bgcolor: isMe ? (isDark ? 'rgba(56,189,248,0.14)' : 'rgba(3,105,161,0.08)') : 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.6,
+                    minWidth: 0,
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.95rem', lineHeight: 1 }}>{speciesDef.emoji}</Typography>
+                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 800 }} noWrap>
+                      {teamTag}{p.display_name}{isMe ? (vi ? ' (Bạn)' : ' (You)') : ''}
+                    </Typography>
+                    <Typography sx={{ fontSize: '0.62rem', fontWeight: 700, color: p.ready || p.is_host ? 'success.main' : 'text.secondary' }} noWrap>
+                      {statusLabel}
+                    </Typography>
+                  </Box>
+                </Box>
               );
             })}
-          </Stack>
+          </Box>
         </Box>
 
         {isHost ? (

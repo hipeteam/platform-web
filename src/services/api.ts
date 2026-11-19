@@ -41,21 +41,75 @@ const api = axios.create({
 
 export { api };
 
-let accessToken: string | null = null;
-let refreshPromise: Promise<AuthSessionResponse> | null = null;
-let refreshIsForeground = false;
+class AuthTokenStore {
+  accessToken: string | null = null;
+  loveLabToken: string | null = null;
+  roles: string[] = [];
+  scopes: string[] = [];
+  refreshPromise: Promise<AuthSessionResponse> | null = null;
+  refreshIsForeground = false;
+}
+
+const authStore = new AuthTokenStore();
 
 export function setAccessToken(token: string | null): void {
-  accessToken = token;
+  authStore.accessToken = token;
 }
 
 export function clearAccessToken(): void {
-  accessToken = null;
+  authStore.accessToken = null;
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
 }
 
 export function getAccessToken(): string | null {
-  return accessToken;
+  return authStore.accessToken;
+}
+
+export function setLoveLabToken(token: string | null): void {
+  authStore.loveLabToken = token;
+}
+
+export function clearLoveLabToken(): void {
+  authStore.loveLabToken = null;
+}
+
+export function getLoveLabToken(): string | null {
+  return authStore.loveLabToken;
+}
+
+export function setClaims(roles: string[], scopes: string[]): void {
+  authStore.roles = roles.slice();
+  authStore.scopes = scopes.slice();
+}
+
+export function clearClaims(): void {
+  authStore.roles = [];
+  authStore.scopes = [];
+}
+
+export function getRoles(): string[] {
+  return authStore.roles.slice();
+}
+
+export function getScopes(): string[] {
+  return authStore.scopes.slice();
+}
+
+export function hasScope(scope: string): boolean {
+  return authStore.scopes.includes(scope);
+}
+
+export function hasRole(role: string): boolean {
+  return authStore.roles.some((r) => r.toLowerCase() === role.toLowerCase());
+}
+
+export function scopesForRoles(roles: string[]): string[] {
+  const roleSet = new Set(roles.map((r) => r.toLowerCase()));
+  const scopes: string[] = [];
+  if (roleSet.has('admin') || roleSet.has('owner')) {
+    scopes.push('ai_hub:admin');
+  }
+  return scopes;
 }
 
 function isRelativeApiRequest(config: InternalAxiosRequestConfig): boolean {
@@ -83,8 +137,8 @@ function setAuthorizationHeader(config: InternalAxiosRequestConfig, token: strin
 }
 
 api.interceptors.request.use((config) => {
-  if (accessToken && isRelativeApiRequest(config) && !hasAuthorizationHeader(config.headers)) {
-    setAuthorizationHeader(config, accessToken);
+  if (authStore.accessToken && isRelativeApiRequest(config) && !hasAuthorizationHeader(config.headers)) {
+    setAuthorizationHeader(config, authStore.accessToken);
   }
   return config;
 });
@@ -109,9 +163,9 @@ function clearLegacyTokens(): void {
 
 export async function refreshAuthSession(options?: RefreshAuthSessionOptions): Promise<AuthSessionResponse> {
   if (!options?.background) {
-    refreshIsForeground = true;
+    authStore.refreshIsForeground = true;
   }
-  if (refreshPromise) return refreshPromise;
+  if (authStore.refreshPromise) return authStore.refreshPromise;
 
   const legacyToken = readLegacyToken();
   const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : undefined;
@@ -120,7 +174,7 @@ export async function refreshAuthSession(options?: RefreshAuthSessionOptions): P
   const refresh = (requestHeaders?: typeof headers) =>
     axios.post<AuthSessionResponse>(refreshUrl, {}, { withCredentials: true, headers: requestHeaders });
 
-  refreshPromise = refresh(headers)
+  authStore.refreshPromise = refresh(headers)
     .catch((error: unknown) => {
       if (!legacyToken || !axios.isAxiosError(error) || error.response?.status !== 401) throw error;
       clearLegacyTokens();
@@ -139,7 +193,7 @@ export async function refreshAuthSession(options?: RefreshAuthSessionOptions): P
       return data;
     })
     .catch((error: unknown) => {
-      if (refreshIsForeground) {
+      if (authStore.refreshIsForeground) {
         setAccessToken(null);
         clearLegacyTokens();
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
@@ -147,11 +201,11 @@ export async function refreshAuthSession(options?: RefreshAuthSessionOptions): P
       throw error;
     })
     .finally(() => {
-      refreshPromise = null;
-      refreshIsForeground = false;
+      authStore.refreshPromise = null;
+      authStore.refreshIsForeground = false;
     });
 
-  return refreshPromise;
+  return authStore.refreshPromise;
 }
 
 function stripQueryString(url: string): string {

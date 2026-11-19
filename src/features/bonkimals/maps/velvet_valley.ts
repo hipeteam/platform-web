@@ -18,8 +18,8 @@ const map: HCMapData = {
     [{type:'ledge',ledgeNormal:{x:0,y:-1}},{type:'velvet'},{type:'velvet'},{type:'conveyor',conveyorDir:{x:-1,y:0}},{type:'conveyor',conveyorDir:{x:-1,y:0}},{type:'velvet'},{type:'velvet'},{type:'conveyor',conveyorDir:{x:1,y:0}},{type:'conveyor',conveyorDir:{x:1,y:0}},{type:'velvet'},{type:'velvet'},{type:'ledge',ledgeNormal:{x:0,y:-1}}],
   ],
   spawnPoints: [
-    { x: 1, y: 0 }, { x: 5, y: 0 }, { x: 6, y: 0 }, { x: 10, y: 0 },
-    { x: 1, y: 7 }, { x: 5, y: 7 }, { x: 6, y: 7 }, { x: 10, y: 7 },
+    { x: 2, y: 1 }, { x: 5, y: 1 }, { x: 6, y: 1 }, { x: 9, y: 1 },
+    { x: 2, y: 6 }, { x: 5, y: 6 }, { x: 6, y: 6 }, { x: 9, y: 6 },
   ],
   metadata: {
     gravity: 1.0,

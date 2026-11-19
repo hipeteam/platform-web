@@ -505,6 +505,10 @@ function getRest(
   };
 }
 
+const tmpSmoothQuat = new THREE.Quaternion();
+const tmpSmoothPos = new THREE.Vector3();
+const tmpSmoothScale = new THREE.Vector3();
+
 function applyPartPose(
   part: THREE.Object3D | null | undefined,
   restPoses: Map<THREE.Object3D, ProceduralRestPose>,
@@ -518,6 +522,7 @@ function applyPartPose(
   sy: number,
   sz: number,
   preserveRootPositionAndYaw = false,
+  smoothAlpha = 1.0,
 ): void {
   if (!part) return;
   const rest = getRest(part, restPoses);
@@ -532,16 +537,23 @@ function applyPartPose(
   const fsz = Math.max(0.25, Math.min(2.5, safeNum(sz, 1)));
 
   if (!preserveRootPositionAndYaw) {
-    part.position.set(rest.pos.x + fdx, rest.pos.y + fdy, rest.pos.z + fdz);
+    tmpSmoothPos.set(rest.pos.x + fdx, rest.pos.y + fdy, rest.pos.z + fdz);
     tmpPoseEuler.set(frx, fry, frz, 'YXZ');
     tmpPoseQuat.setFromEuler(tmpPoseEuler);
-    part.quaternion.copy(rest.quat).multiply(tmpPoseQuat);
-    part.scale.set(rest.scale.x * fsx, rest.scale.y * fsy, rest.scale.z * fsz);
+    tmpSmoothQuat.copy(rest.quat).multiply(tmpPoseQuat);
+    tmpSmoothScale.set(rest.scale.x * fsx, rest.scale.y * fsy, rest.scale.z * fsz);
+    part.position.copy(tmpSmoothPos);
+    part.scale.copy(tmpSmoothScale);
+    if (smoothAlpha >= 0.999) {
+      part.quaternion.copy(tmpSmoothQuat);
+    } else {
+      part.quaternion.slerp(tmpSmoothQuat, smoothAlpha);
+    }
   } else {
     // External owners (StageActorManager / BonkimalsStage / Plushie360Preview3D) own group.position,
     // group.rotation.y, and group.scale — only apply pitch/roll tilt if torso falls back to group.
-    part.rotation.x = frx;
-    part.rotation.z = frz;
+    part.rotation.x += (frx - part.rotation.x) * smoothAlpha;
+    part.rotation.z += (frz - part.rotation.z) * smoothAlpha;
   }
 }
 
@@ -1103,6 +1115,21 @@ export function applyProceduralActionPose(
   const finalSx = bsx * invSq;
   const finalSz = bsz * invSq;
 
+  // 60fps exponential slerp smoothing: silky on locomotion, extra-snappy on combat strikes
+  const act = input.actionState;
+  const isSnappyCombat =
+    act === 'punch_l' ||
+    act === 'punch_r' ||
+    act === 'kick' ||
+    act === 'dropkick' ||
+    act === 'headbutt' ||
+    act === 'throw';
+  const smoothAlpha = reduced
+    ? 1.0
+    : isSnappyCombat
+      ? 0.75
+      : 1 - Math.exp(-20 * Math.min(0.05, Math.max(0.001, safeNum(input.dt, 1 / 60))));
+
   applyPartPose(
     bodyNode,
     restPoses,
@@ -1116,14 +1143,15 @@ export function applyProceduralActionPose(
     1 + (finalSy - 1) * amp,
     1 + (finalSz - 1) * amp,
     bodyIsGroup,
+    smoothAlpha,
   );
 
-  applyPartPose(headNode, restPoses, 0, 0, 0, hrx * amp, hry * amp, hrz * amp, 1, 1, 1);
-  applyPartPose(parts.leftArm, restPoses, 0, 0, 0, larx * amp, lary * amp, larz * amp, 1, 1, 1);
-  applyPartPose(parts.rightArm, restPoses, 0, 0, 0, rarx * amp, rary * amp, rarz * amp, 1, 1, 1);
-  applyPartPose(parts.leftFoot, restPoses, 0, 0, 0, lfrx * amp, 0, 0, 1, 1, 1);
-  applyPartPose(parts.rightFoot, restPoses, 0, 0, 0, rfrx * amp, 0, 0, 1, 1, 1);
-  applyPartPose(parts.leftEar, restPoses, 0, 0, 0, earRx * amp, 0, earRz * amp, 1, 1, 1);
-  applyPartPose(parts.rightEar, restPoses, 0, 0, 0, earRx * amp, 0, -earRz * amp, 1, 1, 1);
-  applyPartPose(parts.tail, restPoses, 0, 0, 0, tailRx * amp, tailRy * amp, 0, 1, 1, 1);
+  applyPartPose(headNode, restPoses, 0, 0, 0, hrx * amp, hry * amp, hrz * amp, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftArm, restPoses, 0, 0, 0, larx * amp, lary * amp, larz * amp, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightArm, restPoses, 0, 0, 0, rarx * amp, rary * amp, rarz * amp, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftFoot, restPoses, 0, 0, 0, lfrx * amp, 0, 0, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightFoot, restPoses, 0, 0, 0, rfrx * amp, 0, 0, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftEar, restPoses, 0, 0, 0, earRx * amp, 0, earRz * amp, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightEar, restPoses, 0, 0, 0, earRx * amp, 0, -earRz * amp, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.tail, restPoses, 0, 0, 0, tailRx * amp, tailRy * amp, 0, 1, 1, 1, false, smoothAlpha);
 }

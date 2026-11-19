@@ -54,7 +54,43 @@ export class ArenaBackdropAndProps {
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }),
     );
     this.buildBackdrop(isDark);
+    this.buildCheerSpectators();
     this.loadBackdropProps();
+  }
+
+  private buildCheerSpectators(): void {
+    // Cozy Birdie Bash-style pastel plushie spectators cheering along the back & side bleachers
+    const palette = [0xffb3c6, 0xa8e6cf, 0xffd3b6, 0xd4a5ff, 0xbae6fd, 0xfef08a];
+    const bodyGeo = this.trackGeo(new THREE.CapsuleGeometry(0.24, 0.34, 6, 12));
+    const earGeo = this.trackGeo(new THREE.SphereGeometry(0.09, 8, 8));
+    const eyeGeo = this.trackGeo(new THREE.SphereGeometry(0.036, 8, 8));
+    const eyeMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+    const mats = palette.map((c) => this.trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })));
+
+    const spots: Array<[number, number, number]> = [
+      [-5.6, -0.05, -7.2], [-4.4, -0.05, -7.5], [-3.1, -0.05, -7.7], [-1.8, -0.05, -7.8],
+      [ 1.8, -0.05, -7.8], [ 3.1, -0.05, -7.7], [ 4.4, -0.05, -7.5], [ 5.6, -0.05, -7.2],
+      [-8.4, -0.05, -4.6], [-8.6, -0.05, -2.4], [-8.6, -0.05, -0.2], [-8.4, -0.05,  2.0],
+      [ 8.4, -0.05, -4.6], [ 8.6, -0.05, -2.4], [ 8.6, -0.05, -0.2], [ 8.4, -0.05,  2.0],
+    ];
+    spots.forEach(([x, y, z], idx) => {
+      const g = new THREE.Group();
+      const mat = mats[idx % mats.length];
+      const body = new THREE.Mesh(bodyGeo, mat);
+      body.position.y = 0.38;
+      const earL = new THREE.Mesh(earGeo, mat);
+      earL.position.set(-0.14, 0.68, 0);
+      const earR = new THREE.Mesh(earGeo, mat);
+      earR.position.set(0.14, 0.68, 0);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.08, 0.48, 0.22);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.08, 0.48, 0.22);
+      g.add(body, earL, earR, eyeL, eyeR);
+      g.position.set(x, y, z);
+      g.lookAt(0, 0.4, 0);
+      this.worldGroup.add(g);
+    });
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {

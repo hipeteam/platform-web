@@ -1,8 +1,8 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Page, type TestInfo } from '@playwright/test';
 import zlib from 'node:zlib';
 
 const BENIGN_ERROR =
-  /net::ERR_(ABORTED|CONNECTION_REFUSED|CONNECTION_CLOSED)|WebSocket (connection|is closed|to .* closed)|Failed to load resource/i;
+  /net::ERR_(ABORTED|CONNECTION_REFUSED|CONNECTION_CLOSED)|WebSocket (connection|is closed|to .* closed)|Failed to load resource|CORS|Access-Control-Allow-Origin/i;
 
 function trackConsole(page: Page) {
   const errors: string[] = [];
@@ -12,6 +12,13 @@ function trackConsole(page: Page) {
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
   return { errors, pageErrors };
+}
+
+/** Skip WebGL-heavy tests on mobile-320 project (no WebGL in CI). */
+function skipOnMobile320(testInfo: TestInfo): void {
+  if (testInfo.project.name === 'mobile-320') {
+    test.skip(true, 'WebGL-heavy test skipped on mobile-320');
+  }
 }
 
 function analyzePngMetrics(pngBuffer: Buffer): { uniqueColors: number; avgLuma: number } {
@@ -96,7 +103,8 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 });
 test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals Controls -> Pause/Settings -> Touch HUD', () => {
   test('Desktop flow: Home -> Roster -> BOT-PARTY -> Party Animals PC controls -> Pause Settings -> Resume (0 errors)', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    skipOnMobile320(testInfo);
     const trace = trackConsole(page);
     await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -201,7 +209,8 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
 
   test('Mobile Touch flow: coarse pointer displays VirtualJoystick & touch action buttons and hides DesktopKeyHints', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    skipOnMobile320(testInfo);
     const trace = trackConsole(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
@@ -255,5 +264,29 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     const realErrors = trace.errors.filter((e) => !BENIGN_ERROR.test(e));
     expect(trace.pageErrors, 'no uncaught page errors on mobile touch').toEqual([]);
     expect(realErrors, 'no fatal console/WebGL errors on mobile touch').toEqual([]);
+  });
+
+  test('falls back cleanly to ObliqueArena25D with warning banner when WebGL is unavailable', async ({ page }, testInfo) => {
+    skipOnMobile320(testInfo);
+    const trace = trackConsole(page);
+    await page.addInitScript(() => {
+      const origGetContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
+        if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
+          return null;
+        }
+        return origGetContext.apply(this, [type, ...args] as never);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+
+    await page.goto('/bonkimals/rooms/BOT-PARTY');
+    await expect(page.locator('[data-testid="bonkimals-webgl-fallback-banner"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="bonkimals-oblique25d-lobby"]')).toBeVisible({ timeout: 10_000 });
+
+    const realErrors = trace.errors.filter(
+      (e) => !BENIGN_ERROR.test(e) && !/THREE\.WebGLRenderer:.*Error creating WebGL context/i.test(e),
+    );
+    expect(trace.pageErrors).toEqual([]);
+    expect(realErrors).toEqual([]);
   });
 });

@@ -115,7 +115,7 @@ async function createRoom(page: Page): Promise<string> {
 }
 
 test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
-  test('create â†’ join â†’ ready â†’ start â†’ live HUD on both tabs', async ({ browser }) => {
+  test('create → join → ready → start → live HUD on both tabs', async ({ browser }) => {
     test.skip(
       !LIVE || !USER || !PASS,
       'requires BONKIMALS_LIVE=1, credentials, and a running platform-api',
@@ -152,10 +152,10 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
     }
   });
 
-  // Full-chain live verification: actions, 3D â‡„ 2.5D render toggle without
+  // Full-chain live verification: actions, 3D ⇄ 2.5D render toggle without
   // console/WebGL errors, podium at match end, and Quick Rematch. The default
-  // room config is 3 rounds Ã— 120 s, so the podium can take several minutes.
-  test('live match: actions, 3Dâ‡„2.5D, podium, rematch', async ({ browser }) => {
+  // room config is 3 rounds × 120 s, so the podium can take several minutes.
+  test('live match: actions, 3D⇄2.5D, podium, rematch', async ({ browser }) => {
     test.skip(
       !LIVE || !USER || !PASS,
       'requires BONKIMALS_LIVE=1, credentials, and a running platform-api',
@@ -180,14 +180,14 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       await expect(guest.getByText(code).first()).toBeVisible({ timeout: 20_000 });
 
       await guest.getByRole('button', { name: /^ready$|^sẵn sàng$/i }).first().click();
-      await host.getByRole('button', { name: /start match|báº¯t Ä‘áº§u tráº­n/i }).first().click();
-      await expect(host.getByText(/R1\/3|Hiá»‡p 1\/3/)).toBeVisible({ timeout: 20_000 });
-      await expect(guest.getByText(/R1\/3|Hiá»‡p 1\/3/)).toBeVisible({ timeout: 20_000 });
+      await host.getByRole('button', { name: /start match|bắt đầu trận/i }).first().click();
+      await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
+      await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
 
-      // Render toggle: 3D GLB â‡„ 3D HÃ¬nh há»c (the 2.5D/3D-geo path). The active
+      // Render toggle: 3D GLB ⇄ 3D Hình học (the 2.5D/3D-geo path). The active
       // mode button is the one with the `contained` variant. Both states must
       // render without console/WebGL errors on the guest tab.
-      const geoToggle = guest.getByRole('button', { name: /3D HÃ¬nh há»c/i });
+      const geoToggle = guest.getByRole('button', { name: /3D Hình học/i });
       await expect(geoToggle).toBeVisible({ timeout: 10_000 });
       await geoToggle.click();
       await expect(geoToggle).toHaveClass(/MuiButton-contained/);
@@ -199,8 +199,8 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       // Exercise the action surface on both tabs (slap / grab / skill / ghost
       // haunt) over the real socket.
       for (const page of [host, guest]) {
-        await page.getByRole('button', { name: /^TÃ¡t$/ }).click();
-        await page.getByRole('button', { name: /^ChiÃªu$/ }).click();
+        await page.getByRole('button', { name: /^Tát$/ }).click();
+        await page.getByRole('button', { name: /^Chiếu$/ }).click();
         await page.keyboard.press('h');
         await page.keyboard.press('j');
         await page.keyboard.press('k');
@@ -268,7 +268,7 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
             }
             if (Array.isArray(snap?.players)) {
               for (const p of snap.players) {
-                if (Array.isArray(p?.rig_poses) && p.rig_poses.length === 6) {
+                if (Array.isArray(p?.rig_poses) && p.rig_poses.length === 12) {
                   sawRigPoses = true;
                 }
                 if (typeof p?.round_wins === 'number' && p.round_wins >= 1) {
@@ -314,7 +314,7 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
         timeout: 20_000,
       });
 
-      expect(sawRigPoses, 'server snapshot emitted 6-bone rig_poses').toBe(true);
+      expect(sawRigPoses, 'server snapshot emitted 12-bone rig_poses').toBe(true);
       expect(seenHazardTypes.size, 'server snapshot emitted map hazards').toBeGreaterThan(0);
       expectCleanConsole(hostTrace, 'host knockout');
       expectCleanConsole(guestTrace, 'guest knockout');

@@ -9,7 +9,7 @@ import { preloadAllWeaponsAndAccessories } from './WeaponAttachmentLoader';
 import { PLUSHIES } from '../theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { spatialAudio } from '../engine/audio';
-import { StagePipeline } from './StagePipeline';
+import { StagePipeline, detectSoftwareGPU } from './StagePipeline';
 import { StageCamera } from './StageCamera';
 import { ArenaRenderer } from './ArenaRenderer';
 import { VfxSystem } from './VfxSystem';
@@ -156,6 +156,7 @@ export function BonkimalsStage({
     let prevPhase = '';
     let isLowTierGpu = false;
     let isMobileTelemetry = false;
+    const isSoftwareGpu = detectSoftwareGPU();
 
     spatialAudio.startBgm(prevMode === 'match' ? 'brawl' : 'lobby');
     if (prevMode !== 'match') {
@@ -182,12 +183,19 @@ export function BonkimalsStage({
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    let rafId = 0;
+    let rafId: ReturnType<typeof requestAnimationFrame> | ReturnType<typeof setTimeout> = 0;
     let lastTime = performance.now();
     const shakeVec = new THREE.Vector3();
 
     const animate = (now: number) => {
       if (disposed || fatalError) return;
+      
+      // Skip render loop when paused (Pause Modal open)
+      if (pausedRef.current) {
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
+
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
@@ -335,17 +343,24 @@ export function BonkimalsStage({
       }
 
       if (!disposed && !fatalError) {
-        rafId = requestAnimationFrame(animate);
+        if (isSoftwareGpu) {
+          rafId = setTimeout(() => animate(performance.now()), 35);
+        } else {
+          rafId = requestAnimationFrame(animate);
+        }
       }
     };
 
-    rafId = requestAnimationFrame(animate);
+    rafId = isSoftwareGpu ? setTimeout(() => animate(performance.now()), 35) : requestAnimationFrame(animate);
 
     return () => {
       disposed = true;
       pipelineRef.current = null;
       clearTimeout(readyCapTimer);
-      cancelAnimationFrame(rafId);
+      if (typeof rafId === 'number') {
+        clearTimeout(rafId);
+        cancelAnimationFrame(rafId);
+      }
       ro.disconnect();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);

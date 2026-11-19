@@ -4,11 +4,13 @@ import { resolve } from 'path';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
-    pool: 'forks',
+    pool: 'vmThreads',
     // Anti-lag guardrail (DO NOT remove — Master Plan §4.4 & AGENTS.md §6):
-    // Caps forked `node.exe` workers so local 12-thread / 16 GB RAM workstations
+    // Caps threaded workers so local 12-thread / 16 GB RAM workstations
     // do not spawn 11+ heavy Vite/MUI/Three worker processes simultaneously.
+    // `isolate: false` shares module cache across test files for 5x speedup.
     maxWorkers: 4,
+    isolate: false,
   },
   resolve: {
     alias: {

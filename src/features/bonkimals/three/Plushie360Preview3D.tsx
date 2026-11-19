@@ -5,6 +5,9 @@ import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from '.
 import { PlushieRigV2 } from './PlushieRigV2';
 import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
+import { detectSoftwareGPU } from './StagePipeline';
+
+const isSoftwareGpu = detectSoftwareGPU();
 
 interface Plushie360Preview3DProps {
   plushieId: string;
@@ -57,6 +60,7 @@ export function Plushie360Preview3D({
   const lastPosRef = React.useRef({ x: 0, y: 0 });
   const smoothYawRef = React.useRef((yawDeg * Math.PI) / 180);
   const smoothPitchRef = React.useRef((pitchDeg * Math.PI) / 180);
+  const isSoftwareGpu = detectSoftwareGPU();
 
   // Initialize stable WebGL studio scene once per size/reducedMotion
   React.useEffect(() => {
@@ -70,12 +74,12 @@ export function Plushie360Preview3D({
       return;
     }
 
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isSoftwareGpu;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = 0.96;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGpu ? 1.0 : 2));
     renderer.setSize(size, size, false);
     renderer.setClearColor(0x000000, 0);
     rendererRef.current = renderer;
@@ -92,7 +96,7 @@ export function Plushie360Preview3D({
     const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x94a3b8, 0.62);
     const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.72);
     dirLight.position.set(3, 5, 3.5);
-    dirLight.castShadow = true;
+    dirLight.castShadow = !isSoftwareGpu;
     dirLight.shadow.mapSize.set(1024, 1024);
     dirLight.shadow.bias = -0.001;
     scene.add(hemiLight, dirLight);
@@ -117,7 +121,7 @@ export function Plushie360Preview3D({
     ring.position.y = 0.005;
     scene.add(ground, base, ring);
 
-    let rafId = 0;
+    let rafId: ReturnType<typeof requestAnimationFrame> | ReturnType<typeof setTimeout> = 0;
     let lastTime = performance.now();
 
     const animate = (now: number) => {
@@ -159,13 +163,24 @@ export function Plushie360Preview3D({
       }
 
       renderer.render(scene, camera);
-      rafId = requestAnimationFrame(animate);
+      if (isSoftwareGpu) {
+        rafId = setTimeout(() => animate(performance.now()), 35);
+      } else {
+        rafId = requestAnimationFrame(animate);
+      }
     };
 
-    rafId = requestAnimationFrame(animate);
+    if (isSoftwareGpu) {
+      rafId = setTimeout(() => animate(performance.now()), 35);
+    } else {
+      rafId = requestAnimationFrame(animate);
+    }
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (typeof rafId === 'number') {
+        clearTimeout(rafId);
+        cancelAnimationFrame(rafId);
+      }
       scene.environment = null;
       groundGeo.dispose();
       groundMat.dispose();

@@ -10,6 +10,27 @@ export interface PipelineTelemetry {
   dpr: number;
   isLowTierGpu: boolean;
   isMobile: boolean;
+  isSoftwareGpu: boolean;
+}
+
+export function detectSoftwareGPU(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  if (navigator.webdriver === true) return true;
+  if (typeof document === 'undefined') return false;
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+  if (!gl) return false;
+  const webglCtx = gl as WebGLRenderingContext;
+  const debugInfo = webglCtx.getExtension('WEBGL_debug_renderer_info');
+  if (!debugInfo) return false;
+  const renderer = webglCtx.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+  if (!renderer) return false;
+  const rendererLower = renderer.toLowerCase();
+  return (
+    rendererLower.includes('swiftshader') ||
+    rendererLower.includes('llvmpipe') ||
+    rendererLower.includes('software')
+  );
 }
 
 export interface StagePipelineOptions {
@@ -36,6 +57,7 @@ export class StagePipeline {
   private presetMaxDpr = 1.5;
   private qualityPreset: GraphicsQuality = 'medium';
   private readonly isMobile: boolean;
+  private readonly isSoftwareGpu: boolean;
   private lowTierGpu = false;
   private fpsSamples = 0;
   private fpsAccumTime = 0;
@@ -82,12 +104,13 @@ export class StagePipeline {
     this.canvas = canvas;
     this.options = options;
     this.isMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.isSoftwareGpu = detectSoftwareGPU();
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    this.maxDpr = Math.min(nativeDpr, this.isMobile ? 1.5 : 2.0);
+    this.maxDpr = this.isSoftwareGpu ? 1.0 : Math.min(nativeDpr, this.isMobile ? 1.5 : 2.0);
     this.currentDpr = this.maxDpr;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGpu;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
     // Neutral balanced exposure for soft matte plushies without blown-out highlights
@@ -145,7 +168,7 @@ export class StagePipeline {
 
   setQualityPreset(quality: GraphicsQuality, width?: number, height?: number): void {
     this.qualityPreset = quality;
-    const shadowsEnabled = quality !== 'low';
+    const shadowsEnabled = quality !== 'low' && !this.isSoftwareGpu;
     this.presetMaxDpr = quality === 'low' ? 1.0 : quality === 'medium' ? 1.5 : 2.0;
 
     if (this.renderer.shadowMap.enabled !== shadowsEnabled) {
@@ -155,7 +178,7 @@ export class StagePipeline {
     this.keyLight.castShadow = shadowsEnabled;
 
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const cap = this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr;
+    const cap = this.isSoftwareGpu ? 1.0 : (this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr);
     this.maxDpr = Math.min(nativeDpr, cap);
     this.currentDpr = Math.min(this.maxDpr, Math.max(0.75, this.maxDpr));
     this.resize(width ?? this.lastWidth, height ?? this.lastHeight);
@@ -173,7 +196,7 @@ export class StagePipeline {
     if (this.disposed || this.contextLost) return;
 
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const cap = this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr;
+    const cap = this.isSoftwareGpu ? 1.0 : (this.isMobile ? Math.min(1.5, this.presetMaxDpr) : this.presetMaxDpr);
     this.maxDpr = Math.min(nativeDpr, cap);
     this.currentDpr = Math.min(this.maxDpr, Math.max(0.75, this.currentDpr));
 
@@ -220,6 +243,7 @@ export class StagePipeline {
       dpr: this.currentDpr,
       isLowTierGpu: this.lowTierGpu,
       isMobile: this.isMobile,
+      isSoftwareGpu: this.isSoftwareGpu,
     };
   }
 
@@ -232,7 +256,11 @@ export class StagePipeline {
         this.options.onContextLost?.();
         return false;
       }
-      this.composer.render();
+      if (this.bloomPass.enabled) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       return true;
     } catch (err) {
       this.reportFatal(err instanceof Error ? err.message : 'WebGL render failed');

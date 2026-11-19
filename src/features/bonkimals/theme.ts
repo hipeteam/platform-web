@@ -50,9 +50,9 @@ export const PLUSHIES: readonly PlushieDef[] = [
   { id: 'mai',   name: 'Mai',    species: 'Rùa',         emoji: '🐢', color: '#6FBC9A', accent: '#3D7058', personality: 'steady',    desc: 'Mai xanh bo tròn, chân ngắn và đầu nhỏ',        skinType: 'smooth'  },
 ];
 
-/** Quality-gated plushies with approved 3D models (8 original SDF + Sketchfab bang, bot, suong). */
+/** Quality-gated plushies with approved 3D models (8 original SDF + Sketchfab bang, bot, suong, gai). */
 export const APPROVED_PLUSHIE_IDS = new Set<string>([
-  'bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu', 'bang', 'bot', 'suong',
+  'bo', 'miu', 'mochi', 'bep', 'com', 'bong', 'hatde', 'bu', 'bang', 'bot', 'suong', 'gai',
 ]);
 
 export const PLAYABLE_PLUSHIES: readonly PlushieDef[] = PLUSHIES.filter((p) => APPROVED_PLUSHIE_IDS.has(p.id));

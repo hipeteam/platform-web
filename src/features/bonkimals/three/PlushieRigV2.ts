@@ -385,8 +385,13 @@ export class PlushieRigV2 implements Plushie3DRig {
       this.outlineMeshes.push(outlineMesh);
     }
 
-    if (this.skinnedMeshes.length === 0) {
+    const hasFacialMorphs = this.skinnedMeshes.some(
+      (sm) => sm.morphTargetDictionary && Object.keys(sm.morphTargetDictionary).length > 0,
+    );
+    if (!hasFacialMorphs) {
       this.attachStaticFacialDetails(cloned);
+    }
+    if (this.skinnedMeshes.length === 0) {
       cloned.add(this.accessoryGroup);
     }
 

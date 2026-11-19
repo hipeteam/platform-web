@@ -249,6 +249,12 @@ export class StageActorManager {
         if (Math.random() < (speed > 3.2 ? 0.36 : 0.16)) {
           vfx.spawnSlideDust(pos.sx, pos.sz, 2);
         }
+        // Rhythmic plushie footstep cadence while running on ground
+        const stepInterval = speed > 3.2 ? 0.21 : 0.28;
+        if (p.isMe && timeSec - this.lastImpactSfxAt > stepInterval) {
+          this.lastImpactSfxAt = timeSec;
+          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: 0.04, z: pos.sz });
+        }
       }
 
       const rawState = p.actionState || 'idle';

@@ -367,6 +367,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     selectedColor,
     selectedAccessory,
     selectedMapId,
+    arenaScale: ARENA_SIZE_SCALES[settings.arenaSize],
     meId: myPlayerIdRef.current,
     arenaContainerRef,
     liveFrameRef,

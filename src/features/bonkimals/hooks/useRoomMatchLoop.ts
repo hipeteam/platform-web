@@ -149,6 +149,7 @@ interface UseRoomMatchLoopOptions {
   selectedColor: string | null;
   selectedAccessory: HCSocketAccessoryId;
   selectedMapId: HCMapId;
+  arenaScale?: number;
   meId: string | null;
   arenaContainerRef: React.RefObject<HTMLDivElement | null>;
   liveFrameRef: React.MutableRefObject<LiveRenderFrame | null>;
@@ -175,7 +176,7 @@ interface UseRoomMatchLoopOptions {
 export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   const {
     isLocalBotRoom, socketStatus, inActiveMatch, paused = false, predictionReady, reducedMotion,
-    skillsEnabled, selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
+    skillsEnabled, selectedPlushieId, selectedColor, selectedAccessory, selectedMapId, arenaScale = 1.0,
     meId, arenaContainerRef, liveFrameRef, inputRef, myPlayerIdRef, cameraYawRef,
     getInterpolated, predictFrame, sendClientInput, sendRawInput, pollCombinedInput,
     rumble, setHud, onLocalMatchStarted,
@@ -183,6 +184,9 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
 
   const camYawRef = React.useRef(cameraYawRef);
   camYawRef.current = cameraYawRef;
+  React.useEffect(() => {
+    engineRef.current?.setArenaScale(arenaScale);
+  }, [arenaScale]);
   const pausedRef = React.useRef(paused);
   pausedRef.current = paused;
 
@@ -391,6 +395,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
           chaosEnabled: options?.chaosEnabled,
         },
       );
+      engine.setArenaScale(arenaScale);
       engine.startMatch();
       engineRef.current = engine;
       liveFrameRef.current = mapPhysicsStateToLiveFrame(engine.getState(), meId);

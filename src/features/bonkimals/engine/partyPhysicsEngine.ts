@@ -544,15 +544,40 @@ export class PartyPhysicsEngine {
     this.inputBuffer.set(localPlayerId, []);
   }
 
+  private arenaScale = 1.0;
+
+  public setArenaScale(scale: number): void {
+    const next = Number.isFinite(scale) ? Math.max(0.6, Math.min(1.6, scale)) : 1.0;
+    if (Math.abs(next - this.arenaScale) < 1e-4) return;
+    this.arenaScale = next;
+    this.state.knockoutZone = this.getKnockoutZone(this.state.mapId);
+    this.notifyStateChange();
+  }
+
   private getKnockoutZone(mapId: HCMapId): { minX: number; maxX: number; minY: number; maxY: number } {
+    let base: { minX: number; maxX: number; minY: number; maxY: number };
     switch (mapId) {
       case 'steaming_dimsum_table':
-        return { minX: 1, maxX: 11, minY: 1, maxY: 7 };
+        base = { minX: 1, maxX: 11, minY: 1, maxY: 7 };
+        break;
       case 'floating_ducky_tub':
-        return { minX: 1.5, maxX: 10.5, minY: 1.5, maxY: 6.5 };
+        base = { minX: 1.5, maxX: 10.5, minY: 1.5, maxY: 6.5 };
+        break;
       default:
-        return { minX: KNOCKOUT_EDGE_MARGIN, maxX: WORLD_WIDTH - KNOCKOUT_EDGE_MARGIN, minY: KNOCKOUT_EDGE_MARGIN, maxY: WORLD_HEIGHT - KNOCKOUT_EDGE_MARGIN };
+        base = { minX: KNOCKOUT_EDGE_MARGIN, maxX: WORLD_WIDTH - KNOCKOUT_EDGE_MARGIN, minY: KNOCKOUT_EDGE_MARGIN, maxY: WORLD_HEIGHT - KNOCKOUT_EDGE_MARGIN };
+        break;
     }
+    if (Math.abs(this.arenaScale - 1.0) < 1e-4) return base;
+    const cx = (base.minX + base.maxX) * 0.5;
+    const cy = (base.minY + base.maxY) * 0.5;
+    const halfX = ((base.maxX - base.minX) * 0.5) * this.arenaScale;
+    const halfY = ((base.maxY - base.minY) * 0.5) * this.arenaScale;
+    return {
+      minX: cx - halfX,
+      maxX: cx + halfX,
+      minY: cy - halfY,
+      maxY: cy + halfY,
+    };
   }
 
   private getCandyBases(mapId: HCMapId): Array<{ teamId: HCTeamId; x: number; y: number }> {

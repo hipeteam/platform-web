@@ -592,31 +592,49 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         )}
       </Box>
 
-      {/* Top Floating Bar — ultra-clean during active match (only Mute + Pause), full room controls in lobby */}
+      {/* Top Floating Bar — ultra-clean during active match (only Ping + Mute + Pause), full room controls in lobby */}
       <Box
         sx={{
           position: 'absolute',
-          top: 10,
-          left: inActiveMatch ? 12 : { xs: 96, sm: 132 },
+          top: 12,
+          left: 12,
           right: 12,
           zIndex: 5,
           display: 'flex',
           alignItems: 'center',
           justifyContent: inActiveMatch ? 'flex-end' : 'space-between',
-          gap: 0.5,
+          gap: 0.75,
           flexWrap: 'wrap',
           pointerEvents: 'none',
         }}
       >
         {!inActiveMatch && (
-          <Paper elevation={0} sx={{ ...pillSx, px: 1.25, py: 0.3, display: 'flex', alignItems: 'center', gap: 0.4, pointerEvents: 'auto' }}>
-            <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.72rem', sm: '0.88rem' } }}>{roomCode}</Typography>
-            <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
-              <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => { void navigator.clipboard?.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} size="small">
-                <ContentCopyIcon sx={{ fontSize: 14 }} />
-              </IconButton>
-            </Tooltip>
-          </Paper>
+          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ pointerEvents: 'auto' }}>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={() => setConfirmLeave(true)}
+              disabled={busy !== null}
+              sx={{
+                borderRadius: '999px',
+                fontWeight: 800,
+                minWidth: 0,
+                px: { xs: 1.2, sm: 1.6 },
+                py: 0.4,
+                fontSize: { xs: '0.72rem', sm: '0.82rem' },
+              }}
+            >
+              {vi ? '← Sảnh' : '← Lobby'}
+            </Button>
+            <Paper elevation={0} sx={{ ...pillSx, px: 1.25, py: 0.3, display: 'flex', alignItems: 'center', gap: 0.4 }}>
+              <Typography variant="body2" sx={{ fontWeight: 800, fontSize: { xs: '0.72rem', sm: '0.88rem' } }}>{roomCode}</Typography>
+              <Tooltip title={copied ? t('Đã chép!', 'Copied!') : t('Chép mã phòng', 'Copy code')}>
+                <IconButton aria-label={t('Chép mã phòng', 'Copy room code')} onClick={() => { void navigator.clipboard?.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} size="small">
+                  <ContentCopyIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </Tooltip>
+            </Paper>
+          </Stack>
         )}
 
         <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pointerEvents: 'auto' }}>
@@ -694,11 +712,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
                 </IconButton>
               </Tooltip>
             </Paper>
-          )}
-          {!inActiveMatch && (
-            <Button size="small" variant="contained" onClick={() => setConfirmLeave(true)} disabled={busy !== null} sx={{ borderRadius: '999px', fontWeight: 700, minWidth: 0, px: { xs: 1, sm: 1.5 }, fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
-              {vi ? '← Sảnh' : '← Lobby'}
-            </Button>
           )}
         </Stack>
       </Box>

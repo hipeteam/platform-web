@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_wasmworld_free: (a: number, b: number) => void;
+export const wasmworld_add_bot: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
 export const wasmworld_add_player: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
 export const wasmworld_get_snapshot: (a: number, b: number) => void;
 export const wasmworld_new: (a: number, b: number, c: number, d: bigint) => number;

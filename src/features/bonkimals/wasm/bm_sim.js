@@ -18,6 +18,48 @@ export class WasmWorld {
         wasm.__wbg_wasmworld_free(ptr, 0);
     }
     /**
+     * @param {string} bot_id
+     * @param {string} name
+     * @param {string} plushie_type
+     * @param {string} difficulty
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     */
+    add_bot(bot_id, name, plushie_type, difficulty, x, y, z) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val5 = +x;
+            const val6 = +y;
+            const val7 = +z;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passStringToWasm0(bot_id, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(name, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passStringToWasm0(plushie_type, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passStringToWasm0(difficulty, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_export(ptr3, len3 * 1, 1); }
+                if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.wasmworld_add_bot(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, val5, val6, val7);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * @param {string} player_id
      * @param {string} name
      * @param {string} plushie_type

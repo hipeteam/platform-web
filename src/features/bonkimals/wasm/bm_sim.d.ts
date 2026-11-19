@@ -4,6 +4,7 @@
 export class WasmWorld {
     free(): void;
     [Symbol.dispose](): void;
+    add_bot(bot_id: string, name: string, plushie_type: string, difficulty: string, x: number, y: number, z: number): void;
     add_player(player_id: string, name: string, plushie_type: string, is_host: boolean, x: number, y: number, z: number): void;
     get_snapshot(): string;
     constructor(map_id: number, max_rounds: number, round_duration: number, seed: bigint);
@@ -22,6 +23,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wasmworld_free: (a: number, b: number) => void;
+    readonly wasmworld_add_bot: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
     readonly wasmworld_add_player: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly wasmworld_get_snapshot: (a: number, b: number) => void;
     readonly wasmworld_new: (a: number, b: number, c: number, d: bigint) => number;

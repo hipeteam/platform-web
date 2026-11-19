@@ -92,11 +92,7 @@ jobs:
 
       - name: Install Playwright browser (cache miss)
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium --only-shell
-
-      - name: Install Playwright OS dependencies (cache hit)
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install chromium --only-shell
 
       - name: Run end-to-end tests (${{ matrix.project }})
         env:

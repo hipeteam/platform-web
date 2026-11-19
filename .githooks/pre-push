@@ -2,6 +2,13 @@
 # Git pre-push hook: local CI parity gate (dependency check + typecheck + lint + vitest + vite build)
 # Set FULL_VERIFY=1 to also run Playwright E2E tests.
 
+# Verification Stamp: skip duplicate run if tree unchanged and recently verified (< 15 min)
+node scripts/check-stamp.mjs
+STAMP_RESULT=$?
+if [ $STAMP_RESULT -eq 0 ]; then
+  exit 0
+fi
+
 DEPS_CHANGED=0
 if [ "${FULL_VERIFY:-0}" = "1" ]; then
   DEPS_CHANGED=1

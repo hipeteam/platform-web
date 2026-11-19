@@ -16,6 +16,7 @@
     "verify:ci": "npm run check:deps && npm run typecheck && npm run lint && npm test -- --run && npm run build",
     "verify:changed": "node scripts/verify-changed.mjs",
     "verify:changed:e2e": "node scripts/verify-changed.mjs --e2e",
+    "verify:agent": "node scripts/verify-agent.mjs",
     "verify": "npm run typecheck && npm run lint && npm test -- --run && npm run build && node -e \"process.env.PW_PREVIEW='1'; require('child_process').execSync('npx playwright test', {stdio:'inherit'})\"",
     "prepare:hooks": "git config core.hooksPath .githooks",
     "test:e2e": "playwright test",

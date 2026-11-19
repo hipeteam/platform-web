@@ -7,8 +7,6 @@ import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
 import { detectSoftwareGPU } from './StagePipeline';
 
-const isSoftwareGpu = detectSoftwareGPU();
-
 interface Plushie360Preview3DProps {
   plushieId: string;
   customColor?: string | null;
@@ -195,7 +193,7 @@ export function Plushie360Preview3D({
       sceneRef.current = null;
       cameraRef.current = null;
     };
-  }, [size]);
+  }, [size, isSoftwareGpu]);
 
   // Swap plushie rig cleanly when species, custom color, or mesh style changes
   React.useEffect(() => {

@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import { existsSync, readFileSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'path'
 
 function bonkimalsDevPreviewPlugin(): Plugin {
@@ -31,6 +32,57 @@ function resolveApiProxyTarget(configuredApiUrl: string | undefined): string {
     throw new Error('VITE_API_URL must use HTTP or HTTPS')
   }
   return url.origin
+}
+
+function sendProxyJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify(body))
+}
+
+function buildProxyConfig(apiTarget: string): ProxyOptions {
+  return {
+    target: apiTarget,
+    changeOrigin: true,
+    ws: true,
+    configure(proxy, _options) {
+      void _options
+      proxy.on('error', (_err, req, res) => {
+        if (!('headersSent' in res) || res.headersSent) return
+        const url = (req.url || '').split('?')[0]
+        const method = req.method || 'GET'
+
+        if (method === 'GET' && url === '/api/health') {
+          sendProxyJson(res, 200, { status: 'ok', offline: true })
+          return
+        }
+        if (
+          url === '/api/auth/refresh'
+          || url === '/api/auth/me'
+          || url === '/api/ai-hub/auth/me'
+        ) {
+          sendProxyJson(res, 401, { detail: 'Backend offline' })
+          return
+        }
+        if (
+          method === 'GET'
+          && (url === '/api/accounts/save' || url === '/api/anima/accounts/save')
+        ) {
+          sendProxyJson(res, 200, { revision: 0, snapshot: null })
+          return
+        }
+        if (
+          method === 'GET'
+          && (url === '/api/versions' || url.startsWith('/api/versions/latest'))
+        ) {
+          sendProxyJson(res, 200, [])
+          return
+        }
+        if (url.startsWith('/api/') || url.startsWith('/v1/')) {
+          sendProxyJson(res, 503, { detail: 'Backend offline' })
+        }
+      })
+    },
+  }
 }
 
 export default defineConfig(({ mode }) => {
@@ -71,29 +123,15 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       proxy: {
-        '/api': {
-          target: apiTarget,
-          changeOrigin: true,
-          ws: true,
-        },
-        '/v1': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/api': buildProxyConfig(apiTarget),
+        '/v1': buildProxyConfig(apiTarget),
       },
     },
     preview: {
       port: 3000,
       proxy: {
-        '/api': {
-          target: apiTarget,
-          changeOrigin: true,
-          ws: true,
-        },
-        '/v1': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/api': buildProxyConfig(apiTarget),
+        '/v1': buildProxyConfig(apiTarget),
       },
     },
     resolve: {

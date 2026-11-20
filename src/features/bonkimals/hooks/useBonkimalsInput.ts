@@ -1,6 +1,7 @@
 import React from 'react';
 import { spawnHitSparks } from '../components/ParticleSystem';
 import { sound } from '../lib/sound';
+import { type KeyMap } from '../lib/bonkimalsKeymap';
 import { BMInputFlags } from '../transport/roomSnapshot';
 import { ACTION_FLAGS, moveFlags, type BonkimalsAction } from './useBonkimalsSocket';
 
@@ -19,6 +20,7 @@ export interface GamepadVibrationActuatorLike {
       strongMagnitude: number;
     },
   ) => Promise<string> | void;
+  resetVibrationEffect?: () => void;
 }
 
 export interface GamepadLike {
@@ -62,8 +64,7 @@ export interface LocalEngineInput {
   commandoRoll?: boolean;
 }
 
-const STICK_DEADZONE = 0.18;
-export const CHARGED_PUNCH_HOLD_MS = 600;
+const STICK_DEADZONE = 0.18;export const CHARGED_PUNCH_HOLD_MS = 600;
 /** Hold threshold for Official Party Animals LMB tap (Punch) vs hold (Grab). */
 export const MOUSE_GRAB_HOLD_MS = 150;
 /** Window after Spacebar jump where clicking RMB triggers a flying Drop Kick combo. */
@@ -72,12 +73,16 @@ export const DROPKICK_JUMP_WINDOW_MS = 350;
 export const WHEEL_HEADBUTT_THROTTLE_MS = 220;
 
 const RUMBLE_PRESETS: Record<
-  'hit' | 'ko' | 'explosion',
+  'hit' | 'ko' | 'explosion' | 'grab' | 'throw' | 'slap' | 'charged_punch',
   { duration: number; weakMagnitude: number; strongMagnitude: number }
 > = {
   hit: { duration: 90, weakMagnitude: 0.35, strongMagnitude: 0.2 },
   ko: { duration: 240, weakMagnitude: 0.65, strongMagnitude: 0.85 },
   explosion: { duration: 320, weakMagnitude: 0.85, strongMagnitude: 1.0 },
+  grab: { duration: 120, weakMagnitude: 0.5, strongMagnitude: 0.3 },
+  throw: { duration: 150, weakMagnitude: 0.6, strongMagnitude: 0.4 },
+  slap: { duration: 100, weakMagnitude: 0.4, strongMagnitude: 0.25 },
+  charged_punch: { duration: 200, weakMagnitude: 0.7, strongMagnitude: 0.5 },
 };
 
 function isBtn(pad: GamepadLike, idx: number): boolean {
@@ -194,6 +199,7 @@ export interface InputControllerOptions {
   now?: () => number;
   scheduleTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   cancelTimeout?: (id: ReturnType<typeof setTimeout>) => void;
+  keymap?: KeyMap;
 }
 
 interface MouseHoldEntry {
@@ -301,6 +307,53 @@ export function createBonkimalsInputController(
     scheduleTimeout(() => {
       pulseFlags &= ~flag;
     }, durationMs);
+  };
+
+  // Keymap reverse dispatch
+  const km = opts.keymap ?? {};
+  const keyToAction = new Map<string, string>();
+  for (const [action, key] of Object.entries(km)) {
+    if (key) {
+      const normalized = key.trim().toUpperCase();
+      keyToAction.set(normalized, action);
+    }
+  }
+
+  const resolveRemapAction = (key: string): string | null => {
+    const k = key.trim().toUpperCase();
+    return keyToAction.get(k) ?? null;
+  };
+
+  const fireRemapAction = (action: string) => {
+    const actionMap: Record<string, () => void> = {
+      jump: () => emitAction('jump'),
+      dash: () => {
+        heldFlags |= BMInputFlags.DASH;
+        input.dash = true;
+      },
+      punch: () => setHoldAction(BMInputFlags.SLAP, true),
+      grab_left: () => setHoldAction(BMInputFlags.GRAB_LEFT, true),
+      grab_right: () => setHoldAction(BMInputFlags.GRAB_RIGHT, true),
+      drop_weapon: () => {
+        pulseLocalBool('dropWeapon', 180);
+        pulseFlag(BMInputFlags.THROW, 120);
+        sound.play('dropWeapon');
+      },
+      skill: () => emitAction('skill'),
+      ultimate: () => emitAction('ultimate'),
+      headbutt: () => {
+        heldFlags |= BMInputFlags.HEADBUTT;
+        input.block = true;
+        emitAction('headbutt');
+      },
+      kick: () => {
+        emitAction(isShiftHeld() ? 'dropkick' : 'kick');
+      },
+      haunt: () => emitAction('haunt'),
+      emote: () => opts.onToggleEmoteWheel(),
+    };
+    const fn = actionMap[action];
+    if (fn) fn();
   };
 
   const emitAction = (action: BonkimalsAction, hand?: 'left' | 'right') => {
@@ -511,6 +564,12 @@ export function createBonkimalsInputController(
           return;
         }
       }
+
+      const remapAction = resolveRemapAction(e.key);
+      if (remapAction) {
+        fireRemapAction(remapAction);
+        return;
+      }
     }
 
     if (!e.metaKey && !e.altKey) {
@@ -719,13 +778,14 @@ export function createBonkimalsInputController(
 /** Pure HTML5 Gamepad state decoder (stick, face buttons, shoulders, triggers, D-pad). */
 export function readGamepadInput(
   pad: GamepadLike | null | undefined,
-  opts: { isEliminated?: boolean; isMash?: boolean; skillsEnabled?: boolean } = {},
+  opts: { isEliminated?: boolean; isMash?: boolean; skillsEnabled?: boolean; deadzone?: number } = {},
 ): GamepadPollResult {
   if (!pad) return { dx: 0, dy: 0, flags: 0, punchPressed: false, emoteIndex: null };
   const rawX = pad.axes[0] ?? 0;
   const rawY = pad.axes[1] ?? 0;
-  const dx = Math.abs(rawX) >= STICK_DEADZONE ? Math.max(-1, Math.min(1, rawX)) : 0;
-  const dy = Math.abs(rawY) >= STICK_DEADZONE ? Math.max(-1, Math.min(1, rawY)) : 0;
+  const deadzone = opts.deadzone ?? STICK_DEADZONE;
+  const dx = Math.abs(rawX) >= deadzone ? Math.max(-1, Math.min(1, rawX)) : 0;
+  const dy = Math.abs(rawY) >= deadzone ? Math.max(-1, Math.min(1, rawY)) : 0;
 
   let flags = moveFlags(dx, dy);
   const dashHeld = isBtn(pad, 6); // LT
@@ -760,7 +820,7 @@ export function readGamepadInput(
 
 /** Trigger dual-rumble haptic feedback on any connected HTML5 Gamepad. */
 export function triggerGamepadRumble(
-  kind: 'hit' | 'ko' | 'explosion',
+  kind: 'hit' | 'ko' | 'explosion' | 'grab' | 'throw' | 'slap' | 'charged_punch',
   overridePads?: readonly (GamepadLike | null)[] | null,
 ): boolean {
   const preset = RUMBLE_PRESETS[kind];
@@ -788,6 +848,29 @@ export function triggerGamepadRumble(
   return played;
 }
 
+/** Stop active rumble on any connected HTML5 Gamepad (best effort). */
+export function stopGamepadRumble(overridePads?: readonly (GamepadLike | null)[] | null): boolean {
+  let pads: readonly (GamepadLike | null)[] = overridePads ?? [];
+  if (!overridePads && typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+    try {
+      pads = navigator.getGamepads();
+    } catch {
+      return false;
+    }
+  }
+  let stopped = false;
+  for (const pad of pads) {
+    if (!pad?.vibrationActuator?.resetVibrationEffect) continue;
+    try {
+      pad.vibrationActuator.resetVibrationEffect();
+      stopped = true;
+    } catch {
+      // Ignore browser/gamepad actuator errors
+    }
+  }
+  return stopped;
+}
+
 export interface UseBonkimalsInputOptions {
   inActiveMatch: boolean;
   isLocalBotRoom: boolean;
@@ -800,6 +883,8 @@ export interface UseBonkimalsInputOptions {
   arenaContainerRef: React.RefObject<HTMLDivElement | null>;
   emitSocketAction: (action: BonkimalsAction) => void;
   emitEmote: (index: number) => void;
+  keymap?: KeyMap;
+  gamepadDeadzone?: number;
 }
 
 export function useBonkimalsInput({
@@ -814,12 +899,16 @@ export function useBonkimalsInput({
   arenaContainerRef,
   emitSocketAction,
   emitEmote,
+  keymap,
+  gamepadDeadzone,
 }: UseBonkimalsInputOptions) {
   const [emoteWheelOpen, setEmoteWheelOpen] = React.useState(false);
   const [chargeProgress, setChargeProgress] = React.useState(0);
 
   const lastPadEmoteRef = React.useRef<number | null>(null);
   const padPunchStartRef = React.useRef<number | null>(null);
+  const deadzoneRef = React.useRef(gamepadDeadzone);
+  deadzoneRef.current = gamepadDeadzone ?? STICK_DEADZONE;
 
   const stateRef = React.useRef<InputControllerState>({
     inActiveMatch,
@@ -848,6 +937,7 @@ export function useBonkimalsInput({
       onToggleEmoteWheel: () => setEmoteWheelOpen((v) => !v),
       onFireEmote: (index) => fireEmoteRef.current(index),
       onChargeProgress: setChargeProgress,
+      keymap: keymap ?? undefined,
     });
   }
   const controller = controllerRef.current;
@@ -981,18 +1071,23 @@ export function useBonkimalsInput({
     const onUp = (e: KeyboardEvent) => {
       controller.handleKeyUp(e);
     };
-    const onBlur = () => {
-      controller.reset();
-    };
+     const onBlur = () => {
+       controller.reset();
+     };
+     const onVisibility = () => {
+       if (document.visibilityState === 'hidden') controller.reset();
+     };
 
-    window.addEventListener('keydown', onDown);
-    window.addEventListener('keyup', onUp);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onDown);
-      window.removeEventListener('keyup', onUp);
-      window.removeEventListener('blur', onBlur);
-    };
+     window.addEventListener('keydown', onDown);
+     window.addEventListener('keyup', onUp);
+     window.addEventListener('blur', onBlur);
+     document.addEventListener('visibilitychange', onVisibility);
+     return () => {
+       window.removeEventListener('keydown', onDown);
+       window.removeEventListener('keyup', onUp);
+       window.removeEventListener('blur', onBlur);
+       document.removeEventListener('visibilitychange', onVisibility);
+     };
   }, [controller]);
 
   // Official Party Animals PC mouse bindings & combos on arena
@@ -1053,6 +1148,7 @@ export function useBonkimalsInput({
           isEliminated: stateRef.current.eliminated,
           isMash: stateRef.current.mashActive,
           skillsEnabled: stateRef.current.skillsEnabled,
+          deadzone: deadzoneRef.current,
         });
         gpDx = res.dx;
         gpDy = res.dy;
@@ -1095,5 +1191,6 @@ export function useBonkimalsInput({
     fireEmote,
     pollCombinedInput,
     rumble: triggerGamepadRumble,
+    stopRumble: stopGamepadRumble,
   };
 }

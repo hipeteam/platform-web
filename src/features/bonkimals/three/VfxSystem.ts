@@ -168,7 +168,7 @@ export class VfxSystem {
     return out.set((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag * 0.72, (Math.random() - 0.5) * mag * 0.4);
   }
 
-  spawnSlideDust(sx: number, sz: number, count = 3): void {
+  spawnSlideDust(sx: number, sz: number, count = 3, sy = 0.08): void {
     if (this.reducedMotion) return;
     let n = 0;
     for (const d of this.dustPool) {
@@ -179,7 +179,7 @@ export class VfxSystem {
       d.vx = (Math.random() - 0.5) * 0.8;
       d.vy = 0.18 + Math.random() * 0.3;
       d.vz = (Math.random() - 0.5) * 0.8;
-      d.mesh.position.set(sx + (Math.random() - 0.5) * 0.2, 0.08, sz + (Math.random() - 0.5) * 0.2);
+      d.mesh.position.set(sx + (Math.random() - 0.5) * 0.2, sy, sz + (Math.random() - 0.5) * 0.2);
       d.mesh.scale.set(1.1, 0.65, 1.1);
       d.mesh.material.opacity = 0.55;
       d.mesh.visible = true;

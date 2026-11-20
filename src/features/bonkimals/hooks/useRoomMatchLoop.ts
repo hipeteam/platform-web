@@ -8,6 +8,7 @@ import type { PredictedFrame } from '../lib/wasmPrediction';
 import { normalizeAccessoryForAvatar, PLUSHIES, type HCSocketAccessoryId } from '../theme';
 import type { InputRingBuffer } from '../transport/inputBuffer';
 import type { BMPhase, ClientInput, RoomSnapshot } from '../transport/roomSnapshot';
+import { BMInputFlags } from '../transport/roomSnapshot';
 import { HC_CR_ROUNDS, HC_MAPS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
 import type { LocalEngineInput } from './useBonkimalsInput';
@@ -168,7 +169,8 @@ interface UseRoomMatchLoopOptions {
   sendClientInput: (input: ClientInput) => void;
   sendRawInput: (flags: number, dx: number, dy: number, lookYaw?: number) => void;
   pollCombinedInput: () => { dx: number; dy: number; flags: number };
-  rumble: (kind: 'hit' | 'ko' | 'explosion') => boolean;
+  rumble: (kind: 'hit' | 'ko' | 'explosion' | 'grab' | 'throw' | 'slap' | 'charged_punch') => boolean;
+  stopRumble?: () => boolean;
   setHud: React.Dispatch<React.SetStateAction<MatchHudSnapshot | null>>;
   onLocalMatchStarted: () => void;
 }
@@ -178,8 +180,11 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
     isLocalBotRoom, socketStatus, inActiveMatch, paused = false, predictionReady, reducedMotion,
     skillsEnabled, selectedPlushieId, selectedColor, selectedAccessory, selectedMapId, arenaScale = 1.0,
     meId, arenaContainerRef, liveFrameRef, inputRef, myPlayerIdRef, cameraYawRef,
-    getInterpolated, predictFrame, sendClientInput, sendRawInput, pollCombinedInput,
-    rumble, setHud, onLocalMatchStarted,
+    getInterpolated, predictFrame, sendClientInput, sendRawInput,     pollCombinedInput,
+    rumble,
+    stopRumble,
+    setHud,
+    onLocalMatchStarted,
   } = opts;
 
   const camYawRef = React.useRef(cameraYawRef);
@@ -195,6 +200,10 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   const rafOnlineRef = React.useRef<number>(0);
   const prevDizzyRef = React.useRef<number>(0);
   const prevKoRef = React.useRef<number>(0);
+  const prevGrabRef = React.useRef(false);
+  const prevThrowRef = React.useRef(false);
+  const stopRumbleRef = React.useRef(stopRumble);
+  stopRumbleRef.current = stopRumble;
 
   const selRef = React.useRef({ selectedPlushieId, selectedColor, selectedAccessory, selectedMapId });
   selRef.current = { selectedPlushieId, selectedColor, selectedAccessory, selectedMapId };
@@ -277,6 +286,13 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
           prevKoRef.current = ko;
         }
 
+        const curGrab = (flags & (BMInputFlags.GRAB_LEFT | BMInputFlags.GRAB_RIGHT)) !== 0;
+        const curThrow = (flags & BMInputFlags.THROW) !== 0;
+        if (curGrab && !prevGrabRef.current) rumble('grab');
+        if (curThrow && !prevThrowRef.current) rumble('throw');
+        prevGrabRef.current = curGrab;
+        prevThrowRef.current = curThrow;
+
         let predicted: PredictedFrame | null = null;
         if (predReadyRef.current && myId) {
           predicted = predictRef.current({ dx, dy }, dtSec, flags, lastLookYaw, (inp) => {
@@ -332,7 +348,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       running = false;
       stopOnlineRaf();
     };
-  }, [isLocalBotRoom, socketStatus, stopOnlineRaf, liveFrameRef, myPlayerIdRef, rumble]);
+  }, [isLocalBotRoom, socketStatus, stopOnlineRaf, liveFrameRef, myPlayerIdRef, rumble, stopRumble]);
 
   const startLocalMatch = React.useCallback(
     (

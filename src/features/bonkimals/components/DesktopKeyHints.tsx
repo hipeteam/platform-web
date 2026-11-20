@@ -69,6 +69,23 @@ export function DesktopKeyHints({
 }: DesktopKeyHintsProps): React.JSX.Element {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const [minimized, setMinimized] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setMinimized(true), 10_000);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'h' || e.key === 'H') {
+        setMinimized((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const showFull = mashActive || !minimized;
 
   const items = React.useMemo(
     () => buildDesktopKeyHintItems({ skillsEnabled, eliminated, mashActive }),
@@ -88,13 +105,15 @@ export function DesktopKeyHints({
         maxWidth: 'calc(100vw - 32px)',
         pointerEvents: 'none',
         userSelect: 'none',
+        opacity: showFull ? 1 : 0.65,
+        transition: 'opacity 220ms ease',
       }}
     >
       <Paper
         elevation={0}
         sx={{
-          px: 1.5,
-          py: 0.65,
+          px: showFull ? 1.5 : 1.1,
+          py: showFull ? 0.65 : 0.4,
           borderRadius: '999px',
           display: 'flex',
           alignItems: 'center',
@@ -112,7 +131,19 @@ export function DesktopKeyHints({
           pointerEvents: 'none',
         }}
       >
-        {items.map((item) => (
+        {!showFull ? (
+          <Typography
+            variant="caption"
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              color: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(30, 41, 59, 0.85)',
+            }}
+          >
+            {vi ? 'Nhấn H xem phím' : 'Press H for controls'}
+          </Typography>
+        ) : (
+          items.map((item) => (
           <Box
             key={item.id}
             sx={{
@@ -183,7 +214,8 @@ export function DesktopKeyHints({
               {vi ? item.labelVi : item.labelEn}
             </Typography>
           </Box>
-        ))}
+        ))
+        )}
       </Paper>
     </Box>
   );

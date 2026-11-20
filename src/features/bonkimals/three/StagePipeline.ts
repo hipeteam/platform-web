@@ -111,7 +111,7 @@ export class StagePipeline {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = !this.isSoftwareGpu;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
     // Warm, bright, cozy exposure inspired by Birdie Bash & Party Animals
     this.renderer.toneMappingExposure = 1.18;
@@ -146,8 +146,13 @@ export class StagePipeline {
     key.shadow.bias = -0.0008;
     this.keyLight = key;
 
-    this.lights.push(hemi, key);
-    this.scene.add(hemi, key);
+    // Soft cool rim light from behind to separate plushie silhouettes (Party Animals toy-box look)
+    const rim = new THREE.DirectionalLight(0xc7e6ff, 0.45);
+    rim.position.set(-7, 8, -9);
+    rim.castShadow = false;
+
+    this.lights.push(hemi, key, rim);
+    this.scene.add(hemi, key, rim);
 
     // Post-processing: RenderPass -> OutputPass (AgX); bloom disabled to eliminate glow/glare
     this.composer = new EffectComposer(this.renderer);

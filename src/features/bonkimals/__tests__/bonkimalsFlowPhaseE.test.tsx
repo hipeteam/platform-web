@@ -92,8 +92,10 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
   });
 
   it('locks LobbySettingsPanel to Arena-only mode with 6 arena maps, round options 3/5/6, and waiting roster slots', () => {
-    expect(ROOM_MODE_OPTIONS).toHaveLength(1);
-    expect(ROOM_MODE_OPTIONS[0].id).toBe('plushie_knockout');
+    expect(ROOM_MODE_OPTIONS).toHaveLength(4);
+    expect(ROOM_MODE_OPTIONS.map((o) => o.id)).toEqual([
+      'plushie_knockout', 'color_rush', 'gummy_candy_rush', 'party_cup',
+    ]);
     expect(ARENA_MAP_IDS).toHaveLength(6);
 
     const html = renderToStaticMarkup(
@@ -295,10 +297,10 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
 
     try {
       expect(loadBonkimalsSettings()).toEqual(DEFAULT_BONKIMALS_SETTINGS);
-      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9, arenaSize: 'large' });
-      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large' });
+      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
+      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
       expect(store.get(BONKIMALS_SETTINGS_STORAGE_KEY)).toBeTruthy();
-      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large' });
+      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
     } finally {
       Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
       Object.defineProperty(globalThis, 'localStorage', { value: prevStorage, configurable: true });
@@ -310,12 +312,13 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
           open
           vi
           muted={false}
-          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2, arenaSize: 'normal' }}
+          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2, arenaSize: 'normal', highContrast: 'off', gamepadDeadzone: 0.18 }}
           onResume={() => undefined}
           onToggleMute={() => undefined}
           onSettingsChange={() => undefined}
           onOpenTutorial={() => undefined}
           onLeaveRoom={() => undefined}
+          onOpenRemap={() => undefined}
         />,
       ),
     );

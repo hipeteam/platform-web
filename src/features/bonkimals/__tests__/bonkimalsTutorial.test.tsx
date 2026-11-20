@@ -24,22 +24,26 @@ function createMemoryStorage() {
 }
 
 describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
-  it('defines 4 interactive tutorial steps covering move, combat/KO, dual grab, and 12 weapons/ghost', () => {
+  it('defines 6 interactive tutorial steps covering move, combat/KO, dual grab, weapons/ghost, arena/chaos, and settings/remap', () => {
     expect(TUTORIAL_DURATION_SEC).toBe(45);
-    expect(TUTORIAL_STEPS).toHaveLength(4);
+    expect(TUTORIAL_STEPS).toHaveLength(6);
     expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual([
       'move_jump_dash',
       'combat_ko',
       'grab_carry',
       'weapons_ghost',
+      'arena_chaos',
+      'settings_remap',
     ]);
   });
 
   it('auto-advances steps across the 45s countdown and marks complete at 0s', () => {
     expect(resolveAutoTutorialStep(45)).toBe(0);
-    expect(resolveAutoTutorialStep(34)).toBe(1);
-    expect(resolveAutoTutorialStep(23)).toBe(2);
-    expect(resolveAutoTutorialStep(12)).toBe(3);
+    expect(resolveAutoTutorialStep(38)).toBe(1);
+    expect(resolveAutoTutorialStep(31)).toBe(2);
+    expect(resolveAutoTutorialStep(24)).toBe(3);
+    expect(resolveAutoTutorialStep(17)).toBe(4);
+    expect(resolveAutoTutorialStep(10)).toBe(5);
 
     let state = createInitialTutorialState();
     expect(state.remainingSec).toBe(45);
@@ -49,11 +53,11 @@ describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
       state = tutorialReducer(state, { type: 'TICK' });
     }
     expect(state.remainingSec).toBe(0);
-    expect(state.stepIdx).toBe(3);
+    expect(state.stepIdx).toBe(5);
     expect(state.completed).toBe(true);
   });
 
-  it('tracks interactive practice per step, navigates all 4 steps, and persists completion to localStorage', () => {
+  it('tracks interactive practice per step, navigates all 6 steps, and persists completion to localStorage', () => {
     let state = createInitialTutorialState();
 
     // Practice step 1 & move next
@@ -74,9 +78,21 @@ describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
     state = tutorialReducer(state, { type: 'NEXT' });
     expect(state.stepIdx).toBe(3);
 
-    // Practice step 4 & finish
+    // Practice step 4 -> step 5
     state = tutorialReducer(state, { type: 'PRACTICE' });
     expect(state.practiced.weapons_ghost).toBe(true);
+    state = tutorialReducer(state, { type: 'NEXT' });
+    expect(state.stepIdx).toBe(4);
+
+    // Practice step 5 -> step 6
+    state = tutorialReducer(state, { type: 'PRACTICE' });
+    expect(state.practiced.arena_chaos).toBe(true);
+    state = tutorialReducer(state, { type: 'NEXT' });
+    expect(state.stepIdx).toBe(5);
+
+    // Practice step 6 & finish
+    state = tutorialReducer(state, { type: 'PRACTICE' });
+    expect(state.practiced.settings_remap).toBe(true);
     state = tutorialReducer(state, { type: 'NEXT' });
     expect(state.completed).toBe(true);
 

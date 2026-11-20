@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  IconButton,
   Paper,
   Slider,
   Stack,
@@ -13,7 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { Check as CheckIcon, ContentCopy as ContentCopyIcon } from '@mui/icons-material';
+import { Check as CheckIcon, Close as CloseIcon, ContentCopy as ContentCopyIcon } from '@mui/icons-material';
 import { Plushie360Preview3D } from '../three/Plushie360Preview3D';
 import type { PlushieMeshStyle } from '../three/plushie3DBuilder';
 import {
@@ -37,9 +38,40 @@ export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
 
 export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
   { id: 'plushie_knockout', label: 'Arena Knockout', viLabel: 'Đấu Trường' },
+  { id: 'color_rush', label: 'Color Rush', viLabel: 'Tóng Màu' },
+  { id: 'gummy_candy_rush', label: 'Gummy Candy Rush', viLabel: 'Kẹo Dẻo Rush' },
+  { id: 'party_cup', label: 'Party Cup', viLabel: 'Cung Hạ Hội' },
 ];
 
 export const ROUND_COUNT_OPTIONS: readonly number[] = [3, 5, 6];
+
+export const LOBBY_PRESET_STORAGE_KEY = 'bonkimals_lobby_preset_v1';
+
+export interface LobbyPreset {
+  id: string;
+  name: string;
+  mode: HCRoomModeChoice;
+  mapId: HCMapId;
+  maxRounds: number;
+  teamMode: boolean;
+  botCount: number;
+  botDifficulty: string;
+  skillsEnabled: boolean;
+  chaosEnabled: boolean;
+}
+
+export const DEFAULT_LOBBY_PRESET: LobbyPreset = {
+  id: 'default',
+  name: 'Mặc định / Default',
+  mode: 'plushie_knockout',
+  mapId: 'steaming_dimsum_table',
+  maxRounds: 3,
+  teamMode: false,
+  botCount: 0,
+  botDifficulty: 'normal',
+  skillsEnabled: true,
+  chaosEnabled: true,
+};
 
 export const BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{ id: 'chill' | 'normal' | 'chaotic'; label: string; viLabel: string }> = [
   { id: 'chill', label: 'Chill', viLabel: 'Dễ' },
@@ -140,12 +172,12 @@ export interface LobbySettingsPanelProps {
 export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.Element {
   const {
     vi, isHost, isLocalBotRoom, busy, meId, maxPlayers, players, myReady, myTeamId,
-    selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
+    selectedPlushieId, selectedColor, selectedAccessory, selectedMapId, selectedLobbyMode,
     teamMode, botCount, botDifficulty, skillsEnabled, meshStyle, reducedMotion,
     mobileTab, roomCode, maxRounds = 3, chaosEnabled = true,
     onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
     onSelectMap, onSelectMaxRounds, onToggleChaos, onToggleTeamMode, onSelectTeam, onConfigureBots,
-    onToggleSkills, onStart, onReady,
+    onToggleSkills, onStart, onReady, onSelectMode,
   } = props;
 
   const theme = useTheme();
@@ -153,6 +185,72 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
   const [previewYaw, setPreviewYaw] = React.useState(24);
   const [previewPitch, setPreviewPitch] = React.useState(8);
   const [copiedCode, setCopiedCode] = React.useState(false);
+  const [presets, setPresets] = React.useState<LobbyPreset[]>(() => loadPresets());
+  const [activePresetId, setActivePresetId] = React.useState<string | null>(null);
+  const [newPresetName, setNewPresetName] = React.useState('');
+
+  function loadPresets(): LobbyPreset[] {
+    if (typeof window === 'undefined') return [DEFAULT_LOBBY_PRESET];
+    try {
+      const raw = localStorage.getItem(LOBBY_PRESET_STORAGE_KEY);
+      if (!raw) return [DEFAULT_LOBBY_PRESET];
+      const parsed = JSON.parse(raw) as LobbyPreset[];
+      return Array.isArray(parsed) && parsed.length ? [DEFAULT_LOBBY_PRESET, ...parsed] : [DEFAULT_LOBBY_PRESET];
+    } catch {
+      return [DEFAULT_LOBBY_PRESET];
+    }
+  }
+
+  function savePresets(next: LobbyPreset[]): LobbyPreset[] {
+    if (typeof window === 'undefined') return next;
+    try {
+      localStorage.setItem(LOBBY_PRESET_STORAGE_KEY, JSON.stringify(next.slice(1)));
+    } catch {
+      // ignore storage errors
+    }
+    return next;
+  }
+
+  function applyPreset(p: LobbyPreset) {
+    if (onSelectMode) onSelectMode(p.mode);
+    if (onSelectMap) onSelectMap(p.mapId);
+    if (onSelectMaxRounds) onSelectMaxRounds(p.maxRounds);
+    onToggleTeamMode(p.teamMode);
+    onConfigureBots(p.botCount, p.botDifficulty);
+    onToggleSkills(p.skillsEnabled);
+    if (onToggleChaos) onToggleChaos(p.chaosEnabled);
+    setActivePresetId(p.id);
+  }
+
+  function handleSavePreset() {
+    const name = newPresetName.trim() || `Preset ${presets.length + 1}`;
+    const existing = presets.find((p) => p.name === name);
+    if (existing) return;
+    const next: LobbyPreset = {
+      id: `preset-${Date.now()}`,
+      name,
+      mode: selectedLobbyMode,
+      mapId: selectedMapId,
+      maxRounds: maxRounds ?? 3,
+      teamMode: effectiveTeamMode,
+      botCount,
+      botDifficulty,
+      skillsEnabled,
+      chaosEnabled: chaosEnabled ?? true,
+    };
+    setPresets((cur) => savePresets([...cur, next]));
+    setNewPresetName('');
+    setActivePresetId(next.id);
+  }
+
+  function handleDeletePreset(id: string) {
+    if (id === 'default') return;
+    setPresets((cur) => {
+      const next = cur.filter((p) => p.id !== id);
+      return savePresets(next);
+    });
+    if (activePresetId === id) setActivePresetId(null);
+  }
 
   const panelSx = {
     borderRadius: '20px',
@@ -164,7 +262,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
 
   const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
   const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
-  const mapsToShow = HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id));
+  const mapsToShow = HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode));
   const effectiveTeamMode = teamMode;
   const roster = buildDisplayRoster(players, botCount, effectiveTeamMode).slice(0, 8);
   const canStart = canStartLobbyMatch(players, botCount, isLocalBotRoom);
@@ -347,6 +445,88 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
             </Button>
           )}
         </Stack>
+
+        {/* Mode filter chips */}
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, display: 'block', mb: 0.4 }}>
+            {vi ? 'Chế độ trận đấu' : 'Game Mode'}
+          </Typography>
+          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+            {ROOM_MODE_OPTIONS.map((o) => (
+              <Chip
+                key={o.id}
+                size="small"
+                data-testid={`lobby-mode-${o.id}`}
+                label={vi ? o.viLabel : o.label}
+                color={selectedLobbyMode === o.id ? 'primary' : 'default'}
+                variant={selectedLobbyMode === o.id ? 'filled' : 'outlined'}
+                onClick={() => {
+                  if ((isHost || isLocalBotRoom) && onSelectMode) onSelectMode(o.id);
+                }}
+                sx={{ fontWeight: 800, fontSize: '0.7rem', cursor: isHost || isLocalBotRoom ? 'pointer' : 'default' }}
+              />
+            ))}
+          </Stack>
+        </Box>
+
+        {/* Preset configurations */}
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, display: 'block', mb: 0.4 }}>
+            {vi ? 'Bản cài đặt phòng' : 'Lobby Presets'}
+          </Typography>
+          <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Box sx={{ flex: 1, minWidth: 120 }}>
+              <Box
+                sx={{
+                  width: '100%', fontSize: '0.7rem', px: 0.75, py: 0.35, borderRadius: '6px',
+                  border: '1px solid rgba(148,163,184,0.4)', bgcolor: 'background.paper',
+                }}
+              >
+                <input
+                  value={newPresetName}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewPresetName(e.target.value)}
+                  placeholder={vi ? 'Tên bản cài...' : 'Preset name...'}
+                />
+              </Box>
+            </Box>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!isHost && !isLocalBotRoom}
+              onClick={handleSavePreset}
+              sx={{ fontWeight: 800, fontSize: '0.68rem', minWidth: 70 }}
+            >
+              {vi ? 'Lưu' : 'Save'}
+            </Button>
+          </Stack>
+          <Stack direction="row" spacing={0.4} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+            {presets.map((p) => {
+              const active = activePresetId === p.id;
+              return (
+                <Button
+                  key={p.id}
+                  size="small"
+                  variant={active ? 'contained' : 'outlined'}
+                  color={active ? 'primary' : 'inherit'}
+                  disabled={(!isHost && !isLocalBotRoom)}
+                  onClick={() => applyPreset(p)}
+                  sx={{ fontWeight: 800, fontSize: '0.66rem', minWidth: 86, cursor: 'pointer' }}
+                >
+                  {p.name}
+                  {p.id !== 'default' && (
+                    <IconButton
+                      size="small"
+                      sx={{ p: 0.25, ml: 0.25 }}
+                      onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDeletePreset(p.id); }}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </Button>
+              );
+            })}
+          </Stack>
+        </Box>
 
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, display: 'block', mb: 0.4 }}>

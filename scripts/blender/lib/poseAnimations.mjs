@@ -443,6 +443,7 @@ function evalClipFrame(clipName, u, sid = 'bo') {
       addRot(p, 'upper_arm_r', 20 * lift, 0, 35 * lift);
       addRot(p, 'thigh_r', -88 * lift, 0, 14 * lift);
       addRot(p, 'shin_r', 65 * lift - 60 * snap, 0, 0);
+      addRot(p, 'fx_foot_r', 38 * snap, 0, 0);
       addRot(p, 'thigh_l', 10 * lift, 0, 0);
       p.morph[3] = 0.4 * snap;
       break;
@@ -458,8 +459,10 @@ function evalClipFrame(clipName, u, sid = 'bo') {
       addRot(p, 'upper_arm_r', 35 * launch, 0, 55 * launch);
       addRot(p, 'thigh_l', -35 * launch, 0, -8 * launch);
       addRot(p, 'shin_l', 10 * launch, 0, 0);
+      addRot(p, 'fx_foot_l', 42 * launch, 0, 0);
       addRot(p, 'thigh_r', -35 * launch, 0, 8 * launch);
       addRot(p, 'shin_r', 10 * launch, 0, 0);
+      addRot(p, 'fx_foot_r', 42 * launch, 0, 0);
       addRot(p, 'fx_ear_l', 32 * launch, 0, -15);
       addRot(p, 'fx_ear_r', 32 * launch, 0, 15);
       p.morph[4] = 0.65 * launch;
@@ -1117,9 +1120,104 @@ export const LEGACY_ALIAS_MAP = (speciesId) => ({
   skill: `skill_${speciesId}`,
 });
 
+/** Canonical 28-bone server-authoritative gameplay skeleton order (bm-sim indices 0..=27). */
+export const GAMEPLAY_28_BONES = [
+  'pelvis',
+  'spine_01',
+  'spine_02',
+  'spine_03',
+  'neck',
+  'head',
+  'clavicle_l',
+  'upper_arm_l',
+  'forearm_l',
+  'hand_l',
+  'clavicle_r',
+  'upper_arm_r',
+  'forearm_r',
+  'hand_r',
+  'thigh_l',
+  'shin_l',
+  'foot_l',
+  'toe_l',
+  'thigh_r',
+  'shin_r',
+  'foot_r',
+  'toe_r',
+  'tail_01',
+  'tail_02',
+  'ear_l',
+  'ear_r',
+  'reserved_26',
+  'reserved_27',
+];
+
+function scaleRot(rot, s) {
+  return [rot[0] * s, rot[1] * s, rot[2] * s];
+}
+
+function addRots(a, b) {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function deriveGameplay28Rots(rot) {
+  const pelvis = rot.pelvis ?? [0, 0, 0];
+  const spine = rot.spine ?? [0, 0, 0];
+  const chest = rot.chest ?? [0, 0, 0];
+  const head = rot.head ?? [0, 0, 0];
+  const upperArmL = rot.upper_arm_l ?? [0, 0, 0];
+  const forearmL = rot.forearm_l ?? [0, 0, 0];
+  const upperArmR = rot.upper_arm_r ?? [0, 0, 0];
+  const forearmR = rot.forearm_r ?? [0, 0, 0];
+  const thighL = rot.thigh_l ?? [0, 0, 0];
+  const shinL = rot.shin_l ?? [0, 0, 0];
+  const thighR = rot.thigh_r ?? [0, 0, 0];
+  const shinR = rot.shin_r ?? [0, 0, 0];
+  const fxFootL = rot.fx_foot_l ?? [0, 0, 0];
+  const fxFootR = rot.fx_foot_r ?? [0, 0, 0];
+  const fxTail1 = rot.fx_tail_1 ?? [0, 0, 0];
+  const fxTail2 = rot.fx_tail_2 ?? [0, 0, 0];
+  const fxEarL = rot.fx_ear_l ?? [0, 0, 0];
+  const fxEarR = rot.fx_ear_r ?? [0, 0, 0];
+
+  const footL = addRots(fxFootL, scaleRot(shinL, -0.35));
+  const footR = addRots(fxFootR, scaleRot(shinR, -0.35));
+
+  return [
+    pelvis,                                                  // 0: pelvis
+    scaleRot(spine, 0.5),                                    // 1: spine_01
+    addRots(scaleRot(spine, 0.5), scaleRot(chest, 0.4)),     // 2: spine_02
+    scaleRot(chest, 0.6),                                    // 3: spine_03
+    scaleRot(head, 0.35),                                    // 4: neck
+    scaleRot(head, 0.65),                                    // 5: head
+    scaleRot(upperArmL, 0.25),                               // 6: clavicle_l
+    upperArmL,                                               // 7: upper_arm_l
+    forearmL,                                                // 8: forearm_l
+    scaleRot(forearmL, 0.5),                                 // 9: hand_l
+    scaleRot(upperArmR, 0.25),                               // 10: clavicle_r
+    upperArmR,                                               // 11: upper_arm_r
+    forearmR,                                                // 12: forearm_r
+    scaleRot(forearmR, 0.5),                                 // 13: hand_r
+    thighL,                                                  // 14: thigh_l
+    shinL,                                                   // 15: shin_l
+    footL,                                                   // 16: foot_l
+    scaleRot(footL, 0.3),                                    // 17: toe_l
+    thighR,                                                  // 18: thigh_r
+    shinR,                                                   // 19: shin_r
+    footR,                                                   // 20: foot_r
+    scaleRot(footR, 0.3),                                    // 21: toe_r
+    fxTail1,                                                 // 22: tail_01
+    fxTail2,                                                 // 23: tail_02
+    fxEarL,                                                  // 24: ear_l
+    fxEarR,                                                  // 25: ear_r
+    [0, 0, 0],                                               // 26: reserved_26
+    [0, 0, 0],                                               // 27: reserved_27
+  ];
+}
+
 /**
  * Samples a clip at 30fps returning glTF animation arrays (all 28 bones + morph targets)
- * AND the Tier-1 12-bone local quaternions for the binary pose table.
+ * AND the canonical 28-bone gameplay local quaternions for the binary pose table.
  */
 export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelvisRestY = 0.34) {
   const sampleCount = loop ? frames + 1 : frames;
@@ -1131,8 +1229,8 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
   const pelvisTranslations = new Float32Array(sampleCount * 3);
   const morphWeights = new Float32Array(sampleCount * MORPH_TARGET_NAMES.length);
 
-  // Also keep exact `frames` entries for Tier-1 server binary table
-  const binQuats = new Float32Array(frames * TIER1_BONES.length * 4);
+  // Exact `frames` entries for canonical 28-bone server binary table
+  const binQuats = new Float32Array(frames * GAMEPLAY_28_BONES.length * 4);
 
   for (let f = 0; f < sampleCount; f += 1) {
     const u = loop ? (f % frames) / frames : f / Math.max(1, frames - 1);
@@ -1169,9 +1267,28 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
       boneQuats[bName][f * 4 + 1] = q[1];
       boneQuats[bName][f * 4 + 2] = q[2];
       boneQuats[bName][f * 4 + 3] = q[3];
+    }
 
-      if (f < frames && bIdx < TIER1_BONES.length) {
-        const binOff = (f * TIER1_BONES.length + bIdx) * 4;
+    if (f < frames) {
+      const gp28 = deriveGameplay28Rots(pose.rot);
+      for (let gIdx = 0; gIdx < GAMEPLAY_28_BONES.length; gIdx += 1) {
+        const [rx, ry, rz] = gp28[gIdx];
+        const q = eulerDegToQuat(rx, ry, rz);
+        if (f > 0) {
+          const prevOff = ((f - 1) * GAMEPLAY_28_BONES.length + gIdx) * 4;
+          const dot =
+            binQuats[prevOff] * q[0] +
+            binQuats[prevOff + 1] * q[1] +
+            binQuats[prevOff + 2] * q[2] +
+            binQuats[prevOff + 3] * q[3];
+          if (dot < 0) {
+            q[0] = -q[0];
+            q[1] = -q[1];
+            q[2] = -q[2];
+            q[3] = -q[3];
+          }
+        }
+        const binOff = (f * GAMEPLAY_28_BONES.length + gIdx) * 4;
         binQuats[binOff] = q[0];
         binQuats[binOff + 1] = q[1];
         binQuats[binOff + 2] = q[2];
@@ -1191,15 +1308,15 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
 
 /**
  * Encodes a binary pose table buffer:
- * [u32 frame_count, u32 fps=30, u32 bone_count=12] + [f32; 4] * (frame_count * 12) little-endian.
+ * [u32 frame_count, u32 fps=30, u32 bone_count=28] + [f32; 4] * (frame_count * 28) little-endian.
  */
 export function encodePoseTableBinary(frames, binQuats) {
   const headerBytes = 12;
-  const payloadBytes = frames * TIER1_BONES.length * 4 * 4;
+  const payloadBytes = frames * GAMEPLAY_28_BONES.length * 4 * 4;
   const buf = Buffer.allocUnsafe(headerBytes + payloadBytes);
   buf.writeUInt32LE(frames, 0);
   buf.writeUInt32LE(FPS, 4);
-  buf.writeUInt32LE(TIER1_BONES.length, 8);
+  buf.writeUInt32LE(GAMEPLAY_28_BONES.length, 8);
   for (let i = 0; i < binQuats.length; i += 1) {
     buf.writeFloatLE(binQuats[i], headerBytes + i * 4);
   }

@@ -1,5 +1,6 @@
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type ArenaSizePreset = 'small' | 'normal' | 'large';
+export type HighContrastMode = 'off' | 'on';
 
 export const ARENA_SIZE_SCALES: Record<ArenaSizePreset, number> = {
   small: 0.78,
@@ -11,6 +12,8 @@ export interface BonkimalsSettings {
   graphicsQuality: GraphicsQuality;
   cameraSensitivity: number;
   arenaSize: ArenaSizePreset;
+  highContrast: HighContrastMode;
+  gamepadDeadzone: number;
 }
 
 export const BONKIMALS_SETTINGS_STORAGE_KEY = 'bonkimals_settings_v1';
@@ -19,6 +22,8 @@ export const DEFAULT_BONKIMALS_SETTINGS: BonkimalsSettings = {
   graphicsQuality: 'medium',
   cameraSensitivity: 1.0,
   arenaSize: 'normal',
+  highContrast: 'off',
+  gamepadDeadzone: 0.18,
 };
 
 function clampSensitivity(val: unknown): number {
@@ -36,6 +41,16 @@ function normalizeArenaSize(val: unknown): ArenaSizePreset {
   return DEFAULT_BONKIMALS_SETTINGS.arenaSize;
 }
 
+function normalizeHighContrast(val: unknown): HighContrastMode {
+  if (val === 'on' || val === 'off') return val;
+  return DEFAULT_BONKIMALS_SETTINGS.highContrast;
+}
+
+function normalizeGamepadDeadzone(val: unknown): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? val : DEFAULT_BONKIMALS_SETTINGS.gamepadDeadzone;
+  return Math.max(0.05, Math.min(0.40, Math.round(n * 100) / 100));
+}
+
 export function loadBonkimalsSettings(): BonkimalsSettings {
   if (typeof window === 'undefined') return { ...DEFAULT_BONKIMALS_SETTINGS };
   try {
@@ -46,6 +61,8 @@ export function loadBonkimalsSettings(): BonkimalsSettings {
       graphicsQuality: normalizeQuality(parsed.graphicsQuality),
       cameraSensitivity: clampSensitivity(parsed.cameraSensitivity),
       arenaSize: normalizeArenaSize(parsed.arenaSize),
+      highContrast: normalizeHighContrast(parsed.highContrast),
+      gamepadDeadzone: normalizeGamepadDeadzone(parsed.gamepadDeadzone),
     };
   } catch {
     return { ...DEFAULT_BONKIMALS_SETTINGS };
@@ -57,6 +74,8 @@ export function saveBonkimalsSettings(next: BonkimalsSettings): BonkimalsSetting
     graphicsQuality: normalizeQuality(next.graphicsQuality),
     cameraSensitivity: clampSensitivity(next.cameraSensitivity),
     arenaSize: normalizeArenaSize(next.arenaSize),
+    highContrast: normalizeHighContrast(next.highContrast),
+    gamepadDeadzone: normalizeGamepadDeadzone(next.gamepadDeadzone),
   };
   if (typeof window !== 'undefined') {
     try {

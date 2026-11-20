@@ -121,20 +121,29 @@ Kế thừa nhất quán từ **`src/theme.ts`** kết hợp `.agents/skills/fro
 - **PHASE 4 (Đồng bộ Cá nhân hóa & HUD trận đấu):**
   - Truyền `selectedPlushieId`, `selectedColor`, `selectedAccessory` vào 3D, 2.5D Canvas và `ResultsPodium`.
 
-### WAVE 2 & WAVE 3 — Facelift Anima Arena & Faction Survival
+### WAVE 2 — Facelift Anima Arena *(Faction Survival đã nghỉ hưu theo `AGENTS.md`)*
 - **PHASE 5 (`Anima Arena` Facelift):** Đưa đấu trường 3D làm nền Live Diorama cho màn hình Start/Lobby, đặt quái thú 3D đứng trực tiếp trên sàn trung tâm để xoay 360°, gom chọn tướng/chế độ vào 2 Floating Side Panels theo `src/theme.ts`.
-- **PHASE 6 (`Faction Survival` Facelift):** Đưa bản đồ chiến trường demo 60fps làm nền Start screen, gom chọn phe/tướng vào Floating Side Panels, thống nhất HUD sạch gọn.
 
-### Cổng Kiểm Tra Nghiệm Thu Cuối Cùng (`GATE-1` → `GATE-9`)
+### Bổ Sung Bắt Buộc Từ `UX_IMPROVEMENT_PLAN.md` (v2.0 — Chuẩn Party Animals)
+- **PHASE 6 (Animation Click Chuột, Kích Thước Thú & Hitstop):**
+  - Áp dụng **Client-Side Action Latch** (`260–420ms`) cho `punch_l`/`punch_r` (LMB tap), `grab` (LMB hold), `kick` (RMB), `dropkick` (Space+RMB), `headbutt` (Wheel) trong `StageActorManager.ts` + `PlushieAnimationController.ts` + `rigPoseMath.ts` để tay/chân vung rõ biên độ `< 16ms` không bị ghi đè bởi `idle`/`walk`.
+  - Thay `rig.group.scale.setScalar(0.75)` cố định bằng `SPECIES_VISUAL_SCALE` (`0.86–1.04`, trung bình `0.92`) kèm Hitstop `45ms` và đồng bộ cử động tay/chân sang `ObliqueArena25D.tsx`.
+- **PHASE 7 (Thanh Progress Bar "Người & Chó" — `BonkimalsProgressBar.tsx`):**
+  - Xây dựng thanh tiến độ có **Người & Chú Chó Bơ (Corgi)** chạy/đuổi nhau trên track bo tròn, có dấu chân, bụi khói, mốc milestone, trạng thái `stalled` khi lag mạng, ăn mừng `100%`, tương tác click "Gâu!", hỗ trợ Dark/Light & `prefers-reduced-motion`.
+  - Tích hợp vào màn hình vào trận (`BonkimalsRoomPage.tsx`), chuyển hiệp (`PartyCupManager.tsx`) và `BonkimalsTutorialModal.tsx`.
+
+### Cổng Kiểm Tra Nghiệm Thu Cuối Cùng (`GATE-1` → `GATE-11`)
 1. **GATE-1:** Title Screen hiển thị Live 3D Diorama toàn màn hình + nút Pill góc trái, `0` hộp Card che giữa sân.
-2. **GATE-2:** Lobby đặt nhân vật toàn thân trực tiếp trên sân 3D; kéo trực tiếp xoay 360° mượt; không có slider/chú thích thừa/nút `[Vui/Húc/Choáng/Thắng]`; Panel phải có Thumbnail map.
-3. **GATE-3 (60fps Zero-Jank):** Di chuyển chạy trong `requestAnimationFrame` đọc `renderStateRef`, không gọi React `setState` mỗi frame di chuyển; nhân vật xoay mặt & bước chân lạch bạch có bóng đổ.
-4. **GATE-4 (`3D ⇄ 2.5D`):** Chuyển đổi tức thì giữa 3D phối cảnh `44°` và 2.5D Oblique Canvas không lỗi WebGL/Console, không reset điểm/timer.
+2. **GATE-2:** Lobby đặt nhân vật toàn thân trực tiếp trên sân 3D; kéo trực tiếp xoay 360° mượt + click-to-boop phản hồi; không có slider/chú thích thừa/nút `[Vui/Húc/Choáng/Thắng]`; Panel phải có Thumbnail map.
+3. **GATE-3 (60fps Zero-Jank & Click-to-Animate):** Di chuyển chạy trong `requestAnimationFrame` đọc `renderStateRef`, không gọi React `setState` mỗi frame; click LMB/RMB/Space+RMB thấy rõ tay/chân vung có lực ở cả 3D và 2.5D; kích thước thú đạt chuẩn `0.86–1.04`.
+4. **GATE-4 (`3D ⇄ 2.5D` & WebGL Recovery):** Chuyển đổi tức thì giữa 3D phối cảnh `44°` và 2.5D Oblique Canvas không lỗi WebGL/Console, không rò rỉ VRAM, không reset điểm/timer.
 5. **GATE-5 (Gameplay Độc Bản):** 8 tuyệt chiêu `Skill E`, thoát choáng chủ động, `Chaos Cards`, 3 mode, 6 map, `Party Cup` hoạt động đầy đủ với Bot.
-6. **GATE-6 (Responsive & Theme):** `320×568` & `1280×800` không cuộn ngang (`scrollWidth <= innerWidth`), đẹp ở cả Light và Dark mode.
-7. **GATE-7:** `npm run typecheck` (`0` lỗi).
-8. **GATE-8:** `.\node_modules\.bin\eslint.cmd` sạch `0` errors, `0` warnings.
-9. **GATE-9:** `npm test -- --run` & `npm run build` pass 100%.
+6. **GATE-6 (Progress Bar Người & Chó):** `BonkimalsProgressBar` hoạt động mượt ở `0%–100%`, trạng thái `stalled`, ăn mừng đích đến và tôn trọng `prefers-reduced-motion`.
+7. **GATE-7 (Responsive, Edge Cases & Theme):** `320×568` & `1280×800` không cuộn ngang (`scrollWidth <= innerWidth`), đẹp ở cả Light và Dark mode; reset sạch input khi `window.blur`/`visibilitychange`.
+8. **GATE-8:** `npm run check:deps` & `npm run typecheck` (`0` lỗi).
+9. **GATE-9:** `npm run lint` sạch `0` errors, `0` warnings.
+10. **GATE-10:** `npm test -- --run` & `npm run build` pass 100%.
+11. **GATE-11:** Backend Rust CI (`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`, `wasm32` check) pass 100%.
 
 ---
 

@@ -27,6 +27,10 @@ export class StageCamera {
   private koTargetZ = 0;
   private orbitYaw = 0;
   private orbitPitch = DEFAULT_ORBIT_PITCH;
+  private fovPunchRemaining = 0;
+  private fovPunchDuration = 0.28;
+  private fovPunchDelta = 0;
+  private baseFov = 38;
 
   startMatchIntro(reducedMotion: boolean): void {
     this.introProgress = reducedMotion ? 1.0 : 0.0;
@@ -65,6 +69,16 @@ export class StageCamera {
     this.koPulseRemaining = 0.55;
     this.koTargetX = sx;
     this.koTargetZ = sz;
+    this.triggerFovPunch(5.5, 0.42, reducedMotion);
+  }
+
+  triggerFovPunch(deltaDeg: number, durationSec = 0.28, reducedMotion = false): void {
+    if (reducedMotion || !Number.isFinite(deltaDeg) || !Number.isFinite(durationSec) || durationSec <= 0) {
+      return;
+    }
+    this.fovPunchDelta = Math.max(-8, Math.min(10, deltaDeg));
+    this.fovPunchDuration = Math.max(0.08, Math.min(1.0, durationSec));
+    this.fovPunchRemaining = this.fovPunchDuration;
   }
 
   getKoTimeScale(): number {
@@ -105,6 +119,18 @@ export class StageCamera {
     if (this.koPulseRemaining > 0) {
       this.koPulseRemaining = Math.max(0, this.koPulseRemaining - safeDt);
     }
+    if (this.fovPunchRemaining > 0) {
+      this.fovPunchRemaining = Math.max(0, this.fovPunchRemaining - safeDt);
+      const t = this.fovPunchRemaining / Math.max(0.08, this.fovPunchDuration);
+      const nextFov = this.baseFov + this.fovPunchDelta * Math.sin(t * Math.PI);
+      if (Math.abs(camera.fov - nextFov) > 0.05) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
+    } else if (Math.abs(camera.fov - this.baseFov) > 0.05) {
+      camera.fov += (this.baseFov - camera.fov) * (1 - Math.exp(-8 * safeDt));
+      camera.updateProjectionMatrix();
+    }
 
     const hasFiniteBounds =
       framing.activeCount > 0 &&
@@ -119,7 +145,9 @@ export class StageCamera {
         : 4.5;
     const spread = Number.isFinite(rawSpread) ? rawSpread : 4.5;
 
-    let targetZoom = Math.max(0.76, Math.min(1.38, 0.72 + spread * 0.062));
+    // Dramatic close-in framing during 1v1 duels (Party Animals finals feel)
+    const minZoom = framing.activeCount <= 2 && spread < 5.0 ? 0.68 : 0.76;
+    let targetZoom = Math.max(minZoom, Math.min(1.38, 0.72 + spread * 0.062));
     const groupMidX = hasFiniteBounds ? (framing.minX + framing.maxX) * 0.5 : 0;
     const groupMidZ = hasFiniteBounds ? (framing.minZ + framing.maxZ) * 0.5 : 0;
     let targetX =
@@ -194,7 +222,7 @@ export class StageCamera {
 
     this.camLookAtX += (targetX * 0.4 - this.camLookAtX) * lookAlpha;
     this.camLookAtZ += (targetZCenter * 0.35 - this.camLookAtZ) * lookAlpha;
-    camera.lookAt(this.camLookAtX, 0, this.camLookAtZ);
+    camera.lookAt(this.camLookAtX, 0.8, this.camLookAtZ);
   }
 
   private computeAspectZoom(aspect: number): number {

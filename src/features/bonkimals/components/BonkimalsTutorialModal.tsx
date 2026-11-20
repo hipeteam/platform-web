@@ -78,6 +78,30 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     feedbackVi: 'Sẵn sàng vào đấu trường Bonkimals!',
     feedbackEn: 'Ready for the Bonkimals arena!',
   },
+  {
+    id: 'arena_chaos',
+    titleVi: '5. Sàn Đấu, Thẻ Rối & Môi Trường',
+    titleEn: '5. Arena Maps, Chaos Cards & Environment',
+    descVi: 'Tùy chọn bản đồ và kích thước sàn đấu trong phòng chờ. Trận đấu có thẻ Rối (Chaos Card) ngẫu nhiên thay đổi quy tắc, hiệu ứng môi trường hoặc cấp béquip. Theo dõi bảng chỉ số và màn hình thoát circulator để biết trạng thái.',
+    descEn: 'Choose map and arena size in the lobby. Matches feature random Chaos Cards that change rules, environment effects, or power-ups. Watch the scoreboard and exit-circulator screen for status.',
+    keys: ['Lobby Map Picker', 'Arena Size Toggle', 'Chaos Card Banner'],
+    practiceLabelVi: 'Thử Thẻ Rối',
+    practiceLabelEn: 'Test Chaos Cards',
+    feedbackVi: 'Sẵn sàng đối phó mọi sàn đấu!',
+    feedbackEn: 'Ready for any arena!',
+  },
+  {
+    id: 'settings_remap',
+    titleVi: '6. Cài đặt, Nhóm Phím & Vùng Chết Tay Cầm',
+    titleEn: '6. Settings, Keymap & Gamepad Deadzone',
+    descVi: 'Tạm dừng (ESC) để vào Cài đặt: điều chỉnh Đồ hoạ, Độ nhạy camera, Chế độ cao tương phản, Nhóm phím và Vùng chết tay cầm. Lưu ưu tiên vào trình duyệt.',
+    descEn: 'Pause (ESC) to open Settings: adjust Graphics, Camera Sensitivity, High Contrast, Keymap and Gamepad Deadzone. Preferences saved to browser.',
+    keys: ['ESC (Settings)', 'Slider / Toggle', 'Remap Dialog'],
+    practiceLabelVi: 'Thử Cài đặt',
+    practiceLabelEn: 'Test Settings',
+    feedbackVi: 'Tùy chỉnh xong — tiến vào đấu trường!',
+    feedbackEn: 'Settings tuned — enter the arena!',
+  },
 ];
 
 export interface TutorialState {
@@ -109,7 +133,7 @@ export function createInitialTutorialState(): TutorialState {
 
 export function resolveAutoTutorialStep(remainingSec: number): number {
   const elapsed = Math.max(0, TUTORIAL_DURATION_SEC - remainingSec);
-  return Math.min(TUTORIAL_STEPS.length - 1, Math.floor(elapsed / 11));
+  return Math.min(TUTORIAL_STEPS.length - 1, Math.floor(elapsed / 7));
 }
 
 export function tutorialReducer(state: TutorialState, action: TutorialReducerAction): TutorialState {
@@ -280,7 +304,7 @@ export function BonkimalsTutorialModal({
               key={st.id}
               size="small"
               clickable
-              label={`${idx + 1}/4`}
+              label={`${idx + 1}/${TUTORIAL_STEPS.length}`}
               color={idx === state.stepIdx ? 'primary' : state.practiced[st.id] ? 'success' : 'default'}
               variant={idx === state.stepIdx ? 'filled' : 'outlined'}
               onClick={() => dispatch({ type: 'JUMP', index: idx })}

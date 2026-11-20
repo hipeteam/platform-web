@@ -35,9 +35,10 @@ import { ARENA_MAP_IDS, LobbySettingsPanel } from '../components/LobbySettingsPa
 import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { PauseSettingsModal } from '../components/PauseSettingsModal';
+import { RemapButtons } from '../components/RemapButtons';
 import { StageErrorBoundary } from '../components/StageErrorBoundary';
 import { burstConfetti } from '../components/ParticleSystem';
-import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
+import { BonkimalsTutorialModal, isTutorialCompleted } from '../components/BonkimalsTutorialModal';
 import { useBonkimalsInput } from '../hooks/useBonkimalsInput';
 import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
 import { buildHudFromRoomSnapshot, normalizeBmPhase, resolveBmMapId, useRoomMatchLoop } from '../hooks/useRoomMatchLoop';
@@ -49,6 +50,7 @@ import {
   saveBonkimalsSettings,
   type BonkimalsSettings,
 } from '../lib/bonkimalsSettings';
+import { loadKeymap, resetKeymap, saveKeymap, type KeyMap } from '../lib/bonkimalsKeymap';
 import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -170,6 +172,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const vi = lang === 'vi';
   const { muted, toggle: toggleMute } = useMuted();
   const reducedMotion = useReducedMotion();
+  const compact = reducedMotion;
   const { renderMode, setRenderMode, webglSupported } = useRenderMode();
 
   const [room, setRoom] = React.useState<HCRoomInfo | null>(null);
@@ -181,6 +184,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [tutorialOpen, setTutorialOpen] = React.useState(false);
   const [pauseOpen, setPauseOpen] = React.useState(false);
   const [settings, setSettings] = React.useState<BonkimalsSettings>(loadBonkimalsSettings);
+  const [keymap, setKeymap] = React.useState<KeyMap>(loadKeymap);
+  const [keymapOpen, setKeymapOpen] = React.useState(false);
   const [mobileTab, setMobileTab] = React.useState<'character' | 'match'>('character');
 
   const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
@@ -278,6 +283,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     };
   }, []);
 
+  React.useEffect(() => {
+    if (!isTutorialCompleted()) setTutorialOpen(true);
+  }, []);
+
   const socket = useBonkimalsSocket({
     roomCode,
     enabled: !!roomCode && !isLocalBotRoom && Boolean(room?.you_are_member),
@@ -353,6 +362,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     arenaContainerRef,
     emitSocketAction: socket.sendAction,
     emitEmote: socket.sendEmote,
+    keymap,
+    gamepadDeadzone: settings.gamepadDeadzone,
   });
 
   const { startLocalMatch, stopLocalSimulation } = useRoomMatchLoop({
@@ -381,6 +392,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     sendRawInput: socket.sendRawInput,
     pollCombinedInput: input.pollCombinedInput,
     rumble: input.rumble,
+    stopRumble: input.stopRumble,
     setHud,
     onLocalMatchStarted: () => setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev)),
   });
@@ -398,6 +410,18 @@ export function BonkimalsRoomPage(): React.JSX.Element {
 
   const handleSettingsChange = React.useCallback((next: BonkimalsSettings) => {
     setSettings(saveBonkimalsSettings(next));
+  }, []);
+
+  const handleKeymapChange = React.useCallback((action: string, key: string) => {
+    const normalized = key.trim();
+    if (!normalized) return;
+    const next = { ...keymap, [action]: normalized };
+    setKeymap(next);
+    saveKeymap(next);
+  }, [keymap]);
+
+  const handleResetKeymap = React.useCallback(() => {
+    setKeymap(resetKeymap());
   }, []);
 
   const players = room?.players ?? [];
@@ -786,6 +810,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           busy={busy}
           skillsEnabled={skillsEnabled}
           reducedMotion={reducedMotion}
+          compact={compact}
+          highContrast={settings.highContrast === 'on'}
           selectedPlushieId={selectedPlushieId}
           selectedColor={selectedColor}
           selectedAccessory={selectedAccessory}
@@ -826,22 +852,32 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         </DialogActions>
       </Dialog>
 
-      <PauseSettingsModal
-        open={pauseOpen}
+<PauseSettingsModal
+          open={pauseOpen}
+          vi={vi}
+          muted={muted}
+          settings={settings}
+          onResume={() => setPauseOpen(false)}
+          onToggleMute={toggleMute}
+          onSettingsChange={handleSettingsChange}
+          onOpenTutorial={() => {
+            setPauseOpen(false);
+            setTutorialOpen(true);
+          }}
+          onLeaveRoom={() => {
+            setPauseOpen(false);
+            setConfirmLeave(true);
+          }}
+          onOpenRemap={() => setKeymapOpen(true)}
+        />
+
+      <RemapButtons
+        open={keymapOpen}
         vi={vi}
-        muted={muted}
         settings={settings}
-        onResume={() => setPauseOpen(false)}
-        onToggleMute={toggleMute}
-        onSettingsChange={handleSettingsChange}
-        onOpenTutorial={() => {
-          setPauseOpen(false);
-          setTutorialOpen(true);
-        }}
-        onLeaveRoom={() => {
-          setPauseOpen(false);
-          setConfirmLeave(true);
-        }}
+        onClose={() => setKeymapOpen(false)}
+        onKeymapChange={handleKeymapChange}
+        onResetKeymap={handleResetKeymap}
       />
 
       <BonkimalsTutorialModal
@@ -850,6 +886,27 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         reducedMotion={reducedMotion}
         onClose={() => setTutorialOpen(false)}
       />
+
+      {hud?.phase === 'FINISHED' && (
+        <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(15, 23, 42, 0.05)', border: '1px dashed', borderColor: 'divider' }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em', color: 'text.secondary' }}>
+            {vi ? 'MẪU LẠI TRẬN ĐẤU' : 'POST-MATCH TIPS'}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6, mb: 1 }}>
+            {vi
+              ? 'Thử nghiệm tổ hợp Đấm + Đá bay để gây Dizzy nhanh, giữ LMB để Túm đối thủ trước khi Ném, và nhấn R để tung Chiêu đặc biệt trong khoảnh khắc quyết định.'
+              : 'Try Punch + Drop Kick combos to build Dizzy fast, Hold LMB to Grab rivals before Throwing, and press R to unleash your Signature Skill at key moments.'}
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setTutorialOpen(true)}
+            sx={{ borderRadius: '999px', fontWeight: 800 }}
+          >
+            {vi ? 'Xem lại Hướng dẫn' : 'Review Tutorial'}
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 }

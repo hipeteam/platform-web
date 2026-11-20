@@ -11,7 +11,7 @@ import { useReducedMotion } from '../lib/useReducedMotion';
 import { spatialAudio } from '../engine/audio';
 import { StagePipeline, detectSoftwareGPU } from './StagePipeline';
 import { StageCamera } from './StageCamera';
-import { ArenaRenderer } from './ArenaRenderer';
+import { ArenaRenderer, getFloorSurfaceYByMapId } from './ArenaRenderer';
 import { VfxSystem } from './VfxSystem';
 import { createSoftShadowTexture, StageActorManager } from './StageActorManager';
 import { shortestAngleDiff, worldToScene, type BonkimalsDiorama3DProps } from './dioramaTypes';
@@ -148,7 +148,7 @@ export function BonkimalsStage({
     const lobbyShadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, color: 0x0f172a, transparent: true, opacity: 0.45, depthWrite: false });
     const lobbyShadow = new THREE.Mesh(shadowGeo, lobbyShadowMat);
     lobbyShadow.rotation.x = -Math.PI / 2;
-    lobbyShadow.position.set(0, 0.065, 0.55);
+    lobbyShadow.position.set(0, 0.065, 0.55); // Will be updated with floorY in lobby render
     lobbyShadow.visible = false;
     scene.add(lobbyShadow);
 
@@ -229,6 +229,7 @@ export function BonkimalsStage({
           vfx.pruneDizzyStars(new Set());
           stageCam.updateLobby(camera);
           arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
+          const floorY = getFloorSurfaceYByMapId(mapIdRef.current);
           lobbyShadow.visible = true;
 
           const sel = lobbySelRef.current;
@@ -240,11 +241,12 @@ export function BonkimalsStage({
               ? new PlushieRigV2(def, sel.customColor, { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry })
               : createPlushie3DMesh(def, sel.customColor, activeStyle);
             lobbyRig.group.scale.setScalar(0.8);
-            lobbyRig.group.position.set(0, 0.06, 0.55);
+            lobbyRig.group.position.set(0, floorY, 0.55);
             scene.add(lobbyRig.group);
             lobbyRigKey = desiredKey;
           }
           lobbyRig.setAccessory(sel.accessory);
+          lobbyShadow.position.set(0, floorY + 0.005, 0.55);
           if (!draggingRef.current.active && Math.abs(lobbyVelRef.current) > 0.001) {
             lobbyYawRef.current += lobbyVelRef.current * dt;
             lobbyVelRef.current *= Math.pow(0.04, dt);
@@ -262,6 +264,7 @@ export function BonkimalsStage({
           arena.updateForLobbyOrTitle(isDark, mapIdRef.current);
 
           const seen = new Set<string>();
+          const floorY = getFloorSurfaceYByMapId(mapIdRef.current);
           DEMO_BOTS.forEach((bot, idx) => {
             seen.add(bot.id);
             const actor = actorMgr.getOrCreateActor(
@@ -278,9 +281,9 @@ export function BonkimalsStage({
             const speed = Math.hypot(dx, dy) / Math.max(dt, 0.016);
             actor.yaw += shortestAngleDiff(actor.yaw, Math.atan2(dx, dy)) * Math.min(1, dt * 12);
             const pos = worldToScene(actor.x, actor.y);
-            actor.rig.group.position.set(pos.sx, 0.06, pos.sz);
+            actor.rig.group.position.set(pos.sx, floorY, pos.sz);
             actor.rig.group.rotation.y = actor.yaw;
-            actor.shadow.position.set(pos.sx, 0.065, pos.sz);
+            actor.shadow.position.set(pos.sx, floorY + 0.005, pos.sz);
             if (actor.rigV2) {
               actor.rigV2.updateFrame({ dt, timeSec: t, actionState: 'walk', speed: reduced ? 0 : Math.min(1.8, speed * 0.25), vx: dx / dt, vz: dy / dt, yaw: actor.yaw, reducedMotion: reduced });
             } else {
@@ -310,7 +313,7 @@ export function BonkimalsStage({
             frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
             camera, container, overlayRef.current,
             { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, actorCount: frame?.players.length ?? 1 },
-            vfx, stageCam,
+            vfx, stageCam, gameModeRef.current as any,
           );
           vfx.update(dt);
           vfx.getShakeOffset(shakeVec);

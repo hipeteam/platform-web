@@ -86,6 +86,8 @@ export interface MatchHudOverlayProps {
   recentEmote: ActiveEmoteToast | null;
   chargeProgress: number;
   inputModeOverride?: DeviceInputMode;
+  compact?: boolean;
+  highContrast?: boolean;
   onJoystickMove: (dx: number, dy: number) => void;
   onTriggerAction: (action: BonkimalsAction) => void;
   onHoldAction: (flag: number, pressed: boolean) => void;
@@ -102,7 +104,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
     vi, hud, meId, busy, skillsEnabled, reducedMotion,
     selectedPlushieId, selectedColor, selectedAccessory,
     emoteWheelOpen, recentEmote, chargeProgress, inputModeOverride,
-    onJoystickMove, onTriggerAction, onHoldAction,
+    compact, highContrast, onJoystickMove, onTriggerAction, onHoldAction,
     onToggleEmoteWheel, onSelectEmote, onCloseEmoteWheel,
     onQuickRematch, onRestart, onBackToLobby,
   } = props;
@@ -188,9 +190,9 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                 label={`${safeGlyph} ${colorKey ? colorKey.toUpperCase() : ''}${safeShapeName ? ` · ${safeShapeName}` : ''}`}
                 sx={{
                   fontWeight: 900, fontSize: '0.72rem',
-                  bgcolor: safeMeta?.surface ?? '#FFD43B',
+                  bgcolor: highContrast ? '#ffffff' : (safeMeta?.surface ?? '#FFD43B'),
                   color: '#0b1220',
-                  border: '1.5px solid #ffffff',
+                  border: highContrast ? '2.5px solid #000000' : '1.5px solid #ffffff',
                 }}
               />
             )}
@@ -212,7 +214,14 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                 label={hud.waterAlert
                   ? (vi ? '🌊 Nước dâng!' : '🌊 Rising Water!')
                   : (vi ? `⚠️ Vòng thu ${hud.zoneShrinkPercent}%` : `⚠️ Zone -${hud.zoneShrinkPercent}%`)}
-                sx={{ fontWeight: 900, fontSize: '0.7rem' }}
+                sx={{
+                  fontWeight: 900, fontSize: '0.7rem',
+                  ...(highContrast && {
+                    bgcolor: '#ffffff',
+                    color: '#b91c1c',
+                    border: '2.5px solid #b91c1c',
+                  }),
+                }}
               />
             )}
 
@@ -257,7 +266,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       </Box>
 
       {/* Top-Left Live Scoreboard */}
-      {hud.phase !== 'FINISHED' && ((hud.playerRoster && hud.playerRoster.length > 0) || hud.placements.length > 0) && (
+      {!compact && hud.phase !== 'FINISHED' && ((hud.playerRoster && hud.playerRoster.length > 0) || hud.placements.length > 0) && (
         <Paper
           data-testid="bonkimals-live-scoreboard"
           elevation={0}
@@ -327,7 +336,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       )}
 
       {/* Top-Right Kill-Feed Toasts */}
-      {hud.phase !== 'FINISHED' && hud.killFeed && hud.killFeed.length > 0 && (
+      {!compact && hud.phase !== 'FINISHED' && hud.killFeed && hud.killFeed.length > 0 && (
         <Stack
           data-testid="bonkimals-kill-feed"
           spacing={0.5}
@@ -371,17 +380,19 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         showBonk={showBonk}
       />
 
-      <PhaseBanner
-        state={hud.phase}
-        safeColor={hud.safeColor}
-        safeLabel={safeGlyph || (colorKey ? colorKey.slice(0, 1).toUpperCase() : '')}
-        roundNumber={hud.roundNumber}
-        roundWinnerName={hud.roundWinnerName}
-        activeChaosCard={hud.activeChaosCard}
-        vi={vi}
-      />
+      {!compact && (
+        <PhaseBanner
+          state={hud.phase}
+          safeColor={hud.safeColor}
+          safeLabel={safeGlyph || (colorKey ? colorKey.slice(0, 1).toUpperCase() : '')}
+          roundNumber={hud.roundNumber}
+          roundWinnerName={hud.roundWinnerName}
+          activeChaosCard={hud.activeChaosCard}
+          vi={vi}
+        />
+      )}
 
-      <ChaosCardOverlay card={hud.activeChaosCard ?? null} reducedMotion={reducedMotion} topOffset={74} />
+      {!compact && <ChaosCardOverlay card={hud.activeChaosCard ?? null} reducedMotion={reducedMotion} topOffset={74} />}
 
       {showAnimDebug && <AnimationDebugPanel />}
 
@@ -430,7 +441,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       />
 
       {/* Bottom Controls: Touch-only HUD on coarse-pointer devices; non-clickable key-cap hints on Desktop */}
-      {hud.phase !== 'FINISHED' && !isTouchMode && (
+      {hud.phase !== 'FINISHED' && !isTouchMode && !compact && (
         <DesktopKeyHints
           vi={vi}
           skillsEnabled={skillsEnabled}

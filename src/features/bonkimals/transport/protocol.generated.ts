@@ -6,7 +6,7 @@ export type BMMapId = "steaming_dimsum_table" | "floating_ducky_tub" | "gummy_sp
 
 export type BMActionType = "move" | "jump" | "dash" | "slap" | "grab" | "throw" | "skill" | "taunt" | "mash" | "ledge_grab" | "haunt" | "none";
 
-export type BMPlayerState = "idle" | "running" | "jumping" | "dashing" | "slapping" | "grabbing" | "throwing" | "tumbling" | "ragdoll" | "recovering" | "stunned" | "ledge_hanging" | "ledge_climbing" | "eliminated" | "ghost";
+export type BMPlayerState = "idle" | "running" | "jumping" | "dashing" | "slapping" | "grabbing" | "throwing" | "tumbling" | "ragdoll" | "recovering" | "stunned" | "ledge_hanging" | "ledge_climbing" | "eliminated" | "ghost" | "crouching" | "flinch_front" | "flinch_back" | "flinch_left" | "flinch_right" | "flinch_front_left" | "flinch_front_right" | "flinch_back_left" | "flinch_back_right" | "stagger" | "launch_front" | "launch_back" | "launch_up" | "tumble" | "wall_splat" | "ground_bounce" | "ko_front" | "ko_back" | "ko_side";
 
 export type BMPhase = "lobby" | "countdown" | "scramble" | "round_end" | "match_end";
 
@@ -32,7 +32,7 @@ export type GhostSnapshot = { id: string, player_id: string, position: [number, 
 
 export type ServerMessage = { message_type: ServerMessageType, payload: Record<string, any>, };
 
-export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_used" | "item_dropped" | "ghost_haunt" | "emote_triggered" | "server_restarting";
+export type ServerMessageType = "welcome" | "room_state" | "player_joined" | "player_left" | "input_ack" | "snapshot" | "phase_change" | "round_end" | "match_end" | "error" | "ping" | "pong" | "chaos_card" | "skill_triggered" | "item_spawned" | "item_picked_up" | "item_used" | "item_dropped" | "ghost_haunt" | "emote_triggered" | "server_restarting" | "hit_pause" | "screen_shake";
 
 export type ClientMessage = { message_type: ClientMessageType, payload: Record<string, any>, };
 

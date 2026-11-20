@@ -21,6 +21,38 @@ export function computeKnockoutScaleRatio(zone: { minX: number; maxX: number } |
   return Math.max(0.32, Math.min(1.15, spanX / 12));
 }
 
+export const KNOCKOUT_STAGE_HEIGHT = 1.35;
+export const KNOCKOUT_STAGE_THICKNESS = 0.6;
+export const KNOCKOUT_FLOOR_SURFACE_Y = KNOCKOUT_STAGE_HEIGHT + KNOCKOUT_STAGE_THICKNESS * 0.5;
+
+export const COLOR_RUSH_TILE_Y = -0.08;
+export const COLOR_RUSH_TILE_THICKNESS = 0.28;
+export const COLOR_RUSH_FLOOR_SURFACE_Y = COLOR_RUSH_TILE_Y + COLOR_RUSH_TILE_THICKNESS * 0.5;
+
+export const CANDY_RUSH_FLOOR_Y = -0.14;
+export const CANDY_RUSH_FLOOR_THICKNESS = 0.25;
+export const CANDY_RUSH_FLOOR_SURFACE_Y = CANDY_RUSH_FLOOR_Y + CANDY_RUSH_FLOOR_THICKNESS * 0.5;
+
+export function getActiveFloorSurfaceY(mode: HCGameMode): number {
+  switch (mode) {
+    case 'plushie_knockout':
+      return KNOCKOUT_FLOOR_SURFACE_Y;
+    case 'color_rush':
+      return COLOR_RUSH_FLOOR_SURFACE_Y;
+    case 'gummy_candy_rush':
+      return CANDY_RUSH_FLOOR_SURFACE_Y;
+    default:
+      return KNOCKOUT_FLOOR_SURFACE_Y;
+  }
+}
+
+export function getFloorSurfaceYByMapId(mapId: HCMapId): number {
+  const map = getMap(mapId);
+  if (!map) return KNOCKOUT_FLOOR_SURFACE_Y;
+  const mode = map.mode === 'party_cup' ? 'plushie_knockout' : map.mode;
+  return getActiveFloorSurfaceY(mode as HCGameMode);
+}
+
 export function computeRisingWaterLevel(
   mapId: string,
   zone: { minX: number; maxX: number; waterLevel?: number } | null | undefined,
@@ -139,9 +171,9 @@ export class ArenaRenderer {
     this.knockoutGroup.visible = false;
 
     // Raised stage platform — clearly elevated above the void so ring-outs are legible.
-    const stageHeight = 1.35;
+    const stageHeight = KNOCKOUT_STAGE_HEIGHT;
     const stageRadius = 5.6;
-    const stageThickness = 0.6;
+    const stageThickness = KNOCKOUT_STAGE_THICKNESS;
 
     // Top deck.
     this.koPlatform = new THREE.Mesh(

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { getActiveFloorSurfaceY } from './ArenaRenderer';
 import { PLUSHIES, type HCPlushieAccessory } from '../theme';
+import type { HCGameMode } from '../types';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PlushieRigV2 } from './PlushieRigV2';
 import { resolveClipNameForAction, selectPlushieLod } from './rigPoseMath';
@@ -82,11 +84,14 @@ export class StageActorManager {
     if (existing && existing.rigKey === key) return existing;
     if (existing) this.removeActor(id);
 
+    const SPECIES_VISUAL_SCALE: Record<string, number> = {
+      bu: 1.04, bo: 0.94, miu: 0.90, mochi: 0.90, bep: 0.92, com: 0.86, bong: 0.95, hatde: 0.93,
+    };
     const def = PLUSHIES.find((p) => p.id === pId) ?? PLUSHIES[0];
     const rigV2 = style === '3d-glb' ? new PlushieRigV2(def, pColor, telemetry) : null;
     const rig: Plushie3DRig = rigV2 ?? createPlushie3DMesh(def, pColor, style);
     rig.setAccessory(pAcc);
-    rig.group.scale.setScalar(0.75);
+    rig.group.scale.setScalar(SPECIES_VISUAL_SCALE[pId] ?? 0.92);
     this.scene.add(rig.group);
 
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -98,7 +103,7 @@ export class StageActorManager {
     });
     const shadow = new THREE.Mesh(this.shadowGeo, shadowMat);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.07;
+    shadow.position.y = 0.07; // Will be overridden by syncMatchPlayers or lobby render with correct floorY
     this.scene.add(shadow);
 
     let labelEl: HTMLDivElement | null = null;
@@ -180,6 +185,7 @@ export class StageActorManager {
     telemetry: FurShellTelemetryOptions,
     vfx: VfxSystem,
     stageCam: StageCamera,
+    gameMode: HCGameMode = 'plushie_knockout',
   ): GroupFramingInput {
     const seen = new Set<string>();
     let minX = Infinity;
@@ -225,31 +231,32 @@ export class StageActorManager {
       actor.prevYaw = actor.yaw;
       actor.yaw += shortestAngleDiff(actor.yaw, yawTarget) * Math.min(1, dt * 16);
 
+      const floorY = getActiveFloorSurfaceY(gameMode);
       const pos = worldToScene(actor.x, actor.y);
       const heightOffset = Math.max(-3, actor.z * 0.65);
-      actor.rig.group.position.set(pos.sx, 0.06 + heightOffset, pos.sz);
+      actor.rig.group.position.set(pos.sx, floorY + heightOffset, pos.sz);
       actor.rig.group.rotation.y = actor.yaw;
 
       if (actor.prevZ > 0.14 && actor.z <= 0.05) {
-        vfx.spawnFluffBurst(pos.sx, 0.06, pos.sz, 4);
-        vfx.spawnImpactRing(pos.sx, pos.sz, 0xfff8f0, 0.06);
-        vfx.spawnSlideDust(pos.sx, pos.sz, 4);
+        vfx.spawnFluffBurst(pos.sx, floorY, pos.sz, 4);
+        vfx.spawnImpactRing(pos.sx, pos.sz, 0xfff8f0, floorY);
+        vfx.spawnSlideDust(pos.sx, pos.sz, 4, floorY);
         if (timeSec - this.lastImpactSfxAt > 0.12) {
           this.lastImpactSfxAt = timeSec;
-          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: 0.06, z: pos.sz });
+          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: floorY, z: pos.sz });
         }
       } else if (
         actor.z <= 0.08 &&
         (speed > 1.9 || (speed > 1.2 && Math.abs(shortestAngleDiff(actor.prevYaw, actor.yaw)) > 0.3))
       ) {
         if (Math.random() < (speed > 3.2 ? 0.36 : 0.16)) {
-          vfx.spawnSlideDust(pos.sx, pos.sz, 2);
+          vfx.spawnSlideDust(pos.sx, pos.sz, 2, floorY);
         }
         // Rhythmic plushie footstep cadence while running on ground
         const stepInterval = speed > 3.2 ? 0.21 : 0.28;
         if (p.isMe && timeSec - this.lastImpactSfxAt > stepInterval) {
           this.lastImpactSfxAt = timeSec;
-          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: 0.04, z: pos.sz });
+          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: floorY, z: pos.sz });
         }
       }
 
@@ -281,7 +288,7 @@ export class StageActorManager {
         }
       }
 
-      this.handleActionEffects(actor, p, actionState, pos.sx, heightOffset, pos.sz, timeSec, vfx);
+      this.handleActionEffects(actor, p, actionState, pos.sx, heightOffset, pos.sz, timeSec, vfx, floorY);
 
       if (import.meta.env.DEV && p.isMe) {
         const { clipName } = resolveClipNameForAction(actionState, p.plushieId, speed, emoteIndex);
@@ -332,7 +339,7 @@ export class StageActorManager {
       }
 
       const shadowScale = Math.max(0.35, 1 - Math.max(0, actor.z) * 0.25);
-      actor.shadow.position.set(pos.sx, 0.065, pos.sz);
+      actor.shadow.position.set(pos.sx, floorY + 0.005, pos.sz);
       actor.shadow.scale.setScalar(shadowScale);
       actor.shadow.material.color.setHex(ghostLike ? 0x38bdf8 : 0x0f172a);
       actor.shadow.material.opacity = ghostLike ? 0.52 : Math.max(0.14, 0.44 - Math.max(0, actor.z) * 0.12);
@@ -388,6 +395,7 @@ export class StageActorManager {
     sz: number,
     timeSec: number,
     vfx: VfxSystem,
+    floorY: number,
   ): void {
     if (actor.prevActionState === actionState) return;
     const spatialPos = { x: sx, y: heightOffset, z: sz };
@@ -470,7 +478,7 @@ export class StageActorManager {
         spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
       }
     } else if (actionState === 'jump_up' || actionState === 'jumping') {
-      vfx.spawnSlideDust(sx, sz, 3);
+      vfx.spawnSlideDust(sx, sz, 3, floorY);
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
         spatialAudio.playImpactSfx('bubble_pop', spatialPos);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 
 export interface EmoteSlotDef {
@@ -43,6 +43,23 @@ export function resolveEmoteSlot(indexOrId: number | string): EmoteSlotDef {
   );
 }
 
+const SLOT_COUNT = 6;
+const RADIUS = 70;
+const CENTER_SIZE = 56;
+const BUTTON_SIZE = 48;
+
+function angleForIndex(index: number): number {
+  const start = -Math.PI / 2;
+  return start + (index - 1) * (2 * Math.PI / SLOT_COUNT);
+}
+
+function polarToCartesian(angle: number, radius: number): { x: number; y: number } {
+  return {
+    x: Math.round(Math.cos(angle) * radius * 100) / 100,
+    y: Math.round(Math.sin(angle) * radius * 100) / 100,
+  };
+}
+
 export function EmoteWheelHud({
   open,
   onSelect,
@@ -52,8 +69,24 @@ export function EmoteWheelHud({
 }: EmoteWheelHudProps): React.JSX.Element | null {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
 
   const toastSlot = recentEmote ? resolveEmoteSlot(recentEmote.emoteIndex) : null;
+
+  React.useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (!open) return;
+      const key = e.key;
+      if (key >= '1' && key <= '6') {
+        e.preventDefault();
+        onSelect(parseInt(key, 10));
+      } else if (key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onSelect, onClose]);
 
   return (
     <>
@@ -90,53 +123,101 @@ export function EmoteWheelHud({
             right: { xs: 12, sm: 24 },
             zIndex: 9,
             maxWidth: 'calc(100vw - 24px)',
+            width: RADIUS * 2 + CENTER_SIZE + 16,
+            height: RADIUS * 2 + CENTER_SIZE + 16,
+            pointerEvents: 'auto',
           }}
         >
-          <Paper
-            elevation={0}
-            sx={{
-              p: 1.25,
-              borderRadius: '20px',
-              width: { xs: 256, sm: 280 },
-              maxWidth: '100%',
-              backdropFilter: 'blur(12px)',
-              bgcolor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)',
-              border: isDark ? '1px solid rgba(255,255,255,0.16)' : '1px solid rgba(203,213,225,0.9)',
-              boxShadow: '0 16px 40px rgba(15,23,42,0.32)',
-            }}
+          <svg
+            viewBox={`${-RADIUS - CENTER_SIZE / 2} ${-RADIUS - CENTER_SIZE / 2} ${RADIUS * 2 + CENTER_SIZE} ${RADIUS * 2 + CENTER_SIZE}`}
+            width="100%"
+            height="100%"
+            style={{ pointerEvents: 'none' }}
           >
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.75 }}>
-              <Typography variant="caption" sx={{ fontWeight: 900, textTransform: 'uppercase' }}>
-                {vi ? 'Biểu cảm [1-6]' : 'Emote Wheel [1-6]'}
-              </Typography>
-              <Button size="small" onClick={onClose} sx={{ minWidth: 0, px: 0.75, fontWeight: 800, fontSize: '0.7rem' }}>
-                ✕
-              </Button>
-            </Stack>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.6 }}>
-              {EMOTE_SLOTS.map((slot) => (
-                <Button
+            <defs>
+              <clipPath id="center-clip">
+                <circle cx={0} cy={0} r={CENTER_SIZE / 2} />
+              </clipPath>
+            </defs>
+            {EMOTE_SLOTS.map((slot) => {
+              const angle = angleForIndex(slot.index);
+              const { x, y } = polarToCartesian(angle, RADIUS);
+              const isHovered = hoveredIndex === slot.index;
+              return (
+                <g
                   key={slot.index}
-                  size="small"
-                  variant="outlined"
+                  transform={`translate(${x}, ${y})`}
+                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                  onMouseEnter={() => setHoveredIndex(slot.index)}
+                  onMouseLeave={() => setHoveredIndex(null)}
                   onClick={() => onSelect(slot.index)}
-                  sx={{
-                    borderRadius: '12px',
-                    flexDirection: 'column',
-                    py: 0.6,
-                    px: 0.4,
-                    minWidth: 0,
-                    textTransform: 'none',
-                  }}
                 >
-                  <Typography sx={{ fontSize: '1.15rem', lineHeight: 1 }}>{slot.emoji}</Typography>
-                  <Typography sx={{ fontSize: '0.64rem', fontWeight: 800, mt: 0.25 }} noWrap>
-                    {slot.index}. {vi ? slot.viLabel : slot.label}
-                  </Typography>
-                </Button>
-              ))}
-            </Box>
-          </Paper>
+                  <circle
+                    r={BUTTON_SIZE / 2}
+                    fill={isDark ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.98)'}
+                    stroke={isHovered ? '#FFD43B' : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(203,213,225,0.9)'}
+                    strokeWidth={isHovered ? 3 : 1.5}
+                    filter="drop-shadow(0 4px 12px rgba(15,23,42,0.25))"
+                  />
+                  <text
+                    x="0"
+                    y="2"
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize="20"
+                    pointerEvents="none"
+                  >
+                    {slot.emoji}
+                  </text>
+                  <text
+                    x="0"
+                    y={BUTTON_SIZE / 2 + 10}
+                    textAnchor="middle"
+                    dominantBaseline="hanging"
+                    fontSize="9"
+                    fontWeight="800"
+                    fill={isDark ? '#e2e8f0' : '#1e293b'}
+                    pointerEvents="none"
+                  >
+                    {slot.index}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          <Box
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              width: CENTER_SIZE,
+              height: CENTER_SIZE,
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: isDark ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.98)',
+              border: isDark ? '1px solid rgba(255,255,255,0.2)' : '1px solid rgba(203,213,225,0.9)',
+              boxShadow: '0 4px 16px rgba(15,23,42,0.2)',
+              pointerEvents: 'auto',
+            }}
+            onClick={onClose}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 900,
+                textTransform: 'uppercase',
+                fontSize: '0.62rem',
+                color: isDark ? '#94a3b8' : '#64748b',
+                pointerEvents: 'none',
+              }}
+            >
+              {vi ? 'ĐÓNG' : 'CLOSE'}
+            </Typography>
+          </Box>
         </Box>
       )}
     </>

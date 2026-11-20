@@ -32,6 +32,7 @@ export interface PauseSettingsModalProps {
   onSettingsChange: (next: BonkimalsSettings) => void;
   onOpenTutorial: () => void;
   onLeaveRoom: () => void;
+  onOpenRemap: () => void;
 }
 
 export function PauseSettingsModal({
@@ -44,6 +45,7 @@ export function PauseSettingsModal({
   onSettingsChange,
   onOpenTutorial,
   onLeaveRoom,
+  onOpenRemap,
 }: PauseSettingsModalProps): React.JSX.Element {
   return (
     <Dialog
@@ -103,6 +105,10 @@ export function PauseSettingsModal({
 
           <Divider />
 
+          <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
+            {vi ? 'ÂM THANH' : 'AUDIO'}
+          </Typography>
+
           <Stack direction="row" alignItems="center" justifyContent="space-between">
             <Stack direction="row" spacing={1} alignItems="center">
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
@@ -117,30 +123,55 @@ export function PauseSettingsModal({
             />
           </Stack>
 
+          <Divider />
+
+          <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
+            {vi ? 'HIỂN THỊ' : 'VISUAL'}
+          </Typography>
+
+          <Box>
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                {vi ? 'Đồ hoạ' : 'Graphics'}
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                size="small"
+                value={settings.graphicsQuality}
+                onChange={(_, val: GraphicsQuality | null) => {
+                  if (val) onSettingsChange({ ...settings, graphicsQuality: val });
+                }}
+              >
+                <ToggleButton value="low" data-testid="bonkimals-graphics-low" sx={{ fontWeight: 800 }}>
+                  {vi ? 'Thấp' : 'Low'}
+                </ToggleButton>
+                <ToggleButton value="medium" data-testid="bonkimals-graphics-medium" sx={{ fontWeight: 800 }}>
+                  {vi ? 'Vừa' : 'Med'}
+                </ToggleButton>
+                <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
+                  {vi ? 'Cao' : 'High'}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+          </Box>
+
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
-              {vi ? 'Đồ hoạ' : 'Graphics'}
+              {vi ? 'Chế độ cao tương phản' : 'High Contrast Mode'}
             </Typography>
-            <ToggleButtonGroup
-              exclusive
-              fullWidth
-              size="small"
-              value={settings.graphicsQuality}
-              onChange={(_, val: GraphicsQuality | null) => {
-                if (val) onSettingsChange({ ...settings, graphicsQuality: val });
-              }}
-            >
-              <ToggleButton value="low" data-testid="bonkimals-graphics-low" sx={{ fontWeight: 800 }}>
-                {vi ? 'Thấp' : 'Low'}
-              </ToggleButton>
-              <ToggleButton value="medium" data-testid="bonkimals-graphics-medium" sx={{ fontWeight: 800 }}>
-                {vi ? 'Vừa' : 'Med'}
-              </ToggleButton>
-              <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
-                {vi ? 'Cao' : 'High'}
-              </ToggleButton>
-            </ToggleButtonGroup>
+            <Switch
+              data-testid="bonkimals-pause-high-contrast"
+              checked={settings.highContrast === 'on'}
+              onChange={(_, val: boolean) => onSettingsChange({ ...settings, highContrast: val ? 'on' : 'off' })}
+            />
           </Box>
+
+          <Divider />
+
+          <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
+            {vi ? 'SÀN ĐẤU & CAMERA' : 'ARENA & CAMERA'}
+          </Typography>
 
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
@@ -188,6 +219,45 @@ export function PauseSettingsModal({
               }}
               aria-label={vi ? 'Độ nhạy camera' : 'Camera Sensitivity'}
             />
+          </Box>
+
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
+              {vi ? 'Vùng chết tay cầm' : 'Gamepad Deadzone'}
+            </Typography>
+            <Slider
+              size="small"
+              min={0.05}
+              max={0.40}
+              step={0.05}
+              value={settings.gamepadDeadzone}
+              onChange={(_, val) => {
+                const v = typeof val === 'number' ? val : val[0];
+                onSettingsChange({ ...settings, gamepadDeadzone: v });
+              }}
+              aria-label={vi ? 'Vùng chết tay cầm' : 'Gamepad Deadzone'}
+              valueLabelDisplay="auto"
+            />
+          </Box>
+
+          <Divider />
+
+          <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
+            {vi ? 'ĐIỀU KHIỂN' : 'CONTROLS'}
+          </Typography>
+
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
+              {vi ? 'Nhóm phím' : 'Keymap / Buttons'}
+            </Typography>
+            <Button
+              variant="outlined"
+              size="small"
+              sx={{ px: 1, minWidth: 0 }}
+              onClick={onOpenRemap}
+            >
+              {vi ? 'Nhóm phím' : 'Remap Buttons'}
+            </Button>
           </Box>
 
           <Divider />

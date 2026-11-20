@@ -1,5 +1,5 @@
-﻿import React from 'react';
-import { Box, Chip, Stack, Typography } from '@mui/material';
+﻿import React, { useEffect, useState } from 'react';
+import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import { useLanguage } from '@/lib/language-context';
 import { MEDAL_COLORS } from '../theme';
 import { PlushieAvatar, type HCPlushieAccessory } from './PlushieAvatar';
@@ -25,6 +25,10 @@ interface ResultsPodiumProps {
   selectedAccessory?: HCPlushieAccessory;
   /** Show Arena Knockout round-win labels instead of Color Rush safe-round labels. */
   arenaMode?: boolean;
+  /** Optional 1-click action callbacks (Phase 5.7.E Interactive Photo-op Podium). */
+  onRematch?: () => void;
+  onChangeMap?: () => void;
+  onBackToLobby?: () => void;
 }
 
 function rankOf(item: PodiumPlacement, index: number): number {
@@ -44,8 +48,20 @@ export function ResultsPodium({
   customColor,
   selectedAccessory,
   arenaMode = false,
+  onRematch,
+  onChangeMap,
+  onBackToLobby,
 }: ResultsPodiumProps): React.JSX.Element {
   const { t } = useLanguage();
+  const [flashActive, setFlashActive] = useState(false);
+
+  useEffect(() => {
+    if (!flashActive) return undefined;
+    const id = window.setTimeout(() => setFlashActive(false), 320);
+    return () => window.clearTimeout(id);
+  }, [flashActive]);
+
+  const triggerPhotoOp = () => setFlashActive(true);
   const sorted = [...placements].sort((a, b) => rankOf(a, 0) - rankOf(b, 0));
   const top = sorted.slice(0, 3);
   // Podium visual order: 2nd, 1st, 3rd
@@ -60,10 +76,35 @@ export function ResultsPodium({
   };
 
   return (
-    <Box sx={{ mt: 1 }} data-testid="bonkimals-results-podium">
-      <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', mb: 1.5, textAlign: 'center' }}>
-        {t('Kết quả cuối', 'Final results')}
-      </Typography>
+    <Box sx={{ mt: 1, position: 'relative' }} data-testid="bonkimals-results-podium">
+      {flashActive && (
+        <Box
+          data-testid="bonkimals-podium-flash"
+          sx={{
+            position: 'absolute',
+            inset: -8,
+            borderRadius: 2,
+            bgcolor: 'rgba(255,255,255,0.88)',
+            pointerEvents: 'none',
+            zIndex: 10,
+            transition: 'opacity 320ms ease-out',
+          }}
+        />
+      )}
+      <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mb: 1.5 }}>
+        <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', textAlign: 'center' }}>
+          {t('Kết quả cuối', 'Final results')}
+        </Typography>
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={triggerPhotoOp}
+          data-testid="bonkimals-podium-photo-btn"
+          sx={{ borderRadius: 999, fontSize: '0.7rem', fontWeight: 800, px: 1.2, py: 0.2, minWidth: 0 }}
+        >
+          {t('📸 Chụp ảnh', '📸 Photo-op')}
+        </Button>
+      </Stack>
 
       {top.length > 0 && (
         <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: { xs: 1.5, sm: 3 }, mb: 2 }}>
@@ -156,6 +197,26 @@ export function ResultsPodium({
           );
         })}
       </Stack>
+
+      {(onRematch || onChangeMap || onBackToLobby) && (
+        <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" sx={{ mt: 1.5 }}>
+          {onRematch && (
+            <Button variant="contained" size="small" onClick={onRematch} data-testid="bonkimals-podium-rematch">
+              {t('Đấu lại', 'Rematch')}
+            </Button>
+          )}
+          {onChangeMap && (
+            <Button variant="outlined" size="small" onClick={onChangeMap} data-testid="bonkimals-podium-changemap">
+              {t('Đổi Map', 'Change Map')}
+            </Button>
+          )}
+          {onBackToLobby && (
+            <Button variant="text" size="small" onClick={onBackToLobby} data-testid="bonkimals-podium-lobby">
+              {t('Về Lobby', 'Back to Lobby')}
+            </Button>
+          )}
+        </Stack>
+      )}
     </Box>
   );
 }

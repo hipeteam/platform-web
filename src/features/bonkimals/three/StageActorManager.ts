@@ -4,6 +4,7 @@ import { PLUSHIES, type HCPlushieAccessory } from '../theme';
 import type { HCGameMode } from '../types';
 import { createPlushie3DMesh, type Plushie3DRig, type PlushieMeshStyle } from './plushie3DBuilder';
 import { PlushieRigV2 } from './PlushieRigV2';
+import { applyTeamOutlineToGroup } from './TeamOutlineShader';
 import { resolveClipNameForAction, selectPlushieLod } from './rigPoseMath';
 import type { FurShellTelemetryOptions } from './PlushieFurMaterial';
 import { shortestAngleDiff, worldToScene, type LiveRenderPlayer } from './dioramaTypes';
@@ -203,6 +204,7 @@ export class StageActorManager {
       const actor = this.getOrCreateActor(
         p.id, p.plushieId, p.color, p.accessory, p.name, p.isMe, true, activeStyle, overlayEl, telemetry,
       );
+      applyTeamOutlineToGroup(actor.rig.group, p.teamIndex ?? null);
       const px = Number.isFinite(p.x) ? p.x : 6;
       const py = Number.isFinite(p.y) ? p.y : 4;
       const pz = Number.isFinite(p.z) ? p.z : 0;

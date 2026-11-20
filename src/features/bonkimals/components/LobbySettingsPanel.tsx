@@ -103,7 +103,10 @@ export function canStartLobbyMatch(
 ): boolean {
   if (isLocalBotRoom) return true;
   const totalParticipants = players.length + Math.max(0, botCount);
-  return totalParticipants >= HC_MIN_PLAYERS && players.every((p) => p.is_host || p.ready);
+  return (
+    totalParticipants >= HC_MIN_PLAYERS &&
+    players.every((p) => p.is_host || p.ready || (p as unknown as { is_ready?: boolean }).is_ready)
+  );
 }
 
 export function buildDisplayRoster(
@@ -746,17 +749,19 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
 
         {isHost ? (
           <Button
+            data-testid="bonkimals-start-match-btn"
             variant="contained"
             size="large"
             fullWidth
             onClick={onStart}
-            disabled={busy !== null || !canStart}
+            disabled={busy !== null || (!isLocalBotRoom && !canStart)}
             sx={{ borderRadius: '999px', fontWeight: 800, py: 0.95 }}
           >
             {vi ? 'Bắt đầu trận' : 'Start match'}
           </Button>
         ) : (
           <Button
+            data-testid="bonkimals-ready-btn"
             variant="contained"
             size="large"
             fullWidth

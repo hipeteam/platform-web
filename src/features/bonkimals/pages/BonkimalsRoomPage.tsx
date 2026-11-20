@@ -425,8 +425,9 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   }, []);
 
   const players = room?.players ?? [];
-  const isHost = !!(room && meId && room.host_player_id === meId);
-  const myMember = players.find((p) => p.player_id === meId);
+  const effectiveMeId = socket.playerId ?? user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
+  const isHost = isLocalBotRoom || Boolean(room && effectiveMeId && room.host_player_id === effectiveMeId);
+  const myMember = players.find((p) => p.player_id === (effectiveMeId ?? meId));
 
   const handleSelectPlushie = (id: string) => {
     setSelectedPlushieId(id);

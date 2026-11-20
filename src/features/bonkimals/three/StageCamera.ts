@@ -14,7 +14,7 @@ export interface GroupFramingInput {
 const DEFAULT_ORBIT_PITCH = 0.58;
 const MIN_ORBIT_PITCH = 0.24;
 const MAX_ORBIT_PITCH = 1.05;
-const BASE_ORBIT_RADIUS = 10.4;
+const BASE_ORBIT_RADIUS = 9.8;
 const MIN_CAMERA_HEIGHT = 1.8;
 
 export class StageCamera {
@@ -223,6 +223,10 @@ export class StageCamera {
     this.camLookAtX += (targetX * 0.4 - this.camLookAtX) * lookAlpha;
     this.camLookAtZ += (targetZCenter * 0.35 - this.camLookAtZ) * lookAlpha;
     camera.lookAt(this.camLookAtX, 0.8, this.camLookAtZ);
+
+    // Party Animals Dynamic Dutch Bank Roll & Rotational Screen Shake
+    const bankRoll = Math.max(-0.045, Math.min(0.045, (desiredCamX - camera.position.x) * -0.016));
+    camera.rotation.z = bankRoll + (Number.isFinite(shakeOffset.x) ? shakeOffset.x * 0.08 : 0);
   }
 
   private computeAspectZoom(aspect: number): number {

@@ -1268,7 +1268,7 @@ export class PartyPhysicsEngine {
       player.vy += (targetVy - player.vy) * accelFactor;
 
       if (isSharpCut) {
-        player.squashY = Math.max(0.86, (player.squashY ?? 1.0) - 0.04);
+        player.squashY = Math.max(0.80, (player.squashY ?? 1.0) - 0.08);
       }
 
       const targetYaw = Math.atan2(input.dy, input.dx);
@@ -1276,7 +1276,7 @@ export class PartyPhysicsEngine {
       while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
 
-      const maxTurnStep = 18.0 * PHYSICS_DT;
+      const maxTurnStep = 16.0 * PHYSICS_DT;
       const stepYaw = Math.max(-maxTurnStep, Math.min(maxTurnStep, yawDiff));
       player.yaw += stepYaw;
     }

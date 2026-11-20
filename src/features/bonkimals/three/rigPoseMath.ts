@@ -586,7 +586,13 @@ export function applyProceduralActionPose(
   const speed = Math.max(0, safeNum(input.speed));
   const extSquashY = Math.max(0.55, Math.min(1.5, safeNum(input.squashY, 1)));
   const reduced = input.reducedMotion === true;
-  const amp = input.hasActiveGlbClip ? 0.28 : 1.0;
+  const hasClip = input.hasActiveGlbClip === true;
+  // Party Animals Layered Physics: Core leans, bobblehead, and squash/stretch retain high physical weight on top of skeletal clips
+  const ampTorsoLean = hasClip ? 0.85 : 1.0;
+  const ampTorsoPos = hasClip ? 0.65 : 1.0;
+  const ampHead = hasClip ? 0.90 : 1.0;
+  const ampLimbs = hasClip ? 0.55 : 1.0;
+  const ampSquash = hasClip ? 0.85 : 1.0;
 
   const bodyNode = parts.torso ?? parts.group;
   const bodyIsGroup = bodyNode === parts.group;
@@ -664,20 +670,24 @@ export function applyProceduralActionPose(
       const cyc = t * 8.5;
       const swing = Math.sin(cyc);
       const bounce = Math.abs(Math.cos(cyc));
-      bdy = bounce * 0.075;
+      bdy = bounce * 0.09;
+      bdx = -swing * 0.045;
       brx = 0.12;
-      brz += swing * 0.15;
-      bsy = 1 + (bounce - 0.5) * 0.08;
-      bsx = 1 - (bounce - 0.5) * 0.04;
+      bry = swing * 0.12;
+      brz += swing * 0.20;
+      bsy = 1 + (bounce - 0.5) * 0.10;
+      bsx = 1 - (bounce - 0.5) * 0.05;
       bsz = bsx;
       hrx = -0.06;
-      hrz += -swing * 0.10;
-      larx = swing * 0.52;
-      rarx = -swing * 0.52;
+      hrz += -swing * 0.16;
+      larx = swing * 0.55;
+      larz = 0.22;
+      rarx = -swing * 0.55;
+      rarz = -0.22;
       lfrx = -swing * 0.58;
       rfrx = swing * 0.58;
       earRx = -0.08 + bounce * 0.08;
-      tailRy = swing * 0.38;
+      tailRy = swing * 0.42;
       break;
     }
 
@@ -685,24 +695,26 @@ export function applyProceduralActionPose(
       const cyc = t * 14.0;
       const swing = Math.sin(cyc);
       const bounce = Math.abs(Math.cos(cyc));
-      const speedLean = Math.min(0.32, speed * 0.075);
-      bdy = bounce * 0.13;
-      brx = 0.22 + speedLean;
-      brz += swing * 0.22;
-      bsy = 1 + (bounce - 0.45) * 0.14;
-      bsx = 1 - (bounce - 0.45) * 0.07;
+      const speedLean = Math.min(0.35, speed * 0.085);
+      bdy = bounce * 0.15;
+      bdx = -swing * 0.065;
+      brx = 0.24 + speedLean;
+      bry = swing * 0.18;
+      brz += swing * 0.28;
+      bsy = 1 + (bounce - 0.45) * 0.16;
+      bsx = 1 - (bounce - 0.45) * 0.08;
       bsz = bsx;
-      hrx = -0.12 - speedLean * 0.4;
-      hrz += -swing * 0.14;
-      larx = swing * 0.98;
-      larz = 0.16;
-      rarx = -swing * 0.98;
-      rarz = -0.16;
+      hrx = -0.14 - speedLean * 0.45;
+      hrz += -swing * 0.22;
+      larx = swing * 1.05;
+      larz = 0.36 + Math.abs(swing) * 0.12;
+      rarx = -swing * 1.05;
+      rarz = -0.36 - Math.abs(swing) * 0.12;
       lfrx = -swing * 1.05;
       rfrx = swing * 1.05;
-      earRx = -0.28 + bounce * 0.12;
-      tailRy = swing * 0.55;
-      tailRx = -0.2;
+      earRx = -0.28 + bounce * 0.14;
+      tailRy = swing * 0.62;
+      tailRx = -0.22;
       break;
     }
 
@@ -1151,25 +1163,25 @@ export function applyProceduralActionPose(
   applyPartPose(
     bodyNode,
     restPoses,
-    bdx * amp,
-    bdy * amp,
-    bdz * amp,
-    brx * amp,
-    bry * amp,
-    brz * amp,
-    1 + (finalSx - 1) * amp,
-    1 + (finalSy - 1) * amp,
-    1 + (finalSz - 1) * amp,
+    bdx * ampTorsoPos,
+    bdy * ampTorsoPos,
+    bdz * ampTorsoPos,
+    brx * ampTorsoLean,
+    bry * ampTorsoLean,
+    brz * ampTorsoLean,
+    1 + (finalSx - 1) * ampSquash,
+    1 + (finalSy - 1) * ampSquash,
+    1 + (finalSz - 1) * ampSquash,
     bodyIsGroup,
     smoothAlpha,
   );
 
-  applyPartPose(headNode, restPoses, 0, 0, 0, hrx * amp, hry * amp, hrz * amp, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.leftArm, restPoses, 0, 0, 0, larx * amp, lary * amp, larz * amp, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.rightArm, restPoses, 0, 0, 0, rarx * amp, rary * amp, rarz * amp, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.leftFoot, restPoses, 0, 0, 0, lfrx * amp, 0, 0, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.rightFoot, restPoses, 0, 0, 0, rfrx * amp, 0, 0, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.leftEar, restPoses, 0, 0, 0, earRx * amp, 0, earRz * amp, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.rightEar, restPoses, 0, 0, 0, earRx * amp, 0, -earRz * amp, 1, 1, 1, false, smoothAlpha);
-  applyPartPose(parts.tail, restPoses, 0, 0, 0, tailRx * amp, tailRy * amp, 0, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(headNode, restPoses, 0, 0, 0, hrx * ampHead, hry * ampHead, hrz * ampHead, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftArm, restPoses, 0, 0, 0, larx * ampLimbs, lary * ampLimbs, larz * ampLimbs, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightArm, restPoses, 0, 0, 0, rarx * ampLimbs, rary * ampLimbs, rarz * ampLimbs, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftFoot, restPoses, 0, 0, 0, lfrx * ampLimbs, 0, 0, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightFoot, restPoses, 0, 0, 0, rfrx * ampLimbs, 0, 0, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.leftEar, restPoses, 0, 0, 0, earRx * ampLimbs, 0, earRz * ampLimbs, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.rightEar, restPoses, 0, 0, 0, earRx * ampLimbs, 0, -earRz * ampLimbs, 1, 1, 1, false, smoothAlpha);
+  applyPartPose(parts.tail, restPoses, 0, 0, 0, tailRx * ampLimbs, tailRy * ampLimbs, 0, 1, 1, 1, false, smoothAlpha);
 }

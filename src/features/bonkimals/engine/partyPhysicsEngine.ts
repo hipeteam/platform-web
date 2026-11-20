@@ -233,6 +233,9 @@ export type PhysicsActionState =
   | 'block'
   | 'headbutt'
   | 'skill'
+  | 'skill_windup'
+  | 'ultimate'
+  | 'ultimate_windup'
   | 'hit_react'
   | 'stunned'
   | 'ko_fly'
@@ -270,36 +273,39 @@ export interface PhysicsPlayerState {
   isLocal: boolean;
   isBot?: boolean;
   skillCooldown?: number;
+  ultimateCharge?: number; // 0–100, charged by dealing KO/damage
+  ultimateCooldown?: number;
   puffReflectTimer?: number;
   lastHitById?: string | null;
   lastHitByName?: string | null;
   lastHitCause?: KillFeedEvent['cause'] | null;
   lastHitAtTick?: number;
-  input: {
-    dx: number;
-    dy: number;
-    bump: boolean;
-    slap: boolean;
-    grab: boolean;
-    skill: boolean;
-    emote: number;
-    mash: boolean;
-    haunt: boolean;
-    jump?: boolean;
-    punchLeft?: boolean;
-    punchRight?: boolean;
-    grabLeft?: boolean;
-    grabRight?: boolean;
-    dropkick?: boolean;
-    kick?: boolean;
-    throwAction?: boolean;
-    block?: boolean;
-    headbutt?: boolean;
-    dash?: boolean;
-    dropWeapon?: boolean;
-    climb?: boolean;
-    commandoRoll?: boolean;
-  };
+    input: {
+      dx: number;
+      dy: number;
+      bump: boolean;
+      slap: boolean;
+      grab: boolean;
+      skill: boolean;
+      ultimate: boolean;
+      emote: number;
+      mash: boolean;
+      haunt: boolean;
+      jump?: boolean;
+      punchLeft?: boolean;
+      punchRight?: boolean;
+      grabLeft?: boolean;
+      grabRight?: boolean;
+      dropkick?: boolean;
+      kick?: boolean;
+      throwAction?: boolean;
+      block?: boolean;
+      headbutt?: boolean;
+      dash?: boolean;
+      dropWeapon?: boolean;
+      climb?: boolean;
+      commandoRoll?: boolean;
+    };
   // Animation state
   animTime: number;
   animState: string;
@@ -383,6 +389,7 @@ export interface InputSnapshot {
   slap: boolean;
   grab: boolean;
   skill: boolean;
+  ultimate: boolean;
   emote: number;
   mash: boolean;
   haunt: boolean;
@@ -479,12 +486,14 @@ export class PartyPhysicsEngine {
         isLocal: p.isLocal,
         isBot: Boolean(p.isBot || p.id.startsWith('bot_')),
         skillCooldown: 0,
+        ultimateCharge: 0,
+        ultimateCooldown: 0,
         puffReflectTimer: 0,
         lastHitById: null,
         lastHitByName: null,
         lastHitCause: null,
         lastHitAtTick: 0,
-        input: { dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false },
+        input: { dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, ultimate: false, emote: 0, mash: false, haunt: false },
         animTime: 0,
         animState: 'idle',
         squashY: 1,
@@ -637,6 +646,7 @@ export class PartyPhysicsEngine {
     slap: boolean;
     grab: boolean;
     skill: boolean;
+    ultimate?: boolean;
     emote: number;
     mash?: boolean;
     haunt?: boolean;
@@ -661,6 +671,7 @@ export class PartyPhysicsEngine {
       ...input,
       mash: input.mash ?? false,
       haunt: input.haunt ?? false,
+      ultimate: input.ultimate ?? false,
     });
   }
 
@@ -836,6 +847,9 @@ export class PartyPhysicsEngine {
       if ((player.skillCooldown ?? 0) > 0) {
         player.skillCooldown = Math.max(0, (player.skillCooldown ?? 0) - PHYSICS_DT);
       }
+      if ((player.ultimateCooldown ?? 0) > 0) {
+        player.ultimateCooldown = Math.max(0, (player.ultimateCooldown ?? 0) - PHYSICS_DT);
+      }
       if ((player.puffReflectTimer ?? 0) > 0) {
         player.puffReflectTimer = Math.max(0, (player.puffReflectTimer ?? 0) - PHYSICS_DT);
       }
@@ -844,11 +858,19 @@ export class PartyPhysicsEngine {
         if (player.actionTimer <= 0) {
           const timedStates: readonly PhysicsActionState[] = [
             'dash', 'slap', 'punch_l', 'punch_r', 'throw', 'kick', 'dropkick',
-            'headbutt', 'skill', 'land', 'hit_react', 'emote',
+            'headbutt', 'skill', 'skill_windup', 'ultimate', 'ultimate_windup',
+            'land', 'hit_react', 'emote',
           ];
           if (timedStates.includes(player.actionState)) {
-            player.actionState = 'idle';
-            player.emoteIndex = 0;
+            if (player.actionState === 'skill_windup') {
+              // Telegraph finished — the skill "explodes".
+              this.executeSkill(player);
+            } else if (player.actionState === 'ultimate_windup') {
+              this.executeUltimate(player);
+            } else {
+              player.actionState = 'idle';
+              player.emoteIndex = 0;
+            }
           }
         }
       }
@@ -887,6 +909,8 @@ export class PartyPhysicsEngine {
       const isIncapacitated =
         player.actionState === 'stunned' ||
         player.actionState === 'ko_fly' ||
+        player.actionState === 'skill_windup' ||
+        player.actionState === 'ultimate_windup' ||
         Boolean(player.isBeingCarried) ||
         player.hitstopRemaining > 0;
 
@@ -992,9 +1016,22 @@ export class PartyPhysicsEngine {
           player.actionState = 'idle';
         }
 
-        // Special Skill (R)
-        if (input.skill && player.actionState !== 'skill') {
-          this.applySkill(player);
+        // Special Skill (R) — telegraph wind-up 0.3–0.5s before the move fires.
+        if (input.skill && player.actionState !== 'skill' && player.actionState !== 'skill_windup') {
+          this.beginSkillWindup(player);
+        }
+
+        // Ultimate (F2 / Q+R) — charges by dealing KO/damage, fires at 100 charge.
+        if (
+          input.ultimate &&
+          (player.ultimateCharge ?? 0) >= 100 &&
+          (player.ultimateCooldown ?? 0) <= 0 &&
+          player.actionState !== 'skill' &&
+          player.actionState !== 'skill_windup' &&
+          player.actionState !== 'ultimate' &&
+          player.actionState !== 'ultimate_windup'
+        ) {
+          this.beginUltimateWindup(player);
         }
       } else if (isIncapacitated) {
         // Stunned / KO-flying players still carry knockback momentum across the arena!
@@ -1126,6 +1163,12 @@ export class PartyPhysicsEngine {
     victim.lastHitByName = attacker ? attacker.name : null;
     victim.lastHitCause = cause;
     victim.lastHitAtTick = this.tick;
+
+    // Dealing dizzy/damage charges the victim's attacker toward their Ultimate.
+    if (attacker && attacker.id !== victim.id) {
+      attacker.ultimateCharge = Math.min(100, (attacker.ultimateCharge ?? 0) + 3);
+      if (attacker.ultimateCharge >= 100) attacker.ultimateCharge = 100;
+    }
   }
 
   private pushKillFeed(victim: PhysicsPlayerState, fallbackCause: KillFeedEvent['cause'] = 'ring_out') {
@@ -1194,7 +1237,7 @@ export class PartyPhysicsEngine {
     }
     
     // Default empty input
-    return { tick, dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false };
+    return { tick, dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, ultimate: false, emote: 0, mash: false, haunt: false };
   }
 
   private applyMovementPhysics(player: PhysicsPlayerState, input: InputSnapshot, config: MapPhysicsConfig) {
@@ -1662,8 +1705,16 @@ export class PartyPhysicsEngine {
     this.notifyStateChange();
   }
 
-  private applySkill(player: PhysicsPlayerState) {
+  // Special Skill (R) — 0.3–0.5s telegraph wind-up before the move fires.
+  private beginSkillWindup(player: PhysicsPlayerState) {
     if ((player.skillCooldown ?? 0) > 0) return;
+    player.actionState = 'skill_windup';
+    player.actionTimer = 0.4; // telegraph 0.3–0.5s
+    player.squashY = 0.72; // anticipation squash
+    player.cameraImpulse = 0.25;
+  }
+
+  private executeSkill(player: PhysicsPlayerState) {
     const stats = getPlushieStats(player.plushieId);
     player.skillCooldown = stats.skillCooldownSec;
 
@@ -1689,8 +1740,377 @@ export class PartyPhysicsEngine {
     if (skillFn) {
       skillFn();
     }
+    this.triggerHitstop(0.05);
     player.actionState = 'skill';
-    player.actionTimer = 0.42;
+    player.actionTimer = 0.14;
+  }
+
+  // Ultimate (F2 / Q+R) — charges by dealing KO/damage (max 100), fires after a 0.4s telegraph.
+  private beginUltimateWindup(player: PhysicsPlayerState) {
+    player.actionState = 'ultimate_windup';
+    player.actionTimer = 0.4;
+    player.squashY = 0.65;
+    player.cameraImpulse = 0.4;
+  }
+
+  private executeUltimate(player: PhysicsPlayerState) {
+    player.ultimateCharge = 0;
+    player.ultimateCooldown = 40;
+    this.triggerHitstop(0.08);
+
+    const ultimates: Record<string, () => void> = {
+      bo: () => this.ultimateZoomies(player), // Corgi: speed ×1.6 + strong contact knockback
+      miu: () => this.ultimateNineLives(player), // Cat: clear dizzy + brief invuln/reflect
+      mochi: () => this.ultimateCarrotBarrage(player), // Rabbit: high leap + big shockwave
+      bep: () => this.ultimateRubberDuckFlood(player), // Duck: 360° big push + slip
+      com: () => this.ultimateBigPuff(player), // Frog: reflect window + pull + stun
+      bong: () => this.ultimateBambooRoll(player), // Red Panda: long bowling charge
+      hatde: () => this.ultimateTangerineSlide(player), // Capybara: big slide + banana peels
+      bu: () => this.ultimateMegaStomp(player), // Dino: massive AoE stun
+      bang: () => this.ultimateIceSlide(player),
+      suong: () => this.ultimateSnowPuff(player),
+      gai: () => this.ultimateQuillBurst(player),
+      bot: () => this.ultimateBubbleBurst(player),
+      li: () => this.ultimateRiverDash(player),
+      mai: () => this.ultimateShellBash(player),
+    };
+
+    const fn = ultimates[player.plushieId];
+    if (fn) fn();
+    player.actionState = 'ultimate';
+    player.actionTimer = 0.16;
+  }
+
+  private ultimateZoomies(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.6;
+    player.vy = fy * BUMP_IMPULSE * 1.6;
+    player.vz = 1.4;
+    player.squashY = 0.7;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.0 * stats.reachMul && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 9;
+        other.vy += ny * 9;
+        other.vz = 1.8;
+        other.actionState = 'ko_fly';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.2);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateNineLives(player: PhysicsPlayerState) {
+    player.dizzyUntil = 0;
+    player.puffReflectTimer = 5; // brief invuln / reflect window
+    player.squashY = 1.4;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.6 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 5;
+        other.vy += ny * 5;
+        other.vz = 1.2;
+        other.actionState = 'hit_react';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.8);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateCarrotBarrage(player: PhysicsPlayerState) {
+    player.vz = 4.2;
+    player.z = Math.max(player.z, 0.2);
+    player.squashY = 1.3;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.8 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 7;
+        other.vy += ny * 7;
+        other.vz = 1.8;
+        other.actionState = 'hit_react';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.0);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateRubberDuckFlood(player: PhysicsPlayerState) {
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.4 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 7;
+        other.vy += ny * 7;
+        other.vz = 1.0;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.1);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+    // Leave slippery banana peels around the stage.
+    for (let i = 0; i < 5; i += 1) {
+      const angle = (i / 5) * Math.PI * 2;
+      this.state.groundItems.push({
+        id: `gitem_${this.state.nextGroundItemId++}`,
+        kind: 'banana',
+        x: player.x + Math.cos(angle) * 2.2,
+        y: player.y + Math.sin(angle) * 2.2,
+        z: 0,
+        vz: 0,
+        vx: 0,
+        vy: 0,
+        fuse: 0,
+      });
+    }
+    this.notifyStateChange();
+  }
+
+  private ultimateBigPuff(player: PhysicsPlayerState) {
+    player.puffReflectTimer = 6;
+    player.squashY = 1.35;
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = player.x - other.x;
+      const dy = player.y - other.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.0 && dist > 0.5) {
+        other.vx += (dx / dist) * 4.5;
+        other.vy += (dy / dist) * 4.5;
+        other.vz = 1.0;
+        other.actionState = 'hit_react';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.9);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+    player.vx -= fx * 3;
+    player.vy -= fy * 3;
+  }
+
+  private ultimateBambooRoll(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.8;
+    player.vy = fy * BUMP_IMPULSE * 1.8;
+    player.vz = 0.9;
+    player.squashY = 0.68;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.4 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.2) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 8.5;
+        other.vy += ny * 8.5;
+        other.vz = 1.6;
+        other.actionState = 'ko_fly';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.1);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateTangerineSlide(player: PhysicsPlayerState) {
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.5;
+    player.vy = fy * BUMP_IMPULSE * 1.5;
+    player.squashY = 0.7;
+    for (let i = 0; i < 4; i += 1) {
+      const offset = (i - 1.5) * 0.9;
+      this.state.groundItems.push({
+        id: `gitem_${this.state.nextGroundItemId++}`,
+        kind: 'banana',
+        x: player.x - fx * 0.9 + -fy * offset,
+        y: player.y - fy * 0.9 + fx * offset,
+        z: 0.15,
+        vz: 0.6,
+        vx: -fx * 0.8,
+        vy: -fy * 0.8,
+        fuse: 0,
+      });
+    }
+    this.notifyStateChange();
+  }
+
+  private ultimateMegaStomp(player: PhysicsPlayerState) {
+    player.squashY = 0.6;
+    this.triggerHitstop(0.08);
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.2 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 7.5;
+        other.vy += ny * 7.5;
+        other.vz = 2.0;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.6);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateIceSlide(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.4;
+    player.vy = fy * BUMP_IMPULSE * 1.4;
+    player.squashY = 0.72;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.0 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.3) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 7;
+        other.vy += ny * 7;
+        other.vz = 1.1;
+        other.actionState = 'hit_react';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.9);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateSnowPuff(player: PhysicsPlayerState) {
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.3 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 6.5;
+        other.vy += ny * 6.5;
+        other.vz = 1.0;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.85);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateQuillBurst(player: PhysicsPlayerState) {
+    player.squashY = 1.25;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.5 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 8;
+        other.vy += ny * 8;
+        other.vz = 0.9;
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.7);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateBubbleBurst(player: PhysicsPlayerState) {
+    player.squashY = 1.3;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.1 && dist > 0.05) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 5.5;
+        other.vy += ny * 5.5;
+        other.vz = 2.2;
+        other.actionState = 'hit_react';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.9);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateRiverDash(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.5;
+    player.vy = fy * BUMP_IMPULSE * 1.5;
+    player.squashY = 0.7;
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.7 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.25) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 6.5;
+        other.vy += ny * 6.5;
+        other.vz = 1.3;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 0.8);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
+  }
+
+  private ultimateShellBash(player: PhysicsPlayerState) {
+    const stats = getPlushieStats(player.plushieId);
+    const fx = Math.cos(player.yaw);
+    const fy = Math.sin(player.yaw);
+    player.vx = fx * BUMP_IMPULSE * 1.1;
+    player.vy = fy * BUMP_IMPULSE * 1.1;
+    player.squashY = 0.72;
+    this.triggerHitstop(0.05);
+    this.state.players.forEach((other) => {
+      if (other.id === player.id || !other.connected || other.eliminated) return;
+      const dx = other.x - player.x;
+      const dy = other.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.6 * stats.reachMul && dist > 0.05 && (dx * fx + dy * fy) / dist >= 0.15) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        other.vx += nx * 7;
+        other.vy += ny * 7;
+        other.vz = 1.5;
+        other.actionState = 'stunned';
+        other.dizzyUntil = Math.max(other.dizzyUntil, 1.2);
+        this.recordHitAttribution(other, player, 'bonk');
+      }
+    });
   }
 
   private skillButtSlam(player: PhysicsPlayerState) {
@@ -2694,6 +3114,8 @@ export class PartyPhysicsEngine {
       player.connected = true;
       player.hauntCooldown = 0;
       player.skillCooldown = 0;
+      player.ultimateCharge = 0;
+      player.ultimateCooldown = 0;
       player.puffReflectTimer = 0;
       player.lastHitById = null;
       player.lastHitByName = null;
@@ -2903,6 +3325,8 @@ export class PartyPhysicsEngine {
           itemUsesLeft: p.itemUsesLeft,
           eliminated: p.eliminated,
           hauntCooldown: p.hauntCooldown,
+          ultimateCharge: p.ultimateCharge,
+          ultimateCooldown: p.ultimateCooldown,
         })),
       },
     };

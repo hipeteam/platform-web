@@ -42,6 +42,7 @@ export interface LocalEngineInput {
   slap: boolean;
   grab: boolean;
   skill: boolean;
+  ultimate: boolean;
   emote: number;
   mash: boolean;
   haunt: boolean;
@@ -238,6 +239,7 @@ export function createBonkimalsInputController(
     slap: false,
     grab: false,
     skill: false,
+    ultimate: false,
     emote: 0,
     mash: false,
     haunt: false,
@@ -321,6 +323,8 @@ export function createBonkimalsInputController(
       pulseLocalBool('headbutt', 160);
     } else if (action === 'skill') {
       pulseLocalBool('skill', 200);
+    } else if (action === 'ultimate') {
+      pulseLocalBool('ultimate', 200);
     } else if (action === 'mash') {
       pulseLocalBool('mash', 140);
     } else if (action === 'haunt') {
@@ -475,6 +479,12 @@ export function createBonkimalsInputController(
         if (keyLower === 'r') {
           if (state.skillsEnabled) {
             emitAction('skill');
+          }
+          return;
+        }
+        if (keyLower === 'f2') {
+          if (state.skillsEnabled) {
+            emitAction('ultimate');
           }
           return;
         }
@@ -676,6 +686,7 @@ export function createBonkimalsInputController(
     input.dropWeapon = false;
     input.climb = false;
     input.commandoRoll = false;
+    input.ultimate = false;
     opts.onChargeProgress?.(0);
     syncKeyboardMove();
   };
@@ -917,7 +928,9 @@ export function useBonkimalsInput({
                           ? 'grabRight'
                           : action === 'wake_up'
                             ? 'grab'
-                            : action;
+                            : action === 'ultimate'
+                              ? 'ultimate'
+                              : action;
         if (typeof controller.input[localKey] === 'boolean') {
           (controller.input[localKey] as boolean) = true;
           window.setTimeout(() => {

@@ -16,7 +16,14 @@ fi
 # without R2 credentials are not blocked; quota-exceeded errors DO block push
 # until explicitly confirmed with --force-over-limit.
 if [ -f "scripts/sync-assets-r2.mjs" ]; then
-  if [ -z "${R2_ACCOUNT_ID:-}" ] || [ -z "${R2_BUCKET_NAME:-}" ]; then
+  HAS_R2_ENV=0
+  if [ -n "${R2_ACCOUNT_ID:-}" ] && [ -n "${R2_BUCKET_NAME:-}" ]; then
+    HAS_R2_ENV=1
+  elif grep -q "^R2_ACCOUNT_ID=." .env.local 2>/dev/null || grep -q "^R2_ACCOUNT_ID=." .env 2>/dev/null; then
+    HAS_R2_ENV=1
+  fi
+
+  if [ "$HAS_R2_ENV" = "0" ]; then
     echo "⚠️  [Pre-push] R2_* env vars not configured; skipping R2 asset sync."
   else
     echo "☁️  [Pre-push] Syncing new/modified heavy assets to Cloudflare R2..."

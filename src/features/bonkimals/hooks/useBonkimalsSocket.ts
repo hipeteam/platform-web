@@ -38,7 +38,8 @@ export type BonkimalsAction =
   | 'wake_up'
   | 'skill'
   | 'mash'
-  | 'haunt';
+  | 'haunt'
+  | 'ultimate';
 
 export const RECONNECT_GRACE_WINDOW_MS = 14_500;
 export const MAX_RECONNECT_ATTEMPTS = 6;
@@ -79,6 +80,7 @@ export const ACTION_FLAGS: Record<BonkimalsAction, number> = {
   skill: BMInputFlags.SKILL,
   mash: BMInputFlags.MASH,
   haunt: BMInputFlags.HAUNT,
+  ultimate: BMInputFlags.ULTIMATE,
 };
 
 /** Derive directional + optional action bit flags from an analog stick vector. */

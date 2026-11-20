@@ -104,6 +104,7 @@ export function computeArenaBotInput(
     slap: false,
     grab: false,
     skill: false,
+    ultimate: false,
     emote: 0,
     mash: false,
     haunt: false,

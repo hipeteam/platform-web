@@ -1,4 +1,2063 @@
 {
   "version": 1,
-  "assets": {}
+  "assets": {
+    "assets/beast-thumbnails/aberrant_wolf.png": {
+      "key": "assets/beast-thumbnails/aberrant_wolf.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/aberrant_wolf.png",
+      "size": 10622,
+      "hash": "c1096e0d00e694f14058c59e05df3f637f8e6e82fbb606f0d5f00b94751e8521",
+      "updatedAt": "2026-11-20T01:05:51.623Z"
+    },
+    "assets/beast-thumbnails/aether_fox.png": {
+      "key": "assets/beast-thumbnails/aether_fox.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/aether_fox.png",
+      "size": 6585,
+      "hash": "c93b4e27d828b6cd764225a519449487561b6bae39ae7a67ac59a48f968b08ce",
+      "updatedAt": "2026-11-20T01:05:51.965Z"
+    },
+    "assets/beast-thumbnails/ash_hopper.png": {
+      "key": "assets/beast-thumbnails/ash_hopper.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/ash_hopper.png",
+      "size": 9465,
+      "hash": "fcd42bb3ae21d4da025569fc70535a877f89b8d9a3f48ad23aa2f7b969630e36",
+      "updatedAt": "2026-11-20T01:05:51.971Z"
+    },
+    "assets/beast-thumbnails/abyssal_bat_lord.png": {
+      "key": "assets/beast-thumbnails/abyssal_bat_lord.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/abyssal_bat_lord.png",
+      "size": 19504,
+      "hash": "64578ec429bade541f076eefaf5c15a61a4708f4cd902521543a9c4ca9e1683b",
+      "updatedAt": "2026-11-20T01:05:52.027Z"
+    },
+    "assets/beast-thumbnails/aqua_turtle.png": {
+      "key": "assets/beast-thumbnails/aqua_turtle.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/aqua_turtle.png",
+      "size": 14987,
+      "hash": "4c003c2a57dbbb130842b15ae93b468a2987deaf26de17d712c3c9b9a5be0f6e",
+      "updatedAt": "2026-11-20T01:05:52.102Z"
+    },
+    "assets/beast-thumbnails/aurora_elk.png": {
+      "key": "assets/beast-thumbnails/aurora_elk.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/aurora_elk.png",
+      "size": 10469,
+      "hash": "df1607de55407125982369eb432717da3dd820ad77ac8db1343bb3040fc35fa4",
+      "updatedAt": "2026-11-20T01:05:52.266Z"
+    },
+    "assets/beast-thumbnails/astral_white_tiger.png": {
+      "key": "assets/beast-thumbnails/astral_white_tiger.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/astral_white_tiger.png",
+      "size": 35800,
+      "hash": "882050770de06288e6652ba49b222049203c5b25f453e8f15693c9d9ae987c69",
+      "updatedAt": "2026-11-20T01:05:52.321Z"
+    },
+    "assets/beast-thumbnails/aurora_wyrm.png": {
+      "key": "assets/beast-thumbnails/aurora_wyrm.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/aurora_wyrm.png",
+      "size": 12626,
+      "hash": "afa045f8b3ace8828355f339dd5a828b325a8a314ba4dcd36e5051613fa656a6",
+      "updatedAt": "2026-11-20T01:05:52.326Z"
+    },
+    "assets/beast-thumbnails/basalt_ape.png": {
+      "key": "assets/beast-thumbnails/basalt_ape.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/basalt_ape.png",
+      "size": 17804,
+      "hash": "c5891311def880ebaa5752585836c6baefd086bb31359bb0289d1a6568f071be",
+      "updatedAt": "2026-11-20T01:05:52.392Z"
+    },
+    "assets/beast-thumbnails/bloom_beast.png": {
+      "key": "assets/beast-thumbnails/bloom_beast.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/bloom_beast.png",
+      "size": 51854,
+      "hash": "3963b42b7f95832c89b785521588dc03be9ccfffb01b7d1cce193d8bbff69762",
+      "updatedAt": "2026-11-20T01:05:52.445Z"
+    },
+    "assets/beast-thumbnails/bone_sentinel.png": {
+      "key": "assets/beast-thumbnails/bone_sentinel.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/bone_sentinel.png",
+      "size": 18260,
+      "hash": "a45cc68fb574c4b6df0952e618dc673d378cb242bb35b65dd362678cb109d926",
+      "updatedAt": "2026-11-20T01:05:52.624Z"
+    },
+    "assets/beast-thumbnails/caldera_tyrant.png": {
+      "key": "assets/beast-thumbnails/caldera_tyrant.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/caldera_tyrant.png",
+      "size": 16847,
+      "hash": "01dd98916111367eb5fca1a3a30e108df7d6537078fd1e28d58c285d8dfbcf1e",
+      "updatedAt": "2026-11-20T01:05:52.630Z"
+    },
+    "assets/beast-thumbnails/cinder_newt.png": {
+      "key": "assets/beast-thumbnails/cinder_newt.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/cinder_newt.png",
+      "size": 40059,
+      "hash": "752708044a8209d1c81f72f4e8aba83c6169b190b144b4de354d2dc5940ace09",
+      "updatedAt": "2026-11-20T01:05:52.735Z"
+    },
+    "assets/beast-thumbnails/celestial_qilin_lord.png": {
+      "key": "assets/beast-thumbnails/celestial_qilin_lord.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/celestial_qilin_lord.png",
+      "size": 68441,
+      "hash": "ab8439372efbd6a1ed49c3fcfd5ae3755632d1397012cf5eab96ec4adc0539ce",
+      "updatedAt": "2026-11-20T01:05:52.748Z"
+    },
+    "assets/beast-thumbnails/cinder_hawk.png": {
+      "key": "assets/beast-thumbnails/cinder_hawk.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/cinder_hawk.png",
+      "size": 5774,
+      "hash": "d37e358cd622ed71b85e62cfd2affcffb361e5afc4dfbffc3c3114fd3906b269",
+      "updatedAt": "2026-11-20T01:05:52.802Z"
+    },
+    "assets/beast-thumbnails/cloud_fawn.png": {
+      "key": "assets/beast-thumbnails/cloud_fawn.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/cloud_fawn.png",
+      "size": 23743,
+      "hash": "8050d60394331ba09d2db00c55ef506d3c27fcc9b65c420980527964605c300f",
+      "updatedAt": "2026-11-20T01:05:52.940Z"
+    },
+    "assets/beast-thumbnails/cloud_ram.png": {
+      "key": "assets/beast-thumbnails/cloud_ram.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/cloud_ram.png",
+      "size": 38860,
+      "hash": "107c0f126bc8347a245ed89357b90cf690a29093d0cf901ad4ea122d83a785d5",
+      "updatedAt": "2026-11-20T01:05:52.948Z"
+    },
+    "assets/beast-thumbnails/colossal_crustacean.png": {
+      "key": "assets/beast-thumbnails/colossal_crustacean.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/colossal_crustacean.png",
+      "size": 40150,
+      "hash": "74bf95b3b9ef99cde1adccfd9b0170e5247f02906681fde2fd1cc0a6939341df",
+      "updatedAt": "2026-11-20T01:05:53.040Z"
+    },
+    "assets/beast-thumbnails/coral_manta.png": {
+      "key": "assets/beast-thumbnails/coral_manta.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/coral_manta.png",
+      "size": 25291,
+      "hash": "e220feaeaee5a71482854f1fe7ac6eb5f972b1e41ca06984852241ab1e6747ed",
+      "updatedAt": "2026-11-20T01:05:53.070Z"
+    },
+    "assets/beast-thumbnails/dawn_cub.png": {
+      "key": "assets/beast-thumbnails/dawn_cub.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dawn_cub.png",
+      "size": 9915,
+      "hash": "30cfe2c02727f3366349ca405dfa5ccd594e7f7dbb4ded4132cc59da615f6a7a",
+      "updatedAt": "2026-11-20T01:05:53.155Z"
+    },
+    "assets/beast-thumbnails/dawn_ibis.png": {
+      "key": "assets/beast-thumbnails/dawn_ibis.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dawn_ibis.png",
+      "size": 20688,
+      "hash": "5f369d516df30422b45ba7bc314a2e1da621fe69660fdd8a9975587fb1119c88",
+      "updatedAt": "2026-11-20T01:05:53.236Z"
+    },
+    "assets/beast-thumbnails/dawn_lion.png": {
+      "key": "assets/beast-thumbnails/dawn_lion.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dawn_lion.png",
+      "size": 18244,
+      "hash": "fcfbaaa8d61434983aa5ec150746d9b4ff9f1d451112d0df5974bc72e253a8cd",
+      "updatedAt": "2026-11-20T01:05:53.269Z"
+    },
+    "assets/beast-thumbnails/dew_moth.png": {
+      "key": "assets/beast-thumbnails/dew_moth.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dew_moth.png",
+      "size": 9389,
+      "hash": "7fc312d9cc790ca24a2b6beaf1523df1e8290eb999e57bdc71fa6aba11a47efd",
+      "updatedAt": "2026-11-20T01:05:53.391Z"
+    },
+    "assets/beast-thumbnails/dusk_crane.png": {
+      "key": "assets/beast-thumbnails/dusk_crane.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dusk_crane.png",
+      "size": 27871,
+      "hash": "15411e553d96b864c287356bd0cc5d96eeb73458c5ce3df86b6f3a0d7914ba89",
+      "updatedAt": "2026-11-20T01:05:53.444Z"
+    },
+    "assets/beast-thumbnails/dusk_bat.png": {
+      "key": "assets/beast-thumbnails/dusk_bat.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/dusk_bat.png",
+      "size": 10998,
+      "hash": "ce640f1cf4f8da20d23e07cf0bb1202b391785eef5eb4ddb94b01deb6061fd4a",
+      "updatedAt": "2026-11-20T01:05:53.501Z"
+    },
+    "assets/beast-thumbnails/eclipse_empress.png": {
+      "key": "assets/beast-thumbnails/eclipse_empress.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/eclipse_empress.png",
+      "size": 38733,
+      "hash": "6fc2b134fc24fcc4734c53b03aad4f577c7f32b2b0b6c86ec9b87486dadea72a",
+      "updatedAt": "2026-11-20T01:05:53.542Z"
+    },
+    "assets/beast-thumbnails/eclipse_stag.png": {
+      "key": "assets/beast-thumbnails/eclipse_stag.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/eclipse_stag.png",
+      "size": 12416,
+      "hash": "11bb5fa392e042a4b3d3d180d79e5e1939bc824d57995117bfdc96795fb6bef5",
+      "updatedAt": "2026-11-20T01:05:53.575Z"
+    },
+    "assets/beast-thumbnails/ember_lizard.png": {
+      "key": "assets/beast-thumbnails/ember_lizard.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/ember_lizard.png",
+      "size": 16968,
+      "hash": "7733ac1e3b63e58e0d5625d47fb65086e1d677f193528fa0d3855a528a392b45",
+      "updatedAt": "2026-11-20T01:05:53.812Z"
+    },
+    "assets/beast-thumbnails/eternal_phoenix_god.png": {
+      "key": "assets/beast-thumbnails/eternal_phoenix_god.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/eternal_phoenix_god.png",
+      "size": 36082,
+      "hash": "fd3d051838fbf0f13df290c8255c7acc5eb0da264909d3aaba246c225984d09d",
+      "updatedAt": "2026-11-20T01:05:53.828Z"
+    },
+    "assets/beast-thumbnails/ember_parrot.png": {
+      "key": "assets/beast-thumbnails/ember_parrot.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/ember_parrot.png",
+      "size": 4670,
+      "hash": "c200dd1fbd2873847fddb51f33ce72e563cc19bfcffc8412825bf8f702e0b590",
+      "updatedAt": "2026-11-20T01:05:53.835Z"
+    },
+    "assets/beast-thumbnails/fen_crocodile.png": {
+      "key": "assets/beast-thumbnails/fen_crocodile.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/fen_crocodile.png",
+      "size": 24729,
+      "hash": "a91269b95a0ea0fd7d27538dd3cc854607e6af48b3c43a45a39965d4cbf8f42c",
+      "updatedAt": "2026-11-20T01:05:53.868Z"
+    },
+    "assets/beast-thumbnails/flame_raptor.png": {
+      "key": "assets/beast-thumbnails/flame_raptor.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/flame_raptor.png",
+      "size": 8709,
+      "hash": "0e42ec8120dd7709fe8cf30af7b5913e281c71f0df0658e03a2271130f419c06",
+      "updatedAt": "2026-11-20T01:05:53.928Z"
+    },
+    "assets/beast-thumbnails/flare_ibis.png": {
+      "key": "assets/beast-thumbnails/flare_ibis.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/flare_ibis.png",
+      "size": 30084,
+      "hash": "6eb93a5eac2ea37487d83f7613c4126d29355cec42bb4e92f671f533bc9ea9df",
+      "updatedAt": "2026-11-20T01:05:54.130Z"
+    },
+    "assets/beast-thumbnails/fox_flame.png": {
+      "key": "assets/beast-thumbnails/fox_flame.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/fox_flame.png",
+      "size": 28009,
+      "hash": "70096c86fdcf84232d83d9c7bf01c6fe264c162f1cd738475592f396e60e9f56",
+      "updatedAt": "2026-11-20T01:05:54.145Z"
+    },
+    "assets/beast-thumbnails/fox_spirit.png": {
+      "key": "assets/beast-thumbnails/fox_spirit.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/fox_spirit.png",
+      "size": 19301,
+      "hash": "a826be09a7d4585171f209aed780d0f252b24a66b974736b686acd8b9c3184b1",
+      "updatedAt": "2026-11-20T01:05:54.162Z"
+    },
+    "assets/beast-thumbnails/frost_bison.png": {
+      "key": "assets/beast-thumbnails/frost_bison.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/frost_bison.png",
+      "size": 9160,
+      "hash": "1f4bf0ce4d8fba6da3f1b9a09564d967787857f2762d7b445ace5db7f75db86b",
+      "updatedAt": "2026-11-20T01:05:54.186Z"
+    },
+    "assets/beast-thumbnails/frost_lantern.png": {
+      "key": "assets/beast-thumbnails/frost_lantern.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/frost_lantern.png",
+      "size": 23260,
+      "hash": "62b46cab42e3591497675e69cf2184e983327a140a41e37d050c72174e15fea2",
+      "updatedAt": "2026-11-20T01:05:54.246Z"
+    },
+    "assets/beast-thumbnails/gale_falcon.png": {
+      "key": "assets/beast-thumbnails/gale_falcon.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gale_falcon.png",
+      "size": 61192,
+      "hash": "2ab908079ce82a460c8290223b25a6b795f9519b3c28d4f5be254a69f8da45d8",
+      "updatedAt": "2026-11-20T01:05:54.440Z"
+    },
+    "assets/beast-thumbnails/gaia_titan.png": {
+      "key": "assets/beast-thumbnails/gaia_titan.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gaia_titan.png",
+      "size": 51438,
+      "hash": "e6a75c0b94ab98b6a7977d8d8f5ea2361d27887b19e63bd209ccdf7321892db1",
+      "updatedAt": "2026-11-20T01:05:54.449Z"
+    },
+    "assets/beast-thumbnails/gale_hare.png": {
+      "key": "assets/beast-thumbnails/gale_hare.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gale_hare.png",
+      "size": 24534,
+      "hash": "0849fd4f22a97a803edd709ba3f9a44daa435903f119d5e4a5c26ece9aa14238",
+      "updatedAt": "2026-11-20T01:05:54.479Z"
+    },
+    "assets/beast-thumbnails/gaia_wisp.png": {
+      "key": "assets/beast-thumbnails/gaia_wisp.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gaia_wisp.png",
+      "size": 34570,
+      "hash": "c9ad7991826376f17da0d431ccda73be8944ba7a4e58b9b80a980917e582c810",
+      "updatedAt": "2026-11-20T01:05:54.497Z"
+    },
+    "assets/beast-thumbnails/gale_tortoise.png": {
+      "key": "assets/beast-thumbnails/gale_tortoise.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gale_tortoise.png",
+      "size": 15969,
+      "hash": "482dfc8e26b7cd2a790c757f43a66458d0c480e4cfdc58ee81776e8f7a749b57",
+      "updatedAt": "2026-11-20T01:05:54.635Z"
+    },
+    "assets/beast-thumbnails/glacier_toad.png": {
+      "key": "assets/beast-thumbnails/glacier_toad.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/glacier_toad.png",
+      "size": 14687,
+      "hash": "c8fd761ef565cbfaddf28c5fa58e624bf6f2b6d5c17921410e0bf6590c4d7701",
+      "updatedAt": "2026-11-20T01:05:54.761Z"
+    },
+    "assets/beast-thumbnails/golem_rune.png": {
+      "key": "assets/beast-thumbnails/golem_rune.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/golem_rune.png",
+      "size": 19973,
+      "hash": "e7b30f48e8748805b4631d7d23c82082eb73a369dc6f87017c780e50805900e4",
+      "updatedAt": "2026-11-20T01:05:54.792Z"
+    },
+    "assets/beast-thumbnails/gleam_fox.png": {
+      "key": "assets/beast-thumbnails/gleam_fox.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/gleam_fox.png",
+      "size": 28092,
+      "hash": "7003ee4c48c243bdbd948c01a51f64e21a57959d48152fbdd1892502064ee591",
+      "updatedAt": "2026-11-20T01:05:54.821Z"
+    },
+    "assets/beast-thumbnails/granite_boar.png": {
+      "key": "assets/beast-thumbnails/granite_boar.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/granite_boar.png",
+      "size": 19143,
+      "hash": "bba95d8b0e95c332eda7b130ce21c3e45f77ffbf43d79cd360895d4db685619e",
+      "updatedAt": "2026-11-20T01:05:54.963Z"
+    },
+    "assets/beast-thumbnails/glacier_saber_lord.png": {
+      "key": "assets/beast-thumbnails/glacier_saber_lord.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/glacier_saber_lord.png",
+      "size": 35863,
+      "hash": "eb6cd444898c24bbf6f06476dd88b5827ec9098bc05b5038dfac9603170338b8",
+      "updatedAt": "2026-11-20T01:05:54.972Z"
+    },
+    "assets/beast-thumbnails/hail_owl.png": {
+      "key": "assets/beast-thumbnails/hail_owl.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/hail_owl.png",
+      "size": 18257,
+      "hash": "db9d8805ed0e87579f79018d0bcc0e9fd2ba8cf0cc5aa05734d29ffb09f5b762",
+      "updatedAt": "2026-11-20T01:05:55.090Z"
+    },
+    "assets/beast-thumbnails/granite_piglet.png": {
+      "key": "assets/beast-thumbnails/granite_piglet.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/granite_piglet.png",
+      "size": 19143,
+      "hash": "bba95d8b0e95c332eda7b130ce21c3e45f77ffbf43d79cd360895d4db685619e",
+      "updatedAt": "2026-11-20T01:05:55.135Z"
+    },
+    "assets/beast-thumbnails/halo_bison.png": {
+      "key": "assets/beast-thumbnails/halo_bison.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/halo_bison.png",
+      "size": 9058,
+      "hash": "08a6c7786bc134da7eeb3f9c32a2b19d66e80b287dfe05885d290f59b31a6628",
+      "updatedAt": "2026-11-20T01:05:55.146Z"
+    },
+    "assets/beast-thumbnails/halo_crane.png": {
+      "key": "assets/beast-thumbnails/halo_crane.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/halo_crane.png",
+      "size": 33334,
+      "hash": "c51367264c08f61ff622686a971a10bc19c1da084c290c874e3d553dd12d931f",
+      "updatedAt": "2026-11-20T01:05:55.279Z"
+    },
+    "assets/beast-thumbnails/inferno_dragon.png": {
+      "key": "assets/beast-thumbnails/inferno_dragon.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/inferno_dragon.png",
+      "size": 18839,
+      "hash": "c402273ad0e0278cdb115e75f983e1f78625f95e99e9067a19b61c9a1d01f796",
+      "updatedAt": "2026-11-20T01:05:55.322Z"
+    },
+    "assets/beast-thumbnails/iron_beetle.png": {
+      "key": "assets/beast-thumbnails/iron_beetle.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/iron_beetle.png",
+      "size": 12314,
+      "hash": "bb50975bde97bf1b3f3b1315501a6f75ae4c2f1ef53d871a56cbbffca10141a0",
+      "updatedAt": "2026-11-20T01:05:55.387Z"
+    },
+    "assets/beast-thumbnails/leech_ray.png": {
+      "key": "assets/beast-thumbnails/leech_ray.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/leech_ray.png",
+      "size": 25291,
+      "hash": "e220feaeaee5a71482854f1fe7ac6eb5f972b1e41ca06984852241ab1e6747ed",
+      "updatedAt": "2026-11-20T01:05:55.455Z"
+    },
+    "assets/beast-thumbnails/iron_owl.png": {
+      "key": "assets/beast-thumbnails/iron_owl.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/iron_owl.png",
+      "size": 27190,
+      "hash": "992c28946995d81615c83fa9756d8adee35f6a61a5a76ba89168f4c56a90e6c5",
+      "updatedAt": "2026-11-20T01:05:55.459Z"
+    },
+    "assets/beast-thumbnails/leviathan_cannon.png": {
+      "key": "assets/beast-thumbnails/leviathan_cannon.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/leviathan_cannon.png",
+      "size": 21352,
+      "hash": "488e5c69f2814ecc8bd8a576e66424303f4c956c70501da9e68b5cbf08b0ee9d",
+      "updatedAt": "2026-11-20T01:05:55.553Z"
+    },
+    "assets/beast-thumbnails/lunar_tiger_cub.png": {
+      "key": "assets/beast-thumbnails/lunar_tiger_cub.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/lunar_tiger_cub.png",
+      "size": 13213,
+      "hash": "655bb15f7468268715c9d82d53f9bbcc00f8cfef15ba992acf3e3de6bd2b14d4",
+      "updatedAt": "2026-11-20T01:05:55.679Z"
+    },
+    "assets/beast-thumbnails/lumen_hare.png": {
+      "key": "assets/beast-thumbnails/lumen_hare.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/lumen_hare.png",
+      "size": 24462,
+      "hash": "8662df4af533e89f438f5077fe4cb85cee64ee3b06d5b88bd6acb102bfdec14e",
+      "updatedAt": "2026-11-20T01:05:55.732Z"
+    },
+    "assets/beast-thumbnails/magma_boar.png": {
+      "key": "assets/beast-thumbnails/magma_boar.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/magma_boar.png",
+      "size": 29557,
+      "hash": "14915a0682a8e86460edfbbaa8f46ecf67c06db6361abf4adc13c03737483195",
+      "updatedAt": "2026-11-20T01:05:55.747Z"
+    },
+    "assets/beast-thumbnails/mangrove_ray.png": {
+      "key": "assets/beast-thumbnails/mangrove_ray.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/mangrove_ray.png",
+      "size": 25291,
+      "hash": "e220feaeaee5a71482854f1fe7ac6eb5f972b1e41ca06984852241ab1e6747ed",
+      "updatedAt": "2026-11-20T01:05:55.752Z"
+    },
+    "assets/beast-thumbnails/marsh.png": {
+      "key": "assets/beast-thumbnails/marsh.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/marsh.png",
+      "size": 40059,
+      "hash": "752708044a8209d1c81f72f4e8aba83c6169b190b144b4de354d2dc5940ace09",
+      "updatedAt": "2026-11-20T01:05:55.886Z"
+    },
+    "assets/beast-thumbnails/mire_colossus_toad.png": {
+      "key": "assets/beast-thumbnails/mire_colossus_toad.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/mire_colossus_toad.png",
+      "size": 72482,
+      "hash": "e8eb0ca169623e4572e5e90f04e88fa79a54a4e0a9e3ab5881e05b46ba96b3db",
+      "updatedAt": "2026-11-20T01:05:56.017Z"
+    },
+    "assets/beast-thumbnails/mirror_carp.png": {
+      "key": "assets/beast-thumbnails/mirror_carp.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/mirror_carp.png",
+      "size": 17377,
+      "hash": "19eb983e161a9488ca7902d1259e6b1b1e6663176863159428f483391b28c3ee",
+      "updatedAt": "2026-11-20T01:05:56.044Z"
+    },
+    "assets/beast-thumbnails/marsh_leviathan.png": {
+      "key": "assets/beast-thumbnails/marsh_leviathan.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/marsh_leviathan.png",
+      "size": 47982,
+      "hash": "d790b6c9cc7c3720f3acec96db8ab238cbe0f92266a59716d3a7f4e75fbd14c2",
+      "updatedAt": "2026-11-20T01:05:56.076Z"
+    },
+    "assets/beast-thumbnails/mire_wisp.png": {
+      "key": "assets/beast-thumbnails/mire_wisp.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/mire_wisp.png",
+      "size": 14631,
+      "hash": "cda655a621a35ea2b8f913a8f5e87cb0fda211a599dd2a164487184300a78abb",
+      "updatedAt": "2026-11-20T01:05:56.084Z"
+    },
+    "assets/beast-thumbnails/nimbus_fox.png": {
+      "key": "assets/beast-thumbnails/nimbus_fox.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/nimbus_fox.png",
+      "size": 19371,
+      "hash": "3f4e1d435960b836b7e56e011e999719e35f32aa1a454afdb65e13cbed9d5344",
+      "updatedAt": "2026-11-20T01:05:56.339Z"
+    },
+    "assets/beast-thumbnails/moss_slug.png": {
+      "key": "assets/beast-thumbnails/moss_slug.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/moss_slug.png",
+      "size": 12107,
+      "hash": "213ddfd8b1914229ecbb802bb21ec637cc3cb174062204dad71c7025be120733",
+      "updatedAt": "2026-11-20T01:05:56.385Z"
+    },
+    "assets/beast-thumbnails/obsidian_lynx.png": {
+      "key": "assets/beast-thumbnails/obsidian_lynx.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/obsidian_lynx.png",
+      "size": 13213,
+      "hash": "655bb15f7468268715c9d82d53f9bbcc00f8cfef15ba992acf3e3de6bd2b14d4",
+      "updatedAt": "2026-11-20T01:05:56.407Z"
+    },
+    "assets/beast-thumbnails/obsidian_crab.png": {
+      "key": "assets/beast-thumbnails/obsidian_crab.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/obsidian_crab.png",
+      "size": 42271,
+      "hash": "94040ebf6cd553fb21ce4bee71512e67beb709bcb14df312d55ac95f758b7638",
+      "updatedAt": "2026-11-20T01:05:56.414Z"
+    },
+    "assets/beast-thumbnails/mist_owl.png": {
+      "key": "assets/beast-thumbnails/mist_owl.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/mist_owl.png",
+      "size": 18286,
+      "hash": "7d6e746ef8cf21143e3659a363402b4d9305d444fd5c39de53966ca477cd55b9",
+      "updatedAt": "2026-11-20T01:05:56.452Z"
+    },
+    "assets/beast-thumbnails/ozone_moth.png": {
+      "key": "assets/beast-thumbnails/ozone_moth.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/ozone_moth.png",
+      "size": 11864,
+      "hash": "6899b07e0c718d70dc98083979f67de72df7c27d30c13c150bc3ce1d30905e1d",
+      "updatedAt": "2026-11-20T01:05:56.681Z"
+    },
+    "assets/beast-thumbnails/peat_toad.png": {
+      "key": "assets/beast-thumbnails/peat_toad.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/peat_toad.png",
+      "size": 40275,
+      "hash": "ace4514a7a5f4e0ce7642fad0338599a0ee0dbd64a538bc4153a69702c5e8c4e",
+      "updatedAt": "2026-11-20T01:05:56.685Z"
+    },
+    "assets/beast-thumbnails/peat_tadpole.png": {
+      "key": "assets/beast-thumbnails/peat_tadpole.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/peat_tadpole.png",
+      "size": 23810,
+      "hash": "d0fc122c591a98138dfe5027955cd77df75c311382e75b273c104b09bcccf27b",
+      "updatedAt": "2026-11-20T01:05:56.688Z"
+    },
+    "assets/beast-thumbnails/phoenix_solar.png": {
+      "key": "assets/beast-thumbnails/phoenix_solar.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/phoenix_solar.png",
+      "size": 36082,
+      "hash": "fd3d051838fbf0f13df290c8255c7acc5eb0da264909d3aaba246c225984d09d",
+      "updatedAt": "2026-11-20T01:05:56.712Z"
+    },
+    "assets/beast-thumbnails/polar_bear.png": {
+      "key": "assets/beast-thumbnails/polar_bear.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/polar_bear.png",
+      "size": 11549,
+      "hash": "de540e2582765476adfe43cef12de79c077f5489d11f43c2c8cec3e2fa0d728f",
+      "updatedAt": "2026-11-20T01:05:56.741Z"
+    },
+    "assets/beast-thumbnails/quartz_golem.png": {
+      "key": "assets/beast-thumbnails/quartz_golem.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/quartz_golem.png",
+      "size": 27046,
+      "hash": "f0c4d89529a2a44e02324b0d414eda3858a622a28994eafa13d1fce67f4be7da",
+      "updatedAt": "2026-11-20T01:05:56.972Z"
+    },
+    "assets/beast-thumbnails/quill_porcupine.png": {
+      "key": "assets/beast-thumbnails/quill_porcupine.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/quill_porcupine.png",
+      "size": 20283,
+      "hash": "9e8c468a26df578f0f9bd69c35691790e687892b5b969d9861a586f525b9b7bc",
+      "updatedAt": "2026-11-20T01:05:57.015Z"
+    },
+    "assets/beast-thumbnails/pumice_golem.png": {
+      "key": "assets/beast-thumbnails/pumice_golem.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/pumice_golem.png",
+      "size": 9796,
+      "hash": "50aa41703a8a7629b8a0f62075562ddf51872af4d1a20025c87da1eb2b94d726",
+      "updatedAt": "2026-11-20T01:05:57.030Z"
+    },
+    "assets/beast-thumbnails/rabbit_battle.png": {
+      "key": "assets/beast-thumbnails/rabbit_battle.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rabbit_battle.png",
+      "size": 28486,
+      "hash": "af2839b883bd2fa9e9889f293eda2d8772c502b0d2c4f79f05826fa70becf9e2",
+      "updatedAt": "2026-11-20T01:05:57.065Z"
+    },
+    "assets/beast-thumbnails/prism_moth.png": {
+      "key": "assets/beast-thumbnails/prism_moth.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/prism_moth.png",
+      "size": 12867,
+      "hash": "f63af4ec86f7a908854850d2623cda2720ecf700329e30ad11539e131312babd",
+      "updatedAt": "2026-11-20T01:05:57.069Z"
+    },
+    "assets/beast-thumbnails/raptor_ancient.png": {
+      "key": "assets/beast-thumbnails/raptor_ancient.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/raptor_ancient.png",
+      "size": 16636,
+      "hash": "0c538ef48868b53ce9aa87fa4c53f00eb1a1b2c747735afe9bf923e3bd8a5702",
+      "updatedAt": "2026-11-20T01:05:57.329Z"
+    },
+    "assets/beast-thumbnails/rex_hatchling.png": {
+      "key": "assets/beast-thumbnails/rex_hatchling.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rex_hatchling.png",
+      "size": 16143,
+      "hash": "89d5c81e114b0cd56579b5c401349b5d3f9b94870fe1eef1b03aef76884f437d",
+      "updatedAt": "2026-11-20T01:05:57.389Z"
+    },
+    "assets/beast-thumbnails/raptor_frost.png": {
+      "key": "assets/beast-thumbnails/raptor_frost.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/raptor_frost.png",
+      "size": 8640,
+      "hash": "b413e3c3e7b59e62ff8b939df04298a53976a3f972d369efd119d61e88239e07",
+      "updatedAt": "2026-11-20T01:05:57.401Z"
+    },
+    "assets/beast-thumbnails/reed_heron.png": {
+      "key": "assets/beast-thumbnails/reed_heron.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/reed_heron.png",
+      "size": 21058,
+      "hash": "6587315aaf89dfb6a4b5b864824616cafb3ed0e8517a20661f22737467678df6",
+      "updatedAt": "2026-11-20T01:05:57.459Z"
+    },
+    "assets/beast-thumbnails/rabbit_moon.png": {
+      "key": "assets/beast-thumbnails/rabbit_moon.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rabbit_moon.png",
+      "size": 24473,
+      "hash": "7e3adb8ce843a0de42f615d39f9f9776d2ec131a0861822cdffe442e63dc1b01",
+      "updatedAt": "2026-11-20T01:05:57.529Z"
+    },
+    "assets/beast-thumbnails/rift_wolf.png": {
+      "key": "assets/beast-thumbnails/rift_wolf.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rift_wolf.png",
+      "size": 7894,
+      "hash": "9f9d8956853584c6514e29c2e6a9c6608642a5d05337453aa7bd8f523fe22587",
+      "updatedAt": "2026-11-20T01:05:57.716Z"
+    },
+    "assets/beast-thumbnails/rime_priest.png": {
+      "key": "assets/beast-thumbnails/rime_priest.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rime_priest.png",
+      "size": 23260,
+      "hash": "62b46cab42e3591497675e69cf2184e983327a140a41e37d050c72174e15fea2",
+      "updatedAt": "2026-11-20T01:05:57.728Z"
+    },
+    "assets/beast-thumbnails/rex_primordial.png": {
+      "key": "assets/beast-thumbnails/rex_primordial.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rex_primordial.png",
+      "size": 48355,
+      "hash": "dda9bf4b6e7a89e82bd663cd128a7fc23c6c5f19179ecfe274d6f5ed294eeb56",
+      "updatedAt": "2026-11-20T01:05:57.756Z"
+    },
+    "assets/beast-thumbnails/rime_weasel.png": {
+      "key": "assets/beast-thumbnails/rime_weasel.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/rime_weasel.png",
+      "size": 6638,
+      "hash": "05cbdf22035ee243c31aac09f063085ca971ab3d6729e087db917245e9f99298",
+      "updatedAt": "2026-11-20T01:05:57.774Z"
+    },
+    "assets/beast-thumbnails/seed_sprout.png": {
+      "key": "assets/beast-thumbnails/seed_sprout.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/seed_sprout.png",
+      "size": 18610,
+      "hash": "1bbc47788f680eafa8be347965c5335039b445a97a928b0fca0a61529d1fcd0c",
+      "updatedAt": "2026-11-20T01:05:57.855Z"
+    },
+    "assets/beast-thumbnails/shade_naga.png": {
+      "key": "assets/beast-thumbnails/shade_naga.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/shade_naga.png",
+      "size": 16555,
+      "hash": "eca1dbadf61a73cada400f835b7266b47b30c116bcb172d6af0c328e157c0c51",
+      "updatedAt": "2026-11-20T01:05:58.010Z"
+    },
+    "assets/beast-thumbnails/shade_priest.png": {
+      "key": "assets/beast-thumbnails/shade_priest.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/shade_priest.png",
+      "size": 57739,
+      "hash": "877af62071515d9b5d4af77ebd181100509d27ead0b0c8a5f24adf5c1f1ffe78",
+      "updatedAt": "2026-11-20T01:05:58.015Z"
+    },
+    "assets/beast-thumbnails/silt_serpent.png": {
+      "key": "assets/beast-thumbnails/silt_serpent.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/silt_serpent.png",
+      "size": 30007,
+      "hash": "54a7ad63cec26a678c3303c7692bc8b203214de4d7d443d20ff4a790e7cdd0d9",
+      "updatedAt": "2026-11-20T01:05:58.043Z"
+    },
+    "assets/beast-thumbnails/sky_dragon.png": {
+      "key": "assets/beast-thumbnails/sky_dragon.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/sky_dragon.png",
+      "size": 18662,
+      "hash": "2154a583ca8d915df49efd9789789dd5e0753f5b59b9439b6f385f103c6da25f",
+      "updatedAt": "2026-11-20T01:05:58.081Z"
+    },
+    "assets/beast-thumbnails/slag_crab.png": {
+      "key": "assets/beast-thumbnails/slag_crab.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/slag_crab.png",
+      "size": 42241,
+      "hash": "40f585fce641344007efe45be1ec25483560d100e0e401c7682cdc81a3ba8eda",
+      "updatedAt": "2026-11-20T01:05:58.165Z"
+    },
+    "assets/beast-thumbnails/slag_crab_scuttle.png": {
+      "key": "assets/beast-thumbnails/slag_crab_scuttle.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/slag_crab_scuttle.png",
+      "size": 42271,
+      "hash": "94040ebf6cd553fb21ce4bee71512e67beb709bcb14df312d55ac95f758b7638",
+      "updatedAt": "2026-11-20T01:05:58.304Z"
+    },
+    "assets/beast-thumbnails/slime_hydro.png": {
+      "key": "assets/beast-thumbnails/slime_hydro.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/slime_hydro.png",
+      "size": 10691,
+      "hash": "9a51e7678d4883fdfa730eda852d4b5a9e1a35511c3ffe0a1db03d44a530f654",
+      "updatedAt": "2026-11-20T01:05:58.331Z"
+    },
+    "assets/beast-thumbnails/slime_crystal.png": {
+      "key": "assets/beast-thumbnails/slime_crystal.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/slime_crystal.png",
+      "size": 36023,
+      "hash": "b7e658c8c4f7c46b10915b482c674d4b0880a93495ade257481a41e8b472c92b",
+      "updatedAt": "2026-11-20T01:05:58.345Z"
+    },
+    "assets/beast-thumbnails/snow_cub.png": {
+      "key": "assets/beast-thumbnails/snow_cub.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/snow_cub.png",
+      "size": 13304,
+      "hash": "67e50043730d4855766059f3ffc2e5de7a17ecca32e66048d3906fc819ee863c",
+      "updatedAt": "2026-11-20T01:05:58.403Z"
+    },
+    "assets/beast-thumbnails/snow_lynx.png": {
+      "key": "assets/beast-thumbnails/snow_lynx.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/snow_lynx.png",
+      "size": 20797,
+      "hash": "f8281c02a2c18a4437d44e6dcf73ff3588f20a5cb6c111f9cb8e8e872a6651e1",
+      "updatedAt": "2026-11-20T01:05:58.447Z"
+    },
+    "assets/beast-thumbnails/solar_fledgling.png": {
+      "key": "assets/beast-thumbnails/solar_fledgling.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/solar_fledgling.png",
+      "size": 13837,
+      "hash": "598b8e2bb81091fa127bc9ab9a07486e34f9a799920bdcc983883ad3c98fe474",
+      "updatedAt": "2026-11-20T01:05:58.602Z"
+    },
+    "assets/beast-thumbnails/solar_lion_king.png": {
+      "key": "assets/beast-thumbnails/solar_lion_king.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/solar_lion_king.png",
+      "size": 24571,
+      "hash": "3103fbb8f35cb94c0d3a78383d8ccfea9480b92750067ccb065ae8ed057fa82d",
+      "updatedAt": "2026-11-20T01:05:58.650Z"
+    },
+    "assets/beast-thumbnails/soot_bat.png": {
+      "key": "assets/beast-thumbnails/soot_bat.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/soot_bat.png",
+      "size": 15031,
+      "hash": "24adfd8363d2bc9292373bae6a30e39f48d40e40adc551203f44f87311d93238",
+      "updatedAt": "2026-11-20T01:05:58.668Z"
+    },
+    "assets/beast-thumbnails/soot_batling.png": {
+      "key": "assets/beast-thumbnails/soot_batling.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/soot_batling.png",
+      "size": 11117,
+      "hash": "972dfdd00eeefe4bc3b831fe838fc9b483c0b4ad07debb482abebeca975b3029",
+      "updatedAt": "2026-11-20T01:05:58.731Z"
+    },
+    "assets/beast-thumbnails/spark_eel.png": {
+      "key": "assets/beast-thumbnails/spark_eel.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/spark_eel.png",
+      "size": 29071,
+      "hash": "33f5dd8df6f1cd59a3a8f507766508b98ec191b6ed8f6cd06185f684df902c14",
+      "updatedAt": "2026-11-20T01:05:58.805Z"
+    },
+    "assets/beast-thumbnails/spark_rodent.png": {
+      "key": "assets/beast-thumbnails/spark_rodent.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/spark_rodent.png",
+      "size": 35696,
+      "hash": "afa154fea064059e5f0b577274902fe04f020888af766984a22f4a3f11ad8af4",
+      "updatedAt": "2026-11-20T01:05:58.888Z"
+    },
+    "assets/beast-thumbnails/static_finch.png": {
+      "key": "assets/beast-thumbnails/static_finch.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/static_finch.png",
+      "size": 10998,
+      "hash": "ce207f56f029e97e74f52632c78561ed87eb5e2871d3fe77f6942c4f338b5c86",
+      "updatedAt": "2026-11-20T01:05:58.972Z"
+    },
+    "assets/beast-thumbnails/spore_mushnub.png": {
+      "key": "assets/beast-thumbnails/spore_mushnub.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/spore_mushnub.png",
+      "size": 15935,
+      "hash": "5702713f04d915a97192fc36d8ba113ad9f0446d8ac96e24900e2e9b57d2c8ad",
+      "updatedAt": "2026-11-20T01:05:58.994Z"
+    },
+    "assets/beast-thumbnails/storm_lynx.png": {
+      "key": "assets/beast-thumbnails/storm_lynx.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/storm_lynx.png",
+      "size": 13446,
+      "hash": "ab465e6c5a138319ee8cb6606d500c2a795dea95c42ace53c909b29b134b4870",
+      "updatedAt": "2026-11-20T01:05:59.020Z"
+    },
+    "assets/beast-thumbnails/storm_serpent.png": {
+      "key": "assets/beast-thumbnails/storm_serpent.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/storm_serpent.png",
+      "size": 19567,
+      "hash": "7c47a1e690e5d42c20e1bc92317a98f6b64fda95799c4703ac54bf47519891d6",
+      "updatedAt": "2026-11-20T01:05:59.108Z"
+    },
+    "assets/beast-thumbnails/tempest_hydra.png": {
+      "key": "assets/beast-thumbnails/tempest_hydra.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/tempest_hydra.png",
+      "size": 14496,
+      "hash": "fe793cab2cccb61dc08022fa6e12739fa20747a59c09ed0a945c2c0a01a429eb",
+      "updatedAt": "2026-11-20T01:05:59.193Z"
+    },
+    "assets/beast-thumbnails/test_dawn_lion.png": {
+      "key": "assets/beast-thumbnails/test_dawn_lion.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/test_dawn_lion.png",
+      "size": 9174,
+      "hash": "8aed9bf614218307adb8d55567b9de110aa89fdc236f4a42d0cc8a7ea9f9d3d1",
+      "updatedAt": "2026-11-20T01:05:59.288Z"
+    },
+    "assets/beast-thumbnails/thorn_stag.png": {
+      "key": "assets/beast-thumbnails/thorn_stag.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/thorn_stag.png",
+      "size": 10530,
+      "hash": "62dd6e52aacd8a31c19a8283db8642cda33fa3602f1be72f54642971fbc4214e",
+      "updatedAt": "2026-11-20T01:05:59.325Z"
+    },
+    "assets/beast-thumbnails/thunder_monarch.png": {
+      "key": "assets/beast-thumbnails/thunder_monarch.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/thunder_monarch.png",
+      "size": 27873,
+      "hash": "f1ac4f31dbca532afbf5995276cb83932489b3ffe1db0ab9f9baaa75def64878",
+      "updatedAt": "2026-11-20T01:05:59.332Z"
+    },
+    "assets/beast-thumbnails/thunder_stag.png": {
+      "key": "assets/beast-thumbnails/thunder_stag.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/thunder_stag.png",
+      "size": 17463,
+      "hash": "82d404409fe2ea4ee4d996b005bc9ac011b3f40af2ace4d713b8755280e9260a",
+      "updatedAt": "2026-11-20T01:05:59.394Z"
+    },
+    "assets/beast-thumbnails/tidal_tortoise.png": {
+      "key": "assets/beast-thumbnails/tidal_tortoise.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/tidal_tortoise.png",
+      "size": 22999,
+      "hash": "a4f8250f7b7a9a4655401d830e4e677e888a7a69b20d8238487da35616a164f0",
+      "updatedAt": "2026-11-20T01:05:59.531Z"
+    },
+    "assets/beast-thumbnails/tyrant_rex_emperor.png": {
+      "key": "assets/beast-thumbnails/tyrant_rex_emperor.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/tyrant_rex_emperor.png",
+      "size": 48355,
+      "hash": "dda9bf4b6e7a89e82bd663cd128a7fc23c6c5f19179ecfe274d6f5ed294eeb56",
+      "updatedAt": "2026-11-20T01:05:59.632Z"
+    },
+    "assets/beast-thumbnails/titan_boar_king.png": {
+      "key": "assets/beast-thumbnails/titan_boar_king.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/titan_boar_king.png",
+      "size": 50272,
+      "hash": "1882c2b5488bdee1caa618728157f97cff08ab483093c287eb4a16877d757fc8",
+      "updatedAt": "2026-11-20T01:05:59.643Z"
+    },
+    "assets/beast-thumbnails/void_emperor.png": {
+      "key": "assets/beast-thumbnails/void_emperor.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/void_emperor.png",
+      "size": 74745,
+      "hash": "ba1c8c20e0361e9c1d42feef9940fb5f57cfdaa22ec90c34857f4f90a1802738",
+      "updatedAt": "2026-11-20T01:05:59.672Z"
+    },
+    "assets/beast-thumbnails/umbral_ox.png": {
+      "key": "assets/beast-thumbnails/umbral_ox.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/umbral_ox.png",
+      "size": 11549,
+      "hash": "de540e2582765476adfe43cef12de79c077f5489d11f43c2c8cec3e2fa0d728f",
+      "updatedAt": "2026-11-20T01:05:59.703Z"
+    },
+    "assets/beast-thumbnails/void_moth.png": {
+      "key": "assets/beast-thumbnails/void_moth.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/void_moth.png",
+      "size": 8699,
+      "hash": "7380b2a912ae9f18d460f79bd7e7110c4a8ee79b44298e3598f50a50803e571f",
+      "updatedAt": "2026-11-20T01:05:59.849Z"
+    },
+    "assets/beast-thumbnails/volt_osprey.png": {
+      "key": "assets/beast-thumbnails/volt_osprey.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/volt_osprey.png",
+      "size": 61192,
+      "hash": "2ab908079ce82a460c8290223b25a6b795f9519b3c28d4f5be254a69f8da45d8",
+      "updatedAt": "2026-11-20T01:05:59.941Z"
+    },
+    "assets/bonkimals/accessories/bowtie.glb": {
+      "key": "assets/bonkimals/accessories/bowtie.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/accessories/bowtie.glb",
+      "size": 19284,
+      "hash": "f079329c49f2e41d5bac9ad028d7a390ef16065b4fba8bd30489605abba17b39",
+      "updatedAt": "2026-11-20T01:06:00.058Z"
+    },
+    "assets/bonkimals/accessories/crown.glb": {
+      "key": "assets/bonkimals/accessories/crown.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/accessories/crown.glb",
+      "size": 35400,
+      "hash": "a20f5ee2d3d2b5156f0d7cbe171540edfe720750d7194c3a3c1dede1f02ab032",
+      "updatedAt": "2026-11-20T01:06:00.060Z"
+    },
+    "assets/beast-thumbnails/zephyr_lynx.png": {
+      "key": "assets/beast-thumbnails/zephyr_lynx.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/beast-thumbnails/zephyr_lynx.png",
+      "size": 21639,
+      "hash": "ceea0e761ff0150152fcd4323fae58e0cf7f6994090003b9db3d4f4f9236ed66",
+      "updatedAt": "2026-11-20T01:06:00.173Z"
+    },
+    "assets/bonkimals/accessories/headphones.glb": {
+      "key": "assets/bonkimals/accessories/headphones.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/accessories/headphones.glb",
+      "size": 31180,
+      "hash": "8542dcb86b48302ff8e7a84cb0ea371e5374221651add10143df8d90e9676d99",
+      "updatedAt": "2026-11-20T01:06:00.214Z"
+    },
+    "assets/bonkimals/accessories/sprout.glb": {
+      "key": "assets/bonkimals/accessories/sprout.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/accessories/sprout.glb",
+      "size": 14252,
+      "hash": "682dfcd4f8d149b6988755026216aa309e3550a99eeb0134acb23775c7ba8e79",
+      "updatedAt": "2026-11-20T01:06:00.268Z"
+    },
+    "assets/bonkimals/accessories/sunglasses.glb": {
+      "key": "assets/bonkimals/accessories/sunglasses.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/accessories/sunglasses.glb",
+      "size": 5392,
+      "hash": "b48c30baeb343cd3ba26f07308e2291eaa1f72e4512e76f5d514b5ba2b8c0e7b",
+      "updatedAt": "2026-11-20T01:06:00.364Z"
+    },
+    "assets/bonkimals/models/bang.glb": {
+      "key": "assets/bonkimals/models/bang.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bang.glb",
+      "size": 1079716,
+      "hash": "fe9bf7deec050e41359a9f0008beddda5bf95d620f1502c152423205fe6b0b0e",
+      "updatedAt": "2026-11-20T01:06:00.487Z"
+    },
+    "assets/bonkimals/models/bang_lod1.glb": {
+      "key": "assets/bonkimals/models/bang_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bang_lod1.glb",
+      "size": 449116,
+      "hash": "a2aa43d1f039e9e7c8caedad680a002c8f3046b14e05ed3e107bb6ac255fac11",
+      "updatedAt": "2026-11-20T01:06:00.560Z"
+    },
+    "assets/bonkimals/models/bep_lod1.glb": {
+      "key": "assets/bonkimals/models/bep_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bep_lod1.glb",
+      "size": 447132,
+      "hash": "71822c4f8f6f36323ffc1a8980d8bb13e57f97fc64a0425c6a8ec97833d8ce7d",
+      "updatedAt": "2026-11-20T01:06:00.591Z"
+    },
+    "assets/bonkimals/models/bep.glb": {
+      "key": "assets/bonkimals/models/bep.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bep.glb",
+      "size": 928616,
+      "hash": "85527b4e94cfe61cddcfd05218f629a21d6a5b37422f8f9f2611dad2415ecef7",
+      "updatedAt": "2026-11-20T01:06:00.620Z"
+    },
+    "assets/bonkimals/models/bong.glb": {
+      "key": "assets/bonkimals/models/bong.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bong.glb",
+      "size": 1120320,
+      "hash": "6024d1219e2b4a64eeb3f7aa4dce955965047441c8a621359330023f818c24e9",
+      "updatedAt": "2026-11-20T01:06:00.796Z"
+    },
+    "assets/bonkimals/models/bo.glb": {
+      "key": "assets/bonkimals/models/bo.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bo.glb",
+      "size": 1115304,
+      "hash": "c2d0b8c4f79e2cb739bdbaff29753384e0320c776f20493699b78e2a2b67c137",
+      "updatedAt": "2026-11-20T01:06:00.822Z"
+    },
+    "assets/bonkimals/models/bong_lod1.glb": {
+      "key": "assets/bonkimals/models/bong_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bong_lod1.glb",
+      "size": 448300,
+      "hash": "ad21fdedc0d1cd8d74c7624d5da3f69c055ec93ca00ef1b12a7f4204d371157a",
+      "updatedAt": "2026-11-20T01:06:00.856Z"
+    },
+    "assets/bonkimals/models/bot.glb": {
+      "key": "assets/bonkimals/models/bot.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bot.glb",
+      "size": 584908,
+      "hash": "5e76f290c30d4373022370fb0dc1a4b1c454d9ba646be9a6f200fd4d80e279d5",
+      "updatedAt": "2026-11-20T01:06:00.940Z"
+    },
+    "assets/bonkimals/models/bot_lod1.glb": {
+      "key": "assets/bonkimals/models/bot_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bot_lod1.glb",
+      "size": 447796,
+      "hash": "36c96b7af10a4e08959ab80809de8292781b5e436add80fee27985b9eeeea0bb",
+      "updatedAt": "2026-11-20T01:06:00.980Z"
+    },
+    "assets/bonkimals/models/bu.glb": {
+      "key": "assets/bonkimals/models/bu.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bu.glb",
+      "size": 1087848,
+      "hash": "fd2fb2782daf86ee9db7c6667d7b10d370ebccb853ea705424211ab8396ad206",
+      "updatedAt": "2026-11-20T01:06:01.127Z"
+    },
+    "assets/bonkimals/models/bo_lod1.glb": {
+      "key": "assets/bonkimals/models/bo_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bo_lod1.glb",
+      "size": 450808,
+      "hash": "0359250b8a10107b166fe0c842f163e489675dd5382d80a797c0ac6b10e865af",
+      "updatedAt": "2026-11-20T01:06:01.164Z"
+    },
+    "assets/bonkimals/models/bu_lod1.glb": {
+      "key": "assets/bonkimals/models/bu_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bu_lod1.glb",
+      "size": 452716,
+      "hash": "a8565411a7c975ee09b56ffc2a4ad37a58eb2c5d92cd651e34e4d5a7ad772830",
+      "updatedAt": "2026-11-20T01:06:01.183Z"
+    },
+    "assets/bonkimals/models/com.glb": {
+      "key": "assets/bonkimals/models/com.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/com.glb",
+      "size": 967480,
+      "hash": "0da848a3d9540b258e08e4a798f5c8b9923ae2e347ce48d7cc70d9b60fc9d12e",
+      "updatedAt": "2026-11-20T01:06:01.287Z"
+    },
+    "assets/bonkimals/models/com_lod1.glb": {
+      "key": "assets/bonkimals/models/com_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/com_lod1.glb",
+      "size": 445100,
+      "hash": "85d70458e536be1bd46afe1480ba954eedf635579d59003fad61ef8a1ec8414c",
+      "updatedAt": "2026-11-20T01:06:01.313Z"
+    },
+    "assets/bonkimals/models/hatde.glb": {
+      "key": "assets/bonkimals/models/hatde.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/hatde.glb",
+      "size": 1006276,
+      "hash": "ac4d48f81a9a0eb04b96e9b4681aa40a7b72e4448d428dffccb9d27d56d42df2",
+      "updatedAt": "2026-11-20T01:06:01.510Z"
+    },
+    "assets/bonkimals/models/gai_lod1.glb": {
+      "key": "assets/bonkimals/models/gai_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/gai_lod1.glb",
+      "size": 454952,
+      "hash": "c0f88d968f762eed705a74a74bc0f726bf74f54014831b1655c05b14d95adc2e",
+      "updatedAt": "2026-11-20T01:06:01.560Z"
+    },
+    "assets/bonkimals/models/hatde_lod1.glb": {
+      "key": "assets/bonkimals/models/hatde_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/hatde_lod1.glb",
+      "size": 452056,
+      "hash": "95b3331af99b7b034305405aa84e0e34c1ec1b012de8d3cb21f8030e3a5994c8",
+      "updatedAt": "2026-11-20T01:06:01.604Z"
+    },
+    "assets/bonkimals/models/li.glb": {
+      "key": "assets/bonkimals/models/li.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/li.glb",
+      "size": 528252,
+      "hash": "5d4c7d02b5e6a6892cec6c375765e31f9c4382b204e48ddce5f8d962fc40d743",
+      "updatedAt": "2026-11-20T01:06:01.608Z"
+    },
+    "assets/bonkimals/models/gai.glb": {
+      "key": "assets/bonkimals/models/gai.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/gai.glb",
+      "size": 1218976,
+      "hash": "dcba80e56d9216991fd8b095d9dbd6fa09291aa77f7ede91022fbb7ff900587e",
+      "updatedAt": "2026-11-20T01:06:01.615Z"
+    },
+    "assets/bonkimals/models/li_lod1.glb": {
+      "key": "assets/bonkimals/models/li_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/li_lod1.glb",
+      "size": 448016,
+      "hash": "174b3ac1da8f490a15fe6889155223bf26afcc86a2a6da72a2263216d7757f04",
+      "updatedAt": "2026-11-20T01:06:01.882Z"
+    },
+    "assets/bonkimals/models/miu.glb": {
+      "key": "assets/bonkimals/models/miu.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/miu.glb",
+      "size": 1101852,
+      "hash": "f531220e20447e37be99d220845f7d77fb160cdc243e90d002fdf6a6aa71a126",
+      "updatedAt": "2026-11-20T01:06:01.934Z"
+    },
+    "assets/bonkimals/models/mai_lod1.glb": {
+      "key": "assets/bonkimals/models/mai_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mai_lod1.glb",
+      "size": 453140,
+      "hash": "760dc9a2748ee2951ef2eb5189549ed7cc8e0ac3e700217b336094e4fe19a0bd",
+      "updatedAt": "2026-11-20T01:06:01.950Z"
+    },
+    "assets/bonkimals/models/mai.glb": {
+      "key": "assets/bonkimals/models/mai.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mai.glb",
+      "size": 537908,
+      "hash": "5f867ab0e01339838c04d1611a4fd8a36fc653948b0e9be16e6319f4a71bc670",
+      "updatedAt": "2026-11-20T01:06:01.991Z"
+    },
+    "assets/bonkimals/models/miu_lod1.glb": {
+      "key": "assets/bonkimals/models/miu_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/miu_lod1.glb",
+      "size": 450488,
+      "hash": "284be9b62552fe348c7a57255665612e3b177ccb2bee78b4ea3c781827cfb23c",
+      "updatedAt": "2026-11-20T01:06:02.003Z"
+    },
+    "assets/bonkimals/models/mochi.glb": {
+      "key": "assets/bonkimals/models/mochi.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mochi.glb",
+      "size": 1098476,
+      "hash": "0a75b8bdc71ef45d2e6e7e4aa3023faf136dc38543422c6d72b192baa16b31e3",
+      "updatedAt": "2026-11-20T01:06:02.224Z"
+    },
+    "assets/bonkimals/models/mochi_lod1.glb": {
+      "key": "assets/bonkimals/models/mochi_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mochi_lod1.glb",
+      "size": 449220,
+      "hash": "9f986d8f17a0683abe26eb398d07aa1cce1b410c344ac5a8446e7b9b1da2b27f",
+      "updatedAt": "2026-11-20T01:06:02.238Z"
+    },
+    "assets/bonkimals/models/suong.glb": {
+      "key": "assets/bonkimals/models/suong.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/suong.glb",
+      "size": 342508,
+      "hash": "307637b974b2feca3bc07beecc16bc77a21c19cdf0f0b46a29777c04720d670a",
+      "updatedAt": "2026-11-20T01:06:02.280Z"
+    },
+    "assets/bonkimals/models/suong_lod1.glb": {
+      "key": "assets/bonkimals/models/suong_lod1.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/suong_lod1.glb",
+      "size": 448428,
+      "hash": "b66f0bed20cf181c6ccb2eb04c1c8b09b2cba75dad1ffd0337a55e40bf1d663a",
+      "updatedAt": "2026-11-20T01:06:02.337Z"
+    },
+    "assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb": {
+      "key": "assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb",
+      "size": 30488,
+      "hash": "d7d7dd38f05aee7202dbbdb6c3da687cda95c44ac2b4dd5758e6be540acef011",
+      "updatedAt": "2026-11-20T01:06:02.342Z"
+    },
+    "assets/bonkimals/props/kenney-mini-arcade/prizes.glb": {
+      "key": "assets/bonkimals/props/kenney-mini-arcade/prizes.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/props/kenney-mini-arcade/prizes.glb",
+      "size": 50636,
+      "hash": "5b965c832d859fb63b5a31df99f5284b7c8613caa3b42f8c022612e74d8f7192",
+      "updatedAt": "2026-11-20T01:06:02.515Z"
+    },
+    "assets/bonkimals/references/bonkimals_roster_lineup.png": {
+      "key": "assets/bonkimals/references/bonkimals_roster_lineup.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/references/bonkimals_roster_lineup.png",
+      "size": 1105136,
+      "hash": "6dce6863d38fdf8480a84493ece9ee34538bb41aff1c9d8bfbacdaa0e94e45e8",
+      "updatedAt": "2026-11-20T01:06:02.606Z"
+    },
+    "assets/bonkimals/weapons/banana.glb": {
+      "key": "assets/bonkimals/weapons/banana.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/banana.glb",
+      "size": 12436,
+      "hash": "78cda44c6dc7e0a6ed364c468d12999059e73597e7ea4f6f25d9a7f76ca7aca0",
+      "updatedAt": "2026-11-20T01:06:02.687Z"
+    },
+    "assets/bonkimals/weapons/bomb.glb": {
+      "key": "assets/bonkimals/weapons/bomb.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/bomb.glb",
+      "size": 19680,
+      "hash": "cd2c09f1590dbd88ec85599e75c9dbc63781204ac21d6dd1ad14d4fcde7218bc",
+      "updatedAt": "2026-11-20T01:06:02.692Z"
+    },
+    "assets/bonkimals/references/bonkimals_turnaround_sheet.png": {
+      "key": "assets/bonkimals/references/bonkimals_turnaround_sheet.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/references/bonkimals_turnaround_sheet.png",
+      "size": 1339572,
+      "hash": "2b77eb87a7b7c5aeea7d686a0b9c5911b68290b577a63cc55f1defe419afa2f9",
+      "updatedAt": "2026-11-20T01:06:02.701Z"
+    },
+    "assets/bonkimals/weapons/freeze_gun.glb": {
+      "key": "assets/bonkimals/weapons/freeze_gun.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/freeze_gun.glb",
+      "size": 11068,
+      "hash": "9ae93c50b1a9706d004a67a8acba04d191b73a80da54e850000b2120f86b78d3",
+      "updatedAt": "2026-11-20T01:06:02.837Z"
+    },
+    "assets/bonkimals/weapons/frying_pan.glb": {
+      "key": "assets/bonkimals/weapons/frying_pan.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/frying_pan.glb",
+      "size": 20556,
+      "hash": "10afba2d91c0032882e5212e3222747df0cd76ea9102e94db1ca0d279d04799b",
+      "updatedAt": "2026-11-20T01:06:02.900Z"
+    },
+    "assets/bonkimals/weapons/giant_candy.glb": {
+      "key": "assets/bonkimals/weapons/giant_candy.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/giant_candy.glb",
+      "size": 25728,
+      "hash": "1baa96f07988cefdb1419e7b331b351d0d4282afff0d260007c218025edec9de",
+      "updatedAt": "2026-11-20T01:06:03.008Z"
+    },
+    "assets/bonkimals/weapons/lollipop_bat.glb": {
+      "key": "assets/bonkimals/weapons/lollipop_bat.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/lollipop_bat.glb",
+      "size": 28668,
+      "hash": "002bcb9d270defcb3d4c45ab2cfac892834c507b2ca9e5aef56ab522af456160",
+      "updatedAt": "2026-11-20T01:06:03.011Z"
+    },
+    "assets/bonkimals/weapons/plastic_shovel.glb": {
+      "key": "assets/bonkimals/weapons/plastic_shovel.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/plastic_shovel.glb",
+      "size": 14448,
+      "hash": "0dabc41904d4062b7cdf97b6b6de48d30226caba44fab9a1a5c891d6d7bb2c1e",
+      "updatedAt": "2026-11-20T01:06:03.028Z"
+    },
+    "assets/bonkimals/weapons/plunger_crossbow.glb": {
+      "key": "assets/bonkimals/weapons/plunger_crossbow.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/plunger_crossbow.glb",
+      "size": 17208,
+      "hash": "8c91e3f39bb1d500c03883adf5244597b8455f6c721db4df19d4a05250b8066a",
+      "updatedAt": "2026-11-20T01:06:03.144Z"
+    },
+    "assets/bonkimals/weapons/racket.glb": {
+      "key": "assets/bonkimals/weapons/racket.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/racket.glb",
+      "size": 25904,
+      "hash": "d0d385518478d9e3f4d4e071e27b614c8b5624ee5bdfe114c92ba531078a0dae",
+      "updatedAt": "2026-11-20T01:06:03.215Z"
+    },
+    "assets/bonkimals/weapons/sticky_plunger.glb": {
+      "key": "assets/bonkimals/weapons/sticky_plunger.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/sticky_plunger.glb",
+      "size": 16548,
+      "hash": "2aae63ae882a70e56ea22eb67defa95bc26758cb9ac31291d388380436ee90ea",
+      "updatedAt": "2026-11-20T01:06:03.345Z"
+    },
+    "assets/bonkimals/weapons/toy_hammer.glb": {
+      "key": "assets/bonkimals/weapons/toy_hammer.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/toy_hammer.glb",
+      "size": 25520,
+      "hash": "1904d8b1fe44771ed2f96f551214f8fa49707207bf7a19b67fd1f8362e3966b9",
+      "updatedAt": "2026-11-20T01:06:03.406Z"
+    },
+    "assets/bonkimals/weapons/water_balloon.glb": {
+      "key": "assets/bonkimals/weapons/water_balloon.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/water_balloon.glb",
+      "size": 13772,
+      "hash": "663e3fca19879e6d1be8cefe3585036ac83d89a5819f2b0459b80687d5cd452e",
+      "updatedAt": "2026-11-20T01:06:03.445Z"
+    },
+    "assets/bonkimals/weapons/taser_gun.glb": {
+      "key": "assets/bonkimals/weapons/taser_gun.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/taser_gun.glb",
+      "size": 12544,
+      "hash": "70a70ea13996684001008edc55b4a6d59e4505d2bffcd3a21606ec858ee6f117",
+      "updatedAt": "2026-11-20T01:06:03.455Z"
+    },
+    "assets/bonkimals/weapons/water_blaster.glb": {
+      "key": "assets/bonkimals/weapons/water_blaster.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/weapons/water_blaster.glb",
+      "size": 13944,
+      "hash": "31a48f73937d18bc6943d87a8dcb1d116f6448ea3b8c22113d862e4c39c5a5c7",
+      "updatedAt": "2026-11-20T01:06:03.534Z"
+    },
+    "assets/daylight/chase/quaternius-man.glb": {
+      "key": "assets/daylight/chase/quaternius-man.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/daylight/chase/quaternius-man.glb",
+      "size": 493196,
+      "hash": "dad8fa3ca2bc7760892f9ff47f544941179e50acb2aa772cf9f035154a37fc58",
+      "updatedAt": "2026-11-20T01:06:03.782Z"
+    },
+    "assets/faction-survival/blue-faction-background.png": {
+      "key": "assets/faction-survival/blue-faction-background.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/faction-survival/blue-faction-background.png",
+      "size": 1450009,
+      "hash": "0e21ef181c0938f6e3f62019249c02dbf6ccf158d02e0f8d35e5f2b09754d07e",
+      "updatedAt": "2026-11-20T01:06:03.842Z"
+    },
+    "assets/daylight/chase/quaternius-husky.glb": {
+      "key": "assets/daylight/chase/quaternius-husky.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/daylight/chase/quaternius-husky.glb",
+      "size": 927536,
+      "hash": "a1e107ec4c2c62ce8cad86f750a7f6f9f2065c691dc6f88fce39667d3f4877eb",
+      "updatedAt": "2026-11-20T01:06:03.910Z"
+    },
+    "assets/faction-survival/lobby-concept.jpg": {
+      "key": "assets/faction-survival/lobby-concept.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/faction-survival/lobby-concept.jpg",
+      "size": 346770,
+      "hash": "4b31cdd12997056b49818ac70ca052daf03f9f7dd6adbcdbb4642f73c2d546d8",
+      "updatedAt": "2026-11-20T01:06:03.931Z"
+    },
+    "assets/faction-survival/red-faction-background.png": {
+      "key": "assets/faction-survival/red-faction-background.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/faction-survival/red-faction-background.png",
+      "size": 1434552,
+      "hash": "8aa6741e951115dec96d32a805fcfd1da80f8ab2a92b5f51c29ed47f43afe68b",
+      "updatedAt": "2026-11-20T01:06:04.017Z"
+    },
+    "assets/faction-survival/sky-island-background.png": {
+      "key": "assets/faction-survival/sky-island-background.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/faction-survival/sky-island-background.png",
+      "size": 1673029,
+      "hash": "36c0e39657c17cc7b6f34411b8f26eccb258fc209dfe7140961622340ed496fe",
+      "updatedAt": "2026-11-20T01:06:04.103Z"
+    },
+    "assets/faction-survival/zombie-faction-background.png": {
+      "key": "assets/faction-survival/zombie-faction-background.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/faction-survival/zombie-faction-background.png",
+      "size": 1477301,
+      "hash": "e977a25f50e2f5a682fa3db28ed8fdcce9fc2f1490d7ddbd67c566c0b92250d6",
+      "updatedAt": "2026-11-20T01:06:04.209Z"
+    },
+    "assets/models/beasts/aberrant.glb": {
+      "key": "assets/models/beasts/aberrant.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/aberrant.glb",
+      "size": 1308904,
+      "hash": "5289b526b9464cecad65d98ef9a8e7b21a801bf652f7683c8bc68a16dcab7257",
+      "updatedAt": "2026-11-20T01:06:04.243Z"
+    },
+    "assets/models/beasts/aqua-turtle.glb": {
+      "key": "assets/models/beasts/aqua-turtle.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/aqua-turtle.glb",
+      "size": 336380,
+      "hash": "5cf114319cd62cb85aa3101c5c9817387527349f62391f4f2aba9e4b163baefc",
+      "updatedAt": "2026-11-20T01:06:04.317Z"
+    },
+    "assets/models/beasts/aurora-wyrm.glb": {
+      "key": "assets/models/beasts/aurora-wyrm.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/aurora-wyrm.glb",
+      "size": 249824,
+      "hash": "47bd8f5cf9dc8a295cf18c09f4ed86236e7f1c2dd24bdafcd630abbeb7fe13a8",
+      "updatedAt": "2026-11-20T01:06:04.394Z"
+    },
+    "assets/models/beasts/bat.glb": {
+      "key": "assets/models/beasts/bat.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/bat.glb",
+      "size": 307540,
+      "hash": "6ad0416aba4b334d1f43c2d754ed80613d6b4db5e8eda93ab57d8276d09acff7",
+      "updatedAt": "2026-11-20T01:06:04.435Z"
+    },
+    "assets/models/beasts/bloom-beast.glb": {
+      "key": "assets/models/beasts/bloom-beast.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/bloom-beast.glb",
+      "size": 363428,
+      "hash": "4de5e09d69c017c43735ccc58616af114c4a191cf7eabace1a1e9e4680d6516d",
+      "updatedAt": "2026-11-20T01:06:04.547Z"
+    },
+    "assets/models/beasts/caldera-tyrant.glb": {
+      "key": "assets/models/beasts/caldera-tyrant.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/caldera-tyrant.glb",
+      "size": 1076844,
+      "hash": "f726b48bae8b15d8e2be7b13489614bd5bbae3b0098bfe37799f5ecd61db00b3",
+      "updatedAt": "2026-11-20T01:06:04.616Z"
+    },
+    "assets/models/beasts/Bull.gltf": {
+      "key": "assets/models/beasts/Bull.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Bull.gltf",
+      "size": 3110158,
+      "hash": "535da2992eb125d517725159a2eddeb520b72595bcb3021985fc43d2c84bff76",
+      "updatedAt": "2026-11-20T01:06:04.640Z"
+    },
+    "assets/models/beasts/Cow.gltf": {
+      "key": "assets/models/beasts/Cow.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Cow.gltf",
+      "size": 3114187,
+      "hash": "b04af067688d9fadf1395b4456dbf3117c2f760fb49e704ee5c8b6391fc8adb5",
+      "updatedAt": "2026-11-20T01:06:04.796Z"
+    },
+    "assets/models/beasts/coral-manta.glb": {
+      "key": "assets/models/beasts/coral-manta.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/coral-manta.glb",
+      "size": 374912,
+      "hash": "a9db1345928c574821997b8a1cb8302fde16d71c394ce5542deb01de9e528963",
+      "updatedAt": "2026-11-20T01:06:04.811Z"
+    },
+    "assets/models/beasts/dawn-eagle.glb": {
+      "key": "assets/models/beasts/dawn-eagle.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/dawn-eagle.glb",
+      "size": 406212,
+      "hash": "015e49e483385a3fe8abb44b1d26ee9e5b5be30c87e5ad07ddd3625f662527ba",
+      "updatedAt": "2026-11-20T01:06:04.903Z"
+    },
+    "assets/models/beasts/dawn-lion.glb": {
+      "key": "assets/models/beasts/dawn-lion.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/dawn-lion.glb",
+      "size": 272448,
+      "hash": "fc1beff56ea7279c5a23c99c4e3d040848c77e393fae3ab68c8d8fba280b2b0e",
+      "updatedAt": "2026-11-20T01:06:05.015Z"
+    },
+    "assets/models/beasts/Deer.gltf": {
+      "key": "assets/models/beasts/Deer.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Deer.gltf",
+      "size": 3288813,
+      "hash": "b8afd0647e7a74332ce802c8326dfefe1a2b76da67ab925a631aaddb5ae9bdd4",
+      "updatedAt": "2026-11-20T01:06:05.053Z"
+    },
+    "assets/models/beasts/demon.glb": {
+      "key": "assets/models/beasts/demon.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/demon.glb",
+      "size": 246944,
+      "hash": "8908e1b0833368b70c6d211f84da0ae7d3ba168cf984d035ecb17cc683502dca",
+      "updatedAt": "2026-11-20T01:06:05.146Z"
+    },
+    "assets/models/beasts/downloaded-lion.glb": {
+      "key": "assets/models/beasts/downloaded-lion.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/downloaded-lion.glb",
+      "size": 272448,
+      "hash": "fc1beff56ea7279c5a23c99c4e3d040848c77e393fae3ab68c8d8fba280b2b0e",
+      "updatedAt": "2026-11-20T01:06:05.200Z"
+    },
+    "assets/models/beasts/ember-lizard.glb": {
+      "key": "assets/models/beasts/ember-lizard.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/ember-lizard.glb",
+      "size": 984056,
+      "hash": "c470a8292b8b9757f1573ebb7876e158e60584f01486fd8820e374bf63e23dba",
+      "updatedAt": "2026-11-20T01:06:05.305Z"
+    },
+    "assets/models/beasts/fox-spirit.glb": {
+      "key": "assets/models/beasts/fox-spirit.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/fox-spirit.glb",
+      "size": 358840,
+      "hash": "8cb2b15a993fa2b297c1a54cedcecaa3f7875bb2c7e8ef506d3742eeea187bf4",
+      "updatedAt": "2026-11-20T01:06:05.343Z"
+    },
+    "assets/models/beasts/dragon.glb": {
+      "key": "assets/models/beasts/dragon.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/dragon.glb",
+      "size": 324860,
+      "hash": "95ed1323831ea74b1268e3a9d583a5293ed56297638729992c0ddfc2dc0eda30",
+      "updatedAt": "2026-11-20T01:06:05.355Z"
+    },
+    "assets/models/beasts/fox.glb": {
+      "key": "assets/models/beasts/fox.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/fox.glb",
+      "size": 162852,
+      "hash": "d97044e701822bac5a62696459b27d7b375aada5de8574ed4362edbba94771f7",
+      "updatedAt": "2026-11-20T01:06:05.449Z"
+    },
+    "assets/models/beasts/goblin.glb": {
+      "key": "assets/models/beasts/goblin.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/goblin.glb",
+      "size": 48360,
+      "hash": "a128051c0b5078e0f76f09ed0e15eafe102ae11ae62e984155ccfefa3b08fb92",
+      "updatedAt": "2026-11-20T01:06:05.658Z"
+    },
+    "assets/models/beasts/gaia-titan.glb": {
+      "key": "assets/models/beasts/gaia-titan.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/gaia-titan.glb",
+      "size": 289088,
+      "hash": "42d50d5a97dfa9721d97a6d0a10c107448f54158871c0c388e36cd9d93b82009",
+      "updatedAt": "2026-11-20T01:06:05.687Z"
+    },
+    "assets/models/beasts/golem_rigged.glb": {
+      "key": "assets/models/beasts/golem_rigged.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/golem_rigged.glb",
+      "size": 1124008,
+      "hash": "99c49b1446702af596297e73d4c902042848106ccd995f1eb35b16e5df790c5b",
+      "updatedAt": "2026-11-20T01:06:05.829Z"
+    },
+    "assets/models/beasts/golem.glb": {
+      "key": "assets/models/beasts/golem.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/golem.glb",
+      "size": 1108524,
+      "hash": "d0021397b0295318f4ff8f15f799bbfc5660c82e481d8953e62f60e10eb730b4",
+      "updatedAt": "2026-11-20T01:06:05.836Z"
+    },
+    "assets/models/beasts/Fox.gltf": {
+      "key": "assets/models/beasts/Fox.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Fox.gltf",
+      "size": 3163174,
+      "hash": "2f36e3c9c75ecddda85c5f9944e98ee1e88e7c679a546534aff1cea8ecde64c7",
+      "updatedAt": "2026-11-20T01:06:05.851Z"
+    },
+    "assets/models/beasts/halo-crane.glb": {
+      "key": "assets/models/beasts/halo-crane.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/halo-crane.glb",
+      "size": 406736,
+      "hash": "1d141a8f2ddb374426b8253fc04354c2b4d806a841f8b6b246e5e77d1b361313",
+      "updatedAt": "2026-11-20T01:06:06.106Z"
+    },
+    "assets/models/beasts/phoenix-solar.glb": {
+      "key": "assets/models/beasts/phoenix-solar.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/phoenix-solar.glb",
+      "size": 448104,
+      "hash": "9191a474f168888254c72034e87c52cc69c606a36574a999468512bf5719f392",
+      "updatedAt": "2026-11-20T01:06:06.198Z"
+    },
+    "assets/models/beasts/parrot.glb": {
+      "key": "assets/models/beasts/parrot.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/parrot.glb",
+      "size": 97024,
+      "hash": "adcc5dae04d0b16957ce20b7bebb84d41c3bff1c01bf5ab1cf56d06345bc5170",
+      "updatedAt": "2026-11-20T01:06:06.228Z"
+    },
+    "assets/models/beasts/moss-slug.glb": {
+      "key": "assets/models/beasts/moss-slug.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/moss-slug.glb",
+      "size": 323624,
+      "hash": "09c695b5e66ce678e17050d2cd1f6bcb0bc54d61a5ce7345512acbd022cdea9d",
+      "updatedAt": "2026-11-20T01:06:06.238Z"
+    },
+    "assets/models/beasts/peat-toad.glb": {
+      "key": "assets/models/beasts/peat-toad.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/peat-toad.glb",
+      "size": 267028,
+      "hash": "ecae906f9c37e23d6ea6b1fa073b656981204cb2acf4c2f13d4c5d1931d033e7",
+      "updatedAt": "2026-11-20T01:06:06.274Z"
+    },
+    "assets/models/beasts/phoenix.glb": {
+      "key": "assets/models/beasts/phoenix.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/phoenix.glb",
+      "size": 77428,
+      "hash": "9eabeb58587e4e0d11d5e23b30a26b73e4b8e6e8c83f2c36b3c5c3fe04dcf19f",
+      "updatedAt": "2026-11-20T01:06:06.407Z"
+    },
+    "assets/models/beasts/qilin.glb": {
+      "key": "assets/models/beasts/qilin.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qilin.glb",
+      "size": 1433432,
+      "hash": "2e553833b0a8bdc084f579b4304601d144509fc4d6ad24beff2cc260a9dcacc3",
+      "updatedAt": "2026-11-20T01:06:06.599Z"
+    },
+    "assets/models/beasts/qm-Armabee-Evolved.gltf": {
+      "key": "assets/models/beasts/qm-Armabee-Evolved.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Armabee-Evolved.gltf",
+      "size": 357537,
+      "hash": "1ad3e42c088e01e0c179d54537c63efad0dd185031df61d2833b9f1709362730",
+      "updatedAt": "2026-11-20T01:06:06.617Z"
+    },
+    "assets/models/beasts/qm-Armabee.gltf": {
+      "key": "assets/models/beasts/qm-Armabee.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Armabee.gltf",
+      "size": 297261,
+      "hash": "10ca05955ab7f7f6e2f9bd8fd85f28ed1351c945e390b1fd0fa84428b43a5916",
+      "updatedAt": "2026-11-20T01:06:06.637Z"
+    },
+    "assets/models/beasts/qm-Birb.gltf": {
+      "key": "assets/models/beasts/qm-Birb.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Birb.gltf",
+      "size": 1223075,
+      "hash": "d2422f23943125b397078377026172d36ccfd5a657057ffc3803be4a9e983307",
+      "updatedAt": "2026-11-20T01:06:06.679Z"
+    },
+    "assets/models/beasts/qm-Bird.glb": {
+      "key": "assets/models/beasts/qm-Bird.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Bird.glb",
+      "size": 48544,
+      "hash": "d0d08da2e47307301cfcff1d9d8bf713f92af67cd329e7a165af7854dade33f6",
+      "updatedAt": "2026-11-20T01:06:06.840Z"
+    },
+    "assets/models/beasts/qm-Bunny.gltf": {
+      "key": "assets/models/beasts/qm-Bunny.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Bunny.gltf",
+      "size": 1452855,
+      "hash": "89fce228bdcefac4e498378fa061b9d928bca01b680101530648f8b28c9c9ad9",
+      "updatedAt": "2026-11-20T01:06:06.935Z"
+    },
+    "assets/models/beasts/qm-Crab.glb": {
+      "key": "assets/models/beasts/qm-Crab.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Crab.glb",
+      "size": 172580,
+      "hash": "64ed3af7eb20c6974ce2743c064bd4b08033efdb4b4529709b2bdeff86003955",
+      "updatedAt": "2026-11-20T01:06:06.961Z"
+    },
+    "assets/models/beasts/qm-Cat.gltf": {
+      "key": "assets/models/beasts/qm-Cat.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Cat.gltf",
+      "size": 175682,
+      "hash": "59aba7e4ea6da3ac11be9d5220304e649de8cb8cf975eef588d30a003c6cd275",
+      "updatedAt": "2026-11-20T01:06:06.994Z"
+    },
+    "assets/models/beasts/qm-Dino.gltf": {
+      "key": "assets/models/beasts/qm-Dino.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Dino.gltf",
+      "size": 1211215,
+      "hash": "d7c57a4ad6444f9c845ecdc13782a7430fcb377594a00f719cd2d37b9434b6de",
+      "updatedAt": "2026-11-20T01:06:07.039Z"
+    },
+    "assets/models/beasts/qm-Fish.gltf": {
+      "key": "assets/models/beasts/qm-Fish.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Fish.gltf",
+      "size": 1261440,
+      "hash": "9549f80351ad7c8e97c6894662a80fb42e4df8ebc7588b6912ea8f9e2ec6b9b1",
+      "updatedAt": "2026-11-20T01:06:07.264Z"
+    },
+    "assets/models/beasts/qm-Ghost.gltf": {
+      "key": "assets/models/beasts/qm-Ghost.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Ghost.gltf",
+      "size": 643180,
+      "hash": "40bea9d887874cc86b391b83e72cc5ac2cac340892e23f3d8068a568b6e61457",
+      "updatedAt": "2026-11-20T01:06:07.327Z"
+    },
+    "assets/models/beasts/qm-Goleling.gltf": {
+      "key": "assets/models/beasts/qm-Goleling.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Goleling.gltf",
+      "size": 384972,
+      "hash": "fad1c4d98e88b21a139fadd74e96c370f1c8ece8d1ae8c4b3bec80d1d7163c29",
+      "updatedAt": "2026-11-20T01:06:07.426Z"
+    },
+    "assets/models/beasts/qm-Frog.gltf": {
+      "key": "assets/models/beasts/qm-Frog.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Frog.gltf",
+      "size": 1173679,
+      "hash": "8a73522affc7483fbd43736e95d5581ff993685312995d2c7ebb112eb7d5c004",
+      "updatedAt": "2026-11-20T01:06:07.569Z"
+    },
+    "assets/models/beasts/qm-Hywirl.gltf": {
+      "key": "assets/models/beasts/qm-Hywirl.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Hywirl.gltf",
+      "size": 638684,
+      "hash": "aed5759f91d18ce1922723d5698f5afad2c8d8b26f5c6f11b018ca967898fa50",
+      "updatedAt": "2026-11-20T01:06:07.593Z"
+    },
+    "assets/models/beasts/qm-Mushnub-Evolved.gltf": {
+      "key": "assets/models/beasts/qm-Mushnub-Evolved.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Mushnub-Evolved.gltf",
+      "size": 246194,
+      "hash": "ea6c90e8522eeeba7c6c4cece3a031706de55e9b7e660b362f261a4e5bfaff95",
+      "updatedAt": "2026-11-20T01:06:07.598Z"
+    },
+    "assets/models/beasts/qm-Mushnub.gltf": {
+      "key": "assets/models/beasts/qm-Mushnub.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Mushnub.gltf",
+      "size": 132465,
+      "hash": "15e44e46e6c52ff677d946c70d41c4cbb1acb6598e7ec09f8642ee942d7751e2",
+      "updatedAt": "2026-11-20T01:06:07.761Z"
+    },
+    "assets/models/beasts/qm-Goleling-Evolved.gltf": {
+      "key": "assets/models/beasts/qm-Goleling-Evolved.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Goleling-Evolved.gltf",
+      "size": 494339,
+      "hash": "a36f8c1636b692d44fd74fbca07e1164ad14acc5db71300a92d5e51bc1a476ca",
+      "updatedAt": "2026-11-20T01:06:07.810Z"
+    },
+    "assets/models/beasts/qm-MushroomKing.gltf": {
+      "key": "assets/models/beasts/qm-MushroomKing.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-MushroomKing.gltf",
+      "size": 1219690,
+      "hash": "ccf27e126b881d80a2046c3ab96ddd94eb996837480e783142009ecd6629a3a4",
+      "updatedAt": "2026-11-20T01:06:07.922Z"
+    },
+    "assets/models/beasts/qm-SpikyBlob.gltf": {
+      "key": "assets/models/beasts/qm-SpikyBlob.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-SpikyBlob.gltf",
+      "size": 312327,
+      "hash": "ff55e6424f20576cac02578d012b3527af642ef15e7bab4abd2fd8d1f51b3e7e",
+      "updatedAt": "2026-11-20T01:06:07.967Z"
+    },
+    "assets/models/beasts/rabbit.glb": {
+      "key": "assets/models/beasts/rabbit.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/rabbit.glb",
+      "size": 53560,
+      "hash": "a5fd40734944202407f6f4ddece1e4b70c6d85cb46e390381d3e8a15e6be2f92",
+      "updatedAt": "2026-11-20T01:06:08.082Z"
+    },
+    "assets/models/beasts/rabbit-moon.glb": {
+      "key": "assets/models/beasts/rabbit-moon.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/rabbit-moon.glb",
+      "size": 196076,
+      "hash": "e70d7703a42b4b10042d5098e18d8703d70ce79d8e3ba07eef0897b3116dc408",
+      "updatedAt": "2026-11-20T01:06:08.110Z"
+    },
+    "assets/models/beasts/qm-Yeti.gltf": {
+      "key": "assets/models/beasts/qm-Yeti.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/qm-Yeti.gltf",
+      "size": 1227684,
+      "hash": "ab60f4fbc1c2e1fdc3ed4f63023dc2185240dbd55751df568099557b29af6fd5",
+      "updatedAt": "2026-11-20T01:06:08.163Z"
+    },
+    "assets/models/beasts/rex-primordial.glb": {
+      "key": "assets/models/beasts/rex-primordial.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/rex-primordial.glb",
+      "size": 1077372,
+      "hash": "59022f7600d742a4436105a9c5538e7b4be68438d39dca30b5c1811a420320ab",
+      "updatedAt": "2026-11-20T01:06:08.267Z"
+    },
+    "assets/models/beasts/raptor.glb": {
+      "key": "assets/models/beasts/raptor.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/raptor.glb",
+      "size": 152448,
+      "hash": "ccabe3b7c9d9c52c3a6053bd5fdc19d07b04c4b5bd1b9c820468e2f51f859ad6",
+      "updatedAt": "2026-11-20T01:06:08.338Z"
+    },
+    "assets/models/beasts/seed-sprout.glb": {
+      "key": "assets/models/beasts/seed-sprout.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/seed-sprout.glb",
+      "size": 207040,
+      "hash": "a1cdc873a3dd511f5ad54e5aecd3527470fa55ba42625e0018ddad78233bdf9e",
+      "updatedAt": "2026-11-20T01:06:08.491Z"
+    },
+    "assets/models/beasts/skeleton.glb": {
+      "key": "assets/models/beasts/skeleton.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/skeleton.glb",
+      "size": 1951408,
+      "hash": "4ea75235b229d5459f2c1a004541d81ea8cd103a0d9e048de5cb007e34febf8d",
+      "updatedAt": "2026-11-20T01:06:08.536Z"
+    },
+    "assets/models/beasts/saber-tooth-tiger.glb": {
+      "key": "assets/models/beasts/saber-tooth-tiger.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/saber-tooth-tiger.glb",
+      "size": 362824,
+      "hash": "fc9841c1ce35c78e638bd800b36f6ae110661ca55c5ff8b922a2df22f0d0cc3b",
+      "updatedAt": "2026-11-20T01:06:08.540Z"
+    },
+    "assets/models/beasts/slime.glb": {
+      "key": "assets/models/beasts/slime.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/slime.glb",
+      "size": 192132,
+      "hash": "0b40dc5f5488c7861b0f5ff16ffcc93bc3462ef19baacc8ba58ff3a4a596f429",
+      "updatedAt": "2026-11-20T01:06:08.637Z"
+    },
+    "assets/models/beasts/Stag.gltf": {
+      "key": "assets/models/beasts/Stag.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Stag.gltf",
+      "size": 3224724,
+      "hash": "170b964909d16d1ab4d428b1d714f25016913d32481acd9c3d62923192583be6",
+      "updatedAt": "2026-11-20T01:06:08.748Z"
+    },
+    "assets/models/beasts/static-finch.glb": {
+      "key": "assets/models/beasts/static-finch.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/static-finch.glb",
+      "size": 432832,
+      "hash": "a422f2621f0a3cd0897833f467d2273d4c17b8aae2bdba12a65e50709b19a677",
+      "updatedAt": "2026-11-20T01:06:08.850Z"
+    },
+    "assets/models/beasts/swamp-boar.glb": {
+      "key": "assets/models/beasts/swamp-boar.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/swamp-boar.glb",
+      "size": 432448,
+      "hash": "b4d5e93db1fb895a30a038e1fef494c200f52b5fe5493430c082af152620118a",
+      "updatedAt": "2026-11-20T01:06:08.873Z"
+    },
+    "assets/models/beasts/tempest-hydra.glb": {
+      "key": "assets/models/beasts/tempest-hydra.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/tempest-hydra.glb",
+      "size": 385828,
+      "hash": "54a3bb87f16a1bf82a13c7b841869e1bebab58f6d9d7a8635fa65816b622623a",
+      "updatedAt": "2026-11-20T01:06:08.945Z"
+    },
+    "assets/models/beasts/turtle.glb": {
+      "key": "assets/models/beasts/turtle.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/turtle.glb",
+      "size": 116772,
+      "hash": "c89f0eaf1442b510837e71a66ffbcb63a255839f6e343838668069ba494c42e4",
+      "updatedAt": "2026-11-20T01:06:08.964Z"
+    },
+    "assets/models/beasts/white-tiger.glb": {
+      "key": "assets/models/beasts/white-tiger.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/white-tiger.glb",
+      "size": 932244,
+      "hash": "6fdb202d00499b6900a61440c7b6a25f8110e20aded0b880ada6391df4d3a4ba",
+      "updatedAt": "2026-11-20T01:06:09.072Z"
+    },
+    "assets/models/props/plant.glb": {
+      "key": "assets/models/props/plant.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/props/plant.glb",
+      "size": 23256,
+      "hash": "8fdd7fa480dfabf4240b78cb51e8d5246716caf0977add906fa40de8861985e2",
+      "updatedAt": "2026-11-20T01:06:09.260Z"
+    },
+    "assets/models/beasts/wolf.glb": {
+      "key": "assets/models/beasts/wolf.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/wolf.glb",
+      "size": 1584696,
+      "hash": "adb65ec618994042d687199a752a4c0eb1c9d1169d80f332b7c40e2a462e5e79",
+      "updatedAt": "2026-11-20T01:06:09.282Z"
+    },
+    "assets/models/props/rock.glb": {
+      "key": "assets/models/props/rock.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/props/rock.glb",
+      "size": 6796,
+      "hash": "b0a4cbeab0484e17450c324c582702eddf32d0e14d0f136aebfbc98ac37eb3a8",
+      "updatedAt": "2026-11-20T01:06:09.404Z"
+    },
+    "assets/models/beasts/Wolf.gltf": {
+      "key": "assets/models/beasts/Wolf.gltf",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/beasts/Wolf.gltf",
+      "size": 3175890,
+      "hash": "cc02e9d128b5715f352ee8bea086f97a35f1d875d240de99b0f9f2775c37d415",
+      "updatedAt": "2026-11-20T01:06:09.435Z"
+    },
+    "assets/models/props/pillar.glb": {
+      "key": "assets/models/props/pillar.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/props/pillar.glb",
+      "size": 1704,
+      "hash": "d9cc3811dc21c2784580580f77eabe3e55b4207790071792bbb91f4e88086912",
+      "updatedAt": "2026-11-20T01:06:09.452Z"
+    },
+    "assets/models/props/totem.glb": {
+      "key": "assets/models/props/totem.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/props/totem.glb",
+      "size": 1704,
+      "hash": "22c641703e97f929696ee37183ef935de79662fc5046402283ae95b9fccb8602",
+      "updatedAt": "2026-11-20T01:06:09.585Z"
+    },
+    "assets/models/props/tree.glb": {
+      "key": "assets/models/props/tree.glb",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/models/props/tree.glb",
+      "size": 3332,
+      "hash": "ee59a27c2730f22945ae2e333141b48a917db9172c4218c6acdd7ad40fa9403d",
+      "updatedAt": "2026-11-20T01:06:09.591Z"
+    },
+    "assets/tablesnap-store/icon128.png": {
+      "key": "assets/tablesnap-store/icon128.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/icon128.png",
+      "size": 12599,
+      "hash": "89d0287de3b3f59a7b2cb084234ced7bbe00e4aa9e1fd0ad6e4dbea11509b4f1",
+      "updatedAt": "2026-11-20T01:06:09.714Z"
+    },
+    "assets/tablesnap-store/icon32.png": {
+      "key": "assets/tablesnap-store/icon32.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/icon32.png",
+      "size": 1946,
+      "hash": "aa8704a40f349b2d82f409c008a0536e00dabac0b715f01c8b349be570cf3c40",
+      "updatedAt": "2026-11-20T01:06:09.768Z"
+    },
+    "assets/tablesnap-store/icon16.png": {
+      "key": "assets/tablesnap-store/icon16.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/icon16.png",
+      "size": 727,
+      "hash": "a20e096681145eedfd5450e86280d4f79954538b3a3131497e9dfb30d24a324e",
+      "updatedAt": "2026-11-20T01:06:09.817Z"
+    },
+    "assets/tablesnap-store/icon48.png": {
+      "key": "assets/tablesnap-store/icon48.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/icon48.png",
+      "size": 3273,
+      "hash": "3e468336fd3ec629e11406dbc804ced4ac4c204a447f7e899a32a48a6a3741ed",
+      "updatedAt": "2026-11-20T01:06:09.888Z"
+    },
+    "assets/tablesnap-store/promo-marquee-1400x560.png": {
+      "key": "assets/tablesnap-store/promo-marquee-1400x560.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/promo-marquee-1400x560.png",
+      "size": 359442,
+      "hash": "171f8bb7eab7c5ca41851b2f2a1539bee5975f01245636c08d180d4e369e41d2",
+      "updatedAt": "2026-11-20T01:06:10.032Z"
+    },
+    "assets/tablesnap-store/screenshot-2-validate-schema.png": {
+      "key": "assets/tablesnap-store/screenshot-2-validate-schema.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/screenshot-2-validate-schema.png",
+      "size": 46776,
+      "hash": "81a87d021b72801d23b360eb410b7bfe74dadc0531ca1af74b919d0b6a7ba827",
+      "updatedAt": "2026-11-20T01:06:10.089Z"
+    },
+    "assets/tablesnap-store/screenshot-1-select-table.png": {
+      "key": "assets/tablesnap-store/screenshot-1-select-table.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/screenshot-1-select-table.png",
+      "size": 55559,
+      "hash": "6f15933a7e606b7e02ee970c66789ec2834314d07d1fb01878b3094aa0f095df",
+      "updatedAt": "2026-11-20T01:06:10.129Z"
+    },
+    "assets/tablesnap-store/screenshot-3-clean-csv-export.png": {
+      "key": "assets/tablesnap-store/screenshot-3-clean-csv-export.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/screenshot-3-clean-csv-export.png",
+      "size": 52243,
+      "hash": "2b53f12f2821b3648ee36b47b3250e5b44b97224d808e7179b8884b46b43b517",
+      "updatedAt": "2026-11-20T01:06:10.185Z"
+    },
+    "assets/tablesnap-store/promo-small-440x280.png": {
+      "key": "assets/tablesnap-store/promo-small-440x280.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/promo-small-440x280.png",
+      "size": 69945,
+      "hash": "a8a97dbb6cae05cfebe6f52f38d6f44ed5e1bbd8c5326c8feb938ed682c383a1",
+      "updatedAt": "2026-11-20T01:06:10.205Z"
+    },
+    "assets/tablesnap-store/screenshot-4-local-first-privacy.png": {
+      "key": "assets/tablesnap-store/screenshot-4-local-first-privacy.png",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/tablesnap-store/screenshot-4-local-first-privacy.png",
+      "size": 43477,
+      "hash": "9e8e8dee020f23b7349f703a58babc91d5ace616332fcb39f4a72d0d0234bbc8",
+      "updatedAt": "2026-11-20T01:06:10.333Z"
+    },
+    "assets/textures/ground/bark_diff_1k.jpg": {
+      "key": "assets/textures/ground/bark_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/bark_diff_1k.jpg",
+      "size": 659592,
+      "hash": "920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a",
+      "updatedAt": "2026-11-20T01:06:10.543Z"
+    },
+    "assets/textures/ground/bark_rough_1k.jpg": {
+      "key": "assets/textures/ground/bark_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/bark_rough_1k.jpg",
+      "size": 337946,
+      "hash": "68125592de36e15bae7aa6db85c4d135aeb7e5653199ba226483a70f6d69837d",
+      "updatedAt": "2026-11-20T01:06:10.567Z"
+    },
+    "assets/textures/ground/bark_nor_1k.jpg": {
+      "key": "assets/textures/ground/bark_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/bark_nor_1k.jpg",
+      "size": 1015623,
+      "hash": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857",
+      "updatedAt": "2026-11-20T01:06:10.583Z"
+    },
+    "assets/textures/ground/dirt_diff_1k.jpg": {
+      "key": "assets/textures/ground/dirt_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/dirt_diff_1k.jpg",
+      "size": 526262,
+      "hash": "6da4fbd6fc5d21044dcbdbd96e098fb464ed544b42c982e72ce8ccd1d53686c5",
+      "updatedAt": "2026-11-20T01:06:10.642Z"
+    },
+    "assets/textures/ground/dirt_nor_1k.jpg": {
+      "key": "assets/textures/ground/dirt_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/dirt_nor_1k.jpg",
+      "size": 1229474,
+      "hash": "b53758dbc93f1ab3ad2884ca07a217dd90450e6a70d055f34573573668812a2a",
+      "updatedAt": "2026-11-20T01:06:10.716Z"
+    },
+    "assets/textures/ground/dirt_rough_1k.jpg": {
+      "key": "assets/textures/ground/dirt_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/dirt_rough_1k.jpg",
+      "size": 287221,
+      "hash": "e1eff4cb387ab1211b473df6c1e3e280e4d18defdcc8b68ca0791bcd9f3c22da",
+      "updatedAt": "2026-11-20T01:06:10.875Z"
+    },
+    "assets/textures/ground/grass_diff_1k.jpg": {
+      "key": "assets/textures/ground/grass_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/grass_diff_1k.jpg",
+      "size": 833711,
+      "hash": "3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800",
+      "updatedAt": "2026-11-20T01:06:10.924Z"
+    },
+    "assets/textures/ground/grass_rough_1k.jpg": {
+      "key": "assets/textures/ground/grass_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/grass_rough_1k.jpg",
+      "size": 257165,
+      "hash": "30d8b56a03d7b12da16f58011b675662a40e58e1cdc768119a5f03968140058c",
+      "updatedAt": "2026-11-20T01:06:10.947Z"
+    },
+    "assets/textures/ground/grass_nor_1k.jpg": {
+      "key": "assets/textures/ground/grass_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/grass_nor_1k.jpg",
+      "size": 1428763,
+      "hash": "32528a7cdee962cc0b248ee4023a74d0df175737ea90e1eb425122351e0bdab4",
+      "updatedAt": "2026-11-20T01:06:10.974Z"
+    },
+    "assets/textures/ground/lava_diff_1k.jpg": {
+      "key": "assets/textures/ground/lava_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/lava_diff_1k.jpg",
+      "size": 635824,
+      "hash": "1c78f46a55d45500542c0ef0e1b9675a43efa1e00406ab5d56d15d885fc04659",
+      "updatedAt": "2026-11-20T01:06:11.114Z"
+    },
+    "assets/textures/ground/leaf_diff_1k.jpg": {
+      "key": "assets/textures/ground/leaf_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/leaf_diff_1k.jpg",
+      "size": 1000751,
+      "hash": "9e6604b5958dfa46a6353a8358774e0d35dc0b8dd4c926570eef3134d7d9d92c",
+      "updatedAt": "2026-11-20T01:06:11.304Z"
+    },
+    "assets/textures/ground/lava_nor_1k.jpg": {
+      "key": "assets/textures/ground/lava_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/lava_nor_1k.jpg",
+      "size": 1544207,
+      "hash": "64fbd69fe7c079fa9df209fafa1d68b29cba4c42a3e97f55f3a680abf4c374c4",
+      "updatedAt": "2026-11-20T01:06:11.368Z"
+    },
+    "assets/textures/ground/lava_rough_1k.jpg": {
+      "key": "assets/textures/ground/lava_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/lava_rough_1k.jpg",
+      "size": 207411,
+      "hash": "ad71f8ba0f0e0085b9fe968ecb6334929ef47561d7b9ed5625de256799c3d793",
+      "updatedAt": "2026-11-20T01:06:11.398Z"
+    },
+    "assets/textures/ground/leaf_nor_1k.jpg": {
+      "key": "assets/textures/ground/leaf_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/leaf_nor_1k.jpg",
+      "size": 1404719,
+      "hash": "b3055048b1f1ef26cd2b42ce7abea1e17f875e8fd31e449fe132546ab102f9d9",
+      "updatedAt": "2026-11-20T01:06:11.439Z"
+    },
+    "assets/textures/ground/leaf_rough_1k.jpg": {
+      "key": "assets/textures/ground/leaf_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/leaf_rough_1k.jpg",
+      "size": 806440,
+      "hash": "cfb813d68cceff30343356592b54e54920318ad08c395b7b22af1fbd0f9f1707",
+      "updatedAt": "2026-11-20T01:06:11.514Z"
+    },
+    "assets/textures/ground/moss_diff_1k.jpg": {
+      "key": "assets/textures/ground/moss_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/moss_diff_1k.jpg",
+      "size": 170297,
+      "hash": "7c8d0794dd9db0a82f668a276896818d195c644cfed35f0fbf984a3260e70e50",
+      "updatedAt": "2026-11-20T01:06:11.710Z"
+    },
+    "assets/textures/ground/moss_nor_1k.jpg": {
+      "key": "assets/textures/ground/moss_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/moss_nor_1k.jpg",
+      "size": 388925,
+      "hash": "531d6bea634ac956d87b176a89740f229ec7e8137a6413e290bab640c6a8b0ec",
+      "updatedAt": "2026-11-20T01:06:11.731Z"
+    },
+    "assets/textures/ground/moss_rough_1k.jpg": {
+      "key": "assets/textures/ground/moss_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/moss_rough_1k.jpg",
+      "size": 272608,
+      "hash": "6498465511a999e2b4df789b72f6061c9fef9ecb900039f281f4ca1a4dc69efb",
+      "updatedAt": "2026-11-20T01:06:11.771Z"
+    },
+    "assets/textures/ground/path_diff_1k.jpg": {
+      "key": "assets/textures/ground/path_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/path_diff_1k.jpg",
+      "size": 646551,
+      "hash": "71b0a514bbb65a0ec2731e82b6bad0bb3a1e089cb671cf697bfe53f75f5da943",
+      "updatedAt": "2026-11-20T01:06:11.791Z"
+    },
+    "assets/textures/ground/path_nor_1k.jpg": {
+      "key": "assets/textures/ground/path_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/path_nor_1k.jpg",
+      "size": 829401,
+      "hash": "473bf439c266ffe357409fb0fb4758ed6cd1d6889df588f42e174b7cb6481cc5",
+      "updatedAt": "2026-11-20T01:06:11.862Z"
+    },
+    "assets/textures/ground/path_rough_1k.jpg": {
+      "key": "assets/textures/ground/path_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/path_rough_1k.jpg",
+      "size": 589060,
+      "hash": "660682fb61634be28416f2a45adb54329d2e8ce743ef225e40ee9a7a999c17e7",
+      "updatedAt": "2026-11-20T01:06:12.005Z"
+    },
+    "assets/textures/ground/pebble_diff_1k.jpg": {
+      "key": "assets/textures/ground/pebble_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/pebble_diff_1k.jpg",
+      "size": 531564,
+      "hash": "bd058dc96c0d972b2caab621fc837698280052595da393a3c38965c3bcc783f6",
+      "updatedAt": "2026-11-20T01:06:12.110Z"
+    },
+    "assets/textures/ground/pebble_rough_1k.jpg": {
+      "key": "assets/textures/ground/pebble_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/pebble_rough_1k.jpg",
+      "size": 244041,
+      "hash": "2e77151805caccd891fb526d416fef67a20207a24fc0f54b3bc8915c2294f101",
+      "updatedAt": "2026-11-20T01:06:12.128Z"
+    },
+    "assets/textures/ground/rock_diff_1k.jpg": {
+      "key": "assets/textures/ground/rock_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/rock_diff_1k.jpg",
+      "size": 1087680,
+      "hash": "afc60b7dee7c161c12a9fb3fffee2c118f1fe47aa1f1e21e4670180bbf29de3c",
+      "updatedAt": "2026-11-20T01:06:12.260Z"
+    },
+    "assets/textures/ground/pebble_nor_1k.jpg": {
+      "key": "assets/textures/ground/pebble_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/pebble_nor_1k.jpg",
+      "size": 1005046,
+      "hash": "f67d41ce775f3ddedf4f3fe51c71205f0fd0e2dab4f9835f4009bf0f166413e3",
+      "updatedAt": "2026-11-20T01:06:12.301Z"
+    },
+    "assets/textures/ground/rock_nor_1k.jpg": {
+      "key": "assets/textures/ground/rock_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/rock_nor_1k.jpg",
+      "size": 1137508,
+      "hash": "070501836252ec7a7c2193531095fe4d442b649b9374361500183c3ed832f2fb",
+      "updatedAt": "2026-11-20T01:06:12.326Z"
+    },
+    "assets/textures/ground/rock_rough_1k.jpg": {
+      "key": "assets/textures/ground/rock_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/rock_rough_1k.jpg",
+      "size": 647478,
+      "hash": "684e3314a64f2a9c89a79795adb71be88d90fdf0bda2a3c12685da425e5a413f",
+      "updatedAt": "2026-11-20T01:06:12.420Z"
+    },
+    "assets/textures/ground/sand_diff_1k.jpg": {
+      "key": "assets/textures/ground/sand_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/sand_diff_1k.jpg",
+      "size": 960614,
+      "hash": "58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54",
+      "updatedAt": "2026-11-20T01:06:12.497Z"
+    },
+    "assets/textures/ground/water_diff_1k.jpg": {
+      "key": "assets/textures/ground/water_diff_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/water_diff_1k.jpg",
+      "size": 743145,
+      "hash": "83b51ff02b9b3b45a1eeb5676ab406b77e31c172e029e1e3e4280640fe197656",
+      "updatedAt": "2026-11-20T01:06:12.622Z"
+    },
+    "assets/textures/ground/sand_nor_1k.jpg": {
+      "key": "assets/textures/ground/sand_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/sand_nor_1k.jpg",
+      "size": 1146826,
+      "hash": "fe4d045aec99e71e80f682fcf0ad958d2dff1fe614b73178b304d1bac047b54a",
+      "updatedAt": "2026-11-20T01:06:12.654Z"
+    },
+    "assets/textures/ground/sand_rough_1k.jpg": {
+      "key": "assets/textures/ground/sand_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/sand_rough_1k.jpg",
+      "size": 383892,
+      "hash": "cbc3e0bf2214e04318a643c9dc81f50f33cc5f7b935a20016c5d9efd9a6d1696",
+      "updatedAt": "2026-11-20T01:06:12.671Z"
+    },
+    "assets/textures/ground/water_rough_1k.jpg": {
+      "key": "assets/textures/ground/water_rough_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/water_rough_1k.jpg",
+      "size": 570709,
+      "hash": "442c2e94fb3824ba0ba8d670efca99b05155db406596b4534de174beb76930fd",
+      "updatedAt": "2026-11-20T01:06:12.838Z"
+    },
+    "assets/textures/ground/water_nor_1k.jpg": {
+      "key": "assets/textures/ground/water_nor_1k.jpg",
+      "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/textures/ground/water_nor_1k.jpg",
+      "size": 1258975,
+      "hash": "655ac54b1ff36adafffaba284715ea60c00ae8157f98778c4736d181881f1bf1",
+      "updatedAt": "2026-11-20T01:06:12.947Z"
+    }
+  }
 }

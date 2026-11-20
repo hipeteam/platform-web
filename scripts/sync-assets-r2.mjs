@@ -171,7 +171,8 @@ function sigV4Sign({ method, uri, query = '', headers, body, date, service = R2_
     sha256Hex(body),
   ].join('\n');
 
-  const credentialScope = [date, region, service, 'aws4_request'].join('/');
+  const dateStamp = date.slice(0, 8);
+  const credentialScope = [dateStamp, region, service, 'aws4_request'].join('/');
   const stringToSign = [
     'AWS4-HMAC-SHA256',
     date,
@@ -179,7 +180,7 @@ function sigV4Sign({ method, uri, query = '', headers, body, date, service = R2_
     sha256Hex(canonicalRequest),
   ].join('\n');
 
-  const kDate = hmac(`AWS4${SECRET_KEY}`, date, 'buffer');
+  const kDate = hmac(`AWS4${SECRET_KEY}`, dateStamp, 'buffer');
   const kRegion = hmac(kDate, region, 'buffer');
   const kService = hmac(kRegion, service, 'buffer');
   const kSigning = hmac(kService, 'aws4_request', 'buffer');
@@ -215,15 +216,17 @@ async function r2Request({ method, key, body, contentType, cacheControl }) {
   if (contentType) headers['content-type'] = contentType;
   if (cacheControl) headers['cache-control'] = cacheControl;
 
+  const encodedKey = key.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  const uri = `/${BUCKET}/${encodedKey}`;
   const signed = sigV4Sign({
     method,
-    uri: `/${BUCKET}/${encodeURIComponent(key)}`,
+    uri,
     headers,
     body: body || '',
     date: amzDate,
   });
 
-  const url = `${R2_ENDPOINT}/${BUCKET}/${encodeURIComponent(key)}`;
+  const url = `${R2_ENDPOINT}${uri}`;
   const res = await fetch(url, {
     method,
     headers: signed,
@@ -254,15 +257,18 @@ async function listAllObjects() {
       'x-amz-content-sha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
       'x-amz-date': amzDate,
     };
+    params.sort();
+    const queryStr = params.toString().replace(/\+/g, '%20');
     const signed = sigV4Sign({
       method: 'GET',
-      uri: `/${BUCKET}?${params}`,
+      uri: `/${BUCKET}`,
+      query: queryStr,
       headers,
       body: '',
       date: amzDate,
     });
 
-    const url = `${R2_ENDPOINT}/${BUCKET}?${params}`;
+    const url = `${R2_ENDPOINT}/${BUCKET}?${queryStr}`;
     const res = await fetch(url, { method: 'GET', headers: signed });
     if (!res.ok) {
       const text = await res.text().catch(() => '');

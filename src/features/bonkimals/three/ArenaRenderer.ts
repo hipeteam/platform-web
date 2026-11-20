@@ -50,6 +50,8 @@ export class ArenaRenderer {
   private readonly landmarkGroup = new THREE.Group();
 
   private koPlatform!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+  private koRim!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+  private koShadow!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private koRing!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private waterSurgeMesh!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private giantCandyHolder = new THREE.Group();
@@ -135,29 +137,55 @@ export class ArenaRenderer {
 
   private buildKnockoutArena(): void {
     this.knockoutGroup.visible = false;
+
+    // Raised stage platform — clearly elevated above the void so ring-outs are legible.
+    const stageHeight = 1.35;
+    const stageRadius = 5.6;
+    const stageThickness = 0.6;
+
+    // Top deck.
     this.koPlatform = new THREE.Mesh(
-      this.trackGeo(new THREE.CylinderGeometry(5.4, 5.7, 0.45, 48)),
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius, stageRadius, stageThickness, 48)),
       this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf4a261, roughness: 0.55, clearcoat: 0.18 })),
     );
-    this.koPlatform.position.set(0, -0.17, 0);
+    this.koPlatform.position.set(0, stageHeight, 0);
     this.koPlatform.receiveShadow = true;
     this.koPlatform.castShadow = true;
 
+    // Darker rim band below the deck edge so the platform edge reads clearly.
+    this.koRim = new THREE.Mesh(
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius + 0.14, stageRadius + 0.14, stageThickness + 0.1, 48)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x7a4e33, roughness: 0.75, clearcoat: 0.0 })),
+    );
+    this.koRim.position.set(0, stageHeight - stageThickness * 0.5, 0);
+    this.koRim.receiveShadow = true;
+
+    // Deep drop shadow beneath the platform falling into the void.
+    this.koShadow = new THREE.Mesh(
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius * 1.7, stageRadius * 1.7, 0.18, 64)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x16110e, roughness: 0.95, transparent: true, opacity: 0.6 })),
+    );
+    this.koShadow.position.set(0, stageHeight - stageThickness - 0.42, 0);
+    this.koShadow.receiveShadow = false;
+
+    // Warning ring along the stage edge (flashes during sudden death).
     this.koRing = new THREE.Mesh(
-      this.trackGeo(new THREE.TorusGeometry(5.45, 0.18, 12, 48)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.35, emissive: 0xff4757, emissiveIntensity: 0.22 })),
+      this.trackGeo(new THREE.TorusGeometry(stageRadius + 0.06, 0.14, 12, 64)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.35, emissive: 0xff4757, emissiveIntensity: 0.35 })),
     );
     this.koRing.rotation.x = Math.PI / 2;
-    this.koRing.position.set(0, 0.05, 0);
+    this.koRing.position.set(0, stageHeight + stageThickness * 0.5 + 0.02, 0);
 
+    // Dark void plane beneath the stage so falling off looks like a real drop.
     this.waterSurgeMesh = new THREE.Mesh(
-      this.trackGeo(new THREE.PlaneGeometry(24, 20)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.14, clearcoat: 0.85, transparent: true, opacity: 0.58 })),
+      this.trackGeo(new THREE.PlaneGeometry(40, 40)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x0b1a1f, roughness: 0.2, clearcoat: 0.85, transparent: true, opacity: 0.72 })),
     );
     this.waterSurgeMesh.rotation.x = -Math.PI / 2;
     this.waterSurgeMesh.position.set(0, -0.55, 0);
-    this.waterSurgeMesh.visible = false;
-    this.knockoutGroup.add(this.koPlatform, this.koRing, this.waterSurgeMesh);
+    this.waterSurgeMesh.visible = true;
+
+    this.knockoutGroup.add(this.koPlatform, this.koRim, this.koShadow, this.koRing, this.waterSurgeMesh);
   }
 
   private buildCandyRushArena(): void {
@@ -220,6 +248,8 @@ export class ArenaRenderer {
     if (!isColorRushMap) {
       const pal = resolveMapThemePalette(mapId);
       this.koPlatform.scale.set(1, 1, 1);
+      this.koRim.scale.set(1, 1, 1);
+      this.koShadow.scale.set(1, 1, 1);
       this.koRing.scale.set(1, 1, 1);
       this.waterSurgeMesh.visible = pal.waterVisible;
       this.knockoutGroup.rotation.z = 0;
@@ -255,6 +285,8 @@ export class ArenaRenderer {
     } else if (activeMode === 'plushie_knockout') {
       const ratio = computeKnockoutScaleRatio(frame?.knockoutZone) * safeArenaScale;
       this.koPlatform.scale.set(ratio, 1, ratio);
+      this.koRim.scale.set(ratio, 1, ratio);
+      this.koShadow.scale.set(ratio * 1.15, 1, ratio * 1.15);
       this.koRing.scale.set(ratio, ratio, 1);
       const pal = resolveMapThemePalette(mapId);
       const waterLevel = frame?.knockoutZone?.waterLevel;
@@ -311,6 +343,11 @@ export class ArenaRenderer {
     this.scene.background = skyColor;
     this.scene.fog = new THREE.Fog(skyColor, 24, 60);
     this.koPlatform.material.color.setHex(pal.floorColor);
+    this.koRim.material.color.setHex(pal.floorColor);
+    const rimColor = new THREE.Color(pal.floorColor);
+    rimColor.multiplyScalar(0.55);
+    this.koRim.material.color.copy(rimColor);
+    this.koShadow.material.color.setHex(0x16110e);
     this.koRing.material.color.setHex(pal.rimColor);
     this.waterSurgeMesh.material.color.setHex(pal.waterColor);
   }

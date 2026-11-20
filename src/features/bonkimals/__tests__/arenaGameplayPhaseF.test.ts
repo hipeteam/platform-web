@@ -134,8 +134,17 @@ describe('Phase F — 14 Plushie Stats & Unique Arena Skills (F3)', () => {
       engine.setLocalInput(baseInput);
       engine.step(1 / 60);
 
-      expect(p1.actionState).toBe('skill');
-      expect(p1.skillCooldown).toBeGreaterThan(0);
+      // Skill enters a 0.4s telegraph wind-up before firing.
+      expect(p1.actionState).toBe('skill_windup');
+      expect(p1.skillCooldown).toBe(0);
+
+      // Step until the wind-up completes and the skill executes.
+      let executed = false;
+      for (let i = 0; i < 40 && !executed; i += 1) {
+        engine.step(1 / 60);
+        if (p1.skillCooldown! > 0) executed = true;
+      }
+      expect(executed).toBe(true);
 
       if (species === 'mochi') {
         expect(p1.vz).toBeGreaterThan(2.0);

@@ -397,11 +397,13 @@ describe('PlushieAnimationController & clip resolution (Phase C)', () => {
     engine.step(1 / 60);
     expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('dropkick');
 
-    // R -> skill
+    // R -> skill (enters 0.4s telegraph wind-up before the move fires)
     engine.getState().players.get('me')!.actionState = 'idle';
+    engine.getState().players.get('me')!.z = 0;
+    engine.getState().players.get('me')!.vz = 0;
     engine.setLocalInput({ ...baseInput, skill: true });
     engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('skill');
+    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('skill_windup');
 
     // Emote 2 -> emote_2
     engine.getState().players.get('me')!.actionState = 'idle';

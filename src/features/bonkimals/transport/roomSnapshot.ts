@@ -189,6 +189,7 @@ export const BMInputFlags = {
   WAKE_UP: 1 << 20,
   BLOCK: 1 << 21,
   ROLL: 1 << 22,
+  ULTIMATE: 1 << 23,
 } as const;
 
 export interface ClientInput {

@@ -297,10 +297,10 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
 
     try {
       expect(loadBonkimalsSettings()).toEqual(DEFAULT_BONKIMALS_SETTINGS);
-      const saved = saveBonkimalsSettings({ graphicsQuality: 'high', cameraSensitivity: 9.9, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
-      expect(saved).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
+      const saved = saveBonkimalsSettings({ ...DEFAULT_BONKIMALS_SETTINGS, graphicsQuality: 'high', cameraSensitivity: 9.9, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
+      expect(saved).toEqual({ ...DEFAULT_BONKIMALS_SETTINGS, graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
       expect(store.get(BONKIMALS_SETTINGS_STORAGE_KEY)).toBeTruthy();
-      expect(loadBonkimalsSettings()).toEqual({ graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
+      expect(loadBonkimalsSettings()).toEqual({ ...DEFAULT_BONKIMALS_SETTINGS, graphicsQuality: 'high', cameraSensitivity: 2.0, arenaSize: 'large', highContrast: 'on', gamepadDeadzone: 0.18 });
     } finally {
       Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
       Object.defineProperty(globalThis, 'localStorage', { value: prevStorage, configurable: true });
@@ -312,7 +312,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
           open
           vi
           muted={false}
-          settings={{ graphicsQuality: 'medium', cameraSensitivity: 1.2, arenaSize: 'normal', highContrast: 'off', gamepadDeadzone: 0.18 }}
+          settings={{ ...DEFAULT_BONKIMALS_SETTINGS, graphicsQuality: 'medium', cameraSensitivity: 1.2, arenaSize: 'normal', highContrast: 'off', gamepadDeadzone: 0.18 }}
           onResume={() => undefined}
           onToggleMute={() => undefined}
           onSettingsChange={() => undefined}

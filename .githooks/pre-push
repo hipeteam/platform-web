@@ -9,6 +9,26 @@ if [ $STAMP_RESULT -eq 0 ]; then
   exit 0
 fi
 
+# --- Heavy-asset R2 sync pre-push hook ---------------------------------------
+# Heavy assets are gitignored, so we run sync-assets-r2.mjs directly (it uses
+# SHA-256 comparison against src/data/assets-manifest.json and only uploads new
+# or modified files). Missing R2 env vars produce a non-fatal warning so devs
+# without R2 credentials are not blocked; quota-exceeded errors DO block push
+# until explicitly confirmed with --force-over-limit.
+if [ -f "scripts/sync-assets-r2.mjs" ]; then
+  if [ -z "${R2_ACCOUNT_ID:-}" ] || [ -z "${R2_BUCKET_NAME:-}" ]; then
+    echo "⚠️  [Pre-push] R2_* env vars not configured; skipping R2 asset sync."
+  else
+    echo "☁️  [Pre-push] Syncing new/modified heavy assets to Cloudflare R2..."
+    npm run assets:sync
+    SYNC_EXIT=$?
+    if [ $SYNC_EXIT -ne 0 ]; then
+      echo "❌ [Pre-push] R2 asset sync failed (or exceeded quota limit). Resolve before pushing."
+      exit 1
+    fi
+  fi
+fi
+
 DEPS_CHANGED=0
 if [ "${FULL_VERIFY:-0}" = "1" ]; then
   DEPS_CHANGED=1

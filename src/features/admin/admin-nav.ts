@@ -1,6 +1,6 @@
 import type { AdminPermission } from './permissions'
 
-export type AdminNavGroupId = 'agentflow' | 'ai-hub'
+export type AdminNavGroupId = 'agentflow' | 'ai-hub' | 'platform'
 
 export type AdminNavIconKey =
   | 'dashboard'
@@ -20,6 +20,7 @@ export type AdminNavIconKey =
   | 'routing'
   | 'activity'
   | 'keys'
+  | 'assets'
 
 export interface AdminNavItem {
   id: string
@@ -42,6 +43,7 @@ export interface AdminNavGroup {
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   { id: 'agentflow', labelVi: 'AgentFlow', labelEn: 'AgentFlow' },
   { id: 'ai-hub', labelVi: 'AI Gateway', labelEn: 'AI Gateway' },
+  { id: 'platform', labelVi: 'Nền tảng', labelEn: 'Platform' },
 ]
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
@@ -220,6 +222,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     labelEn: 'Gateway Keys',
     icon: 'keys',
     permission: 'ai_hub.view',
+  },
+  // Platform
+  {
+    id: 'platform-assets',
+    group: 'platform',
+    path: '/admin/assets',
+    labelVi: 'Quản lý Assets R2',
+    labelEn: 'R2 Assets',
+    icon: 'assets',
+    permission: 'admin.view',
   },
 ]
 

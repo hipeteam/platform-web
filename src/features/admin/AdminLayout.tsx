@@ -21,6 +21,7 @@ import {
   ApprovalOutlined,
   ArrowBackOutlined,
   BuildOutlined,
+  CloudOutlined,
   DarkModeOutlined,
   DashboardOutlined,
   DnsOutlined,
@@ -78,6 +79,7 @@ const NAV_ICONS: Record<AdminNavIconKey, ReactElement> = {
   routing: <RouteOutlined fontSize="small" />,
   activity: <HistoryOutlined fontSize="small" />,
   keys: <KeyOutlined fontSize="small" />,
+  assets: <CloudOutlined fontSize="small" />,
 }
 
 export function AdminLayout() {

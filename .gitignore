@@ -47,3 +47,25 @@ graphify-out/
 
 # Vercel CLI
 .vercel/
+
+# Heavy assets offloaded to Cloudflare R2 (managed by scripts/sync-assets-r2.mjs).
+# The manifest (src/data/assets-manifest.json) IS committed; binary blobs are not.
+public/assets/**/*.glb
+public/assets/**/*.gltf
+public/assets/**/*.blend
+public/assets/**/*.blend1
+public/assets/**/*.fbx
+public/assets/**/*.mp4
+public/assets/**/*.webm
+public/assets/**/*.mp3
+public/assets/**/*.wav
+public/assets/**/*.ogg
+# Large images (>1MB heuristic via sync script); small UI icons stay tracked.
+public/assets/**/*.png
+public/assets/**/*.jpg
+public/assets/**/*.jpeg
+public/assets/**/*.webp
+public/assets/**/*.avif
+
+# Blender auto-backup files anywhere in repo
+*.blend1

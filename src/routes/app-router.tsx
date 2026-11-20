@@ -70,6 +70,9 @@ const PlatformQuotaResetsPage = lazy(() =>
 const AiHubUsersPage = lazy(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubUsersPage }))
 );
+const AssetsAdminPage = lazy(() =>
+  import('@/features/admin/assets/AssetsAdminPage').then((m) => ({ default: m.AssetsAdminPage }))
+);
 const UserAccountPage = lazy(() =>
   import('@/pages/UserAccountPage').then((m) => ({ default: m.UserAccountPage }))
 );
@@ -313,6 +316,7 @@ export const appRouter = createBrowserRouter([
           { path: 'admin/ai-hub/activity', element: <AiHubActivityPage /> },
           { path: 'admin/ai-hub/gateway-keys', element: <AiHubGatewayKeysPage /> },
           { path: 'admin/ai-hub/quota-resets', element: <PlatformQuotaResetsPage /> },
+          { path: 'admin/assets', element: <AssetsAdminPage /> },
           { path: 'admin/agentflow', element: <AgentFlowDashboardPage /> },
           { path: 'admin/agentflow/agents', element: <AgentsPage /> },
           { path: 'admin/agentflow/providers', element: <ProvidersPage /> },

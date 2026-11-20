@@ -1083,10 +1083,13 @@ export class PartyPhysicsEngine {
   }
 
   private shrinkKnockoutZoneStep() {
+    // Sudden Death: keep full arena for first 60s, only shrink in final 30s
+    const remainingTicks = Math.max(0, this.state.phaseEndsAt - this.tick);
+    if (remainingTicks > 30 * PHYSICS_TICK_HZ) return;
     const kz = this.state.knockoutZone;
     const minSpanX = 5.4;
     const minSpanY = 4.0;
-    const rate = 0.032 * PHYSICS_DT; // gentle ~1.9 units per minute per edge
+    const rate = 0.065 * PHYSICS_DT; // smooth shrink during 30s Sudden Death
     if (kz.maxX - kz.minX > minSpanX) {
       kz.minX += rate;
       kz.maxX -= rate;
@@ -2706,7 +2709,7 @@ export class PartyPhysicsEngine {
       case 'COUNTDOWN':
         if (mode === 'plushie_knockout') {
           this.state.phase = 'SCRAMBLE';
-          this.state.phaseEndsAt = this.tick + 75 * PHYSICS_TICK_HZ;
+          this.state.phaseEndsAt = this.tick + 90 * PHYSICS_TICK_HZ;
         } else {
           this.state.phase = 'ANNOUNCE';
           this.state.phaseEndsAt = this.tick + 2 * PHYSICS_TICK_HZ;

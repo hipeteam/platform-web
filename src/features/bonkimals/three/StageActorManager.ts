@@ -114,14 +114,10 @@ export class StageActorManager {
       nameTag.textContent = name;
       labelEl.appendChild(nameTag);
 
-      // Compact stamina / bonk-dizzy overhead gauge
+      // Compact bonk-dizzy overhead gauge (Party Animals style: NO green HP bar; only shown when dizzy > 0)
       const barWrap = document.createElement('div');
       barWrap.setAttribute('data-testid', 'bonkimals-overhead-bar');
-      barWrap.style.cssText = 'width:48px;height:6px;border-radius:999px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.28);overflow:hidden;position:relative';
-
-      staminaBarFillEl = document.createElement('div');
-      staminaBarFillEl.style.cssText = 'height:100%;width:100%;background:#51cf66;transition:width 80ms linear';
-      barWrap.appendChild(staminaBarFillEl);
+      barWrap.style.cssText = 'display:none;width:48px;height:6px;border-radius:999px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.28);overflow:hidden;position:relative';
 
       bonkBarFillEl = document.createElement('div');
       bonkBarFillEl.style.cssText = 'position:absolute;inset:0;height:100%;width:0%;background:#f59e0b;transition:width 80ms linear';
@@ -363,14 +359,12 @@ export class StageActorManager {
         const hh = container.clientHeight / 2;
         actor.labelEl.style.transform = `translate3d(${Math.round(this.projVec.x * hw + hw)}px,${Math.round(-this.projVec.y * hh + hh)}px,0) translate(-50%,-100%)`;
         actor.labelEl.style.opacity = ghostLike ? '0.58' : '1';
-        if (actor.staminaBarFillEl) {
-          const maxStam = Math.max(1, p.maxStamina ?? 100);
-          const stamPct = Math.max(0, Math.min(100, Math.round(((p.stamina ?? 100) / maxStam) * 100)));
-          actor.staminaBarFillEl.style.width = `${ghostLike ? 0 : stamPct}%`;
-          actor.staminaBarFillEl.style.background = stamPct > 50 ? '#51cf66' : stamPct > 24 ? '#ffd43b' : '#ff6b6b';
-        }
         if (actor.bonkBarFillEl) {
           const dizzyPct = Math.max(0, Math.min(100, Math.round(p.dizzy ?? 0)));
+          const barWrap = actor.bonkBarFillEl.parentElement;
+          if (barWrap) {
+            barWrap.style.display = !ghostLike && dizzyPct > 0 ? 'block' : 'none';
+          }
           actor.bonkBarFillEl.style.width = `${ghostLike ? 0 : dizzyPct}%`;
           actor.bonkBarFillEl.style.background = dizzyPct >= 75 ? '#ef4444' : '#f59e0b';
         }

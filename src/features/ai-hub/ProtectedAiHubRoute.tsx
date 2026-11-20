@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth-context'
 import { AdminLayout } from '@/features/admin'
 
 /** Chỉ cho phép redirect về các route nội bộ của admin, tránh open-redirect attack */
-const ALLOWED_RETURN_PREFIXES = ['/admin/ai-hub', '/admin/agentflow']
+const ALLOWED_RETURN_PREFIXES = ['/admin/ai-hub', '/admin/agentflow', '/admin/assets']
 
 function isSafeReturnPath(pathname: string): boolean {
   return ALLOWED_RETURN_PREFIXES.some((prefix) => pathname.startsWith(prefix))

@@ -2,6 +2,7 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type ArenaSizePreset = 'small' | 'normal' | 'large';
 export type HighContrastMode = 'off' | 'on';
 export type ColorblindMode = 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+export type FpsLimitPreset = '30' | '60' | 'uncapped';
 
 export const COLORBLIND_CSS_FILTERS: Record<ColorblindMode, string> = {
   none: 'none',
@@ -29,6 +30,7 @@ export interface BonkimalsSettings {
   colorblindMode: ColorblindMode;
   uiScale: number;
   oneButtonMode: boolean;
+  fpsLimit?: FpsLimitPreset;
 }
 
 export const BONKIMALS_SETTINGS_STORAGE_KEY = 'bonkimals_settings_v1';
@@ -42,6 +44,7 @@ export const DEFAULT_BONKIMALS_SETTINGS: BonkimalsSettings = {
   colorblindMode: 'none',
   uiScale: 1.0,
   oneButtonMode: false,
+  fpsLimit: '60',
 };
 
 function clampSensitivity(val: unknown): number {
@@ -81,6 +84,11 @@ function normalizeUiScale(val: unknown): number {
   return Math.max(0.8, Math.min(1.4, Math.round(n * 20) / 20));
 }
 
+function normalizeFpsLimit(val: unknown): FpsLimitPreset {
+  if (val === '30' || val === '60' || val === 'uncapped') return val;
+  return DEFAULT_BONKIMALS_SETTINGS.fpsLimit ?? '60';
+}
+
 export function loadBonkimalsSettings(): BonkimalsSettings {
   if (typeof window === 'undefined') return { ...DEFAULT_BONKIMALS_SETTINGS };
   try {
@@ -96,6 +104,7 @@ export function loadBonkimalsSettings(): BonkimalsSettings {
       colorblindMode: normalizeColorblindMode(parsed.colorblindMode),
       uiScale: normalizeUiScale(parsed.uiScale),
       oneButtonMode: Boolean(parsed.oneButtonMode),
+      fpsLimit: normalizeFpsLimit(parsed.fpsLimit),
     };
   } catch {
     return { ...DEFAULT_BONKIMALS_SETTINGS };
@@ -112,6 +121,7 @@ export function saveBonkimalsSettings(next: BonkimalsSettings): BonkimalsSetting
     colorblindMode: normalizeColorblindMode(next.colorblindMode),
     uiScale: normalizeUiScale(next.uiScale),
     oneButtonMode: Boolean(next.oneButtonMode),
+    fpsLimit: normalizeFpsLimit(next.fpsLimit),
   };
   if (typeof window !== 'undefined') {
     try {

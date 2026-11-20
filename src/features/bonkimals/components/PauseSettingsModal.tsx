@@ -20,7 +20,7 @@ import {
   VolumeOff as VolumeOffIcon,
   VolumeUp as VolumeUpIcon,
 } from '@mui/icons-material';
-import { type ArenaSizePreset, type BonkimalsSettings, type GraphicsQuality } from '../lib/bonkimalsSettings';
+import { type ArenaSizePreset, type BonkimalsSettings, type FpsLimitPreset, type GraphicsQuality } from '../lib/bonkimalsSettings';
 
 export interface PauseSettingsModalProps {
   open: boolean;
@@ -151,6 +151,30 @@ export function PauseSettingsModal({
                 </ToggleButton>
                 <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
                   {vi ? 'Cao' : 'High'}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+          </Box>
+
+          <Box>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                {vi ? 'Giới hạn FPS' : 'FPS Limit'}
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                size="small"
+                value={settings.fpsLimit ?? '60'}
+                onChange={(_, val: FpsLimitPreset | null) => {
+                  if (val) onSettingsChange({ ...settings, fpsLimit: val });
+                }}
+              >
+                <ToggleButton value="30" data-testid="bonkimals-fps-30" sx={{ fontWeight: 800 }}>
+                  30 FPS
+                </ToggleButton>
+                <ToggleButton value="60" data-testid="bonkimals-fps-60" sx={{ fontWeight: 800 }}>
+                  60 FPS
                 </ToggleButton>
               </ToggleButtonGroup>
             </Stack>

@@ -57,6 +57,9 @@ import { MythicBeastVisual } from '@/features/anima-arena/components/MythicBeast
 import { GameGuidelineModal } from '@/features/anima-arena/components/GameGuidelineModal';
 import { DailyCheckInModal } from '@/features/anima-arena/components/DailyCheckInModal';
 import { MenuBook as HandbookIcon } from '@mui/icons-material';
+import { useSwipeGesture } from '@/hooks/useSwipeGesture';
+
+const ANIMA_ARENA_TABS = ['campaign', 'sanctuary', 'beasts', 'gacha', 'combat', 'pvp'] as const;
 
 const BeastArenaGame = lazy(() => import('@/features/anima-arena/components/BeastArenaGame').then((module) => ({ default: module.BeastArenaGame })));
 const BeastSanctuary = lazy(() => import('@/features/anima-arena/components/BeastSanctuary').then((module) => ({ default: module.BeastSanctuary })));
@@ -167,6 +170,24 @@ export function AnimaArenaPage() {
     if (section === 'gacha') navigate('/anima-arena/gacha');
     if (section === 'pvp') navigate('/anima-arena/pvp');
   };
+
+  const currentTabIndex = ANIMA_ARENA_TABS.indexOf(beastSubTab as (typeof ANIMA_ARENA_TABS)[number]);
+
+  // Swipe gesture for mobile tab switching between Anima Arena views
+  const arenaSwipeHandlers = useSwipeGesture({
+    onSwipeLeft: () => {
+      if (currentTabIndex >= 0 && currentTabIndex < ANIMA_ARENA_TABS.length - 1) {
+        goToGameSection(ANIMA_ARENA_TABS[currentTabIndex + 1]);
+      }
+    },
+    onSwipeRight: () => {
+      if (currentTabIndex > 0) {
+        goToGameSection(ANIMA_ARENA_TABS[currentTabIndex - 1]);
+      }
+    },
+    disabled: isSlither || beastSubTab === 'combat',
+    ignoredSelectors: 'canvas, input, textarea, select, button, [data-no-swipe]',
+  });
 
   const goToSlither = () => {
     if (isSlither) return;
@@ -552,8 +573,10 @@ export function AnimaArenaPage() {
             py: beastSubTab === 'combat' || beastSubTab === 'sanctuary' ? 0 : beastSubTab === 'pvp' ? 1 : 1,
             display: 'flex',
             flexDirection: 'column',
+            touchAction: 'pan-y',
             ...paneMotion,
           }}
+          {...arenaSwipeHandlers}
         >
           {beastSubTab === 'campaign' && (
             <Box sx={{ flex: 1, minHeight: 0 }}>

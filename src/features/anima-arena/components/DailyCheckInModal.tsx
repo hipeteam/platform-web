@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -10,6 +10,7 @@ import {
   IconButton,
   Chip,
   Grid,
+  Skeleton,
 } from '@mui/material';
 import {
   Close as CloseIcon,
@@ -44,6 +45,19 @@ export function DailyCheckInModal({
     beastInventoryService.getDailyCheckInStatus(),
   );
   const [claimedReward, setClaimedReward] = useState<DailyCheckInReward | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (open) {
+      setLoading(true);
+      const timer = setTimeout(() => {
+        setLoading(false);
+      }, 200);
+      return () => clearTimeout(timer);
+    } else {
+      setLoading(true);
+    }
+  }, [open]);
 
   const handleClaim = () => {
     const result = beastInventoryService.claimDailyCheckIn();
@@ -123,7 +137,45 @@ export function DailyCheckInModal({
       </DialogTitle>
 
       <DialogContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-        {/* Streak & Status Header */}
+        {loading ? (
+          <Box data-testid="checkin-skeleton">
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                mb: 2,
+                p: 1.2,
+                borderRadius: 2,
+                bgcolor: 'rgba(15, 23, 42, 0.6)',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+              }}
+            >
+              <Skeleton variant="text" width={130} height={24} sx={{ bgcolor: 'rgba(255,255,255,0.08)' }} />
+              <Skeleton variant="rounded" width={120} height={24} sx={{ borderRadius: 999, bgcolor: 'rgba(255,255,255,0.08)' }} />
+            </Box>
+            <Grid container spacing={1.2}>
+              {[1, 2, 3, 4, 5, 6].map((day) => (
+                <Grid item xs={6} sm={4} key={day}>
+                  <Skeleton
+                    variant="rounded"
+                    height={100}
+                    sx={{ borderRadius: 2.5, bgcolor: 'rgba(255,255,255,0.06)' }}
+                  />
+                </Grid>
+              ))}
+              <Grid item xs={12} key={7}>
+                <Skeleton
+                  variant="rounded"
+                  height={100}
+                  sx={{ borderRadius: 2.5, bgcolor: 'rgba(255,255,255,0.06)' }}
+                />
+              </Grid>
+            </Grid>
+          </Box>
+        ) : (
+          <>
+            {/* Streak & Status Header */}
         <Box
           sx={{
             display: 'flex',
@@ -313,22 +365,24 @@ export function DailyCheckInModal({
           })}
         </Grid>
 
-        {/* Claimed banner feedback */}
-        {claimedReward && (
-          <Box
-            sx={{
-              mt: 2,
-              p: 1.2,
-              borderRadius: 2,
-              bgcolor: 'rgba(34, 197, 94, 0.15)',
-              border: '1px solid rgba(34, 197, 94, 0.4)',
-              textAlign: 'center',
-            }}
-          >
-            <Typography variant="body2" sx={{ fontWeight: 900, color: '#4ade80' }}>
-              🎉 Nhận thành công quà Ngày {claimedReward.day}: +{claimedReward.gems}💎 Kim Cương!
-            </Typography>
-          </Box>
+            {/* Claimed banner feedback */}
+            {claimedReward && (
+              <Box
+                sx={{
+                  mt: 2,
+                  p: 1.2,
+                  borderRadius: 2,
+                  bgcolor: 'rgba(34, 197, 94, 0.15)',
+                  border: '1px solid rgba(34, 197, 94, 0.4)',
+                  textAlign: 'center',
+                }}
+              >
+                <Typography variant="body2" sx={{ fontWeight: 900, color: '#4ade80' }}>
+                  🎉 Nhận thành công quà Ngày {claimedReward.day}: +{claimedReward.gems}💎 Kim Cương!
+                </Typography>
+              </Box>
+            )}
+          </>
         )}
       </DialogContent>
 

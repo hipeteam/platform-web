@@ -239,6 +239,19 @@ export class StageActorManager {
       actor.rig.group.position.set(pos.sx, floorY + heightOffset, pos.sz);
       actor.rig.group.rotation.y = actor.yaw;
 
+      // Party Animals Grab Spring Sway & Bobbing when being carried
+      if (p.carriedPlayerId && p.carriedPlayerId !== p.id) {
+        const carrierActor = this.actors.get(p.carriedPlayerId);
+        if (carrierActor) {
+          const swayBack = Math.min(0.22, speed * 0.04);
+          actor.rig.group.position.x -= Math.sin(carrierActor.yaw) * swayBack;
+          actor.rig.group.position.z -= Math.cos(carrierActor.yaw) * swayBack;
+          const bob = Math.sin(timeSec * 16.0) * 0.035 * (speed > 0.3 ? 1 : 0.2);
+          actor.rig.group.position.y += bob;
+          actor.rig.group.rotation.z += (carrierActor.yaw - carrierActor.prevYaw) * 0.35;
+        }
+      }
+
       if (actor.prevZ > 0.14 && actor.z <= 0.05) {
         vfx.spawnFluffBurst(pos.sx, floorY, pos.sz, 4);
         vfx.spawnImpactRing(pos.sx, pos.sz, 0xfff8f0, floorY);

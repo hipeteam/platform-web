@@ -606,7 +606,11 @@ export function applyProceduralActionPose(
   }
 
   const st = normalizeProceduralState(input.actionState, speed);
-  const turnTilt = Math.max(-0.24, Math.min(0.24, -safeNum(input.angularVel) * 0.045));
+  const angularV = safeNum(input.angularVel);
+  // Party Animals Centrifugal Roll & Inertia Tilt
+  const turnTilt = Math.max(-0.35, Math.min(0.35, -angularV * 0.075));
+  // Head lag counter-roll (bobblehead spring response)
+  const headWobbleZ = -turnTilt * 0.72;
 
   // Torso offsets
   let bdx = 0;
@@ -614,7 +618,7 @@ export function applyProceduralActionPose(
   let bdz = 0;
   let brx = 0;
   let bry = 0;
-  let brz = turnTilt * 0.5;
+  let brz = turnTilt * 0.85;
   let bsx = 1;
   let bsy = 1;
   let bsz = 1;
@@ -622,7 +626,7 @@ export function applyProceduralActionPose(
   // Head offsets
   let hrx = 0;
   let hry = 0;
-  let hrz = 0;
+  let hrz = headWobbleZ;
 
   // Limb offsets
   let larx = 0;
@@ -662,12 +666,12 @@ export function applyProceduralActionPose(
       const bounce = Math.abs(Math.cos(cyc));
       bdy = bounce * 0.075;
       brx = 0.12;
-      brz += swing * 0.12;
+      brz += swing * 0.15;
       bsy = 1 + (bounce - 0.5) * 0.08;
       bsx = 1 - (bounce - 0.5) * 0.04;
       bsz = bsx;
       hrx = -0.06;
-      hrz = -swing * 0.06;
+      hrz += -swing * 0.10;
       larx = swing * 0.52;
       rarx = -swing * 0.52;
       lfrx = -swing * 0.58;
@@ -681,15 +685,15 @@ export function applyProceduralActionPose(
       const cyc = t * 14.0;
       const swing = Math.sin(cyc);
       const bounce = Math.abs(Math.cos(cyc));
-      const speedLean = Math.min(0.24, speed * 0.055);
+      const speedLean = Math.min(0.32, speed * 0.075);
       bdy = bounce * 0.13;
-      brx = 0.24 + speedLean;
-      brz += swing * 0.18;
+      brx = 0.22 + speedLean;
+      brz += swing * 0.22;
       bsy = 1 + (bounce - 0.45) * 0.14;
       bsx = 1 - (bounce - 0.45) * 0.07;
       bsz = bsx;
-      hrx = -0.14;
-      hrz = -swing * 0.09;
+      hrx = -0.12 - speedLean * 0.4;
+      hrz += -swing * 0.14;
       larx = swing * 0.98;
       larz = 0.16;
       rarx = -swing * 0.98;

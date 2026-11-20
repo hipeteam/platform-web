@@ -35,6 +35,7 @@ export function BonkimalsStage({
   cameraYawRef,
   cameraSensitivity = 1.0,
   graphicsQuality = 'medium',
+  targetFps = '60',
   arenaScale = 1.0,
   paused = false,
   onStageReady,
@@ -65,6 +66,8 @@ export function BonkimalsStage({
   cameraSensRef.current = cameraSensitivity;
   const qualityRef = React.useRef(graphicsQuality);
   qualityRef.current = graphicsQuality;
+  const targetFpsRef = React.useRef(targetFps);
+  targetFpsRef.current = targetFps;
   const arenaScaleRef = React.useRef(arenaScale);
   arenaScaleRef.current = arenaScale;
   const pausedRef = React.useRef(paused);
@@ -195,6 +198,14 @@ export function BonkimalsStage({
       
       // Skip render loop when paused (Pause Modal open)
       if (pausedRef.current) {
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
+
+      // Target FPS throttling (e.g. 30 FPS cap saves ~45% GPU budget on mobile)
+      const fpsChoice = targetFpsRef.current ?? (qualityRef.current === 'low' ? '30' : '60');
+      const minIntervalMs = fpsChoice === '30' || fpsChoice === 30 ? (1000 / 30) - 1.5 : 0;
+      if (minIntervalMs > 0 && (now - lastTime) < minIntervalMs) {
         rafId = requestAnimationFrame(animate);
         return;
       }

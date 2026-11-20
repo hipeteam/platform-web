@@ -571,6 +571,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               cameraYawRef={cameraYawRef}
               cameraSensitivity={settings.cameraSensitivity}
               graphicsQuality={settings.graphicsQuality}
+              targetFps={settings.fpsLimit}
               arenaScale={ARENA_SIZE_SCALES[settings.arenaSize]}
               paused={pauseOpen}
               onStageReady={handleStageReady}

@@ -1259,13 +1259,26 @@ export class PartyPhysicsEngine {
       const targetVx = input.dx * maxSpeed;
       const targetVy = input.dy * maxSpeed;
       
-      player.vx += (targetVx - player.vx) * 0.3;
-      player.vy += (targetVy - player.vy) * 0.3;
-      
-      // Update yaw to face movement direction
-      if (Math.abs(input.dx) > 0.01 || Math.abs(input.dy) > 0.01) {
-        player.yaw = Math.atan2(input.dy, input.dx);
+      const currentSpeed = Math.hypot(player.vx, player.vy);
+      const dot = currentSpeed > 0.1 ? (player.vx * input.dx + player.vy * input.dy) / currentSpeed : 1.0;
+      const isSharpCut = dot < -0.25 && currentSpeed > 1.2;
+      const accelFactor = isSharpCut ? 0.14 : 0.28;
+
+      player.vx += (targetVx - player.vx) * accelFactor;
+      player.vy += (targetVy - player.vy) * accelFactor;
+
+      if (isSharpCut) {
+        player.squashY = Math.max(0.86, (player.squashY ?? 1.0) - 0.04);
       }
+
+      const targetYaw = Math.atan2(input.dy, input.dx);
+      let yawDiff = targetYaw - player.yaw;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+
+      const maxTurnStep = 18.0 * PHYSICS_DT;
+      const stepYaw = Math.max(-maxTurnStep, Math.min(maxTurnStep, yawDiff));
+      player.yaw += stepYaw;
     }
     
     // Apply conveyor belts
@@ -1655,7 +1668,7 @@ export class PartyPhysicsEngine {
       if (victim) {
         victim.carriedPlayerId = null;
         victim.isBeingCarried = false;
-        victim.actionState = 'stunned';
+        victim.actionState = 'ko_fly';
         victim.dizzyUntil = 1.2;
         victim.mashRemaining = 0;
         victim.vx = Math.cos(player.yaw) * THROW_IMPULSE;

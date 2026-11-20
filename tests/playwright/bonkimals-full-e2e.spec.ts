@@ -106,6 +106,10 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
   }, testInfo) => {
     skipOnMobile320(testInfo);
     const trace = trackConsole(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      localStorage.setItem('bonkimals:tutorial_completed_v1', '1');
+    });
     const backdropPropResponses = new Map<string, number>();
     page.on('response', (response) => {
       const pathname = new URL(response.url()).pathname;
@@ -223,6 +227,7 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     const trace = trackConsole(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
+      localStorage.setItem('bonkimals:tutorial_completed_v1', '1');
       Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
       const origMatchMedia = window.matchMedia.bind(window);
       window.matchMedia = (query: string) => {
@@ -266,6 +271,8 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     await startBtn.click();
 
     await expect(page.getByTestId('bonkimals-diorama-match')).toBeVisible({ timeout: 10_000 });
+    // Give the local match loop a tick to set HUD and mount MatchHudOverlay (touch/desktop detection).
+    await page.waitForTimeout(500);
     await expect(page.getByTestId('bonkimals-touch-hud')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('bonkimals-virtual-joystick')).toBeVisible();
     await expect(page.getByTestId('bonkimals-desktop-key-hints')).toHaveCount(0);

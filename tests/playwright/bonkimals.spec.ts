@@ -91,6 +91,7 @@ async function setupMocks(page: Page): Promise<void> {
   await page.addInitScript(({ p }) => {
     localStorage.setItem('anima_cloud_token', 'bonkimals-e2e-token');
     localStorage.setItem('anima_cloud_player', JSON.stringify(p));
+    localStorage.setItem('bonkimals:tutorial_completed_v1', '1');
   }, { p: HOST_PLAYER });
 
   await page.route('**/api/auth/refresh', async (route) => {
@@ -181,6 +182,11 @@ async function openRoom(page: Page): Promise<void> {
   }
   // Let the socket finish its join handshake before starting.
   await page.waitForTimeout(500);
+  // Dismiss the quick tutorial if it is open so it does not block lobby interactions.
+  const skipBtn = page.getByRole('button', { name: /bỏ qua|skip/i });
+  if (await skipBtn.isVisible().catch(() => false)) {
+    await skipBtn.click();
+  }
 }
 
 // Each test here renders a full Three.js diorama. Running them in parallel

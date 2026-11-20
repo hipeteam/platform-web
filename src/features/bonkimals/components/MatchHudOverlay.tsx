@@ -441,7 +441,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       />
 
       {/* Bottom Controls: Touch-only HUD on coarse-pointer devices; non-clickable key-cap hints on Desktop */}
-      {hud.phase !== 'FINISHED' && !isTouchMode && !compact && (
+      {hud.phase !== 'FINISHED' && !isTouchMode && (
         <DesktopKeyHints
           vi={vi}
           skillsEnabled={skillsEnabled}

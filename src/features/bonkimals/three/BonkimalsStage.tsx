@@ -175,11 +175,9 @@ export function BonkimalsStage({
 
     const onMouseMove = (e: MouseEvent) => {
       if (modeRef.current !== 'match' || pausedRef.current) return;
-      if (typeof document !== 'undefined' && document.pointerLockElement === canvas) {
-        stageCam.applyOrbitDelta(e.movementX, e.movementY, cameraSensRef.current);
-        if (cameraYawPropRef.current) {
-          cameraYawPropRef.current.current = stageCam.getOrbitYaw();
-        }
+      stageCam.applyOrbitDelta(e.movementX, e.movementY, cameraSensRef.current);
+      if (cameraYawPropRef.current) {
+        cameraYawPropRef.current.current = stageCam.getOrbitYaw();
       }
     };
     window.addEventListener('mousemove', onMouseMove, { passive: true });

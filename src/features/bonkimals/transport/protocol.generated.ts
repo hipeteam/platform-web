@@ -50,4 +50,4 @@ export type ConfigureBotsPayload = { bot_count: number, bot_difficulty: string |
 
 export type EmotePayload = { emote_id: string | null, emote_index: number | null, };
 
-export type RoomConfig = { mode: BMGameMode, map_id: BMMapId, max_players: number, max_rounds: number, win_target: number, round_duration_seconds: number, is_private: boolean, password: string | null, team_mode: boolean, bot_count: number, bot_difficulty: string, };
+export type RoomConfig = { mode: BMGameMode, map_id: BMMapId, max_players: number, max_rounds: number, win_target: number, round_duration_seconds: number, is_private: boolean, password: string | null, team_mode: boolean, bot_count: number, bot_difficulty: string, mutators: BMMutatorConfig, };

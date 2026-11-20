@@ -26,6 +26,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { resolveAssetUrl } from '@/lib/assets';
 
 export type WorkdayChaseStage =
   | 'before'
@@ -50,8 +51,8 @@ interface AnimatedCharacter {
   currentAction?: AnimationAction;
 }
 
-const MAN_MODEL_URL = '/assets/daylight/chase/quaternius-man.glb';
-const DOG_MODEL_URL = '/assets/daylight/chase/quaternius-husky.glb';
+const MAN_MODEL_URL = resolveAssetUrl('assets/daylight/chase/quaternius-man.glb');
+const DOG_MODEL_URL = resolveAssetUrl('assets/daylight/chase/quaternius-husky.glb');
 const MAN_OUTFIT = {
   shirt: '#2878a8',
   pants: '#1d293b',
@@ -245,6 +246,7 @@ export function WorkdayChase({ stage, dark = false, size = 152 }: WorkdayChasePr
     const timer = new Timer();
     timer.connect(document);
     const loader = new GLTFLoader();
+    loader.setCrossOrigin('anonymous');
     let man: AnimatedCharacter | undefined;
     let dog: AnimatedCharacter | undefined;
     let manHead: Object3D | undefined;

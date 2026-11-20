@@ -38,6 +38,7 @@ import { BonkimalsDiorama3D } from '../three/BonkimalsDiorama3D';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
 import { PlushieRosterModal } from '../components/PlushieRosterModal';
+import { BattlePassModal } from '../components/BattlePassModal';
 
 const GUEST_NAME_STORAGE_KEY = 'bonkimals_guest_name';
 
@@ -87,6 +88,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const [error, setError] = React.useState<string | null>(null);
   const [tutorialOpen, setTutorialOpen] = React.useState(false);
   const [rosterOpen, setRosterOpen] = React.useState(false);
+  const [battlePassOpen, setBattlePassOpen] = React.useState(false);
   const [roomsOpen, setRoomsOpen] = React.useState(false);
   const [roomsLoading, setRoomsLoading] = React.useState(false);
   const [publicRooms, setPublicRooms] = React.useState<BonkimalsPublicRoomSummary[]>([]);
@@ -387,6 +389,24 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
             </Button>
 
             <Button
+              data-testid="bonkimals-battlepass-btn"
+              variant="outlined"
+              size="medium"
+              onClick={() => setBattlePassOpen(true)}
+              disabled={busy !== null}
+              fullWidth
+              sx={{
+                minHeight: 42,
+                borderRadius: '999px',
+                fontWeight: 800,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {vi ? '🎟️ Battle Pass & Cửa hàng' : '🎟️ Battle Pass & Shop'}
+            </Button>
+
+            <Button
               data-testid="bonkimals-tutorial-btn"
               variant="outlined"
               size="small"
@@ -542,6 +562,8 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         webglSupported={webglSupported}
         onClose={() => setRosterOpen(false)}
       />
+
+      <BattlePassModal open={battlePassOpen} onClose={() => setBattlePassOpen(false)} />
 
       <BonkimalsTutorialModal
         open={tutorialOpen}

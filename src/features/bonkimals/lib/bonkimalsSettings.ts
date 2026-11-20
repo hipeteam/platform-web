@@ -1,6 +1,18 @@
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type ArenaSizePreset = 'small' | 'normal' | 'large';
 export type HighContrastMode = 'off' | 'on';
+export type ColorblindMode = 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+
+export const COLORBLIND_CSS_FILTERS: Record<ColorblindMode, string> = {
+  none: 'none',
+  protanopia: 'sepia(0.25) hue-rotate(-18deg) saturate(1.15)',
+  deuteranopia: 'sepia(0.2) hue-rotate(15deg) saturate(1.1)',
+  tritanopia: 'sepia(0.2) hue-rotate(165deg) saturate(1.1)',
+};
+
+export function getColorblindFilterCss(mode: ColorblindMode): string {
+  return COLORBLIND_CSS_FILTERS[mode] ?? 'none';
+}
 
 export const ARENA_SIZE_SCALES: Record<ArenaSizePreset, number> = {
   small: 0.78,
@@ -14,6 +26,9 @@ export interface BonkimalsSettings {
   arenaSize: ArenaSizePreset;
   highContrast: HighContrastMode;
   gamepadDeadzone: number;
+  colorblindMode: ColorblindMode;
+  uiScale: number;
+  oneButtonMode: boolean;
 }
 
 export const BONKIMALS_SETTINGS_STORAGE_KEY = 'bonkimals_settings_v1';
@@ -24,6 +39,9 @@ export const DEFAULT_BONKIMALS_SETTINGS: BonkimalsSettings = {
   arenaSize: 'normal',
   highContrast: 'off',
   gamepadDeadzone: 0.18,
+  colorblindMode: 'none',
+  uiScale: 1.0,
+  oneButtonMode: false,
 };
 
 function clampSensitivity(val: unknown): number {
@@ -51,6 +69,18 @@ function normalizeGamepadDeadzone(val: unknown): number {
   return Math.max(0.05, Math.min(0.40, Math.round(n * 100) / 100));
 }
 
+function normalizeColorblindMode(val: unknown): ColorblindMode {
+  if (val === 'none' || val === 'protanopia' || val === 'deuteranopia' || val === 'tritanopia') {
+    return val;
+  }
+  return DEFAULT_BONKIMALS_SETTINGS.colorblindMode;
+}
+
+function normalizeUiScale(val: unknown): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? val : DEFAULT_BONKIMALS_SETTINGS.uiScale;
+  return Math.max(0.8, Math.min(1.4, Math.round(n * 20) / 20));
+}
+
 export function loadBonkimalsSettings(): BonkimalsSettings {
   if (typeof window === 'undefined') return { ...DEFAULT_BONKIMALS_SETTINGS };
   try {
@@ -63,6 +93,9 @@ export function loadBonkimalsSettings(): BonkimalsSettings {
       arenaSize: normalizeArenaSize(parsed.arenaSize),
       highContrast: normalizeHighContrast(parsed.highContrast),
       gamepadDeadzone: normalizeGamepadDeadzone(parsed.gamepadDeadzone),
+      colorblindMode: normalizeColorblindMode(parsed.colorblindMode),
+      uiScale: normalizeUiScale(parsed.uiScale),
+      oneButtonMode: Boolean(parsed.oneButtonMode),
     };
   } catch {
     return { ...DEFAULT_BONKIMALS_SETTINGS };
@@ -76,6 +109,9 @@ export function saveBonkimalsSettings(next: BonkimalsSettings): BonkimalsSetting
     arenaSize: normalizeArenaSize(next.arenaSize),
     highContrast: normalizeHighContrast(next.highContrast),
     gamepadDeadzone: normalizeGamepadDeadzone(next.gamepadDeadzone),
+    colorblindMode: normalizeColorblindMode(next.colorblindMode),
+    uiScale: normalizeUiScale(next.uiScale),
+    oneButtonMode: Boolean(next.oneButtonMode),
   };
   if (typeof window !== 'undefined') {
     try {

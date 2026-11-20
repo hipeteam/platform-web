@@ -404,6 +404,7 @@ export class StageActorManager {
       vfx.spawnImpactRing(sx, sz, actionState === 'stunned' ? 0xffd43b : 0xff6b6b);
       vfx.spawnBonkStars(sx, heightOffset, sz, heavy ? 8 : 5);
       vfx.spawnFluffBurst(sx, 0.08, sz, heavy ? 6 : 4);
+      if (heavy && p.isMe) vfx.spawnBonkText(sx, heightOffset, sz);
       if (p.heldItem === 'taser_gun') vfx.spawnTaserArc(sx, heightOffset, sz, 2);
       if (p.heldItem === 'freeze_gun') vfx.spawnIceBurst(sx, heightOffset, sz, 6);
       vfx.addTrauma(p.isMe ? (heavy ? 0.55 : 0.34) : 0.22);

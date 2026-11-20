@@ -230,6 +230,7 @@ export type PhysicsActionState =
   | 'throw'
   | 'kick'
   | 'dropkick'
+  | 'roll_dodge'
   | 'block'
   | 'headbutt'
   | 'skill'
@@ -237,7 +238,10 @@ export type PhysicsActionState =
   | 'ultimate'
   | 'ultimate_windup'
   | 'hit_react'
+  | 'hit_light'
+  | 'hit_heavy'
   | 'stunned'
+  | 'dizzy_stagger'
   | 'ko_fly'
   | 'exhausted'
   | 'ledge_grab'
@@ -1334,7 +1338,7 @@ export class PartyPhysicsEngine {
 
   private applyCommandoRoll(player: PhysicsPlayerState) {
     player.stamina = Math.max(0, player.stamina - 16);
-    player.actionState = 'dash';
+    player.actionState = 'roll_dodge';
     player.actionTimer = 0.28;
     player.squashY = 0.62;
     player.dizzyUntil = Math.max(0, player.dizzyUntil - 0.35);

@@ -431,6 +431,20 @@ export function resolveClipNameForAction(
       return { clipName: 'lose', loop: true };
     case 'skill':
       return { clipName: `skill_${speciesId}`, loop: false };
+    case 'skill_windup':
+      return { clipName: `skill_${speciesId}`, loop: false };
+    case 'ultimate_windup':
+      return { clipName: `skill_${speciesId}`, loop: false };
+    case 'ultimate':
+      return { clipName: `skill_${speciesId}`, loop: false };
+    case 'hit_light':
+      return { clipName: 'hit_react', loop: false };
+    case 'hit_heavy':
+      return { clipName: 'hit_react', loop: false };
+    case 'dizzy_stagger':
+      return { clipName: 'stunned_loop', loop: true };
+    case 'roll_dodge':
+      return { clipName: 'dropkick', loop: false };
     default:
       if (speed > 2.2) return { clipName: 'sprint', loop: true };
       if (speed > 1.1) return { clipName: 'run', loop: true };

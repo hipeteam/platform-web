@@ -25,8 +25,14 @@ export type AnimationState =
   | 'block'
   | 'headbutt'
   | 'skill'
+  | 'skill_windup'
+  | 'ultimate'
+  | 'ultimate_windup'
   | 'hit_react'
+  | 'hit_light'
+  | 'hit_heavy'
   | 'stunned'
+  | 'dizzy_stagger'
   | 'ko_fly'
   | 'win'
   | 'lose'
@@ -41,7 +47,8 @@ export type AnimationState =
   | 'ledge_hang'
   | 'ledge_climb'
   | 'eliminated'
-  | 'ghost';
+  | 'ghost'
+  | 'roll_dodge';
 
 export interface AnimationConfig {
   priority: number;
@@ -62,7 +69,14 @@ export const ANIMATION_CONFIGS: Record<AnimationState, AnimationConfig> = {
   grab_l: { priority: 5, loop: true, crossfade: 0.10, speed: 1.0 },
   grab_r: { priority: 5, loop: true, crossfade: 0.10, speed: 1.0 },
   block: { priority: 5, loop: true, crossfade: 0.08, speed: 1.0 },
+  dizzy_stagger: { priority: 10, loop: true, crossfade: 0.08, speed: 1.0 },
   emote: { priority: 5, loop: true, crossfade: 0.14, speed: 1.0 },
+  hit_heavy: { priority: 8, loop: false, crossfade: 0.08, speed: 1.2 },
+  hit_light: { priority: 7, loop: false, crossfade: 0.08, speed: 1.3 },
+  roll_dodge: { priority: 8, loop: false, crossfade: 0.08, speed: 1.4 },
+  skill_windup: { priority: 7, loop: false, crossfade: 0.08, speed: 1.0 },
+  ultimate: { priority: 8, loop: false, crossfade: 0.08, speed: 1.1 },
+  ultimate_windup: { priority: 7, loop: false, crossfade: 0.08, speed: 1.0 },
   bump: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
   slap: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
   punch_l: { priority: 6, loop: false, crossfade: 0.08, speed: 1.4 },
@@ -156,6 +170,25 @@ export function normalizeActionToAnimationState(action: string, speed = 0): Anim
       return 'kick';
     case 'dropkick':
       return 'dropkick';
+    case 'roll_dodge':
+    case 'roll':
+    case 'commandoRoll':
+      return 'roll_dodge';
+    case 'hit_light':
+      return 'hit_light';
+    case 'hit_heavy':
+    case 'heavy_hit':
+      return 'hit_heavy';
+    case 'dizzy_stagger':
+    case 'stagger':
+      return 'dizzy_stagger';
+    case 'skill_windup':
+    case 'windup':
+      return 'skill_windup';
+    case 'ultimate_windup':
+      return 'ultimate_windup';
+    case 'ultimate':
+      return 'ultimate';
     case 'block':
     case 'guard':
       return 'block';
@@ -283,6 +316,13 @@ export class PlushieAnimationController {
       dropkick: ['dropkick', 'kick', 'jump_air'],
       block: ['block', 'idle'],
       headbutt: ['headbutt', 'bump', 'slap'],
+      hit_light: ['hit_light', 'hit_react', 'stunned_loop'],
+      hit_heavy: ['hit_heavy', 'hit_react', 'stunned_loop'],
+      dizzy_stagger: ['dizzy_stagger', 'stunned_loop', 'stunned'],
+      roll_dodge: ['roll_dodge', 'dropkick', 'jump_air'],
+      skill_windup: ['skill_windup', 'charge_punch', 'idle'],
+      ultimate_windup: ['ultimate_windup', 'charge_punch', 'idle'],
+      ultimate: ['ultimate', 'skill', 'celebrate'],
       hit_react: ['hit_react', 'stunned_loop', 'stunned'],
       ko_fly: ['ko_fly', 'ko_sleep', 'stunned'],
       tumble: ['ko_fly', 'ko_sleep', 'stunned'],

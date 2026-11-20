@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 interface MovingParticle<M extends THREE.Material> {
-  mesh: THREE.Mesh<THREE.BufferGeometry, M>;
+  mesh: THREE.Mesh<THREE.BufferGeometry, M> | THREE.Sprite;
   vx: number;
   vy: number;
   vz: number;
@@ -56,6 +56,7 @@ export class VfxSystem {
   private readonly ringPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly icePool: MovingParticle<THREE.MeshPhysicalMaterial>[];
   private readonly bonkStarPool: MovingParticle<THREE.MeshBasicMaterial>[];
+  private readonly bonkTextPool: MovingParticle<THREE.SpriteMaterial>[];
   private readonly trailPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly confettiPool: MovingParticle<THREE.MeshBasicMaterial>[];
   private readonly taserPool: TaserBolt[] = [];
@@ -65,6 +66,7 @@ export class VfxSystem {
   private hitStopTimer = 0;
   private onHitStop: ((durationSec: number) => void) | null = null;
   private reducedMotion = false;
+  private bonkTex: THREE.CanvasTexture | null = null;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -85,6 +87,37 @@ export class VfxSystem {
     this.bonkStarPool = createPool(scene, 24, this.bonkStarGeo, (i) =>
       new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffd43b : 0xff922b, transparent: true, opacity: 0.95, depthWrite: false }),
     );
+
+    // Comic "BONK!" text sprites that pop up on heavy impacts.
+    this.bonkTex = null;
+    if (typeof document !== 'undefined') {
+      const bonkCanvas = document.createElement('canvas');
+      bonkCanvas.width = 256;
+      bonkCanvas.height = 128;
+      const bonkCtx = bonkCanvas.getContext('2d');
+      if (bonkCtx) {
+        bonkCtx.fillStyle = '#000000';
+        bonkCtx.fillRect(0, 0, 256, 128);
+        bonkCtx.strokeStyle = '#ffd43b';
+        bonkCtx.lineWidth = 10;
+        bonkCtx.strokeText('BONK!', 30, 84);
+        bonkCtx.fillStyle = '#ffffff';
+        bonkCtx.font = 'bold 72px sans-serif';
+        bonkCtx.textAlign = 'center';
+        bonkCtx.textBaseline = 'middle';
+        bonkCtx.fillText('BONK!', 128, 64);
+      }
+      const bonkTex = new THREE.CanvasTexture(bonkCanvas);
+      bonkTex.needsUpdate = true;
+      this.bonkTex = bonkTex;
+    }
+    this.bonkTextPool = [];
+    for (let i = 0; i < 12; i += 1) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.bonkTex, transparent: true, opacity: 0, depthWrite: false }));
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.bonkTextPool.push({ mesh: sprite, vx: 0, vy: 0, vz: 0, spinX: 0, spinY: 0, life: 0, maxLife: 0.9, active: false });
+    }
     this.trailPool = createPool(scene, 18, this.trailGeo, () =>
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
     );
@@ -211,6 +244,27 @@ export class VfxSystem {
       s.mesh.material.opacity = 0.95;
       s.mesh.visible = true;
       if (++n >= count) break;
+    }
+  }
+
+  /** Comic "BONK!" text that pops up on heavy impacts / KO blows. */
+  spawnBonkText(sx: number, sy: number, sz: number): void {
+    if (this.reducedMotion) return;
+    for (const b of this.bonkTextPool) {
+      if (b.active) continue;
+      b.active = true;
+      b.life = 0;
+      b.maxLife = 0.9;
+      b.vx = (Math.random() - 0.5) * 0.4;
+      b.vy = 1.6 + Math.random() * 0.8;
+      b.vz = (Math.random() - 0.5) * 0.4;
+      b.spinX = 0;
+      b.spinY = 0;
+      b.mesh.position.set(sx, sy + 1.0, sz);
+      b.mesh.scale.setScalar(0.4);
+      b.mesh.material.opacity = 0;
+      b.mesh.visible = true;
+      break;
     }
   }
 
@@ -354,6 +408,12 @@ export class VfxSystem {
       s.mesh.scale.setScalar(Math.max(0.2, 1.15 - k * 0.85));
       s.mesh.material.opacity = 0.95 * (1 - k);
     });
+    this.stepPool(this.bonkTextPool, dt, (b, k) => {
+      b.mesh.position.set(b.mesh.position.x + b.vx * dt, b.mesh.position.y + b.vy * dt, b.mesh.position.z + b.vz * dt);
+      const pop = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;
+      b.mesh.scale.setScalar(0.4 + pop * 1.6);
+      b.mesh.material.opacity = k < 0.2 ? k * 5 : k > 0.75 ? (1 - k) * 4 : 1;
+    });
     this.stepPool(this.trailPool, dt, (tr, k) => {
       tr.mesh.position.set(tr.mesh.position.x + tr.vx * dt, tr.mesh.position.y + tr.vy * dt, tr.mesh.position.z + tr.vz * dt);
       tr.mesh.scale.set(1 + k * 0.9, 1 - k * 0.45, 1);
@@ -386,6 +446,8 @@ export class VfxSystem {
     disposePool(this.bonkStarPool);
     disposePool(this.trailPool);
     disposePool(this.confettiPool);
+    this.bonkTextPool.forEach((b) => { this.scene.remove(b.mesh); b.mesh.material.dispose(); });
+    if (this.bonkTex) { this.bonkTex.dispose(); this.bonkTex = null; }
     this.taserPool.forEach((b) => { this.scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); });
     this.dizzyClusters.forEach((g) => this.scene.remove(g));
     this.dizzyClusters.clear();

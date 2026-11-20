@@ -942,13 +942,76 @@ export function createPlushie3DMesh(
   const clips = new Map<string, THREE.AnimationClip>();
 
   function createAnimationClips(): void {
-    const clipNames: Array<'idle' | 'walk' | 'run' | 'jump' | 'stunned' | 'celebrate' | 'bump' | 'slap' | 'grab'> = [
-      'idle', 'walk', 'run', 'jump', 'stunned', 'celebrate', 'bump', 'slap', 'grab'
+    const clipNames: Array<
+      | 'idle'
+      | 'walk'
+      | 'run'
+      | 'jump'
+      | 'stunned'
+      | 'celebrate'
+      | 'bump'
+      | 'slap'
+      | 'grab'
+      | 'roll_dodge'
+      | 'hit_light'
+      | 'hit_heavy'
+      | 'dizzy_stagger'
+      | 'skill_windup'
+      | 'ultimate_windup'
+      | 'ultimate'
+    > = [
+      'idle',
+      'walk',
+      'run',
+      'jump',
+      'stunned',
+      'celebrate',
+      'bump',
+      'slap',
+      'grab',
+      'roll_dodge',
+      'hit_light',
+      'hit_heavy',
+      'dizzy_stagger',
+      'skill_windup',
+      'ultimate_windup',
+      'ultimate',
     ];
 
     clipNames.forEach((name) => {
       const tracks: THREE.KeyframeTrack[] = [];
-      const duration = name === 'idle' ? 4.0 : name === 'walk' ? 0.8 : name === 'run' ? 0.5 : name === 'jump' ? 1.0 : name === 'stunned' ? 1.5 : name === 'celebrate' ? 2.0 : name === 'bump' ? 0.4 : name === 'slap' ? 0.3 : 0.6;
+      const duration =
+        name === 'idle'
+          ? 4.0
+          : name === 'walk'
+            ? 0.8
+            : name === 'run'
+              ? 0.5
+              : name === 'jump'
+                ? 1.0
+                : name === 'stunned'
+                  ? 1.5
+                  : name === 'celebrate'
+                    ? 2.0
+                    : name === 'bump'
+                      ? 0.4
+                      : name === 'slap'
+                        ? 0.3
+                        : name === 'roll_dodge'
+                          ? 0.35
+                          : name === 'hit_light'
+                            ? 0.25
+                            : name === 'hit_heavy'
+                              ? 0.45
+                              : name === 'dizzy_stagger'
+                                ? 1.2
+                                : name === 'skill_windup'
+                                  ? 0.5
+                                  : name === 'ultimate_windup'
+                                    ? 0.5
+                                    : name === 'ultimate'
+                                      ? 0.6
+                                      : 0.6;
       const times = new Float32Array(duration * 30 + 1).fill(0).map((_, i) => i / 30);
       
       const bodyParts = [
@@ -1020,6 +1083,36 @@ export function createPlushie3DMesh(
                 rotX = -0.8;
                 posZ = 0.1;
               }
+              break;
+            case 'roll_dodge':
+              if (prefix === 'leftFoot' || prefix === 'rightFoot') {
+                rotX = Math.sin(phase * 4) * 1.4;
+                posY = Math.abs(Math.sin(phase * 2)) * 0.12;
+              }
+              rotY = t * Math.PI * 2;
+              break;
+            case 'hit_light':
+              rotX = Math.sin(phase * 5) * 0.25;
+              rotZ = Math.cos(phase * 5) * 0.15;
+              break;
+            case 'hit_heavy':
+              rotX = Math.sin(phase * 6) * 0.5;
+              rotZ = Math.cos(phase * 6) * 0.3;
+              scaleX = scaleY = scaleZ = 1 - Math.sin(phase * 3) * 0.08;
+              break;
+            case 'dizzy_stagger':
+              rotX = Math.sin(phase * 3) * 0.2;
+              rotZ = Math.cos(phase * 3) * 0.15;
+              scaleX = scaleY = scaleZ = 1 + Math.sin(phase * 5) * 0.03;
+              break;
+            case 'skill_windup':
+              scaleX = scaleY = scaleZ = 1 - Math.sin(phase * 2) * 0.12;
+              rotZ = Math.sin(phase * 2) * 0.1;
+              break;
+            case 'ultimate_windup':
+            case 'ultimate':
+              scaleX = scaleY = scaleZ = 1 + Math.sin(phase * 4) * 0.15;
+              rotY = t * Math.PI * 4;
               break;
           }
 

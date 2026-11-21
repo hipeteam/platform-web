@@ -1,5 +1,16 @@
 # DevNexus Frontend — Universal Agent Instructions (Claude Code / Codex / Gemini / Kilo / Cursor)
 
+## 🔑 Skill Loading — Read Before Starting Any Task
+
+Before executing ANY non-trivial task (feature, bug fix, refactor, planning), read these skill files IN ORDER:
+1. `.agents/skills/superpowers/SKILL.md` — master agentic workflow (auto-triggered)
+2. `.agents/skills/superpowers/using-superpowers/SKILL.md` — session bootstrap
+
+For planning tasks: `.agents/skills/superpowers/writing-plans/SKILL.md`
+For new features: `.agents/skills/superpowers/brainstorming/SKILL.md`
+For debugging: `.agents/skills/superpowers/systematic-debugging/SKILL.md`
+For frontend verification: run `npm run verify:ci` after any change.
+
 Read and strictly follow [`AGENTS.md`](./AGENTS.md).
 
 ## Mandatory Default Workflow (Even When No Skill Is Named in Prompt)

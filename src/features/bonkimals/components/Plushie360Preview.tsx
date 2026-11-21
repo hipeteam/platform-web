@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { Box, Chip, IconButton, Slider, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/material';
 import { RotateRight as RotateRightIcon, Refresh as RefreshIcon, ViewInAr as ViewInArIcon } from '@mui/icons-material';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRenderMode } from '../lib/useRenderMode';
@@ -664,25 +664,6 @@ export function Plushie360Preview({
           </IconButton>
         </Tooltip>
       </Box>
-
-      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%', px: 1.5, mt: -0.5 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-          360°
-        </Typography>
-        <Slider
-          size="small"
-          min={0}
-          max={359}
-          value={yawDeg}
-          onChange={(_, val) => {
-            setAutoSpin(false);
-            dragStateRef.current.velocityX = 0;
-            setYawDeg(typeof val === 'number' ? val : val[0]);
-          }}
-          aria-label={vi ? 'Góc xoay 360 độ' : '360 rotation angle'}
-          sx={{ color: '#FFD43B' }}
-        />
-      </Stack>
 
       <Box sx={{ textAlign: 'center', mt: 0.5 }}>
         <Typography sx={{ fontWeight: 900, fontSize: '1.05rem' }}>

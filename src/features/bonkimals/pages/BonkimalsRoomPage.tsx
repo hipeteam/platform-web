@@ -33,6 +33,7 @@ import { getBonkimalsRoom, joinBonkimalsRoom, leaveBonkimalsRoom } from '../api/
 import type { ActiveEmoteToast } from '../components/EmoteWheelHud';
 import { ARENA_MAP_IDS, LobbySettingsPanel } from '../components/LobbySettingsPanel';
 import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
+import { BonkimalsMatchOverlays } from '../components/BonkimalsMatchOverlays';
 import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { PauseSettingsModal } from '../components/PauseSettingsModal';
 import { RemapButtons } from '../components/RemapButtons';
@@ -55,6 +56,8 @@ import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRenderMode } from '../lib/useRenderMode';
+import { useGameRenderState } from '../lib/useGameRenderState';
+import type { GameRenderState } from '../lib/useGameRenderState';
 import { normalizeAccessoryForAvatar, PLUSHIES, SOCKET_ACCESSORIES, type HCSocketAccessoryId } from '../theme';
 import { BonkimalsDiorama3D, type LiveRenderFrame } from '../three/BonkimalsDiorama3D';
 import type { BMGameMode, BMMapId, RoomSnapshot } from '../transport/roomSnapshot';
@@ -211,7 +214,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [maxRounds, setMaxRounds] = React.useState<number>(3);
   const [chaosEnabled, setChaosEnabled] = React.useState(true);
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
-  const [hud, setHud] = React.useState<MatchHudSnapshot | null>(null);
+  const { getRenderState, setRenderState, resetRenderState } = useGameRenderState();
   const [recentEmote, setRecentEmote] = React.useState<ActiveEmoteToast | null>(null);
 
   const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
@@ -225,7 +228,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
   const isLocalBotRoom = /^(BOT-|LOCAL-)/i.test(roomCode);
   const meId = user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
-  const inActiveMatch = !!(hud || room?.status === 'in_match' || room?.status === 'results');
+  const inActiveMatch = !!(getRenderState() || room?.status === 'in_match' || room?.status === 'results');
 
   const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
   const reconcileRef = React.useRef(prediction.reconcile);
@@ -342,7 +345,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         burstConfetti(arenaContainerRef.current, 64);
       }
       prevHudPhaseRef.current = phase;
-      setHud(buildHudFromRoomSnapshot(snap, myId, activeChaos));
+      setRenderState(buildHudFromRoomSnapshot(snap, myId, activeChaos) as Partial<GameRenderState>);
     },
   });
 
@@ -352,13 +355,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave;
 
   const input = useBonkimalsInput({
-    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED' && !matchModalOpen,
+    inActiveMatch: inActiveMatch && getRenderState().phase !== 'FINISHED' && !matchModalOpen,
     isLocalBotRoom,
     socketConnected: socket.status === 'connected',
     skillsEnabled,
     reducedMotion,
-    mashActive: !!(hud?.mash && hud.mash.remaining > 0),
-    eliminated: !!hud?.eliminated,
+    mashActive: !!(getRenderState().mash?.remaining ?? 0 > 0),
+    eliminated: !!getRenderState().eliminated,
     arenaContainerRef,
     emitSocketAction: socket.sendAction,
     emitEmote: socket.sendEmote,
@@ -369,7 +372,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { startLocalMatch, stopLocalSimulation } = useRoomMatchLoop({
     isLocalBotRoom,
     socketStatus: socket.status,
-    inActiveMatch: inActiveMatch && hud?.phase !== 'FINISHED',
+    inActiveMatch: inActiveMatch && getRenderState().phase !== 'FINISHED',
     paused: matchModalOpen,
     predictionReady: prediction.ready,
     reducedMotion,
@@ -393,20 +396,21 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     pollCombinedInput: input.pollCombinedInput,
     rumble: input.rumble,
     stopRumble: input.stopRumble,
-    setHud,
+    setRenderState,
     onLocalMatchStarted: () => setRoom((prev) => (prev ? { ...prev, status: 'in_match' } : prev)),
   });
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (!inActiveMatch || hud?.phase === 'FINISHED' || tutorialOpen || confirmLeave) return;
+      const rs = getRenderState();
+      if (!inActiveMatch || rs.phase === 'FINISHED' || tutorialOpen || confirmLeave) return;
       e.preventDefault();
       setPauseOpen((prev) => !prev);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inActiveMatch, hud?.phase, tutorialOpen, confirmLeave]);
+  }, [inActiveMatch, getRenderState, tutorialOpen, confirmLeave]);
 
   const handleSettingsChange = React.useCallback((next: BonkimalsSettings) => {
     setSettings(saveBonkimalsSettings(next));
@@ -515,7 +519,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       setBusy(null);
       return;
     }
-    try { socket.sendRematch(); setHud(null); }
+    try { socket.sendRematch(); resetRenderState(); }
     catch (e) { setError(getApiErrorMessage(e, vi ? 'Không thể chơi lại' : 'Failed to rematch')); }
     finally { setBusy(null); }
   };
@@ -538,7 +542,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
   };
-  const stageMode: HCGameMode = hud?.mode ?? (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode);
+  const stageMode: HCGameMode = (getRenderState().mode ?? (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode)) as HCGameMode;
   const use3DStage = webglSupported && !stageError;
 
   const fallback25D = (
@@ -725,7 +729,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
             </IconButton>
           </Paper>
-          {inActiveMatch && hud?.phase !== 'FINISHED' && (
+          {inActiveMatch && getRenderState().phase !== 'FINISHED' && (
             <Paper elevation={0} sx={pillSx}>
               <Tooltip title={vi ? 'Tạm dừng (Esc)' : 'Pause (Esc)'}>
                 <IconButton
@@ -804,10 +808,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         />
       )}
 
-      {inActiveMatch && hud && (
+      {inActiveMatch && (
         <MatchHudOverlay
           vi={vi}
-          hud={hud}
+          hud={getRenderState() as MatchHudSnapshot}
           meId={myPlayerIdRef.current}
           busy={busy}
           skillsEnabled={skillsEnabled}
@@ -831,10 +835,14 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           onBackToLobby={() => {
             setPauseOpen(false);
             stopLocalSimulation();
-            setHud(null);
+            resetRenderState();
             setRoom((prev) => (prev ? { ...prev, status: 'lobby' } : prev));
           }}
         />
+      )}
+
+      {inActiveMatch && (
+        <BonkimalsMatchOverlays vi={vi} />
       )}
 
       <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)}>
@@ -889,7 +897,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         onClose={() => setTutorialOpen(false)}
       />
 
-      {hud?.phase === 'FINISHED' && (
+      {getRenderState().phase === 'FINISHED' && (
         <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(15, 23, 42, 0.05)', border: '1px dashed', borderColor: 'divider' }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em', color: 'text.secondary' }}>
             {vi ? 'MẪU LẠI TRẬN ĐẤU' : 'POST-MATCH TIPS'}

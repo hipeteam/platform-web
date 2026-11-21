@@ -314,6 +314,7 @@ export interface PhysicsPlayerState {
   animTime: number;
   animState: string;
   squashY: number;
+  rigPoses?: Array<[number, number, number, number]>;
   // Hitstop remaining seconds — skip physics while > 0
   hitstopRemaining: number;
   // Camera impulse magnitude for this player's last impact
@@ -3335,6 +3336,7 @@ export class PartyPhysicsEngine {
           isHost: p.isHost,
           animState: p.animState,
           squashY: p.squashY,
+          ...(p.rigPoses ? { rigPoses: p.rigPoses } : {}),
           mashRemaining: p.mashRemaining,
           mashPresses: p.mashPresses,
           mashRequired: p.mashRequired,

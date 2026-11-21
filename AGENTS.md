@@ -2,14 +2,34 @@
 
 > **Universal Compatibility:** Applies to **all** coding agents (Antigravity/Gemini, Claude Code, OpenAI Codex, Kilo Code, Cursor, Cline, Windsurf, OpenCode, GitHub Copilot). This file is the single authoritative agent policy for all `platform-web` changes.
 
+## 0. Mandatory Skill Loading (Universal Protocol)
+
+Before executing ANY non-trivial task (feature, bug fix, refactor, planning), all agents **MUST** read these skill files in order:
+1. Master Workflow: `.agents/skills/superpowers/SKILL.md`
+2. Session Bootstrap: `.agents/skills/superpowers/using-superpowers/SKILL.md`
+3. Plan Creation: `.agents/skills/superpowers/writing-plans/SKILL.md`
+4. Design & YAGNI: `.agents/skills/superpowers/brainstorming/SKILL.md` + `.agents/skills/anti-overengineering/SKILL.md`
+5. Systematic Debugging: `.agents/skills/superpowers/systematic-debugging/SKILL.md`
+
+> **Bonkimals Core Architecture & Gap References:**
+> - System Index: [`../platform-api/docs/superpowers/SYSTEM_INDEX.md`](../platform-api/docs/superpowers/SYSTEM_INDEX.md)
+> - Gap Master vs Party Animals & Fall Guys: [`../platform-api/docs/superpowers/BONKIMALS_GAP_MASTER.md`](../platform-api/docs/superpowers/BONKIMALS_GAP_MASTER.md)
+
 ## 1. Mandatory Default Execution Workflow (Always-On)
 
 Even when the user prompt does **NOT** specify a skill name, you **MUST** automatically follow this workflow for any non-trivial frontend task:
 
-1. **Plan & Anti-Overengineering Check (`superpowers:writing-plans` + `anti-overengineering`):**
-   - Inspect `package.json`, `src/routes/app-router.tsx`, `src/App.tsx`, `Layout`, theme, query client, API client, and target pages/features first (`token-optimization`).
-   - Apply the **Ponytail 7-Rung Ladder of Laziness** (`.agents/skills/anti-overengineering/SKILL.md`): reuse existing components, theme tokens, hooks, and installed dependencies in `package.json`. **Never** install new packages or introduce Tailwind/shadcn without explicit user approval.
-   - Formulate a clear step-by-step plan before writing production code. For new UI features or behavior changes, confirm the design/plan first (`superpowers:brainstorming`).
+1. **Mandatory Planning with Superpowers (`superpowers:writing-plans` + `anti-overengineering`):**
+   - **BẮT BUỘC:** Bất cứ khi nào được yêu cầu tạo kế hoạch (plan, improvement plan, feature plan, roadmap, refactor plan), agent **PHẢI LUÔN LUÔN** kích hoạt và áp dụng kỹ năng `superpowers:writing-plans` (`.agents/skills/superpowers/writing-plans/SKILL.md`) để tạo plan chi tiết trước khi bắt đầu code.
+   - **Cấu trúc Plan chi tiết chuẩn Superpowers:**
+     - Header: Mục tiêu (Goal), Kiến trúc (Architecture), Công nghệ (Tech stack), và Tài liệu đặc tả.
+     - Phân rã công việc thành các task nhỏ độc lập, theo dõi bằng checkbox (`- [ ]`).
+     - Liệt kê chính xác đường dẫn tệp bị ảnh hưởng (tệp mới và tệp sửa đổi).
+     - Định rõ kiểm thử TDD cho từng bước (tên file test cụ thể, số lượng test case dự kiến, kịch bản test).
+     - Lệnh xác minh chi tiết (`npm run verify:ci`, Playwright E2E) và Definition of Done (DoD) rõ ràng cho từng task.
+   - Inspect `package.json`, `src/routes/app-router.tsx`, `src/App.tsx`, `Layout`, theme, query client, API client, và target pages/features trước khi lập plan (`token-optimization`).
+   - Áp dụng **Ponytail 7-Rung Ladder of Laziness** (`.agents/skills/anti-overengineering/SKILL.md`): tái sử dụng components, theme tokens, hooks, và dependencies có sẵn trong `package.json`. **Tuyệt đối không** cài package mới hoặc đưa vào Tailwind/shadcn nếu không có sự đồng ý rõ ràng từ người dùng.
+   - Đối với tính năng UI mới hoặc thay đổi hành vi, xác nhận thiết kế/plan trước khi code (`superpowers:brainstorming`).
 2. **Test-First & Root-Cause Debugging (`superpowers:test-driven-development` + `superpowers:systematic-debugging` + `build-error-resolver`):**
    - For bugs: reproduce the issue in Vitest or Playwright, inspect exact TypeScript/console/network errors, and apply a minimal surgical fix without `as any` or `@ts-ignore`.
    - For features: add/update Vitest unit/component tests and Playwright E2E specs covering user-visible behavior.

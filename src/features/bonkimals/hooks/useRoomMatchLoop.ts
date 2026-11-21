@@ -12,6 +12,7 @@ import { BMInputFlags } from '../transport/roomSnapshot';
 import { HC_CR_ROUNDS, HC_MAPS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
 import type { LocalEngineInput } from './useBonkimalsInput';
+import type { GameRenderState } from '../lib/useGameRenderState';
 
 const BM_PHASE_TO_HUD: Record<BMPhase, string> = {
   lobby: 'WAITING',
@@ -171,7 +172,7 @@ interface UseRoomMatchLoopOptions {
   pollCombinedInput: () => { dx: number; dy: number; flags: number };
   rumble: (kind: 'hit' | 'ko' | 'explosion' | 'grab' | 'throw' | 'slap' | 'charged_punch') => boolean;
   stopRumble?: () => boolean;
-  setHud: React.Dispatch<React.SetStateAction<MatchHudSnapshot | null>>;
+  setRenderState: (next: Partial<GameRenderState>) => void;
   onLocalMatchStarted: () => void;
 }
 
@@ -183,7 +184,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
     getInterpolated, predictFrame, sendClientInput, sendRawInput,     pollCombinedInput,
     rumble,
     stopRumble,
-    setHud,
+    setRenderState,
     onLocalMatchStarted,
   } = opts;
 
@@ -455,7 +456,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
           const aliveCount = allPlayers.filter((p) => p.connected && !p.eliminated).length;
           const spanX = Math.max(2, st.knockoutZone.maxX - st.knockoutZone.minX);
           const zoneShrinkPercent = Math.max(0, Math.min(80, Math.round((1 - spanX / 11) * 100)));
-          setHud({
+          setRenderState({
             mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
             partyCupMode: st.mode === 'party_cup',
             phase: st.phase,
@@ -521,7 +522,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
     },
     [
       arenaContainerRef, inputRef, liveFrameRef, meId, onLocalMatchStarted, reducedMotion,
-      selectedAccessory, selectedColor, selectedPlushieId, setHud, skillsEnabled, stopLocalSimulation,
+      selectedAccessory, selectedColor, selectedPlushieId, setRenderState, skillsEnabled, stopLocalSimulation,
     ],
   );
 

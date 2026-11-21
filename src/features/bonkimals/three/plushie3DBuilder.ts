@@ -3,6 +3,7 @@ import { type PlushieDef } from '../theme';
 import type { PlushieExpression } from '../components/PlushieAvatar';
 import { createPlushieRigV2 } from './PlushieRigV2';
 import { resolveContrastingAccessoryPalette } from './corgiSculptBuilder';
+import { PlushieMaterial, type PlushieMaterialParams } from './shaders/PlushieMaterial';
 
 export type PlushieMeshStyle = '3d-glb' | '3d-geo';
 
@@ -50,33 +51,7 @@ interface StarUserData {
   radius: number;
 }
 
-let cachedFurBumpTex: THREE.CanvasTexture | null = null;
 let cachedFurShellAlphaTex: THREE.CanvasTexture | null = null;
-
-function getFurBumpTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  if (cachedFurBumpTex) return cachedFurBumpTex;
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  const img = ctx.createImageData(128, 128);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 110 + Math.floor(Math.random() * 45);
-    img.data[i] = v;
-    img.data[i + 1] = v;
-    img.data[i + 2] = v;
-    img.data[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
-  cachedFurBumpTex = tex;
-  return tex;
-}
 
 /** Alpha-masked micro-strand texture used for multi-layer Fur Shell rim fluff. */
 function getFurShellAlphaTexture(): THREE.CanvasTexture | null {
@@ -346,24 +321,28 @@ type GeoSkinType = 'fur' | 'smooth' | 'feather';
 function createPlushieMaterial(
   color: string,
   mapTex?: THREE.Texture | null,
-  useFur = true,
+  _useFur = true,
   skinType: GeoSkinType = 'fur',
 ): THREE.MeshStandardMaterial {
   const baseColor = new THREE.Color(mapTex ? '#ffffff' : color);
-  const bumpMap = useFur && skinType !== 'smooth' ? getFurBumpTexture() : null;
   const roughness = skinType === 'smooth' ? 0.85 : 0.92;
 
-  return new THREE.MeshStandardMaterial({
-    color: baseColor,
-    map: mapTex ?? null,
-    emissive: new THREE.Color('#000000'),
-    emissiveIntensity: 0.0,
+  const params: PlushieMaterialParams = {
+    baseColor,
+    map: mapTex ?? undefined,
     roughness,
     metalness: 0.0,
     envMapIntensity: 0.0,
-    bumpMap: bumpMap ?? null,
-    bumpScale: bumpMap ? 0.012 : 0,
-  });
+    fuzzDensity: skinType === 'smooth' ? 0.0 : 0.5,
+    subsurfaceStrength: skinType === 'smooth' ? 0.05 : 0.15,
+    stitchScale: 4.0,
+    stitchDepth: 0.5,
+    rimPower: 2.0,
+    rimIntensity: 0.1,
+    reducedMotion: false,
+  };
+
+  return new PlushieMaterial(params);
 }
 
 function createFurShellMaterial(

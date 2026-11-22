@@ -39,6 +39,7 @@ export function BonkimalsStage({
   targetFps = '60',
   arenaScale = 1.0,
   paused = false,
+  spectateTargetId = null,
   onStageReady,
   onWebglError,
 }: BonkimalsDiorama3DProps): React.JSX.Element {
@@ -73,6 +74,8 @@ export function BonkimalsStage({
   arenaScaleRef.current = arenaScale;
   const pausedRef = React.useRef(paused);
   pausedRef.current = paused;
+  const spectateTargetIdRef = React.useRef<string | null>(spectateTargetId);
+  spectateTargetIdRef.current = spectateTargetId;
   const onStageReadyRef = React.useRef(onStageReady);
   onStageReadyRef.current = onStageReady;
   const onWebglErrorRef = React.useRef(onWebglError);
@@ -386,6 +389,10 @@ export function BonkimalsStage({
           prevPhase = frame?.phase ?? '';
 
           arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx, arenaScaleRef.current);
+          const desiredSpectateId = spectateTargetIdRef.current ?? null;
+          if (stageCam.getSpectateTarget() !== desiredSpectateId) {
+            stageCam.setSpectateTarget(desiredSpectateId);
+          }
           const framing = actorMgr.syncMatchPlayers(
             frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
             camera, container, overlayRef.current,

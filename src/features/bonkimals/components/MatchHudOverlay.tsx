@@ -11,6 +11,7 @@ import { ChaosCardOverlay, type ChaosCardView } from './ChaosCardOverlay';
 import { CountdownOverlay } from './CountdownOverlay';
 import { DesktopKeyHints } from './DesktopKeyHints';
 import { EmoteWheelHud, type ActiveEmoteToast } from './EmoteWheelHud';
+import { GhostToyHUD } from './GhostToyHUD';
 import { PartyCupManager } from './PartyCupManager';
 import { PhaseBanner } from './PhaseBanner';
 import { ResultsPodium, type PodiumPlacement } from './ResultsPodium';
@@ -88,6 +89,8 @@ export interface MatchHudOverlayProps {
   inputModeOverride?: DeviceInputMode;
   compact?: boolean;
   highContrast?: boolean;
+  spectatedPlayerName?: string | null;
+  onCycleSpectate?: () => void;
   onJoystickMove: (dx: number, dy: number) => void;
   onTriggerAction: (action: BonkimalsAction) => void;
   onHoldAction: (flag: number, pressed: boolean) => void;
@@ -104,7 +107,8 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
     vi, hud, meId, busy, skillsEnabled, reducedMotion,
     selectedPlushieId, selectedColor, selectedAccessory,
     emoteWheelOpen, recentEmote, chargeProgress, inputModeOverride,
-    compact, highContrast, onJoystickMove, onTriggerAction, onHoldAction,
+    compact, highContrast, spectatedPlayerName, onCycleSpectate,
+    onJoystickMove, onTriggerAction, onHoldAction,
     onToggleEmoteWheel, onSelectEmote, onCloseEmoteWheel,
     onQuickRematch, onRestart, onBackToLobby,
   } = props;
@@ -410,14 +414,97 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         />
       )}
 
+      {/* Tactical Diegetic Party Animals Status Pills (Charge Punch / Dual-Hand Grab / Exhausted) */}
+      {hud.phase !== 'FINISHED' &&
+        !hud.eliminated &&
+        (chargeProgress > 0.05 || hud.grabLeft || hud.grabRight || hud.stamina < 20) && (
+          <Stack
+            direction="row"
+            spacing={0.75}
+            flexWrap="wrap"
+            useFlexGap
+            justifyContent="center"
+            sx={{
+              position: 'absolute',
+              bottom: { xs: 118, sm: 78 },
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 7,
+              pointerEvents: 'none',
+              maxWidth: 'calc(100vw - 24px)',
+            }}
+          >
+            {chargeProgress > 0.05 && (
+              <Chip
+                data-testid="hud-charge-meter"
+                size="small"
+                color="warning"
+                label={
+                  vi
+                    ? `🥊 GỒNG ĐẤM ${Math.round(Math.min(1, chargeProgress) * 100)}%`
+                    : `🥊 CHARGING ${Math.round(Math.min(1, chargeProgress) * 100)}%`
+                }
+                sx={{
+                  fontWeight: 900,
+                  fontSize: '0.76rem',
+                  boxShadow: reducedMotion ? 'none' : '0 0 14px rgba(245, 158, 11, 0.55)',
+                  border: '1.5px solid rgba(255, 255, 255, 0.5)',
+                }}
+              />
+            )}
+
+            {(hud.grabLeft || hud.grabRight) && (
+              <Chip
+                data-testid="hud-grab-hands-indicator"
+                size="small"
+                color="secondary"
+                label={[
+                  hud.grabLeft ? (vi ? '🤛 Tay trái' : '🤛 Left Hand') : null,
+                  hud.grabRight ? (vi ? '🤜 Tay phải' : '🤜 Right Hand') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                sx={{
+                  fontWeight: 900,
+                  fontSize: '0.74rem',
+                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                }}
+              />
+            )}
+
+            {hud.stamina < 20 && (
+              <Chip
+                data-testid="hud-exhausted-badge"
+                size="small"
+                color="error"
+                label={vi ? '💦 THỞ DỐC' : '💦 EXHAUSTED'}
+                sx={{
+                  fontWeight: 900,
+                  fontSize: '0.74rem',
+                  border: '1px solid rgba(255, 255, 255, 0.4)',
+                }}
+              />
+            )}
+          </Stack>
+        )}
+
       {hud.eliminated && hud.phase !== 'FINISHED' && (
-        <Box data-testid="bonkimals-ghost-aim-banner" sx={{ position: 'absolute', top: 108, left: '50%', transform: 'translateX(-50%)', zIndex: 6, pointerEvents: 'none', maxWidth: 'calc(100vw - 24px)' }}>
-          <Chip
-            color="info"
-            label={vi ? '👻 Bay tự do — Nhắm & nhấn SPACE/H để ném phá rối!' : '👻 Free-Fly Ghost — Aim & press SPACE/H to haunt!'}
-            sx={{ fontWeight: 800, boxShadow: '0 4px 16px rgba(56,189,248,0.4)' }}
+        <>
+          <Box data-testid="bonkimals-ghost-aim-banner" sx={{ position: 'absolute', top: 108, left: '50%', transform: 'translateX(-50%)', zIndex: 6, pointerEvents: 'none', maxWidth: 'calc(100vw - 24px)' }}>
+            <Chip
+              color="info"
+              label={vi ? '👻 Bay tự do — Nhắm & nhấn SPACE/H để ném phá rối!' : '👻 Free-Fly Ghost — Aim & press SPACE/H to haunt!'}
+              sx={{ fontWeight: 800, boxShadow: '0 4px 16px rgba(56,189,248,0.4)' }}
+            />
+          </Box>
+          <GhostToyHUD
+            hauntCooldownSec={hud.hauntCooldownSec ?? 0}
+            spectatedPlayerName={spectatedPlayerName}
+            onHaunt={() => onTriggerAction('haunt')}
+            onBoo={() => onSelectEmote(1)}
+            onSpectate={onCycleSpectate}
           />
-        </Box>
+        </>
       )}
 
       {hud.mash && hud.mash.remaining > 0 && hud.phase !== 'FINISHED' && (

@@ -83,6 +83,7 @@ function readSavedAccessory(): HCSocketAccessoryId {
 }
 
 function resolveModeFromRoomCode(code: string): HCRoomModeChoice {
+  if (code.includes('PARTY_CUP')) return 'party_cup';
   if (code.includes('GUMMY_CANDY_RUSH')) return 'gummy_candy_rush';
   if (code.includes('COLOR_RUSH')) return 'color_rush';
   return 'plushie_knockout';
@@ -190,6 +191,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [keymap, setKeymap] = React.useState<KeyMap>(loadKeymap);
   const [keymapOpen, setKeymapOpen] = React.useState(false);
   const [mobileTab, setMobileTab] = React.useState<'character' | 'match'>('character');
+  const [spectateTargetId, setSpectateTargetId] = React.useState<string | null>(null);
 
   const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
   const [selectedColor, setSelectedColor] = React.useState<string | null>(() => {
@@ -353,6 +355,39 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   socketBufRef.current = socket.inputBuffer;
 
   const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave;
+  const currentHudState = getRenderState();
+
+  const handleCycleSpectate = React.useCallback(() => {
+    const roster = getRenderState().playerRoster ?? [];
+    const aliveIds = roster
+      .filter((p) => !p.eliminated && p.id !== myPlayerIdRef.current)
+      .map((p) => p.id);
+    if (aliveIds.length === 0) {
+      setSpectateTargetId(null);
+      return;
+    }
+    sound.play('click');
+    setSpectateTargetId((prev) => {
+      if (!prev) return aliveIds[0];
+      const idx = aliveIds.indexOf(prev);
+      if (idx === -1) return aliveIds[0];
+      return idx + 1 < aliveIds.length ? aliveIds[idx + 1] : null;
+    });
+  }, [getRenderState]);
+
+  React.useEffect(() => {
+    if (!currentHudState.eliminated || currentHudState.phase === 'FINISHED') {
+      setSpectateTargetId((prev) => (prev === null ? prev : null));
+    }
+  }, [currentHudState.eliminated, currentHudState.phase]);
+
+  const spectatedPlayerName = React.useMemo(() => {
+    if (!spectateTargetId) return null;
+    const fromRoster = currentHudState.playerRoster?.find((p) => p.id === spectateTargetId);
+    if (fromRoster) return fromRoster.name;
+    const fromRoom = room?.players.find((p) => p.player_id === spectateTargetId);
+    return fromRoom?.display_name ?? null;
+  }, [currentHudState.playerRoster, room?.players, spectateTargetId]);
 
   const input = useBonkimalsInput({
     inActiveMatch: inActiveMatch && getRenderState().phase !== 'FINISHED' && !matchModalOpen,
@@ -365,6 +400,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     arenaContainerRef,
     emitSocketAction: socket.sendAction,
     emitEmote: socket.sendEmote,
+    onCycleSpectate: handleCycleSpectate,
     keymap,
     gamepadDeadzone: settings.gamepadDeadzone,
   });
@@ -579,6 +615,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               targetFps={settings.fpsLimit}
               arenaScale={ARENA_SIZE_SCALES[settings.arenaSize]}
               paused={pauseOpen}
+              spectateTargetId={currentHudState.eliminated ? spectateTargetId : null}
               onStageReady={handleStageReady}
               onWebglError={handleWebglError}
             />
@@ -824,6 +861,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           emoteWheelOpen={input.emoteWheelOpen}
           recentEmote={recentEmote}
           chargeProgress={input.chargeProgress}
+          spectatedPlayerName={spectatedPlayerName}
+          onCycleSpectate={handleCycleSpectate}
           onJoystickMove={input.setJoystickMove}
           onTriggerAction={input.triggerAction}
           onHoldAction={input.setHoldAction}

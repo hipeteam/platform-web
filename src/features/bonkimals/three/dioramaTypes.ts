@@ -151,6 +151,7 @@ export interface BonkimalsDiorama3DProps {
   targetFps?: '30' | '60' | 'uncapped' | number;
   arenaScale?: number;
   paused?: boolean;
+  spectateTargetId?: string | null;
   onStageReady?: () => void;
   onWebglError?: (reason: string) => void;
 }

@@ -2,6 +2,7 @@
 import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import { useLanguage } from '@/lib/language-context';
 import { MEDAL_COLORS } from '../theme';
+import { sound } from '../lib/sound';
 import { PlushieAvatar, type HCPlushieAccessory } from './PlushieAvatar';
 import type { HCPlushieId } from '../types';
 
@@ -12,19 +13,25 @@ export interface PodiumPlacement {
   safe_rounds?: number;
   rank?: number;
   placement?: number;
+  plushie_type?: string;
+  color?: string | null;
+  accessory?: string;
+  title_badge?: string;
 }
 
-interface ResultsPodiumProps {
+export interface ResultsPodiumProps {
   placements: PodiumPlacement[];
   myPlayerId?: string | null;
-  /** Override plushie species for all players (for customization). */
+  /** Override plushie species for players missing an individual plushie_type. */
   plushieIdOverride?: HCPlushieId | null;
-  /** Override body color for all players (for customization). */
+  /** Override body color for players missing an individual color. */
   customColor?: string | null;
-  /** Accessory equipped on all players (for customization). */
+  /** Accessory equipped on players missing an individual accessory. */
   selectedAccessory?: HCPlushieAccessory;
   /** Show Arena Knockout round-win labels instead of Color Rush safe-round labels. */
   arenaMode?: boolean;
+  /** Open the Polaroid keepsake frame initially (useful for previews/tests). */
+  initialPolaroidOpen?: boolean;
   /** Optional 1-click action callbacks (Phase 5.7.E Interactive Photo-op Podium). */
   onRematch?: () => void;
   onChangeMap?: () => void;
@@ -40,6 +47,39 @@ function nameOf(item: PodiumPlacement): string {
   return String(item.display_name ?? item.player_id ?? '');
 }
 
+/** Assigns fun Party Animals post-match superlative titles keyed by player_id. */
+export function computeMatchSuperlatives(
+  placements: PodiumPlacement[],
+  vi: boolean,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (placements.length === 0) return result;
+
+  const sorted = [...placements].sort((a, b) => rankOf(a, 0) - rankOf(b, 0));
+  const champion = sorted[0];
+  if (champion) {
+    result[champion.player_id] = vi ? '👑 Quán Quân Võ Đài' : '👑 Arena Champion';
+  }
+
+  const remaining = sorted.slice(1);
+  if (remaining.length > 0) {
+    const striker = [...remaining].sort((a, b) => {
+      const diff = (b.safe_rounds ?? 0) - (a.safe_rounds ?? 0);
+      return diff !== 0 ? diff : rankOf(a, 1) - rankOf(b, 1);
+    })[0];
+    if (striker) {
+      result[striker.player_id] = vi ? '🥊 Tay Đấm Thép' : '🥊 Heavy Striker';
+    }
+
+    const survivor = remaining.find((p) => p.player_id !== striker?.player_id);
+    if (survivor) {
+      result[survivor.player_id] = vi ? '🛡️ Thú Bông Bất Khuất' : '🛡️ Iron Plushie';
+    }
+  }
+
+  return result;
+}
+
 /** Top-3 podium + full placement list for the FINISHED state. */
 export function ResultsPodium({
   placements,
@@ -48,12 +88,18 @@ export function ResultsPodium({
   customColor,
   selectedAccessory,
   arenaMode = false,
+  initialPolaroidOpen = false,
   onRematch,
   onChangeMap,
   onBackToLobby,
 }: ResultsPodiumProps): React.JSX.Element {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const vi = lang === 'vi';
   const [flashActive, setFlashActive] = useState(false);
+  const [polaroidOpen, setPolaroidOpen] = useState(initialPolaroidOpen);
+  const [photoTimestamp, setPhotoTimestamp] = useState<string>(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  );
 
   useEffect(() => {
     if (!flashActive) return undefined;
@@ -61,8 +107,15 @@ export function ResultsPodium({
     return () => window.clearTimeout(id);
   }, [flashActive]);
 
-  const triggerPhotoOp = () => setFlashActive(true);
+  const triggerPhotoOp = () => {
+    sound.play('camera_shutter');
+    setFlashActive(true);
+    setPhotoTimestamp(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    setPolaroidOpen((prev) => !prev);
+  };
+
   const sorted = [...placements].sort((a, b) => rankOf(a, 0) - rankOf(b, 0));
+  const superlatives = computeMatchSuperlatives(sorted, vi);
   const top = sorted.slice(0, 3);
   // Podium visual order: 2nd, 1st, 3rd
   const podiumOrder = [top[1], top[0], top[2]];
@@ -75,51 +128,26 @@ export function ResultsPodium({
     return null;
   };
 
-  return (
-    <Box sx={{ mt: 1, position: 'relative' }} data-testid="bonkimals-results-podium">
-      {flashActive && (
-        <Box
-          data-testid="bonkimals-podium-flash"
-          sx={{
-            position: 'absolute',
-            inset: -8,
-            borderRadius: 2,
-            bgcolor: 'rgba(255,255,255,0.88)',
-            pointerEvents: 'none',
-            zIndex: 10,
-            transition: 'opacity 320ms ease-out',
-          }}
-        />
-      )}
-      <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mb: 1.5 }}>
-        <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', textAlign: 'center' }}>
-          {t('Kết quả cuối', 'Final results')}
-        </Typography>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={triggerPhotoOp}
-          data-testid="bonkimals-podium-photo-btn"
-          sx={{ borderRadius: 999, fontSize: '0.7rem', fontWeight: 800, px: 1.2, py: 0.2, minWidth: 0 }}
-        >
-          {t('📸 Chụp ảnh', '📸 Photo-op')}
-        </Button>
-      </Stack>
-
+  const podiumStageContent = (
+    <>
       {top.length > 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: { xs: 1.5, sm: 3 }, mb: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: { xs: 1.25, sm: 2.5 }, mb: 2 }}>
           {podiumOrder.map((item, i) => {
             if (!item) return <Box key={`empty-${i}`} sx={{ width: { xs: 72, sm: 96 } }} />;
             const rank = rankOf(item, sorted.indexOf(item));
             const isYou = item.player_id === myPlayerId;
             const medal = MEDAL_COLORS[rank] ?? 'primary.main';
             const badge = badgeForRank(rank);
+            const superlative = item.title_badge ?? superlatives[item.player_id] ?? null;
+            const itemPlushieId = (item.plushie_type as HCPlushieId | undefined) ?? plushieIdOverride;
+            const itemColor = item.color ?? customColor;
+            const itemAccessory = (item.accessory as HCPlushieAccessory | undefined) ?? selectedAccessory;
             return (
               <Stack
                 key={item.player_id}
                 alignItems="center"
                 spacing={0.4}
-                sx={{ width: { xs: 76, sm: 104 } }}
+                sx={{ width: { xs: 82, sm: 112 } }}
               >
                 {badge && (
                   <Chip
@@ -134,13 +162,29 @@ export function ResultsPodium({
                   size={rank === 1 ? 48 : 38}
                   isYou={isYou}
                   variant="podium"
-                  plushieId={plushieIdOverride}
-                  customColor={customColor}
-                  accessory={selectedAccessory}
+                  plushieId={itemPlushieId}
+                  customColor={itemColor}
+                  accessory={itemAccessory}
                 />
                 <Typography noWrap sx={{ maxWidth: '100%', fontWeight: isYou ? 800 : 600, fontSize: '0.8rem' }}>
                   {nameOf(item)}
                 </Typography>
+                {superlative && (
+                  <Typography
+                    variant="caption"
+                    data-testid={`podium-superlative-${item.player_id}`}
+                    sx={{
+                      fontSize: '0.62rem',
+                      fontWeight: 800,
+                      color: 'primary.main',
+                      textAlign: 'center',
+                      lineHeight: 1.15,
+                    }}
+                    noWrap
+                  >
+                    {superlative}
+                  </Typography>
+                )}
                 <Typography sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.78rem' }}>
                   {item.score ?? 0}
                 </Typography>
@@ -166,11 +210,85 @@ export function ResultsPodium({
           })}
         </Box>
       )}
+    </>
+  );
+
+  return (
+    <Box sx={{ mt: 1, position: 'relative' }} data-testid="bonkimals-results-podium">
+      {flashActive && (
+        <Box
+          data-testid="bonkimals-podium-flash"
+          sx={{
+            position: 'absolute',
+            inset: -8,
+            borderRadius: 2,
+            bgcolor: 'rgba(255,255,255,0.88)',
+            pointerEvents: 'none',
+            zIndex: 10,
+            transition: 'opacity 320ms ease-out',
+          }}
+        />
+      )}
+      <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mb: 1.5 }}>
+        <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', textAlign: 'center' }}>
+          {t('Kết quả cuối', 'Final results')}
+        </Typography>
+        <Button
+          size="small"
+          variant={polaroidOpen ? 'contained' : 'outlined'}
+          onClick={triggerPhotoOp}
+          data-testid="bonkimals-podium-photo-btn"
+          sx={{ borderRadius: 999, fontSize: '0.7rem', fontWeight: 800, px: 1.2, py: 0.2, minWidth: 0 }}
+        >
+          {t('📸 Chụp ảnh', '📸 Photo-op')}
+        </Button>
+      </Stack>
+
+      {polaroidOpen ? (
+        <Box
+          data-testid="bonkimals-podium-polaroid-frame"
+          sx={{
+            p: { xs: 1.5, sm: 2 },
+            pb: { xs: 2.25, sm: 2.75 },
+            mb: 2,
+            borderRadius: 2,
+            bgcolor: '#f8fafc',
+            color: '#0f172a',
+            border: '2px solid #e2e8f0',
+            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.28)',
+          }}
+        >
+          <Box
+            sx={{
+              p: 1.25,
+              borderRadius: 1.5,
+              bgcolor: 'rgba(15, 23, 42, 0.05)',
+              border: '1px solid rgba(148, 163, 184, 0.28)',
+            }}
+          >
+            {podiumStageContent}
+          </Box>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.25, px: 0.5 }}>
+            <Typography sx={{ fontWeight: 900, fontSize: '0.78rem', color: '#0f172a', letterSpacing: '0.02em' }}>
+              {t('📸 Kỷ niệm Võ Đài Bonkimals', '📸 Bonkimals Podium Snapshot')}
+            </Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569' }}>
+              {photoTimestamp}
+            </Typography>
+          </Stack>
+        </Box>
+      ) : (
+        podiumStageContent
+      )}
 
       <Stack spacing={0.5}>
         {sorted.map((item, i) => {
           const rank = rankOf(item, i);
           const isYou = item.player_id === myPlayerId;
+          const superlative = item.title_badge ?? superlatives[item.player_id] ?? null;
+          const itemPlushieId = (item.plushie_type as HCPlushieId | undefined) ?? plushieIdOverride;
+          const itemColor = item.color ?? customColor;
+          const itemAccessory = (item.accessory as HCPlushieAccessory | undefined) ?? selectedAccessory;
           return (
             <Stack
               key={item.player_id}
@@ -182,11 +300,27 @@ export function ResultsPodium({
               <Typography sx={{ width: 24, fontWeight: 800, color: MEDAL_COLORS[rank] ?? 'text.secondary' }}>
                 {rank}
               </Typography>
-              <PlushieAvatar name={nameOf(item)} playerId={item.player_id} size={24} isYou={isYou} variant="podium" plushieId={plushieIdOverride} customColor={customColor} accessory={selectedAccessory} />
-              <Typography sx={{ flexGrow: 1, fontWeight: isYou ? 800 : 600 }} noWrap>
-                {nameOf(item)}
-                {isYou ? t(' (Bạn)', ' (You)') : ''}
-              </Typography>
+              <PlushieAvatar
+                name={nameOf(item)}
+                playerId={item.player_id}
+                size={24}
+                isYou={isYou}
+                variant="podium"
+                plushieId={itemPlushieId}
+                customColor={itemColor}
+                accessory={itemAccessory}
+              />
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography sx={{ fontWeight: isYou ? 800 : 600 }} noWrap>
+                  {nameOf(item)}
+                  {isYou ? t(' (Bạn)', ' (You)') : ''}
+                </Typography>
+                {superlative && (
+                  <Typography variant="caption" sx={{ display: 'block', fontSize: '0.66rem', fontWeight: 700, color: 'primary.main' }} noWrap>
+                    {superlative}
+                  </Typography>
+                )}
+              </Box>
               <Typography sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.78rem' }}>
                 {arenaMode ? t('Hiệp thắng', 'Wins') : t('An toàn', 'Safe')} {item.safe_rounds ?? 0}
               </Typography>

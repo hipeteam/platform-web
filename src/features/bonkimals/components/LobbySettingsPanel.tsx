@@ -4,6 +4,7 @@ import {
   Button,
   Chip,
   IconButton,
+  LinearProgress,
   Paper,
   Slider,
   Stack,
@@ -42,6 +43,86 @@ export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: str
   { id: 'gummy_candy_rush', label: 'Gummy Candy Rush', viLabel: 'Kẹo Dẻo Rush' },
   { id: 'party_cup', label: 'Party Cup', viLabel: 'Cung Hạ Hội' },
 ];
+
+export interface PlushieStatBars {
+  labelVi: string;
+  labelEn: string;
+  weight: number;
+  speed: number;
+  knockbackResist: number;
+  jump: number;
+}
+
+export function getPlushieStatBars(weightClass?: 'light' | 'medium' | 'heavy'): PlushieStatBars {
+  if (weightClass === 'light') {
+    return {
+      labelVi: 'Hạng Nhẹ',
+      labelEn: 'Light Class',
+      weight: 45,
+      speed: 92,
+      knockbackResist: 55,
+      jump: 95,
+    };
+  }
+  if (weightClass === 'heavy') {
+    return {
+      labelVi: 'Hạng Nặng',
+      labelEn: 'Heavy Class',
+      weight: 95,
+      speed: 70,
+      knockbackResist: 95,
+      jump: 72,
+    };
+  }
+  return {
+    labelVi: 'Hạng Vừa',
+    labelEn: 'Balanced Class',
+    weight: 72,
+    speed: 82,
+    knockbackResist: 78,
+    jump: 84,
+  };
+}
+
+export function getMapHazardBadge(mapId: string, vi: boolean): string {
+  switch (mapId) {
+    case 'steaming_dimsum_table':
+      return vi ? '💨 Hơi nước đẩy' : '💨 Steam Push';
+    case 'floating_ducky_tub':
+      return vi ? '🌊 Sóng bập bênh' : '🌊 Rocking Waves';
+    case 'slippery_ice_breaker':
+    case 'cotton_peaks':
+      return vi ? '🧊 Băng trơn' : '🧊 Slippery Ice';
+    case 'boba_milk_tea_factory':
+      return vi ? '⚙️ Băng chuyền' : '⚙️ Conveyor Belt';
+    case 'sweet_canyon':
+    case 'marshmallow_maze':
+      return vi ? '🍮 Kẹo dính' : '🍮 Sticky Slime';
+    case 'bouncy_arena':
+    case 'gummy_spring_box':
+    case 'sky_trampoline_circus':
+      return vi ? '🎈 Đệm bật nảy' : '🎈 Bouncy Pads';
+    default:
+      return vi ? '⚡ Sàn hỗn chiến' : '⚡ Brawl Arena';
+  }
+}
+
+export function pickRandomPlushieLoadout(rng: () => number = Math.random): {
+  plushieId: string;
+  color: string | null;
+  accessory: HCSocketAccessoryId;
+} {
+  const pick = <T,>(items: readonly T[]): T => {
+    const raw = rng();
+    const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0;
+    return items[Math.floor(clamped * items.length)] ?? items[0];
+  };
+  return {
+    plushieId: pick(PLAYABLE_PLUSHIES).id,
+    color: pick(PLUSHIE_COLOR_SWATCHES).color,
+    accessory: pick(SOCKET_ACCESSORIES).id,
+  };
+}
 
 export const ROUND_COUNT_OPTIONS: readonly number[] = [3, 5, 6];
 
@@ -265,6 +346,14 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
 
   const activePlushie = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
   const activeSkill = PLUSHIE_SKILLS[selectedPlushieId] ?? PLUSHIE_SKILLS.bo;
+  const activeStats = getPlushieStatBars(activePlushie.weightClass);
+
+  const handleRandomizePlushie = () => {
+    const next = pickRandomPlushieLoadout();
+    onSelectPlushie(next.plushieId);
+    onSelectColor(next.color);
+    onSelectAccessory(next.accessory);
+  };
   const mapsToShow = HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode));
   const effectiveTeamMode = teamMode;
   const roster = buildDisplayRoster(players, botCount, effectiveTeamMode).slice(0, 8);
@@ -339,6 +428,77 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
             />
           </Box>
         </Stack>
+
+        {/* Weight Class Badge + Stat Bars + Randomize Loadout */}
+        <Box
+          sx={{
+            p: 0.85,
+            borderRadius: '12px',
+            bgcolor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+            border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(148,163,184,0.22)',
+          }}
+        >
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.65 }}>
+            <Chip
+              size="small"
+              data-testid="locker-weight-class-badge"
+              color={activePlushie.weightClass === 'heavy' ? 'warning' : activePlushie.weightClass === 'light' ? 'info' : 'primary'}
+              variant="filled"
+              label={vi ? activeStats.labelVi : activeStats.labelEn}
+              sx={{ height: 22, fontWeight: 800, fontSize: '0.68rem' }}
+            />
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              data-testid="locker-randomize-plushie-btn"
+              onClick={handleRandomizePlushie}
+              sx={{
+                minHeight: 24,
+                py: 0.15,
+                px: 0.85,
+                borderRadius: '999px',
+                fontWeight: 800,
+                fontSize: '0.68rem',
+                textTransform: 'none',
+              }}
+            >
+              {vi ? '🎲 Ngẫu nhiên' : '🎲 Randomize'}
+            </Button>
+          </Stack>
+          <Stack spacing={0.45}>
+            {[
+              { key: 'speed', label: vi ? 'Tốc độ' : 'Speed', value: activeStats.speed, color: '#38bdf8' },
+              { key: 'stability', label: vi ? 'Kháng đẩy' : 'Stability', value: activeStats.knockbackResist, color: '#f59e0b' },
+              { key: 'jump', label: vi ? 'Bật nhảy' : 'Jump', value: activeStats.jump, color: '#22c55e' },
+            ].map((stat) => (
+              <Box key={stat.key}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="caption" sx={{ fontSize: '0.65rem', fontWeight: 700, color: 'text.secondary' }}>
+                    {stat.label}
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontSize: '0.65rem', fontWeight: 800 }}>
+                    {stat.value}
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={stat.value}
+                  aria-label={`${stat.label}: ${stat.value}`}
+                  sx={{
+                    height: 5,
+                    borderRadius: 999,
+                    bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)',
+                    '& .MuiLinearProgress-bar': {
+                      borderRadius: 999,
+                      bgcolor: stat.color,
+                    },
+                  }}
+                />
+              </Box>
+            ))}
+          </Stack>
+        </Box>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.6 }}>
           {PLAYABLE_PLUSHIES.map((pl) => {
@@ -571,6 +731,21 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
                   </Box>
                   <Typography sx={{ fontSize: '0.72rem', fontWeight: 800 }} noWrap>
                     {vi ? m.viLabel : m.label}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    data-testid={`map-hazard-badge-${m.id}`}
+                    sx={{
+                      display: 'block',
+                      fontSize: '0.62rem',
+                      fontWeight: 700,
+                      color: 'text.secondary',
+                      lineHeight: 1.2,
+                      mt: 0.2,
+                    }}
+                    noWrap
+                  >
+                    {getMapHazardBadge(m.id, vi)}
                   </Typography>
                 </Box>
               );

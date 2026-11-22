@@ -39,6 +39,22 @@ import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
 import { PlushieRosterModal } from '../components/PlushieRosterModal';
 import { BattlePassModal } from '../components/BattlePassModal';
+import { ROOM_MODE_OPTIONS } from '../components/LobbySettingsPanel';
+import type { HCRoomModeChoice } from '../types';
+
+export function resolveQuickBotRoomCode(mode: HCRoomModeChoice): string {
+  switch (mode) {
+    case 'color_rush':
+      return 'BOT-COLOR_RUSH';
+    case 'gummy_candy_rush':
+      return 'BOT-GUMMY_CANDY_RUSH';
+    case 'party_cup':
+      return 'BOT-PARTY_CUP';
+    case 'plushie_knockout':
+    default:
+      return 'BOT-PARTY';
+  }
+}
 
 const GUEST_NAME_STORAGE_KEY = 'bonkimals_guest_name';
 
@@ -83,6 +99,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const { showWakeupNotice } = useServerWakeupNotice(true);
 
   const [roomCode, setRoomCode] = React.useState('');
+  const [quickMode, setQuickMode] = React.useState<HCRoomModeChoice>('plushie_knockout');
   const [guestName, setGuestName] = React.useState<string>(() => user?.displayName || readSavedGuestName());
   const [busy, setBusy] = React.useState<'create' | 'join' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -116,7 +133,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
 
   const onInstantBotPlay = () => {
     setError(null);
-    navigate('/bonkimals/rooms/BOT-PARTY');
+    navigate(`/bonkimals/rooms/${resolveQuickBotRoomCode(quickMode)}`);
   };
 
   const onCreate = async () => {
@@ -310,6 +327,42 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 },
               }}
             />
+
+            <Stack
+              direction="row"
+              spacing={0.5}
+              flexWrap="wrap"
+              useFlexGap
+              data-testid="lobby-quick-mode-selector"
+              aria-label={vi ? 'Chọn nhanh chế độ chơi' : 'Quick mode selector'}
+              sx={{
+                p: 0.55,
+                borderRadius: '14px',
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.80)' : 'rgba(255, 255, 255, 0.88)',
+                border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(203,213,225,0.85)',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {ROOM_MODE_OPTIONS.map((opt) => {
+                const selected = quickMode === opt.id;
+                return (
+                  <Chip
+                    key={opt.id}
+                    size="small"
+                    data-testid={`lobby-quick-mode-${opt.id}`}
+                    label={vi ? opt.viLabel : opt.label}
+                    color={selected ? 'primary' : 'default'}
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => setQuickMode(opt.id)}
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: '0.7rem',
+                      cursor: 'pointer',
+                    }}
+                  />
+                );
+              })}
+            </Stack>
 
             <Button
               data-testid="bonkimals-home-quick-play"

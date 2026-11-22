@@ -464,6 +464,19 @@ export function createBonkimalsInputController(
     if (state.inActiveMatch && !e.repeat) {
       const keyLower = e.key.toLowerCase();
 
+      if (
+        state.mashActive &&
+        !state.eliminated &&
+        (e.code === 'Space' ||
+          e.key === ' ' ||
+          ['j', 'k', 'q', 'e', 'w', 'a', 's', 'd'].includes(keyLower) ||
+          ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key))
+      ) {
+        e.preventDefault?.();
+        emitAction('mash');
+        return;
+      }
+
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault?.();
         if (state.eliminated) {
@@ -511,7 +524,7 @@ export function createBonkimalsInputController(
         if (isShiftHeld(e.shiftKey)) {
           triggerCommandoRoll();
         } else {
-          heldFlags |= BMInputFlags.HEADBUTT;
+          heldFlags |= BMInputFlags.BLOCK | BMInputFlags.HEADBUTT;
           input.block = true;
           emitAction('headbutt');
         }
@@ -539,10 +552,24 @@ export function createBonkimalsInputController(
           return;
         }
         if (keyLower === 'f') {
-          // Official Party Animals PC binding: F = Drop Weapon
+          // Official Party Animals PC binding: F = Drop Weapon / Wake-Up Ally
           pulseLocalBool('dropWeapon', 180);
-          pulseFlag(BMInputFlags.THROW, 120);
+          pulseFlag(BMInputFlags.THROW | BMInputFlags.WAKE_UP, 140);
           sound.play('dropWeapon');
+          return;
+        }
+        if (keyLower === 'b') {
+          if (isShiftHeld(e.shiftKey)) {
+            triggerCommandoRoll();
+          } else {
+            heldFlags |= BMInputFlags.BLOCK | BMInputFlags.HEADBUTT;
+            input.block = true;
+            emitAction('headbutt');
+          }
+          return;
+        }
+        if (keyLower === 'z') {
+          pulseFlag(BMInputFlags.CROUCH, 140);
           return;
         }
         if (keyLower === 'r') {
@@ -565,7 +592,7 @@ export function createBonkimalsInputController(
           if (isShiftHeld(e.shiftKey)) {
             triggerCommandoRoll();
           } else {
-            heldFlags |= BMInputFlags.HEADBUTT;
+            heldFlags |= BMInputFlags.BLOCK | BMInputFlags.HEADBUTT;
             input.block = true;
             emitAction('headbutt');
           }
@@ -610,8 +637,8 @@ export function createBonkimalsInputController(
     if (keyLower === 'j') setHoldAction(BMInputFlags.SLAP, false);
     if (keyLower === 'q') setHoldAction(BMInputFlags.GRAB_LEFT, false);
     if (keyLower === 'e') setHoldAction(BMInputFlags.GRAB_RIGHT, false);
-    if (keyLower === 'c' || e.key === 'Control') {
-      heldFlags &= ~BMInputFlags.HEADBUTT;
+    if (keyLower === 'c' || keyLower === 'b' || e.key === 'Control') {
+      heldFlags &= ~(BMInputFlags.BLOCK | BMInputFlags.HEADBUTT);
       input.block = false;
     }
     if (e.key === 'Shift') {
@@ -666,8 +693,12 @@ export function createBonkimalsInputController(
       return;
     }
 
-    // Left Click (button === 0): Quick tap (<150ms) = Punch; Hold (>=150ms) = Grab
+    // Left Click (button === 0): Mash when KO/stunned; otherwise Quick tap (<150ms) = Punch, Hold (>=150ms) = Grab
     if (e.button === 0) {
+      if (state.mashActive && !state.eliminated) {
+        emitAction('mash');
+        return;
+      }
       const existing = mouseButtons.get(0);
       if (existing?.timerId !== null && existing?.timerId !== undefined) {
         cancelTimeout(existing.timerId);

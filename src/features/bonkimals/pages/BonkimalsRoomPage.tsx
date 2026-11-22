@@ -52,6 +52,7 @@ import {
   type BonkimalsSettings,
 } from '../lib/bonkimalsSettings';
 import { loadKeymap, resetKeymap, saveKeymap, type KeyMap } from '../lib/bonkimalsKeymap';
+import { DEFAULT_PARTY_ROUND_DURATION_SEC } from '../lib/localWasmMatchRunner';
 import { sound } from '../lib/sound';
 import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -214,6 +215,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [botCount, setBotCount] = React.useState(0);
   const [botDifficulty, setBotDifficulty] = React.useState('normal');
   const [maxRounds, setMaxRounds] = React.useState<number>(3);
+  const [roundDurationSec, setRoundDurationSec] = React.useState<number>(DEFAULT_PARTY_ROUND_DURATION_SEC);
   const [chaosEnabled, setChaosEnabled] = React.useState(true);
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
   const { getRenderState, setRenderState, resetRenderState } = useGameRenderState();
@@ -514,6 +516,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     }
   };
 
+  const handleSelectRoundDuration = (sec: number) => {
+    setRoundDurationSec(sec);
+    if (!isLocalBotRoom && socket.status === 'connected') {
+      socket.sendUpdateConfig({ round_duration_seconds: sec });
+    }
+  };
+
   const handleToggleTeamMode = (enabled: boolean) => {
     setTeamMode(enabled);
     if (!isLocalBotRoom && socket.status === 'connected') socket.sendUpdateConfig({ team_mode: enabled });
@@ -535,7 +544,12 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     setPauseOpen(false);
     sound.play('click');
     if (isLocalBotRoom) {
-      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, { maxRounds, botDifficulty, chaosEnabled });
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, {
+        maxRounds,
+        roundDurationSec,
+        botDifficulty,
+        chaosEnabled,
+      });
       return;
     }
     setBusy('start');
@@ -551,7 +565,12 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     sound.play('click');
     setBusy('rematch');
     if (isLocalBotRoom) {
-      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, { maxRounds, botDifficulty, chaosEnabled });
+      startLocalMatch(selectedLobbyMode, selectedMapId, players, teamMode, botCount, {
+        maxRounds,
+        roundDurationSec,
+        botDifficulty,
+        chaosEnabled,
+      });
       setBusy(null);
       return;
     }
@@ -827,6 +846,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           mobileTab={mobileTab}
           roomCode={roomCode}
           maxRounds={maxRounds}
+          roundDurationSec={roundDurationSec}
           chaosEnabled={chaosEnabled}
           onMobileTabChange={setMobileTab}
           onSelectPlushie={handleSelectPlushie}
@@ -835,6 +855,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           onSelectMode={handleSelectMode}
           onSelectMap={handleSelectMap}
           onSelectMaxRounds={setMaxRounds}
+          onSelectRoundDuration={handleSelectRoundDuration}
           onToggleChaos={setChaosEnabled}
           onToggleTeamMode={handleToggleTeamMode}
           onSelectTeam={handleSelectTeam}

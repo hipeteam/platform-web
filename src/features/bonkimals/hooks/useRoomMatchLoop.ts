@@ -2,7 +2,7 @@ import React from 'react';
 import { burstConfetti } from '../components/ParticleSystem';
 import type { MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
-import { LocalWasmMatchRunner } from '../lib/localWasmMatchRunner';
+import { DEFAULT_PARTY_ROUND_DURATION_SEC, LocalWasmMatchRunner } from '../lib/localWasmMatchRunner';
 import { mapBmPlayerState, mapRoomSnapshotToLiveFrame, mapPhysicsStateToLiveFrame } from '../lib/snapshotToLiveFrame';
 import { sound } from '../lib/sound';
 import type { PredictedFrame } from '../lib/wasmPrediction';
@@ -63,25 +63,61 @@ export function buildHudFromRoomSnapshot(
     activeChaosCard: activeChaosOverride,
   });
   const snapPlayers = snap.players ?? [];
+  const playerById = new Map(snapPlayers.map((p) => [p.id, p]));
   const myPlayer = snapPlayers.find((p) => p.id === myId);
   const myGhost = snap.ghosts?.find((g) => g.player_id === myId);
   const sorted = [...snapPlayers].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   const placements =
     snap.podium && snap.podium.length > 0
-      ? snap.podium.map((p) => ({
-          player_id: p.player_id,
-          display_name: p.name,
-          score: p.score,
-          safe_rounds: p.round_wins,
-          rank: p.placement,
-        }))
+      ? snap.podium.map((p) => {
+          const sp = playerById.get(p.player_id);
+          return {
+            player_id: p.player_id,
+            display_name: p.name,
+            score: p.score,
+            safe_rounds: p.round_wins,
+            rank: p.placement,
+            plushie_type: sp?.plushie_type ?? p.plushie_type,
+            color: sp?.color ?? null,
+            accessory: sp?.accessory ?? 'none',
+          };
+        })
       : sorted.map((p, i) => ({
           player_id: p.id,
           display_name: p.name,
           score: p.score,
           safe_rounds: p.round_wins,
           rank: i + 1,
+          plushie_type: p.plushie_type,
+          color: p.color ?? null,
+          accessory: p.accessory ?? 'none',
         }));
+
+  const myEliminated = !!(
+    myPlayer?.is_eliminated ||
+    myPlayer?.state === 'eliminated' ||
+    myPlayer?.state === 'ghost'
+  );
+  const myKoRemaining = myPlayer?.ko_remaining ?? 0;
+  const isMyMashState = Boolean(
+    myPlayer &&
+      !myEliminated &&
+      (myKoRemaining > 0 ||
+        myPlayer.state === 'stunned' ||
+        myPlayer.state === 'ragdoll' ||
+        myPlayer.state === 'carried' ||
+        myPlayer.state === 'ko_front' ||
+        myPlayer.state === 'ko_back' ||
+        myPlayer.state === 'ko_side'),
+  );
+  const mashRem = myKoRemaining > 0 ? myKoRemaining : 1.5;
+  const mash = isMyMashState
+    ? {
+        presses: Math.min(8, Math.max(0, Math.round((4.0 - Math.min(4.0, mashRem)) * 2))),
+        required: 8,
+        remaining: Number(mashRem.toFixed(1)),
+      }
+    : null;
 
   const kz = snap.knockout_zone;
   const spanX = kz ? Math.max(2, kz.max_x - kz.min_x) : 12;
@@ -107,8 +143,8 @@ export function buildHudFromRoomSnapshot(
     countdownSec: phase === 'COUNTDOWN' ? remainingSec : null,
     chaosCard: frame.chaosCard ?? null,
     activeChaosCard: frame.activeChaosCard ?? null,
-    mash: null,
-    eliminated: !!(myPlayer?.is_eliminated || myPlayer?.state === 'eliminated' || myPlayer?.state === 'ghost'),
+    mash,
+    eliminated: myEliminated,
     hauntCooldownSec: myGhost ? Math.ceil(myGhost.haunt_cooldown) : 0,
     stamina: myPlayer?.stamina ?? 100,
     maxStamina: myPlayer?.max_stamina ?? 100,
@@ -149,6 +185,9 @@ function hudToRenderState(hud: MatchHudSnapshot): Partial<GameRenderState> {
       score: p.score ?? 0,
       safe_rounds: p.safe_rounds ?? 0,
       rank: p.rank ?? idx + 1,
+      plushie_type: p.plushie_type,
+      color: p.color ?? null,
+      accessory: p.accessory ?? 'none',
     })),
     playerRoster: (hud.playerRoster ?? []).map((r) => ({
       ...r,
@@ -383,7 +422,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       players: HCRoomPlayer[],
       teamMode: boolean,
       botCount: number,
-      options?: { maxRounds?: number; botDifficulty?: string; chaosEnabled?: boolean },
+      options?: { maxRounds?: number; roundDurationSec?: number; botDifficulty?: string; chaosEnabled?: boolean },
     ) => {
       stopLocalSimulation();
       const myDef = PLUSHIES.find((p) => p.id === selectedPlushieId) ?? PLUSHIES[0];
@@ -556,6 +595,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
         mapId,
         meId: meId ?? 'guest_player',
         maxRounds: effectiveMaxRounds,
+        roundDurationSec: options?.roundDurationSec ?? DEFAULT_PARTY_ROUND_DURATION_SEC,
         teamMode,
         botDifficulty: options?.botDifficulty,
         players: simPlayers.map((p) => ({

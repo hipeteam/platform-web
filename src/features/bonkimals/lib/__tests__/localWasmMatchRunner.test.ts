@@ -123,7 +123,7 @@ describe('LocalWasmMatchRunner', () => {
       1, // color_rush
       1, // floating_ducky_tub
       5,
-      60,
+      90,
       expect.any(BigInt),
       false,
     );

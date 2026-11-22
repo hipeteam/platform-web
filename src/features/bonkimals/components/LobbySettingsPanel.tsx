@@ -125,6 +125,7 @@ export function pickRandomPlushieLoadout(rng: () => number = Math.random): {
 }
 
 export const ROUND_COUNT_OPTIONS: readonly number[] = [3, 5, 6];
+export const ROUND_DURATION_OPTIONS: readonly number[] = [60, 90, 120];
 
 export const LOBBY_PRESET_STORAGE_KEY = 'bonkimals_lobby_preset_v1';
 
@@ -236,6 +237,7 @@ export interface LobbySettingsPanelProps {
   mobileTab: 'character' | 'match';
   roomCode?: string;
   maxRounds?: number;
+  roundDurationSec?: number;
   chaosEnabled?: boolean;
   onMobileTabChange: (tab: 'character' | 'match') => void;
   onSelectPlushie: (id: string) => void;
@@ -244,6 +246,7 @@ export interface LobbySettingsPanelProps {
   onSelectMode: (mode: HCRoomModeChoice) => void;
   onSelectMap: (mapId: HCMapId) => void;
   onSelectMaxRounds?: (rounds: number) => void;
+  onSelectRoundDuration?: (sec: number) => void;
   onToggleChaos?: (enabled: boolean) => void;
   onToggleTeamMode: (enabled: boolean) => void;
   onSelectTeam: (teamId: number | null) => void;
@@ -258,9 +261,9 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
     vi, isHost, isLocalBotRoom, busy, meId, maxPlayers, players, myReady, myTeamId,
     selectedPlushieId, selectedColor, selectedAccessory, selectedMapId, selectedLobbyMode,
     teamMode, botCount, botDifficulty, skillsEnabled, meshStyle, reducedMotion,
-    mobileTab, roomCode, maxRounds = 3, chaosEnabled = true,
+    mobileTab, roomCode, maxRounds = 3, roundDurationSec = 90, chaosEnabled = true,
     onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
-    onSelectMap, onSelectMaxRounds, onToggleChaos, onToggleTeamMode, onSelectTeam, onConfigureBots,
+    onSelectMap, onSelectMaxRounds, onSelectRoundDuration, onToggleChaos, onToggleTeamMode, onSelectTeam, onConfigureBots,
     onToggleSkills, onStart, onReady, onSelectMode,
   } = props;
 
@@ -769,6 +772,33 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
                 variant={maxRounds === r ? 'filled' : 'outlined'}
                 onClick={() => { if ((isHost || isLocalBotRoom) && onSelectMaxRounds) onSelectMaxRounds(r); }}
                 sx={{ fontWeight: 800, fontSize: '0.72rem', minWidth: 34, cursor: isHost || isLocalBotRoom ? 'pointer' : 'default' }}
+              />
+            ))}
+          </Stack>
+        </Stack>
+
+        {/* Round Duration (60s / 90s / 120s) */}
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={1}
+          data-testid="lobby-round-duration-selector"
+        >
+          <Typography variant="caption" sx={{ fontWeight: 800 }}>
+            {vi ? 'Thời gian hiệp' : 'Round Time'}
+          </Typography>
+          <Stack direction="row" spacing={0.5}>
+            {ROUND_DURATION_OPTIONS.map((sec) => (
+              <Chip
+                key={sec}
+                size="small"
+                data-testid={`lobby-round-duration-${sec}`}
+                label={`${sec}s`}
+                color={roundDurationSec === sec ? 'primary' : 'default'}
+                variant={roundDurationSec === sec ? 'filled' : 'outlined'}
+                onClick={() => { if ((isHost || isLocalBotRoom) && onSelectRoundDuration) onSelectRoundDuration(sec); }}
+                sx={{ fontWeight: 800, fontSize: '0.72rem', minWidth: 42, cursor: isHost || isLocalBotRoom ? 'pointer' : 'default' }}
               />
             ))}
           </Stack>

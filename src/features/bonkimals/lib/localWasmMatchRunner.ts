@@ -21,6 +21,8 @@ import { FIXED_TIMESTEP_SEC, isUuid, mapIdToU8 } from './wasmPrediction';
 
 const MAX_TICKS_PER_FRAME = 4;
 
+export const DEFAULT_PARTY_ROUND_DURATION_SEC = 90;
+
 const MODE_INDEX: Record<BMGameMode, number> = {
   plushie_knockout: 0,
   color_rush: 1,
@@ -252,7 +254,7 @@ export class LocalWasmMatchRunner {
     }
 
     const maxRounds = Math.max(1, Math.min(9, config.maxRounds ?? 5));
-    const roundDuration = config.roundDurationSec ?? 60;
+    const roundDuration = config.roundDurationSec ?? DEFAULT_PARTY_ROUND_DURATION_SEC;
     const teamMode = Boolean(config.teamMode);
     const botDifficulty = config.botDifficulty ?? 'medium';
     const seed = config.seed ?? BigInt(Date.now() & 0x7fffffff);

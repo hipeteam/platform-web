@@ -42,7 +42,16 @@ export type BMPlayerState =
   | 'ledge_hanging'
   | 'ledge_climbing'
   | 'eliminated'
-  | 'ghost';
+  | 'ghost'
+  | 'crouching'
+  | 'climbing'
+  | 'carrying'
+  | 'carried'
+  | 'ko_front'
+  | 'ko_back'
+  | 'ko_side'
+  | 'dizzy_stagger'
+  | 'celebrate';
 
 export interface GiantCandySnapshot {
   position: [number, number, number];
@@ -189,6 +198,7 @@ export const BMInputFlags = {
   WAKE_UP: 1 << 20,
   BLOCK: 1 << 21,
   ROLL: 1 << 22,
+  CROUCH: 1 << 23,
   ULTIMATE: 1 << 23,
 } as const;
 

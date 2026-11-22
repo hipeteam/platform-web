@@ -219,6 +219,17 @@ export function selectPlushieLod(
 export function computePhysicsBlendWeight(actionState: string, muscleStrength = 1.0): number {
   const muscle = clamp01(Number.isFinite(muscleStrength) ? muscleStrength : 1.0);
   if (
+    actionState === 'ko_front' ||
+    actionState === 'ko_back' ||
+    actionState === 'ko_side' ||
+    actionState === 'carried'
+  ) {
+    return 1.0;
+  }
+  if (actionState === 'carrying') {
+    return clamp01(0.75 * muscle);
+  }
+  if (
     actionState === 'ragdoll' ||
     actionState === 'tumbling' ||
     actionState === 'ko_fly' ||
@@ -363,7 +374,14 @@ export function computeFacialMorphWeights(input: FacialMorphInput): MorphWeights
   const st = actionState || 'idle';
 
   const periodicBlink = !reducedMotion && (timeSec % 3.4) > 3.24 ? 1.0 : 0.0;
+  const isKoDirectional =
+    st === 'ko_front' ||
+    st === 'ko_back' ||
+    st === 'ko_side' ||
+    st === 'carried' ||
+    st === 'dizzy_stagger';
   const isKo =
+    isKoDirectional ||
     st === 'stunned' ||
     st === 'ragdoll' ||
     st === 'tumbling' ||
@@ -400,13 +418,15 @@ export function computeFacialMorphWeights(input: FacialMorphInput): MorphWeights
     isHappy;
 
   const dizzyRatio = clamp01(dizzy / 100);
-  const eyesX = isKo
-    ? Math.max(0.88, dizzyRatio)
-    : st === 'hit_react'
-      ? 0.72
-      : dizzyRatio > 0.65
-        ? (dizzyRatio - 0.65) * 2.5
-        : 0;
+  const eyesX = isKoDirectional
+    ? 1.0
+    : isKo
+      ? Math.max(0.88, dizzyRatio)
+      : st === 'hit_react'
+        ? 0.72
+        : dizzyRatio > 0.65
+          ? (dizzyRatio - 0.65) * 2.5
+          : 0;
   const eyesHappy = !isKo && isHappy ? 1.0 : 0.0;
   const blink = eyesX > 0.25 || eyesHappy > 0.25 ? 0.0 : periodicBlink;
 
@@ -418,7 +438,7 @@ export function computeFacialMorphWeights(input: FacialMorphInput): MorphWeights
     eyes_x: clamp01(eyesX),
     eyes_happy: clamp01(eyesHappy),
     mouth_open: clamp01(isOpen && !isOuch ? 0.68 : 0.0),
-    mouth_ouch: clamp01(isOuch ? 0.78 : 0.0),
+    mouth_ouch: clamp01(isKoDirectional ? 0.85 : isOuch ? 0.78 : 0.0),
     squash,
     stretch,
   };
@@ -512,8 +532,13 @@ export function resolveClipNameForAction(
     case 'grab':
       return { clipName: 'grab_r', loop: true };
     case 'carry':
+    case 'carrying':
     case 'carry_overhead':
       return { clipName: 'carry_overhead', loop: true };
+    case 'carried':
+      return { clipName: 'stunned_loop', loop: true };
+    case 'crouching':
+      return { clipName: 'idle_bored', loop: true };
     case 'throwing':
     case 'throw':
       return { clipName: 'throw', loop: false };
@@ -524,6 +549,7 @@ export function resolveClipNameForAction(
       return { clipName: 'hang', loop: true };
     case 'ledge_climbing':
     case 'ledge_climb':
+    case 'climbing':
     case 'climb':
       return { clipName: 'climb', loop: false };
     case 'hit_react':
@@ -536,10 +562,15 @@ export function resolveClipNameForAction(
     case 'ragdoll':
     case 'tumbling':
     case 'ko_sleep':
+    case 'ko_front':
+    case 'ko_back':
+    case 'ko_side':
       return { clipName: 'ko_sleep', loop: true };
     case 'recovering':
     case 'recover':
       return { clipName: 'get_up_front', loop: false };
+    case 'get_up_back':
+      return { clipName: 'get_up_back', loop: false };
     case 'ghost':
     case 'eliminated':
       return { clipName: 'ghost_float', loop: true };

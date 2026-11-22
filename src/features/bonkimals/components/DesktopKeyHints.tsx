@@ -35,15 +35,16 @@ export function buildDesktopKeyHintItems(opts: {
     {
       id: 'jump',
       keycap: 'Space',
-      labelVi: opts.mashActive ? 'Giãy thoát!' : 'Nhảy',
-      labelEn: opts.mashActive ? 'Mash!' : 'Jump',
+      labelVi: opts.mashActive ? 'Nháy Space/LMB tỉnh dậy!' : 'Giữ nhảy cao',
+      labelEn: opts.mashActive ? 'Mash Space/LMB Wake Up!' : 'Hold High Jump',
       highlight: Boolean(opts.mashActive),
     },
     { id: 'sprint', keycap: 'Shift', labelVi: 'Chạy nhanh', labelEn: 'Sprint' },
     { id: 'punch_grab', keycap: 'LMB', labelVi: 'Đấm · Giữ Túm', labelEn: 'Punch · Hold Grab' },
-    { id: 'kick_throw', keycap: 'RMB', labelVi: 'Đá · Ném · Đá bay', labelEn: 'Kick · Throw · Dropkick' },
-    { id: 'headbutt_roll', keycap: 'MMB / C', labelVi: 'Húc · Shift Lăn', labelEn: 'Headbutt · Shift Roll' },
-    { id: 'drop_weapon', keycap: 'F', labelVi: 'Thả vũ khí', labelEn: 'Drop Weapon' },
+    { id: 'kick_throw', keycap: 'RMB', labelVi: 'Nhấn Đá · Kéo Camera', labelEn: 'Tap Kick · Drag Camera' },
+    { id: 'block_headbutt', keycap: 'Ctrl / B', labelVi: 'Đỡ · Húc', labelEn: 'Block · Headbutt' },
+    { id: 'crouch', keycap: 'Z', labelVi: 'Cúi né', labelEn: 'Crouch' },
+    { id: 'drop_weapon', keycap: 'F', labelVi: 'Thả · Lay đồng đội', labelEn: 'Drop / Wake Ally' },
   ];
 
   if (opts.skillsEnabled !== false) {

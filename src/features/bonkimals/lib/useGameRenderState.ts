@@ -41,6 +41,9 @@ export interface GameRenderState {
     score: number;
     safe_rounds: number;
     rank: number;
+    plushie_type?: string;
+    color?: string | null;
+    accessory?: string;
   }>;
   aliveCount: number;
   totalCount: number;

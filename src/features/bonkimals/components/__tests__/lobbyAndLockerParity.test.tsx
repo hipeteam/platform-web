@@ -32,7 +32,9 @@ import {
   getPlushieStatBars,
   LobbySettingsPanel,
   pickRandomPlushieLoadout,
+  ROUND_DURATION_OPTIONS,
 } from '../LobbySettingsPanel';
+import { DEFAULT_PARTY_ROUND_DURATION_SEC } from '../../lib/localWasmMatchRunner';
 import {
   BonkimalsLobbyPage,
   resolveQuickBotRoomCode,
@@ -174,5 +176,73 @@ describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', (
     expect(PLAYABLE_PLUSHIES.some((p) => p.id === loadout.plushieId)).toBe(true);
     expect(PLUSHIE_COLOR_SWATCHES.some((s) => s.color === loadout.color)).toBe(true);
     expect(SOCKET_ACCESSORIES.some((a) => a.id === loadout.accessory)).toBe(true);
+  });
+});
+
+describe('Task 4: Default 90s Party Round Duration & Lobby Duration Selector', () => {
+  it('exports DEFAULT_PARTY_ROUND_DURATION_SEC = 90 and ROUND_DURATION_OPTIONS = [60, 90, 120]', () => {
+    expect(DEFAULT_PARTY_ROUND_DURATION_SEC).toBe(90);
+    expect(ROUND_DURATION_OPTIONS).toEqual([60, 90, 120]);
+  });
+
+  it('LobbySettingsPanel renders round duration selector chips 60s, 90s, 120s', () => {
+    const html = renderToStaticMarkup(
+      withProviders(
+        <LobbySettingsPanel
+          vi={true}
+          isHost={true}
+          isLocalBotRoom={true}
+          busy={null}
+          meId="p1"
+          maxPlayers={8}
+          players={[
+            {
+              player_id: 'p1',
+              display_name: 'Host',
+              plushie_type: 'mochi',
+              is_host: true,
+              ready: true,
+              connected: true,
+            },
+          ]}
+          myReady={true}
+          myTeamId={null}
+          selectedPlushieId="mochi"
+          selectedColor={null}
+          selectedAccessory="none"
+          selectedLobbyMode="plushie_knockout"
+          selectedMapId="steaming_dimsum_table"
+          teamMode={false}
+          botCount={3}
+          botDifficulty="normal"
+          skillsEnabled={true}
+          meshStyle="3d-glb"
+          reducedMotion={true}
+          mobileTab="match"
+          roundDurationSec={90}
+          onSelectRoundDuration={() => undefined}
+          onMobileTabChange={() => undefined}
+          onSelectPlushie={() => undefined}
+          onSelectColor={() => undefined}
+          onSelectAccessory={() => undefined}
+          onSelectMode={() => undefined}
+          onSelectMap={() => undefined}
+          onToggleTeamMode={() => undefined}
+          onSelectTeam={() => undefined}
+          onConfigureBots={() => undefined}
+          onToggleSkills={() => undefined}
+          onStart={() => undefined}
+          onReady={() => undefined}
+        />,
+      ),
+    );
+
+    expect(html).toContain('lobby-round-duration-selector');
+    expect(html).toContain('lobby-round-duration-60');
+    expect(html).toContain('lobby-round-duration-90');
+    expect(html).toContain('lobby-round-duration-120');
+    expect(html).toContain('60s');
+    expect(html).toContain('90s');
+    expect(html).toContain('120s');
   });
 });

@@ -2,11 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   blendTier1RigPoses,
+  computeFacialMorphWeights,
+  computePhysicsBlendWeight,
   LEGACY12_FROM_RIG28_INDEX,
+  resolveClipNameForAction,
   RIG28_BONE_NAMES,
   RIG28_PARENT_INDEX,
   TIER1_BONE_NAMES,
 } from '../rigPoseMath';
+import {
+  ALL_BM_PLAYER_STATES,
+  mapBmPlayerState,
+} from '../../lib/snapshotToLiveFrame';
 
 function makeDistinctQuat(index: number): [number, number, number, number] {
   const angle = 0.08 + index * 0.09;
@@ -86,5 +93,75 @@ describe('rigPoseMath 28-bone canonical contract and 28->12 legacy adapter', () 
 
     blendTier1RigPoses(bones, poses12, new THREE.Quaternion(), 1.0);
     expect(bones.thigh_l.quaternion.angleTo(qThighL)).toBeLessThan(1e-4);
+  });
+});
+
+describe('Task 2: Full 23 BMPlayerState sync, directional clips, physics blend & facial morphs', () => {
+  const EXPECTED_STATES = [
+    'idle',
+    'running',
+    'jumping',
+    'dashing',
+    'slapping',
+    'grabbing',
+    'throwing',
+    'tumbling',
+    'ragdoll',
+    'recovering',
+    'stunned',
+    'ledge_hanging',
+    'ledge_climbing',
+    'eliminated',
+    'ghost',
+    'crouching',
+    'climbing',
+    'carrying',
+    'carried',
+    'ko_front',
+    'ko_back',
+    'ko_side',
+    'dizzy_stagger',
+    'celebrate',
+  ] as const;
+
+  it('mapBmPlayerState preserves all 23 server states plus celebrate without falling back to idle', () => {
+    for (const st of EXPECTED_STATES) {
+      expect(ALL_BM_PLAYER_STATES).toContain(st);
+      expect(mapBmPlayerState(st)).toBe(st);
+    }
+    expect(mapBmPlayerState('unknown_state')).toBe('idle');
+    expect(mapBmPlayerState(undefined)).toBe('idle');
+  });
+
+  it('resolveClipNameForAction maps directional KO, get-up, carry, crouch, climb, hang, and stagger clips', () => {
+    expect(resolveClipNameForAction('ko_front', 'bo', 0)).toEqual({ clipName: 'ko_sleep', loop: true });
+    expect(resolveClipNameForAction('ko_back', 'bo', 0)).toEqual({ clipName: 'ko_sleep', loop: true });
+    expect(resolveClipNameForAction('ko_side', 'bo', 0)).toEqual({ clipName: 'ko_sleep', loop: true });
+    expect(resolveClipNameForAction('recovering', 'bo', 0)).toEqual({ clipName: 'get_up_front', loop: false });
+    expect(resolveClipNameForAction('get_up_back', 'bo', 0)).toEqual({ clipName: 'get_up_back', loop: false });
+    expect(resolveClipNameForAction('carrying', 'bo', 0)).toEqual({ clipName: 'carry_overhead', loop: true });
+    expect(resolveClipNameForAction('carried', 'bo', 0)).toEqual({ clipName: 'stunned_loop', loop: true });
+    expect(resolveClipNameForAction('crouching', 'bo', 0)).toEqual({ clipName: 'idle_bored', loop: true });
+    expect(resolveClipNameForAction('climbing', 'bo', 0)).toEqual({ clipName: 'climb', loop: false });
+    expect(resolveClipNameForAction('ledge_climbing', 'bo', 0)).toEqual({ clipName: 'climb', loop: false });
+    expect(resolveClipNameForAction('ledge_hanging', 'bo', 0)).toEqual({ clipName: 'hang', loop: true });
+    expect(resolveClipNameForAction('dizzy_stagger', 'bo', 0)).toEqual({ clipName: 'stunned_loop', loop: true });
+  });
+
+  it('computePhysicsBlendWeight returns 1.0 for ko_front/ko_back/ko_side/carried and 0.75*ms for carrying', () => {
+    expect(computePhysicsBlendWeight('ko_front', 1.0)).toBe(1.0);
+    expect(computePhysicsBlendWeight('ko_back', 0.8)).toBe(1.0);
+    expect(computePhysicsBlendWeight('ko_side', 0.5)).toBe(1.0);
+    expect(computePhysicsBlendWeight('carried', 1.0)).toBe(1.0);
+    expect(computePhysicsBlendWeight('carrying', 1.0)).toBeCloseTo(0.75, 5);
+    expect(computePhysicsBlendWeight('carrying', 0.5)).toBeCloseTo(0.375, 5);
+  });
+
+  it('computeFacialMorphWeights sets eyes_x=1.0 and mouth_ouch=0.85 for ko/carried/dizzy_stagger states', () => {
+    for (const st of ['ko_front', 'ko_back', 'ko_side', 'carried', 'dizzy_stagger']) {
+      const weights = computeFacialMorphWeights({ actionState: st, timeSec: 1.0 });
+      expect(weights.eyes_x).toBe(1.0);
+      expect(weights.mouth_ouch).toBe(0.85);
+    }
   });
 });

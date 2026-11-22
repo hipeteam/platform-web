@@ -161,8 +161,13 @@ export function normalizeActionToAnimationState(action: string, speed = 0): Anim
     case 'grab':
     case 'grabbing':
     case 'carry':
+    case 'carrying':
     case 'carry_overhead':
       return 'grab_r';
+    case 'carried':
+      return 'stunned';
+    case 'crouching':
+      return 'idle';
     case 'throw':
     case 'throwing':
       return 'throw';
@@ -207,6 +212,9 @@ export function normalizeActionToAnimationState(action: string, speed = 0): Anim
       return 'ko_fly';
     case 'ragdoll':
     case 'ko_sleep':
+    case 'ko_front':
+    case 'ko_back':
+    case 'ko_side':
       return 'ragdoll';
     case 'recover':
     case 'recovering':
@@ -218,6 +226,7 @@ export function normalizeActionToAnimationState(action: string, speed = 0): Anim
       return 'ledge_hang';
     case 'ledge_climb':
     case 'ledge_climbing':
+    case 'climbing':
     case 'climb':
       return 'ledge_climb';
     case 'win':
@@ -491,7 +500,17 @@ export class PlushieAnimationController {
     // Apply facial morph targets based on expression/state
     const morphWeights: Record<string, number> = {};
     const expr = (expression || 'idle').toLowerCase();
-    if (expr.includes('stunned') || expr === 'ragdoll' || expr === 'tumbling' || expr === 'ko_fly') {
+    if (
+      expr.includes('stunned') ||
+      expr === 'ragdoll' ||
+      expr === 'tumbling' ||
+      expr === 'ko_fly' ||
+      expr === 'ko_front' ||
+      expr === 'ko_back' ||
+      expr === 'ko_side' ||
+      expr === 'carried' ||
+      expr === 'dizzy_stagger'
+    ) {
       morphWeights.mouth_ouch = 1.0;
       morphWeights.eyes_x = 1.0;
     } else if (expr === 'celebrate' || expr === 'victory' || expr === 'win' || expr === 'celebrate') {

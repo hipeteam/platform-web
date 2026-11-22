@@ -203,6 +203,15 @@ export const ALL_BM_PLAYER_STATES: readonly BMPlayerState[] = [
   'ledge_climbing',
   'eliminated',
   'ghost',
+  'crouching',
+  'climbing',
+  'carrying',
+  'carried',
+  'ko_front',
+  'ko_back',
+  'ko_side',
+  'dizzy_stagger',
+  'celebrate',
 ];
 
 const BM_PLAYER_STATE_ACTION_MAP: Record<BMPlayerState, BMPlayerState> = {
@@ -221,6 +230,15 @@ const BM_PLAYER_STATE_ACTION_MAP: Record<BMPlayerState, BMPlayerState> = {
   ledge_climbing: 'ledge_climbing',
   eliminated: 'eliminated',
   ghost: 'ghost',
+  crouching: 'crouching',
+  climbing: 'climbing',
+  carrying: 'carrying',
+  carried: 'carried',
+  ko_front: 'ko_front',
+  ko_back: 'ko_back',
+  ko_side: 'ko_side',
+  dizzy_stagger: 'dizzy_stagger',
+  celebrate: 'celebrate',
 };
 
 export function mapBmPlayerState(state: string | undefined): BMPlayerState {

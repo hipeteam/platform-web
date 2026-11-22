@@ -209,8 +209,8 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping',
     ]);
   });
 
-  it('should map all 15 BMPlayerState variants cleanly', () => {
-    expect(ALL_BM_PLAYER_STATES).toHaveLength(15);
+  it('should map all 24 BMPlayerState variants cleanly', () => {
+    expect(ALL_BM_PLAYER_STATES).toHaveLength(24);
     const snap: RoomSnapshot = {
       room_code: 'ST15',
       mode: 'plushie_knockout',

@@ -1,16 +1,25 @@
-export type ImpactSfxName =
-  | 'plush_thud'
-  | 'heavy_slap'
-  | 'toy_hammer'
-  | 'frying_pan_clang'
-  | 'freeze_ray'
-  | 'taser_zap'
-  | 'bomb_boom'
-  | 'bubble_pop'
-  | 'water_splash'
-  | 'grab_latch'
-  | 'ko_ding'
-  | 'crowd_cheer';
+export const IMPACT_SFX_NAMES = [
+  'plush_thud',
+  'heavy_slap',
+  'toy_hammer',
+  'frying_pan_clang',
+  'freeze_ray',
+  'taser_zap',
+  'bomb_boom',
+  'bubble_pop',
+  'water_splash',
+  'grab_latch',
+  'ko_ding',
+  'crowd_cheer',
+  'footstep_plush',
+  'cloth_rustle',
+  'ice_skid',
+  'slime_squelch',
+  'camera_shutter',
+  'exhausted_pant',
+] as const;
+
+export type ImpactSfxName = (typeof IMPACT_SFX_NAMES)[number];
 
 export type SpeciesId =
   | 'bo'

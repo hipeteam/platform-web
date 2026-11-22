@@ -24,6 +24,7 @@ export {
 export {
   BGM_BASE_BPM,
   FINAL_30S_TEMPO_MULTIPLIER,
+  IMPACT_SFX_NAMES,
   SPECIES_VOCAL_PROFILES,
   resolveSpeciesVocalProfile,
   type BgmMode,

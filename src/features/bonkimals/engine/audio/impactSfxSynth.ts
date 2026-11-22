@@ -83,5 +83,33 @@ export function synthesizeImpactSfx(
         ops.playTone(ctx, target, freq, freq, now + idx * 0.04, 0.35, 'triangle', 0.12);
       });
       break;
+    case 'footstep_plush':
+      ops.playTone(ctx, target, 118, 62, now, 0.065, 'sine', 0.14);
+      ops.playNoise(ctx, target, now, 0.05, 0.1, 340, 'lowpass');
+      break;
+    case 'cloth_rustle':
+      ops.playNoise(ctx, target, now, 0.075, 0.13, 1900, 'bandpass');
+      ops.playNoise(ctx, target, now + 0.035, 0.065, 0.1, 2650, 'bandpass');
+      break;
+    case 'ice_skid':
+      ops.playNoise(ctx, target, now, 0.22, 0.15, 3600, 'highpass');
+      ops.playTone(ctx, target, 1680, 1120, now + 0.01, 0.18, 'sine', 0.07);
+      break;
+    case 'slime_squelch':
+      ops.playTone(ctx, target, 190, 470, now, 0.11, 'sine', 0.2);
+      ops.playNoise(ctx, target, now, 0.12, 0.16, 720, 'bandpass');
+      ops.playTone(ctx, target, 520, 310, now + 0.07, 0.06, 'triangle', 0.12);
+      break;
+    case 'camera_shutter':
+      ops.playNoise(ctx, target, now, 0.03, 0.22, 2800, 'highpass');
+      ops.playTone(ctx, target, 1480, 680, now, 0.025, 'square', 0.14);
+      ops.playTone(ctx, target, 920, 440, now + 0.045, 0.04, 'triangle', 0.15);
+      break;
+    case 'exhausted_pant':
+      ops.playNoise(ctx, target, now, 0.11, 0.13, 540, 'bandpass');
+      ops.playTone(ctx, target, 210, 165, now, 0.09, 'sine', 0.07);
+      ops.playNoise(ctx, target, now + 0.17, 0.11, 0.11, 480, 'bandpass');
+      ops.playTone(ctx, target, 195, 150, now + 0.17, 0.09, 'sine', 0.06);
+      break;
   }
 }

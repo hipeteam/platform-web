@@ -70,6 +70,12 @@ const IMPACT_SFX_MAP: Partial<Record<SfxName, ImpactSfxName>> = {
   grab_latch: 'grab_latch',
   ko_ding: 'ko_ding',
   crowd_cheer: 'crowd_cheer',
+  footstep_plush: 'footstep_plush',
+  cloth_rustle: 'cloth_rustle',
+  ice_skid: 'ice_skid',
+  slime_squelch: 'slime_squelch',
+  camera_shutter: 'camera_shutter',
+  exhausted_pant: 'exhausted_pant',
 };
 
 function readMuted(): boolean {
@@ -140,8 +146,9 @@ class SoundEngine {
     speciesId: string,
     reaction: SpeciesVocalReaction,
     pos?: SpatialVec3,
+    pitchMultiplier?: number,
   ): void {
-    spatialAudio.playSpeciesVocal(speciesId, reaction, pos);
+    spatialAudio.playSpeciesVocal(speciesId, reaction, pos, pitchMultiplier);
   }
 
   /** Play a species-specific vocal grunt/reaction using the plushie's voice pitch. */
@@ -152,8 +159,7 @@ class SoundEngine {
     const weightPitchShift =
       plushieDef.weightClass === 'heavy' ? -0.15 : plushieDef.weightClass === 'light' ? 0.15 : 0.0;
     const effectivePitch = pitch + weightPitchShift;
-    spatialAudio.playSpeciesVocal(speciesId, reaction, pos);
-    void effectivePitch;
+    spatialAudio.playSpeciesVocal(speciesId, reaction, pos, effectivePitch);
   }
 
   private ensureContext(): AudioContext | null {

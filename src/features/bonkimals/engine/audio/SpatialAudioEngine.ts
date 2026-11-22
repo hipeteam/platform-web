@@ -164,7 +164,12 @@ export class SpatialAudioEngine {
     });
   }
 
-  playSpeciesVocal(speciesId: string, reaction: SpeciesVocalReaction, pos?: SpatialVec3): void {
+  playSpeciesVocal(
+    speciesId: string,
+    reaction: SpeciesVocalReaction,
+    pos?: SpatialVec3,
+    pitchMultiplier = 1.0,
+  ): void {
     if (this.muted) return;
     const ctx = this.getReadyContext();
     if (!ctx) return;
@@ -172,9 +177,12 @@ export class SpatialAudioEngine {
     const profile = resolveSpeciesVocalProfile(speciesId);
     const target = this.createSpatialTarget(ctx, pos);
     const now = ctx.currentTime;
+    const clampedPitch = Number.isFinite(pitchMultiplier)
+      ? Math.max(0.5, Math.min(1.6, pitchMultiplier))
+      : 1.0;
 
-    let startHz = profile.baseHz;
-    let endHz = profile.baseHz * profile.chirpRatio;
+    let startHz = profile.baseHz * clampedPitch;
+    let endHz = profile.baseHz * profile.chirpRatio * clampedPitch;
     let dur = profile.durationSec;
 
     if (reaction === 'hurt') {
@@ -192,24 +200,50 @@ export class SpatialAudioEngine {
       startHz *= 1.08;
       endHz = startHz * 1.32;
       dur *= 1.15;
+      this.playTone(ctx, target, startHz * 1.5, endHz * 1.5, now + 0.015, dur * 0.8, 'sine', 0.09);
     }
 
     const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
     osc.type = profile.waveform;
-    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.setValueAtTime(Math.max(40, startHz), now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, endHz), now + dur);
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(profile.formantHz, now);
-    filter.Q.value = 1.6;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(target);
+    // Dual-formant vocal tract filters (F1 body resonance + F2 upper plushie squeak harmonic)
+    const f1Hz = Math.min(7500, Math.max(180, profile.formantHz * clampedPitch));
+    const f2Hz = Math.min(9500, Math.max(380, profile.formantHz * 2.15 * clampedPitch));
+
+    const filter1 = ctx.createBiquadFilter();
+    filter1.type = 'bandpass';
+    filter1.frequency.setValueAtTime(f1Hz, now);
+    filter1.Q.value = 1.8;
+
+    const gain1 = ctx.createGain();
+    gain1.gain.setValueAtTime(0.0001, now);
+    gain1.gain.exponentialRampToValueAtTime(0.2, now + 0.015);
+    gain1.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const filter2 = ctx.createBiquadFilter();
+    filter2.type = 'bandpass';
+    filter2.frequency.setValueAtTime(f2Hz, now);
+    filter2.Q.value = 2.6;
+
+    const gain2 = ctx.createGain();
+    gain2.gain.setValueAtTime(0.0001, now);
+    gain2.gain.exponentialRampToValueAtTime(0.11, now + 0.012);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.92);
+
+    osc.connect(filter1);
+    filter1.connect(gain1);
+    gain1.connect(target);
+
+    osc.connect(filter2);
+    filter2.connect(gain2);
+    gain2.connect(target);
+
+    if (reaction === 'effort' || reaction === 'hurt' || reaction === 'ko') {
+      this.playNoise(ctx, target, now, Math.min(0.12, dur * 0.65), 0.065, f1Hz * 1.15, 'bandpass');
+    }
+
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }

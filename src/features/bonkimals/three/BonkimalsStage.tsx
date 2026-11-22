@@ -261,6 +261,7 @@ export function BonkimalsStage({
     let rafId: ReturnType<typeof requestAnimationFrame> | ReturnType<typeof setTimeout> = 0;
     let lastTime = performance.now();
     let lastImpactPulseSeq = 0;
+    let prevAliveCount = 0;
     const shakeVec = new THREE.Vector3();
 
     const animate = (now: number) => {
@@ -387,6 +388,20 @@ export function BonkimalsStage({
             vfx.spawnConfettiBurst(0, 2.8, 0, 42);
             spatialAudio.playImpactSfx('crowd_cheer');
           }
+          if (frame?.phase === 'COUNTDOWN' || frame?.phase === 'countdown') {
+            vfx.resetSlowMo();
+          }
+          const aliveNow = (frame?.players ?? []).filter(
+            (pl) => !pl.eliminated && pl.actionState !== 'ghost' && pl.actionState !== 'eliminated',
+          ).length;
+          if (
+            prevAliveCount >= 2 &&
+            aliveNow <= 1 &&
+            (frame?.phase === 'SCRAMBLE' || frame?.phase === 'scramble' || frame?.phase === 'RESOLVE' || frame?.phase === 'round_end')
+          ) {
+            vfx.triggerFinalKoSlowMo(0.75, 0.25);
+          }
+          prevAliveCount = aliveNow;
           prevPhase = frame?.phase ?? '';
 
           arena.updateMatch(frame, gameModeRef.current, mapIdRef.current, isDark, simDt, t, reduced, vfx, arenaScaleRef.current);

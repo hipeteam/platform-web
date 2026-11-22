@@ -64,6 +64,8 @@ export class VfxSystem {
 
   private trauma = 0;
   private hitStopTimer = 0;
+  private slowMoTimer = 0;
+  private slowMoScale = 1.0;
   private onHitStop: ((durationSec: number) => void) | null = null;
   private reducedMotion = false;
   private bonkTex: THREE.CanvasTexture | null = null;
@@ -139,7 +141,12 @@ export class VfxSystem {
 
   setReducedMotion(enabled: boolean): void {
     this.reducedMotion = enabled;
-    if (enabled) { this.trauma = 0; this.hitStopTimer = 0; }
+    if (enabled) {
+      this.trauma = 0;
+      this.hitStopTimer = 0;
+      this.slowMoTimer = 0;
+      this.slowMoScale = 1.0;
+    }
   }
 
   setHitStopCallback(cb: ((durationSec: number) => void) | null): void { this.onHitStop = cb; }
@@ -150,6 +157,17 @@ export class VfxSystem {
     this.onHitStop?.(durationSec);
   }
 
+  triggerFinalKoSlowMo(durationSec = 0.75, scale = 0.25): void {
+    if (this.reducedMotion) return;
+    this.slowMoTimer = Math.max(this.slowMoTimer, durationSec);
+    this.slowMoScale = Math.max(0.1, Math.min(1.0, scale));
+  }
+
+  resetSlowMo(): void {
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+  }
+
   addTrauma(amount: number): void {
     if (!this.reducedMotion) this.trauma = Math.min(1.0, Math.max(0, this.trauma + amount));
   }
@@ -157,9 +175,20 @@ export class VfxSystem {
   getTrauma(): number { return this.trauma; }
 
   consumeHitStop(dt: number): number {
-    if (this.hitStopTimer <= 0) return 1.0;
-    this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
-    return 0.14;
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      return 0.14;
+    }
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+      if (this.slowMoTimer <= 0) {
+        const activeScale = this.slowMoScale;
+        this.slowMoScale = 1.0;
+        return activeScale;
+      }
+      return this.slowMoScale;
+    }
+    return 1.0;
   }
 
   getShakeOffset(out: THREE.Vector3): THREE.Vector3 {

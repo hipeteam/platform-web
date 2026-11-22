@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import {
   diffEliminationsToKillFeed,
+  dispatchOnlineCombatEvent,
+  resolveHazardTelegraph,
+  resolveHeldItemHudMeta,
   resolveWeaponImpactSfx,
 } from '../useRoomMatchLoop';
 import type { KillFeedItem } from '../../components/MatchHudOverlay';
+import { sound } from '../../lib/sound';
+import { VfxSystem } from '../../three/VfxSystem';
 
 describe('Task 3: Live Kill Feed Tracker & Weapon SimEvent SFX Resolver', () => {
   it('diffEliminationsToKillFeed emits a KillFeedItem once per newly eliminated player and caps at 4 items', () => {
@@ -43,5 +49,56 @@ describe('Task 3: Live Kill Feed Tracker & Weapon SimEvent SFX Resolver', () => 
     expect(resolveWeaponImpactSfx('bomb')).toBe('bomb_boom');
     expect(resolveWeaponImpactSfx('water_balloon')).toBe('water_splash');
     expect(resolveWeaponImpactSfx('unknown_gadget')).toBe('heavy_slap');
+  });
+
+  it('dispatchOnlineCombatEvent routes item_used, item_picked_up, skill_triggered, and round_end audio', () => {
+    const playSpy = vi.spyOn(sound, 'play').mockImplementation(() => undefined);
+    const gruntSpy = vi.spyOn(sound, 'playPlushieGrunt').mockImplementation(() => undefined);
+
+    dispatchOnlineCombatEvent('item_used', { item_type: 'frying_pan' });
+    dispatchOnlineCombatEvent('item_picked_up', {});
+    dispatchOnlineCombatEvent('skill_triggered', { plushie_type: 'bo' });
+    dispatchOnlineCombatEvent('round_end');
+
+    expect(playSpy).toHaveBeenCalledWith('frying_pan_clang');
+    expect(playSpy).toHaveBeenCalledWith('pickup');
+    expect(playSpy).toHaveBeenCalledWith('crowd_cheer');
+    expect(gruntSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'bo' }), 'skill');
+
+    playSpy.mockRestore();
+    gruntSpy.mockRestore();
+  });
+
+  it('resolveHeldItemHudMeta and resolveHazardTelegraph compute ammo/bomb fuse and 1.5s hazard warnings', () => {
+    const pan = resolveHeldItemHudMeta('frying_pan');
+    expect(pan).toEqual({ heldItemUses: 5, heldItemMaxUses: 5, bombFuseSec: null });
+
+    const bomb = resolveHeldItemHudMeta('bomb');
+    expect(bomb.bombFuseSec).toBe(2.5);
+
+    const trainWarn = resolveHazardTelegraph('toy_train_station', 46);
+    expect(trainWarn?.severity).toBe('error');
+    expect(trainWarn?.labelVi).toContain('Tàu hỏa');
+
+    const suddenDeathWarn = resolveHazardTelegraph('velvet_valley', 31);
+    expect(suddenDeathWarn?.labelVi).toContain('Tử Chiến');
+  });
+
+  it('VfxSystem.triggerFinalKoSlowMo slows timeScale to 0.25x and respects reducedMotion', () => {
+    const scene = new THREE.Scene();
+    const vfx = new VfxSystem(scene);
+    expect(vfx.consumeHitStop(1 / 60)).toBe(1.0);
+
+    vfx.triggerFinalKoSlowMo(0.75, 0.25);
+    expect(vfx.consumeHitStop(0.1)).toBe(0.25);
+    expect(vfx.consumeHitStop(0.7)).toBe(0.25);
+    // Recovered to normal 1.0x after duration elapses
+    expect(vfx.consumeHitStop(0.1)).toBe(1.0);
+
+    // Reduced motion disables slow-mo
+    vfx.setReducedMotion(true);
+    vfx.triggerFinalKoSlowMo(0.75, 0.25);
+    expect(vfx.consumeHitStop(0.1)).toBe(1.0);
+    vfx.dispose();
   });
 });

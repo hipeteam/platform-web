@@ -8,7 +8,7 @@ import { sound, type SfxName } from '../lib/sound';
 import type { PredictedFrame } from '../lib/wasmPrediction';
 import { normalizeAccessoryForAvatar, PLUSHIES, type HCSocketAccessoryId } from '../theme';
 import type { InputRingBuffer } from '../transport/inputBuffer';
-import type { BMPhase, ClientInput, RoomSnapshot } from '../transport/roomSnapshot';
+import type { BMPhase, ClientInput, GroundItemSnapshot, HazardSnapshot, RoomSnapshot } from '../transport/roomSnapshot';
 import { BMInputFlags } from '../transport/roomSnapshot';
 import { HC_CR_ROUNDS, HC_MAPS, HC_WEAPONS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
@@ -62,6 +62,83 @@ export function diffEliminationsToKillFeed(
   }
   if (!updated) return [...existingFeed];
   return updated.slice(-4);
+}
+
+export function resolveHeldItemHudMeta(
+  heldItem: string | null | undefined,
+  groundItems?: ReadonlyArray<GroundItemSnapshot>,
+  myId?: string | null,
+): { heldItemUses: number | null; heldItemMaxUses: number | null; bombFuseSec: number | null } {
+  if (!heldItem) return { heldItemUses: null, heldItemMaxUses: null, bombFuseSec: null };
+  const weaponMeta = HC_WEAPONS.find((w) => w.id === heldItem);
+  const maxUses = weaponMeta?.defaultUses ?? null;
+  const itemSnap = myId ? groundItems?.find((g) => g.held_by === myId || g.item_type === heldItem) : undefined;
+  const rawUses = (itemSnap as unknown as { uses_left?: number; ammo?: number } | undefined)?.uses_left
+    ?? (itemSnap as unknown as { ammo?: number } | undefined)?.ammo;
+  const heldItemUses = typeof rawUses === 'number' && Number.isFinite(rawUses) ? Math.max(0, Math.round(rawUses)) : maxUses;
+  const rawFuse = (itemSnap as unknown as { fuse_timer?: number | null } | undefined)?.fuse_timer;
+  const bombFuseSec =
+    heldItem === 'bomb'
+      ? typeof rawFuse === 'number' && Number.isFinite(rawFuse) && rawFuse > 0
+        ? Number(rawFuse.toFixed(1))
+        : 2.5
+      : null;
+  return { heldItemUses, heldItemMaxUses: maxUses, bombFuseSec };
+}
+
+export function resolveHazardTelegraph(
+  mapId: string,
+  remainingSec: number,
+  hazards?: ReadonlyArray<HazardSnapshot>,
+): { labelVi: string; labelEn: string; severity: 'warning' | 'error' } | null {
+  if (remainingSec > 29 && remainingSec <= 32) {
+    return {
+      labelVi: '🔥 Sắp vào Tử Chiến (30s cuối)!',
+      labelEn: '🔥 Sudden Death Incoming!',
+      severity: 'error',
+    };
+  }
+  const activeTypes = new Set((hazards ?? []).filter((h) => h.active).map((h) => h.hazard_type));
+  if (mapId === 'toy_train_station' && (activeTypes.has('train') || activeTypes.has('toy_train') || (remainingSec > 0 && remainingSec % 12 >= 10))) {
+    return {
+      labelVi: '🚂 CẨN THẬN: Tàu hỏa sắp lao ngang sân!',
+      labelEn: '🚂 WARNING: Toy Train approaching!',
+      severity: 'error',
+    };
+  }
+  if (mapId === 'steaming_dimsum_table' && (activeTypes.has('steam_vent') || activeTypes.has('moving_lid') || (remainingSec > 0 && remainingSec % 10 >= 8))) {
+    return {
+      labelVi: '💨 Hơi nước xửng hấp sắp phụt mạnh!',
+      labelEn: '💨 Steam Lid burst incoming!',
+      severity: 'warning',
+    };
+  }
+  if (mapId === 'floating_ducky_tub' && (activeTypes.has('wave_surge') || (remainingSec > 0 && remainingSec % 14 >= 12))) {
+    return {
+      labelVi: '🌊 Sóng lớn sắp ập vào bồn tắm!',
+      labelEn: '🌊 Big Wave Surge incoming!',
+      severity: 'warning',
+    };
+  }
+  return null;
+}
+
+export function dispatchOnlineCombatEvent(
+  kind: 'item_used' | 'item_picked_up' | 'skill_triggered' | 'round_end',
+  payload?: Record<string, unknown>,
+): void {
+  if (kind === 'item_used') {
+    const itemType = typeof payload?.item_type === 'string' ? payload.item_type : '';
+    sound.play(resolveWeaponImpactSfx(itemType));
+  } else if (kind === 'item_picked_up') {
+    sound.play('pickup');
+  } else if (kind === 'skill_triggered') {
+    const species = typeof payload?.plushie_type === 'string' ? payload.plushie_type : '';
+    const def = PLUSHIES.find((p) => p.id === species);
+    if (def) sound.playPlushieGrunt(def, 'skill');
+  } else if (kind === 'round_end') {
+    sound.play('crowd_cheer');
+  }
 }
 
 export function normalizeBmPhase(phase: BMPhase): string {
@@ -192,6 +269,11 @@ export function buildHudFromRoomSnapshot(
     dizzy: myPlayer?.dizzy ?? 0,
     koRemaining: myPlayer?.ko_remaining ?? 0,
     heldItem: myPlayer?.held_item ?? null,
+    ...resolveHeldItemHudMeta(myPlayer?.held_item ?? null, snap.ground_items, myId),
+    hazardTelegraph:
+      phase === 'SCRAMBLE'
+        ? resolveHazardTelegraph(snap.map_id, remainingSec, snap.hazards)
+        : null,
     grabLeft: Boolean(myPlayer?.grab_left_active),
     grabRight: Boolean(myPlayer?.grab_right_active),
     teamScores: snap.team_scores ?? [0, 0],

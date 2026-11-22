@@ -284,4 +284,62 @@ describe('Task 7: In-Match Diegetic HUD & Photo-Op Podium Awards Parity', () => 
     expect(htmlMash).toContain('touch-mash-wake-btn');
     expect(htmlMash).toContain('NHÁY ĐỂ TỈNH!');
   });
+
+  it('MatchHudOverlay renders weapon ammo/bomb fuse badge and hazard telegraph warning banner', () => {
+    const html = renderToStaticMarkup(
+      withTheme(
+        <MatchHudOverlay
+          vi
+          hud={{
+            mode: 'plushie_knockout',
+            phase: 'SCRAMBLE',
+            roundNumber: 1,
+            maxRounds: 3,
+            safeColor: null,
+            remainingSec: 46,
+            chaosCard: null,
+            stamina: 80,
+            maxStamina: 100,
+            dizzy: 0,
+            koRemaining: 0,
+            heldItem: 'frying_pan',
+            heldItemUses: 4,
+            heldItemMaxUses: 5,
+            bombFuseSec: null,
+            hazardTelegraph: {
+              labelVi: '🚂 CẨN THẬN: Tàu hỏa sắp lao ngang sân!',
+              labelEn: '🚂 WARNING: Toy Train approaching!',
+              severity: 'error',
+            },
+            grabLeft: false,
+            grabRight: false,
+            placements: [],
+          }}
+          meId="p1"
+          busy={null}
+          skillsEnabled
+          reducedMotion
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          emoteWheelOpen={false}
+          recentEmote={null}
+          chargeProgress={0}
+          onJoystickMove={() => undefined}
+          onTriggerAction={() => undefined}
+          onHoldAction={() => undefined}
+          onToggleEmoteWheel={() => undefined}
+          onSelectEmote={() => undefined}
+          onCloseEmoteWheel={() => undefined}
+          onQuickRematch={() => undefined}
+          onRestart={() => undefined}
+          onBackToLobby={() => undefined}
+        />,
+      ),
+    );
+    expect(html).toContain('hud-weapon-ammo-badge');
+    expect(html).toContain('4/5');
+    expect(html).toContain('hud-hazard-telegraph-banner');
+    expect(html).toContain('Tàu hỏa');
+  });
 });

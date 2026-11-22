@@ -5,7 +5,7 @@ import type { BonkimalsAction } from '../hooks/useBonkimalsSocket';
 import { useDeviceInputMode, type DeviceInputMode } from '../hooks/useDeviceInputMode';
 import { COLOR_RUSH_SHAPE_ICONS, GUMMY_TILE_COLORS, PLUSHIES, normalizeAccessoryForAvatar, type HCSocketAccessoryId } from '../theme';
 import { BMInputFlags, type PartyCupStanding } from '../transport/roomSnapshot';
-import type { HCEnginePlayer, HCGameMode, HCPlushieId } from '../types';
+import { HC_WEAPONS, type HCEnginePlayer, type HCGameMode, type HCPlushieId } from '../types';
 import { AnimationDebugPanel, isDebugAnimUrlEnabled } from './AnimationDebugPanel';
 import { ChaosCardOverlay, type ChaosCardView } from './ChaosCardOverlay';
 import { CountdownOverlay } from './CountdownOverlay';
@@ -47,6 +47,10 @@ export interface MatchHudSnapshot {
   dizzy: number;
   koRemaining: number;
   heldItem: string | null;
+  heldItemUses?: number | null;
+  heldItemMaxUses?: number | null;
+  bombFuseSec?: number | null;
+  hazardTelegraph?: { labelVi: string; labelEn: string; severity: 'warning' | 'error' } | null;
   grabLeft: boolean;
   grabRight: boolean;
   teamScores?: [number, number];
@@ -255,6 +259,21 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
             </Typography>
           </Paper>
 
+          {hud.hazardTelegraph && hud.phase !== 'FINISHED' && (
+            <Chip
+              data-testid="hud-hazard-telegraph-banner"
+              size="small"
+              color={hud.hazardTelegraph.severity}
+              label={vi ? hud.hazardTelegraph.labelVi : hud.hazardTelegraph.labelEn}
+              sx={{
+                fontWeight: 900,
+                fontSize: '0.75rem',
+                border: '1.5px solid rgba(255,255,255,0.45)',
+                boxShadow: reducedMotion ? 'none' : '0 4px 16px rgba(239, 68, 68, 0.45)',
+              }}
+            />
+          )}
+
           {hud.mode === 'gummy_candy_rush' && (hud.giantCandyHolders ?? 0) > 0 && (
             <Chip
               data-testid="bonkimals-giant-candy-banner"
@@ -414,10 +433,10 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         />
       )}
 
-      {/* Tactical Diegetic Party Animals Status Pills (Charge Punch / Dual-Hand Grab / Exhausted) */}
+      {/* Tactical Diegetic Party Animals Status Pills (Weapon Ammo/Fuse / Charge Punch / Dual-Hand Grab / Exhausted) */}
       {hud.phase !== 'FINISHED' &&
         !hud.eliminated &&
-        (chargeProgress > 0.05 || hud.grabLeft || hud.grabRight || hud.stamina < 20) && (
+        (Boolean(hud.heldItem) || chargeProgress > 0.05 || hud.grabLeft || hud.grabRight || hud.stamina < 20) && (
           <Stack
             direction="row"
             spacing={0.75}
@@ -434,6 +453,31 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
               maxWidth: 'calc(100vw - 24px)',
             }}
           >
+            {hud.heldItem && (() => {
+              const weaponMeta = HC_WEAPONS.find((w) => w.id === hud.heldItem);
+              const icon = weaponMeta?.icon ?? '🧸';
+              const label = weaponMeta ? (vi ? weaponMeta.viLabel : weaponMeta.label) : hud.heldItem;
+              const usesText =
+                typeof hud.bombFuseSec === 'number' && hud.bombFuseSec > 0
+                  ? ` · 💣 ${hud.bombFuseSec.toFixed(1)}s!`
+                  : typeof hud.heldItemUses === 'number' && typeof hud.heldItemMaxUses === 'number'
+                    ? ` · ${hud.heldItemUses}/${hud.heldItemMaxUses}`
+                    : '';
+              const isBombUrgent = typeof hud.bombFuseSec === 'number' && hud.bombFuseSec > 0 && hud.bombFuseSec <= 1.2;
+              return (
+                <Chip
+                  data-testid="hud-weapon-ammo-badge"
+                  size="small"
+                  color={isBombUrgent ? 'error' : 'info'}
+                  label={`${icon} ${label}${usesText}`}
+                  sx={{
+                    fontWeight: 900,
+                    fontSize: '0.74rem',
+                    border: '1px solid rgba(255, 255, 255, 0.45)',
+                  }}
+                />
+              );
+            })()}
             {chargeProgress > 0.05 && (
               <Chip
                 data-testid="hud-charge-meter"

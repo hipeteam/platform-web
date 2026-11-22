@@ -42,7 +42,14 @@ import { burstConfetti } from '../components/ParticleSystem';
 import { BonkimalsTutorialModal, isTutorialCompleted } from '../components/BonkimalsTutorialModal';
 import { useBonkimalsInput } from '../hooks/useBonkimalsInput';
 import { useBonkimalsSocket } from '../hooks/useBonkimalsSocket';
-import { buildHudFromRoomSnapshot, normalizeBmPhase, resolveBmMapId, useRoomMatchLoop } from '../hooks/useRoomMatchLoop';
+import {
+  buildHudFromRoomSnapshot,
+  diffEliminationsToKillFeed,
+  dispatchOnlineCombatEvent,
+  normalizeBmPhase,
+  resolveBmMapId,
+  useRoomMatchLoop,
+} from '../hooks/useRoomMatchLoop';
 import { useSnapshotInterpolation } from '../hooks/useSnapshotInterpolation';
 import { useWasmPrediction } from '../hooks/useWasmPrediction';
 import {
@@ -294,6 +301,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     if (!isTutorialCompleted()) setTutorialOpen(true);
   }, []);
 
+  const onlinePrevRosterRef = React.useRef<Array<{ id: string; name: string; eliminated: boolean }>>([]);
+  const onlineKillFeedRef = React.useRef<NonNullable<MatchHudSnapshot['killFeed']>>([]);
+  const onlineRoundRef = React.useRef<number>(1);
+
   const socket = useBonkimalsSocket({
     roomCode,
     enabled: !!roomCode && !isLocalBotRoom && Boolean(room?.you_are_member),
@@ -326,6 +337,20 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       }));
     },
     onPhaseChange: () => { resetBuffer(); },
+    onRoundEnd: () => {
+      dispatchOnlineCombatEvent('round_end');
+    },
+    onSkillTriggered: (ev) => {
+      dispatchOnlineCombatEvent('skill_triggered', ev as unknown as Record<string, unknown>);
+    },
+    onItemEvent: (ev) => {
+      const e = ev as unknown as Record<string, unknown>;
+      if (e.kind === 'used' || e.type === 'item_used') {
+        dispatchOnlineCombatEvent('item_used', e);
+      } else if (e.kind === 'picked_up' || e.type === 'item_picked_up') {
+        dispatchOnlineCombatEvent('item_picked_up', e);
+      }
+    },
     onChaosCard: (card) => {
       activeChaosRef.current = {
         card: { id: card.id, name: card.name, description: card.name, rarity: 'rare' },
@@ -349,7 +374,25 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         burstConfetti(arenaContainerRef.current, 64);
       }
       prevHudPhaseRef.current = phase;
-      setRenderState(buildHudFromRoomSnapshot(snap, myId, activeChaos) as Partial<GameRenderState>);
+      const hud = buildHudFromRoomSnapshot(snap, myId, activeChaos);
+      if (hud.roundNumber !== onlineRoundRef.current) {
+        onlineRoundRef.current = hud.roundNumber;
+        onlineKillFeedRef.current = [];
+      }
+      const nextRoster = hud.playerRoster ?? [];
+      const nextFeed = diffEliminationsToKillFeed(
+        onlinePrevRosterRef.current,
+        nextRoster,
+        onlineKillFeedRef.current,
+        Date.now(),
+      );
+      if (nextFeed.length !== onlineKillFeedRef.current.length) {
+        onlineKillFeedRef.current = nextFeed;
+        sound.play('ko_ding');
+      }
+      onlinePrevRosterRef.current = nextRoster;
+      hud.killFeed = onlineKillFeedRef.current;
+      setRenderState(hud as Partial<GameRenderState>);
     },
   });
 

@@ -187,4 +187,101 @@ describe('Task 7: In-Match Diegetic HUD & Photo-Op Podium Awards Parity', () => 
     expect(html).toContain('#f9a8d4');
     expect(html).toContain('#86efac');
   });
+
+  it('MatchHudOverlay renders touch-jump-btn, touch-block-btn, and large touch-mash-wake-btn when mash is active on mobile', () => {
+    const htmlNormal = renderToStaticMarkup(
+      withTheme(
+        <MatchHudOverlay
+          vi
+          hud={{
+            mode: 'plushie_knockout',
+            phase: 'SCRAMBLE',
+            roundNumber: 1,
+            maxRounds: 3,
+            safeColor: null,
+            remainingSec: 60,
+            chaosCard: null,
+            stamina: 80,
+            maxStamina: 100,
+            dizzy: 0,
+            koRemaining: 0,
+            heldItem: null,
+            grabLeft: false,
+            grabRight: false,
+            placements: [],
+          }}
+          meId="p1"
+          busy={null}
+          skillsEnabled
+          reducedMotion
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          emoteWheelOpen={false}
+          recentEmote={null}
+          chargeProgress={0}
+          inputModeOverride="touch"
+          onJoystickMove={() => undefined}
+          onTriggerAction={() => undefined}
+          onHoldAction={() => undefined}
+          onToggleEmoteWheel={() => undefined}
+          onSelectEmote={() => undefined}
+          onCloseEmoteWheel={() => undefined}
+          onQuickRematch={() => undefined}
+          onRestart={() => undefined}
+          onBackToLobby={() => undefined}
+        />,
+      ),
+    );
+    expect(htmlNormal).toContain('touch-jump-btn');
+    expect(htmlNormal).toContain('touch-block-btn');
+
+    const htmlMash = renderToStaticMarkup(
+      withTheme(
+        <MatchHudOverlay
+          vi
+          hud={{
+            mode: 'plushie_knockout',
+            phase: 'SCRAMBLE',
+            roundNumber: 1,
+            maxRounds: 3,
+            safeColor: null,
+            remainingSec: 45,
+            chaosCard: null,
+            mash: { presses: 2, required: 8, remaining: 2.4 },
+            stamina: 50,
+            maxStamina: 100,
+            dizzy: 100,
+            koRemaining: 2.4,
+            heldItem: null,
+            grabLeft: false,
+            grabRight: false,
+            placements: [],
+          }}
+          meId="p1"
+          busy={null}
+          skillsEnabled
+          reducedMotion
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          emoteWheelOpen={false}
+          recentEmote={null}
+          chargeProgress={0}
+          inputModeOverride="touch"
+          onJoystickMove={() => undefined}
+          onTriggerAction={() => undefined}
+          onHoldAction={() => undefined}
+          onToggleEmoteWheel={() => undefined}
+          onSelectEmote={() => undefined}
+          onCloseEmoteWheel={() => undefined}
+          onQuickRematch={() => undefined}
+          onRestart={() => undefined}
+          onBackToLobby={() => undefined}
+        />,
+      ),
+    );
+    expect(htmlMash).toContain('touch-mash-wake-btn');
+    expect(htmlMash).toContain('NHÁY ĐỂ TỈNH!');
+  });
 });

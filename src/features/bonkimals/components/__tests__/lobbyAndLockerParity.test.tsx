@@ -28,6 +28,7 @@ vi.mock('@/lib/auth-context', () => ({
 }));
 
 import {
+  ARENA_MAP_IDS,
   getMapHazardBadge,
   getPlushieStatBars,
   LobbySettingsPanel,
@@ -244,5 +245,19 @@ describe('Task 4: Default 90s Party Round Duration & Lobby Duration Selector', (
     expect(html).toContain('60s');
     expect(html).toContain('90s');
     expect(html).toContain('120s');
+  });
+
+  it('ARENA_MAP_IDS unlocks all 12 canonical maps with localized hazard badges', () => {
+    expect(ARENA_MAP_IDS).toHaveLength(12);
+    expect(ARENA_MAP_IDS).toContain('boba_milk_tea_factory');
+    expect(ARENA_MAP_IDS).toContain('sweet_canyon');
+    expect(ARENA_MAP_IDS).toContain('toy_train_station');
+    expect(ARENA_MAP_IDS).toContain('tet_candy_tray');
+    expect(ARENA_MAP_IDS).toContain('gummy_plains');
+    expect(ARENA_MAP_IDS).toContain('gummy_spring_box');
+
+    expect(getMapHazardBadge('toy_train_station', true)).toContain('Tàu hỏa');
+    expect(getMapHazardBadge('tet_candy_tray', true)).toContain('Khay mứt');
+    expect(getMapHazardBadge('gummy_plains', true)).toContain('Sàn màu');
   });
 });

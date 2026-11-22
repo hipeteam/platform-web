@@ -11,11 +11,55 @@ import { shortestAngleDiff, worldToScene, type LiveRenderPlayer } from './dioram
 import type { VfxSystem } from './VfxSystem';
 import type { StageCamera } from './StageCamera';
 import type { GroupFramingInput } from './StageCamera';
-import { spatialAudio } from '../engine/audio';
+import { spatialAudio, type SpeciesVocalReaction } from '../engine/audio';
+import { sound } from '../lib/sound';
 import {
   getDebugAnimationOverride,
   reportDebugAnimationTelemetry,
 } from '../components/AnimationDebugPanel';
+
+export function resolveMovementSurfaceSfx(
+  mapId: string,
+  x: number,
+  z: number,
+): 'ice_skid' | 'slime_squelch' | 'footstep_plush' {
+  if (mapId === 'cotton_peaks' || mapId === 'slippery_ice_breaker') {
+    return 'ice_skid';
+  }
+  if ((mapId === 'sweet_canyon' || mapId === 'marshmallow_maze') && Math.hypot(x, z) > 4.2) {
+    return 'slime_squelch';
+  }
+  return 'footstep_plush';
+}
+
+export function isDizzyStarState(
+  actionState: string,
+  dizzy?: number,
+  koRemaining?: number,
+): boolean {
+  if ((koRemaining ?? 0) > 0 || (dizzy ?? 0) >= 85) return true;
+  return (
+    actionState === 'stunned' ||
+    actionState === 'ko_sleep' ||
+    actionState === 'ko_front' ||
+    actionState === 'ko_back' ||
+    actionState === 'ko_side' ||
+    actionState === 'dizzy_stagger'
+  );
+}
+
+function playWeightAwareVocal(
+  plushieId: string,
+  reaction: SpeciesVocalReaction,
+  pos: { x: number; y: number; z: number },
+): void {
+  const def = PLUSHIES.find((p) => p.id === plushieId);
+  if (def) {
+    sound.playPlushieGrunt(def, reaction, pos);
+  } else {
+    spatialAudio.playSpeciesVocal(plushieId, reaction, pos);
+  }
+}
 
 export interface StageActor {
   rig: Plushie3DRig;
@@ -30,9 +74,14 @@ export interface StageActor {
   prevYaw: number;
   prevActionState: string;
   prevEliminated: boolean;
+  prevGrabActive: boolean;
+  prevStaminaLow: boolean;
+  lastFootstepAt: number;
+  lastExhaustedAt: number;
   labelEl: HTMLDivElement | null;
   bonkBarFillEl: HTMLDivElement | null;
   staminaBarFillEl: HTMLDivElement | null;
+  koBadgeEl: HTMLDivElement | null;
 }
 
 export function createSoftShadowTexture(): THREE.CanvasTexture | null {
@@ -130,7 +179,38 @@ export class StageActorManager {
       barWrap.appendChild(bonkBarFillEl);
 
       labelEl.appendChild(barWrap);
+
+      const koBadgeEl = document.createElement('div');
+      koBadgeEl.setAttribute('data-testid', 'bonkimals-overhead-ko-badge');
+      koBadgeEl.style.cssText =
+        'display:none;margin-top:2px;padding:1px 6px;border-radius:999px;background:rgba(239,68,68,0.92);color:#fff;font-size:10px;font-weight:900;letter-spacing:0.02em;white-space:nowrap';
+      labelEl.appendChild(koBadgeEl);
       overlayEl.appendChild(labelEl);
+
+      const actor: StageActor = {
+        rig,
+        rigV2,
+        rigKey: key,
+        shadow,
+        x: 6,
+        y: 4,
+        z: 0,
+        prevZ: 0,
+        yaw: 0,
+        prevYaw: 0,
+        prevActionState: 'idle',
+        prevEliminated: false,
+        prevGrabActive: false,
+        prevStaminaLow: false,
+        lastFootstepAt: -10,
+        lastExhaustedAt: -10,
+        labelEl,
+        bonkBarFillEl,
+        staminaBarFillEl,
+        koBadgeEl,
+      };
+      this.actors.set(id, actor);
+      return actor;
     }
 
     const actor: StageActor = {
@@ -146,9 +226,14 @@ export class StageActorManager {
       prevYaw: 0,
       prevActionState: 'idle',
       prevEliminated: false,
+      prevGrabActive: false,
+      prevStaminaLow: false,
+      lastFootstepAt: -10,
+      lastExhaustedAt: -10,
       labelEl,
       bonkBarFillEl,
       staminaBarFillEl,
+      koBadgeEl: null,
     };
     this.actors.set(id, actor);
     return actor;
@@ -187,6 +272,7 @@ export class StageActorManager {
     vfx: VfxSystem,
     stageCam: StageCamera,
     gameMode: HCGameMode = 'plushie_knockout',
+    mapId = 'steaming_dimsum_table',
   ): GroupFramingInput {
     const seen = new Set<string>();
     let minX = Infinity;
@@ -267,12 +353,6 @@ export class StageActorManager {
         if (Math.random() < (speed > 3.2 ? 0.36 : 0.16)) {
           vfx.spawnSlideDust(pos.sx, pos.sz, 2, floorY);
         }
-        // Rhythmic plushie footstep cadence while running on ground
-        const stepInterval = speed > 3.2 ? 0.21 : 0.28;
-        if (p.isMe && timeSec - this.lastImpactSfxAt > stepInterval) {
-          this.lastImpactSfxAt = timeSec;
-          spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: floorY, z: pos.sz });
-        }
       }
 
       const rawState = p.actionState || 'idle';
@@ -348,12 +428,34 @@ export class StageActorManager {
       if (!actor.prevEliminated && p.eliminated) {
         stageCam.triggerKoPulse(pos.sx, pos.sz, reduced);
         spatialAudio.playImpactSfx('ko_ding', { x: pos.sx, y: heightOffset, z: pos.sz });
-        spatialAudio.playSpeciesVocal(p.plushieId, 'ko', { x: pos.sx, y: heightOffset, z: pos.sz });
+        playWeightAwareVocal(p.plushieId, 'ko', { x: pos.sx, y: heightOffset, z: pos.sz });
       }
       actor.prevEliminated = Boolean(p.eliminated);
 
       const nearestTarget = this.findNearestTarget(players, p.id, pos.sx, pos.sz);
       const ghostLike = actionState === 'ghost' || p.eliminated === true;
+      const spatialActorPos = { x: pos.sx, y: heightOffset, z: pos.sz };
+
+      // Continuous surface footsteps / ice skid / slime squelch with per-actor cooldown
+      if (!ghostLike && speed > 1.8 && actor.z < 0.25 && timeSec - actor.lastFootstepAt >= 0.28) {
+        actor.lastFootstepAt = timeSec;
+        spatialAudio.playImpactSfx(resolveMovementSurfaceSfx(mapId, pos.sx, pos.sz), spatialActorPos);
+      }
+
+      // Cloth rustle Foley when grabbing starts
+      const grabActive = Boolean(p.grabLeft || p.grabRight);
+      if (!ghostLike && grabActive && !actor.prevGrabActive) {
+        spatialAudio.playImpactSfx('cloth_rustle', spatialActorPos);
+      }
+      actor.prevGrabActive = grabActive;
+
+      // Exhausted panting Foley when stamina dips below 20
+      const staminaLow = !ghostLike && typeof p.stamina === 'number' && p.stamina < 20;
+      if (staminaLow && !actor.prevStaminaLow && timeSec - actor.lastExhaustedAt >= 2.2) {
+        actor.lastExhaustedAt = timeSec;
+        spatialAudio.playImpactSfx('exhausted_pant', spatialActorPos);
+      }
+      actor.prevStaminaLow = staminaLow;
       const verticalVel = (actor.z - actor.prevZ) / Math.max(dt, 0.001);
       if (actor.rigV2) {
         const distCam = camera.position.distanceTo(actor.rig.group.position);
@@ -390,7 +492,14 @@ export class StageActorManager {
       actor.shadow.material.opacity = ghostLike ? 0.52 : Math.max(0.14, 0.44 - Math.max(0, actor.z) * 0.12);
       actor.shadow.visible = actor.z > -0.5;
 
-      vfx.syncDizzyStars(p.id, pos.sx, heightOffset, pos.sz, actionState === 'stunned' || actionState === 'ko_sleep' || (p.dizzy ?? 0) >= 85, timeSec);
+      vfx.syncDizzyStars(
+        p.id,
+        pos.sx,
+        heightOffset,
+        pos.sz,
+        isDizzyStarState(actionState, p.dizzy, p.koRemaining),
+        timeSec,
+      );
 
       if (!ghostLike) {
         minX = Math.min(minX, pos.sx);
@@ -423,6 +532,15 @@ export class StageActorManager {
           actor.bonkBarFillEl.style.width = `${ghostLike ? 0 : dizzyPct}%`;
           actor.bonkBarFillEl.style.background = dizzyPct >= 75 ? '#ef4444' : '#f59e0b';
         }
+        if (actor.koBadgeEl) {
+          const koRem = typeof p.koRemaining === 'number' && Number.isFinite(p.koRemaining) ? p.koRemaining : 0;
+          if (!ghostLike && koRem > 0.05) {
+            actor.koBadgeEl.style.display = 'inline-block';
+            actor.koBadgeEl.textContent = `💤 ${koRem.toFixed(1)}s`;
+          } else {
+            actor.koBadgeEl.style.display = 'none';
+          }
+        }
       }
     }
 
@@ -454,9 +572,21 @@ export class StageActorManager {
       actionState === 'stunned' ||
       actionState === 'tumbling' ||
       actionState === 'ko_fly' ||
+      actionState === 'ko_sleep' ||
+      actionState === 'ko_front' ||
+      actionState === 'ko_back' ||
+      actionState === 'ko_side' ||
+      actionState === 'dizzy_stagger' ||
       actionState === 'hit_react'
     ) {
-      const heavy = actionState === 'ko_fly' || actionState === 'ragdoll' || actionState === 'tumbling';
+      const heavy =
+        actionState === 'ko_fly' ||
+        actionState === 'ko_sleep' ||
+        actionState === 'ko_front' ||
+        actionState === 'ko_back' ||
+        actionState === 'ko_side' ||
+        actionState === 'ragdoll' ||
+        actionState === 'tumbling';
       vfx.spawnImpactRing(sx, sz, actionState === 'stunned' ? 0xffd43b : 0xff6b6b);
       vfx.spawnBonkStars(sx, heightOffset, sz, heavy ? 8 : 5);
       vfx.spawnFluffBurst(sx, 0.08, sz, heavy ? 6 : 4);
@@ -471,7 +601,7 @@ export class StageActorManager {
           heavy ? 'ko_ding' : p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'plush_thud',
           spatialPos,
         );
-        spatialAudio.playSpeciesVocal(p.plushieId, heavy ? 'ko' : 'hurt', spatialPos);
+        playWeightAwareVocal(p.plushieId, heavy ? 'ko' : 'hurt', spatialPos);
       }
     } else if (
       actionState === 'slapping' ||
@@ -487,6 +617,7 @@ export class StageActorManager {
         this.lastImpactSfxAt = timeSec;
         const sfxName = p.heldItem === 'frying_pan' ? 'frying_pan_clang' : p.heldItem === 'toy_hammer' ? 'toy_hammer' : 'heavy_slap';
         spatialAudio.playImpactSfx(sfxName, spatialPos);
+        playWeightAwareVocal(p.plushieId, 'effort', spatialPos);
       }
     } else if (actionState === 'dropkick') {
       vfx.spawnImpactRing(sx, sz, 0xff922b, 0.16);
@@ -496,7 +627,7 @@ export class StageActorManager {
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
         spatialAudio.playImpactSfx('heavy_slap', spatialPos);
-        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+        playWeightAwareVocal(p.plushieId, 'effort', spatialPos);
       }
     } else if (actionState === 'headbutt') {
       vfx.spawnImpactRing(sx, sz, 0xff8fab, 0.14);
@@ -505,7 +636,7 @@ export class StageActorManager {
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
         spatialAudio.playImpactSfx('plush_thud', spatialPos);
-        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+        playWeightAwareVocal(p.plushieId, 'effort', spatialPos);
       }
     } else if (
       actionState === 'grab_l' ||
@@ -523,7 +654,7 @@ export class StageActorManager {
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
         spatialAudio.playImpactSfx('plush_thud', spatialPos);
-        spatialAudio.playSpeciesVocal(p.plushieId, 'effort', spatialPos);
+        playWeightAwareVocal(p.plushieId, 'effort', spatialPos);
       }
     } else if (actionState === 'jump_up' || actionState === 'jumping') {
       vfx.spawnSlideDust(sx, sz, 3, floorY);
@@ -540,12 +671,12 @@ export class StageActorManager {
       }
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
-        spatialAudio.playSpeciesVocal(p.plushieId, 'skill', spatialPos);
+        playWeightAwareVocal(p.plushieId, 'skill', spatialPos);
       }
     } else if (actionState === 'emote' || actionState === 'win' || actionState === 'celebrate') {
       if (canPlaySfx) {
         this.lastImpactSfxAt = timeSec;
-        spatialAudio.playSpeciesVocal(p.plushieId, 'happy', spatialPos);
+        playWeightAwareVocal(p.plushieId, 'happy', spatialPos);
         if (actionState === 'win' || actionState === 'celebrate') {
           spatialAudio.playImpactSfx('crowd_cheer', spatialPos);
         }

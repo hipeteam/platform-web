@@ -355,9 +355,19 @@ export function createBonkimalsInputController(
       skill: () => emitAction('skill'),
       ultimate: () => emitAction('ultimate'),
       headbutt: () => {
-        heldFlags |= BMInputFlags.HEADBUTT;
+        heldFlags |= BMInputFlags.BLOCK | BMInputFlags.HEADBUTT;
         input.block = true;
         emitAction('headbutt');
+      },
+      block: () => {
+        heldFlags |= BMInputFlags.BLOCK;
+        input.block = true;
+      },
+      crouch: () => {
+        pulseFlag(BMInputFlags.CROUCH, 140);
+      },
+      wake_up: () => {
+        pulseFlag(BMInputFlags.WAKE_UP, 140);
       },
       kick: () => {
         emitAction(isShiftHeld() ? 'dropkick' : 'kick');

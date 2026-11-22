@@ -559,9 +559,38 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                   😀
                 </Button>
               </Stack>
+            ) : hud.mash && hud.mash.remaining > 0 ? (
+              <Stack direction="row" spacing={0.75} justifyContent="flex-end">
+                <Button
+                  data-testid="touch-mash-wake-btn"
+                  variant="contained"
+                  color="warning"
+                  onClick={() => onTriggerAction('mash')}
+                  sx={{
+                    ...touchBtnSx,
+                    minWidth: 156,
+                    py: 1.25,
+                    fontSize: '0.88rem',
+                    boxShadow: reducedMotion ? 'none' : '0 0 18px rgba(245, 158, 11, 0.65)',
+                  }}
+                >
+                  {vi ? '⚡ NHÁY ĐỂ TỈNH!' : '⚡ TAP TO WAKE UP!'}
+                </Button>
+              </Stack>
             ) : (
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: { xs: 0.45, sm: 0.75 } }}>
-                <Button variant="contained" onClick={() => onTriggerAction('jump')} sx={touchBtnSx}>
+                <Button
+                  data-testid="touch-jump-btn"
+                  variant="contained"
+                  onPointerDown={() => {
+                    onHoldAction(BMInputFlags.JUMP, true);
+                    onTriggerAction('jump');
+                  }}
+                  onPointerUp={() => onHoldAction(BMInputFlags.JUMP, false)}
+                  onPointerCancel={() => onHoldAction(BMInputFlags.JUMP, false)}
+                  onPointerLeave={() => onHoldAction(BMInputFlags.JUMP, false)}
+                  sx={touchBtnSx}
+                >
                   {vi ? 'Nhảy' : 'Jump'}
                 </Button>
                 <Button
@@ -606,8 +635,17 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                     {vi ? 'Ném' : 'Throw'}
                   </Button>
                 )}
-                <Button variant="contained" color="info" onClick={() => onTriggerAction('kick')} sx={touchBtnSx}>
-                  {vi ? 'Đá' : 'Kick'}
+                <Button
+                  data-testid="touch-block-btn"
+                  variant="contained"
+                  color="info"
+                  onPointerDown={() => onHoldAction(BMInputFlags.BLOCK, true)}
+                  onPointerUp={() => onHoldAction(BMInputFlags.BLOCK, false)}
+                  onPointerCancel={() => onHoldAction(BMInputFlags.BLOCK, false)}
+                  onPointerLeave={() => onHoldAction(BMInputFlags.BLOCK, false)}
+                  sx={touchBtnSx}
+                >
+                  {vi ? '🛡️ Đỡ' : '🛡️ Block'}
                 </Button>
                 <Button variant="contained" onClick={onToggleEmoteWheel} aria-label={vi ? 'Biểu cảm' : 'Emote'} sx={touchBtnSx}>
                   😀

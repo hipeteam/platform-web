@@ -96,7 +96,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
     expect(ROOM_MODE_OPTIONS.map((o) => o.id)).toEqual([
       'plushie_knockout', 'color_rush', 'gummy_candy_rush', 'party_cup',
     ]);
-    expect(ARENA_MAP_IDS).toHaveLength(6);
+    expect(ARENA_MAP_IDS).toHaveLength(12);
 
     const html = renderToStaticMarkup(
       withProviders(

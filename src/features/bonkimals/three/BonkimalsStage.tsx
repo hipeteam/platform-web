@@ -260,6 +260,7 @@ export function BonkimalsStage({
 
     let rafId: ReturnType<typeof requestAnimationFrame> | ReturnType<typeof setTimeout> = 0;
     let lastTime = performance.now();
+    let lastImpactPulseSeq = 0;
     const shakeVec = new THREE.Vector3();
 
     const animate = (now: number) => {
@@ -393,11 +394,21 @@ export function BonkimalsStage({
           if (stageCam.getSpectateTarget() !== desiredSpectateId) {
             stageCam.setSpectateTarget(desiredSpectateId);
           }
+          if (frame?.impactPulse && frame.impactPulse.seq !== lastImpactPulseSeq) {
+            lastImpactPulseSeq = frame.impactPulse.seq;
+            if (frame.impactPulse.hitStopSec > 0) {
+              vfx.triggerHitStop(frame.impactPulse.hitStopSec);
+            }
+            if (frame.impactPulse.trauma > 0) {
+              vfx.addTrauma(frame.impactPulse.trauma);
+            }
+          }
           const framing = actorMgr.syncMatchPlayers(
             frame?.players ?? [], frame?.isOnline === true, activeStyle, dt, simDt, t, reduced,
             camera, container, overlayRef.current,
             { reducedMotion: reduced, isLowTierGpu, isMobile: isMobileTelemetry, actorCount: frame?.players.length ?? 1 },
-            vfx, stageCam, gameModeRef.current as any,
+            vfx, stageCam, gameModeRef.current,
+            mapIdRef.current,
           );
           vfx.update(dt);
           vfx.getShakeOffset(shakeVec);

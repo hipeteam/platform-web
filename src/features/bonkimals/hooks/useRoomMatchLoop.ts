@@ -1,16 +1,16 @@
 import React from 'react';
 import { burstConfetti } from '../components/ParticleSystem';
-import type { MatchHudSnapshot } from '../components/MatchHudOverlay';
+import type { KillFeedItem, MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
 import { DEFAULT_PARTY_ROUND_DURATION_SEC, LocalWasmMatchRunner } from '../lib/localWasmMatchRunner';
 import { mapBmPlayerState, mapRoomSnapshotToLiveFrame, mapPhysicsStateToLiveFrame } from '../lib/snapshotToLiveFrame';
-import { sound } from '../lib/sound';
+import { sound, type SfxName } from '../lib/sound';
 import type { PredictedFrame } from '../lib/wasmPrediction';
 import { normalizeAccessoryForAvatar, PLUSHIES, type HCSocketAccessoryId } from '../theme';
 import type { InputRingBuffer } from '../transport/inputBuffer';
 import type { BMPhase, ClientInput, RoomSnapshot } from '../transport/roomSnapshot';
 import { BMInputFlags } from '../transport/roomSnapshot';
-import { HC_CR_ROUNDS, HC_MAPS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
+import { HC_CR_ROUNDS, HC_MAPS, HC_WEAPONS, type HCGameMode, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
 import type { LocalEngineInput } from './useBonkimalsInput';
 import type { GameRenderState } from '../lib/useGameRenderState';
@@ -22,6 +22,47 @@ const BM_PHASE_TO_HUD: Record<BMPhase, string> = {
   round_end: 'RESOLVE',
   match_end: 'FINISHED',
 };
+
+export function resolveWeaponImpactSfx(itemType: string): SfxName {
+  const meta = HC_WEAPONS.find((w) => w.id === itemType);
+  if (meta?.sfx) return meta.sfx as SfxName;
+  switch (itemType) {
+    case 'frying_pan': return 'frying_pan_clang';
+    case 'toy_hammer': return 'toy_hammer';
+    case 'freeze_gun': return 'freeze_ray';
+    case 'taser_gun': return 'taser_zap';
+    case 'bomb': return 'bomb_boom';
+    case 'water_balloon':
+    case 'water_blaster': return 'water_splash';
+    default: return 'heavy_slap';
+  }
+}
+
+export function diffEliminationsToKillFeed(
+  prevRoster: ReadonlyArray<{ id: string; name: string; eliminated: boolean }>,
+  nextRoster: ReadonlyArray<{ id: string; name: string; eliminated: boolean }>,
+  existingFeed: ReadonlyArray<KillFeedItem>,
+  nowMs: number,
+): KillFeedItem[] {
+  const prevById = new Map(prevRoster.map((p) => [p.id, p]));
+  let updated: KillFeedItem[] | null = null;
+  for (const p of nextRoster) {
+    if (!p.eliminated) continue;
+    const prev = prevById.get(p.id);
+    if (prev && !prev.eliminated) {
+      if (!updated) updated = [...existingFeed];
+      updated.push({
+        id: `kf_${p.id}_${nowMs}`,
+        victimId: p.id,
+        victimName: p.name,
+        cause: 'ring_out',
+        timestamp: nowMs,
+      });
+    }
+  }
+  if (!updated) return [...existingFeed];
+  return updated.slice(-4);
+}
 
 export function normalizeBmPhase(phase: BMPhase): string {
   return BM_PHASE_TO_HUD[phase] ?? 'SCRAMBLE';
@@ -628,6 +669,10 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
           let lastTs = performance.now();
           let lastHudSync = 0;
           let prevPhase = initial?.hud.phase ?? '';
+          let prevRoundNumber = initial?.hud.roundNumber ?? 1;
+          let prevRoster = initial?.hud.playerRoster ?? [];
+          let activeKillFeed: KillFeedItem[] = [];
+          let impactSeq = 0;
           let lastLookYaw = 0;
 
           const stepWasmLoop = (now: number) => {
@@ -649,24 +694,63 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             const out = runner.step(dt);
             if (!out) return;
 
-            liveFrameRef.current = out.liveFrame;
+            let hitStopSec = 0;
+            let trauma = 0;
 
             for (const ev of out.events) {
               if (ev && typeof ev === 'object') {
                 if ('HitPause' in ev) {
+                  const hp = (ev as { HitPause?: { duration_ms?: number } }).HitPause;
+                  hitStopSec = Math.max(hitStopSec, Math.min(0.12, (hp?.duration_ms ?? 60) / 1000));
                   rumble('hit');
                 } else if ('ScreenShake' in ev) {
                   const shake = (ev as { ScreenShake?: { intensity?: number } }).ScreenShake;
-                  rumble((shake?.intensity ?? 0) >= 0.7 ? 'explosion' : 'hit');
+                  const intensity = shake?.intensity ?? 0.35;
+                  trauma = Math.max(trauma, Math.min(0.85, intensity));
+                  rumble(intensity >= 0.7 ? 'explosion' : 'hit');
+                } else if ('ItemUsed' in ev) {
+                  const used = (ev as { ItemUsed?: { item_type?: string } }).ItemUsed;
+                  sound.play(resolveWeaponImpactSfx(used?.item_type ?? ''));
+                } else if ('ItemPickedUp' in ev) {
+                  sound.play('pickup');
+                } else if ('SkillTriggered' in ev) {
+                  const sk = (ev as { SkillTriggered?: { plushie_type?: string } }).SkillTriggered;
+                  if (sk?.plushie_type) {
+                    const def = PLUSHIES.find((p) => p.id === sk.plushie_type);
+                    if (def) sound.playPlushieGrunt(def, 'skill');
+                  }
+                } else if ('RoundEnd' in ev) {
+                  sound.play('crowd_cheer');
                 }
               }
             }
+
+            if (hitStopSec > 0 || trauma > 0) {
+              impactSeq += 1;
+              out.liveFrame.impactPulse = { seq: impactSeq, hitStopSec, trauma };
+            }
+            liveFrameRef.current = out.liveFrame;
+
+            if (out.hud.roundNumber !== prevRoundNumber) {
+              prevRoundNumber = out.hud.roundNumber;
+              activeKillFeed = [];
+            }
+            const nextRoster = out.hud.playerRoster ?? [];
+            const nextFeed = diffEliminationsToKillFeed(prevRoster, nextRoster, activeKillFeed, now);
+            const feedChanged = nextFeed.length !== activeKillFeed.length;
+            if (feedChanged) {
+              activeKillFeed = nextFeed;
+              sound.play('ko_ding');
+            }
+            prevRoster = nextRoster;
+            out.hud.killFeed = activeKillFeed;
+
             if (out.hud.koRemaining > 0 && prevKoRef.current <= 0) {
               rumble('ko');
             }
             prevKoRef.current = out.hud.koRemaining;
 
-            if (now - lastHudSync >= 200 || out.hud.phase !== prevPhase) {
+            if (now - lastHudSync >= 200 || out.hud.phase !== prevPhase || feedChanged) {
               lastHudSync = now;
               prevPhase = out.hud.phase;
               setRenderState(hudToRenderState(out.hud));

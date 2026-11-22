@@ -31,10 +31,16 @@ import { HC_MAPS, HC_MIN_PLAYERS, type HCMapId, type HCRoomModeChoice, type HCRo
 export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
   'steaming_dimsum_table',
   'floating_ducky_tub',
+  'gummy_spring_box',
+  'tet_candy_tray',
+  'boba_milk_tea_factory',
+  'toy_train_station',
   'velvet_valley',
-  'bouncy_arena',
-  'cotton_peaks',
+  'sweet_canyon',
   'marshmallow_maze',
+  'gummy_plains',
+  'cotton_peaks',
+  'bouncy_arena',
 ];
 
 export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
@@ -102,6 +108,12 @@ export function getMapHazardBadge(mapId: string, vi: boolean): string {
     case 'gummy_spring_box':
     case 'sky_trampoline_circus':
       return vi ? '🎈 Đệm bật nảy' : '🎈 Bouncy Pads';
+    case 'toy_train_station':
+      return vi ? '🚂 Tàu hỏa cản đường' : '🚂 Toy Train Hazard';
+    case 'tet_candy_tray':
+      return vi ? '🏮 Khay mứt xoay' : '🏮 Spinning Tray';
+    case 'gummy_plains':
+      return vi ? '🌈 Sàn màu sụp' : '🌈 Color Drop Tiles';
     default:
       return vi ? '⚡ Sàn hỗn chiến' : '⚡ Brawl Arena';
   }
@@ -357,7 +369,13 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
     onSelectColor(next.color);
     onSelectAccessory(next.accessory);
   };
-  const mapsToShow = HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode));
+  const mapsToShow =
+    selectedLobbyMode === 'plushie_knockout' || selectedLobbyMode === 'party_cup'
+      ? [
+          ...HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === 'plushie_knockout'),
+          ...HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode !== 'plushie_knockout'),
+        ]
+      : HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === selectedLobbyMode);
   const effectiveTeamMode = teamMode;
   const roster = buildDisplayRoster(players, botCount, effectiveTeamMode).slice(0, 8);
   const canStart = canStartLobbyMatch(players, botCount, isLocalBotRoom);

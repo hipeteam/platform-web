@@ -10,6 +10,9 @@ export type RemappableAction =
   | 'skill'
   | 'ultimate'
   | 'headbutt'
+  | 'block'
+  | 'crouch'
+  | 'wake_up'
   | 'kick'
   | 'haunt'
   | 'emote';
@@ -24,6 +27,9 @@ export const REMAP_ACTION_LABELS: Record<RemappableAction, { en: string; vi: str
   skill: { en: 'Skill', vi: 'Chiêu' },
   ultimate: { en: 'Ultimate', vi: 'Tuyệt Kỹ' },
   headbutt: { en: 'Headbutt', vi: 'Cụng Đầu' },
+  block: { en: 'Block / Guard', vi: 'Đỡ Đòn' },
+  crouch: { en: 'Crouch / Duck', vi: 'Cúi Né' },
+  wake_up: { en: 'Wake Up Ally', vi: 'Lay Đồng Đội' },
   kick: { en: 'Kick', vi: 'Đá' },
   haunt: { en: 'Haunt (Ghost)', vi: 'Phá Rối (Ma)' },
   emote: { en: 'Emote Wheel', vi: 'Biểu Cảm' },
@@ -45,6 +51,9 @@ export const DEFAULT_KEYMAP: KeyMap = {
   skill: 'r',
   ultimate: 'F2',
   headbutt: 'c',
+  block: 'b',
+  crouch: 'z',
+  wake_up: 'f',
   kick: 'k',
   haunt: 'h',
   emote: 'Tab',
@@ -148,7 +157,7 @@ export function keyToDisplay(key: string): string {
 
 export const REMAP_ACTIONS: RemappableAction[] = [
   'jump', 'dash', 'punch', 'grab_left', 'grab_right',
-  'drop_weapon', 'skill', 'ultimate', 'headbutt', 'kick', 'haunt', 'emote',
+  'drop_weapon', 'skill', 'ultimate', 'headbutt', 'block', 'crouch', 'wake_up', 'kick', 'haunt', 'emote',
 ];
 
 export function actionToBonkimalsAction(action: RemappableAction): BonkimalsAction {
@@ -162,6 +171,9 @@ export function actionToBonkimalsAction(action: RemappableAction): BonkimalsActi
     case 'skill': return 'skill';
     case 'ultimate': return 'ultimate';
     case 'headbutt': return 'headbutt';
+    case 'block': return 'headbutt';
+    case 'crouch': return 'bump';
+    case 'wake_up': return 'throw';
     case 'kick': return 'kick';
     case 'haunt': return 'haunt';
     case 'emote': return 'skill'; // not used for action, just toggles emote wheel

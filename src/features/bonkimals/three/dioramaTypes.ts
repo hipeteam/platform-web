@@ -113,6 +113,8 @@ export interface LiveRenderFrame {
   /** Active chaos card id (for banner overlay) and ground items. */
   chaosCard?: string | null;
   activeChaosCard?: { id: string; name: string; description: string; rarity: string } | null;
+  /** Optional simulation impact pulse forwarded from WASM/Server HitPause & ScreenShake events. */
+  impactPulse?: { seq: number; hitStopSec: number; trauma: number } | null;
   groundItems?: Array<{
     id: string;
     kind: string;

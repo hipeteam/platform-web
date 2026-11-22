@@ -199,7 +199,11 @@ export const BMInputFlags = {
   BLOCK: 1 << 21,
   ROLL: 1 << 22,
   CROUCH: 1 << 23,
-  ULTIMATE: 1 << 23,
+  LIGHT_ATTACK: 1 << 24,
+  HEAVY_ATTACK: 1 << 25,
+  PARRY: 1 << 26,
+  /** Composite skill-charge flag for Ultimate (never collides with CROUCH bit 23). */
+  ULTIMATE: (1 << 9) | (1 << 16),
 } as const;
 
 export interface ClientInput {

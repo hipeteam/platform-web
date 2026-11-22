@@ -7,6 +7,7 @@ import {
 import type { BonkimalsAction } from '../useBonkimalsSocket';
 import { buildHudFromRoomSnapshot } from '../useRoomMatchLoop';
 import { BMInputFlags, type RoomSnapshot } from '../../transport/roomSnapshot';
+import { DEFAULT_KEYMAP, REMAP_ACTIONS } from '../../lib/bonkimalsKeymap';
 
 function makeActiveState(overrides: Partial<InputControllerState> = {}): InputControllerState {
   return {
@@ -303,5 +304,18 @@ describe('Task 3: Active Mash HUD, Placement Metadata & Party Animals Hotkeys', 
     ctrl.handleKeyDown({ key: 'f', code: 'KeyF' }, state);
     expect(ctrl.getPulseFlags() & BMInputFlags.THROW).not.toBe(0);
     expect(ctrl.getPulseFlags() & BMInputFlags.WAKE_UP).not.toBe(0);
+  });
+
+  it('BMInputFlags.ULTIMATE does not collide with BMInputFlags.CROUCH and keymap supports block, crouch, wake_up', () => {
+    expect(BMInputFlags.CROUCH).toBe(1 << 23);
+    expect((BMInputFlags.ULTIMATE & BMInputFlags.CROUCH) === 0).toBe(true);
+    expect(BMInputFlags.ULTIMATE).not.toBe(0);
+
+    expect(REMAP_ACTIONS).toContain('block');
+    expect(REMAP_ACTIONS).toContain('crouch');
+    expect(REMAP_ACTIONS).toContain('wake_up');
+    expect(DEFAULT_KEYMAP.block).toBe('b');
+    expect(DEFAULT_KEYMAP.crouch).toBe('z');
+    expect(DEFAULT_KEYMAP.wake_up).toBe('f');
   });
 });

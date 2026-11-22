@@ -54,6 +54,9 @@ export function RemapButtons({
       case 'skill': return { en: 'Skill', vi: 'Chiêu' };
       case 'ultimate': return { en: 'Ultimate', vi: 'Tuyệt Kỹ' };
       case 'headbutt': return { en: 'Headbutt', vi: 'Cụng Đầu' };
+      case 'block': return { en: 'Block / Guard', vi: 'Đỡ Đòn' };
+      case 'crouch': return { en: 'Crouch / Duck', vi: 'Cúi Né' };
+      case 'wake_up': return { en: 'Wake Up Ally', vi: 'Lay Đồng Đội' };
       case 'kick': return { en: 'Kick', vi: 'Đá' };
       case 'haunt': return { en: 'Haunt (Ghost)', vi: 'Phá Rối (Ma)' };
       case 'emote': return { en: 'Emote Wheel', vi: 'Biểu Cảm' };

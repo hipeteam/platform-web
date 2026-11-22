@@ -153,6 +153,8 @@ function createMockPlushie3DRig(): Plushie3DRig {
     stopAnimation: () => undefined,
     update: () => undefined,
     dispose: () => undefined,
+    setMorphWeights: () => undefined,
+    getMorphWeights: () => [],
   };
 }
 

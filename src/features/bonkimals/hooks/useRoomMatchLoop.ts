@@ -2,6 +2,7 @@ import React from 'react';
 import { burstConfetti } from '../components/ParticleSystem';
 import type { MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
+import { LocalWasmMatchRunner } from '../lib/localWasmMatchRunner';
 import { mapBmPlayerState, mapRoomSnapshotToLiveFrame, mapPhysicsStateToLiveFrame } from '../lib/snapshotToLiveFrame';
 import { sound } from '../lib/sound';
 import type { PredictedFrame } from '../lib/wasmPrediction';
@@ -139,6 +140,23 @@ export function buildHudFromRoomSnapshot(
   };
 }
 
+function hudToRenderState(hud: MatchHudSnapshot): Partial<GameRenderState> {
+  return {
+    ...hud,
+    placements: (hud.placements ?? []).map((p, idx) => ({
+      player_id: p.player_id,
+      display_name: p.display_name ?? p.player_id,
+      score: p.score ?? 0,
+      safe_rounds: p.safe_rounds ?? 0,
+      rank: p.rank ?? idx + 1,
+    })),
+    playerRoster: (hud.playerRoster ?? []).map((r) => ({
+      ...r,
+      isBot: Boolean(r.isBot),
+    })),
+  };
+}
+
 interface UseRoomMatchLoopOptions {
   isLocalBotRoom: boolean;
   socketStatus: string;
@@ -197,6 +215,8 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   pausedRef.current = paused;
 
   const engineRef = React.useRef<PartyPhysicsEngine | null>(null);
+  const wasmRunnerRef = React.useRef<LocalWasmMatchRunner | null>(null);
+  const localMatchGenRef = React.useRef<number>(0);
   const rafSimRef = React.useRef<number>(0);
   const rafOnlineRef = React.useRef<number>(0);
   const prevDizzyRef = React.useRef<number>(0);
@@ -231,9 +251,14 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
   }, []);
 
   const stopLocalSimulation = React.useCallback(() => {
+    localMatchGenRef.current += 1;
     if (rafSimRef.current) {
       cancelAnimationFrame(rafSimRef.current);
       rafSimRef.current = 0;
+    }
+    if (wasmRunnerRef.current) {
+      wasmRunnerRef.current.dispose();
+      wasmRunnerRef.current = null;
     }
     if (engineRef.current) {
       engineRef.current.dispose();
@@ -401,128 +426,232 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       ];
 
       const effectiveMaxRounds = Math.max(1, Math.min(9, options?.maxRounds ?? HC_CR_ROUNDS));
-      const engine = new PartyPhysicsEngine(
-        lobbyMode as HCGameMode,
-        mapId,
-        simPlayers,
-        meId ?? 'guest_player',
-        effectiveMaxRounds,
-        {
-          botDifficulty: options?.botDifficulty,
-          chaosEnabled: options?.chaosEnabled,
-        },
-      );
-      engine.setArenaScale(arenaScale);
-      engine.startMatch();
-      engineRef.current = engine;
-      liveFrameRef.current = mapPhysicsStateToLiveFrame(engine.getState(), meId);
-      onLocalMatchStarted();
-      sound.play('go');
+      const matchGen = localMatchGenRef.current;
 
-      let lastTs = performance.now();
-      let lastHudSync = 0;
-      let prevPhase = '';
+      const startPartyPhysicsFallback = () => {
+        if (matchGen !== localMatchGenRef.current) return;
+        const engine = new PartyPhysicsEngine(
+          lobbyMode as HCGameMode,
+          mapId,
+          simPlayers,
+          meId ?? 'guest_player',
+          effectiveMaxRounds,
+          {
+            botDifficulty: options?.botDifficulty,
+            chaosEnabled: options?.chaosEnabled,
+          },
+        );
+        engine.setArenaScale(arenaScale);
+        engine.startMatch();
+        engineRef.current = engine;
+        liveFrameRef.current = mapPhysicsStateToLiveFrame(engine.getState(), meId);
+        onLocalMatchStarted();
+        sound.play('go');
 
-      const stepLoop = (now: number) => {
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-        lastTs = now;
-        if (pausedRef.current) {
-          rafSimRef.current = requestAnimationFrame(stepLoop);
-          return;
-        }
-        pollRef.current();
-        const camYaw = camYawRef.current?.current ?? 0;
-        const rotatedMove = rotateInputByCameraYaw(inputRef.current.dx, inputRef.current.dy, camYaw);
+        let lastTs = performance.now();
+        let lastHudSync = 0;
+        let prevPhase = '';
 
-        engine.setLocalInput({
-          ...inputRef.current,
-          dx: rotatedMove.dx,
-          dy: rotatedMove.dy,
-          skill: skillsEnabled ? inputRef.current.skill : false,
-        });
-        engine.step(dt);
-
-        const st = engine.getState();
-        liveFrameRef.current = mapPhysicsStateToLiveFrame(st, meId);
-
-        if (now - lastHudSync >= 200 || st.phase !== prevPhase) {
-          lastHudSync = now;
-          prevPhase = st.phase;
-          const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
-          const remainingSec = Math.ceil(remainingTicks / 60);
-          const allPlayers = Array.from(st.players.values());
-          const sorted = [...allPlayers].sort((a, b) => (b.safeRounds - a.safeRounds) || (b.score - a.score));
-          const me = meId ? st.players.get(meId) : undefined;
-          const aliveCount = allPlayers.filter((p) => p.connected && !p.eliminated).length;
-          const spanX = Math.max(2, st.knockoutZone.maxX - st.knockoutZone.minX);
-          const zoneShrinkPercent = Math.max(0, Math.min(80, Math.round((1 - spanX / 11) * 100)));
-          setRenderState({
-            mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
-            partyCupMode: st.mode === 'party_cup',
-            phase: st.phase,
-            roundNumber: st.roundNumber,
-            maxRounds: st.maxRounds,
-            safeColor: st.safeColor,
-            safeIcon: null,
-            remainingSec,
-            countdownSec: st.phase === 'COUNTDOWN' ? remainingSec : null,
-            chaosCard: st.chaosCard,
-            activeChaosCard: st.activeChaosCard
-              ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
-              : null,
-            mash: me && !me.eliminated && (me.actionState === 'stunned' || Boolean(me.isBeingCarried))
-              ? { presses: me.mashPresses, required: me.mashRequired, remaining: me.mashRemaining }
-              : null,
-            eliminated: !!me?.eliminated,
-            hauntCooldownSec: me?.eliminated ? Math.ceil(me.hauntCooldown) : 0,
-            stamina: me?.stamina ?? 100,
-            maxStamina: 100,
-            dizzy: me && me.dizzyUntil > 0 ? Math.min(100, Math.round(me.dizzyUntil * 40)) : 0,
-            koRemaining: 0,
-            heldItem: me && me.heldItem !== 'none' ? me.heldItem : null,
-            grabLeft: me?.actionState === 'grab' || me?.actionState === 'grab_l',
-            grabRight: me?.actionState === 'grab' || me?.actionState === 'grab_r',
-            zoneShrinkPercent,
-            killFeed: [...st.killFeed],
-            roundWinnerId: st.roundWinnerId,
-            roundWinnerName: st.roundWinnerName,
-            aliveCount,
-            totalCount: allPlayers.length,
-            playerRoster: sorted.map((p) => ({
-              id: p.id,
-              name: p.name,
-              plushieId: p.plushieId,
-              score: p.score,
-              roundWins: p.safeRounds,
-              eliminated: p.eliminated,
-              dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
-              isBot: Boolean(p.isBot),
-            })),
-            placements: sorted.map((p, idx) => ({
-              player_id: p.id,
-              display_name: p.name,
-              score: p.score,
-              safe_rounds: p.safeRounds,
-              rank: idx + 1,
-            })),
-          });
-        }
-
-        if (st.phase !== 'FINISHED') {
-          rafSimRef.current = requestAnimationFrame(stepLoop);
-        } else {
-          sound.play('finish');
-          if (!reducedMotion && arenaContainerRef.current) {
-            burstConfetti(arenaContainerRef.current, 72);
+        const stepLoop = (now: number) => {
+          if (matchGen !== localMatchGenRef.current || engineRef.current !== engine) return;
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+          lastTs = now;
+          if (pausedRef.current) {
+            rafSimRef.current = requestAnimationFrame(stepLoop);
+            return;
           }
-        }
+          pollRef.current();
+          const camYaw = camYawRef.current?.current ?? 0;
+          const rotatedMove = rotateInputByCameraYaw(inputRef.current.dx, inputRef.current.dy, camYaw);
+
+          engine.setLocalInput({
+            ...inputRef.current,
+            dx: rotatedMove.dx,
+            dy: rotatedMove.dy,
+            skill: skillsEnabled ? inputRef.current.skill : false,
+          });
+          engine.step(dt);
+
+          const st = engine.getState();
+          liveFrameRef.current = mapPhysicsStateToLiveFrame(st, meId);
+
+          if (now - lastHudSync >= 200 || st.phase !== prevPhase) {
+            lastHudSync = now;
+            prevPhase = st.phase;
+            const remainingTicks = Math.max(0, st.phaseEndsAt - engine.getTick());
+            const remainingSec = Math.ceil(remainingTicks / 60);
+            const allPlayers = Array.from(st.players.values());
+            const sorted = [...allPlayers].sort((a, b) => (b.safeRounds - a.safeRounds) || (b.score - a.score));
+            const me = meId ? st.players.get(meId) : undefined;
+            const aliveCount = allPlayers.filter((p) => p.connected && !p.eliminated).length;
+            const spanX = Math.max(2, st.knockoutZone.maxX - st.knockoutZone.minX);
+            const zoneShrinkPercent = Math.max(0, Math.min(80, Math.round((1 - spanX / 11) * 100)));
+            setRenderState({
+              mode: st.mode === 'party_cup' ? 'color_rush' : st.mode,
+              partyCupMode: st.mode === 'party_cup',
+              phase: st.phase,
+              roundNumber: st.roundNumber,
+              maxRounds: st.maxRounds,
+              safeColor: st.safeColor,
+              safeIcon: null,
+              remainingSec,
+              countdownSec: st.phase === 'COUNTDOWN' ? remainingSec : null,
+              chaosCard: st.chaosCard,
+              activeChaosCard: st.activeChaosCard
+                ? { id: st.activeChaosCard.id, name: st.activeChaosCard.name, description: st.activeChaosCard.description, rarity: st.activeChaosCard.rarity }
+                : null,
+              mash: me && !me.eliminated && (me.actionState === 'stunned' || Boolean(me.isBeingCarried))
+                ? { presses: me.mashPresses, required: me.mashRequired, remaining: me.mashRemaining }
+                : null,
+              eliminated: !!me?.eliminated,
+              hauntCooldownSec: me?.eliminated ? Math.ceil(me.hauntCooldown) : 0,
+              stamina: me?.stamina ?? 100,
+              maxStamina: 100,
+              dizzy: me && me.dizzyUntil > 0 ? Math.min(100, Math.round(me.dizzyUntil * 40)) : 0,
+              koRemaining: 0,
+              heldItem: me && me.heldItem !== 'none' ? me.heldItem : null,
+              grabLeft: me?.actionState === 'grab' || me?.actionState === 'grab_l',
+              grabRight: me?.actionState === 'grab' || me?.actionState === 'grab_r',
+              zoneShrinkPercent,
+              killFeed: [...st.killFeed],
+              roundWinnerId: st.roundWinnerId,
+              roundWinnerName: st.roundWinnerName,
+              aliveCount,
+              totalCount: allPlayers.length,
+              playerRoster: sorted.map((p) => ({
+                id: p.id,
+                name: p.name,
+                plushieId: p.plushieId,
+                score: p.score,
+                roundWins: p.safeRounds,
+                eliminated: p.eliminated,
+                dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
+                isBot: Boolean(p.isBot),
+              })),
+              placements: sorted.map((p, idx) => ({
+                player_id: p.id,
+                display_name: p.name,
+                score: p.score,
+                safe_rounds: p.safeRounds,
+                rank: idx + 1,
+              })),
+            });
+          }
+
+          if (st.phase !== 'FINISHED') {
+            rafSimRef.current = requestAnimationFrame(stepLoop);
+          } else {
+            sound.play('finish');
+            if (!reducedMotion && arenaContainerRef.current) {
+              burstConfetti(arenaContainerRef.current, 72);
+            }
+          }
+        };
+
+        rafSimRef.current = requestAnimationFrame(stepLoop);
       };
 
-      rafSimRef.current = requestAnimationFrame(stepLoop);
+      void LocalWasmMatchRunner.create({
+        mode: lobbyMode,
+        mapId,
+        meId: meId ?? 'guest_player',
+        maxRounds: effectiveMaxRounds,
+        teamMode,
+        botDifficulty: options?.botDifficulty,
+        players: simPlayers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          plushieId: p.plushieId,
+          color: p.color,
+          accessory: p.accessory,
+          teamId: p.teamId === 'blue' ? 1 : p.teamId === 'red' ? 0 : null,
+          isHost: p.isHost,
+          isLocal: p.isLocal,
+          isBot: p.isBot,
+        })),
+      })
+        .then((runner) => {
+          if (matchGen !== localMatchGenRef.current) {
+            runner.dispose();
+            return;
+          }
+          wasmRunnerRef.current = runner;
+
+          const initial = runner.step(1 / 60);
+          if (initial) {
+            liveFrameRef.current = initial.liveFrame;
+            setRenderState(hudToRenderState(initial.hud));
+          }
+          onLocalMatchStarted();
+          sound.play('go');
+
+          let lastTs = performance.now();
+          let lastHudSync = 0;
+          let prevPhase = initial?.hud.phase ?? '';
+          let lastLookYaw = 0;
+
+          const stepWasmLoop = (now: number) => {
+            if (matchGen !== localMatchGenRef.current || wasmRunnerRef.current !== runner) return;
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+            lastTs = now;
+            if (pausedRef.current) {
+              rafSimRef.current = requestAnimationFrame(stepWasmLoop);
+              return;
+            }
+
+            const polled = pollRef.current();
+            const camYaw = camYawRef.current?.current ?? 0;
+            const { dx, dy } = rotateInputByCameraYaw(polled.dx, polled.dy, camYaw);
+            const flags = skillsEnabled ? polled.flags : polled.flags & ~BMInputFlags.SKILL;
+            if (Math.hypot(dx, dy) > 0.05) lastLookYaw = Math.atan2(dx, dy);
+
+            runner.setLocalInput(dx, dy, flags, lastLookYaw);
+            const out = runner.step(dt);
+            if (!out) return;
+
+            liveFrameRef.current = out.liveFrame;
+
+            for (const ev of out.events) {
+              if (ev && typeof ev === 'object') {
+                if ('HitPause' in ev) {
+                  rumble('hit');
+                } else if ('ScreenShake' in ev) {
+                  const shake = (ev as { ScreenShake?: { intensity?: number } }).ScreenShake;
+                  rumble((shake?.intensity ?? 0) >= 0.7 ? 'explosion' : 'hit');
+                }
+              }
+            }
+            if (out.hud.koRemaining > 0 && prevKoRef.current <= 0) {
+              rumble('ko');
+            }
+            prevKoRef.current = out.hud.koRemaining;
+
+            if (now - lastHudSync >= 200 || out.hud.phase !== prevPhase) {
+              lastHudSync = now;
+              prevPhase = out.hud.phase;
+              setRenderState(hudToRenderState(out.hud));
+            }
+
+            if (out.hud.phase !== 'FINISHED') {
+              rafSimRef.current = requestAnimationFrame(stepWasmLoop);
+            } else {
+              sound.play('finish');
+              if (!reducedMotion && arenaContainerRef.current) {
+                burstConfetti(arenaContainerRef.current, 72);
+              }
+            }
+          };
+
+          rafSimRef.current = requestAnimationFrame(stepWasmLoop);
+        })
+        .catch(() => {
+          startPartyPhysicsFallback();
+        });
     },
     [
-      arenaContainerRef, inputRef, liveFrameRef, meId, onLocalMatchStarted, reducedMotion,
-      selectedAccessory, selectedColor, selectedPlushieId, setRenderState, skillsEnabled, stopLocalSimulation,
+      arenaContainerRef, arenaScale, inputRef, liveFrameRef, meId, onLocalMatchStarted, reducedMotion,
+      rumble, selectedAccessory, selectedColor, selectedPlushieId, setRenderState, skillsEnabled,
+      stopLocalSimulation,
     ],
   );
 

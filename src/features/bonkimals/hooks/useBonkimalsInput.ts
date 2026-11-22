@@ -71,6 +71,8 @@ export const MOUSE_GRAB_HOLD_MS = 150;
 export const DROPKICK_JUMP_WINDOW_MS = 350;
 /** Throttle interval for Mouse Wheel Headbutt / Commando Roll. */
 export const WHEEL_HEADBUTT_THROTTLE_MS = 220;
+/** Drag distance threshold separating RMB tap (Kick/Throw) from Right-Drag camera orbit. */
+export const CAMERA_DRAG_THRESHOLD_PX = 6;
 
 const RUMBLE_PRESETS: Record<
   'hit' | 'ko' | 'explosion' | 'grab' | 'throw' | 'slap' | 'charged_punch',
@@ -166,6 +168,9 @@ export interface PointerEventLike {
   button: number;
   pointerType?: string;
   shiftKey?: boolean;
+  clientX?: number;
+  clientY?: number;
+  isPointerLocked?: boolean;
   target?: unknown;
   preventDefault?: () => void;
 }
@@ -217,6 +222,7 @@ export interface BonkimalsInputController {
   handleKeyDown: (e: KeyboardEventLike, state: InputControllerState) => void;
   handleKeyUp: (e: KeyboardEventLike) => void;
   handleArenaPointerDown: (e: PointerEventLike, state: InputControllerState) => void;
+  handlePointerMove?: (e: PointerEventLike) => void;
   handlePointerUp: (e: PointerEventLike) => void;
   handleArenaWheel: (e: WheelEventLike, state: InputControllerState) => void;
   handleArenaContextMenu: (e: ContextMenuEventLike, state: InputControllerState) => void;
@@ -275,6 +281,12 @@ export function createBonkimalsInputController(
   let lastPunchHand: 'left' | 'right' = 'left';
   let lastJumpAtMs: number | null = null;
   let lastWheelAtMs: number | null = null;
+  let rmbPending: {
+    startX: number;
+    startY: number;
+    maxDist: number;
+    stateSnapshot: InputControllerState;
+  } | null = null;
 
   const pulseLocalBool = (key: keyof LocalEngineInput, durationMs = 150) => {
     if (typeof input[key] !== 'boolean') return;
@@ -618,30 +630,28 @@ export function createBonkimalsInputController(
     // 1) Hold LMB + Click RMB -> Throw
     // 2) Spacebar + Click RMB (within 350ms window) -> Drop Kick
     // 3) Otherwise -> Kick
+    // When NOT pointer-locked (and coordinates are present), defer until pointerup
+    // so dragging >= CAMERA_DRAG_THRESHOLD_PX orbits the camera without triggering kick.
     if (e.button === 2) {
-      if (isLmbHeldOrGrabbing(state)) {
-        const lmbEntry = mouseButtons.get(0);
-        if (lmbEntry) {
-          lmbEntry.consumedByCombo = true;
-          if (lmbEntry.timerId !== null) {
-            cancelTimeout(lmbEntry.timerId);
-            lmbEntry.timerId = null;
-          }
-        }
-        setHoldAction(BMInputFlags.GRAB_LEFT, false);
-        setHoldAction(BMInputFlags.GRAB_RIGHT, false);
-        emitAction('throw');
+      const pointerLocked =
+        e.isPointerLocked ?? (typeof document !== 'undefined' && Boolean(document.pointerLockElement));
+      const hasCoords =
+        typeof e.clientX === 'number' &&
+        Number.isFinite(e.clientX) &&
+        typeof e.clientY === 'number' &&
+        Number.isFinite(e.clientY);
+
+      if (!pointerLocked && hasCoords) {
+        rmbPending = {
+          startX: e.clientX!,
+          startY: e.clientY!,
+          maxDist: 0,
+          stateSnapshot: { ...state },
+        };
         return;
       }
 
-      const currentMs = now();
-      if (lastJumpAtMs !== null && currentMs - lastJumpAtMs <= DROPKICK_JUMP_WINDOW_MS) {
-        lastJumpAtMs = null;
-        emitAction('dropkick');
-        return;
-      }
-
-      emitAction('kick');
+      executeRightClickAction(state);
       return;
     }
 
@@ -671,7 +681,57 @@ export function createBonkimalsInputController(
     }
   };
 
+  const executeRightClickAction = (state: InputControllerState) => {
+    if (isLmbHeldOrGrabbing(state)) {
+      const lmbEntry = mouseButtons.get(0);
+      if (lmbEntry) {
+        lmbEntry.consumedByCombo = true;
+        if (lmbEntry.timerId !== null) {
+          cancelTimeout(lmbEntry.timerId);
+          lmbEntry.timerId = null;
+        }
+      }
+      setHoldAction(BMInputFlags.GRAB_LEFT, false);
+      setHoldAction(BMInputFlags.GRAB_RIGHT, false);
+      emitAction('throw');
+      return;
+    }
+
+    const currentMs = now();
+    if (lastJumpAtMs !== null && currentMs - lastJumpAtMs <= DROPKICK_JUMP_WINDOW_MS) {
+      lastJumpAtMs = null;
+      emitAction('dropkick');
+      return;
+    }
+
+    emitAction('kick');
+  };
+
+  const handlePointerMove = (e: PointerEventLike) => {
+    if (!rmbPending) return;
+    if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number') return;
+    const dist = Math.hypot(e.clientX - rmbPending.startX, e.clientY - rmbPending.startY);
+    if (dist > rmbPending.maxDist) {
+      rmbPending.maxDist = dist;
+    }
+  };
+
   const handlePointerUp = (e: PointerEventLike) => {
+    if (e.button === 2) {
+      if (!rmbPending) return;
+      const pending = rmbPending;
+      rmbPending = null;
+      if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        const endDist = Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY);
+        if (endDist > pending.maxDist) {
+          pending.maxDist = endDist;
+        }
+      }
+      if (pending.maxDist < CAMERA_DRAG_THRESHOLD_PX) {
+        executeRightClickAction(pending.stateSnapshot);
+      }
+      return;
+    }
     if (e.button !== 0) return;
     const entry = mouseButtons.get(0);
     if (!entry) return;
@@ -736,6 +796,7 @@ export function createBonkimalsInputController(
     punchStartMs = null;
     lastJumpAtMs = null;
     lastWheelAtMs = null;
+    rmbPending = null;
     input.bump = false;
     input.dash = false;
     input.grab = false;
@@ -763,6 +824,7 @@ export function createBonkimalsInputController(
     handleKeyDown,
     handleKeyUp,
     handleArenaPointerDown,
+    handlePointerMove,
     handlePointerUp,
     handleArenaWheel,
     handleArenaContextMenu,
@@ -1101,6 +1163,9 @@ export function useBonkimalsInput({
     const onPointerDown = (e: PointerEvent) => {
       controller.handleArenaPointerDown(e, stateRef.current);
     };
+    const onPointerMove = (e: PointerEvent) => {
+      controller.handlePointerMove?.(e);
+    };
     const onPointerUp = (e: PointerEvent) => {
       controller.handlePointerUp(e);
     };
@@ -1115,6 +1180,7 @@ export function useBonkimalsInput({
     };
 
     el.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
     el.addEventListener('wheel', onWheel, { passive: true });
@@ -1122,6 +1188,7 @@ export function useBonkimalsInput({
 
     return () => {
       el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
       el.removeEventListener('wheel', onWheel);

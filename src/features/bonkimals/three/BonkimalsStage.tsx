@@ -15,6 +15,7 @@ import { ArenaRenderer, getFloorSurfaceYByMapId } from './ArenaRenderer';
 import { VfxSystem } from './VfxSystem';
 import { createSoftShadowTexture, StageActorManager } from './StageActorManager';
 import { shortestAngleDiff, worldToScene, type BonkimalsDiorama3DProps } from './dioramaTypes';
+import { CAMERA_DRAG_THRESHOLD_PX } from '../hooks/useBonkimalsInput';
 
 const DEMO_BOTS = [
   { id: 'demo_bo', plushieId: 'bo', phase: 0 },
@@ -173,14 +174,81 @@ export function BonkimalsStage({
     window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
     window.addEventListener('keydown', unlockOnce, { once: true, passive: true });
 
-    const onMouseMove = (e: MouseEvent) => {
-      if (modeRef.current !== 'match' || pausedRef.current) return;
-      stageCam.applyOrbitDelta(e.movementX, e.movementY, cameraSensRef.current);
+    const syncCameraYaw = () => {
       if (cameraYawPropRef.current) {
         cameraYawPropRef.current.current = stageCam.getOrbitYaw();
       }
     };
-    window.addEventListener('mousemove', onMouseMove, { passive: true });
+
+    const orbitDrag = {
+      active: false,
+      button: -1,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      engaged: false,
+    };
+
+    const onStagePointerDown = (e: PointerEvent) => {
+      if (modeRef.current !== 'match' || pausedRef.current) return;
+      if (e.pointerType === 'touch') return;
+      if (e.button === 2 || e.button === 1) {
+        orbitDrag.active = true;
+        orbitDrag.button = e.button;
+        orbitDrag.startX = e.clientX;
+        orbitDrag.startY = e.clientY;
+        orbitDrag.lastX = e.clientX;
+        orbitDrag.lastY = e.clientY;
+        orbitDrag.engaged = false;
+      }
+    };
+
+    const onStagePointerMove = (e: PointerEvent) => {
+      if (modeRef.current !== 'match' || pausedRef.current) return;
+      const isPointerLocked = typeof document !== 'undefined' && document.pointerLockElement === canvas;
+      if (isPointerLocked) {
+        stageCam.applyOrbitDelta(e.movementX, e.movementY, cameraSensRef.current);
+        syncCameraYaw();
+        return;
+      }
+      if (!orbitDrag.active) return;
+      if (!orbitDrag.engaged) {
+        const dist = Math.hypot(e.clientX - orbitDrag.startX, e.clientY - orbitDrag.startY);
+        if (dist < CAMERA_DRAG_THRESHOLD_PX) return;
+        orbitDrag.engaged = true;
+      }
+      const dx = e.clientX - orbitDrag.lastX;
+      const dy = e.clientY - orbitDrag.lastY;
+      orbitDrag.lastX = e.clientX;
+      orbitDrag.lastY = e.clientY;
+      stageCam.applyOrbitDelta(dx, dy, cameraSensRef.current);
+      syncCameraYaw();
+    };
+
+    const resetOrbitDrag = (e?: PointerEvent) => {
+      if (e && orbitDrag.active && e.button !== orbitDrag.button) return;
+      orbitDrag.active = false;
+      orbitDrag.engaged = false;
+      orbitDrag.button = -1;
+    };
+
+    const onOrbitKeyDown = (e: KeyboardEvent) => {
+      if (modeRef.current !== 'match' || pausedRef.current) return;
+      if (e.code === 'Backquote' || e.code === 'Home') {
+        stageCam.resetOrbit();
+        syncCameraYaw();
+      }
+    };
+
+    const onOrbitBlur = () => resetOrbitDrag();
+
+    container.addEventListener('pointerdown', onStagePointerDown, { passive: true });
+    window.addEventListener('pointermove', onStagePointerMove, { passive: true });
+    window.addEventListener('pointerup', resetOrbitDrag, { passive: true });
+    window.addEventListener('pointercancel', resetOrbitDrag, { passive: true });
+    window.addEventListener('blur', onOrbitBlur, { passive: true });
+    window.addEventListener('keydown', onOrbitKeyDown, { passive: true });
 
     const updateSize = () => pipeline.resize(container.clientWidth, container.clientHeight);
     updateSize();
@@ -379,7 +447,12 @@ export function BonkimalsStage({
       ro.disconnect();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
-      window.removeEventListener('mousemove', onMouseMove);
+      container.removeEventListener('pointerdown', onStagePointerDown);
+      window.removeEventListener('pointermove', onStagePointerMove);
+      window.removeEventListener('pointerup', resetOrbitDrag);
+      window.removeEventListener('pointercancel', resetOrbitDrag);
+      window.removeEventListener('blur', onOrbitBlur);
+      window.removeEventListener('keydown', onOrbitKeyDown);
       spatialAudio.stopBgm();
       if (lobbyRig) { scene.remove(lobbyRig.group); lobbyRig.dispose(); }
       actorMgr.clearAll();
@@ -414,7 +487,13 @@ export function BonkimalsStage({
     if (mode !== 'match' || paused) return;
     const canvas = canvasRef.current;
     if (!canvas || typeof document === 'undefined') return;
-    if (document.pointerLockElement !== canvas) {
+    if (document.pointerLockElement === canvas) {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // ignore pointer-lock release errors
+      }
+    } else {
       try {
         void canvas.requestPointerLock?.();
       } catch {

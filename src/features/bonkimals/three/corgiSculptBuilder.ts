@@ -646,6 +646,8 @@ export function buildSculptedPlushieRig(
       ownedGeometries.forEach((g) => g.dispose());
       ownedMaterials.forEach((m) => m.dispose());
     },
+    setMorphWeights: () => {},
+    getMorphWeights: () => [],
   };
 
   return rig;

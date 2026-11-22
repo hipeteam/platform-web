@@ -139,6 +139,19 @@ export class WasmWorld {
         return this;
     }
     /**
+     * @param {number} mode
+     * @param {number} map_id
+     * @param {number} max_rounds
+     * @param {number} round_duration
+     * @param {bigint} seed
+     * @param {boolean} team_mode
+     * @returns {WasmWorld}
+     */
+    static new_with_mode(mode, map_id, max_rounds, round_duration, seed, team_mode) {
+        const ret = wasm.wasmworld_new_with_mode(mode, map_id, max_rounds, round_duration, seed, team_mode);
+        return WasmWorld.__wrap(ret);
+    }
+    /**
      * @param {string} player_snapshot_json
      */
     reconcile_player(player_snapshot_json) {
@@ -212,6 +225,40 @@ export class WasmWorld {
             var v1 = getArrayU8FromWasm0(r0, r1).slice();
             wasm.__wbindgen_export(r0, r1 * 1, 1);
             return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @param {string} player_id
+     * @param {string | null} [color]
+     * @param {string | null} [accessory]
+     * @param {number | null} [team_id]
+     */
+    set_player_customization(player_id, color, accessory, team_id) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val4 = +(isLikeNone(team_id) ? 0xFFFFFF : team_id);
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passStringToWasm0(player_id, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(color) ? 0 : passStringToWasm0(color, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = isLikeNone(accessory) ? 0 : passStringToWasm0(accessory, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.wasmworld_set_player_customization(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, val4);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -314,6 +361,36 @@ export class WasmWorld {
             wasm.__wbindgen_export(deferred3_0, deferred3_1, 1);
         }
     }
+    /**
+     * @param {string} inputs_json
+     * @returns {string}
+     */
+    step_with_events(inputs_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passStringToWasm0(inputs_json, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.wasmworld_step_with_events(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr2 = r0;
+            var len2 = r1;
+            if (r3) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(r2);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred3_0, deferred3_1, 1);
+        }
+    }
 }
 if (Symbol.dispose) WasmWorld.prototype[Symbol.dispose] = WasmWorld.prototype.free;
 function __wbg_get_imports() {
@@ -392,6 +469,10 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function isLikeNone(x) {
+    return x === undefined || x === null;
 }
 
 function passArray8ToWasm0(arg, malloc) {

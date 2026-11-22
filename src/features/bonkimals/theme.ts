@@ -34,20 +34,20 @@ export const MEDAL_COLORS: Record<number, string> = {
 
 /** 14 Bonkimals Plushie Characters — each with unique personality & visual identity. */
 export const PLUSHIES: readonly PlushieDef[] = [
-  { id: 'bo',    name: 'Bơ',     species: 'Corgi',       emoji: '🐶', color: '#D4A574', accent: '#8B5E3C', personality: 'bouncy',    desc: 'Tai cụp nảy tưng tưng, mông lắc khi chạy',      skinType: 'fur'     },
-  { id: 'miu',   name: 'Miu',    species: 'Mèo Tam Thể', emoji: '🐱', color: '#F5D6BA', accent: '#D4A574', personality: 'sly',       desc: 'Đuôi dài uốn lượn, mắt tinh nghịch',            skinType: 'fur'     },
-  { id: 'mochi', name: 'Mochi',  species: 'Thỏ Trắng',   emoji: '🐰', color: '#FFFFFF', accent: '#FFB3D9', personality: 'energetic', desc: 'Hai tai dài vẫy trễ theo quán tính',             skinType: 'fur'     },
-  { id: 'bep',   name: 'Bếp',    species: 'Vịt Vàng',    emoji: '🐥', color: '#FFD43B', accent: '#E67700', personality: 'waddler',   desc: 'Bước đi lạch bạch nghiêng trái/phải',           skinType: 'feather' },
-  { id: 'com',   name: 'Cốm',    species: 'Ếch Xanh',    emoji: '🐸', color: '#51CF66', accent: '#2B8A3E', personality: 'panicker',  desc: 'Phồng má khi lấy đà húc bụng',                  skinType: 'smooth'  },
-  { id: 'bong',  name: 'Xù',     species: 'Gấu Trúc Đỏ', emoji: '🐼', color: '#E87A5C', accent: '#C92A2A', personality: 'fluffy',    desc: 'Đuôi xù kẻ sọc rất dễ nhận diện',               skinType: 'fur'     },
-  { id: 'hatde', name: 'Hạt Dẻ', species: 'Capybara',    emoji: '🐹', color: '#B8956A', accent: '#8B6B4A', personality: 'chill',     desc: 'Đợi đội quả quýt trên đầu, biểu cảm ngơ ngác',  skinType: 'fur'     },
-  { id: 'bu',    name: 'Bự',     species: 'Khủng Long',  emoji: '🦖', color: '#74C0FC', accent: '#4DABF7', personality: 'gentle',    desc: 'Hàng gai lưng bằng vải nỉ tròn',                skinType: 'smooth'  },
-  { id: 'bang',  name: 'Băng',   species: 'Chim Cánh Cụt', emoji: '🐧', color: '#72C7E5', accent: '#315A7D', personality: 'waddler',   desc: 'Bụng trắng, cánh ngắn và mỏ cam mềm',           skinType: 'feather' },
-  { id: 'suong', name: 'Sương',  species: 'Cáo Tuyết',   emoji: '🦊', color: '#D9E5F0', accent: '#8198B0', personality: 'swift',     desc: 'Tai nhọn, mõm sáng và đuôi bông lớn',           skinType: 'fur'     },
-  { id: 'gai',   name: 'Gai',    species: 'Nhím',        emoji: '🦔', color: '#D8B182', accent: '#6B4E3D', personality: 'guarded',   desc: 'Lưng phủ gai nỉ tròn, mặt kem hiền',            skinType: 'fur'     },
-  { id: 'bot',   name: 'Bọt',    species: 'Hải Cẩu',     emoji: '🦭', color: '#CFEAF0', accent: '#5795A5', personality: 'bubbly',    desc: 'Thân tròn mượt, ria ngắn và vây mềm',           skinType: 'smooth'  },
-  { id: 'li',    name: 'Lì',     species: 'Rái Cá',      emoji: '🦦', color: '#9A674A', accent: '#F0D1A8', personality: 'playful',   desc: 'Yếm kem, tai nhỏ và chiếc đuôi dài',            skinType: 'fur'     },
-  { id: 'mai',   name: 'Mai',    species: 'Rùa',         emoji: '🐢', color: '#6FBC9A', accent: '#3D7058', personality: 'steady',    desc: 'Mai xanh bo tròn, chân ngắn và đầu nhỏ',        skinType: 'smooth'  },
+  { id: 'bo',    name: 'Bơ',     species: 'Corgi',       emoji: '🐶', color: '#D4A574', accent: '#8B5E3C', personality: 'bouncy',    desc: 'Tai cụp nảy tưng tưng, mông lắc khi chạy',      skinType: 'fur',     voicePitch: 0.92, weightClass: 'medium' },
+  { id: 'miu',   name: 'Miu',    species: 'Mèo Tam Thể', emoji: '🐱', color: '#F5D6BA', accent: '#D4A574', personality: 'sly',       desc: 'Đuôi dài uốn lượn, mắt tinh nghịch',            skinType: 'fur',     voicePitch: 1.05, weightClass: 'light' },
+  { id: 'mochi', name: 'Mochi',  species: 'Thỏ Trắng',   emoji: '🐰', color: '#FFFFFF', accent: '#FFB3D9', personality: 'energetic', desc: 'Hai tai dài vẫy trễ theo quán tính',             skinType: 'fur',     voicePitch: 1.35, weightClass: 'light' },
+  { id: 'bep',   name: 'Bếp',    species: 'Vịt Vàng',    emoji: '🐥', color: '#FFD43B', accent: '#E67700', personality: 'waddler',   desc: 'Bước đi lạch bạch nghiêng trái/phải',           skinType: 'feather', voicePitch: 1.25, weightClass: 'light' },
+  { id: 'com',   name: 'Cốm',    species: 'Ếch Xanh',    emoji: '🐸', color: '#51CF66', accent: '#2B8A3E', personality: 'panicker',  desc: 'Phồng má khi lấy đà húc bụng',                  skinType: 'smooth',  voicePitch: 1.15, weightClass: 'medium' },
+  { id: 'bong',  name: 'Xù',     species: 'Gấu Trúc Đỏ', emoji: '🐼', color: '#E87A5C', accent: '#C92A2A', personality: 'fluffy',    desc: 'Đuôi xù kẻ sọc rất dễ nhận diện',               skinType: 'fur',     voicePitch: 0.85, weightClass: 'heavy' },
+  { id: 'hatde', name: 'Hạt Dẻ', species: 'Capybara',    emoji: '🐹', color: '#B8956A', accent: '#8B6B4A', personality: 'chill',     desc: 'Đợi đội quả quýt trên đầu, biểu cảm ngơ ngác',  skinType: 'fur',     voicePitch: 0.75, weightClass: 'heavy' },
+  { id: 'bu',    name: 'Bự',     species: 'Khủng Long',  emoji: '🦖', color: '#74C0FC', accent: '#4DABF7', personality: 'gentle',    desc: 'Hàng gai lưng bằng vải nỉ tròn',                skinType: 'smooth',  voicePitch: 0.65, weightClass: 'heavy' },
+  { id: 'bang',  name: 'Băng',   species: 'Chim Cánh Cụt', emoji: '🐧', color: '#72C7E5', accent: '#315A7D', personality: 'waddler',   desc: 'Bụng trắng, cánh ngắn và mỏ cam mềm',           skinType: 'feather', voicePitch: 1.0,  weightClass: 'medium' },
+  { id: 'suong', name: 'Sương',  species: 'Cáo Tuyết',   emoji: '🦊', color: '#D9E5F0', accent: '#8198B0', personality: 'swift',     desc: 'Tai nhọn, mõm sáng và đuôi bông lớn',           skinType: 'fur',     voicePitch: 1.1,  weightClass: 'light' },
+  { id: 'gai',   name: 'Gai',    species: 'Nhím',        emoji: '🦔', color: '#D8B182', accent: '#6B4E3D', personality: 'guarded',   desc: 'Lưng phủ gai nỉ tròn, mặt kem hiền',            skinType: 'fur',     voicePitch: 0.95, weightClass: 'medium' },
+  { id: 'bot',   name: 'Bọt',    species: 'Hải Cẩu',     emoji: '🦭', color: '#CFEAF0', accent: '#5795A5', personality: 'bubbly',   desc: 'Thân tròn mượt, ria ngắn và vây mềm',           skinType: 'smooth', voicePitch: 1.2, weightClass: 'light' },
+  { id: 'li',    name: 'Lì',     species: 'Rái Cá',      emoji: '🦦', color: '#9A674A', accent: '#F0D1A8', personality: 'playful',   desc: 'Yếm kem, tai nhỏ và chiếc đuôi dài',            skinType: 'fur',     voicePitch: 1.05, weightClass: 'medium' },
+  { id: 'mai',   name: 'Mai',    species: 'Rùa',         emoji: '🐢', color: '#6FBC9A', accent: '#3D7058', personality: 'steady',    desc: 'Mai xanh bo tròn, chân ngắn và đầu nhỏ',        skinType: 'smooth',  voicePitch: 0.8,  weightClass: 'heavy' },
 ];
 
 /** Strictly bipedal, quality-gated plushies (8 original SDF + Sketchfab bipedal penguin bang). */
@@ -79,6 +79,10 @@ export interface PlushieDef {
   desc: string;
   /** Skin type controls fur/feather shell rendering in 3D geometric mode. */
   skinType: 'fur' | 'smooth' | 'feather';
+  /** Voice pitch multiplier for species-specific vocal reactions (1.0 = neutral). */
+  voicePitch: number;
+  /** Weight class — affects knockback resistance, jump height, throw difficulty. */
+  weightClass: 'light' | 'medium' | 'heavy';
 }
 
 export type PlushiePersonality =

@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { StageErrorBoundary } from '../../components/StageErrorBoundary';
-import { ArenaRenderer } from '../ArenaRenderer';
+import { ArenaRenderer, getActiveFloorSurfaceY } from '../ArenaRenderer';
+import { StageActorManager, createSoftShadowTexture } from '../StageActorManager';
 import { StageCamera } from '../StageCamera';
 import { worldToScene } from '../dioramaTypes';
+import { VfxSystem } from '../VfxSystem';
 
 describe('Bonkimals Phase A: StageCamera, bright arena sky, and StageErrorBoundary', () => {
   it('StageCamera.updateMatch never produces NaN when activeCount=0 / Infinity bounds and recovers from NaN state', () => {
@@ -190,5 +192,166 @@ describe('Bonkimals Phase A: StageCamera, bright arena sky, and StageErrorBounda
       );
     }
     expect(camera.position.y).toBeGreaterThanOrEqual(1.8);
+  });
+
+  it('StageActorManager returns raw local player world coords as focusX/focusZ (not scaled by 0.25)', () => {
+    const scene = new THREE.Scene();
+    const shadowGeo = new THREE.PlaneGeometry(1, 1);
+    const mgr = new StageActorManager(scene, shadowGeo, createSoftShadowTexture());
+    const vfx = new VfxSystem(scene);
+    const cam = new StageCamera();
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
+    const container = { clientWidth: 1280, clientHeight: 720 } as HTMLElement;
+
+    const framing = mgr.syncMatchPlayers(
+      [
+        {
+          id: 'p1',
+          name: 'Me',
+          plushieId: 'bo',
+          color: null,
+          accessory: 'none',
+          isMe: true,
+          x: 10,
+          y: 4,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          yaw: 0,
+          actionState: 'idle',
+          eliminated: false,
+          koRemaining: 0,
+          dizzy: 0,
+          squashY: 1,
+          grabLeft: false,
+          grabRight: false,
+          carriedPlayerId: null,
+          stamina: 100,
+          heldItem: '',
+        },
+      ],
+      false,
+      '3d-glb',
+      1 / 60,
+      1 / 60,
+      1.0,
+      false,
+      camera,
+      container,
+      null,
+      { isMobile: false, reducedMotion: false },
+      vfx,
+      cam,
+      'plushie_knockout',
+    );
+
+    const expected = worldToScene(10, 4);
+    expect(Math.abs(framing.focusX - expected.sx)).toBeLessThan(0.1);
+    expect(Math.abs(framing.focusZ - expected.sz)).toBeLessThan(0.1);
+
+    mgr.clearAll();
+    vfx.dispose();
+    shadowGeo.dispose();
+  });
+
+  it('StageActorManager uses 1:1 vertical heightOffset and skips fake chassis roll when rigPoses present', () => {
+    const scene = new THREE.Scene();
+    const shadowGeo = new THREE.PlaneGeometry(1, 1);
+    const mgr = new StageActorManager(scene, shadowGeo, createSoftShadowTexture());
+    const vfx = new VfxSystem(scene);
+    const cam = new StageCamera();
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
+    const container = { clientWidth: 1280, clientHeight: 720 } as HTMLElement;
+
+    const rigPoses28: Array<[number, number, number, number]> = Array.from({ length: 28 }, () => [0, 0, 0, 1]);
+
+    // Pre-create actor and populate bonesByName so PlushieRigV2 enters hasPhysicsRig path
+    const preActor = mgr.getOrCreateActor(
+      'p1',
+      'bo',
+      null,
+      'none',
+      'Me',
+      true,
+      true,
+      '3d-glb',
+      null,
+      { isMobile: false, reducedMotion: false },
+    );
+    preActor.z = 2.0;
+    preActor.prevZ = 2.0;
+    if (preActor.rigV2) {
+      const rigInternal = preActor.rigV2 as unknown as { bonesByName: Record<string, THREE.Object3D> };
+      rigInternal.bonesByName = { pelvis: new THREE.Bone() };
+    }
+
+    mgr.syncMatchPlayers(
+      [
+        {
+          id: 'p1',
+          name: 'Me',
+          plushieId: 'bo',
+          color: null,
+          accessory: 'none',
+          isMe: true,
+          x: 6,
+          y: 4,
+          z: 2.0,
+          vx: 3.5,
+          vy: 0,
+          yaw: 0,
+          actionState: 'run',
+          eliminated: false,
+          koRemaining: 0,
+          dizzy: 0,
+          squashY: 1,
+          grabLeft: false,
+          grabRight: false,
+          carriedPlayerId: null,
+          stamina: 100,
+          heldItem: '',
+          rigPoses: rigPoses28,
+        },
+      ],
+      false,
+      '3d-glb',
+      1 / 60,
+      1 / 60,
+      1.0,
+      false,
+      camera,
+      container,
+      null,
+      { isMobile: false, reducedMotion: false },
+      vfx,
+      cam,
+      'plushie_knockout',
+    );
+
+    const actor = mgr.actors.get('p1')!;
+    const floorY = getActiveFloorSurfaceY('plushie_knockout');
+    expect(actor.rig.group.position.y).toBeCloseTo(floorY + 2.0, 3);
+    expect(Math.abs(actor.rig.group.rotation.x)).toBeLessThan(1e-4);
+    expect(Math.abs(actor.rig.group.rotation.z)).toBeLessThan(1e-4);
+
+    // Also verify PlushieRigV2.updateFrame skips applyProceduralActionPose when rigPoses is present
+    // (when bonesByName is populated, group.position.y stays 0 instead of procedural bounce)
+    if (actor.rigV2) {
+      const rigInternal = actor.rigV2 as unknown as { bonesByName: Record<string, THREE.Object3D> };
+      rigInternal.bonesByName = { pelvis: new THREE.Bone() };
+      actor.rigV2.group.position.set(0, 0, 0);
+      actor.rigV2.updateFrame({
+        dt: 1 / 60,
+        timeSec: 0.5,
+        actionState: 'run',
+        speed: 4.0,
+        rigPoses: rigPoses28,
+      });
+      expect(actor.rigV2.group.position.y).toBe(0);
+    }
+
+    mgr.clearAll();
+    vfx.dispose();
+    shadowGeo.dispose();
   });
 });

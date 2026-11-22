@@ -7,8 +7,8 @@
  * - public/assets/bonkimals/models/{species}_lod1.glb   (LOD1: <= 1,500 tris)
  * - public/assets/bonkimals/weapons/*.glb                                          (12 weapons + 2 props)
  * - public/assets/bonkimals/accessories/*.glb                                      (5 socket accessories)
- * - public/assets/bonkimals/anim/*.bin + manifest.json                             (43 30fps Tier-1 pose tables)
- * - C:/laragon/www/platform-api/games/bonkimals/maps/anim/*.bin + manifest.json    (exact mirror for bm-sim)
+ * - public/assets/bonkimals/anim/*.bin + manifest.json                             (49 30fps 28-bone pose tables)
+ * - ../platform-api/games/bonkimals/maps/anim/*.bin + manifest.json                (exact mirror for bm-sim)
  * - public/assets/bonkimals/references/*.png                                       (visual bible PNG turnarounds)
  */
 import fs from 'node:fs';
@@ -37,9 +37,9 @@ import {
   ALL_BONES,
   CANONICAL_CLIP_SPECS,
   FPS,
+  GAMEPLAY_28_BONES,
   LEGACY_ALIAS_MAP,
   MORPH_TARGET_NAMES,
-  TIER1_BONES,
   encodePoseTableBinary,
   sampleClipAt30Fps,
 } from './lib/poseAnimations.mjs';
@@ -54,7 +54,7 @@ const WEAPONS_DIR = path.join(ASSETS_DIR, 'weapons');
 const ACCESSORIES_DIR = path.join(ASSETS_DIR, 'accessories');
 const ANIM_WEB_DIR = path.join(ASSETS_DIR, 'anim');
 const REF_DIR = path.join(ASSETS_DIR, 'references');
-const API_ANIM_DIR = 'C:\\laragon\\www\\platform-api\\games\\bonkimals\\maps\\anim';
+const API_ANIM_DIR = path.resolve(WEB_ROOT, '../platform-api/games/bonkimals/maps/anim');
 
 function srgbToLinear(c) {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -408,23 +408,18 @@ async function buildStaticPropGlb(name, spec, io) {
 }
 
 /**
- * Generates shared 30fps Tier-1 pose tables (.bin + manifest.json) into both platform-web and platform-api.
+ * Generates shared 30fps 28-bone pose tables (.bin + v2 manifest.json) into both platform-web and platform-api.
  */
 function exportSharedPoseTables() {
   fs.mkdirSync(ANIM_WEB_DIR, { recursive: true });
   fs.mkdirSync(API_ANIM_DIR, { recursive: true });
 
   const manifest = {
-    format: 'bm-pose-table-v1',
-    endianness: 'little',
-    header: ['frame_count:u32', 'fps:u32', 'bone_count:u32'],
-    headerBytes: 12,
-    quaternionOrder: 'xyzw',
-    quaternionType: 'f32[4]',
+    version: 2,
     fps: FPS,
-    boneCount: TIER1_BONES.length,
-    bones: TIER1_BONES,
-    clips: {},
+    boneCount: GAMEPLAY_28_BONES.length,
+    bones: GAMEPLAY_28_BONES,
+    clips: [],
   };
 
   for (const spec of CANONICAL_CLIP_SPECS) {
@@ -434,25 +429,26 @@ function exportSharedPoseTables() {
     fs.writeFileSync(path.join(ANIM_WEB_DIR, fileName), binBuf);
     fs.writeFileSync(path.join(API_ANIM_DIR, fileName), binBuf);
 
-    manifest.clips[spec.name] = {
+    manifest.clips.push({
+      name: spec.name,
       file: fileName,
       frames: spec.frames,
       fps: FPS,
-      durationSec: Number((spec.frames / FPS).toFixed(4)),
       loop: spec.loop,
       bytes: binBuf.length,
-    };
+    });
   }
 
   const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
   fs.writeFileSync(path.join(ANIM_WEB_DIR, 'manifest.json'), manifestJson);
   fs.writeFileSync(path.join(API_ANIM_DIR, 'manifest.json'), manifestJson);
-  return Object.keys(manifest.clips).length;
+  return manifest.clips.length;
 }
 
 async function copyReferenceSheets() {
   fs.mkdirSync(REF_DIR, { recursive: true });
-  const brainDir = 'C:\\Users\\HiepNC\\.gemini\\antigravity\\brain\\a0e241fc-4707-4bee-81c4-a535a262eb60';
+  const brainDir = process.env.BONKIMALS_REF_SRC_DIR;
+  if (!brainDir) return [];
   const mappings = [
     ['bonkimals_roster_lineup_1794982004348.jpg', 'bonkimals_roster_lineup.png'],
     ['bonkimals_turnaround_sheet_1794982009654.jpg', 'bonkimals_turnaround_sheet.png'],

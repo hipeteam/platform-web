@@ -1,0 +1,421 @@
+import type { MatchHudSnapshot } from '../components/MatchHudOverlay';
+import { buildHudFromRoomSnapshot } from '../hooks/useRoomMatchLoop';
+import type { LiveRenderFrame } from '../three/dioramaTypes';
+import type {
+  BMGameMode,
+  BMMapId,
+  BMPhase,
+  GhostSnapshot,
+  GiantCandySnapshot,
+  GroundItemSnapshot,
+  HazardSnapshot,
+  KnockoutZoneSnapshot,
+  PartyCupStanding,
+  PlayerSnapshot,
+  PodiumEntry,
+  RoomSnapshot,
+} from '../transport/roomSnapshot';
+import type { HCGameMode, HCMapId, HCRoomModeChoice } from '../types';
+import { mapRoomSnapshotToLiveFrame } from './snapshotToLiveFrame';
+import { FIXED_TIMESTEP_SEC, isUuid, mapIdToU8 } from './wasmPrediction';
+
+const MAX_TICKS_PER_FRAME = 4;
+
+const MODE_INDEX: Record<BMGameMode, number> = {
+  plushie_knockout: 0,
+  color_rush: 1,
+  gummy_candy_rush: 2,
+  party_cup: 3,
+};
+
+export function modeToU8(mode: HCGameMode | BMGameMode | HCRoomModeChoice | string): number {
+  if (Object.prototype.hasOwnProperty.call(MODE_INDEX, mode)) {
+    return MODE_INDEX[mode as BMGameMode];
+  }
+  return 0;
+}
+
+export function deterministicSlotUuid(slot: number): string {
+  const clamped = Math.max(1, Math.min(9999, Math.floor(slot)));
+  return `00000000-0000-4000-8000-${String(clamped).padStart(12, '0')}`;
+}
+
+export interface WasmLocalWorld {
+  add_player(
+    player_id: string,
+    name: string,
+    plushie_type: string,
+    is_host: boolean,
+    x: number,
+    y: number,
+    z: number,
+  ): void;
+  add_bot(
+    bot_id: string,
+    name: string,
+    plushie_type: string,
+    difficulty: string,
+    x: number,
+    y: number,
+    z: number,
+  ): void;
+  set_player_customization?(
+    player_id: string,
+    color?: string | null,
+    accessory?: string | null,
+    team_id?: number | null,
+  ): void;
+  start_match(): void;
+  step_with_events(inputs_json: string): string;
+  get_snapshot?(): string;
+  free(): void;
+}
+
+export interface WasmLocalModule {
+  default?: (module_or_path?: unknown) => Promise<unknown>;
+  WasmWorld: {
+    new_with_mode(
+      mode: number,
+      map_id: number,
+      max_rounds: number,
+      round_duration: number,
+      seed: bigint,
+      team_mode: boolean,
+    ): WasmLocalWorld;
+  };
+}
+
+export interface LocalWasmPlayerConfig {
+  id: string;
+  name: string;
+  plushieId: string;
+  color?: string | null;
+  accessory?: string | null;
+  teamId?: number | null;
+  isHost?: boolean;
+  isLocal?: boolean;
+  isBot?: boolean;
+}
+
+export interface LocalWasmMatchConfig {
+  mode: HCGameMode | BMGameMode | HCRoomModeChoice;
+  mapId: HCMapId | BMMapId | string;
+  players: LocalWasmPlayerConfig[];
+  meId: string | null;
+  maxRounds?: number;
+  roundDurationSec?: number;
+  teamMode?: boolean;
+  botDifficulty?: string;
+  seed?: bigint;
+  wasmModule?: WasmLocalModule;
+}
+
+export type SimEventLike =
+  | {
+      HitPause: {
+        duration_ms: number;
+        attacker_id: string;
+        victim_id: string;
+        intensity: number;
+      };
+    }
+  | {
+      ScreenShake: {
+        intensity: number;
+        duration_ms: number;
+        falloff: number;
+        epicenter: [number, number, number];
+      };
+    }
+  | {
+      PhaseChange: {
+        from: BMPhase | string;
+        to: BMPhase | string;
+        round_number: number;
+      };
+    }
+  | {
+      RoundEnd: {
+        round_number: number;
+        winner_id: string | null;
+        podium: PodiumEntry[];
+      };
+    }
+  | {
+      MatchEnd: {
+        winner_id: string | null;
+        podium: PodiumEntry[];
+      };
+    }
+  | Record<string, unknown>;
+
+interface SimSnapshotWire {
+  tick: number;
+  phase: BMPhase;
+  mode: BMGameMode;
+  map_id: BMMapId;
+  round_number: number;
+  round_time_remaining: number;
+  players?: Record<string, PlayerSnapshot>;
+  hazards?: HazardSnapshot[];
+  ground_items?: GroundItemSnapshot[];
+  ghosts?: GhostSnapshot[];
+  podium?: PodiumEntry[];
+  winner_id?: string | null;
+  team_mode?: boolean;
+  safe_color?: string | null;
+  safe_icon?: string | null;
+  tile_grid?: string[][] | null;
+  giant_candy?: GiantCandySnapshot | null;
+  team_scores?: [number, number];
+  knockout_zone?: KnockoutZoneSnapshot | null;
+  active_chaos_card?: string | null;
+  party_cup_standings?: PartyCupStanding[];
+}
+
+interface WasmStepResultWire {
+  snapshot: SimSnapshotWire;
+  events?: SimEventLike[];
+}
+
+export interface LocalWasmStepOutput {
+  liveFrame: LiveRenderFrame;
+  hud: MatchHudSnapshot;
+  events: SimEventLike[];
+}
+
+function simSnapshotToRoomSnapshot(
+  sim: SimSnapshotWire,
+  maxRounds: number,
+): RoomSnapshot {
+  const players = Object.values(sim.players ?? {});
+  return {
+    room_code: 'LOCAL',
+    mode: sim.mode,
+    map_id: sim.map_id,
+    phase: sim.phase,
+    tick: sim.tick,
+    round_number: sim.round_number,
+    max_rounds: maxRounds,
+    win_target: maxRounds,
+    round_time_remaining: sim.round_time_remaining,
+    players,
+    hazards: sim.hazards ?? [],
+    ground_items: sim.ground_items ?? [],
+    ghosts: sim.ghosts ?? [],
+    podium: sim.podium ?? [],
+    winner_id: sim.winner_id ?? null,
+    team_mode: sim.team_mode,
+    safe_color: sim.safe_color ?? null,
+    safe_icon: sim.safe_icon ?? null,
+    tile_grid: sim.tile_grid ?? null,
+    giant_candy: sim.giant_candy ?? null,
+    team_scores: sim.team_scores ?? [0, 0],
+    knockout_zone: sim.knockout_zone ?? null,
+    active_chaos_card: sim.active_chaos_card ?? null,
+    party_cup_standings: sim.party_cup_standings ?? [],
+  };
+}
+
+/**
+ * Runs a complete offline / bot match on the 3D Rapier `bm-sim` WASM engine
+ * (`WasmWorld`) with fixed 60 Hz stepping, deterministic canonical UUIDs,
+ * 28-bone active ragdoll poses, and `SimEvent` forwarding.
+ */
+export class LocalWasmMatchRunner {
+  private world: WasmLocalWorld | null;
+  private readonly localPlayerId: string;
+  private readonly maxRounds: number;
+  private accumulatorSec = 0;
+  private tick = 0;
+  private sequence = 0;
+  private disposed = false;
+  private input = { dx: 0, dy: 0, flags: 0, lookYaw: 0 };
+  private lastOutput: LocalWasmStepOutput | null = null;
+
+  private constructor(
+    world: WasmLocalWorld,
+    localPlayerId: string,
+    maxRounds: number,
+  ) {
+    this.world = world;
+    this.localPlayerId = localPlayerId;
+    this.maxRounds = maxRounds;
+  }
+
+  static async create(config: LocalWasmMatchConfig): Promise<LocalWasmMatchRunner> {
+    const mod =
+      config.wasmModule ??
+      ((await import('../wasm/bm_sim.js')) as unknown as WasmLocalModule);
+    if (typeof mod.default === 'function') {
+      await mod.default();
+    }
+
+    const maxRounds = Math.max(1, Math.min(9, config.maxRounds ?? 5));
+    const roundDuration = config.roundDurationSec ?? 60;
+    const teamMode = Boolean(config.teamMode);
+    const botDifficulty = config.botDifficulty ?? 'medium';
+    const seed = config.seed ?? BigInt(Date.now() & 0x7fffffff);
+
+    const world = mod.WasmWorld.new_with_mode(
+      modeToU8(config.mode),
+      mapIdToU8(config.mapId),
+      maxRounds,
+      roundDuration,
+      seed,
+      teamMode,
+    );
+
+    let nextBotSlot = 2;
+    let localPlayerUuid = deterministicSlotUuid(1);
+
+    const total = Math.max(1, config.players.length);
+    const spawnRadius = total > 1 ? 2.8 : 0;
+
+    try {
+      config.players.forEach((p, idx) => {
+        const angle = (idx / total) * Math.PI * 2;
+        const sx = Math.cos(angle) * spawnRadius;
+        const sy = 1.5;
+        const sz = Math.sin(angle) * spawnRadius;
+
+        const isLocal = Boolean(p.isLocal || (config.meId && p.id === config.meId));
+        let resolvedUuid: string;
+        if (isLocal) {
+          resolvedUuid = isUuid(p.id) ? p.id : deterministicSlotUuid(1);
+          localPlayerUuid = resolvedUuid;
+        } else if (!p.isBot && isUuid(p.id)) {
+          resolvedUuid = p.id;
+        } else {
+          resolvedUuid = deterministicSlotUuid(nextBotSlot);
+          nextBotSlot += 1;
+        }
+
+        if (p.isBot) {
+          world.add_bot(resolvedUuid, p.name, p.plushieId, botDifficulty, sx, sy, sz);
+        } else {
+          world.add_player(
+            resolvedUuid,
+            p.name,
+            p.plushieId,
+            Boolean(p.isHost ?? isLocal),
+            sx,
+            sy,
+            sz,
+          );
+        }
+
+        if (typeof world.set_player_customization === 'function') {
+          world.set_player_customization(
+            resolvedUuid,
+            p.color ?? null,
+            p.accessory ?? null,
+            p.teamId ?? null,
+          );
+        }
+      });
+
+      world.start_match();
+    } catch (err) {
+      try {
+        world.free();
+      } catch {
+        /* ignore cleanup error */
+      }
+      throw err;
+    }
+
+    return new LocalWasmMatchRunner(world, localPlayerUuid, maxRounds);
+  }
+
+  getLocalPlayerId(): string {
+    return this.localPlayerId;
+  }
+
+  setLocalInput(dx: number, dy: number, flags: number, lookYaw: number): void {
+    this.input = { dx, dy, flags, lookYaw };
+  }
+
+  step(dtSec: number): LocalWasmStepOutput | null {
+    if (this.disposed || !this.world) {
+      return null;
+    }
+
+    const safeDt = Number.isFinite(dtSec) ? Math.max(0, Math.min(0.1, dtSec)) : 0;
+    this.accumulatorSec += safeDt;
+
+    let ticks = Math.floor(this.accumulatorSec / FIXED_TIMESTEP_SEC);
+    if (ticks > MAX_TICKS_PER_FRAME) {
+      ticks = MAX_TICKS_PER_FRAME;
+      this.accumulatorSec = FIXED_TIMESTEP_SEC * 0.5;
+    } else {
+      this.accumulatorSec -= ticks * FIXED_TIMESTEP_SEC;
+    }
+
+    const events: SimEventLike[] = [];
+    let latestSnapshot: SimSnapshotWire | null = null;
+
+    for (let i = 0; i < ticks; i += 1) {
+      this.tick += 1;
+      this.sequence += 1;
+      const inputsJson = JSON.stringify([
+        {
+          player_id: this.localPlayerId,
+          sequence: this.sequence,
+          tick: this.tick,
+          flags: this.input.flags,
+          move_x: this.input.dx,
+          move_z: this.input.dy,
+          look_yaw: this.input.lookYaw,
+          look_pitch: 0,
+          timestamp_ms: Date.now(),
+        },
+      ]);
+
+      const raw = this.world.step_with_events(inputsJson);
+      const parsed = JSON.parse(raw) as WasmStepResultWire;
+      latestSnapshot = parsed.snapshot;
+      if (Array.isArray(parsed.events) && parsed.events.length > 0) {
+        events.push(...parsed.events);
+      }
+    }
+
+    if (!latestSnapshot) {
+      if (this.lastOutput) {
+        return {
+          liveFrame: this.lastOutput.liveFrame,
+          hud: this.lastOutput.hud,
+          events: [],
+        };
+      }
+      if (typeof this.world.get_snapshot === 'function') {
+        latestSnapshot = JSON.parse(this.world.get_snapshot()) as SimSnapshotWire;
+      } else {
+        return null;
+      }
+    }
+
+    const roomSnap = simSnapshotToRoomSnapshot(latestSnapshot, this.maxRounds);
+    const liveFrame = mapRoomSnapshotToLiveFrame(roomSnap, this.localPlayerId);
+    liveFrame.isOnline = false;
+    const hud = buildHudFromRoomSnapshot(roomSnap, this.localPlayerId);
+
+    const output: LocalWasmStepOutput = { liveFrame, hud, events };
+    this.lastOutput = output;
+    return output;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.world) {
+      try {
+        this.world.free();
+      } catch {
+        /* ignore */
+      }
+      this.world = null;
+    }
+    this.lastOutput = null;
+  }
+}

@@ -1,0 +1,90 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  blendTier1RigPoses,
+  LEGACY12_FROM_RIG28_INDEX,
+  RIG28_BONE_NAMES,
+  RIG28_PARENT_INDEX,
+  TIER1_BONE_NAMES,
+} from '../rigPoseMath';
+
+function makeDistinctQuat(index: number): [number, number, number, number] {
+  const angle = 0.08 + index * 0.09;
+  const axis = new THREE.Vector3(
+    Math.sin(index * 1.3 + 0.5),
+    Math.cos(index * 0.7 + 0.3),
+    Math.sin(index * 0.4 + 1.1),
+  ).normalize();
+  const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+  return [q.x, q.y, q.z, q.w];
+}
+
+describe('rigPoseMath 28-bone canonical contract and 28->12 legacy adapter', () => {
+  it('maps 28-bone server poses to 28-bone skeleton by canonical index', () => {
+    expect(RIG28_BONE_NAMES).toHaveLength(28);
+    expect(RIG28_PARENT_INDEX).toHaveLength(28);
+    expect(LEGACY12_FROM_RIG28_INDEX).toEqual([0, 1, 3, 5, 7, 8, 11, 12, 14, 15, 18, 19]);
+
+    const bones: Record<string, THREE.Bone> = {};
+    for (const name of RIG28_BONE_NAMES) {
+      bones[name] = new THREE.Bone();
+      bones[name].name = name;
+    }
+
+    // Use identity for pelvis..neck (indices 0..4) except distinct head (5),
+    // and identity for pelvis (0) so thigh_l (14) local == world!
+    const poses28: Array<[number, number, number, number]> = Array.from({ length: 28 }, (_, i) =>
+      i === 5 || i === 14 ? makeDistinctQuat(i) : [0, 0, 0, 1],
+    );
+
+    blendTier1RigPoses(bones, poses28, new THREE.Quaternion(), 1.0);
+
+    const expectedHead = new THREE.Quaternion(...poses28[5]);
+    const expectedThighL = new THREE.Quaternion(...poses28[14]);
+
+    expect(bones.head.quaternion.angleTo(expectedHead)).toBeLessThan(1e-4);
+    expect(bones.thigh_l.quaternion.angleTo(expectedThighL)).toBeLessThan(1e-4);
+  });
+
+  it('maps 28-bone server poses to legacy 12-bone GLB without shifting arms into legs', () => {
+    const bones: Record<string, THREE.Bone> = {};
+    for (const name of TIER1_BONE_NAMES) {
+      bones[name] = new THREE.Bone();
+      bones[name].name = name;
+    }
+
+    const poses28: Array<[number, number, number, number]> = Array.from({ length: 28 }, () => [0, 0, 0, 1]);
+    // Set distinct rotations on index 3 (spine_03), index 5 (head), index 8 (forearm_l), index 14 (thigh_l)
+    const qHead = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.72);
+    const qForearmL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1.15);
+    const qThighL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.85);
+
+    poses28[5] = [qHead.x, qHead.y, qHead.z, qHead.w];
+    poses28[8] = [qForearmL.x, qForearmL.y, qForearmL.z, qForearmL.w];
+    poses28[14] = [qThighL.x, qThighL.y, qThighL.z, qThighL.w];
+
+    blendTier1RigPoses(bones, poses28, new THREE.Quaternion(), 1.0);
+
+    // head (index 3 in 12-bone) must receive poses28[5] (NOT poses28[3])
+    expect(bones.head.quaternion.angleTo(qHead)).toBeLessThan(1e-4);
+    // thigh_l (index 8 in 12-bone) must receive poses28[14] (NOT poses28[8] forearm_l!)
+    expect(bones.thigh_l.quaternion.angleTo(qThighL)).toBeLessThan(1e-4);
+    expect(bones.thigh_l.quaternion.angleTo(qForearmL)).toBeGreaterThan(0.5);
+  });
+
+  it('preserves backward compatibility when server sends 12-bone array', () => {
+    const bones: Record<string, THREE.Bone> = {};
+    for (const name of TIER1_BONE_NAMES) {
+      bones[name] = new THREE.Bone();
+      bones[name].name = name;
+    }
+
+    const qThighL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.6);
+    const poses12: Array<[number, number, number, number]> = Array.from({ length: 12 }, (_, idx) =>
+      idx === 8 ? [qThighL.x, qThighL.y, qThighL.z, qThighL.w] : [0, 0, 0, 1],
+    );
+
+    blendTier1RigPoses(bones, poses12, new THREE.Quaternion(), 1.0);
+    expect(bones.thigh_l.quaternion.angleTo(qThighL)).toBeLessThan(1e-4);
+  });
+});

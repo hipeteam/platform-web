@@ -235,7 +235,7 @@ export class StageActorManager {
 
       const floorY = getActiveFloorSurfaceY(gameMode);
       const pos = worldToScene(actor.x, actor.y);
-      const heightOffset = Math.max(-3, actor.z * 0.65);
+      const heightOffset = Math.max(-6, actor.z);
       actor.rig.group.position.set(pos.sx, floorY + heightOffset, pos.sz);
       actor.rig.group.rotation.set(0, actor.yaw, 0);
 
@@ -303,29 +303,34 @@ export class StageActorManager {
         }
       }
 
-      // Party Animals Visual Chassis Dynamics on Root 3D Group (waddle, bank roll, pitch, tumbling)
-      const angularVel = (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001);
-      const cornerRoll = Math.max(-0.28, Math.min(0.28, -angularVel * 0.045));
-      const isCarried = Boolean(p.carriedPlayerId && p.carriedPlayerId !== p.id);
-      const isGrounded = actor.z < 0.12 && !isCarried;
-      const isLocomoting = speed > 0.25 && isGrounded;
-      const waddleCadence = timeSec * (speed > 2.5 ? 14.0 : 9.5);
-      const waddleRoll = isLocomoting ? Math.sin(waddleCadence) * Math.min(0.12, speed * 0.038) : 0;
-      const waddleBounce = isLocomoting ? Math.abs(Math.sin(waddleCadence)) * Math.min(0.06, speed * 0.018) : 0;
-      const fwdPitch = !isCarried ? Math.min(0.22, speed * 0.052) : 0;
-      const squashDeficit = Math.max(0, 1.0 - (p.squashY ?? 1.0));
-      const brakePitch = squashDeficit * 0.45;
+      const rigPoses = p.rigPoses ?? p.rig_poses;
+      const hasPhysicsRig = Boolean(rigPoses && rigPoses.length >= 12);
 
-      actor.rig.group.position.y += waddleBounce;
-      actor.rig.group.rotation.z += cornerRoll + waddleRoll;
-      actor.rig.group.rotation.x = fwdPitch - brakePitch;
+      if (!hasPhysicsRig) {
+        // Party Animals Visual Chassis Dynamics on Root 3D Group (waddle, bank roll, pitch, tumbling)
+        const angularVel = (actor.yaw - actor.prevYaw) / Math.max(dt, 0.001);
+        const cornerRoll = Math.max(-0.28, Math.min(0.28, -angularVel * 0.045));
+        const isCarried = Boolean(p.carriedPlayerId && p.carriedPlayerId !== p.id);
+        const isGrounded = actor.z < 0.12 && !isCarried;
+        const isLocomoting = speed > 0.25 && isGrounded;
+        const waddleCadence = timeSec * (speed > 2.5 ? 14.0 : 9.5);
+        const waddleRoll = isLocomoting ? Math.sin(waddleCadence) * Math.min(0.12, speed * 0.038) : 0;
+        const waddleBounce = isLocomoting ? Math.abs(Math.sin(waddleCadence)) * Math.min(0.06, speed * 0.018) : 0;
+        const fwdPitch = !isCarried ? Math.min(0.22, speed * 0.052) : 0;
+        const squashDeficit = Math.max(0, 1.0 - (p.squashY ?? 1.0));
+        const brakePitch = squashDeficit * 0.45;
 
-      if (actionState === 'ko_fly') {
-        actor.rig.group.rotation.x += timeSec * 14.0;
-        actor.rig.group.rotation.z += timeSec * 7.0;
-      } else if (actionState === 'stunned' || actionState === 'ko_sleep') {
-        actor.rig.group.rotation.z += Math.sin(timeSec * 4.5) * 0.16;
-        actor.rig.group.rotation.x += Math.cos(timeSec * 3.8) * 0.12;
+        actor.rig.group.position.y += waddleBounce;
+        actor.rig.group.rotation.z += cornerRoll + waddleRoll;
+        actor.rig.group.rotation.x = fwdPitch - brakePitch;
+
+        if (actionState === 'ko_fly') {
+          actor.rig.group.rotation.x += timeSec * 14.0;
+          actor.rig.group.rotation.z += timeSec * 7.0;
+        } else if (actionState === 'stunned' || actionState === 'ko_sleep') {
+          actor.rig.group.rotation.z += Math.sin(timeSec * 4.5) * 0.16;
+          actor.rig.group.rotation.x += Math.cos(timeSec * 3.8) * 0.12;
+        }
       }
 
       this.handleActionEffects(actor, p, actionState, pos.sx, heightOffset, pos.sz, timeSec, vfx, floorY);
@@ -395,8 +400,8 @@ export class StageActorManager {
         activeCount += 1;
       }
       if (p.isMe) {
-        focusX = pos.sx * 0.25;
-        focusZ = pos.sz * 0.25;
+        focusX = pos.sx;
+        focusZ = pos.sz;
         hasFocus = true;
       }
 
@@ -560,7 +565,7 @@ export class StageActorManager {
       const dSq = (oPos.sx - sx) ** 2 + (oPos.sz - sz) ** 2;
       if (dSq < bestDistSq) {
         bestDistSq = dSq;
-        best = { x: oPos.sx, y: 0.8 + other.z * 0.65, z: oPos.sz };
+        best = { x: oPos.sx, y: 0.8 + other.z, z: oPos.sz };
       }
     }
     return best;

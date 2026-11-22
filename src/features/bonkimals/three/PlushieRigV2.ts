@@ -130,6 +130,19 @@ export class PlushieRigV2 implements Plushie3DRig {
   getSkinnedMeshes(): readonly THREE.SkinnedMesh[] { return this.skinnedMeshes; }
   getMorphWeights(): readonly number[] { return this.lastMorphWeights; }
 
+  /** Set morph target weights by name. */
+  setMorphWeights(weights: Record<string, number>): void {
+    for (const sm of this.skinnedMeshes) {
+      const dict = sm.morphTargetDictionary;
+      const inf = sm.morphTargetInfluences;
+      if (!dict || !inf) continue;
+      for (const [name, value] of Object.entries(weights)) {
+        const idx = dict[name];
+        if (idx !== undefined) inf[idx] = value;
+      }
+    }
+  }
+
   setFurTelemetry(telemetry: FurShellTelemetryOptions): void {
     const nextCfg = resolveFurShellConfig(telemetry);
     if (nextCfg.enabled === this.furShellConfig.enabled && nextCfg.shellCount === this.furShellConfig.shellCount) return;
@@ -226,39 +239,43 @@ export class PlushieRigV2 implements Plushie3DRig {
 
     if (this.mixer && !reduced) this.mixer.update(Math.min(dt, 1 / 30));
 
-    const hasActiveGlbClip = Boolean(this.activeAction && this.clips.size > 0);
-    const parts: ProceduralRigParts = {
-      group: this.group,
-      torso: this.bonesByName.pelvis ?? this.activeRoot,
-      head: this.bonesByName.head ?? null,
-      leftArm: this.bonesByName.upper_arm_l ?? null,
-      rightArm: this.bonesByName.upper_arm_r ?? null,
-      leftFoot: this.bonesByName.thigh_l ?? null,
-      rightFoot: this.bonesByName.thigh_r ?? null,
-      leftEar: this.bonesByName.fx_ear_l ?? null,
-      rightEar: this.bonesByName.fx_ear_r ?? null,
-      tail: this.bonesByName.fx_tail_1 ?? null,
-    };
-    const poseInput: ProceduralPoseInput = {
-      actionState,
-      timeSec: params.timeSec,
-      dt,
-      stateElapsed: this.stateElapsed,
-      speed: params.speed,
-      vx: params.vx,
-      vz: params.vz,
-      vy: params.vy,
-      yaw: params.yaw,
-      angularVel: params.angularVel,
-      squashY: params.squashY,
-      dizzy: params.dizzy,
-      hasActiveGlbClip,
-      reducedMotion: reduced,
-      emoteIndex: params.emoteIndex,
-    };
-    applyProceduralActionPose(parts, this.restPoses, poseInput);
+    const hasPhysicsRig = Boolean(
+      params.rigPoses && params.rigPoses.length >= 6 && Object.keys(this.bonesByName).length > 0,
+    );
 
-    if (params.rigPoses && params.rigPoses.length >= 6 && Object.keys(this.bonesByName).length > 0) {
+    if (!hasPhysicsRig) {
+      const hasActiveGlbClip = Boolean(this.activeAction && this.clips.size > 0);
+      const parts: ProceduralRigParts = {
+        group: this.group,
+        torso: this.bonesByName.pelvis ?? this.activeRoot,
+        head: this.bonesByName.head ?? null,
+        leftArm: this.bonesByName.upper_arm_l ?? null,
+        rightArm: this.bonesByName.upper_arm_r ?? null,
+        leftFoot: this.bonesByName.thigh_l ?? null,
+        rightFoot: this.bonesByName.thigh_r ?? null,
+        leftEar: this.bonesByName.fx_ear_l ?? null,
+        rightEar: this.bonesByName.fx_ear_r ?? null,
+        tail: this.bonesByName.fx_tail_1 ?? null,
+      };
+      const poseInput: ProceduralPoseInput = {
+        actionState,
+        timeSec: params.timeSec,
+        dt,
+        stateElapsed: this.stateElapsed,
+        speed: params.speed,
+        vx: params.vx,
+        vz: params.vz,
+        vy: params.vy,
+        yaw: params.yaw,
+        angularVel: params.angularVel,
+        squashY: params.squashY,
+        dizzy: params.dizzy,
+        hasActiveGlbClip,
+        reducedMotion: reduced,
+        emoteIndex: params.emoteIndex,
+      };
+      applyProceduralActionPose(parts, this.restPoses, poseInput);
+    } else if (params.rigPoses) {
       const weight = computePhysicsBlendWeight(actionState, params.muscleStrength ?? 1.0);
       if (weight > 0.001) blendTier1RigPoses(this.bonesByName, params.rigPoses, this.group.quaternion, weight);
     }

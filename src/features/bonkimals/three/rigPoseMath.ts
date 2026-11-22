@@ -20,6 +20,77 @@ export type Tier1BoneName = (typeof TIER1_BONE_NAMES)[number];
 /** Parent index in TIER1_BONE_NAMES (-1 = character root group). */
 export const TIER1_PARENT_INDEX: readonly number[] = [-1, 0, 1, 2, 2, 4, 2, 6, 0, 8, 0, 10];
 
+/** Canonical 28-bone rig matching `bm_protocol::RIG_BONE_NAMES` (indices 0..27). */
+export const RIG28_BONE_NAMES = [
+  'pelvis',      // 0
+  'spine_01',    // 1
+  'spine_02',    // 2
+  'spine_03',    // 3
+  'neck',        // 4
+  'head',        // 5
+  'clavicle_l',  // 6
+  'upper_arm_l', // 7
+  'forearm_l',   // 8
+  'hand_l',      // 9
+  'clavicle_r',  // 10
+  'upper_arm_r', // 11
+  'forearm_r',   // 12
+  'hand_r',      // 13
+  'thigh_l',     // 14
+  'shin_l',      // 15
+  'foot_l',      // 16
+  'toe_l',       // 17
+  'thigh_r',     // 18
+  'shin_r',      // 19
+  'foot_r',      // 20
+  'toe_r',       // 21
+  'tail_01',     // 22
+  'tail_02',     // 23
+  'ear_l',       // 24
+  'ear_r',       // 25
+  'reserved_26', // 26
+  'reserved_27', // 27
+] as const;
+
+export type Rig28BoneName = (typeof RIG28_BONE_NAMES)[number];
+
+/** Parent index in RIG28_BONE_NAMES (-1 = character root group). */
+export const RIG28_PARENT_INDEX: readonly number[] = [
+  -1, // 0: pelvis
+  0,  // 1: spine_01
+  1,  // 2: spine_02
+  2,  // 3: spine_03
+  3,  // 4: neck
+  4,  // 5: head
+  3,  // 6: clavicle_l
+  6,  // 7: upper_arm_l
+  7,  // 8: forearm_l
+  8,  // 9: hand_l
+  3,  // 10: clavicle_r
+  10, // 11: upper_arm_r
+  11, // 12: forearm_r
+  12, // 13: hand_r
+  0,  // 14: thigh_l
+  14, // 15: shin_l
+  15, // 16: foot_l
+  16, // 17: toe_l
+  0,  // 18: thigh_r
+  18, // 19: shin_r
+  19, // 20: foot_r
+  20, // 21: toe_r
+  0,  // 22: tail_01
+  22, // 23: tail_02
+  5,  // 24: ear_l
+  5,  // 25: ear_r
+  9,  // 26: reserved_26
+  13, // 27: reserved_27
+];
+
+/** Maps each TIER1_BONE_NAMES[0..11] slot to its canonical index in RIG28_BONE_NAMES[0..27]. */
+export const LEGACY12_FROM_RIG28_INDEX: readonly number[] = [
+  0, 1, 3, 5, 7, 8, 11, 12, 14, 15, 18, 19,
+];
+
 export const MORPH_TARGET_NAMES = [
   'blink',
   'eyes_x',
@@ -115,7 +186,7 @@ const LEGACY_6_BONE_TARGETS: readonly Tier1BoneName[] = [
   'thigh_r',
 ];
 
-const tmpWorldQuats: THREE.Quaternion[] = Array.from({ length: 12 }, () => new THREE.Quaternion());
+const tmpWorldQuats: THREE.Quaternion[] = Array.from({ length: 28 }, () => new THREE.Quaternion());
 const tmpInvParent = new THREE.Quaternion();
 const tmpLocalQ = new THREE.Quaternion();
 const tmpInvRoot = new THREE.Quaternion();
@@ -188,6 +259,56 @@ export function blendTier1RigPoses(
   if (w <= 0.001 || rigPoses.length < 6) return;
 
   tmpInvRoot.copy(rootQuat).invert();
+
+  if (rigPoses.length >= 28) {
+    const isRig28 = Boolean(bonesByName.spine_01);
+    if (isRig28) {
+      for (let i = 0; i < 28; i += 1) {
+        const q = rigPoses[i];
+        tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
+      }
+      for (let i = 0; i < 28; i += 1) {
+        const bone = bonesByName[RIG28_BONE_NAMES[i]];
+        if (!bone) continue;
+        const parentIdx = RIG28_PARENT_INDEX[i];
+        if (parentIdx < 0) {
+          tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[i]);
+        } else {
+          tmpInvParent.copy(tmpWorldQuats[parentIdx]).invert();
+          tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[i]);
+        }
+        if (w >= 0.995) {
+          bone.quaternion.copy(tmpLocalQ);
+        } else {
+          bone.quaternion.slerp(tmpLocalQ, w);
+        }
+      }
+      return;
+    }
+
+    // Legacy 12-bone GLB receiving 28-bone server poses: map via LEGACY12_FROM_RIG28_INDEX
+    for (let i = 0; i < 12; i += 1) {
+      const q = rigPoses[LEGACY12_FROM_RIG28_INDEX[i]];
+      tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
+    }
+    for (let i = 0; i < 12; i += 1) {
+      const bone = bonesByName[TIER1_BONE_NAMES[i]];
+      if (!bone) continue;
+      const parentIdx = TIER1_PARENT_INDEX[i];
+      if (parentIdx < 0) {
+        tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[i]);
+      } else {
+        tmpInvParent.copy(tmpWorldQuats[parentIdx]).invert();
+        tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[i]);
+      }
+      if (w >= 0.995) {
+        bone.quaternion.copy(tmpLocalQ);
+      } else {
+        bone.quaternion.slerp(tmpLocalQ, w);
+      }
+    }
+    return;
+  }
 
   if (rigPoses.length >= 12) {
     for (let i = 0; i < 12; i += 1) {

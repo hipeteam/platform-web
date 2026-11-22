@@ -5,6 +5,7 @@ export interface GhostToyHUDProps {
   hauntCooldownSec: number;
   _onHaunt?: () => void;
   _onBoo?: () => void;
+  _onSpectate?: () => void;
 }
 
 /**

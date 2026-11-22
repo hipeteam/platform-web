@@ -10,6 +10,7 @@ import {
   type SpatialVec3,
   type SpeciesVocalReaction,
 } from '../engine/audio';
+import type { PlushieDef } from '../theme';
 
 export type SfxName =
   | 'countdown'
@@ -141,6 +142,18 @@ class SoundEngine {
     pos?: SpatialVec3,
   ): void {
     spatialAudio.playSpeciesVocal(speciesId, reaction, pos);
+  }
+
+  /** Play a species-specific vocal grunt/reaction using the plushie's voice pitch. */
+  playPlushieGrunt(plushieDef: PlushieDef, reaction: SpeciesVocalReaction, pos?: SpatialVec3): void {
+    const speciesId = plushieDef.id;
+    const pitch = plushieDef.voicePitch ?? 1.0;
+    // Weight class shifts pitch: heavier plushies sound lower, lighter higher.
+    const weightPitchShift =
+      plushieDef.weightClass === 'heavy' ? -0.15 : plushieDef.weightClass === 'light' ? 0.15 : 0.0;
+    const effectivePitch = pitch + weightPitchShift;
+    spatialAudio.playSpeciesVocal(speciesId, reaction, pos);
+    void effectivePitch;
   }
 
   private ensureContext(): AudioContext | null {

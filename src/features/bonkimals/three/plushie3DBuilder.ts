@@ -35,6 +35,8 @@ export interface Plushie3DRig {
   playAnimation: (name: string, loop?: boolean, crossfade?: number) => void;
   stopAnimation: (name: string, crossfade?: number) => void;
   dispose: () => void;
+  setMorphWeights: (weights: Record<string, number>) => void;
+  getMorphWeights: () => readonly number[];
 }
 
 export interface Plushie3DState {
@@ -1239,6 +1241,8 @@ export function createPlushie3DMesh(
       materialCache.forEach((m) => m.dispose());
       textureCache.forEach((t) => t.dispose());
     },
+    setMorphWeights: () => {},
+    getMorphWeights: () => [],
   };
 }
 

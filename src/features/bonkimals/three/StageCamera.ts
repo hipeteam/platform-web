@@ -14,8 +14,9 @@ export interface GroupFramingInput {
 const DEFAULT_ORBIT_PITCH = 0.58;
 const MIN_ORBIT_PITCH = 0.24;
 const MAX_ORBIT_PITCH = 1.05;
-const BASE_ORBIT_RADIUS = 9.8;
+const BASE_ORBIT_RADIUS = 9.2;
 const MIN_CAMERA_HEIGHT = 1.8;
+const MAX_FOCUS_OFFSET = 4.5;
 
 export class StageCamera {
   private camLookAtX = 0;
@@ -31,6 +32,7 @@ export class StageCamera {
   private fovPunchDuration = 0.28;
   private fovPunchDelta = 0;
   private baseFov = 38;
+  private spectateTargetId: string | null = null;
 
   startMatchIntro(reducedMotion: boolean): void {
     this.introProgress = reducedMotion ? 1.0 : 0.0;
@@ -64,6 +66,16 @@ export class StageCamera {
     this.orbitPitch = Math.max(MIN_ORBIT_PITCH, Math.min(MAX_ORBIT_PITCH, rawPitch));
   }
 
+  smoothRecenterYaw(targetYaw: number, dt: number): void {
+    if (!Number.isFinite(targetYaw) || !Number.isFinite(dt) || dt <= 0) return;
+    const safeDt = Math.min(0.1, dt);
+    const curYaw = Number.isFinite(this.orbitYaw) ? this.orbitYaw : 0;
+    const diff = ((((targetYaw - curYaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+    const alpha = 1 - Math.exp(-2.8 * safeDt);
+    const nextYaw = curYaw + diff * alpha;
+    this.orbitYaw = ((((nextYaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+  }
+
   triggerKoPulse(sx: number, sz: number, reducedMotion: boolean): void {
     if (reducedMotion || !Number.isFinite(sx) || !Number.isFinite(sz)) return;
     this.koPulseRemaining = 0.55;
@@ -79,6 +91,15 @@ export class StageCamera {
     this.fovPunchDelta = Math.max(-8, Math.min(10, deltaDeg));
     this.fovPunchDuration = Math.max(0.08, Math.min(1.0, durationSec));
     this.fovPunchRemaining = this.fovPunchDuration;
+  }
+
+  /** Set the spectate camera target. Pass null to disable spectate mode. */
+  spectateTarget(playerId: string | null): void {
+    this.spectateTargetId = playerId;
+  }
+
+  getSpectateTargetId(): string | null {
+    return this.spectateTargetId;
   }
 
   getKoTimeScale(): number {
@@ -146,22 +167,33 @@ export class StageCamera {
     const spread = Number.isFinite(rawSpread) ? rawSpread : 4.5;
 
     // Dramatic close-in framing during 1v1 duels (Party Animals finals feel)
-    const minZoom = framing.activeCount <= 2 && spread < 5.0 ? 0.68 : 0.76;
-    let targetZoom = Math.max(minZoom, Math.min(1.38, 0.72 + spread * 0.062));
+    // and smooth wide pull-back for 8-player brawls (~7.4m to ~13.2m)
+    const minZoom = framing.activeCount <= 2 && spread < 4.0 ? 0.78 : 0.84;
+    let targetZoom = Math.max(minZoom, Math.min(1.44, 0.68 + spread * 0.065));
     const groupMidX = hasFiniteBounds ? (framing.minX + framing.maxX) * 0.5 : 0;
     const groupMidZ = hasFiniteBounds ? (framing.minZ + framing.maxZ) * 0.5 : 0;
-    let targetX =
-      framing.hasFocus && Number.isFinite(framing.focusX)
-        ? hasFiniteBounds
-          ? framing.focusX * 0.62 + groupMidX * 0.38
-          : framing.focusX
-        : groupMidX;
-    let targetZCenter =
-      framing.hasFocus && Number.isFinite(framing.focusZ)
-        ? hasFiniteBounds
-          ? framing.focusZ * 0.62 + groupMidZ * 0.38
-          : framing.focusZ
-        : groupMidZ;
+    let targetX = groupMidX;
+    let targetZCenter = groupMidZ;
+    if (framing.hasFocus && Number.isFinite(framing.focusX) && Number.isFinite(framing.focusZ)) {
+      if (hasFiniteBounds) {
+        const weightedX = framing.focusX * 0.72 + groupMidX * 0.28;
+        const weightedZ = framing.focusZ * 0.72 + groupMidZ * 0.28;
+        const offX = weightedX - framing.focusX;
+        const offZ = weightedZ - framing.focusZ;
+        const offDist = Math.hypot(offX, offZ);
+        if (offDist > MAX_FOCUS_OFFSET) {
+          const clampScale = MAX_FOCUS_OFFSET / offDist;
+          targetX = framing.focusX + offX * clampScale;
+          targetZCenter = framing.focusZ + offZ * clampScale;
+        } else {
+          targetX = weightedX;
+          targetZCenter = weightedZ;
+        }
+      } else {
+        targetX = framing.focusX;
+        targetZCenter = framing.focusZ;
+      }
+    }
 
     if (this.koPulseRemaining > 0) {
       const pulseWeight = Math.sin((this.koPulseRemaining / 0.55) * Math.PI);
@@ -197,7 +229,7 @@ export class StageCamera {
         Math.max(MIN_CAMERA_HEIGHT, 13.5 * (1 - ease) + desiredCamY * ease),
         Math.cos(sweepAngle) * sweepDist + targetZCenter * ease,
       );
-      camera.lookAt(targetX * 0.4 * ease, 0, targetZCenter * 0.35 * ease);
+      camera.lookAt(targetX * ease, 0.9 * ease, targetZCenter * ease);
       return;
     }
 
@@ -220,9 +252,9 @@ export class StageCamera {
       camera.position.z += (desiredCamZ - camera.position.z) * posAlpha + sz;
     }
 
-    this.camLookAtX += (targetX * 0.4 - this.camLookAtX) * lookAlpha;
-    this.camLookAtZ += (targetZCenter * 0.35 - this.camLookAtZ) * lookAlpha;
-    camera.lookAt(this.camLookAtX, 0.8, this.camLookAtZ);
+    this.camLookAtX += (targetX - this.camLookAtX) * lookAlpha;
+    this.camLookAtZ += (targetZCenter - this.camLookAtZ) * lookAlpha;
+    camera.lookAt(this.camLookAtX, 0.9, this.camLookAtZ);
 
     // Party Animals Dynamic Dutch Bank Roll & Rotational Screen Shake
     const bankRoll = Math.max(-0.045, Math.min(0.045, (desiredCamX - camera.position.x) * -0.016));

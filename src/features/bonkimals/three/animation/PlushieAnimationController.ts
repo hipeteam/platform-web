@@ -487,6 +487,30 @@ export class PlushieAnimationController {
         reducedMotion: this.reducedMotion,
       },
     );
+
+    // Apply facial morph targets based on expression/state
+    const morphWeights: Record<string, number> = {};
+    const expr = (expression || 'idle').toLowerCase();
+    if (expr.includes('stunned') || expr === 'ragdoll' || expr === 'tumbling' || expr === 'ko_fly') {
+      morphWeights.mouth_ouch = 1.0;
+      morphWeights.eyes_x = 1.0;
+    } else if (expr === 'celebrate' || expr === 'victory' || expr === 'win' || expr === 'celebrate') {
+      morphWeights.mouth_open = 0.8;
+      morphWeights.eyes_happy = 1.0;
+    } else if (expr === 'hit_light' || expr === 'hit_heavy' || expr === 'hit_react' || expr === 'stunned') {
+      morphWeights.mouth_ouch = 0.8;
+      morphWeights.eyes_x = 0.8;
+    } else if (expr === 'happy' || expr === 'emote') {
+      morphWeights.eyes_happy = 0.8;
+      morphWeights.mouth_open = 0.5;
+    } else if (expr === 'idle' || expr === 'walk' || expr === 'run') {
+      morphWeights.blink = Math.sin(this.timeAccumulator * 0.5) > 0.95 ? 1.0 : 0.0;
+    }
+    if (Object.keys(morphWeights).length > 0) {
+      if (typeof this.rig.setMorphWeights === 'function') {
+        this.rig.setMorphWeights(morphWeights);
+      }
+    }
   }
 
   requestStateForAction(actionState: string, speed = 0, emoteIndex = 0): void {

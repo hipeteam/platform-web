@@ -17,8 +17,9 @@
  * 4. Weapons (14) & Accessories (5):
  *    - 0 validator errors, valid UVs, normals, reasonable size & bounds
  * 5. Server Pose Tables (anim/*.bin):
- *    - Exact byte parity between public/assets/bonkimals/anim and platform-api/games/bonkimals/maps/anim
- *    - Valid [frame_count, 30, 12] header + unit quaternions
+ *    - Exact byte parity between public/assets/bonkimals/anim and ../platform-api/games/bonkimals/maps/anim
+ *    - Valid v2 manifest.json (boneCount === 28, bones === GAMEPLAY_28_BONES, 49 clips)
+ *    - Valid [frame_count, 30, 28] header + unit quaternions
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +30,13 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder as ThreeMeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CANONICAL_CLIP_SPECS, MORPH_TARGET_NAMES, TIER1_BONES, ALL_BONES } from './lib/poseAnimations.mjs';
+import {
+  CANONICAL_CLIP_SPECS,
+  GAMEPLAY_28_BONES,
+  MORPH_TARGET_NAMES,
+  TIER1_BONES,
+  ALL_BONES,
+} from './lib/poseAnimations.mjs';
 import { SPECIES_SPECS } from './lib/plushieTextures.mjs';
 
 const require = createRequire(import.meta.url);
@@ -39,7 +46,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WEB_ROOT = path.resolve(__dirname, '../..');
 const ASSETS_DIR = path.join(WEB_ROOT, 'public', 'assets', 'bonkimals');
-const API_ANIM_DIR = 'C:\\laragon\\www\\platform-api\\games\\bonkimals\\maps\\anim';
+const API_ANIM_DIR = path.resolve(WEB_ROOT, '../platform-api/games/bonkimals/maps/anim');
 
 const EXPECTED_WEAPONS = [
   'toy_hammer', 'lollipop_bat', 'plastic_shovel', 'frying_pan', 'racket', 'sticky_plunger',
@@ -48,12 +55,6 @@ const EXPECTED_WEAPONS = [
 ];
 const EXPECTED_ACCESSORIES = ['crown', 'bowtie', 'headphones', 'sprout', 'sunglasses'];
 const EXPECTED_ARENA_PROPS = ['prize-wheel', 'prizes'];
-
-function assert(cond, msg) {
-  if (!cond) {
-    throw new Error(`VALIDATION FAILED: ${msg}`);
-  }
-}
 
 async function validateGlbFile(filePath) {
   const raw = fs.readFileSync(filePath);
@@ -78,13 +79,24 @@ async function main() {
   let totalFilesChecked = 0;
   let totalErrors = 0;
   const summaryRows = [];
+  const failures = [];
+
+  const check = (cond, msg) => {
+    if (!cond) {
+      failures.push(msg);
+      return false;
+    }
+    return true;
+  };
 
   // 1. Validate LOD0 + LOD1 for all 14 character species
   for (const sid of Object.keys(SPECIES_SPECS)) {
     for (const lod of [0, 1]) {
       const fileName = lod === 0 ? `${sid}.glb` : `${sid}_lod1.glb`;
       const fullPath = path.join(ASSETS_DIR, 'models', fileName);
-      assert(fs.existsSync(fullPath), `Missing character GLB: ${fullPath}`);
+      if (!check(fs.existsSync(fullPath), `Missing character GLB: ${fullPath}`)) {
+        continue;
+      }
 
       const { size, report } = await validateGlbFile(fullPath);
       totalFilesChecked += 1;
@@ -92,127 +104,175 @@ async function main() {
       if (report.issues.numErrors > 0) {
         console.error(fileName, report.issues.messages);
       }
-      assert(report.issues.numErrors === 0, `${fileName} has ${report.issues.numErrors} gltf-validator errors`);
-      assert(size <= 600 * 1024, `${fileName} exceeds 600 KB (${size} B)`);
+      check(report.issues.numErrors === 0, `${fileName} has ${report.issues.numErrors} gltf-validator errors`);
+      check(size <= 600 * 1024, `${fileName} exceeds 600 KB (${(size / 1024).toFixed(1)} KB)`);
 
       const doc = await io.read(fullPath);
       const root = doc.getRoot();
       const skins = root.listSkins();
-      assert(skins.length === 1, `${fileName} expected skins.length===1, got ${skins.length}`);
+      check(skins.length === 1, `${fileName} expected skins.length===1, got ${skins.length}`);
 
-      const joints = skins[0].listJoints();
-      assert(joints.length === 28, `${fileName} expected 28 joints, got ${joints.length}`);
-      for (let i = 0; i < ALL_BONES.length; i += 1) {
-        assert(joints[i].getName() === ALL_BONES[i], `${fileName} joint[${i}] expected ${ALL_BONES[i]}, got ${joints[i].getName()}`);
-      }
-      for (let i = 0; i < 12; i += 1) {
-        assert(joints[i].getName() === TIER1_BONES[i], `${fileName} Tier-1 joint[${i}] mismatch`);
+      const joints = skins.length > 0 ? skins[0].listJoints() : [];
+      if (check(joints.length === 28, `${fileName} expected 28 joints, got ${joints.length}`)) {
+        for (let i = 0; i < ALL_BONES.length; i += 1) {
+          check(
+            joints[i].getName() === ALL_BONES[i],
+            `${fileName} joint[${i}] expected ${ALL_BONES[i]}, got ${joints[i].getName()}`,
+          );
+        }
+        for (let i = 0; i < 12; i += 1) {
+          check(joints[i].getName() === TIER1_BONES[i], `${fileName} Tier-1 joint[${i}] mismatch`);
+        }
       }
 
       const anims = root.listAnimations();
-      assert(anims.length >= 28, `${fileName} expected >=28 anims, got ${anims.length}`);
-      const animNames = new Set(anims.map((a) => a.getName()));
-      for (const c of CANONICAL_CLIP_SPECS) {
-        assert(animNames.has(c.name), `${fileName} missing canonical clip ${c.name}`);
+      if (check(anims.length >= CANONICAL_CLIP_SPECS.length, `${fileName} expected >=${CANONICAL_CLIP_SPECS.length} anims, got ${anims.length}`)) {
+        const animNames = new Set(anims.map((a) => a.getName()));
+        for (const c of CANONICAL_CLIP_SPECS) {
+          check(animNames.has(c.name), `${fileName} missing canonical clip ${c.name}`);
+        }
       }
 
       const meshes = root.listMeshes();
-      assert(meshes.length === 1, `${fileName} expected 1 unified mesh, got ${meshes.length}`);
-      const targetNames = meshes[0].getExtras()?.targetNames;
-      assert(Array.isArray(targetNames) && targetNames.length === 7, `${fileName} missing 7 targetNames`);
-      assert(
-        JSON.stringify(targetNames) === JSON.stringify(MORPH_TARGET_NAMES),
-        `${fileName} targetNames mismatch: ${JSON.stringify(targetNames)}`,
-      );
+      check(meshes.length === 1, `${fileName} expected 1 unified mesh, got ${meshes.length}`);
+      const targetNames = meshes.length > 0 ? meshes[0].getExtras()?.targetNames : undefined;
+      const hasValidTargets =
+        check(
+          Array.isArray(targetNames) && targetNames.length === 7,
+          `${fileName} missing 7 targetNames (got ${Array.isArray(targetNames) ? targetNames.length : 0})`,
+        ) &&
+        check(
+          JSON.stringify(targetNames) === JSON.stringify(MORPH_TARGET_NAMES),
+          `${fileName} targetNames mismatch: ${JSON.stringify(targetNames)}`,
+        );
 
       let tris = 0;
       let minY = Infinity;
       let maxY = -Infinity;
       const maxMorphDisp = new Float64Array(7);
+      let uvChecked = true;
+      let weightChecked = true;
+      let morphChecked = true;
 
-      for (const prim of meshes[0].listPrimitives()) {
-        const idx = prim.getIndices();
-        const pos = prim.getAttribute('POSITION');
-        const norm = prim.getAttribute('NORMAL');
-        const uv = prim.getAttribute('TEXCOORD_0');
-        const jnt = prim.getAttribute('JOINTS_0');
-        const wgt = prim.getAttribute('WEIGHTS_0');
+      for (const mesh of meshes) {
+        for (const prim of mesh.listPrimitives()) {
+          const idx = prim.getIndices();
+          const pos = prim.getAttribute('POSITION');
+          const norm = prim.getAttribute('NORMAL');
+          const uv = prim.getAttribute('TEXCOORD_0');
+          const jnt = prim.getAttribute('JOINTS_0');
+          const wgt = prim.getAttribute('WEIGHTS_0');
 
-        assert(idx && pos && norm && uv && jnt && wgt, `${fileName} primitive missing required attributes`);
-        tris += idx.getCount() / 3;
+          if (idx) {
+            tris += idx.getCount() / 3;
+          } else if (pos) {
+            tris += pos.getCount() / 3;
+          }
 
-        const pElem = [0, 0, 0];
-        const uElem = [0, 0];
-        const wElem = [0, 0, 0, 0];
-        for (let vi = 0; vi < pos.getCount(); vi += 1) {
-          pos.getElement(vi, pElem);
-          uv.getElement(vi, uElem);
-          wgt.getElement(vi, wElem);
-          const py = pElem[1];
-          if (py < minY) minY = py;
-          if (py > maxY) maxY = py;
-          const u = uElem[0];
-          const v = uElem[1];
-          assert(u >= -0.001 && u <= 1.001 && v >= -0.001 && v <= 1.001, `${fileName} UV out of [0,1]: ${u},${v}`);
-          const wSum = wElem[0] + wElem[1] + wElem[2] + wElem[3];
-          assert(Math.abs(wSum - 1.0) < 0.03, `${fileName} unnormalized vertex weight sum=${wSum}`);
-        }
+          if (pos) {
+            const pElem = [0, 0, 0];
+            for (let vi = 0; vi < pos.getCount(); vi += 1) {
+              pos.getElement(vi, pElem);
+              if (pElem[1] < minY) minY = pElem[1];
+              if (pElem[1] > maxY) maxY = pElem[1];
+            }
+          }
 
-        const targets = prim.listTargets();
-        assert(targets.length === 7, `${fileName} primitive has ${targets.length} morph targets, expected 7`);
-        const tElem = [0, 0, 0];
-        for (let t = 0; t < 7; t += 1) {
-          const tPos = targets[t].getAttribute('POSITION');
-          assert(tPos, `${fileName} target[${t}] missing POSITION`);
-          for (let vi = 0; vi < tPos.getCount(); vi += 1) {
-            tPos.getElement(vi, tElem);
-            const d = Math.max(Math.abs(tElem[0]), Math.abs(tElem[1]), Math.abs(tElem[2]));
-            if (d > maxMorphDisp[t]) maxMorphDisp[t] = d;
+          if (meshes.length === 1) {
+            if (!check(Boolean(idx && pos && norm && uv && jnt && wgt), `${fileName} primitive missing required attributes`)) {
+              continue;
+            }
+            const uElem = [0, 0];
+            const wElem = [0, 0, 0, 0];
+            for (let vi = 0; vi < pos.getCount(); vi += 1) {
+              uv.getElement(vi, uElem);
+              wgt.getElement(vi, wElem);
+              const u = uElem[0];
+              const v = uElem[1];
+              if (uvChecked && !(u >= -0.001 && u <= 1.001 && v >= -0.001 && v <= 1.001)) {
+                check(false, `${fileName} UV out of [0,1]: ${u},${v}`);
+                uvChecked = false;
+              }
+              const wSum = wElem[0] + wElem[1] + wElem[2] + wElem[3];
+              if (weightChecked && !(Math.abs(wSum - 1.0) < 0.03)) {
+                check(false, `${fileName} unnormalized vertex weight sum=${wSum}`);
+                weightChecked = false;
+              }
+            }
+
+            const targets = prim.listTargets();
+            if (check(targets.length === 7, `${fileName} primitive has ${targets.length} morph targets, expected 7`)) {
+              const tElem = [0, 0, 0];
+              for (let t = 0; t < 7; t += 1) {
+                const tPos = targets[t].getAttribute('POSITION');
+                if (!check(Boolean(tPos), `${fileName} target[${t}] missing POSITION`)) {
+                  morphChecked = false;
+                  continue;
+                }
+                for (let vi = 0; vi < tPos.getCount(); vi += 1) {
+                  tPos.getElement(vi, tElem);
+                  const d = Math.max(Math.abs(tElem[0]), Math.abs(tElem[1]), Math.abs(tElem[2]));
+                  if (d > maxMorphDisp[t]) maxMorphDisp[t] = d;
+                }
+              }
+            } else {
+              morphChecked = false;
+            }
           }
         }
       }
 
-      for (let t = 0; t < 7; t += 1) {
-        assert(maxMorphDisp[t] > 0.004, `${fileName} morph target ${MORPH_TARGET_NAMES[t]} has near-zero displacement (${maxMorphDisp[t]})`);
+      if (hasValidTargets && morphChecked && meshes.length === 1) {
+        for (let t = 0; t < 7; t += 1) {
+          check(
+            maxMorphDisp[t] > 0.004,
+            `${fileName} morph target ${MORPH_TARGET_NAMES[t]} has near-zero displacement (${maxMorphDisp[t]})`,
+          );
+        }
       }
 
       if (lod === 0) {
-        assert(tris >= 3500 && tris <= 5500, `${fileName} LOD0 tris=${tris} outside [3500, 5500]`);
+        check(tris >= 3500 && tris <= 5500, `${fileName} LOD0 tris=${Math.round(tris)} outside [3500, 5500]`);
       } else {
-        assert(tris <= 1500, `${fileName} LOD1 tris=${tris} exceeds 1500`);
+        check(tris <= 1500, `${fileName} LOD1 tris=${Math.round(tris)} exceeds 1500`);
       }
-      assert(Math.abs(minY) < 0.03, `${fileName} feet minY=${minY.toFixed(4)} not resting at y=0`);
+      check(Math.abs(minY) < 0.03, `${fileName} feet minY=${minY.toFixed(4)} not resting at y=0`);
 
       // Also verify Three.js GLTFLoader parses the SkinnedMesh, 28 bones, 7 morphTargetDictionary keys, and clips cleanly
-      const rawBytes = fs.readFileSync(fullPath);
-      const ab = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
-      const threeGltf = await new Promise((resolve, reject) => {
-        threeLoader.parse(ab, '', resolve, reject);
-      });
-      assert(threeGltf.animations.length >= 28, `${fileName} Three.js parsed ${threeGltf.animations.length} animations`);
-      let foundSkinned = 0;
-      threeGltf.scene.traverse((obj) => {
-        if (obj.isSkinnedMesh) {
-          foundSkinned += 1;
-          assert(obj.skeleton.bones.length === 28, `${fileName} Three.js skeleton has ${obj.skeleton.bones.length} bones`);
-          for (const mName of MORPH_TARGET_NAMES) {
-            assert(mName in (obj.morphTargetDictionary ?? {}), `${fileName} Three.js missing morphTargetDictionary.${mName}`);
+      if (joints.length === 28 && anims.length >= CANONICAL_CLIP_SPECS.length && hasValidTargets) {
+        const rawBytes = fs.readFileSync(fullPath);
+        const ab = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
+        const threeGltf = await new Promise((resolve, reject) => {
+          threeLoader.parse(ab, '', resolve, reject);
+        });
+        check(
+          threeGltf.animations.length >= CANONICAL_CLIP_SPECS.length,
+          `${fileName} Three.js parsed ${threeGltf.animations.length} animations`,
+        );
+        let foundSkinned = 0;
+        threeGltf.scene.traverse((obj) => {
+          if (obj.isSkinnedMesh) {
+            foundSkinned += 1;
+            check(obj.skeleton.bones.length === 28, `${fileName} Three.js skeleton has ${obj.skeleton.bones.length} bones`);
+            for (const mName of MORPH_TARGET_NAMES) {
+              check(mName in (obj.morphTargetDictionary ?? {}), `${fileName} Three.js missing morphTargetDictionary.${mName}`);
+            }
           }
-        }
-      });
-      assert(foundSkinned >= 1, `${fileName} Three.js found 0 SkinnedMesh nodes`);
+        });
+        check(foundSkinned >= 1, `${fileName} Three.js found 0 SkinnedMesh nodes`);
+      }
 
       summaryRows.push({
         file: `models/${fileName}`,
-        tris,
+        tris: Math.round(tris),
         sizeKb: (size / 1024).toFixed(1),
         bones: joints.length,
         anims: anims.length,
-        morphs: targetNames.length,
+        morphs: Array.isArray(targetNames) ? targetNames.length : 0,
         errors: report.issues.numErrors,
         warnings: report.issues.numWarnings,
-        minY: minY.toFixed(3),
-        maxY: maxY.toFixed(3),
+        minY: Number.isFinite(minY) ? minY.toFixed(3) : '-',
+        maxY: Number.isFinite(maxY) ? maxY.toFixed(3) : '-',
       });
     }
   }
@@ -225,23 +285,25 @@ async function main() {
   ];
   for (const [folder, fileName] of staticChecks) {
     const fullPath = path.join(ASSETS_DIR, folder, fileName);
-    assert(fs.existsSync(fullPath), `Missing ${folder} GLB: ${fullPath}`);
+    if (!check(fs.existsSync(fullPath), `Missing ${folder} GLB: ${fullPath}`)) {
+      continue;
+    }
     const { size, report } = await validateGlbFile(fullPath);
     totalFilesChecked += 1;
     totalErrors += report.issues.numErrors;
-    assert(report.issues.numErrors === 0, `${folder}/${fileName} has ${report.issues.numErrors} validator errors`);
-    assert(size <= 600 * 1024, `${folder}/${fileName} exceeds 600 KB`);
+    check(report.issues.numErrors === 0, `${folder}/${fileName} has ${report.issues.numErrors} validator errors`);
+    check(size <= 600 * 1024, `${folder}/${fileName} exceeds 600 KB`);
     const doc = await io.read(fullPath);
     let tris = 0;
     for (const m of doc.getRoot().listMeshes()) {
       for (const p of m.listPrimitives()) {
-        assert(p.getAttribute('POSITION') && p.getAttribute('NORMAL') && p.getAttribute('TEXCOORD_0'), `${folder}/${fileName} missing attrs`);
+        check(Boolean(p.getAttribute('POSITION') && p.getAttribute('NORMAL') && p.getAttribute('TEXCOORD_0')), `${folder}/${fileName} missing attrs`);
         tris += p.getIndices().getCount() / 3;
       }
     }
     summaryRows.push({
       file: `${folder}/${fileName}`,
-      tris,
+      tris: Math.round(tris),
       sizeKb: (size / 1024).toFixed(1),
       bones: 0,
       anims: 0,
@@ -253,33 +315,75 @@ async function main() {
     });
   }
 
-  // 3. Validate 43 shared anim/*.bin pose tables + manifest.json across both repos
+  // 3. Validate shared 28-bone anim/*.bin pose tables + v2 manifest.json across both repos
   const webAnimDir = path.join(ASSETS_DIR, 'anim');
-  assert(fs.existsSync(path.join(webAnimDir, 'manifest.json')), 'Missing web anim/manifest.json');
-  assert(fs.existsSync(path.join(API_ANIM_DIR, 'manifest.json')), 'Missing api anim/manifest.json');
-  assert(
-    Buffer.compare(fs.readFileSync(path.join(webAnimDir, 'manifest.json')), fs.readFileSync(path.join(API_ANIM_DIR, 'manifest.json'))) === 0,
-    'manifest.json mismatch between platform-web and platform-api',
-  );
+  const webManifestPath = path.join(webAnimDir, 'manifest.json');
+  const apiManifestPath = path.join(API_ANIM_DIR, 'manifest.json');
+  const hasWebManifest = check(fs.existsSync(webManifestPath), `Missing web anim/manifest.json: ${webManifestPath}`);
+  const hasApiManifest = check(fs.existsSync(apiManifestPath), `Missing api anim/manifest.json: ${apiManifestPath}`);
+  let manifestByClip = new Map();
+  if (hasWebManifest && hasApiManifest) {
+    const webManifestRaw = fs.readFileSync(webManifestPath);
+    const apiManifestRaw = fs.readFileSync(apiManifestPath);
+    check(
+      Buffer.compare(webManifestRaw, apiManifestRaw) === 0,
+      'manifest.json mismatch between platform-web and platform-api',
+    );
+    const manifest = JSON.parse(webManifestRaw.toString('utf8'));
+    check(manifest.version === 2, `manifest.json version=${manifest.version}, expected 2`);
+    check(manifest.fps === 30, `manifest.json fps=${manifest.fps}, expected 30`);
+    check(
+      manifest.boneCount === GAMEPLAY_28_BONES.length,
+      `manifest.json boneCount=${manifest.boneCount}, expected ${GAMEPLAY_28_BONES.length}`,
+    );
+    check(
+      JSON.stringify(manifest.bones) === JSON.stringify(GAMEPLAY_28_BONES),
+      'manifest.json bones list does not match GAMEPLAY_28_BONES',
+    );
+    if (check(Array.isArray(manifest.clips), 'manifest.json clips must be an array')) {
+      check(
+        manifest.clips.length === CANONICAL_CLIP_SPECS.length,
+        `manifest.json clips.length=${manifest.clips.length}, expected ${CANONICAL_CLIP_SPECS.length}`,
+      );
+      manifestByClip = new Map(manifest.clips.map((c) => [c.name, c]));
+    }
+  }
 
+  let poseTablesVerified = 0;
   for (const spec of CANONICAL_CLIP_SPECS) {
     const webBinPath = path.join(webAnimDir, `${spec.name}.bin`);
     const apiBinPath = path.join(API_ANIM_DIR, `${spec.name}.bin`);
-    assert(fs.existsSync(webBinPath), `Missing web bin: ${webBinPath}`);
-    assert(fs.existsSync(apiBinPath), `Missing api bin: ${apiBinPath}`);
+    const hasWebBin = check(fs.existsSync(webBinPath), `Missing web bin: ${webBinPath}`);
+    const hasApiBin = check(fs.existsSync(apiBinPath), `Missing api bin: ${apiBinPath}`);
+    if (!hasWebBin || !hasApiBin) continue;
+
     const webBuf = fs.readFileSync(webBinPath);
     const apiBuf = fs.readFileSync(apiBinPath);
-    assert(Buffer.compare(webBuf, apiBuf) === 0, `Binary mismatch for ${spec.name}.bin`);
+    check(Buffer.compare(webBuf, apiBuf) === 0, `Binary mismatch for ${spec.name}.bin between platform-web and platform-api`);
 
     const frameCount = webBuf.readUInt32LE(0);
     const fps = webBuf.readUInt32LE(4);
     const boneCount = webBuf.readUInt32LE(8);
-    assert(frameCount === spec.frames, `${spec.name}.bin frameCount=${frameCount}, expected ${spec.frames}`);
-    assert(fps === 30, `${spec.name}.bin fps=${fps}, expected 30`);
-    assert(boneCount === 12, `${spec.name}.bin boneCount=${boneCount}, expected 12`);
-    assert(webBuf.length === 12 + frameCount * boneCount * 16, `${spec.name}.bin unexpected byte length ${webBuf.length}`);
+    check(frameCount === spec.frames, `${spec.name}.bin frameCount=${frameCount}, expected ${spec.frames}`);
+    check(fps === 30, `${spec.name}.bin fps=${fps}, expected 30`);
+    check(
+      boneCount === GAMEPLAY_28_BONES.length,
+      `${spec.name}.bin boneCount=${boneCount}, expected ${GAMEPLAY_28_BONES.length}`,
+    );
+    const expectedBytes = 12 + frameCount * boneCount * 16;
+    check(webBuf.length === expectedBytes, `${spec.name}.bin unexpected byte length ${webBuf.length}, expected ${expectedBytes}`);
 
-    for (let f = 0; f < frameCount; f += 1) {
+    const mClip = manifestByClip.get(spec.name);
+    if (check(Boolean(mClip), `manifest.json missing clip entry for ${spec.name}`)) {
+      check(mClip.file === `${spec.name}.bin`, `manifest.json ${spec.name}.file=${mClip.file}`);
+      check(mClip.frames === spec.frames, `manifest.json ${spec.name}.frames=${mClip.frames}, expected ${spec.frames}`);
+      check(mClip.fps === 30, `manifest.json ${spec.name}.fps=${mClip.fps}, expected 30`);
+      check(mClip.loop === spec.loop, `manifest.json ${spec.name}.loop=${mClip.loop}, expected ${spec.loop}`);
+      check(mClip.bytes === webBuf.length, `manifest.json ${spec.name}.bytes=${mClip.bytes}, expected ${webBuf.length}`);
+    }
+
+    let quatsValid = true;
+    for (let f = 0; f < frameCount && quatsValid; f += 1) {
       for (let b = 0; b < boneCount; b += 1) {
         const off = 12 + (f * boneCount + b) * 16;
         const qx = webBuf.readFloatLE(off);
@@ -287,9 +391,14 @@ async function main() {
         const qz = webBuf.readFloatLE(off + 8);
         const qw = webBuf.readFloatLE(off + 12);
         const norm = Math.hypot(qx, qy, qz, qw);
-        assert(Math.abs(norm - 1.0) < 1e-4, `${spec.name}.bin [${f}][${b}] non-unit quat norm=${norm}`);
+        if (!(Math.abs(norm - 1.0) < 1e-4)) {
+          check(false, `${spec.name}.bin [${f}][${b}] non-unit quat norm=${norm}`);
+          quatsValid = false;
+          break;
+        }
       }
     }
+    poseTablesVerified += 1;
   }
 
   console.log('\n=== BONKIMALS WAVE-5 ASSET VALIDATION SUMMARY ===');
@@ -300,8 +409,22 @@ async function main() {
       `${r.file.padEnd(33)} | ${String(r.tris).padStart(5)} | ${String(r.sizeKb).padStart(7)} | ${String(r.bones).padStart(5)} | ${String(r.anims).padStart(5)} | ${String(r.morphs).padStart(6)} | ${String(r.errors).padStart(3)} | ${String(r.warnings).padStart(4)} | ${r.minY}..${r.maxY}`,
     );
   }
-  console.log(`\nALL PASSED: ${totalFilesChecked} GLBs validated (0 errors), ${CANONICAL_CLIP_SPECS.length} anim/*.bin pose tables verified in both repos!`);
-  if (totalErrors > 0) process.exitCode = 1;
+  console.log(
+    `\nChecked ${totalFilesChecked} GLBs (gltf-validator errors: ${totalErrors}) and ${poseTablesVerified}/${CANONICAL_CLIP_SPECS.length} 28-bone anim/*.bin pose tables across platform-web & platform-api.`,
+  );
+
+  if (failures.length > 0 || totalErrors > 0) {
+    console.error(`\nVALIDATION FAILED with ${failures.length} check failure(s):`);
+    for (const msg of failures) {
+      console.error(`  - ${msg}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(
+    `\nALL PASSED: ${totalFilesChecked} GLBs validated (0 errors), ${poseTablesVerified} 28-bone anim/*.bin pose tables verified in both repos!`,
+  );
 }
 
 main().catch((err) => {

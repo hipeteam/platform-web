@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAMERA_DRAG_THRESHOLD_PX,
   createBonkimalsInputController,
   type InputControllerState,
 } from '../useBonkimalsInput';
 import type { BonkimalsAction } from '../useBonkimalsSocket';
+import { BMInputFlags } from '../../transport/roomSnapshot';
 
 function makeActiveState(overrides: Partial<InputControllerState> = {}): InputControllerState {
   return {
@@ -82,5 +83,56 @@ describe('Mouse Right-Drag Orbit vs Kick Tap separation (Phase 3 Task 8)', () =>
     );
 
     expect(actions).toEqual(['kick']);
+  });
+});
+
+describe('Sustained Jump Hold Flag & Spectator Cycle Key (Task 4)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('holding Space keeps BMInputFlags.JUMP active across frames until keyup', () => {
+    vi.useFakeTimers();
+    const actions: BonkimalsAction[] = [];
+    const ctrl = createBonkimalsInputController({
+      onTriggerAction: (a) => actions.push(a),
+      onToggleEmoteWheel: vi.fn(),
+      onFireEmote: vi.fn(),
+    });
+
+    ctrl.handleKeyDown({ key: ' ', code: 'Space' }, makeActiveState());
+    expect(actions).toEqual(['jump']);
+    expect(ctrl.getCombinedFlags() & BMInputFlags.JUMP).not.toBe(0);
+
+    // Advance well past the 110ms pulseFlag window; JUMP must remain held for variable jump height
+    vi.advanceTimersByTime(250);
+    expect(ctrl.getHeldFlags() & BMInputFlags.JUMP).not.toBe(0);
+    expect(ctrl.getCombinedFlags() & BMInputFlags.JUMP).not.toBe(0);
+
+    // Releasing Space clears the held JUMP flag
+    ctrl.handleKeyUp({ key: ' ', code: 'Space' });
+    expect(ctrl.getHeldFlags() & BMInputFlags.JUMP).toBe(0);
+    expect(ctrl.getCombinedFlags() & BMInputFlags.JUMP).toBe(0);
+  });
+
+  it('pressing C while eliminated triggers onCycleSpectate instead of headbutt', () => {
+    const actions: BonkimalsAction[] = [];
+    const onCycleSpectate = vi.fn();
+    const ctrl = createBonkimalsInputController({
+      onTriggerAction: (a) => actions.push(a),
+      onToggleEmoteWheel: vi.fn(),
+      onFireEmote: vi.fn(),
+      onCycleSpectate,
+    });
+
+    ctrl.handleKeyDown({ key: 'c', code: 'KeyC' }, makeActiveState({ eliminated: true }));
+    expect(onCycleSpectate).toHaveBeenCalledTimes(1);
+    expect(actions).toEqual([]);
+    expect(ctrl.getHeldFlags() & BMInputFlags.HEADBUTT).toBe(0);
+
+    // Uppercase C also cycles spectate when eliminated
+    ctrl.handleKeyDown({ key: 'C', code: 'KeyC' }, makeActiveState({ eliminated: true }));
+    expect(onCycleSpectate).toHaveBeenCalledTimes(2);
+    expect(actions).toEqual([]);
   });
 });

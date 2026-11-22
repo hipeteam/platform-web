@@ -201,6 +201,7 @@ export interface InputControllerOptions {
   onToggleEmoteWheel: () => void;
   onFireEmote: (index: number) => void;
   onChargeProgress?: (progress: number) => void;
+  onCycleSpectate?: () => void;
   now?: () => number;
   scheduleTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   cancelTimeout?: (id: ReturnType<typeof setTimeout>) => void;
@@ -474,6 +475,9 @@ export function createBonkimalsInputController(
           return;
         }
 
+        // Sustain JUMP flag while Space is held to enable Variable Jump Height in bm-sim
+        heldFlags |= BMInputFlags.JUMP;
+
         // Combo: Climb (Hold LMB + Spacebar)
         const lmbEntry = mouseButtons.get(0);
         if (lmbEntry || (heldFlags & BMInputFlags.GRAB_LEFT) !== 0) {
@@ -554,6 +558,10 @@ export function createBonkimalsInputController(
           return;
         }
         if (keyLower === 'c') {
+          if (state.eliminated) {
+            opts.onCycleSpectate?.();
+            return;
+          }
           if (isShiftHeld(e.shiftKey)) {
             triggerCommandoRoll();
           } else {
@@ -596,6 +604,9 @@ export function createBonkimalsInputController(
     keys.delete(e.key.toUpperCase());
 
     const keyLower = e.key.toLowerCase();
+    if (e.code === 'Space' || e.key === ' ') {
+      heldFlags &= ~BMInputFlags.JUMP;
+    }
     if (keyLower === 'j') setHoldAction(BMInputFlags.SLAP, false);
     if (keyLower === 'q') setHoldAction(BMInputFlags.GRAB_LEFT, false);
     if (keyLower === 'e') setHoldAction(BMInputFlags.GRAB_RIGHT, false);
@@ -945,6 +956,7 @@ export interface UseBonkimalsInputOptions {
   arenaContainerRef: React.RefObject<HTMLDivElement | null>;
   emitSocketAction: (action: BonkimalsAction) => void;
   emitEmote: (index: number) => void;
+  onCycleSpectate?: () => void;
   keymap?: KeyMap;
   gamepadDeadzone?: number;
 }
@@ -961,6 +973,7 @@ export function useBonkimalsInput({
   arenaContainerRef,
   emitSocketAction,
   emitEmote,
+  onCycleSpectate,
   keymap,
   gamepadDeadzone,
 }: UseBonkimalsInputOptions) {
@@ -991,6 +1004,8 @@ export function useBonkimalsInput({
 
   const emitActionEffectsRef = React.useRef<(action: BonkimalsAction) => void>(() => undefined);
   const fireEmoteRef = React.useRef<(index: number) => void>(() => undefined);
+  const cycleSpectateRef = React.useRef<(() => void) | undefined>(onCycleSpectate);
+  cycleSpectateRef.current = onCycleSpectate;
 
   const controllerRef = React.useRef<BonkimalsInputController | null>(null);
   if (!controllerRef.current) {
@@ -999,6 +1014,7 @@ export function useBonkimalsInput({
       onToggleEmoteWheel: () => setEmoteWheelOpen((v) => !v),
       onFireEmote: (index) => fireEmoteRef.current(index),
       onChargeProgress: setChargeProgress,
+      onCycleSpectate: () => cycleSpectateRef.current?.(),
       keymap: keymap ?? undefined,
     });
   }

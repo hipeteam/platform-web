@@ -404,6 +404,9 @@ export class StageActorManager {
         focusZ = pos.sz;
         hasFocus = true;
       }
+      if (stageCam.getSpectateTarget() === p.id && !ghostLike) {
+        stageCam.setSpectateFocusCoords(pos.sx, pos.sz);
+      }
 
       if (actor.labelEl) {
         this.projVec.set(pos.sx, 1.42 + heightOffset, pos.sz).project(camera);

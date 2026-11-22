@@ -33,6 +33,8 @@ export class StageCamera {
   private fovPunchDelta = 0;
   private baseFov = 38;
   private spectateTargetId: string | null = null;
+  private spectateFocusX: number | null = null;
+  private spectateFocusZ: number | null = null;
 
   startMatchIntro(reducedMotion: boolean): void {
     this.introProgress = reducedMotion ? 1.0 : 0.0;
@@ -93,9 +95,38 @@ export class StageCamera {
     this.fovPunchRemaining = this.fovPunchDuration;
   }
 
-  /** Set the spectate camera target. Pass null to disable spectate mode. */
-  spectateTarget(playerId: string | null): void {
+  /** Set the spectate camera target and optional focus coordinates. Pass null to disable spectate mode. */
+  setSpectateTarget(playerId: string | null, focusX?: number, focusZ?: number): void {
     this.spectateTargetId = playerId;
+    if (playerId === null) {
+      this.spectateFocusX = null;
+      this.spectateFocusZ = null;
+      return;
+    }
+    if (
+      typeof focusX === 'number' &&
+      Number.isFinite(focusX) &&
+      typeof focusZ === 'number' &&
+      Number.isFinite(focusZ)
+    ) {
+      this.spectateFocusX = focusX;
+      this.spectateFocusZ = focusZ;
+    }
+  }
+
+  getSpectateTarget(): string | null {
+    return this.spectateTargetId;
+  }
+
+  setSpectateFocusCoords(x: number, z: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    this.spectateFocusX = x;
+    this.spectateFocusZ = z;
+  }
+
+  /** Backward-compatible alias for setSpectateTarget. */
+  spectateTarget(playerId: string | null): void {
+    this.setSpectateTarget(playerId);
   }
 
   getSpectateTargetId(): string | null {
@@ -174,7 +205,35 @@ export class StageCamera {
     const groupMidZ = hasFiniteBounds ? (framing.minZ + framing.maxZ) * 0.5 : 0;
     let targetX = groupMidX;
     let targetZCenter = groupMidZ;
-    if (framing.hasFocus && Number.isFinite(framing.focusX) && Number.isFinite(framing.focusZ)) {
+    const hasSpectateFocus =
+      this.spectateTargetId !== null &&
+      this.spectateFocusX !== null &&
+      this.spectateFocusZ !== null &&
+      Number.isFinite(this.spectateFocusX) &&
+      Number.isFinite(this.spectateFocusZ);
+
+    if (hasSpectateFocus) {
+      const sx = this.spectateFocusX!;
+      const sz = this.spectateFocusZ!;
+      if (hasFiniteBounds) {
+        const weightedX = sx * 0.82 + groupMidX * 0.18;
+        const weightedZ = sz * 0.82 + groupMidZ * 0.18;
+        const offX = weightedX - sx;
+        const offZ = weightedZ - sz;
+        const offDist = Math.hypot(offX, offZ);
+        if (offDist > MAX_FOCUS_OFFSET) {
+          const clampScale = MAX_FOCUS_OFFSET / offDist;
+          targetX = sx + offX * clampScale;
+          targetZCenter = sz + offZ * clampScale;
+        } else {
+          targetX = weightedX;
+          targetZCenter = weightedZ;
+        }
+      } else {
+        targetX = sx;
+        targetZCenter = sz;
+      }
+    } else if (framing.hasFocus && Number.isFinite(framing.focusX) && Number.isFinite(framing.focusZ)) {
       if (hasFiniteBounds) {
         const weightedX = framing.focusX * 0.72 + groupMidX * 0.28;
         const weightedZ = framing.focusZ * 0.72 + groupMidZ * 0.28;

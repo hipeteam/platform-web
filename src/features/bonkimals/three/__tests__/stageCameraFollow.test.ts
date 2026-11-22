@@ -131,3 +131,79 @@ describe('StageCamera player-centric clamped framing (Phase 3 Task 7)', () => {
     expect(cameraWide.position.y).toBeGreaterThanOrEqual(1.8);
   });
 });
+
+describe('StageCamera Spectate Follow Mode (Task 5)', () => {
+  it('follows spectated target coordinates with 0.82/0.18 weighting when spectate mode is active', () => {
+    const cam = new StageCamera();
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
+    cam.startMatchIntro(true);
+
+    cam.setSpectateTarget('p2', -4.5, 2.5);
+    expect(cam.getSpectateTarget()).toBe('p2');
+
+    // Local eliminated player at (5, -4), groupMid = (0, 0), spectate target at (-4.5, 2.5)
+    // Expected target = 0.82 * (-4.5, 2.5) + 0.18 * (0, 0) = (-3.69, 2.05)
+    const input = makeFraming({
+      minX: -5.0,
+      maxX: 5.0,
+      minZ: -4.0,
+      maxZ: 4.0,
+      activeCount: 2,
+      focusX: 5.0,
+      focusZ: -4.0,
+      hasFocus: true,
+    });
+
+    for (let i = 0; i < 80; i += 1) {
+      cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
+    }
+
+    const lookPoint = getCameraLookAtOnPlane(camera, 0.9);
+    expect(lookPoint.x).toBeLessThan(-3.1);
+    expect(lookPoint.z).toBeGreaterThan(1.6);
+    expect(Math.hypot(lookPoint.x - -3.69, lookPoint.z - 2.05)).toBeLessThan(0.45);
+
+    // Updating spectate coords dynamically shifts the camera to the new survivor position
+    cam.setSpectateFocusCoords(4.0, -3.0);
+    for (let i = 0; i < 80; i += 1) {
+      cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
+    }
+    const movedLookPoint = getCameraLookAtOnPlane(camera, 0.9);
+    expect(movedLookPoint.x).toBeGreaterThan(2.6);
+    expect(movedLookPoint.z).toBeLessThan(-1.8);
+  });
+
+  it('clearing spectate target returns camera focus to local player', () => {
+    const cam = new StageCamera();
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
+    cam.startMatchIntro(true);
+
+    cam.setSpectateTarget('p2', -5.0, -3.0);
+    const input = makeFraming({
+      minX: -5.0,
+      maxX: 5.0,
+      minZ: -3.0,
+      maxZ: 3.0,
+      activeCount: 2,
+      focusX: 5.0,
+      focusZ: 3.0,
+      hasFocus: true,
+    });
+
+    for (let i = 0; i < 60; i += 1) {
+      cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
+    }
+    expect(getCameraLookAtOnPlane(camera, 0.9).x).toBeLessThan(-3.0);
+
+    // Clear spectate target -> returns smoothly to local player at (5, 3) => (3.6, 2.16)
+    cam.setSpectateTarget(null);
+    expect(cam.getSpectateTarget()).toBeNull();
+
+    for (let i = 0; i < 80; i += 1) {
+      cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
+    }
+    const restoredLook = getCameraLookAtOnPlane(camera, 0.9);
+    expect(restoredLook.x).toBeGreaterThan(3.0);
+    expect(restoredLook.z).toBeGreaterThan(1.7);
+  });
+});

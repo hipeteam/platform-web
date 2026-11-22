@@ -1,31 +1,44 @@
 import React from 'react';
-import { Box, Typography, CircularProgress } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 
 export interface GhostToyHUDProps {
   hauntCooldownSec: number;
+  spectatedPlayerName?: string | null;
+  onHaunt?: () => void;
+  onBoo?: () => void;
+  onSpectate?: () => void;
   _onHaunt?: () => void;
   _onBoo?: () => void;
   _onSpectate?: () => void;
 }
 
 /**
- * Ghost Toy HUD — hiển thị khi người chơi bị eliminate, làm ghost toy có thể
- * phá rối (haunt) hoặc thì má (boo) người chơi còn sống từ việcцам.
+ * Ghost Toy HUD — hiển thị khi người chơi bị eliminate, cho phép phá rối (haunt),
+ * hù dọa (boo), và chuyển camera khán giả (spectate) trực tiếp qua click/tap hoặc phím tắt.
  */
 export function GhostToyHUD({
   hauntCooldownSec,
+  spectatedPlayerName,
+  onHaunt,
+  onBoo,
+  onSpectate,
   _onHaunt,
   _onBoo,
+  _onSpectate,
 }: GhostToyHUDProps): React.JSX.Element {
   const remaining = Math.max(0, Math.ceil(hauntCooldownSec));
   const canHaunt = remaining <= 0;
+  const handleHaunt = onHaunt ?? _onHaunt;
+  const handleBoo = onBoo ?? _onBoo;
+  const handleSpectate = onSpectate ?? _onSpectate;
+  const spectateLabel = spectatedPlayerName?.trim() || 'Tự do';
 
   return (
     <Box
       data-testid="bonkimals-ghost-toy-hud"
       sx={{
         position: 'absolute',
-        bottom: 96,
+        bottom: { xs: 76, sm: 92 },
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 30,
@@ -35,66 +48,135 @@ export function GhostToyHUD({
         gap: 1,
         pointerEvents: 'none',
         userSelect: 'none',
-        opacity: 0.85,
+        maxWidth: '94vw',
       }}
     >
       <Box
         sx={{
-          width: 110,
-          height: 110,
+          width: 68,
+          height: 68,
           borderRadius: '50%',
-          background: 'rgba(255, 255, 255, 0.1)',
-          border: '2px dashed rgba(255, 255, 255, 0.4)',
+          background: 'rgba(15, 23, 42, 0.56)',
+          border: '2px dashed rgba(255, 255, 255, 0.45)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           backdropFilter: 'blur(8px)',
+          position: 'relative',
         }}
       >
+        {!canHaunt && (
+          <CircularProgress
+            variant="determinate"
+            value={Math.round(((hauntCooldownSec - remaining) / Math.max(hauntCooldownSec, 1)) * 100) || 0}
+            size={64}
+            thickness={3.5}
+            sx={{
+              position: 'absolute',
+              color: '#38bdf8',
+            }}
+          />
+        )}
         <Typography variant="h5" sx={{ color: '#ffffff', m: 0 }}>
           👻
         </Typography>
       </Box>
 
-      {canHaunt ? (
-        <Typography
-          variant="caption"
-          sx={{
-            fontWeight: 900,
-            color: '#FFD43B',
-            textShadow: '0 2px 8px rgba(0,0,0,0.6)',
-            m: 0,
-          }}
-        >
-          SẴN SÀNG PHÁ RỐI
-        </Typography>
-      ) : (
-        <Box sx={{ width: 100, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.2)', overflow: 'hidden' }}>
-          <CircularProgress
-            variant="determinate"
-            value={Math.round(((hauntCooldownSec - remaining) / Math.max(hauntCooldownSec, 1)) * 100) || 0}
-            size={100}
-            thickness={4}
-            sx={{
-              color: '#38bdf8',
-              transform: 'rotate(-90deg)',
-              ml: -14,
-              mt: -14,
-            }}
-          />
-        </Box>
-      )}
-
       <Typography
         variant="caption"
         sx={{
-          color: 'rgba(255,255,255,0.85)',
-          textShadow: '0 1px 4px rgba(0,0,0,0.5)',
+          fontWeight: 900,
+          color: canHaunt ? '#FFD43B' : 'rgba(248, 250, 252, 0.9)',
+          textShadow: '0 2px 8px rgba(0,0,0,0.65)',
           m: 0,
         }}
       >
-        {canHaunt ? (_onHaunt ? 'Bấm để phá rối' : 'Phá rối') : `Còn ${remaining}s`}
+        {canHaunt ? 'SẴN SÀNG PHÁ RỐI' : `Hồi chiêu phá rối: ${remaining}s`}
       </Typography>
+
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        justifyContent="center"
+        gap={0.75}
+        sx={{
+          pointerEvents: 'auto',
+          px: 1.25,
+          py: 0.75,
+          borderRadius: 2.5,
+          bgcolor: 'rgba(15, 23, 42, 0.84)',
+          border: '1px solid rgba(255, 255, 255, 0.2)',
+          backdropFilter: 'blur(10px)',
+        }}
+      >
+        <Button
+          type="button"
+          size="small"
+          variant="contained"
+          disabled={!canHaunt}
+          data-testid="ghost-hud-haunt-btn"
+          onClick={() => handleHaunt?.()}
+          sx={{
+            borderRadius: 2,
+            fontWeight: 800,
+            fontSize: '0.75rem',
+            textTransform: 'none',
+            bgcolor: '#f59e0b',
+            color: '#0f172a',
+            '&:hover': { bgcolor: '#fbbf24' },
+            '&.Mui-disabled': {
+              bgcolor: 'rgba(148, 163, 184, 0.35)',
+              color: 'rgba(248, 250, 252, 0.72)',
+            },
+          }}
+        >
+          {canHaunt ? '👻 Phá rối [Space]' : `👻 Phá rối (${remaining}s)`}
+        </Button>
+
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          data-testid="ghost-hud-boo-btn"
+          onClick={() => handleBoo?.()}
+          sx={{
+            borderRadius: 2,
+            fontWeight: 800,
+            fontSize: '0.75rem',
+            textTransform: 'none',
+            color: '#f8fafc',
+            borderColor: 'rgba(248, 250, 252, 0.35)',
+            '&:hover': {
+              borderColor: '#38bdf8',
+              bgcolor: 'rgba(56, 189, 248, 0.14)',
+            },
+          }}
+        >
+          😱 Hù dọa [E]
+        </Button>
+
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          data-testid="ghost-hud-spectate-btn"
+          onClick={() => handleSpectate?.()}
+          sx={{
+            borderRadius: 2,
+            fontWeight: 800,
+            fontSize: '0.75rem',
+            textTransform: 'none',
+            color: '#e0f2fe',
+            borderColor: 'rgba(56, 189, 248, 0.45)',
+            '&:hover': {
+              borderColor: '#7dd3fc',
+              bgcolor: 'rgba(56, 189, 248, 0.16)',
+            },
+          }}
+        >
+          {`🎥 Đang xem: ${spectateLabel} • Đổi [C]`}
+        </Button>
+      </Stack>
     </Box>
   );
 }

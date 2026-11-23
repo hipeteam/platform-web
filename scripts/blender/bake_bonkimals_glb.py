@@ -58,6 +58,38 @@ TIER2_BONES = [
 
 ALL_BONES = TIER1_BONES + TIER2_BONES
 
+# Canonical 28-bone physics rig order matching bm_protocol::RIG_BONE_NAMES (0..=27)
+GAMEPLAY_28_BONES = [
+    "pelvis",      # 0
+    "spine_01",    # 1
+    "spine_02",    # 2
+    "spine_03",    # 3
+    "neck",        # 4
+    "head",        # 5
+    "clavicle_l",  # 6
+    "upper_arm_l", # 7
+    "forearm_l",   # 8
+    "hand_l",      # 9
+    "clavicle_r",  # 10
+    "upper_arm_r", # 11
+    "forearm_r",   # 12
+    "hand_r",      # 13
+    "thigh_l",     # 14
+    "shin_l",      # 15
+    "foot_l",      # 16
+    "toe_l",       # 17
+    "thigh_r",     # 18
+    "shin_r",      # 19
+    "foot_r",      # 20
+    "toe_r",       # 21
+    "tail_01",     # 22
+    "tail_02",     # 23
+    "ear_l",       # 24
+    "ear_r",       # 25
+    "reserved_26", # 26
+    "reserved_27", # 27
+]
+
 BONE_PARENTS = {
     "pelvis": None,
     "spine": "pelvis",

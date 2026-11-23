@@ -10,6 +10,7 @@ export class WasmWorld {
     constructor(map_id: number, max_rounds: number, round_duration: number, seed: bigint);
     static new_with_mode(mode: number, map_id: number, max_rounds: number, round_duration: number, seed: bigint, team_mode: boolean): WasmWorld;
     reconcile_player(player_snapshot_json: string): void;
+    reconcile_room_snapshot(room_snapshot_json: string): void;
     static restore_world(world_data: Uint8Array | number[]): WasmWorld;
     restore_world_in_place(world_data: Uint8Array | number[]): void;
     serialize_world(): Uint8Array;
@@ -32,6 +33,7 @@ export interface InitOutput {
     readonly wasmworld_new: (a: number, b: number, c: number, d: bigint) => number;
     readonly wasmworld_new_with_mode: (a: number, b: number, c: number, d: number, e: bigint, f: number) => number;
     readonly wasmworld_reconcile_player: (a: number, b: number, c: number, d: number) => void;
+    readonly wasmworld_reconcile_room_snapshot: (a: number, b: number, c: number, d: number) => void;
     readonly wasmworld_restore_world: (a: number, b: number, c: number) => void;
     readonly wasmworld_restore_world_in_place: (a: number, b: number, c: number, d: number) => void;
     readonly wasmworld_serialize_world: (a: number, b: number) => void;

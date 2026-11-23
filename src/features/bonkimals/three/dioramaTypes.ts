@@ -9,7 +9,6 @@ import {
   type HCMapId,
 } from '../types';
 import type { PartyCupStanding } from '../transport/roomSnapshot';
-import type { PhysicsGameState, PhysicsPlayerState } from '../engine/partyPhysicsEngine';
 
 export type DioramaMode = 'title' | 'lobby' | 'match';
 
@@ -64,6 +63,12 @@ export interface LiveRenderPlayer {
   grabLeft?: boolean;
   /** Right hand grab active indicator. */
   grabRight?: boolean;
+  /** World-space left-hand grab anchor for Two-Bone Arm Grab IK. */
+  leftGrabAnchor?: { worldTarget: [number, number, number]; targetPlayerId: string | null } | null;
+  /** World-space right-hand grab anchor for Two-Bone Arm Grab IK. */
+  rightGrabAnchor?: { worldTarget: [number, number, number]; targetPlayerId: string | null } | null;
+  /** Authoritative combat attack phase (`none` | `windup` | `active` | `recovery`). */
+  combatPhase?: 'none' | 'windup' | 'active' | 'recovery';
 }
 
 export interface LiveRenderGhost {
@@ -158,10 +163,34 @@ export interface BonkimalsDiorama3DProps {
   onWebglError?: (reason: string) => void;
 }
 
-export function worldToScene(wx: number, wy: number): { sx: number; sz: number } {
+/**
+ * Convert centered Rapier3D / bm-sim world coordinates (meters, origin at arena center)
+ * 1:1 into Three.js scene XZ coordinates.
+ */
+export function worldToScene(wx: number, wz: number): { sx: number; sz: number } {
   return {
-    sx: wx - HC_CR_GRID_COLS / 2,
-    sz: wy - HC_CR_GRID_ROWS / 2,
+    sx: wx,
+    sz: wz,
+  };
+}
+
+/**
+ * Convert a 12x8 ColorRush grid cell `(col, row)` (0-indexed) into centered Three.js scene XZ.
+ */
+export function gridCellToScene(col: number, row: number): { sx: number; sz: number } {
+  return {
+    sx: col + 0.5 - HC_CR_GRID_COLS / 2,
+    sz: row + 0.5 - HC_CR_GRID_ROWS / 2,
+  };
+}
+
+/**
+ * Convert a continuous `0..12 x 0..8` legacy grid coordinate into centered Three.js scene XZ.
+ */
+export function gridCoordToScene(gx: number, gy: number): { sx: number; sz: number } {
+  return {
+    sx: gx - HC_CR_GRID_COLS / 2,
+    sz: gy - HC_CR_GRID_ROWS / 2,
   };
 }
 
@@ -169,69 +198,4 @@ export function shortestAngleDiff(current: number, target: number): number {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
   return diff;
-}
-
-/** Helper to map PhysicsGameState -> LiveRenderFrame for 60fps Three.js / 2.5D Canvas. */
-export function mapPhysicsStateToLiveFrame(
-  state: PhysicsGameState,
-  myId: string | null,
-): LiveRenderFrame {
-  const players: LiveRenderPlayer[] = [];
-  state.players.forEach((p: PhysicsPlayerState) => {
-    players.push({
-      id: p.id,
-      name: p.name,
-      plushieId: p.plushieId,
-      color: p.color,
-      accessory: p.accessory,
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      vx: p.vx,
-      vy: p.vy,
-      yaw: p.yaw,
-      stamina: p.stamina,
-      actionState: p.actionState,
-      heldItem: p.heldItem,
-      heldItemName: p.heldItem === 'none' ? null : p.heldItem,
-      isMe: p.id === myId,
-      squashY: p.squashY,
-      mashPresses: p.mashPresses,
-      mashRequired: p.mashRequired,
-      mashRemaining: p.mashRemaining,
-      carriedPlayerId: p.carriedPlayerId,
-      itemUsesLeft: p.itemUsesLeft,
-      eliminated: p.eliminated,
-      hauntCooldown: p.hauntCooldown,
-      teamId: p.teamId,
-      dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
-      grabLeft: p.actionState === 'grab',
-      grabRight: p.actionState === 'grab',
-    });
-  });
-
-  const chaosCard = state.chaosCard;
-  const activeChaos = state.activeChaosCard;
-  return {
-    mode: state.mode === 'party_cup' ? 'color_rush' : state.mode,
-    mapId: state.mapId,
-    phase: state.phase,
-    safeColor: state.safeColor,
-    tileGrid: state.tileGrid,
-    giantCandy: state.giantCandy,
-    knockoutZone: state.knockoutZone,
-    players,
-    chaosCard,
-    activeChaosCard: activeChaos
-      ? { id: activeChaos.id, name: activeChaos.name, description: activeChaos.description, rarity: activeChaos.rarity }
-      : null,
-    groundItems: state.groundItems.map((it) => ({
-      id: it.id,
-      kind: it.kind,
-      x: it.x,
-      y: it.y,
-      z: it.z,
-      fuse: it.fuse,
-    })),
-  };
 }

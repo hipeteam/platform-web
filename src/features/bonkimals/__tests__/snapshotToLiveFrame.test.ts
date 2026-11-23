@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   ALL_BM_PLAYER_STATES,
-  mapPhysicsStateToLiveFrame,
+  ALL_GROUND_ITEM_KINDS,
   mapRoomSnapshotToLiveFrame,
 } from '../lib/snapshotToLiveFrame';
-import { ALL_GROUND_ITEM_KINDS, PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
 import type { RoomSnapshot } from '../transport/roomSnapshot';
 
 describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping', () => {
@@ -353,29 +352,75 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping',
     expect(frame.hazards?.[2].rotation).toEqual([0.1, 0, 0.05, 0.9937]);
   });
 
-  it('maps local PartyPhysicsEngine weapons, ghosts, safeIcon, teamScores, and KO muscleStrength', () => {
+  it('maps RoomSnapshot weapons, ghosts, safeIcon, teamScores, and KO muscleStrength', () => {
     expect(ALL_GROUND_ITEM_KINDS).toHaveLength(13);
-    const engine = new PartyPhysicsEngine(
-      'color_rush',
-      'gummy_spring_box',
-      [
-        { id: 'p1', name: 'A', plushieId: 'bo', color: '#ff0000', accessory: 'crown', teamId: 'red', isHost: true, isLocal: true },
-        { id: 'p2', name: 'B', plushieId: 'miu', color: '#0000ff', accessory: 'none', teamId: 'blue', isHost: false, isLocal: false },
+    const snap: RoomSnapshot = {
+      room_code: 'CR01',
+      mode: 'color_rush',
+      map_id: 'gummy_spring_box',
+      phase: 'scramble',
+      tick: 10,
+      round_number: 1,
+      max_rounds: 3,
+      win_target: 3,
+      round_time_remaining: 60,
+      safe_color: 'purple',
+      safe_icon: 'moon',
+      team_scores: [4, 2],
+      players: [
+        {
+          id: 'p1',
+          name: 'A',
+          plushie_type: 'bo',
+          position: [0, 1, 0],
+          rotation: [0, 0, 0, 1],
+          linear_velocity: [0, 0, 0],
+          angular_velocity: [0, 0, 0],
+          state: 'idle',
+          stamina: 100,
+          max_stamina: 100,
+          score: 4,
+          round_wins: 1,
+          is_host: true,
+          is_eliminated: false,
+          team_id: 0,
+          held_item: 'freeze_gun',
+          muscle_strength: 0.0,
+          ko_remaining: 2.0,
+        },
+        {
+          id: 'p2',
+          name: 'B',
+          plushie_type: 'miu',
+          position: [1, 1, 0],
+          rotation: [0, 0, 0, 1],
+          linear_velocity: [0, 0, 0],
+          angular_velocity: [0, 0, 0],
+          state: 'eliminated',
+          stamina: 0,
+          max_stamina: 100,
+          score: 2,
+          round_wins: 0,
+          is_host: false,
+          is_eliminated: true,
+          team_id: 1,
+        },
       ],
-      'p1',
-    );
-    const st = engine.getState();
-    st.safeColor = 'purple';
-    const p1 = st.players.get('p1')!;
-    const p2 = st.players.get('p2')!;
-    p1.score = 4;
-    p1.heldItem = 'freeze_gun';
-    p1.dizzyUntil = 2.0;
-    p2.score = 2;
-    p2.eliminated = true;
-    p2.hauntCooldown = 1.5;
+      hazards: [],
+      ground_items: [],
+      ghosts: [
+        {
+          id: 'ghost_p2',
+          player_id: 'p2',
+          position: [0, 1.2, 0],
+          haunt_cooldown: 1.5,
+        },
+      ],
+      podium: [],
+      winner_id: null,
+    };
 
-    const frame = mapPhysicsStateToLiveFrame(st, 'p1');
+    const frame = mapRoomSnapshotToLiveFrame(snap, 'p1');
     expect(frame.safeIcon).toBe('moon');
     expect(frame.teamScores).toEqual([4, 2]);
     expect(frame.ghosts).toHaveLength(1);

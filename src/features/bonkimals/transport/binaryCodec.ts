@@ -4,8 +4,10 @@ import type {
   BMPhase,
   BMPlayerState,
   ClientInput,
+  CombatAttackPhase,
   GhostSnapshot,
   GiantCandySnapshot,
+  GrabAnchorSnapshot,
   GroundItemSnapshot,
   HazardSnapshot,
   KnockoutZoneSnapshot,
@@ -47,6 +49,17 @@ const MAP_IDS: readonly BMMapId[] = [
   'gummy_plains',
   'cotton_peaks',
   'bouncy_arena',
+  'clockwork_pendulum_tower',
+  'laser_toy_foundry',
+  'sky_trampoline_circus',
+  'slippery_ice_breaker',
+];
+
+const COMBAT_PHASES: readonly CombatAttackPhase[] = [
+  'none',
+  'windup',
+  'active',
+  'recovery',
 ];
 
 const PHASES: readonly BMPhase[] = [
@@ -487,6 +500,18 @@ function readClientInput(r: BincodeReader): ClientInput {
   };
 }
 
+function writeGrabAnchor(w: BincodeWriter, anchor: GrabAnchorSnapshot): void {
+  w.writeVec3(anchor.world_target);
+  w.writeOption(anchor.target_player_id, (id) => w.writeUuid(id));
+}
+
+function readGrabAnchor(r: BincodeReader): GrabAnchorSnapshot {
+  return {
+    world_target: r.readVec3(),
+    target_player_id: r.readOption(() => r.readUuid()),
+  };
+}
+
 function writeCompactPlayer(w: BincodeWriter, p: PlayerSnapshot): void {
   w.writeUuid(p.id);
   w.writeString(p.name);
@@ -518,6 +543,9 @@ function writeCompactPlayer(w: BincodeWriter, p: PlayerSnapshot): void {
   w.writeF32(p.ko_remaining ?? 0);
   w.writeBool(p.grab_left_active ?? false);
   w.writeBool(p.grab_right_active ?? false);
+  w.writeOption(p.left_grab_anchor, (a) => writeGrabAnchor(w, a));
+  w.writeOption(p.right_grab_anchor, (a) => writeGrabAnchor(w, a));
+  w.writeU32(enumIndex(COMBAT_PHASES, p.combat_phase ?? 'none', 'CombatAttackPhase'));
   w.writeOption(p.held_item, (item) => w.writeString(item));
   w.writeOption(p.team_id, (tid) => w.writeU8(tid));
   w.writeOption(p.color, (col) => w.writeString(col));
@@ -556,6 +584,9 @@ function readCompactPlayer(r: BincodeReader): PlayerSnapshot {
   const ko_remaining = r.readF32();
   const grab_left_active = r.readBool();
   const grab_right_active = r.readBool();
+  const left_grab_anchor = r.readOption(() => readGrabAnchor(r));
+  const right_grab_anchor = r.readOption(() => readGrabAnchor(r));
+  const combat_phase = enumValue(COMBAT_PHASES, r.readU32(), 'CombatAttackPhase');
   const held_item = r.readOption(() => r.readString());
   const team_id = r.readOption(() => r.readU8());
   const color = r.readOption(() => r.readString());
@@ -585,6 +616,9 @@ function readCompactPlayer(r: BincodeReader): PlayerSnapshot {
     ko_remaining,
     grab_left_active,
     grab_right_active,
+    left_grab_anchor,
+    right_grab_anchor,
+    combat_phase,
     held_item,
     team_id,
     color,

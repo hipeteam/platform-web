@@ -31,6 +31,8 @@ import {
   computePhysicsBlendWeight,
   MORPH_TARGET_NAMES,
   resolveClipNameForAction,
+  solveTwoBoneArmIk,
+  solveTwoBoneLegIk,
   type ProceduralPoseInput,
   type ProceduralRigParts,
 } from './rigPoseMath';
@@ -44,10 +46,20 @@ export interface PlushieRigFrameParams {
   lookTargetPos?: { x: number; y: number; z: number } | null;
   selfWorldPos?: { x: number; y: number; z: number };
   emoteIndex?: number; isGhost?: boolean; heldItem?: string | null; heldItemLeft?: string | null;
+  leftGrabAnchor?: { worldTarget: [number, number, number]; targetPlayerId: string | null } | null;
+  rightGrabAnchor?: { worldTarget: [number, number, number]; targetPlayerId: string | null } | null;
+  floorY?: number;
 }
 
 const HEAD_LOOK_EULER = new THREE.Euler(0, 0, 0, 'YXZ');
 const HEAD_LOOK_QUAT = new THREE.Quaternion();
+const IK_SHOULDER_WORLD = new THREE.Vector3();
+const IK_ELBOW_WORLD = new THREE.Vector3();
+const IK_TARGET_WORLD = new THREE.Vector3();
+const IK_POLE_WORLD = new THREE.Vector3();
+const IK_POLE_OFFSET_DIR = new THREE.Vector3();
+const IK_PARENT_QUAT = new THREE.Quaternion();
+const IK_LOCAL_QUAT = new THREE.Quaternion();
 
 export class PlushieRigV2 implements Plushie3DRig {
   readonly group = new THREE.Group();
@@ -280,6 +292,8 @@ export class PlushieRigV2 implements Plushie3DRig {
       if (weight > 0.001) blendTier1RigPoses(this.bonesByName, params.rigPoses, this.group.quaternion, weight);
     }
     this.applyHeadLookAt(dt, actionState, params);
+    this.applyArmGrabIk(params);
+    this.applyFootGroundIk(params, actionState);
     this.springSolver.stepAndApply(this.bonesByName, dt, params.vx ?? 0, params.vz ?? 0, params.vy ?? 0, params.yaw ?? 0, reduced);
 
     const morphWeights = computeFacialMorphWeights({
@@ -308,6 +322,134 @@ export class PlushieRigV2 implements Plushie3DRig {
     this.detachWeaponSlot('left');
     this.clearCurrentScene();
     if (this.fallbackRig) { this.fallbackRig.dispose(); this.fallbackRig = null; }
+  }
+
+  private applyArmGrabIk(params: PlushieRigFrameParams): void {
+    if (!params.leftGrabAnchor && !params.rightGrabAnchor) return;
+
+    this.applySingleArmGrabIk(params.leftGrabAnchor, 'upper_arm_l', 'forearm_l', -1);
+    this.applySingleArmGrabIk(params.rightGrabAnchor, 'upper_arm_r', 'forearm_r', 1);
+  }
+
+  private applySingleArmGrabIk(
+    anchor: { worldTarget: [number, number, number] } | null | undefined,
+    upperName: 'upper_arm_l' | 'upper_arm_r',
+    forearmName: 'forearm_l' | 'forearm_r',
+    sideSign: number,
+  ): void {
+    if (!anchor) return;
+    const upper = this.bonesByName[upperName];
+    const forearm = this.bonesByName[forearmName];
+    if (!upper || !forearm) return;
+
+    // Refresh world matrices after procedural/physics pose updates earlier in this frame.
+    upper.updateWorldMatrix(true, true);
+    upper.getWorldPosition(IK_SHOULDER_WORLD);
+    forearm.getWorldPosition(IK_ELBOW_WORLD);
+
+    const upperLen = Math.max(0.18, IK_SHOULDER_WORLD.distanceTo(IK_ELBOW_WORLD));
+    const lowerLen = upperLen * 0.92;
+    IK_TARGET_WORLD.set(
+      anchor.worldTarget[0],
+      anchor.worldTarget[1],
+      anchor.worldTarget[2],
+    );
+    IK_POLE_WORLD.copy(IK_SHOULDER_WORLD).addScaledVector(
+      IK_POLE_OFFSET_DIR.set(sideSign * 0.25, -0.35, 0.1),
+      1,
+    );
+    const solved = solveTwoBoneArmIk(
+      IK_SHOULDER_WORLD,
+      upperLen,
+      lowerLen,
+      IK_TARGET_WORLD,
+      IK_POLE_WORLD,
+    );
+
+    if (upper.parent) {
+      upper.parent.getWorldQuaternion(IK_PARENT_QUAT);
+    } else {
+      IK_PARENT_QUAT.identity();
+    }
+    IK_LOCAL_QUAT.copy(IK_PARENT_QUAT).invert().multiply(solved.upperQuat);
+    upper.quaternion.slerp(IK_LOCAL_QUAT, 0.75);
+
+    IK_LOCAL_QUAT.copy(solved.upperQuat).invert().multiply(solved.forearmQuat);
+    forearm.quaternion.slerp(IK_LOCAL_QUAT, 0.75);
+  }
+
+  private applyFootGroundIk(params: PlushieRigFrameParams, actionState: string): void {
+    if (
+      params.isGhost ||
+      typeof params.floorY !== 'number' ||
+      actionState === 'jumping' ||
+      actionState === 'jump_up' ||
+      actionState === 'fall' ||
+      actionState === 'dropkick' ||
+      actionState === 'ragdoll' ||
+      actionState === 'tumbling' ||
+      actionState === 'ko_fly' ||
+      actionState === 'ko_sleep' ||
+      actionState === 'stunned' ||
+      actionState === 'ledge_hanging'
+    ) {
+      return;
+    }
+
+    const yaw = params.yaw ?? 0;
+    const speed = params.speed ?? 0;
+    const cadence = params.timeSec * (speed > 2.2 ? 13.5 : 9.0);
+    const leftLift = speed > 0.25 ? Math.max(0, Math.sin(cadence)) * 0.08 : 0;
+    const rightLift = speed > 0.25 ? Math.max(0, -Math.sin(cadence)) * 0.08 : 0;
+
+    this.applySingleLegGroundIk('thigh_l', 'shin_l', params.floorY, leftLift, yaw);
+    this.applySingleLegGroundIk('thigh_r', 'shin_r', params.floorY, rightLift, yaw);
+  }
+
+  private applySingleLegGroundIk(
+    thighName: 'thigh_l' | 'thigh_r',
+    shinName: 'shin_l' | 'shin_r',
+    floorY: number,
+    strideLift: number,
+    yaw: number,
+  ): void {
+    const thigh = this.bonesByName[thighName];
+    const shin = this.bonesByName[shinName];
+    if (!thigh || !shin) return;
+
+    thigh.updateWorldMatrix(true, true);
+    thigh.getWorldPosition(IK_SHOULDER_WORLD);
+    shin.getWorldPosition(IK_ELBOW_WORLD);
+
+    const thighLen = Math.max(0.16, IK_SHOULDER_WORLD.distanceTo(IK_ELBOW_WORLD));
+    const shinLen = thighLen * 1.05;
+    const desiredAnkleY = floorY + 0.09 + strideLift;
+
+    // Only engage ground IK when the hip is within natural standing reach of the floor
+    if (IK_SHOULDER_WORLD.y - desiredAnkleY > (thighLen + shinLen) * 1.05) {
+      return;
+    }
+
+    IK_TARGET_WORLD.set(IK_ELBOW_WORLD.x, desiredAnkleY, IK_ELBOW_WORLD.z);
+    IK_POLE_OFFSET_DIR.set(Math.sin(yaw), 0, Math.cos(yaw));
+    const solved = solveTwoBoneLegIk(
+      IK_SHOULDER_WORLD,
+      thighLen,
+      shinLen,
+      IK_TARGET_WORLD,
+      IK_POLE_OFFSET_DIR,
+    );
+
+    if (thigh.parent) {
+      thigh.parent.getWorldQuaternion(IK_PARENT_QUAT);
+    } else {
+      IK_PARENT_QUAT.identity();
+    }
+    IK_LOCAL_QUAT.copy(IK_PARENT_QUAT).invert().multiply(solved.thighQuat);
+    thigh.quaternion.slerp(IK_LOCAL_QUAT, 0.55);
+
+    IK_LOCAL_QUAT.copy(solved.thighQuat).invert().multiply(solved.shinQuat);
+    shin.quaternion.slerp(IK_LOCAL_QUAT, 0.55);
   }
 
   private loadAndAttachLod(lod: PlushieLodLevel): void {

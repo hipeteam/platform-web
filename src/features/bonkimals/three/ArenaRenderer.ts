@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GUMMY_TILE_COLORS } from '../theme';
 import { HC_CR_GRID_COLS, HC_CR_GRID_ROWS, type HCGameMode, type HCMapId } from '../types';
 import { getMap, loadAllMaps } from '../maps';
-import { worldToScene, type LiveRenderFrame } from './dioramaTypes';
+import { gridCellToScene, gridCoordToScene, worldToScene, type LiveRenderFrame } from './dioramaTypes';
 import { resolveMapThemePalette, createInteractiveHazardObject } from './arenaThemes';
 import { ArenaBackdropAndProps } from './ArenaBackdropAndProps';
 import { instantiateWeaponProp, type ClonedPropInstance } from './WeaponAttachmentLoader';
@@ -150,7 +150,7 @@ export class ArenaRenderer {
       for (let c = 0; c < HC_CR_GRID_COLS; c += 1) {
         const cKey = DEFAULT_COLOR_RUSH_GRID[r][c];
         const tile = new THREE.Mesh(tileGeo, this.tileMats[cKey] ?? this.fallbackTileMat);
-        const pos = worldToScene(c + 0.5, r + 0.5);
+        const pos = gridCellToScene(c, r);
         tile.position.set(pos.sx, -0.08, pos.sz);
         tile.castShadow = true;
         tile.receiveShadow = true;
@@ -460,7 +460,7 @@ export class ArenaRenderer {
       } else if (mapId === 'steaming_dimsum_table') {
         [[2.2, 2.0], [9.8, 2.0], [2.2, 6.0], [9.8, 6.0]].forEach(([x, y]) => {
           const s = createInteractiveHazardObject('steamer', this.landmarkGeos, this.landmarkMats);
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           s.position.set(p.sx, 0.12, p.sz);
           this.landmarkGroup.add(s);
         });
@@ -479,14 +479,14 @@ export class ArenaRenderer {
           rim.rotation.x = Math.PI / 2;
           rim.position.y = 0.08;
           g.add(pad, rim);
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           g.position.set(p.sx, 0.08, p.sz);
           this.landmarkGroup.add(g);
         });
       } else if (mapId === 'velvet_valley') {
         [[6.0, 1.6], [6.0, 6.4]].forEach(([x, y]) => {
           const belt = createInteractiveHazardObject('conveyor_belt', this.landmarkGeos, this.landmarkMats);
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           belt.position.set(p.sx, 0.07, p.sz);
           belt.scale.set(2.2, 0.6, 0.7);
           this.landmarkGroup.add(belt);
@@ -494,7 +494,7 @@ export class ArenaRenderer {
       } else if (mapId === 'cotton_peaks') {
         [[1.4, 4.0], [10.6, 4.0]].forEach(([x, y], idx) => {
           const fan = createInteractiveHazardObject('wind_fan', this.landmarkGeos, this.landmarkMats);
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           fan.position.set(p.sx, 0.35, p.sz);
           fan.rotation.y = idx === 0 ? 0 : Math.PI;
           fan.scale.setScalar(0.8);
@@ -507,7 +507,7 @@ export class ArenaRenderer {
         [[3.2, 4.0], [8.8, 4.0]].forEach(([x, y]) => {
           const pad = new THREE.Mesh(padGeo, padMat);
           pad.userData = { hazardType: 'bounce_pad' };
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           pad.position.set(p.sx, 0.09, p.sz);
           this.landmarkGroup.add(pad);
         });
@@ -519,13 +519,13 @@ export class ArenaRenderer {
         [[4.5, 2.6], [7.5, 2.6], [4.5, 5.4], [7.5, 5.4]].forEach(([x, y]) => {
           const block = new THREE.Mesh(blockGeo, blockMat);
           block.userData = { hazardType: 'bounce_pad' };
-          const p = worldToScene(x, y);
+          const p = gridCoordToScene(x, y);
           block.position.set(p.sx, 0.34, p.sz);
           block.castShadow = true;
           this.landmarkGroup.add(block);
         });
         const belt = createInteractiveHazardObject('conveyor_belt', this.landmarkGeos, this.landmarkMats);
-        const center = worldToScene(6.0, 4.0);
+        const center = gridCoordToScene(6.0, 4.0);
         belt.position.set(center.sx, 0.07, center.sz);
         belt.scale.set(0.9, 0.6, 0.65);
         this.landmarkGroup.add(belt);
@@ -535,7 +535,7 @@ export class ArenaRenderer {
             const tile = mapSpec.tiles[r]?.[c];
             if (tile?.type === 'conveyor' || tile?.type === 'hazard') {
               const h = createInteractiveHazardObject(tile.type === 'conveyor' ? 'conveyor_belt' : 'trapdoor', this.landmarkGeos, this.landmarkMats);
-              const p = worldToScene(c + 0.5, r + 0.5);
+              const p = gridCellToScene(c, r);
               h.position.set(p.sx, 0.08, p.sz);
               h.scale.setScalar(0.45);
               this.landmarkGroup.add(h);

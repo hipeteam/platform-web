@@ -33,8 +33,7 @@ import {
   DEFAULT_COLOR_RUSH_GRID,
 } from '../ArenaRenderer';
 import { MAP_THEME_PALETTES, resolveMapThemePalette } from '../arenaThemes';
-import { mapPhysicsStateToLiveFrame } from '../BonkimalsDiorama3D';
-import { PartyPhysicsEngine } from '../../engine/partyPhysicsEngine';
+import { mapRoomSnapshotToLiveFrame } from '../../lib/snapshotToLiveFrame';
 import { GUMMY_TILE_COLORS, PLUSHIES } from '../../theme';
 import { createPlushieRigV2 } from '../PlushieRigV2';
 import { getPlushieGlbUrl } from '../plushieGlbLoader';
@@ -238,16 +237,65 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(Object.keys(MAP_THEME_PALETTES).length).toBeGreaterThanOrEqual(12);
     expect(resolveMapThemePalette('floating_ducky_tub').waterVisible).toBe(true);
 
-    const engine = new PartyPhysicsEngine(
-      'color_rush',
-      'gummy_spring_box',
-      [
-        { id: 'p1', name: 'P1', plushieId: 'bo', color: '#FF6B6B', accessory: 'crown', teamId: 'red', isHost: true, isLocal: true },
-        { id: 'p2', name: 'P2', plushieId: 'miu', color: '#4DABF7', accessory: 'ribbon', teamId: 'blue', isHost: false, isLocal: false },
-      ],
+    const frame = mapRoomSnapshotToLiveFrame(
+      {
+        room_code: 'WAVE5',
+        tick: 1,
+        phase: 'scramble',
+        mode: 'color_rush',
+        map_id: 'gummy_spring_box',
+        round_number: 1,
+        max_rounds: 3,
+        win_target: 3,
+        round_time_remaining: 60,
+        podium: [],
+        winner_id: null,
+        players: [
+          {
+            id: 'p1',
+            name: 'P1',
+            plushie_type: 'bo',
+            color: '#FF6B6B',
+            accessory: 'crown',
+            team_id: 0,
+            is_host: true,
+            is_eliminated: false,
+            position: [0, 1, 0],
+            rotation: [0, 0, 0, 1],
+            linear_velocity: [0, 0, 0],
+            angular_velocity: [0, 0, 0],
+            state: 'idle',
+            stamina: 100,
+            max_stamina: 100,
+            score: 0,
+            round_wins: 0,
+          },
+          {
+            id: 'p2',
+            name: 'P2',
+            plushie_type: 'miu',
+            color: '#4DABF7',
+            accessory: 'ribbon',
+            team_id: 1,
+            is_host: false,
+            is_eliminated: false,
+            position: [2, 1, 0],
+            rotation: [0, 0, 0, 1],
+            linear_velocity: [0, 0, 0],
+            angular_velocity: [0, 0, 0],
+            state: 'idle',
+            stamina: 100,
+            max_stamina: 100,
+            score: 0,
+            round_wins: 0,
+          },
+        ],
+        ground_items: [],
+        hazards: [],
+        ghosts: [],
+      },
       'p1',
     );
-    const frame = mapPhysicsStateToLiveFrame(engine.getState(), 'p1');
     expect(frame.players).toHaveLength(2);
     expect(frame.players[0].isMe).toBe(true);
     expect(frame.players[0].teamId).toBe('red');

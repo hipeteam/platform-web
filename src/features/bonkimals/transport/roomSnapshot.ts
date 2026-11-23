@@ -23,7 +23,11 @@ export type BMMapId =
   | 'marshmallow_maze'
   | 'gummy_plains'
   | 'cotton_peaks'
-  | 'bouncy_arena';
+  | 'bouncy_arena'
+  | 'clockwork_pendulum_tower'
+  | 'laser_toy_foundry'
+  | 'sky_trampoline_circus'
+  | 'slippery_ice_breaker';
 
 export type BMPhase = 'lobby' | 'countdown' | 'scramble' | 'round_end' | 'match_end';
 
@@ -76,6 +80,13 @@ export interface PartyCupStanding {
   placement: number;
 }
 
+export type CombatAttackPhase = 'none' | 'windup' | 'active' | 'recovery';
+
+export interface GrabAnchorSnapshot {
+  world_target: [number, number, number];
+  target_player_id: string | null;
+}
+
 export interface PlayerSnapshot {
   id: string;
   name: string;
@@ -99,6 +110,9 @@ export interface PlayerSnapshot {
   ko_remaining?: number;
   grab_left_active?: boolean;
   grab_right_active?: boolean;
+  left_grab_anchor?: GrabAnchorSnapshot | null;
+  right_grab_anchor?: GrabAnchorSnapshot | null;
+  combat_phase?: CombatAttackPhase;
   held_item?: string | null;
   team_id?: number | null;
   color?: string | null;

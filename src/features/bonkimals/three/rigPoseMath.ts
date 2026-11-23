@@ -297,21 +297,46 @@ export function blendTier1RigPoses(
       return;
     }
 
-    // Legacy 12-bone GLB receiving 28-bone server poses: map via LEGACY12_FROM_RIG28_INDEX
-    for (let i = 0; i < 12; i += 1) {
-      const q = rigPoses[LEGACY12_FROM_RIG28_INDEX[i]];
+    // Wave-5 28-bone GLB (TIER1 + TIER2 bone names) receiving 28-bone server poses:
+    // populate all 28 world quaternions first so both core bones and extremities (feet, hands, tail, ears)
+    // are driven directly by the server/WASM 28-bone Rapier ragdoll.
+    for (let i = 0; i < 28; i += 1) {
+      const q = rigPoses[i];
       tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
     }
     for (let i = 0; i < 12; i += 1) {
       const bone = bonesByName[TIER1_BONE_NAMES[i]];
       if (!bone) continue;
-      const parentIdx = TIER1_PARENT_INDEX[i];
-      if (parentIdx < 0) {
-        tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[i]);
+      const rig28Idx = LEGACY12_FROM_RIG28_INDEX[i];
+      const parentTier1Idx = TIER1_PARENT_INDEX[i];
+      if (parentTier1Idx < 0) {
+        tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[rig28Idx]);
       } else {
-        tmpInvParent.copy(tmpWorldQuats[parentIdx]).invert();
-        tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[i]);
+        const parentRig28Idx = LEGACY12_FROM_RIG28_INDEX[parentTier1Idx];
+        tmpInvParent.copy(tmpWorldQuats[parentRig28Idx]).invert();
+        tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[rig28Idx]);
       }
+      if (w >= 0.995) {
+        bone.quaternion.copy(tmpLocalQ);
+      } else {
+        bone.quaternion.slerp(tmpLocalQ, w);
+      }
+    }
+    const EXTREMITY_RIG28_LINKS: ReadonlyArray<readonly [string, number, number]> = [
+      ['socket_hand_l', 9, 8],
+      ['socket_hand_r', 13, 12],
+      ['fx_foot_l', 16, 15],
+      ['fx_foot_r', 20, 19],
+      ['fx_tail_1', 22, 0],
+      ['fx_tail_2', 23, 22],
+      ['fx_ear_l', 24, 5],
+      ['fx_ear_r', 25, 5],
+    ];
+    for (const [boneName, rig28Idx, parentRig28Idx] of EXTREMITY_RIG28_LINKS) {
+      const bone = bonesByName[boneName];
+      if (!bone) continue;
+      tmpInvParent.copy(tmpWorldQuats[parentRig28Idx]).invert();
+      tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[rig28Idx]);
       if (w >= 0.995) {
         bone.quaternion.copy(tmpLocalQ);
       } else {
@@ -1336,4 +1361,109 @@ export function applyProceduralActionPose(
   applyPartPose(parts.leftEar, restPoses, 0, 0, 0, earRx * ampLimbs, 0, earRz * ampLimbs, 1, 1, 1, false, smoothAlpha);
   applyPartPose(parts.rightEar, restPoses, 0, 0, 0, earRx * ampLimbs, 0, -earRz * ampLimbs, 1, 1, 1, false, smoothAlpha);
   applyPartPose(parts.tail, restPoses, 0, 0, 0, tailRx * ampLimbs, tailRy * ampLimbs, 0, 1, 1, 1, false, smoothAlpha);
+}
+
+export interface TwoBoneArmIkResult {
+  upperQuat: THREE.Quaternion;
+  forearmQuat: THREE.Quaternion;
+  elbowPos: THREE.Vector3;
+  wristPos: THREE.Vector3;
+}
+
+const IK_DOWN_AXIS = new THREE.Vector3(0, -1, 0);
+
+/**
+ * Analytical law-of-cosines Two-Bone Arm Grab IK solver.
+ * Solves world-space orientations for upper arm and forearm (assuming rest bone axis `-Y`)
+ * so the wrist reaches `targetWorld` within `[|L1 - L2|, L1 + L2]` with the elbow bent toward `poleWorld`.
+ */
+export function solveTwoBoneArmIk(
+  shoulderWorld: THREE.Vector3,
+  upperLen: number,
+  lowerLen: number,
+  targetWorld: THREE.Vector3,
+  poleWorld: THREE.Vector3,
+): TwoBoneArmIkResult {
+  const l1 = Math.max(0.01, upperLen);
+  const l2 = Math.max(0.01, lowerLen);
+  const toTarget = targetWorld.clone().sub(shoulderWorld);
+  const rawDist = toTarget.length();
+
+  if (!Number.isFinite(rawDist) || rawDist < 1e-4) {
+    return {
+      upperQuat: new THREE.Quaternion(),
+      forearmQuat: new THREE.Quaternion(),
+      elbowPos: shoulderWorld.clone().add(new THREE.Vector3(0, -l1, 0)),
+      wristPos: shoulderWorld.clone().add(new THREE.Vector3(0, -(l1 + l2), 0)),
+    };
+  }
+
+  const minReach = Math.abs(l1 - l2) + 1e-3;
+  const maxReach = l1 + l2 - 1e-4;
+  const d = Math.max(minReach, Math.min(maxReach, rawDist));
+  const dir = toTarget.divideScalar(rawDist);
+
+  // Law of cosines for shoulder angle alpha between dir and upper arm
+  const cosAlpha = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+  const alpha = Math.acos(cosAlpha);
+
+  // Project pole direction orthogonal to shoulder->target axis to choose elbow bend plane
+  const toPole = poleWorld.clone().sub(shoulderWorld);
+  const bendAxis = toPole.sub(dir.clone().multiplyScalar(toPole.dot(dir)));
+  if (bendAxis.lengthSq() < 1e-6) {
+    bendAxis.set(0, -1, 0);
+    bendAxis.sub(dir.clone().multiplyScalar(bendAxis.dot(dir)));
+    if (bendAxis.lengthSq() < 1e-6) {
+      bendAxis.set(1, 0, 0);
+    }
+  }
+  bendAxis.normalize();
+
+  const upperDir = dir
+    .clone()
+    .multiplyScalar(Math.cos(alpha))
+    .add(bendAxis.multiplyScalar(Math.sin(alpha)))
+    .normalize();
+
+  const elbowPos = shoulderWorld.clone().add(upperDir.clone().multiplyScalar(l1));
+  const clampedTarget = shoulderWorld.clone().add(dir.clone().multiplyScalar(d));
+  const lowerDir = clampedTarget.clone().sub(elbowPos).normalize();
+  const wristPos = elbowPos.clone().add(lowerDir.clone().multiplyScalar(l2));
+
+  const upperQuat = new THREE.Quaternion().setFromUnitVectors(IK_DOWN_AXIS, upperDir).normalize();
+  const forearmQuat = new THREE.Quaternion().setFromUnitVectors(IK_DOWN_AXIS, lowerDir).normalize();
+
+  return { upperQuat, forearmQuat, elbowPos, wristPos };
+}
+
+export interface TwoBoneLegIkResult {
+  thighQuat: THREE.Quaternion;
+  shinQuat: THREE.Quaternion;
+  kneePos: THREE.Vector3;
+  anklePos: THREE.Vector3;
+}
+
+/**
+ * Analytical Two-Bone Leg/Foot Ground IK solver.
+ * Solves world-space thigh and shin rotations so the ankle lands on `ankleTargetWorld`
+ * with the knee bending forward along `forwardDirWorld`.
+ */
+export function solveTwoBoneLegIk(
+  hipWorld: THREE.Vector3,
+  thighLen: number,
+  shinLen: number,
+  ankleTargetWorld: THREE.Vector3,
+  forwardDirWorld: THREE.Vector3,
+): TwoBoneLegIkResult {
+  const poleWorld = hipWorld
+    .clone()
+    .add(forwardDirWorld.clone().normalize().multiplyScalar(0.45))
+    .add(new THREE.Vector3(0, -0.15, 0));
+  const solved = solveTwoBoneArmIk(hipWorld, thighLen, shinLen, ankleTargetWorld, poleWorld);
+  return {
+    thighQuat: solved.upperQuat,
+    shinQuat: solved.forearmQuat,
+    kneePos: solved.elbowPos,
+    anklePos: solved.wristPos,
+  };
 }

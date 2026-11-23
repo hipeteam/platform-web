@@ -3,115 +3,22 @@ import type { HCPlushieAccessory } from '../theme';
 import type { LiveRenderFrame, LiveRenderGhost } from '../three/dioramaTypes';
 import type { BMPlayerState, GroundItemSnapshot, RoomSnapshot } from '../transport/roomSnapshot';
 import { getMapMeta, type HCGameMode, type HCMapId } from '../types';
-import type { PhysicsGameState } from '../engine/partyPhysicsEngine';
 
-const COLOR_TO_SAFE_ICON: Record<string, string> = {
-  red: 'heart',
-  blue: 'diamond',
-  green: 'leaf',
-  yellow: 'star',
-  purple: 'moon',
-  orange: 'cloud',
-};
-
-/** Map local PartyPhysicsEngine state → LiveRenderFrame for the WASM local-prediction path. */
-export function mapPhysicsStateToLiveFrame(
-  st: PhysicsGameState,
-  meId: string | null | undefined,
-): LiveRenderFrame {
-  const players: LiveRenderFrame['players'] = [];
-  const ghosts: LiveRenderGhost[] = [];
-  let redScore = 0;
-  let blueScore = 0;
-
-  st.players.forEach((p, id) => {
-    if (p.teamId === 'red') redScore += p.score ?? 0;
-    else if (p.teamId === 'blue') blueScore += p.score ?? 0;
-
-    if (p.eliminated) {
-      ghosts.push({
-        id: `ghost_${id}`,
-        playerId: id,
-        position: [p.x ?? 0, 1.2, p.y ?? 0],
-        hauntCooldown: p.hauntCooldown ?? 0,
-      });
-    }
-
-    const held = p.heldItem && p.heldItem !== 'none' ? p.heldItem : null;
-    const koRemaining = p.dizzyUntil > 1.5 ? p.dizzyUntil : 0;
-    const muscleStrength = p.dizzyUntil > 1.5 ? 0.0 : p.dizzyUntil > 0 ? 0.3 : 1.0;
-
-    let resolvedActionState: string = p.actionState ?? 'idle';
-    if (st.phase === 'FINISHED') {
-      const topScore = Math.max(0, ...Array.from(st.players.values()).map((pl) => pl.score ?? 0));
-      resolvedActionState = (p.score ?? 0) >= topScore && !p.eliminated ? 'win' : 'lose';
-    } else if (p.eliminated) {
-      resolvedActionState = 'ghost';
-    } else if (resolvedActionState === 'emote' && (p.emoteIndex ?? 0) >= 1) {
-      resolvedActionState = `emote_${p.emoteIndex}`;
-    } else if (resolvedActionState === 'idle' && p.animState && p.animState !== 'idle') {
-      resolvedActionState = p.animState;
-    }
-
-    players.push({
-      id,
-      name: p.name ?? id,
-      plushieId: p.plushieId ?? 'com',
-      color: p.color ?? null,
-      accessory: (p.accessory ?? 'none') as HCPlushieAccessory,
-      x: p.x ?? 0,
-      y: p.y ?? 0,
-      z: p.z ?? 0,
-      vx: p.vx ?? 0,
-      vy: p.vy ?? 0,
-      yaw: p.yaw ?? 0,
-      stamina: p.stamina ?? 100,
-      actionState: resolvedActionState,
-      squashY: p.squashY ?? 1,
-      isMe: id === meId,
-      eliminated: p.eliminated ?? false,
-      hauntCooldown: p.hauntCooldown ?? 0,
-      dizzy: p.dizzyUntil > 0 ? Math.min(100, Math.round(p.dizzyUntil * 40)) : 0,
-      koRemaining,
-      muscleStrength,
-      teamId: p.teamId ?? null,
-      heldItem: held ?? '',
-      heldItemName: held,
-      grabLeft: p.actionState === 'grab' || p.actionState === 'grab_l',
-      grabRight: p.actionState === 'grab' || p.actionState === 'grab_r' || Boolean(held),
-    });
-  });
-
-  const chaosCard = st.chaosCard ?? null;
-  const activeChaos = st.activeChaosCard;
-  const safeIcon = st.safeColor ? (COLOR_TO_SAFE_ICON[st.safeColor] ?? null) : null;
-
-  return {
-    mode: (st.mode === 'party_cup' ? 'color_rush' : (st.mode ?? 'color_rush')) as HCGameMode,
-    mapId: (st.mapId ?? 'steaming_dimsum_table') as HCMapId,
-    phase: st.phase ?? 'waiting',
-    safeColor: st.safeColor ?? null,
-    safeIcon,
-    tileGrid: st.tileGrid ?? null,
-    giantCandy: st.giantCandy ?? null,
-    knockoutZone: st.knockoutZone ?? null,
-    teamScores: [redScore, blueScore],
-    players,
-    ghosts,
-    chaosCard,
-    activeChaosCard: activeChaos
-      ? { id: activeChaos.id, name: activeChaos.name, description: activeChaos.description, rarity: activeChaos.rarity }
-      : null,
-    groundItems: (st.groundItems ?? []).map((it) => ({
-      id: it.id,
-      kind: it.kind,
-      x: it.x,
-      y: it.y,
-      z: it.z,
-      fuse: it.fuse,
-    })),
-  };
-}
+export const ALL_GROUND_ITEM_KINDS = [
+  'toy_hammer',
+  'lollipop_bat',
+  'plastic_shovel',
+  'frying_pan',
+  'racket',
+  'sticky_plunger',
+  'freeze_gun',
+  'taser_gun',
+  'plunger_crossbow',
+  'water_blaster',
+  'bomb',
+  'banana',
+  'water_balloon',
+] as const;
 
 const RUST_CHAOS_CARD_META: Record<
   string,
@@ -419,6 +326,27 @@ export function mapRoomSnapshotToLiveFrame(
         grabRight: Boolean(
           p.grab_right_active || actionState === 'grabbing' || Boolean(resolvedHeldItem),
         ),
+        leftGrabAnchor: p.left_grab_anchor
+          ? {
+              worldTarget: [
+                p.left_grab_anchor.world_target[0],
+                p.left_grab_anchor.world_target[1],
+                p.left_grab_anchor.world_target[2],
+              ],
+              targetPlayerId: p.left_grab_anchor.target_player_id ?? null,
+            }
+          : null,
+        rightGrabAnchor: p.right_grab_anchor
+          ? {
+              worldTarget: [
+                p.right_grab_anchor.world_target[0],
+                p.right_grab_anchor.world_target[1],
+                p.right_grab_anchor.world_target[2],
+              ],
+              targetPlayerId: p.right_grab_anchor.target_player_id ?? null,
+            }
+          : null,
+        combatPhase: p.combat_phase ?? 'none',
       };
     }),
     groundItems,

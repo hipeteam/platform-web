@@ -94,6 +94,42 @@ describe('rigPoseMath 28-bone canonical contract and 28->12 legacy adapter', () 
     blendTier1RigPoses(bones, poses12, new THREE.Quaternion(), 1.0);
     expect(bones.thigh_l.quaternion.angleTo(qThighL)).toBeLessThan(1e-4);
   });
+
+  it('drives Wave-5 GLB extremity bones (feet, hands, tail, ears) from 28-bone server poses', () => {
+    const bones: Record<string, THREE.Bone> = {};
+    for (const name of [
+      ...TIER1_BONE_NAMES,
+      'fx_foot_l',
+      'fx_foot_r',
+      'socket_hand_l',
+      'socket_hand_r',
+      'fx_tail_1',
+      'fx_tail_2',
+      'fx_ear_l',
+      'fx_ear_r',
+    ]) {
+      bones[name] = new THREE.Bone();
+      bones[name].name = name;
+    }
+
+    const poses28: Array<[number, number, number, number]> = Array.from({ length: 28 }, () => [0, 0, 0, 1]);
+    const qFootL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.55);
+    const qHandR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.65);
+    const qTail1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.45);
+    const qEarL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.4);
+
+    poses28[16] = [qFootL.x, qFootL.y, qFootL.z, qFootL.w]; // foot_l
+    poses28[13] = [qHandR.x, qHandR.y, qHandR.z, qHandR.w]; // hand_r
+    poses28[22] = [qTail1.x, qTail1.y, qTail1.z, qTail1.w]; // tail_01
+    poses28[24] = [qEarL.x, qEarL.y, qEarL.z, qEarL.w];     // ear_l
+
+    blendTier1RigPoses(bones, poses28, new THREE.Quaternion(), 1.0);
+
+    expect(bones.fx_foot_l.quaternion.angleTo(qFootL)).toBeLessThan(1e-4);
+    expect(bones.socket_hand_r.quaternion.angleTo(qHandR)).toBeLessThan(1e-4);
+    expect(bones.fx_tail_1.quaternion.angleTo(qTail1)).toBeLessThan(1e-4);
+    expect(bones.fx_ear_l.quaternion.angleTo(qEarL)).toBeLessThan(1e-4);
+  });
 });
 
 describe('Task 2: Full 23 BMPlayerState sync, directional clips, physics blend & facial morphs', () => {

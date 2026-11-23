@@ -8,6 +8,7 @@ export const wasmworld_get_snapshot: (a: number, b: number) => void;
 export const wasmworld_new: (a: number, b: number, c: number, d: bigint) => number;
 export const wasmworld_new_with_mode: (a: number, b: number, c: number, d: number, e: bigint, f: number) => number;
 export const wasmworld_reconcile_player: (a: number, b: number, c: number, d: number) => void;
+export const wasmworld_reconcile_room_snapshot: (a: number, b: number, c: number, d: number) => void;
 export const wasmworld_restore_world: (a: number, b: number, c: number) => void;
 export const wasmworld_restore_world_in_place: (a: number, b: number, c: number, d: number) => void;
 export const wasmworld_serialize_world: (a: number, b: number) => void;

@@ -2,7 +2,6 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
-import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
 import {
   DROPKICK_JUMP_WINDOW_MS,
   MOUSE_GRAB_HOLD_MS,
@@ -186,24 +185,6 @@ describe('useBonkimalsInput controller — Official Party Animals PC Keyboard & 
     ctrl.handleKeyDown({ key: 'f' }, state);
     expect(ctrl.input.dropWeapon).toBe(true);
     expect(ctrl.getCombinedFlags() & BMInputFlags.THROW).not.toBe(0);
-
-    // Verify F drops held weapon in PartyPhysicsEngine cleanly
-    const engine = new PartyPhysicsEngine(
-      'plushie_knockout',
-      'bouncy_arena',
-      [{ id: 'p1', name: 'P1', plushieId: 'bo', color: '#FF6B6B', accessory: 'none', teamId: null, isHost: true, isLocal: true }],
-      'p1',
-      2,
-    );
-    engine.startMatch();
-    engine.getState().phase = 'SCRAMBLE';
-    const p1 = engine.getState().players.get('p1')!;
-    p1.heldItem = 'toy_hammer';
-    p1.itemUsesLeft = 3;
-    engine.setLocalInput({ ...ctrl.input, dropWeapon: true });
-    engine.step(1 / 60);
-    expect(p1.heldItem).toBe('none');
-    expect(engine.getState().groundItems.some((it) => it.kind === 'toy_hammer')).toBe(true);
 
     // Shift -> DASH held + pure Sprint (no belly-bump spam)
     ctrl.handleKeyDown({ key: 'Shift' }, state);

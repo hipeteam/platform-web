@@ -1,7 +1,6 @@
 ﻿import React from 'react';
 import { BonkimalsStage } from './BonkimalsStage';
 import {
-  mapPhysicsStateToLiveFrame,
   type BonkimalsDiorama3DProps,
   type DioramaMode,
   type LiveRenderBomb,
@@ -11,7 +10,6 @@ import {
 } from './dioramaTypes';
 
 export {
-  mapPhysicsStateToLiveFrame,
   type BonkimalsDiorama3DProps,
   type DioramaMode,
   type LiveRenderBomb,

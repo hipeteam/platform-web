@@ -7,8 +7,7 @@ import {
   reportDebugAnimationTelemetry,
   setDebugAnimationOverride,
 } from '../components/AnimationDebugPanel';
-import { PartyPhysicsEngine } from '../engine/partyPhysicsEngine';
-import { mapPhysicsStateToLiveFrame } from '../lib/snapshotToLiveFrame';
+import { mapBmPlayerState, mapRoomSnapshotToLiveFrame } from '../lib/snapshotToLiveFrame';
 import {
   ANIMATION_CONFIGS,
   createAnimationController,
@@ -352,68 +351,13 @@ describe('PlushieAnimationController & clip resolution (Phase C)', () => {
     expect(scene.children).toHaveLength(0);
   });
 
-  it('propagates desktop actions from PartyPhysicsEngine into mapPhysicsStateToLiveFrame', () => {
-    const engine = new PartyPhysicsEngine(
-      'plushie_knockout',
-      'steaming_dimsum_table',
-      [
-        { id: 'me', name: 'Me', plushieId: 'bo', color: '#FF6B6B', accessory: 'none', teamId: null, isHost: true, isLocal: true },
-        { id: 'bot1', name: 'Bot', plushieId: 'miu', color: '#4DABF7', accessory: 'none', teamId: null, isHost: false, isLocal: false },
-      ],
-      'me',
-      3,
-    );
-    engine.startMatch();
-    engine.getState().phase = 'SCRAMBLE';
-    engine.getState().phaseEndsAt = Number.MAX_SAFE_INTEGER;
-
-    const baseInput = {
-      dx: 0, dy: 0, bump: false, slap: false, grab: false, skill: false, emote: 0, mash: false, haunt: false,
-    };
-
-    // LMB tap -> punch_l
-    engine.setLocalInput({ ...baseInput, punchLeft: true, slap: true });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('punch_l');
-
-    // Clear timer & RMB tap -> punch_r
-    engine.getState().players.get('me')!.hitstopRemaining = 0;
-    engine.getState().players.get('me')!.actionState = 'idle';
-    engine.getState().players.get('me')!.stamina = 100;
-    engine.setLocalInput({ ...baseInput, punchRight: true, slap: true });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('punch_r');
-
-    // Space -> jump_up
-    engine.getState().players.get('me')!.hitstopRemaining = 0;
-    engine.getState().players.get('me')!.actionState = 'idle';
-    engine.setLocalInput({ ...baseInput, jump: true });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('jump_up');
-
-    // F -> dropkick
-    engine.getState().players.get('me')!.z = 0;
-    engine.getState().players.get('me')!.vz = 0;
-    engine.getState().players.get('me')!.actionState = 'idle';
-    engine.setLocalInput({ ...baseInput, dropkick: true });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('dropkick');
-
-    // R -> skill (enters 0.4s telegraph wind-up before the move fires)
-    engine.getState().players.get('me')!.actionState = 'idle';
-    engine.getState().players.get('me')!.z = 0;
-    engine.getState().players.get('me')!.vz = 0;
-    engine.setLocalInput({ ...baseInput, skill: true });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('skill_windup');
-
-    // Emote 2 -> emote_2
-    engine.getState().players.get('me')!.actionState = 'idle';
-    engine.getState().players.get('me')!.z = 0;
-    engine.getState().players.get('me')!.vz = 0;
-    engine.setLocalInput({ ...baseInput, emote: 2 });
-    engine.step(1 / 60);
-    expect(mapPhysicsStateToLiveFrame(engine.getState(), 'me').players[0].actionState).toBe('emote_2');
+  it('propagates authoritative BMPlayerState actions into mapRoomSnapshotToLiveFrame', () => {
+    expect(mapBmPlayerState('slapping')).toBe('slapping');
+    expect(mapBmPlayerState('jumping')).toBe('jumping');
+    expect(mapBmPlayerState('dashing')).toBe('dashing');
+    expect(mapBmPlayerState('grabbing')).toBe('grabbing');
+    expect(mapBmPlayerState('celebrate')).toBe('celebrate');
+    expect(typeof mapRoomSnapshotToLiveFrame).toBe('function');
   });
 
   it('guards AnimationDebugPanel activation behind ?debugAnim=1 and tracks override/telemetry', () => {

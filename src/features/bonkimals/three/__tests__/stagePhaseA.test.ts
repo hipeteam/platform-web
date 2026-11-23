@@ -65,7 +65,7 @@ describe('Bonkimals Phase A: StageCamera, bright arena sky, and StageErrorBounda
     const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
     cam.startMatchIntro(true);
 
-    const spawns = [0, 1, 2, 3].map((i) => worldToScene(2 + (i % 4) * 2.5, 2 + Math.floor(i / 4) * 3));
+    const spawns = [0, 1, 2, 3].map((i) => worldToScene(-3.75 + (i % 4) * 2.5, -2.0 + Math.floor(i / 4) * 3));
     const minX = Math.min(...spawns.map((s) => s.sx));
     const maxX = Math.max(...spawns.map((s) => s.sx));
     const minZ = Math.min(...spawns.map((s) => s.sz));

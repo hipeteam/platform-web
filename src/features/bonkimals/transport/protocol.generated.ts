@@ -2,7 +2,7 @@
 
 export type BMGameMode = "plushie_knockout" | "color_rush" | "gummy_candy_rush" | "party_cup";
 
-export type BMMapId = "steaming_dimsum_table" | "floating_ducky_tub" | "gummy_spring_box" | "tet_candy_tray" | "boba_milk_tea_factory" | "toy_train_station" | "velvet_valley" | "sweet_canyon" | "marshmallow_maze" | "gummy_plains" | "cotton_peaks" | "bouncy_arena";
+export type BMMapId = "steaming_dimsum_table" | "floating_ducky_tub" | "gummy_spring_box" | "tet_candy_tray" | "boba_milk_tea_factory" | "toy_train_station" | "velvet_valley" | "sweet_canyon" | "marshmallow_maze" | "gummy_plains" | "cotton_peaks" | "bouncy_arena" | "clockwork_pendulum_tower" | "laser_toy_foundry" | "sky_trampoline_circus" | "slippery_ice_breaker";
 
 export type BMActionType = "move" | "jump" | "dash" | "slap" | "grab" | "throw" | "skill" | "taunt" | "mash" | "ledge_grab" | "haunt" | "none";
 
@@ -18,7 +18,11 @@ export type KnockoutZoneSnapshot = { min_x: number, max_x: number, min_z: number
 
 export type PartyCupStanding = { player_id: string, name: string, plushie_type: string, crowns: number, total_score: number, placement: number, };
 
-export type PlayerSnapshot = { id: string, name: string, plushie_type: string, position: [number, number, number], rotation: [number, number, number, number], linear_velocity: [number, number, number], angular_velocity: [number, number, number], state: BMPlayerState, stamina: number, max_stamina: number, score: number, round_wins: number, is_host: boolean, is_eliminated: boolean, rig_poses: Array<[number, number, number, number]> | undefined, look_yaw: number, last_processed_input_seq: number, muscle_strength: number, dizzy: number, ko_remaining: number, grab_left_active: boolean, grab_right_active: boolean, held_item: string | null, team_id: number | null, color: string | null, accessory: string, is_bot: boolean, };
+export type CombatAttackPhase = "none" | "windup" | "active" | "recovery";
+
+export type GrabAnchorSnapshot = { world_target: [number, number, number], target_player_id: string | null, };
+
+export type PlayerSnapshot = { id: string, name: string, plushie_type: string, position: [number, number, number], rotation: [number, number, number, number], linear_velocity: [number, number, number], angular_velocity: [number, number, number], state: BMPlayerState, stamina: number, max_stamina: number, score: number, round_wins: number, is_host: boolean, is_eliminated: boolean, rig_poses: Array<[number, number, number, number]> | undefined, look_yaw: number, last_processed_input_seq: number, muscle_strength: number, dizzy: number, ko_remaining: number, grab_left_active: boolean, grab_right_active: boolean, left_grab_anchor: GrabAnchorSnapshot | null, right_grab_anchor: GrabAnchorSnapshot | null, combat_phase: CombatAttackPhase, held_item: string | null, team_id: number | null, color: string | null, accessory: string, is_bot: boolean, };
 
 export type RoomSnapshot = { room_code: string, mode: BMGameMode, map_id: BMMapId, phase: BMPhase, tick: number, round_number: number, max_rounds: number, win_target: number, round_time_remaining: number, players: Array<PlayerSnapshot>, hazards: Array<HazardSnapshot>, ground_items: Array<GroundItemSnapshot>, ghosts: Array<GhostSnapshot>, podium: Array<PodiumEntry>, winner_id: string | null, team_mode: boolean, bot_count: number, bot_difficulty: string, safe_color: string | null, safe_icon: string | null, tile_grid: Array<Array<string>> | null, giant_candy: GiantCandySnapshot | null, team_scores: [number, number], knockout_zone: KnockoutZoneSnapshot | null, active_chaos_card: string | null, party_cup_standings: Array<PartyCupStanding>, };
 

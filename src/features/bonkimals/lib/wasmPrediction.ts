@@ -77,6 +77,10 @@ const MAP_ID_INDEX: Record<BMMapId, number> = {
   gummy_plains: 9,
   cotton_peaks: 10,
   bouncy_arena: 11,
+  clockwork_pendulum_tower: 12,
+  laser_toy_foundry: 13,
+  sky_trampoline_circus: 14,
+  slippery_ice_breaker: 15,
 };
 
 function isBMMapId(mapId: string): mapId is BMMapId {
@@ -295,7 +299,12 @@ export class WasmPredictor {
       muscle_strength: me.muscle_strength ?? 1.0,
     };
 
-    if (typeof world.reconcile_player === 'function') {
+    const fullRoomWorld = world as WasmWorld & {
+      reconcile_room_snapshot?: (roomJson: string) => void;
+    };
+    if (typeof fullRoomWorld.reconcile_room_snapshot === 'function') {
+      fullRoomWorld.reconcile_room_snapshot(JSON.stringify(snapshot));
+    } else if (typeof world.reconcile_player === 'function') {
       world.reconcile_player(JSON.stringify(normalizedMe));
     } else if (typeof world.set_player_kinematics === 'function') {
       const [px, py, pz] = me.position;

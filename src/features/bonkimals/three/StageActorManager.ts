@@ -480,6 +480,9 @@ export class StageActorManager {
           selfWorldPos: { x: pos.sx, y: 0.8 + heightOffset, z: pos.sz },
           isGhost: ghostLike,
           heldItem: p.heldItemName ?? p.heldItem,
+          leftGrabAnchor: p.leftGrabAnchor ?? null,
+          rightGrabAnchor: p.rightGrabAnchor ?? null,
+          floorY,
         });
       } else {
         actor.rig.update(timeSec, { expression: actionState as never, speed: Math.min(2.2, speed * 0.6), yawRad: actor.yaw, angularVel: 0 });

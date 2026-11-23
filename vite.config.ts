@@ -116,23 +116,33 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id): string | undefined {
-            if (!id.includes('node_modules')) return undefined
-            if (id.includes('/@mui/icons-material/')) {
+            const normalizedId = id.replace(/\\/g, '/')
+            if (!normalizedId.includes('node_modules')) return undefined
+            if (normalizedId.includes('/three/examples/')) {
+              return 'three-addons'
+            }
+            if (normalizedId.includes('/three/')) {
+              return 'three-core'
+            }
+            if (normalizedId.includes('/phaser/')) {
+              return 'phaser-vendor'
+            }
+            if (normalizedId.includes('/@mui/icons-material/')) {
               return 'mui-icons'
             }
             if (
-              id.includes('/react/')
-              || id.includes('/react-dom/')
-              || id.includes('/react-router')
-              || id.includes('/@mui/')
-              || id.includes('/@emotion/')
+              normalizedId.includes('/react/')
+              || normalizedId.includes('/react-dom/')
+              || normalizedId.includes('/react-router')
+              || normalizedId.includes('/@mui/')
+              || normalizedId.includes('/@emotion/')
             ) {
               return 'ui-vendor'
             }
-            if (id.includes('/@tanstack/')) {
+            if (normalizedId.includes('/@tanstack/')) {
               return 'query-vendor'
             }
-            if (id.includes('/axios/')) {
+            if (normalizedId.includes('/axios/')) {
               return 'network-vendor'
             }
             return undefined

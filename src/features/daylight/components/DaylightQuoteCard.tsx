@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Box,
   Typography,
@@ -14,8 +14,12 @@ import {
   FavoriteBorder as FavoriteBorderIcon,
   Favorite as FavoriteIcon,
 } from '@mui/icons-material';
-import { QUOTES_DATA, getDailyQuoteIndex } from '../services/quoteData';
-import { Language } from '../types/daylight.types';
+import {
+  FALLBACK_QUOTE,
+  computeDailyQuoteIndex,
+  loadQuotesCatalog,
+} from '../services/quoteLoader';
+import type { Language, LocalizedQuote } from '../types/daylight.types';
 
 interface DaylightQuoteCardProps {
   lang: Language;
@@ -40,19 +44,46 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, vari
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  const [catalog, setCatalog] = useState<readonly LocalizedQuote[]>([FALLBACK_QUOTE]);
+
   // Khi hiển thị inline trên 1 dòng ở Header, ưu tiên các câu danh ngôn súc tích (<= 115 ký tự) để luôn nằm trọn trên 1 dòng
   const quotesPool = useMemo(() => {
     if (variant === 'inline') {
-      const concise = QUOTES_DATA.filter((q) => q.text[lang].length <= 115);
-      return concise.length > 0 ? concise : QUOTES_DATA;
+      const concise = catalog.filter((q) => q.text[lang].length <= 115);
+      return concise.length > 0 ? concise : catalog;
     }
-    return QUOTES_DATA;
-  }, [variant, lang]);
+    return catalog;
+  }, [catalog, variant, lang]);
 
-  const [currentIndex, setCurrentIndex] = useState(() => getDailyQuoteIndex(quotesPool.length, 'all'));
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [fadeAnim, setFadeAnim] = useState(true);
+  const rotateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadQuotesCatalog().then((loaded) => {
+      if (!active || loaded.length === 0) return;
+      setCatalog(loaded);
+      const nextPool = variant === 'inline'
+        ? loaded.filter((q) => q.text[lang].length <= 115)
+        : loaded;
+      const effectivePool = nextPool.length > 0 ? nextPool : loaded;
+      setCurrentIndex(computeDailyQuoteIndex(effectivePool.length, 'all'));
+    });
+    return () => {
+      active = false;
+    };
+  }, [variant, lang]);
+
+  useEffect(() => {
+    return () => {
+      if (rotateTimeoutRef.current !== null) clearTimeout(rotateTimeoutRef.current);
+      if (copyTimeoutRef.current !== null) clearTimeout(copyTimeoutRef.current);
+    };
+  }, []);
 
   const [likedQuotes, setLikedQuotes] = useState<string[]>(() => {
     try {
@@ -64,7 +95,7 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, vari
   });
 
   const quote = useMemo(() => {
-    return quotesPool[currentIndex % quotesPool.length] || quotesPool[0];
+    return quotesPool[currentIndex % quotesPool.length] || FALLBACK_QUOTE;
   }, [currentIndex, quotesPool]);
 
   const isLiked = likedQuotes.includes(quote.id);
@@ -80,7 +111,9 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, vari
 
   const handleNextRandom = useCallback(() => {
     setFadeAnim(false);
-    setTimeout(() => {
+    if (rotateTimeoutRef.current !== null) clearTimeout(rotateTimeoutRef.current);
+    rotateTimeoutRef.current = setTimeout(() => {
+      rotateTimeoutRef.current = null;
       setCurrentIndex((prev) => {
         let next = Math.floor(Math.random() * quotesPool.length);
         if (quotesPool.length > 1 && next === prev) {
@@ -94,20 +127,24 @@ export const DaylightQuoteCard: React.FC<DaylightQuoteCardProps> = ({ lang, vari
 
   // Tự động xoay vòng quote định kỳ (tạm dừng khi rê chuột)
   useEffect(() => {
-    if (isHovered) return;
+    if (isHovered || quotesPool.length <= 1) return;
 
     const timer = setInterval(() => {
       handleNextRandom();
     }, AUTO_ROTATE_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [isHovered, handleNextRandom]);
+  }, [isHovered, quotesPool.length, handleNextRandom]);
 
   const handleCopy = () => {
     const textToCopy = cleanAuthor ? `"${quote.text[lang]}" — ${cleanAuthor}` : `"${quote.text[lang]}"`;
-    navigator.clipboard.writeText(textToCopy);
+    void navigator.clipboard?.writeText(textToCopy);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimeoutRef.current !== null) clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = setTimeout(() => {
+      copyTimeoutRef.current = null;
+      setCopied(false);
+    }, 2000);
   };
 
   const handleToggleLike = () => {

@@ -3,6 +3,8 @@ import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 
 export interface GhostToyHUDProps {
   hauntCooldownSec: number;
+  maxCooldownSec?: number;
+  vi?: boolean;
   spectatedPlayerName?: string | null;
   onHaunt?: () => void;
   onBoo?: () => void;
@@ -12,12 +14,20 @@ export interface GhostToyHUDProps {
   _onSpectate?: () => void;
 }
 
+export function computeCooldownProgress(hauntCooldownSec: number, maxCooldownSec = 5): number {
+  const max = Math.max(0.1, maxCooldownSec);
+  const clamped = Math.max(0, Math.min(max, hauntCooldownSec));
+  return Math.round((1 - clamped / max) * 100);
+}
+
 /**
  * Ghost Toy HUD — hiển thị khi người chơi bị eliminate, cho phép phá rối (haunt),
  * hù dọa (boo), và chuyển camera khán giả (spectate) trực tiếp qua click/tap hoặc phím tắt.
  */
 export function GhostToyHUD({
   hauntCooldownSec,
+  maxCooldownSec = 5,
+  vi = true,
   spectatedPlayerName,
   onHaunt,
   onBoo,
@@ -28,10 +38,11 @@ export function GhostToyHUD({
 }: GhostToyHUDProps): React.JSX.Element {
   const remaining = Math.max(0, Math.ceil(hauntCooldownSec));
   const canHaunt = remaining <= 0;
+  const cooldownProgress = computeCooldownProgress(hauntCooldownSec, maxCooldownSec);
   const handleHaunt = onHaunt ?? _onHaunt;
   const handleBoo = onBoo ?? _onBoo;
   const handleSpectate = onSpectate ?? _onSpectate;
-  const spectateLabel = spectatedPlayerName?.trim() || 'Tự do';
+  const spectateLabel = spectatedPlayerName?.trim() || (vi ? 'Tự do' : 'Free');
 
   return (
     <Box
@@ -68,7 +79,7 @@ export function GhostToyHUD({
         {!canHaunt && (
           <CircularProgress
             variant="determinate"
-            value={Math.round(((hauntCooldownSec - remaining) / Math.max(hauntCooldownSec, 1)) * 100) || 0}
+            value={cooldownProgress}
             size={64}
             thickness={3.5}
             sx={{
@@ -91,7 +102,9 @@ export function GhostToyHUD({
           m: 0,
         }}
       >
-        {canHaunt ? 'SẴN SÀNG PHÁ RỐI' : `Hồi chiêu phá rối: ${remaining}s`}
+        {canHaunt
+          ? (vi ? 'SẴN SÀNG PHÁ RỐI' : 'READY TO HAUNT')
+          : (vi ? `Hồi chiêu phá rối: ${remaining}s` : `Haunt cooldown: ${remaining}s`)}
       </Typography>
 
       <Stack
@@ -130,7 +143,9 @@ export function GhostToyHUD({
             },
           }}
         >
-          {canHaunt ? '👻 Phá rối [Space]' : `👻 Phá rối (${remaining}s)`}
+          {canHaunt
+            ? (vi ? '👻 Phá rối [Space]' : '👻 Haunt [Space]')
+            : (vi ? `👻 Phá rối (${remaining}s)` : `👻 Haunt (${remaining}s)`)}
         </Button>
 
         <Button
@@ -152,7 +167,7 @@ export function GhostToyHUD({
             },
           }}
         >
-          😱 Hù dọa [E]
+          {vi ? '😱 Hù dọa [E]' : '😱 Boo [E]'}
         </Button>
 
         <Button
@@ -174,7 +189,7 @@ export function GhostToyHUD({
             },
           }}
         >
-          {`🎥 Đang xem: ${spectateLabel} • Đổi [C]`}
+          {vi ? `🎥 Đang xem: ${spectateLabel} • Đổi [C]` : `🎥 Spectating: ${spectateLabel} • Switch [C]`}
         </Button>
       </Stack>
     </Box>

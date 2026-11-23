@@ -47,7 +47,7 @@ export function StaminaRingHud({
       data-testid="bonkimals-stamina-ring"
       sx={{
         position: 'absolute',
-        bottom: { xs: 122, sm: 136 },
+        bottom: { xs: 112, sm: 24 },
         left: { xs: 12, sm: 20 },
         zIndex: 6,
         pointerEvents: 'none',
@@ -109,6 +109,7 @@ export function StaminaRingHud({
               <Chip
                 size="small"
                 label="L"
+                aria-label={vi ? 'Túm tay trái' : 'Left hand grab'}
                 color={grabLeft ? 'secondary' : 'default'}
                 variant={grabLeft ? 'filled' : 'outlined'}
                 sx={{ height: 18, fontSize: '0.62rem', fontWeight: 900, '& .MuiChip-label': { px: 0.65 } }}
@@ -116,6 +117,7 @@ export function StaminaRingHud({
               <Chip
                 size="small"
                 label="R"
+                aria-label={vi ? 'Túm tay phải' : 'Right hand grab'}
                 color={grabRight ? 'secondary' : 'default'}
                 variant={grabRight ? 'filled' : 'outlined'}
                 sx={{ height: 18, fontSize: '0.62rem', fontWeight: 900, '& .MuiChip-label': { px: 0.65 } }}

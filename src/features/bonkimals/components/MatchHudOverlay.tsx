@@ -106,6 +106,13 @@ export interface MatchHudOverlayProps {
   onBackToLobby: () => void;
 }
 
+export function formatHudTimerLabel(phase: string, remainingSec: number): string {
+  if (phase === 'WAITING' || (phase === 'COUNTDOWN' && remainingSec <= 0)) {
+    return '--';
+  }
+  return `${Math.max(0, Math.ceil(remainingSec))}s`;
+}
+
 export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element {
   const {
     vi, hud, meId, busy, skillsEnabled, reducedMotion,
@@ -254,8 +261,31 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
               />
             )}
 
-            <Typography sx={{ fontWeight: 900, fontSize: { xs: '0.84rem', sm: '0.96rem' }, color: hud.remainingSec <= 30 ? 'error.main' : 'primary.main' }}>
-              {hud.remainingSec}s
+            {typeof hud.aliveCount === 'number' && typeof hud.totalCount === 'number' && hud.totalCount > 0 && (
+              <Chip
+                size="small"
+                label={`${hud.aliveCount}/${hud.totalCount}`}
+                color="success"
+                variant="outlined"
+                sx={{
+                  display: { xs: 'inline-flex', sm: 'none' },
+                  height: 20,
+                  fontWeight: 900,
+                  fontSize: '0.66rem',
+                }}
+              />
+            )}
+
+            <Typography
+              sx={{
+                fontWeight: 900,
+                fontSize: { xs: '0.84rem', sm: '0.96rem' },
+                color: hud.phase === 'SCRAMBLE' && hud.remainingSec <= 30 && hud.remainingSec > 0
+                  ? 'error.main'
+                  : 'primary.main',
+              }}
+            >
+              {formatHudTimerLabel(hud.phase, hud.remainingSec)}
             </Typography>
           </Paper>
 
@@ -295,6 +325,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
           elevation={0}
           sx={{
             ...panelSx,
+            display: { xs: 'none', sm: 'block' },
             position: 'absolute',
             top: { xs: 56, sm: 54 },
             left: 10,
@@ -543,6 +574,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
           </Box>
           <GhostToyHUD
             hauntCooldownSec={hud.hauntCooldownSec ?? 0}
+            vi={vi}
             spectatedPlayerName={spectatedPlayerName}
             onHaunt={() => onTriggerAction('haunt')}
             onBoo={() => onSelectEmote(1)}

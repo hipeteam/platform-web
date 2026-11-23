@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Singleton render state shared between React UI and the 60Hz game render loop.
@@ -99,23 +99,106 @@ export const INITIAL_RENDER_STATE: GameRenderState = {
   killFeed: [],
 };
 
+const CONTINUOUS_FLUSH_INTERVAL_MS = 66;
+
+/**
+ * Returns true when a state change affects discrete HUD elements that must
+ * flush to React immediately (phase transitions, timer seconds, KO/mash/weapons,
+ * kill-feed, or placements). Continuous values (stamina/dizzy/zone) are throttled.
+ */
+export function shouldFlushRenderStateImmediately(
+  prev: GameRenderState,
+  next: GameRenderState,
+): boolean {
+  return (
+    prev.mode !== next.mode ||
+    prev.partyCupMode !== next.partyCupMode ||
+    prev.phase !== next.phase ||
+    prev.roundNumber !== next.roundNumber ||
+    prev.maxRounds !== next.maxRounds ||
+    prev.remainingSec !== next.remainingSec ||
+    prev.countdownSec !== next.countdownSec ||
+    prev.safeColor !== next.safeColor ||
+    prev.safeIcon !== next.safeIcon ||
+    prev.chaosCard !== next.chaosCard ||
+    prev.activeChaosCard !== next.activeChaosCard ||
+    prev.eliminated !== next.eliminated ||
+    prev.heldItem !== next.heldItem ||
+    prev.grabLeft !== next.grabLeft ||
+    prev.grabRight !== next.grabRight ||
+    prev.waterAlert !== next.waterAlert ||
+    prev.aliveCount !== next.aliveCount ||
+    prev.totalCount !== next.totalCount ||
+    prev.roundWinnerId !== next.roundWinnerId ||
+    prev.roundWinnerName !== next.roundWinnerName ||
+    prev.mash !== next.mash ||
+    prev.killFeed !== next.killFeed ||
+    prev.placements !== next.placements ||
+    prev.partyCupStandings !== next.partyCupStandings ||
+    prev.playerRoster !== next.playerRoster ||
+    prev.giantCandyHolders !== next.giantCandyHolders
+  );
+}
+
 export function useGameRenderState() {
   const renderStateRef = useRef<GameRenderState>(INITIAL_RENDER_STATE);
+  const [renderState, setReactRenderState] = useState<GameRenderState>(INITIAL_RENDER_STATE);
+  const lastFlushAtRef = useRef<number>(0);
+  const pendingFlushRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushNow = useCallback(() => {
+    if (pendingFlushRef.current !== null) {
+      clearTimeout(pendingFlushRef.current);
+      pendingFlushRef.current = null;
+    }
+    lastFlushAtRef.current = Date.now();
+    setReactRenderState(renderStateRef.current);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pendingFlushRef.current !== null) {
+        clearTimeout(pendingFlushRef.current);
+        pendingFlushRef.current = null;
+      }
+    };
+  }, []);
 
   const getRenderState = useCallback((): GameRenderState => {
     return renderStateRef.current;
   }, []);
 
-  const setRenderState = useCallback((next: Partial<GameRenderState> | ((prev: GameRenderState) => GameRenderState)) => {
-    renderStateRef.current =
-      typeof next === 'function'
-        ? (next as (prev: GameRenderState) => GameRenderState)(renderStateRef.current)
-        : { ...renderStateRef.current, ...next };
-  }, []);
+  const setRenderState = useCallback(
+    (next: Partial<GameRenderState> | ((prev: GameRenderState) => GameRenderState)) => {
+      const prev = renderStateRef.current;
+      const updated =
+        typeof next === 'function'
+          ? (next as (prev: GameRenderState) => GameRenderState)(prev)
+          : { ...prev, ...next };
+      renderStateRef.current = updated;
+
+      const now = Date.now();
+      if (
+        shouldFlushRenderStateImmediately(prev, updated) ||
+        now - lastFlushAtRef.current >= CONTINUOUS_FLUSH_INTERVAL_MS
+      ) {
+        flushNow();
+      } else if (pendingFlushRef.current === null) {
+        const delay = Math.max(16, CONTINUOUS_FLUSH_INTERVAL_MS - (now - lastFlushAtRef.current));
+        pendingFlushRef.current = setTimeout(() => {
+          pendingFlushRef.current = null;
+          lastFlushAtRef.current = Date.now();
+          setReactRenderState(renderStateRef.current);
+        }, delay);
+      }
+    },
+    [flushNow],
+  );
 
   const resetRenderState = useCallback(() => {
     renderStateRef.current = INITIAL_RENDER_STATE;
-  }, []);
+    flushNow();
+  }, [flushNow]);
 
-  return { renderStateRef, getRenderState, setRenderState, resetRenderState };
+  return { renderStateRef, renderState, getRenderState, setRenderState, resetRenderState };
 }

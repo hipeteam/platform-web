@@ -168,7 +168,7 @@ function RequireBonkimalsPlayer() {
   const [guestAllowed, setGuestAllowed] = useState<boolean>(readBonkimalsGuestAllowed);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const isLocalOrBotRoom = /^\/bonkimals\/rooms\/(BOT-|LOCAL-)/i.test(location.pathname);
+  const isLocalOrBotRoom = /^\/bonkimals\/rooms\/(BOT|LOCAL)[-_]/i.test(location.pathname);
   if (isLocalOrBotRoom) {
     return <Outlet />;
   }

@@ -1,28 +1,23 @@
 import React from 'react';
 import { Box } from '@mui/material';
 import { ActiveMashOverlay } from './ActiveMashOverlay';
-import { GhostToyHUD } from './GhostToyHUD';
 import { PartyCupScoreboard } from './PartyCupScoreboard';
 import { PartyCupIntermission } from './PartyCupIntermission';
 import { PartyCupBracket } from './PartyCupBracket';
-import { useGameRenderState } from '../lib/useGameRenderState';
+import type { GameRenderState } from '../lib/useGameRenderState';
 
 export interface BonkimalsMatchOverlaysProps {
   vi: boolean;
+  renderState: GameRenderState;
 }
 
 /**
- * BonkimalsMatchOverlays — tổng hợp tất cả overlay trong trận (Active Mash, Ghost Toy,
- * Party Cup intermission/scoreboard/bracket). Đọc trạng thái từ renderStateRef
- * (không gây React re-render mỗi frame).
+ * BonkimalsMatchOverlays — tổng hợp các overlay phụ trong trận (Active Mash,
+ * Party Cup intermission/scoreboard/bracket) dùng chung nguồn trạng thái reactive
+ * từ BonkimalsRoomPage. (GhostToyHUD được render duy nhất trong MatchHudOverlay.)
  */
-export function BonkimalsMatchOverlays({ vi }: BonkimalsMatchOverlaysProps): React.JSX.Element {
-  const { getRenderState } = useGameRenderState();
-  const rs = getRenderState();
-
+export function BonkimalsMatchOverlays({ vi, renderState: rs }: BonkimalsMatchOverlaysProps): React.JSX.Element {
   const mash = rs.mash;
-  const eliminated = rs.eliminated;
-  const hauntCooldownSec = rs.hauntCooldownSec;
   const partyCupMode = rs.partyCupMode;
   const phase = rs.phase;
   const roundNumber = rs.roundNumber;
@@ -34,17 +29,14 @@ export function BonkimalsMatchOverlays({ vi }: BonkimalsMatchOverlaysProps): Rea
 
   return (
     <Box>
-      {inMatch && mash && (
+      {inMatch && mash && mash.remaining > 0 && (
         <ActiveMashOverlay
           active={true}
           presses={mash.presses}
           required={mash.required}
           remaining={mash.remaining}
+          vi={vi}
         />
-      )}
-
-      {eliminated && (
-        <GhostToyHUD hauntCooldownSec={hauntCooldownSec} />
       )}
 
       {partyCupMode && phase !== 'FINISHED' && (

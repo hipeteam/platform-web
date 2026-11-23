@@ -23,6 +23,8 @@ const BACKDROP_PROPS: ReadonlyArray<{
   { id: 'prizes', position: [7.2, -0.22, -7.6], rotationY: -0.18, scale: 1.05 },
 ];
 
+export const SPECTATOR_BENCH_Y = 0.12;
+
 export class ArenaBackdropAndProps {
   private readonly scene: THREE.Scene;
   private readonly worldGroup = new THREE.Group();
@@ -59,7 +61,19 @@ export class ArenaBackdropAndProps {
   }
 
   private buildCheerSpectators(): void {
-    // Cozy Birdie Bash-style pastel plushie spectators cheering along the back & side bleachers
+    // Grounded pastel bleacher benches so spectators sit visibly around the arena instead of floating at y=1.8
+    const benchMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xe2d4c8, roughness: 0.85 }));
+    const backBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(13.6, 0.56, 1.35)), benchMat);
+    backBench.position.set(0, -0.16, -7.45);
+    backBench.receiveShadow = true;
+    const leftBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.56, 8.0)), benchMat);
+    leftBench.position.set(-8.55, -0.16, -1.2);
+    leftBench.receiveShadow = true;
+    const rightBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.56, 8.0)), benchMat);
+    rightBench.position.set(8.55, -0.16, -1.2);
+    rightBench.receiveShadow = true;
+    this.worldGroup.add(backBench, leftBench, rightBench);
+
     const palette = [0xffb3c6, 0xa8e6cf, 0xffd3b6, 0xd4a5ff, 0xbae6fd, 0xfef08a];
     const bodyGeo = this.trackGeo(new THREE.CapsuleGeometry(0.24, 0.34, 6, 12));
     const earGeo = this.trackGeo(new THREE.SphereGeometry(0.09, 8, 8));
@@ -68,10 +82,10 @@ export class ArenaBackdropAndProps {
     const mats = palette.map((c) => this.trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })));
 
     const spots: Array<[number, number, number]> = [
-      [-5.6, 1.8, -7.2], [-4.4, 1.8, -7.5], [-3.1, 1.8, -7.7], [-1.8, 1.8, -7.8],
-      [ 1.8, 1.8, -7.8], [ 3.1, 1.8, -7.7], [ 4.4, 1.8, -7.5], [ 5.6, 1.8, -7.2],
-      [-8.4, 1.8, -4.6], [-8.6, 1.8, -2.4], [-8.6, 1.8, -0.2], [-8.4, 1.8,  2.0],
-      [ 8.4, 1.8, -4.6], [ 8.6, 1.8, -2.4], [ 8.6, 1.8, -0.2], [ 8.4, 1.8,  2.0],
+      [-5.6, SPECTATOR_BENCH_Y, -7.25], [-4.4, SPECTATOR_BENCH_Y, -7.45], [-3.1, SPECTATOR_BENCH_Y, -7.55], [-1.8, SPECTATOR_BENCH_Y, -7.6],
+      [ 1.8, SPECTATOR_BENCH_Y, -7.6], [ 3.1, SPECTATOR_BENCH_Y, -7.55], [ 4.4, SPECTATOR_BENCH_Y, -7.45], [ 5.6, SPECTATOR_BENCH_Y, -7.25],
+      [-8.45, SPECTATOR_BENCH_Y, -4.4], [-8.55, SPECTATOR_BENCH_Y, -2.2], [-8.55, SPECTATOR_BENCH_Y, -0.1], [-8.45, SPECTATOR_BENCH_Y,  2.0],
+      [ 8.45, SPECTATOR_BENCH_Y, -4.4], [ 8.55, SPECTATOR_BENCH_Y, -2.2], [ 8.55, SPECTATOR_BENCH_Y, -0.1], [ 8.45, SPECTATOR_BENCH_Y,  2.0],
     ];
     spots.forEach(([x, y, z], idx) => {
       const g = new THREE.Group();
@@ -117,12 +131,12 @@ export class ArenaBackdropAndProps {
     this.deckMesh.receiveShadow = true;
     this.worldGroup.add(this.deckMesh);
 
-    const bldgGeo = this.trackGeo(new THREE.BoxGeometry(2.6, 5.5, 2.2));
+    const bldgGeo = this.trackGeo(new THREE.BoxGeometry(2.6, 4.2, 2.2));
     const bldgMat = this.trackMat(new THREE.MeshStandardMaterial({ color: isDark ? 0xd4bfb5 : 0xdcc7be, roughness: 0.9 }));
     [-9.5, -5.8, -1.8, 2.2, 6.2, 9.8].forEach((bx, i) => {
       const bldg = new THREE.Mesh(bldgGeo, bldgMat);
-      bldg.scale.set(0.9 + (i % 2) * 0.25, 0.75 + (i % 3) * 0.3, 1);
-      bldg.position.set(bx, 1.5, -13.5 - (i % 2) * 2.5);
+      bldg.scale.set(0.9 + (i % 2) * 0.25, 0.72 + (i % 3) * 0.24, 1);
+      bldg.position.set(bx, 0.75, -13.5 - (i % 2) * 2.5);
       this.worldGroup.add(bldg);
     });
 

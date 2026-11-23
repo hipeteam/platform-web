@@ -15,6 +15,7 @@ import type { BonkimalsSettings } from '../lib/bonkimalsSettings';
 import {
   DEFAULT_KEYMAP,
   REMAP_ACTIONS,
+  type KeyMap,
   type RemappableAction,
   getKeyForAction,
   loadKeymap,
@@ -24,24 +25,48 @@ export interface RemapButtonsProps {
   open: boolean;
   vi: boolean;
   settings: BonkimalsSettings;
+  keymap?: KeyMap;
   onClose: () => void;
   onKeymapChange: (action: string, key: string) => void;
   onResetKeymap: () => void;
+}
+
+export type RemapKeyResolution =
+  | { kind: 'cancel' }
+  | { kind: 'ignore' }
+  | { kind: 'bind'; normalizedKey: string };
+
+export function resolveRemapKeyEvent(key: string): RemapKeyResolution {
+  if (key === 'Escape') return { kind: 'cancel' };
+  if (!key || key === 'Unidentified' || key === 'Dead' || key === 'Process') {
+    return { kind: 'ignore' };
+  }
+  if (key === ' ') return { kind: 'bind', normalizedKey: 'Space' };
+  const normalized = key.length === 1 ? key.toUpperCase() : key;
+  return { kind: 'bind', normalizedKey: normalized };
 }
 
 export function RemapButtons({
   open,
   vi,
   settings: _settings,
+  keymap: keymapProp,
   onClose,
   onKeymapChange,
   onResetKeymap,
 }: RemapButtonsProps): React.JSX.Element | null {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const keymap = loadKeymap();
+  const keymap = keymapProp ?? loadKeymap();
   const [focusedAction, setFocusedAction] = React.useState<RemappableAction | null>(null);
   const [listening, setListening] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open) {
+      setFocusedAction(null);
+      setListening(false);
+    }
+  }, [open]);
 
   const actionLabel = (action: RemappableAction): { en: string; vi: string } => {
     switch (action) {
@@ -63,21 +88,25 @@ export function RemapButtons({
     }
   };
 
-  const handleKeyDownGlobal = (e: KeyboardEvent) => {
-    if (open && listening) {
-      e.preventDefault();
-      const key = e.key === ' ' ? 'Space' : e.key;
-      setListening(false);
-      if (focusedAction) {
-        onKeymapChange(focusedAction, key);
-      }
-    }
-  };
-
   React.useEffect(() => {
-    const handler = (e: KeyboardEvent) => handleKeyDownGlobal(e);
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    if (!open || !listening) return undefined;
+    const handler = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const res = resolveRemapKeyEvent(e.key);
+      if (res.kind === 'cancel') {
+        setListening(false);
+        setFocusedAction(null);
+        return;
+      }
+      if (res.kind === 'bind' && focusedAction) {
+        onKeymapChange(focusedAction, res.normalizedKey);
+        setListening(false);
+        setFocusedAction(null);
+      }
+    };
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
   }, [open, listening, focusedAction, onKeymapChange]);
 
   return (
@@ -86,11 +115,11 @@ export function RemapButtons({
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      disablePortal
+      disablePortal={typeof document === 'undefined'}
       data-testid="bonkimals-keymap-modal"
     >
-      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: '#1e293b' }}>
-        {vi ? 'Nhóm Phím Cài Đặt' : 'Keymap Settings'}
+      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: 'text.primary' }}>
+        {vi ? 'Cài Đặt Gán Phím' : 'Keymap Settings'}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
@@ -135,11 +164,23 @@ export function RemapButtons({
                     </Typography>
                   </Box>
                   <Button
-                    variant="outlined"
+                    variant={focusedAction === action && listening ? 'contained' : 'outlined'}
+                    color={focusedAction === action && listening ? 'warning' : 'primary'}
                     size="small"
-                    onClick={() => setFocusedAction(focusedAction === action ? null : action)}
+                    data-testid={`remap-action-${action}`}
+                    onClick={() => {
+                      if (focusedAction === action && listening) {
+                        setFocusedAction(null);
+                        setListening(false);
+                      } else {
+                        setFocusedAction(action);
+                        setListening(true);
+                      }
+                    }}
                   >
-                    {vi ? 'Thay đổi' : 'Change'}
+                    {focusedAction === action && listening
+                      ? (vi ? 'Nhấn phím…' : 'Press key…')
+                      : (vi ? 'Thay đổi' : 'Change')}
                   </Button>
                 </Stack>
               </Box>

@@ -6,6 +6,7 @@ export interface ActiveMashOverlayProps {
   presses: number;
   required: number;
   remaining: number;
+  vi?: boolean;
   _onComplete?: () => void;
   _onFail?: () => void;
 }
@@ -19,6 +20,7 @@ export function ActiveMashOverlay({
   presses,
   required,
   remaining,
+  vi = true,
   _onComplete,
   _onFail,
 }: ActiveMashOverlayProps): React.JSX.Element | null {
@@ -92,7 +94,7 @@ export function ActiveMashOverlay({
             m: 0,
           }}
         >
-          NHẠNH THẾ NÀO!
+          {vi ? 'NHẤN NHANH LÊN!' : 'MASH FAST!'}
         </Typography>
         <Typography
           variant="caption"

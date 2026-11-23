@@ -173,6 +173,14 @@ function normalizeRustRoom(raw: unknown, fallbackCode: string, userId?: string, 
   };
 }
 
+export function isLocalOrBotRoomCode(code: string): boolean {
+  return /^(BOT|LOCAL)[-_]/i.test(code.trim());
+}
+
+export function computeInActiveMatch(roomStatus: string | undefined, hudPhase: string): boolean {
+  return roomStatus === 'in_match' || roomStatus === 'results' || (Boolean(hudPhase) && hudPhase !== 'WAITING');
+}
+
 export function BonkimalsRoomPage(): React.JSX.Element {
   const { roomCode: roomCodeParam } = useParams();
   const roomCode = (roomCodeParam ?? '').toUpperCase();
@@ -184,7 +192,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const vi = lang === 'vi';
   const { muted, toggle: toggleMute } = useMuted();
   const reducedMotion = useReducedMotion();
-  const compact = reducedMotion;
+  const compact = false;
   const { renderMode, setRenderMode, webglSupported } = useRenderMode();
 
   const [room, setRoom] = React.useState<HCRoomInfo | null>(null);
@@ -225,7 +233,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const [roundDurationSec, setRoundDurationSec] = React.useState<number>(DEFAULT_PARTY_ROUND_DURATION_SEC);
   const [chaosEnabled, setChaosEnabled] = React.useState(true);
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
-  const { getRenderState, setRenderState, resetRenderState } = useGameRenderState();
+  const { renderState, getRenderState, setRenderState, resetRenderState } = useGameRenderState();
   const [recentEmote, setRecentEmote] = React.useState<ActiveEmoteToast | null>(null);
 
   const liveFrameRef = React.useRef<LiveRenderFrame | null>(null);
@@ -237,9 +245,9 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const emoteTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
-  const isLocalBotRoom = /^(BOT-|LOCAL-)/i.test(roomCode);
+  const isLocalBotRoom = isLocalOrBotRoomCode(roomCode);
   const meId = user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
-  const inActiveMatch = !!(getRenderState() || room?.status === 'in_match' || room?.status === 'results');
+  const inActiveMatch = computeInActiveMatch(room?.status, renderState.phase);
 
   const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
   const reconcileRef = React.useRef(prediction.reconcile);
@@ -251,7 +259,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     if (isLocalBotRoom) {
       const playerName = user?.displayName || readStorage('bonkimals_guest_name', 'Bạn');
       const localId = user?.id ?? 'guest_player';
-      setBotCount(5);
+      setBotCount(3);
       setRoom({
         room_code: roomCode, room_id: roomCode, host_player_id: localId, status: 'lobby',
         player_count: 1, max_players: 10, you_are_member: true, bot_count: 3, bot_difficulty: 'normal',
@@ -399,8 +407,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   myPlayerIdRef.current = socket.playerId ?? meId;
   socketBufRef.current = socket.inputBuffer;
 
-  const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave;
-  const currentHudState = getRenderState();
+  const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave || keymapOpen;
+  const currentHudState = renderState;
 
   const handleCycleSpectate = React.useCallback(() => {
     const roster = getRenderState().playerRoster ?? [];
@@ -435,13 +443,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   }, [currentHudState.playerRoster, room?.players, spectateTargetId]);
 
   const input = useBonkimalsInput({
-    inActiveMatch: inActiveMatch && getRenderState().phase !== 'FINISHED' && !matchModalOpen,
+    inActiveMatch: inActiveMatch && renderState.phase !== 'FINISHED' && !matchModalOpen,
     isLocalBotRoom,
     socketConnected: socket.status === 'connected',
     skillsEnabled,
     reducedMotion,
-    mashActive: !!(getRenderState().mash?.remaining ?? 0 > 0),
-    eliminated: !!getRenderState().eliminated,
+    mashActive: !!(renderState.mash && renderState.mash.remaining > 0),
+    eliminated: !!renderState.eliminated,
     arenaContainerRef,
     emitSocketAction: socket.sendAction,
     emitEmote: socket.sendEmote,
@@ -453,7 +461,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { startLocalMatch, stopLocalSimulation } = useRoomMatchLoop({
     isLocalBotRoom,
     socketStatus: socket.status,
-    inActiveMatch: inActiveMatch && getRenderState().phase !== 'FINISHED',
+    inActiveMatch: inActiveMatch && renderState.phase !== 'FINISHED',
     paused: matchModalOpen,
     predictionReady: prediction.ready,
     reducedMotion,
@@ -485,13 +493,13 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const rs = getRenderState();
-      if (!inActiveMatch || rs.phase === 'FINISHED' || tutorialOpen || confirmLeave) return;
+      if (!inActiveMatch || rs.phase === 'FINISHED' || tutorialOpen || confirmLeave || keymapOpen) return;
       e.preventDefault();
       setPauseOpen((prev) => !prev);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inActiveMatch, getRenderState, tutorialOpen, confirmLeave]);
+  }, [inActiveMatch, getRenderState, tutorialOpen, confirmLeave, keymapOpen]);
 
   const handleSettingsChange = React.useCallback((next: BonkimalsSettings) => {
     setSettings(saveBonkimalsSettings(next));
@@ -640,7 +648,8 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
   };
-  const stageMode: HCGameMode = (getRenderState().mode ?? (selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode)) as HCGameMode;
+  const lobbyGameMode: HCGameMode = selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : selectedLobbyMode;
+  const stageMode: HCGameMode = (inActiveMatch && renderState.mode ? renderState.mode : lobbyGameMode) as HCGameMode;
   const use3DStage = webglSupported && !stageError;
 
   const fallback25D = (
@@ -828,7 +837,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
               {muted ? <VolumeOffIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
             </IconButton>
           </Paper>
-          {inActiveMatch && getRenderState().phase !== 'FINISHED' && (
+          {inActiveMatch && renderState.phase !== 'FINISHED' && (
             <Paper elevation={0} sx={pillSx}>
               <Tooltip title={vi ? 'Tạm dừng (Esc)' : 'Pause (Esc)'}>
                 <IconButton
@@ -912,7 +921,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       {inActiveMatch && (
         <MatchHudOverlay
           vi={vi}
-          hud={getRenderState() as MatchHudSnapshot}
+          hud={renderState as MatchHudSnapshot}
           meId={myPlayerIdRef.current}
           busy={busy}
           skillsEnabled={skillsEnabled}
@@ -945,7 +954,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       )}
 
       {inActiveMatch && (
-        <BonkimalsMatchOverlays vi={vi} />
+        <BonkimalsMatchOverlays vi={vi} renderState={renderState} />
       )}
 
       <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)}>
@@ -988,6 +997,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         open={keymapOpen}
         vi={vi}
         settings={settings}
+        keymap={keymap}
         onClose={() => setKeymapOpen(false)}
         onKeymapChange={handleKeymapChange}
         onResetKeymap={handleResetKeymap}
@@ -999,27 +1009,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
         reducedMotion={reducedMotion}
         onClose={() => setTutorialOpen(false)}
       />
-
-      {getRenderState().phase === 'FINISHED' && (
-        <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(15, 23, 42, 0.05)', border: '1px dashed', borderColor: 'divider' }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 1, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em', color: 'text.secondary' }}>
-            {vi ? 'MẪU LẠI TRẬN ĐẤU' : 'POST-MATCH TIPS'}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6, mb: 1 }}>
-            {vi
-              ? 'Thử nghiệm tổ hợp Đấm + Đá bay để gây Dizzy nhanh, giữ LMB để Túm đối thủ trước khi Ném, và nhấn R để tung Chiêu đặc biệt trong khoảnh khắc quyết định.'
-              : 'Try Punch + Drop Kick combos to build Dizzy fast, Hold LMB to Grab rivals before Throwing, and press R to unleash your Signature Skill at key moments.'}
-          </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => setTutorialOpen(true)}
-            sx={{ borderRadius: '999px', fontWeight: 800 }}
-          >
-            {vi ? 'Xem lại Hướng dẫn' : 'Review Tutorial'}
-          </Button>
-        </Box>
-      )}
     </Box>
   );
 }

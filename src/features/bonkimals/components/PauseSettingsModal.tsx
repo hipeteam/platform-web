@@ -13,6 +13,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import {
   Logout as LogoutIcon,
   PlayArrow as PlayArrowIcon,
@@ -47,6 +48,9 @@ export function PauseSettingsModal({
   onLeaveRoom,
   onOpenRemap,
 }: PauseSettingsModalProps): React.JSX.Element {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+
   return (
     <Dialog
       open={open}
@@ -58,15 +62,18 @@ export function PauseSettingsModal({
       PaperProps={{
         sx: {
           borderRadius: '24px',
-          bgcolor: '#fffdfb',
-          color: '#1e293b',
-          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)',
+          bgcolor: isDark ? 'rgba(15, 23, 42, 0.96)' : '#fffdfb',
+          color: 'text.primary',
+          border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.75)',
+          boxShadow: isDark
+            ? '0 24px 60px rgba(0, 0, 0, 0.55)'
+            : '0 20px 50px rgba(15, 23, 42, 0.28)',
           px: 0.5,
           py: 0.5,
         },
       }}
     >
-      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: '#1e293b' }}>
+      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: 'text.primary' }}>
         {vi ? 'Tạm dừng' : 'Paused'}
       </DialogTitle>
       <DialogContent>
@@ -130,58 +137,54 @@ export function PauseSettingsModal({
           </Typography>
 
           <Box>
-            <Stack direction="row" justifyContent="space-between">
-              <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                {vi ? 'Đồ hoạ' : 'Graphics'}
-              </Typography>
-              <ToggleButtonGroup
-                exclusive
-                fullWidth
-                size="small"
-                value={settings.graphicsQuality}
-                onChange={(_, val: GraphicsQuality | null) => {
-                  if (val) onSettingsChange({ ...settings, graphicsQuality: val });
-                }}
-              >
-                <ToggleButton value="low" data-testid="bonkimals-graphics-low" sx={{ fontWeight: 800 }}>
-                  {vi ? 'Thấp' : 'Low'}
-                </ToggleButton>
-                <ToggleButton value="medium" data-testid="bonkimals-graphics-medium" sx={{ fontWeight: 800 }}>
-                  {vi ? 'Vừa' : 'Med'}
-                </ToggleButton>
-                <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
-                  {vi ? 'Cao' : 'High'}
-                </ToggleButton>
-              </ToggleButtonGroup>
-            </Stack>
-          </Box>
-
-          <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                {vi ? 'Giới hạn FPS' : 'FPS Limit'}
-              </Typography>
-              <ToggleButtonGroup
-                exclusive
-                fullWidth
-                size="small"
-                value={settings.fpsLimit ?? '60'}
-                onChange={(_, val: FpsLimitPreset | null) => {
-                  if (val) onSettingsChange({ ...settings, fpsLimit: val });
-                }}
-              >
-                <ToggleButton value="30" data-testid="bonkimals-fps-30" sx={{ fontWeight: 800 }}>
-                  30 FPS
-                </ToggleButton>
-                <ToggleButton value="60" data-testid="bonkimals-fps-60" sx={{ fontWeight: 800 }}>
-                  60 FPS
-                </ToggleButton>
-              </ToggleButtonGroup>
-            </Stack>
+            <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
+              {vi ? 'Đồ hoạ' : 'Graphics'}
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={settings.graphicsQuality}
+              onChange={(_, val: GraphicsQuality | null) => {
+                if (val) onSettingsChange({ ...settings, graphicsQuality: val });
+              }}
+            >
+              <ToggleButton value="low" data-testid="bonkimals-graphics-low" sx={{ fontWeight: 800 }}>
+                {vi ? 'Thấp' : 'Low'}
+              </ToggleButton>
+              <ToggleButton value="medium" data-testid="bonkimals-graphics-medium" sx={{ fontWeight: 800 }}>
+                {vi ? 'Vừa' : 'Med'}
+              </ToggleButton>
+              <ToggleButton value="high" data-testid="bonkimals-graphics-high" sx={{ fontWeight: 800 }}>
+                {vi ? 'Cao' : 'High'}
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Box>
 
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
+              {vi ? 'Giới hạn FPS' : 'FPS Limit'}
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={settings.fpsLimit ?? '60'}
+              onChange={(_, val: FpsLimitPreset | null) => {
+                if (val) onSettingsChange({ ...settings, fpsLimit: val });
+              }}
+            >
+              <ToggleButton value="30" data-testid="bonkimals-fps-30" sx={{ fontWeight: 800 }}>
+                30 FPS
+              </ToggleButton>
+              <ToggleButton value="60" data-testid="bonkimals-fps-60" sx={{ fontWeight: 800 }}>
+                60 FPS
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+            <Typography variant="body2" sx={{ fontWeight: 800 }}>
               {vi ? 'Chế độ cao tương phản' : 'High Contrast Mode'}
             </Typography>
             <Switch
@@ -189,7 +192,7 @@ export function PauseSettingsModal({
               checked={settings.highContrast === 'on'}
               onChange={(_, val: boolean) => onSettingsChange({ ...settings, highContrast: val ? 'on' : 'off' })}
             />
-          </Box>
+          </Stack>
 
           <Divider />
 
@@ -270,19 +273,20 @@ export function PauseSettingsModal({
             {vi ? 'ĐIỀU KHIỂN' : 'CONTROLS'}
           </Typography>
 
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 800, mb: 0.75 }}>
-              {vi ? 'Nhóm phím' : 'Keymap / Buttons'}
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+            <Typography variant="body2" sx={{ fontWeight: 800 }}>
+              {vi ? 'Gán phím điều khiển' : 'Keymap / Buttons'}
             </Typography>
             <Button
               variant="outlined"
               size="small"
-              sx={{ px: 1, minWidth: 0 }}
+              data-testid="bonkimals-pause-remap-btn"
+              sx={{ borderRadius: '999px', px: 1.5, fontWeight: 800, minWidth: 0 }}
               onClick={onOpenRemap}
             >
-              {vi ? 'Nhóm phím' : 'Remap Buttons'}
+              {vi ? 'Đổi phím' : 'Remap'}
             </Button>
-          </Box>
+          </Stack>
 
           <Divider />
 

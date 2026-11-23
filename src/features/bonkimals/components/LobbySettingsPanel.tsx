@@ -45,9 +45,9 @@ export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
 
 export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
   { id: 'plushie_knockout', label: 'Arena Knockout', viLabel: 'Đấu Trường' },
-  { id: 'color_rush', label: 'Color Rush', viLabel: 'Tóng Màu' },
+  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Đổi Màu' },
   { id: 'gummy_candy_rush', label: 'Gummy Candy Rush', viLabel: 'Kẹo Dẻo Rush' },
-  { id: 'party_cup', label: 'Party Cup', viLabel: 'Cung Hạ Hội' },
+  { id: 'party_cup', label: 'Party Cup', viLabel: 'Cúp Tiệc Tùng' },
 ];
 
 export interface PlushieStatBars {

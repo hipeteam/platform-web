@@ -1,40 +1,37 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { GhostToyHUD, computeCooldownProgress } from '../GhostToyHUD';
+import { BonkimalsMatchOverlays } from '../BonkimalsMatchOverlays';
+import { INITIAL_RENDER_STATE } from '../../lib/useGameRenderState';
 
-describe('GhostToyHUD logic', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
+describe('GhostToyHUD & BonkimalsMatchOverlays', () => {
+  it('computes non-negative clamped cooldown progress (0..100)', () => {
+    expect(computeCooldownProgress(5, 5)).toBe(0);
+    expect(computeCooldownProgress(2.5, 5)).toBe(50);
+    expect(computeCooldownProgress(0, 5)).toBe(100);
+    expect(computeCooldownProgress(-1, 5)).toBe(100);
+    expect(computeCooldownProgress(8, 5)).toBe(0);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
+  it('localizes GhostToyHUD labels in both Vietnamese and English', () => {
+    const viHtml = renderToStaticMarkup(React.createElement(GhostToyHUD, { hauntCooldownSec: 0, vi: true }));
+    expect(viHtml).toContain('SẴN SÀNG PHÁ RỐI');
+    expect(viHtml).toContain('Đang xem: Tự do');
+
+    const enHtml = renderToStaticMarkup(React.createElement(GhostToyHUD, { hauntCooldownSec: 0, vi: false }));
+    expect(enHtml).toContain('READY TO HAUNT');
+    expect(enHtml).toContain('Spectating: Free');
+    expect(enHtml).toContain('Boo [E]');
   });
 
-  it('can haunt when cooldown is 0', () => {
-    const cooldown = 0;
-    const remaining = Math.max(0, Math.ceil(cooldown));
-    expect(remaining).toBe(0);
-    expect(remaining <= 0).toBe(true);
-  });
-
-  it('cannot haunt when cooldown > 0', () => {
-    const cooldown = 3.5;
-    const remaining = Math.max(0, Math.ceil(cooldown));
-    expect(remaining).toBe(4);
-    expect(remaining <= 0).toBe(false);
-  });
-
-  it('clamps negative cooldown to 0', () => {
-    const cooldown = -1.2;
-    const remaining = Math.max(0, Math.ceil(cooldown));
-    expect(remaining).toBe(0);
-  });
-
-  it('computes circular progress for cooldown', () => {
-    const total = 5;
-    const elapsed = 2;
-    const remaining = Math.max(0, Math.ceil(total - elapsed));
-    const progress = Math.round(((total - remaining) / Math.max(total, 1)) * 100);
-    expect(remaining).toBe(3);
-    expect(progress).toBe(40);
+  it('does not render a duplicate GhostToyHUD inside BonkimalsMatchOverlays', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(BonkimalsMatchOverlays, {
+        vi: true,
+        renderState: { ...INITIAL_RENDER_STATE, phase: 'SCRAMBLE', eliminated: true, hauntCooldownSec: 2 },
+      }),
+    );
+    expect(html).not.toContain('bonkimals-ghost-toy-hud');
   });
 });

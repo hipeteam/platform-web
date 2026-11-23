@@ -95,8 +95,9 @@ export function EmoteWheelHud({
           data-testid="bonkimals-emote-toast"
           sx={{
             position: 'absolute',
-            top: { xs: 106, sm: 68 },
-            right: { xs: 12, sm: 20 },
+            top: { xs: 102, sm: 58 },
+            left: '50%',
+            transform: 'translateX(-50%)',
             zIndex: 7,
             pointerEvents: 'none',
           }}

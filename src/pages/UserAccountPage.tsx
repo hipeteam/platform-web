@@ -667,14 +667,24 @@ export const UserAccountPage: React.FC = () => {
                 >
                   <FingerprintIcon sx={{ color: '#38bdf8' }} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block' }}>
+                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', display: 'block' }}>
                       Thiết bị hiện tại
                     </Typography>
                     <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>
                       {navigator.userAgent.includes('Windows') ? 'Windows' : 'Thiết bị người dùng'} • {navigator.language || 'vi-VN'}
                     </Typography>
                   </Box>
-                  <Chip label="Đang hoạt động" color="success" size="small" sx={{ fontWeight: 800, fontSize: '0.68rem', height: 20 }} />
+                  <Chip
+                    label="Đang hoạt động"
+                    size="small"
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: '0.68rem',
+                      height: 20,
+                      bgcolor: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 95, 70, 0.12)',
+                      color: isDark ? '#6ee7b7' : '#065f46',
+                    }}
+                  />
                 </Box>
 
                 <Button

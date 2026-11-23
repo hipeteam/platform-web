@@ -311,8 +311,13 @@ export function AiHubUsersPage() {
             sx={{ flex: 1, minWidth: { xs: '100%', sm: 220 } }}
           />
           <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 160 } }}>
-            <InputLabel>Vai trò</InputLabel>
-            <Select value={roleFilter} label="Vai trò" onChange={(e) => setRoleFilter(e.target.value)}>
+            <InputLabel id="ai-hub-users-role-filter-label">Vai trò</InputLabel>
+            <Select
+              labelId="ai-hub-users-role-filter-label"
+              value={roleFilter}
+              label="Vai trò"
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
               <MenuItem value="ALL">Tất cả vai trò</MenuItem>
               {availableRoles.map((r) => (
                 <MenuItem key={r.code} value={r.code}>

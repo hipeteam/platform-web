@@ -173,8 +173,14 @@ export function LoveLabDashboard() {
                 icon={<AdminIcon sx={{ fontSize: '14px !important' }} />}
                 label="Admin"
                 size="small"
-                color="error"
-                sx={{ height: 20, fontSize: 10, fontWeight: 700 }}
+                sx={{
+                  height: 20,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  bgcolor: '#b91c1c',
+                  color: '#ffffff',
+                  '& .MuiChip-icon': { color: '#ffffff' },
+                }}
               />
             </Box>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>

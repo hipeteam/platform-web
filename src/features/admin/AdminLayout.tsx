@@ -8,6 +8,7 @@ import {
   Drawer,
   IconButton,
   List,
+  ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
@@ -171,48 +172,49 @@ export function AdminLayout() {
                 const badgeCount = item.badgeKey === 'pendingApprovals' ? pendingApprovalsCount : 0
 
                 return (
-                  <ListItemButton
-                    key={item.id}
-                    component={Link}
-                    to={item.path}
-                    selected={active}
-                    onClick={() => {
-                      if (!isDesktop) setMobileOpen(false)
-                    }}
-                    sx={{
-                      borderRadius: 1.25,
-                      mb: 0.25,
-                      py: 0.75,
-                      px: 1.25,
-                      '&.Mui-selected': {
-                        bgcolor: 'action.selected',
-                        color: 'primary.main',
-                        '& .MuiListItemIcon-root': {
-                          color: 'primary.main',
-                        },
-                      },
-                    }}
-                  >
-                    <ListItemIcon sx={{ minWidth: 32, color: 'text.secondary' }}>
-                      {NAV_ICONS[item.icon]}
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={lang === 'vi' ? item.labelVi : item.labelEn}
-                      primaryTypographyProps={{
-                        variant: 'body2',
-                        fontWeight: active ? 700 : 500,
-                        noWrap: true,
+                  <ListItem key={item.id} disablePadding>
+                    <ListItemButton
+                      component={Link}
+                      to={item.path}
+                      selected={active}
+                      onClick={() => {
+                        if (!isDesktop) setMobileOpen(false)
                       }}
-                    />
-                    {badgeCount > 0 && (
-                      <Badge
-                        badgeContent={badgeCount}
-                        color="warning"
-                        max={99}
-                        sx={{ mr: 1 }}
+                      sx={{
+                        borderRadius: 1.25,
+                        mb: 0.25,
+                        py: 0.75,
+                        px: 1.25,
+                        '&.Mui-selected': {
+                          bgcolor: 'action.selected',
+                          color: 'primary.main',
+                          '& .MuiListItemIcon-root': {
+                            color: 'primary.main',
+                          },
+                        },
+                      }}
+                    >
+                      <ListItemIcon sx={{ minWidth: 32, color: 'text.secondary' }}>
+                        {NAV_ICONS[item.icon]}
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={lang === 'vi' ? item.labelVi : item.labelEn}
+                        primaryTypographyProps={{
+                          variant: 'body2',
+                          fontWeight: active ? 700 : 500,
+                          noWrap: true,
+                        }}
                       />
-                    )}
-                  </ListItemButton>
+                      {badgeCount > 0 && (
+                        <Badge
+                          badgeContent={badgeCount}
+                          color="warning"
+                          max={99}
+                          sx={{ mr: 1 }}
+                        />
+                      )}
+                    </ListItemButton>
+                  </ListItem>
                 )
               })}
             </List>

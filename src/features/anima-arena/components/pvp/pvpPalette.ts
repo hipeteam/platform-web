@@ -1,0 +1,46 @@
+export const PVP_PALETTE = {
+  goldAccent: '#fbbf24',
+  goldText: '#fef08a',
+  goldChipBg: 'rgba(250,204,21,0.14)',
+  goldChipText: '#fde047',
+  goldBorder: 'rgba(234,179,8,0.35)',
+  goldSlotBorder: 'rgba(234,179,8,0.4)',
+  goldSlotBg: 'rgba(234,179,8,0.08)',
+  goldPanelBg: 'linear-gradient(180deg, rgba(30,24,12,0.95) 0%, rgba(12,10,6,0.98) 100%)',
+
+  cyanAccent: '#38bdf8',
+  cyanBorder: 'rgba(56,189,248,0.28)',
+  cyanChipBg: 'rgba(56,189,248,0.18)',
+  cyanChipBorder: 'rgba(56,189,248,0.35)',
+  cyanSelfBg: 'rgba(56,189,248,0.14)',
+  cyanSelfBorder: 'rgba(56,189,248,0.45)',
+  cyanEloBg: 'rgba(56,189,248,0.16)',
+
+  greenReady: '#4ade80',
+  greenReadyBg: 'rgba(74,222,128,0.12)',
+  greenSlotBorder: 'rgba(74,222,128,0.4)',
+  greenSlotBg: 'rgba(74,222,128,0.08)',
+
+  offlineBg: 'rgba(251,113,133,0.12)',
+  neutralChipBg: 'rgba(148,163,184,0.12)',
+
+  slateTextPrimary: '#f8fafc',
+  slateTextSecondary: '#cbd5e1',
+  slateTextMuted: '#94a3b8',
+  slateDivider: 'rgba(148,163,184,0.15)',
+  slateItemBorder: 'rgba(148,163,184,0.25)',
+  slateDashedBorder: 'rgba(148,163,184,0.3)',
+  slateItemBg: 'rgba(15,23,42,0.45)',
+  slateEmptySlotBg: 'rgba(15,23,42,0.4)',
+
+  hudPanelBg: 'linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(10,16,30,0.98) 100%)',
+  leaderboardBg: 'linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(9,13,24,0.96) 100%)',
+  leaderboardBorder: 'rgba(250,204,21,0.28)',
+  leaderboardRowBg: 'rgba(255,255,255,0.03)',
+  leaderboardRowBorder: 'rgba(255,255,255,0.08)',
+
+  rank1: '#fbbf24',
+  rank2: '#cbd5e1',
+  rank3: '#f97316',
+  rankDefault: '#94a3b8',
+} as const;

@@ -1,130 +1,48 @@
-import { useState, useEffect, useRef, useMemo, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as THREE from 'three';
 import { useReducedMotion } from 'motion/react';
-import {
-  Box,
-  Typography,
-  Grid,
-  Button,
-  Chip,
-  IconButton,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
-  TextField,
-  Tooltip,
-  useMediaQuery,
-} from '@mui/material';
-import {
-  Restaurant as FeedIcon,
-  Group as TeamIcon,
-  Favorite as PetIcon,
-  CardGiftcard as GiftIcon,
-  ChevronLeft as ChevronLeftIcon,
-  ChevronRight as ChevronRightIcon,
-} from '@mui/icons-material';
-import type { PlayerBeast, CreatureGroup, SpiritRuneType, BeastElement, BeastRarity, BeastSeason } from '../types/beast.types';
-import {
-  BEAST_CATALOG,
-  GROUP_CONFIG,
-  ROLE_CONFIG,
-  ELEMENT_CONFIG,
-  RARITY_CONFIG,
-  getSpeciesObtainPaths,
-  SEASON_CONFIG,
-  SEASON_ROAD,
-} from '../services/beastCatalog';
-import { CAMPAIGN_SPECIES_IDS } from '../data/campaignStages';
-import { ELEMENT_CHART } from '../services/combatDamageEngine';
-import { AFK_MAX_HOURS } from '../services/beastEconomy';
+import { Box, useMediaQuery } from '@mui/material';
+import type { CreatureGroup, PlayerBeast, SpiritRuneType } from '../types/beast.types';
+import { BEAST_CATALOG } from '../services/beastCatalog';
 import {
   beastInventoryService,
-  HABITAT_UNLOCK_COST,
   normalizeTeamSlotIds,
-  TEAM_SLOT_COUNT,
   TEAM_BEAST_LIMIT,
+  TEAM_SLOT_COUNT,
   teamSlotIndex,
   type UserResources,
 } from '../services/beastInventoryService';
-import { loadEnvironmentProp3D, registerBeast3DViewport, type PropModelKey } from '../services/threeModelCache';
+import { loadEnvironmentProp3D, registerBeast3DViewport } from '../services/threeModelCache';
 import { resolveBeastModelUrl } from '../services/beastModelCatalog';
 import {
-  GROUND_DIFF_URL,
   biomeGroundKind,
   createHabitatPen,
   createOrganicIsland,
   createSkyDome,
   placeNaturalProp,
 } from '../services/organicScenery';
-import { MythicBeastVisual } from './MythicBeastVisual';
-import { BeastThumbnail } from './BeastThumbnail';
 import { TacticalFormationBoard } from './TacticalFormationBoard';
 import { DailyCheckInModal } from './DailyCheckInModal';
-import { HabitatNextStep } from './CampaignOnboarding';
-import { BeastDetailPanel, evolutionLine } from './BeastDetailPanel';
-import { speciesLore, speciesPassiveText } from '../services/beastDex';
-
-/** Screen rectangle of the yard. Inset keeps the nameplate on the grass, including the corners. */
-const PEN_MIN_X = 12;
-const PEN_MAX_X = 74;
-const PEN_MIN_Y = 28;
-const PEN_MAX_Y = 72;
-
-function clampInsidePen(
-  x: number,
-  y: number,
-  vx: number,
-  vy: number
-): { x: number; y: number; vx: number; vy: number } {
-  let nextX = x;
-  let nextY = y;
-  let nextVx = vx;
-  let nextVy = vy;
-  if (nextX < PEN_MIN_X) {
-    nextX = PEN_MIN_X;
-    if (nextVx < 0) nextVx = -nextVx;
-  } else if (nextX > PEN_MAX_X) {
-    nextX = PEN_MAX_X;
-    if (nextVx > 0) nextVx = -nextVx;
-  }
-  if (nextY < PEN_MIN_Y) {
-    nextY = PEN_MIN_Y;
-    if (nextVy < 0) nextVy = -nextVy;
-  } else if (nextY > PEN_MAX_Y) {
-    nextY = PEN_MAX_Y;
-    if (nextVy > 0) nextVy = -nextVy;
-  }
-  return { x: nextX, y: nextY, vx: nextVx, vy: nextVy };
-}
-
-const ROAM_SPEED = 2.6;
-
-type PenMotion = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  heading: number;
-  nextTurn: number;
-  eating: boolean;
-  isIdle: boolean;
-};
-
-function randomPointInPen(spread = 0.85): { x: number; y: number } {
-  const cx = (PEN_MIN_X + PEN_MAX_X) / 2;
-  const cy = (PEN_MIN_Y + PEN_MAX_Y) / 2;
-  const rx = (PEN_MAX_X - PEN_MIN_X) / 2;
-  const ry = (PEN_MAX_Y - PEN_MIN_Y) / 2;
-  return {
-    x: cx + (Math.random() * 2 - 1) * rx * spread,
-    y: cy + (Math.random() * 2 - 1) * ry * spread,
-  };
-}
+import { evolutionLine } from './BeastDetailPanel';
+import { BIOME_3D_PALETTE, type HabitatBiome } from './sanctuary/sanctuaryPalette';
+import {
+  PEN_MAX_X,
+  PEN_MAX_Y,
+  PEN_MIN_X,
+  PEN_MIN_Y,
+  ROAM_SPEED,
+  type DroppedFood,
+  type HabitatConfirmAction,
+  type PenMotion,
+  type RoamingAgent,
+  clampInsidePen,
+  computeHabitatCapacity,
+  randomPointInPen,
+} from './sanctuary/sanctuaryUtils';
+import { SanctuaryHabitatView } from './sanctuary/SanctuaryHabitatView';
+import { SanctuaryRosterView } from './sanctuary/SanctuaryRosterView';
+import { SanctuaryCodexDialog } from './sanctuary/SanctuaryCodexDialog';
+import { SanctuaryDialogs } from './sanctuary/SanctuaryDialogs';
 
 export interface BeastSanctuaryProps {
   beasts: PlayerBeast[];
@@ -143,385 +61,6 @@ export interface BeastSanctuaryProps {
   onOpenSlither?: () => void;
 }
 
-type HabitatBiome = 'volcano' | 'ocean' | 'forest' | 'thunder' | 'aurora' | 'celestial';
-type HabitatConfirmAction = { type: 'unlock'; biome: HabitatBiome } | { type: 'upgrade'; biome: HabitatBiome };
-
-interface RoamingAgent {
-  instanceId: string;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  facing: 'left' | 'right';
-  moodBubble: string | null;
-}
-
-interface DroppedFood {
-  id: string;
-  x: number;
-  y: number;
-}
-
-const BIOME_CONFIG: Record<
-  HabitatBiome,
-  {
-    name: string;
-    shortName: string;
-    skyBg: string;
-    groundBg: string;
-    fenceColor: string;
-    accentColor: string;
-  }
-> = {
-  forest: {
-    name: '🌿 Chuồng Rừng Linh Mộc',
-    shortName: 'Rừng',
-    skyBg: 'linear-gradient(180deg, #7ec8f8 0%, #c9e7fb 42%, #d7ecc4 100%)',
-    groundBg: `linear-gradient(180deg, rgba(134, 197, 120, 0.18) 0%, rgba(90, 140, 78, 0.28) 100%), url(${GROUND_DIFF_URL.moss})`,
-    fenceColor: '#22c55e',
-    accentColor: '#4ade80',
-  },
-  volcano: {
-    name: '🌋 Chuồng Hỏa Sơn',
-    shortName: 'Núi lửa',
-    skyBg: 'linear-gradient(180deg, #f4c27a 0%, #e8a060 45%, #c45c3a 100%)',
-    groundBg: `linear-gradient(180deg, rgba(196, 92, 58, 0.22) 0%, rgba(120, 48, 28, 0.32) 100%), url(${GROUND_DIFF_URL.lava})`,
-    fenceColor: '#ef4444',
-    accentColor: '#f87171',
-  },
-  ocean: {
-    name: '🌊 Chuồng Thủy Cung',
-    shortName: 'Biển',
-    skyBg: 'linear-gradient(180deg, #7ec8f8 0%, #b9e0f4 48%, #e8d9b8 100%)',
-    groundBg: `linear-gradient(180deg, rgba(214, 196, 150, 0.2) 0%, rgba(176, 150, 108, 0.3) 100%), url(${GROUND_DIFF_URL.sand})`,
-    fenceColor: '#38bdf8',
-    accentColor: '#7dd3fc',
-  },
-  thunder: {
-    name: '⚡ Chuồng Đảo Thiên Lôi',
-    shortName: 'Sấm',
-    skyBg: 'linear-gradient(180deg, #9bb7e8 0%, #c5c0e8 48%, #d4c9a8 100%)',
-    groundBg: `linear-gradient(180deg, rgba(180, 168, 140, 0.22) 0%, rgba(120, 110, 96, 0.3) 100%), url(${GROUND_DIFF_URL.pebble})`,
-    fenceColor: '#eab308',
-    accentColor: '#fde047',
-  },
-  aurora: {
-    name: '❄️ Chuồng Cực Quang Băng Tuyết',
-    shortName: 'Cực Quang',
-    skyBg: 'linear-gradient(180deg, #0f172a 0%, #164e63 45%, #67e8f9 100%)',
-    groundBg: `linear-gradient(180deg, rgba(103, 232, 249, 0.22) 0%, rgba(22, 78, 99, 0.32) 100%), url(${GROUND_DIFF_URL.sand})`,
-    fenceColor: '#22d3ee',
-    accentColor: '#67e8f9',
-  },
-  celestial: {
-    name: '🌌 Chuồng Thiên Hà Tinh Tú',
-    shortName: 'Thiên Hà',
-    skyBg: 'linear-gradient(180deg, #090418 0%, #2e1065 48%, #c084fc 100%)',
-    groundBg: `linear-gradient(180deg, rgba(192, 132, 252, 0.22) 0%, rgba(46, 16, 101, 0.35) 100%), url(${GROUND_DIFF_URL.pebble})`,
-    fenceColor: '#c084fc',
-    accentColor: '#e879f9',
-  },
-};
-
-const HABITAT_PREVIEW_ICON: Record<HabitatBiome, string> = {
-  forest: '🌿',
-  volcano: '🌋',
-  ocean: '🪸',
-  thunder: '⚡',
-  aurora: '❄️',
-  celestial: '🌌',
-};
-
-type CodexSort = 'owned' | 'pokedex' | 'name' | 'rarity' | 'element';
-
-const RARITY_RANK: Record<string, number> = {
-  Common: 0,
-  Rare: 1,
-  Epic: 2,
-  Legendary: 3,
-  Mythic: 4,
-};
-
-const ELEMENT_ORDER = Object.keys(ELEMENT_CONFIG);
-
-function compareCodexEntries(
-  a: { name: string; pokedexId: number; rarity: string; element: string },
-  b: { name: string; pokedexId: number; rarity: string; element: string },
-  sort: CodexSort,
-  hideNames: boolean,
-): number {
-  if (sort === 'name' && !hideNames) {
-    const byName = a.name.localeCompare(b.name, 'vi');
-    if (byName !== 0) return byName;
-  }
-  if (sort === 'rarity') {
-    const byRarity = (RARITY_RANK[b.rarity] ?? 0) - (RARITY_RANK[a.rarity] ?? 0);
-    if (byRarity !== 0) return byRarity;
-  }
-  if (sort === 'element') {
-    const byElement = ELEMENT_ORDER.indexOf(a.element) - ELEMENT_ORDER.indexOf(b.element);
-    if (byElement !== 0) return byElement;
-  }
-  return a.pokedexId - b.pokedexId;
-}
-
-function CodexSelect<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: string }[];
-}) {
-  const labelId = `codex-${label}`;
-  return (
-    <FormControl size="small" sx={{ minWidth: 132, flex: '1 1 132px' }}>
-      <InputLabel id={labelId} sx={{ color: '#cbd5e1' }}>{label}</InputLabel>
-      <Select
-        labelId={labelId}
-        label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value as T)}
-        sx={{
-          color: '#f8fafc',
-          '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(148,163,184,0.35)' },
-          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#c4b5fd' },
-        }}
-      >
-        {options.map((option) => (
-          <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-        ))}
-      </Select>
-    </FormControl>
-  );
-}
-
-function CodexPortrait({ speciesId, element }: { speciesId: string; element: BeastElement; stage?: 1 | 2 | 3; rarity?: BeastRarity }) {
-  return (
-    <Box sx={{ width: 58, height: 58, flexShrink: 0, overflow: 'hidden', borderRadius: 1, display: 'grid', placeItems: 'center' }}>
-      <BeastThumbnail speciesId={speciesId} element={element} size={58} />
-    </Box>
-  );
-}
-
-function CodexFormLook({ speciesId, beasts }: { speciesId: string; beasts: PlayerBeast[] }) {
-  const evoStages = useMemo(() => {
-    return evolutionLine(speciesId);
-  }, [speciesId]);
-  const [stageIndex, setStageIndex] = useState(0);
-  const [dragYaw, setDragYaw] = useState(0);
-  const [isRotating, setIsRotating] = useState(false);
-  const drag = useRef<{ x: number; yaw: number; pointerId: number } | null>(null);
-
-  useEffect(() => {
-    setStageIndex(0);
-    setDragYaw(0);
-  }, [speciesId]);
-
-  const shownId = evoStages[Math.min(stageIndex, Math.max(0, evoStages.length - 1))] || speciesId;
-  const species = BEAST_CATALOG[shownId] || BEAST_CATALOG.ember_lizard;
-  const shownBeast = beasts.find((beast) => beast.speciesId === shownId);
-  const showingOwned = Boolean(shownBeast);
-
-  return (
-    <Box sx={{ p: 1, borderRadius: 2, border: '1px solid rgba(56,189,248,0.35)', bgcolor: '#090e17', boxShadow: '0 12px 28px rgba(0,0,0,0.45)' }}>
-      <Box
-        sx={{
-          position: 'relative',
-          height: 185,
-          width: '100%',
-          touchAction: 'pan-y',
-          cursor: isRotating ? 'grabbing' : 'grab',
-          userSelect: 'none',
-        }}
-        onPointerDown={(event) => {
-          if (event.pointerType === 'mouse' && event.button !== 0) return;
-          drag.current = { x: event.clientX, yaw: dragYaw, pointerId: event.pointerId };
-          setIsRotating(true);
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          const session = drag.current;
-          if (!session || session.pointerId !== event.pointerId) return;
-          setDragYaw(session.yaw + (event.clientX - session.x) * 0.012);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-          setIsRotating(false);
-        }}
-        onPointerCancel={() => { drag.current = null; setIsRotating(false); }}
-        onLostPointerCapture={() => { drag.current = null; setIsRotating(false); }}
-      >
-        <MythicBeastVisual
-          key={species.id}
-          speciesId={species.id}
-          element={species.element}
-          stage={species.stage}
-          level={shownBeast?.level || (species.stage === 3 ? 30 : species.stage === 2 ? 15 : 1)}
-          rarity={species.rarity}
-          isShiny={shownBeast?.isShiny || false}
-          variant={shownBeast?.variant || 'normal'}
-          size={185}
-          fill
-          zoom={shownId === 'moss_slug' ? 1.4 : shownId === 'ember_parrot' ? 1.3 : 1}
-          holdFacing={isRotating}
-          yawOffset={dragYaw}
-        />
-
-        {evoStages.length > 1 && (
-          <Box
-            sx={{
-              position: 'absolute',
-              top: 6,
-              right: 8,
-              bgcolor: 'rgba(9, 14, 23, 0.85)',
-              px: 1,
-              py: 0.2,
-              borderRadius: 1.5,
-              border: '1px solid rgba(56, 189, 248, 0.3)',
-              pointerEvents: 'none',
-            }}
-          >
-            <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 900, fontSize: '0.68rem' }}>
-              Bậc {stageIndex + 1}/{evoStages.length}
-            </Typography>
-          </Box>
-        )}
-
-        {evoStages.length > 1 && (
-          <>
-            <IconButton
-              aria-label="Xem bậc trước"
-              size="small"
-              disabled={stageIndex <= 0}
-              onPointerDown={(event) => event.stopPropagation()}
-              onPointerUp={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                setStageIndex((val) => Math.max(0, val - 1));
-                setDragYaw(0);
-              }}
-              sx={{
-                position: 'absolute',
-                left: 6,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#e2e8f0',
-                bgcolor: 'rgba(9,14,23,0.85)',
-                border: '1px solid rgba(56,189,248,0.35)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
-                '&:hover': { bgcolor: 'rgba(56,189,248,0.2)', borderColor: '#38bdf8' },
-                '&.Mui-disabled': { opacity: 0.15, bgcolor: 'rgba(9,14,23,0.3)', borderColor: 'transparent' },
-              }}
-            >
-              <ChevronLeftIcon fontSize="small" />
-            </IconButton>
-
-            <IconButton
-              aria-label="Xem bậc tiếp theo"
-              size="small"
-              disabled={stageIndex >= evoStages.length - 1}
-              onPointerDown={(event) => event.stopPropagation()}
-              onPointerUp={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                setStageIndex((val) => Math.min(evoStages.length - 1, val + 1));
-                setDragYaw(0);
-              }}
-              sx={{
-                position: 'absolute',
-                right: 6,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#e2e8f0',
-                bgcolor: 'rgba(9,14,23,0.85)',
-                border: '1px solid rgba(56,189,248,0.35)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
-                '&:hover': { bgcolor: 'rgba(56,189,248,0.2)', borderColor: '#38bdf8' },
-                '&.Mui-disabled': { opacity: 0.15, bgcolor: 'rgba(9,14,23,0.3)', borderColor: 'transparent' },
-              }}
-            >
-              <ChevronRightIcon fontSize="small" />
-            </IconButton>
-          </>
-        )}
-      </Box>
-
-      <Typography variant="caption" sx={{ display: 'block', color: '#fde68a', fontWeight: 800, textAlign: 'center', my: 0.5 }}>
-        {showingOwned ? 'Đã có' : 'Chưa có'} · {species.name} (Bậc {species.stage}{evoStages.length > 1 ? `/${evoStages.length}` : ''}) · {shownBeast?.stars || 1} sao
-      </Typography>
-
-      <Box sx={{ mt: 1, p: 1.25, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 1.5, border: '1px solid rgba(148,163,184,0.18)' }}>
-        {/* Badges: Rarity, Group, Element, Role */}
-        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>
-          <Chip label={species.rarity} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 900, bgcolor: `${RARITY_CONFIG[species.rarity].color}25`, color: RARITY_CONFIG[species.rarity].color, border: `1px solid ${RARITY_CONFIG[species.rarity].color}` }} />
-          <Chip label={`${GROUP_CONFIG[species.group].icon} ${GROUP_CONFIG[species.group].label}`} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${GROUP_CONFIG[species.group].color}25`, color: '#e2e8f0' }} />
-          <Chip label={`${ELEMENT_CONFIG[species.element].icon} ${ELEMENT_CONFIG[species.element].label}`} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${ELEMENT_CONFIG[species.element].color}25`, color: ELEMENT_CONFIG[species.element].color }} />
-          <Chip label={ROLE_CONFIG[species.role].label} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 800, bgcolor: `${ROLE_CONFIG[species.role].color}25`, color: ROLE_CONFIG[species.role].color }} />
-        </Box>
-
-        {/* Evolution tree breadcrumb */}
-        {evoStages.length > 1 ? (
-          <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-            <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 800, mr: 0.5 }}>Tiến hóa:</Typography>
-            {evoStages.map((stId, idx) => {
-              const stSpec = BEAST_CATALOG[stId];
-              const isCurrent = stId === shownId;
-              return (
-                <Box key={stId} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <Chip
-                    clickable
-                    onClick={() => setStageIndex(idx)}
-                    label={`Bậc ${idx + 1}: ${stSpec?.name || stId}${stSpec?.evolveLevel ? ` (Lv.${stSpec.evolveLevel})` : ''}`}
-                    size="small"
-                    sx={{
-                      height: 22,
-                      fontSize: '0.68rem',
-                      fontWeight: isCurrent ? 900 : 700,
-                      bgcolor: isCurrent ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.05)',
-                      color: isCurrent ? '#38bdf8' : '#cbd5e1',
-                      border: isCurrent ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.2)',
-                    }}
-                  />
-                  {idx < evoStages.length - 1 && <Typography variant="caption" sx={{ color: '#64748b' }}>➔</Typography>}
-                </Box>
-              );
-            })}
-          </Box>
-        ) : (
-          <Box sx={{ mb: 1 }}>
-            <Typography variant="caption" sx={{ color: '#a78bfa', fontWeight: 800 }}>
-              ✦ Dạng Linh Thú Độc Lập (Không tiến hóa)
-            </Typography>
-          </Box>
-        )}
-
-        {/* Species Handbook Lore */}
-        <Typography variant="body2" sx={{ color: '#cbd5e1', fontSize: '0.78rem', fontStyle: 'italic', lineHeight: 1.45, mb: 0.75 }}>
-          "{speciesLore(species)}"
-        </Typography>
-
-        {/* Passive Trait */}
-        <Typography variant="caption" sx={{ display: 'block', color: '#fde047', fontWeight: 700 }}>
-          ⚡ {species.passiveTrait.name}: {speciesPassiveText(species)}
-        </Typography>
-      </Box>
-    </Box>
-  );
-}
-
-function getElementAdvantageTooltip(element: BeastElement): string {
-  const chart = ELEMENT_CHART[element];
-  const elemCfg = ELEMENT_CONFIG[element];
-  if (!chart || !elemCfg) return elemCfg?.label || '';
-  const strongStr = chart.strongAgainst.map((e) => ELEMENT_CONFIG[e]?.label || e).join(', ');
-  const weakStr = chart.weakAgainst.map((e) => ELEMENT_CONFIG[e]?.label || e).join(', ');
-  return `Hệ ${elemCfg.label} ${elemCfg.icon}: Khắc ${strongStr} (+40% ST) · Yếu trước ${weakStr} (-25% ST)`;
-}
-
 export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   beasts,
   activeBeast,
@@ -537,58 +76,48 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
   onOpenSlither,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const narrowRoster = useMediaQuery('(max-width:599.95px)');
+
   useEffect(() => {
     const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
     const capped = normalizeTeamSlotIds(ids);
     if (capped.some((id, index) => id !== ids[index])) onUpdateTeam(capped);
   }, [team, onUpdateTeam]);
-  const narrowRoster = useMediaQuery('(max-width:599.95px)');
+
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [inspectedRoamingId, setInspectedRoamingId] = useState<string | null>(null);
   const [wayTick, setWayTick] = useState(0);
   const [openTeamModal, setOpenTeamModal] = useState(false);
   const [selectedTeamSlot, setSelectedTeamSlot] = useState(0);
   const [openCodex, setOpenCodex] = useState(false);
-  const [codexSearch, setCodexSearch] = useState('');
-  const [codexFilter, setCodexFilter] = useState<'all' | 'owned' | 'undiscovered'>('all');
-  const [codexLookId, setCodexLookId] = useState<string | null>(null);
-  const [codexGroup, setCodexGroup] = useState<CreatureGroup | 'all'>('all');
-  const [codexElement, setCodexElement] = useState<BeastElement | 'all'>('all');
-  const [codexRarity, setCodexRarity] = useState<BeastRarity | 'all'>('all');
-  const [codexObtain, setCodexObtain] = useState<'all' | 'shard' | 'campaign'>('all');
-  const [codexSeason, setCodexSeason] = useState<BeastSeason | 'all'>('all');
-  const [codexSort, setCodexSort] = useState<CodexSort>('owned');
-  const [codexFiltersOpen, setCodexFiltersOpen] = useState(false);
   const [habitatConfirm, setHabitatConfirm] = useState<HabitatConfirmAction | null>(null);
   const [biome, setBiome] = useState<HabitatBiome>('forest');
-  const [unlockedBiomes, setUnlockedBiomes] = useState<HabitatBiome[]>(() =>
-    beastInventoryService.getUnlockedBiomes()
-  );
-  const [biomeLevels, setBiomeLevels] = useState<Record<HabitatBiome, number>>(() =>
-    beastInventoryService.getBiomeLevels()
-  );
-  useEffect(() => {
-    setUnlockedBiomes(beastInventoryService.getUnlockedBiomes());
-    setBiomeLevels(beastInventoryService.getBiomeLevels());
-  }, [beasts.length, resources.gold, resources.gems, resources.shards]);
+  const [unlockedBiomes, setUnlockedBiomes] = useState<HabitatBiome[]>(() => beastInventoryService.getUnlockedBiomes());
+  const [biomeLevels, setBiomeLevels] = useState<Record<HabitatBiome, number>>(() => beastInventoryService.getBiomeLevels());
   const [selectedGroup, setSelectedGroup] = useState<CreatureGroup | 'all'>('all');
   const [roamingAgents, setRoamingAgents] = useState<RoamingAgent[]>([]);
   const [droppedFoods, setDroppedFoods] = useState<DroppedFood[]>([]);
+  const [afkPeek, setAfkPeek] = useState(() => beastInventoryService.peekAfkHabitatRewards());
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInStatus, setCheckInStatus] = useState(() => beastInventoryService.getDailyCheckInStatus());
+  const [teamGhost, setTeamGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+
   const penMotionRef = useRef<Map<string, PenMotion>>(new Map());
   const penNodeRef = useRef<Map<string, { root: HTMLDivElement; face: HTMLDivElement | null }>>(new Map());
   const droppedFoodsRef = useRef(droppedFoods);
   droppedFoodsRef.current = droppedFoods;
-  const [afkPeek, setAfkPeek] = useState(() => beastInventoryService.peekAfkHabitatRewards());
-  const [checkInOpen, setCheckInOpen] = useState(false);
-  const [checkInStatus, setCheckInStatus] = useState(() => beastInventoryService.getDailyCheckInStatus());
   const habitatCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dragSession = useRef<{ id: string; fromSlot: number | null; moved: boolean } | null>(null);
+  const dragListen = useRef<{ move: (pointer: PointerEvent) => void; up: (pointer: PointerEvent) => void } | null>(null);
 
-  const currentBiome = BIOME_CONFIG[biome];
-  const currentBiomeLevel = biomeLevels[biome] || 1;
-  const maxRoamingCapacity = 3 + currentBiomeLevel; // Lv.1 = 4 beasts, Lv.5 = 8 beasts
-  const isCurrentBiomeUnlocked = unlockedBiomes.includes(biome);
+  useEffect(() => {
+    setUnlockedBiomes(beastInventoryService.getUnlockedBiomes());
+    setBiomeLevels(beastInventoryService.getBiomeLevels());
+  }, [beasts.length, resources.gold, resources.gems, resources.shards]);
 
-  // 3D WebGL Habitat Environment Scenery (loads real .glb 3D trees, rocks, totems, plants & glowing crystals)
+  const maxRoamingCapacity = computeHabitatCapacity(biomeLevels[biome] || 1);
+
+  // 3D WebGL Habitat Scenery
   useEffect(() => {
     const canvas = habitatCanvasRef.current;
     if (!canvas) return;
@@ -612,19 +141,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncCanvasSize) : null;
     resizeObserver?.observe(canvas);
 
-    const biomePalette: Record<HabitatBiome, { ground: number; rim: number; light: number; props: PropModelKey[] }> = {
-      forest: { ground: 0x064e3b, rim: 0x22c55e, light: 0x4ade80, props: ['tree', 'rock', 'tree', 'totem', 'rock'] },
-      volcano: { ground: 0x450a0a, rim: 0xef4444, light: 0xf97316, props: ['rock', 'pillar', 'totem', 'rock', 'pillar'] },
-      ocean: { ground: 0x0c4a6e, rim: 0x38bdf8, light: 0x7dd3fc, props: ['rock', 'pillar', 'tree', 'totem', 'rock'] },
-      thunder: { ground: 0x3b0764, rim: 0xeab308, light: 0xfde047, props: ['totem', 'pillar', 'rock', 'tree', 'totem'] },
-      aurora: { ground: 0x083344, rim: 0x22d3ee, light: 0x67e8f9, props: ['pillar', 'rock', 'totem', 'pillar', 'rock'] },
-      celestial: { ground: 0x1e1b4b, rim: 0xc084fc, light: 0xe879f9, props: ['totem', 'pillar', 'totem', 'pillar', 'rock'] },
-    };
-    const pal = biomePalette[biome];
-
+    const pal = BIOME_3D_PALETTE[biome];
     scene.add(createSkyDome());
-    const ambLight = new THREE.AmbientLight(0xffffff, 1.35);
-    scene.add(ambLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.35));
     const dirLight = new THREE.DirectionalLight(pal.light, 2.2);
     dirLight.position.set(6, 12, 8);
     scene.add(dirLight);
@@ -646,14 +165,12 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     scene.add(pen);
 
     const fenceTrees = biome === 'forest' ? 8 : 5;
-    const yardHalfX = 12.2;
-    const yardHalfZ = 6.8;
     for (let t = 0; t < fenceTrees; t++) {
       const tree = placeNaturalProp('tree', biome === 'forest' ? 2.15 : 1.7);
       const ang = (t / fenceTrees) * Math.PI * 2 + 0.18;
       const c = Math.cos(ang);
       const s = Math.sin(ang);
-      const edge = 0.92 / Math.max(Math.abs(c) / yardHalfX, Math.abs(s) / yardHalfZ);
+      const edge = 0.92 / Math.max(Math.abs(c) / 12.2, Math.abs(s) / 6.8);
       tree.position.set(c * edge, 0.06, s * edge);
       tree.rotation.y = ang;
       scene.add(tree);
@@ -661,106 +178,37 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
 
     let disposed = false;
     const propPositions: [number, number, number, number][] = [
-      [-11.6, 0.02, -3.4, 1.7],
-      [11.6, 0.02, -3.2, 1.7],
-      [-8.8, 0.02, -5.6, 1.5],
-      [8.6, 0.02, -5.4, 1.5],
-      [0.0, 0.02, -6.2, 1.7],
-      [-11.8, 0.02, 2.1, 1.4],
-      [11.8, 0.02, 2.1, 1.4],
+      [-11.6, 0.02, -3.4, 1.7], [11.6, 0.02, -3.2, 1.7], [-8.8, 0.02, -5.6, 1.5],
+      [8.6, 0.02, -5.4, 1.5], [0.0, 0.02, -6.2, 1.7], [-11.8, 0.02, 2.1, 1.4], [11.8, 0.02, 2.1, 1.4],
     ];
     propPositions.forEach(([px, py, pz, h], idx) => {
-      const key = pal.props[idx % pal.props.length];
-      loadEnvironmentProp3D(key, h)
+      loadEnvironmentProp3D(pal.props[idx % pal.props.length], h)
         .then((propObj) => {
           if (disposed) return;
           propObj.position.set(px, py, pz);
           propObj.rotation.y = idx * 1.1;
           scene.add(propObj);
         })
-        .catch(() => {
-          // ignore
-        });
+        .catch(() => undefined);
     });
 
-    const unregister = registerBeast3DViewport({
-      id: `sanctuary_biome_${biome}`,
-      canvas,
-      ctx2d,
-      scene,
-      camera,
-      onTick: () => undefined,
-    });
-
+    const unregister = registerBeast3DViewport({ id: `sanctuary_biome_${biome}`, canvas, ctx2d, scene, camera, onTick: () => undefined });
     return () => {
       disposed = true;
       resizeObserver?.disconnect();
       unregister();
       islandMesh.geometry.dispose();
-      if (Array.isArray(islandMesh.material)) {
-        islandMesh.material.forEach((m) => m.dispose());
-      } else {
-        islandMesh.material.dispose();
-      }
+      if (Array.isArray(islandMesh.material)) islandMesh.material.forEach((m) => m.dispose());
+      else islandMesh.material.dispose();
     };
   }, [biome]);
 
-  // Filtered beasts by Group
-  const filteredBeasts = beasts.filter((b) => {
-    const species = BEAST_CATALOG[b.speciesId];
-    if (!species || !resolveBeastModelUrl(species.id)) return false;
-    if (selectedGroup === 'all') return true;
-    return species.group === selectedGroup;
-  });
-  const modeledBeasts = beasts.filter((beast) => {
-    const species = BEAST_CATALOG[beast.speciesId];
-    return species && resolveBeastModelUrl(species.id);
-  });
-  const ownedSpeciesIds = new Set(modeledBeasts.map((beast) => beast.speciesId));
-  modeledBeasts.forEach((beast) => {
-    const line = evolutionLine(beast.speciesId);
-    if (line.length > 0) {
-      ownedSpeciesIds.add(line[0]);
-    }
-  });
-  const codexSpecies = Object.values(BEAST_CATALOG).filter(
-    (species) => resolveBeastModelUrl(species.id)
-      && species.stage === 1
-      && evolutionLine(species.id)[0] === species.id
-  );
-  const codexTotalCount = codexSpecies.length;
-  const codexDiscoveredCount = codexSpecies.filter((entry) => ownedSpeciesIds.has(entry.id)).length;
-  const codexEntries = codexSpecies
-    .filter((entry) => {
-      const isOwned = ownedSpeciesIds.has(entry.id);
-      if (codexFilter === 'owned' && !isOwned) return false;
-      if (codexFilter === 'undiscovered' && isOwned) return false;
-      if (codexGroup !== 'all' && entry.group !== codexGroup) return false;
-      if (codexElement !== 'all' && entry.element !== codexElement) return false;
-      if (codexRarity !== 'all' && entry.rarity !== codexRarity) return false;
-      if (codexSeason !== 'all' && entry.season !== codexSeason) return false;
-      if (codexObtain !== 'all' && !getSpeciesObtainPaths(entry.id, CAMPAIGN_SPECIES_IDS).includes(codexObtain)) return false;
-      const query = codexSearch.trim().toLocaleLowerCase('vi');
-      return !query || `${entry.name} ${entry.title} ${entry.id}`.toLocaleLowerCase('vi').includes(query);
-    })
-    .sort((a, b) => {
-      if (codexSort === 'owned') {
-        const byOwned = Number(ownedSpeciesIds.has(b.id)) - Number(ownedSpeciesIds.has(a.id));
-        if (byOwned !== 0) return byOwned;
-        const byRarity = (RARITY_RANK[a.rarity] ?? 0) - (RARITY_RANK[b.rarity] ?? 0);
-        if (byRarity !== 0) return byRarity;
-      }
-      return compareCodexEntries(a, b, codexSort === 'owned' ? 'pokedex' : codexSort, false);
-    });
-
-  // Sync who is in the pen. Positions live outside React so a render does not snap them.
+  // Sync roaming agents in pen
   useEffect(() => {
     const allowed = beasts.slice(0, maxRoamingCapacity);
     const motion = penMotionRef.current;
-    const allowedIds = new Set(allowed.map((beast) => beast.instanceId));
-    for (const id of motion.keys()) {
-      if (!allowedIds.has(id)) motion.delete(id);
-    }
+    const allowedIds = new Set(allowed.map((b) => b.instanceId));
+    for (const id of motion.keys()) if (!allowedIds.has(id)) motion.delete(id);
     allowed.forEach((beast, idx) => {
       if (motion.has(beast.instanceId)) return;
       const cols = Math.min(4, allowed.length);
@@ -781,7 +229,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     });
     setRoamingAgents((prev) =>
       allowed.map((beast, idx) => {
-        const existing = prev.find((agent) => agent.instanceId === beast.instanceId);
+        const existing = prev.find((a) => a.instanceId === beast.instanceId);
         const spot = motion.get(beast.instanceId);
         if (existing && spot) return { ...existing, x: spot.x, y: spot.y };
         return {
@@ -797,7 +245,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     );
   }, [beasts, maxRoamingCapacity]);
 
-  // Move the pen on the animation frame. Writing the DOM directly avoids a React render every step.
+  // Roaming rAF loop (DOM-driven)
   useEffect(() => {
     if (prefersReducedMotion) return;
     let frame = 0;
@@ -821,10 +269,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
           const ny = dy / dist;
           const nextA = clampInsidePen(a.x - nx * push, a.y - ny * push, a.vx, a.vy);
           const nextB = clampInsidePen(b.x + nx * push, b.y + ny * push, b.vx, b.vy);
-          a.x = nextA.x;
-          a.y = nextA.y;
-          b.x = nextB.x;
-          b.y = nextB.y;
+          a.x = nextA.x; a.y = nextA.y; b.x = nextB.x; b.y = nextB.y;
         }
       }
       penMotionRef.current.forEach((spot, id) => {
@@ -839,7 +284,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
             if (!spot.eating) {
               spot.eating = true;
               setDroppedFoods((foods) => (foods.length > 0 ? foods.slice(1) : foods));
-              setRoamingAgents((prev) => prev.map((agent) => agent.instanceId === id ? { ...agent, moodBubble: 'Đã ăn' } : agent));
+              setRoamingAgents((prev) => prev.map((a) => (a.instanceId === id ? { ...a, moodBubble: 'Đã ăn' } : a)));
             }
           } else {
             spot.eating = false;
@@ -849,13 +294,11 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         } else {
           spot.eating = false;
           if (now >= spot.nextTurn) {
-            const shouldIdle = Math.random() < 0.42;
-            if (shouldIdle) {
+            if (Math.random() < 0.42) {
               spot.isIdle = true;
               spot.nextTurn = now + 2400 + Math.random() * 2800;
             } else {
               spot.isIdle = false;
-              // Bias heading toward front/lateral hemisphere [0.25*PI, 0.75*PI] so beasts don't turn back away
               const baseAngle = Math.random() < 0.5 ? 0.35 * Math.PI : 0.65 * Math.PI;
               spot.heading = baseAngle + (Math.random() - 0.5) * 0.85;
               spot.nextTurn = now + 2400 + Math.random() * 3200;
@@ -867,10 +310,7 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         spot.vy += (desiredVy - spot.vy) * blend;
         const next = clampInsidePen(spot.x + spot.vx * dt, spot.y + spot.vy * dt, spot.vx, spot.vy);
         const bounced = next.vx !== spot.vx || next.vy !== spot.vy;
-        spot.x = next.x;
-        spot.y = next.y;
-        spot.vx = next.vx;
-        spot.vy = next.vy;
+        spot.x = next.x; spot.y = next.y; spot.vx = next.vx; spot.vy = next.vy;
         if (bounced) {
           let ang = Math.atan2(next.vy, next.vx);
           if (ang < 0) ang = -ang * 0.5 + 0.25 * Math.PI;
@@ -881,65 +321,13 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
         node.root.style.left = `${spot.x}%`;
         node.root.style.top = `${spot.y}%`;
         node.root.style.zIndex = String(Math.round(spot.y));
-        if (node.face && Math.abs(spot.vx) > 0.25) {
-          node.face.style.transform = spot.vx < 0 ? 'scaleX(-1)' : 'scaleX(1)';
-        }
+        if (node.face && Math.abs(spot.vx) > 0.25) node.face.style.transform = spot.vx < 0 ? 'scaleX(-1)' : 'scaleX(1)';
       });
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [prefersReducedMotion]);
-
-  const handleClickHabitatBeast = (b: PlayerBeast) => {
-    setInspectedRoamingId(b.instanceId);
-    onSelectActiveBeast(b);
-    const res = beastInventoryService.petBeast(b.instanceId);
-    if (res.beast) onSelectActiveBeast(res.beast);
-    setRoamingAgents((prev) =>
-      prev.map((a) =>
-        a.instanceId === b.instanceId ? { ...a, moodBubble: res.success ? 'Vui' : 'Đang nghỉ' } : a,
-      ),
-    );
-    setActionFeedback(res.message);
-    onRefreshData();
-  };
-
-  // Drop food directly into the habitat floor
-  const handleDropFoodInHabitat = () => {
-    if (resources.foodBait < 1) {
-      setActionFeedback('Hết thức ăn.');
-      return;
-    }
-    const res = beastInventoryService.feedBeast(activeBeast.instanceId);
-    if (!res.success) {
-      setActionFeedback(res.message);
-      return;
-    }
-    if (res.beast) {
-      onSelectActiveBeast(res.beast);
-    }
-    setDroppedFoods((prev) => [
-      ...prev,
-      {
-        id: `food_${Date.now()}`,
-        ...randomPointInPen(0.55),
-      },
-    ]);
-    setActionFeedback(res.message);
-    onRefreshData();
-  };
-
-  const handleCollectAfk = () => {
-    const res = beastInventoryService.collectAfkHabitatRewards();
-    setAfkPeek({ gold: 0, food: 0, hours: 0 });
-    setActionFeedback(
-      res.hours <= 0
-        ? 'Chưa có gì để thu.'
-        : `+${res.gold} vàng · +${res.food} thức ăn`,
-    );
-    onRefreshData();
-  };
 
   useEffect(() => {
     const tick = () => setAfkPeek(beastInventoryService.peekAfkHabitatRewards());
@@ -948,74 +336,6 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  const handleTrain = () => {
-    const res = beastInventoryService.trainBeast(activeBeast.instanceId);
-    setActionFeedback(res.message);
-    if (res.success && res.beast) onSelectActiveBeast(res.beast);
-    onRefreshData();
-  };
-
-  const handleStarUp = () => {
-    const res = beastInventoryService.starUpBeast(activeBeast.instanceId);
-    setActionFeedback(res.message);
-    if (res.success && res.beast) onSelectActiveBeast(res.beast);
-    onRefreshData();
-  };
-
-  const handleFeed = () => {
-    handleDropFoodInHabitat();
-  };
-
-  const handleEvolve = () => {
-    const res = beastInventoryService.evolveBeast(activeBeast.instanceId);
-    setActionFeedback(res.message);
-    if (res.success && res.beast) onSelectActiveBeast(res.beast);
-    onRefreshData();
-  };
-
-  const handleEquipRune = (rune: SpiritRuneType) => {
-    const res = beastInventoryService.equipRune(activeBeast.instanceId, rune);
-    setActionFeedback(res.message);
-    if (res.success && res.beast) onSelectActiveBeast(res.beast);
-    onRefreshData();
-  };
-
-  // Habitat Unlock & Upgrade Handlers
-  const handleSelectOrUnlockBiome = (bKey: HabitatBiome) => {
-    setBiome(bKey);
-  };
-
-  const requestUnlockBiome = (bKey: HabitatBiome) => {
-    setHabitatConfirm({ type: 'unlock', biome: bKey });
-  };
-
-  const handleConfirmHabitatAction = () => {
-    if (!habitatConfirm) return;
-    if (habitatConfirm.type === 'unlock') {
-      const res = beastInventoryService.unlockBiome(habitatConfirm.biome);
-      setActionFeedback(res.message);
-      if (res.success) {
-        setUnlockedBiomes(res.unlocked);
-        setBiome(habitatConfirm.biome);
-        onRefreshData();
-      }
-    } else {
-      const res = beastInventoryService.upgradeBiome(habitatConfirm.biome);
-      setActionFeedback(res.message);
-      if (res.success) {
-        setBiomeLevels(beastInventoryService.getBiomeLevels());
-        onRefreshData();
-      }
-    }
-    setHabitatConfirm(null);
-  };
-
-  const handleUpgradeBiome = () => {
-    setHabitatConfirm({ type: 'upgrade', biome });
-  };
-
-  const dragSession = useRef<{ id: string; fromSlot: number | null; moved: boolean } | null>(null);
-  const dragListen = useRef<{ move: (pointer: PointerEvent) => void; up: (pointer: PointerEvent) => void } | null>(null);
   useEffect(() => () => {
     const listen = dragListen.current;
     if (!listen) return;
@@ -1024,75 +344,102 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     dragListen.current = null;
     dragSession.current = null;
   }, []);
-  const [teamGhost, setTeamGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+
+  const handleClickHabitatBeast = (b: PlayerBeast) => {
+    setInspectedRoamingId(b.instanceId);
+    onSelectActiveBeast(b);
+    const res = beastInventoryService.petBeast(b.instanceId);
+    if (res.beast) onSelectActiveBeast(res.beast);
+    setRoamingAgents((prev) => prev.map((a) => (a.instanceId === b.instanceId ? { ...a, moodBubble: res.success ? 'Vui' : 'Đang nghỉ' } : a)));
+    setActionFeedback(res.message);
+    onRefreshData();
+  };
+
+  const handleDropFoodInHabitat = () => {
+    if (resources.foodBait < 1) { setActionFeedback('Hết thức ăn.'); return; }
+    const res = beastInventoryService.feedBeast(activeBeast.instanceId);
+    if (!res.success) { setActionFeedback(res.message); return; }
+    if (res.beast) onSelectActiveBeast(res.beast);
+    setDroppedFoods((prev) => [...prev, { id: `food_${Date.now()}`, ...randomPointInPen(0.55) }]);
+    setActionFeedback(res.message);
+    onRefreshData();
+  };
+
+  const handleCollectAfk = () => {
+    const res = beastInventoryService.collectAfkHabitatRewards();
+    setAfkPeek({ gold: 0, food: 0, hours: 0 });
+    setActionFeedback(res.hours <= 0 ? 'Chưa có gì để thu.' : `+${res.gold} vàng · +${res.food} thức ăn`);
+    onRefreshData();
+  };
+
+  const runBeastAction = (res: { success?: boolean; message: string; beast?: PlayerBeast }) => {
+    setActionFeedback(res.message);
+    if (res.success && res.beast) onSelectActiveBeast(res.beast);
+    onRefreshData();
+  };
+
+  const handleConfirmHabitatAction = () => {
+    if (!habitatConfirm) return;
+    if (habitatConfirm.type === 'unlock') {
+      const res = beastInventoryService.unlockBiome(habitatConfirm.biome);
+      setActionFeedback(res.message);
+      if (res.success) { setUnlockedBiomes(res.unlocked); setBiome(habitatConfirm.biome); onRefreshData(); }
+    } else {
+      const res = beastInventoryService.upgradeBiome(habitatConfirm.biome);
+      setActionFeedback(res.message);
+      if (res.success) { setBiomeLevels(beastInventoryService.getBiomeLevels()); onRefreshData(); }
+    }
+    setHabitatConfirm(null);
+  };
 
   const slotFromPoint = (x: number, y: number) => {
     const read = (slot: Element | null) => (slot instanceof HTMLElement ? teamSlotIndex(slot.dataset.teamSlot) : null);
     for (const node of document.elementsFromPoint(x, y)) {
-      const index = read(node.closest('[data-team-slot]'));
-      if (index != null) return index;
+      const idx = read(node.closest('[data-team-slot]'));
+      if (idx != null) return idx;
     }
     let found: number | null = null;
     for (const slot of document.querySelectorAll<HTMLElement>('[data-team-slot]')) {
       const rect = slot.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) continue;
-      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
-      const index = read(slot);
-      if (index != null) found = index;
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+        const idx = read(slot);
+        if (idx != null) found = idx;
+      }
     }
     return found;
   };
 
   const removeFromTeam = (instanceId: string) => {
-    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
-    if (ids.filter(Boolean).length <= 1) {
-      setActionFeedback('Giữ ít nhất 1 thú trong đội.');
-      return;
-    }
-    const leaving = team.find((beast) => beast?.instanceId === instanceId);
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, i) => team[i]?.instanceId || '');
+    if (ids.filter(Boolean).length <= 1) { setActionFeedback('Giữ ít nhất 1 thú trong đội.'); return; }
+    const leaving = team.find((b) => b?.instanceId === instanceId);
     const next = [...ids];
-    const leavingIndex = next.indexOf(instanceId);
-    if (leavingIndex >= 0) next[leavingIndex] = '';
+    const idx = next.indexOf(instanceId);
+    if (idx >= 0) next[idx] = '';
     onUpdateTeam(next);
     setActionFeedback(`Bỏ ${leaving?.nickname || 'thú'} khỏi đội.`);
   };
 
   const reorderTeam = (from: number, to: number) => {
-    if (from === to) {
-      setSelectedTeamSlot(to);
-      return;
-    }
-    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
+    if (from === to) { setSelectedTeamSlot(to); return; }
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, i) => team[i]?.instanceId || '');
     if (!ids[from]) return;
-    if (ids[to]) {
-      const next = [...ids];
-      [next[from], next[to]] = [next[to], next[from]];
-      onUpdateTeam(next);
-      setSelectedTeamSlot(to);
-      setActionFeedback(`${team[from]?.nickname || 'Thú'} sang ô ${to + 1}.`);
-      return;
-    }
-    const moving = ids[from];
     const next = [...ids];
-    next[from] = '';
-    next[to] = moving;
+    if (ids[to]) { [next[from], next[to]] = [next[to], next[from]]; }
+    else { next[to] = ids[from]; next[from] = ''; }
     onUpdateTeam(next);
     setSelectedTeamSlot(to);
     setActionFeedback(`${team[from]?.nickname || 'Thú'} sang ô ${to + 1}.`);
   };
 
   const placeOnTeam = (instanceId: string, slotIdx = selectedTeamSlot) => {
-    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, index) => team[index]?.instanceId || '');
+    const ids = Array.from({ length: TEAM_SLOT_COUNT }, (_, i) => team[i]?.instanceId || '');
     const slot = teamSlotIndex(slotIdx);
-    if (slot == null) return;
+    const targetBeast = beasts.find((b) => b.instanceId === instanceId);
+    if (slot == null || !targetBeast) return;
     const from = ids.indexOf(instanceId);
-    const targetBeast = beasts.find((beast) => beast.instanceId === instanceId);
-    if (!targetBeast) return;
-
-    if (from === slot) {
-      removeFromTeam(instanceId);
-      return;
-    }
+    if (from === slot) { removeFromTeam(instanceId); return; }
     if (from >= 0) {
       const next = [...ids];
       next[from] = ids[slot] || '';
@@ -1102,14 +449,9 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
       setActionFeedback(`${targetBeast.nickname} sang ô ${slot + 1}.`);
       return;
     }
-
-    const onTeam = ids.filter((id) => id.length > 0).length;
-    if (onTeam >= TEAM_BEAST_LIMIT && !ids[slot]) {
-      setActionFeedback('Tối đa 4 thú · 4 ô trước, 4 ô sau.');
-      return;
-    }
+    if (ids.filter(Boolean).length >= TEAM_BEAST_LIMIT && !ids[slot]) { setActionFeedback('Tối đa 4 thú · 4 ô trước, 4 ô sau.'); return; }
     const next = [...ids];
-    const replaced = beasts.find((beast) => beast.instanceId === next[slot]);
+    const replaced = beasts.find((b) => b.instanceId === next[slot]);
     next[slot] = instanceId;
     onUpdateTeam(next);
     setSelectedTeamSlot(slot);
@@ -1122,1000 +464,115 @@ export const BeastSanctuary: React.FC<BeastSanctuaryProps> = ({
     event.stopPropagation();
     const startX = event.clientX;
     const startY = event.clientY;
-    const nickname = beasts.find((beast) => beast.instanceId === instanceId)?.nickname || 'Thú';
+    const nickname = beasts.find((b) => b.instanceId === instanceId)?.nickname || 'Thú';
     if (dragListen.current) {
       window.removeEventListener('pointermove', dragListen.current.move, true);
       window.removeEventListener('pointerup', dragListen.current.up, true);
     }
     dragSession.current = { id: instanceId, fromSlot, moved: false };
-
     const move = (pointer: PointerEvent) => {
-      const session = dragSession.current;
-      if (!session) return;
-      if (!session.moved && Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < 6) return;
-      session.moved = true;
+      const s = dragSession.current;
+      if (!s) return;
+      if (!s.moved && Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < 6) return;
+      s.moved = true;
       setTeamGhost({ x: pointer.clientX, y: pointer.clientY, label: nickname });
     };
     const up = (pointer: PointerEvent) => {
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);
       dragListen.current = null;
-      const session = dragSession.current;
+      const s = dragSession.current;
       dragSession.current = null;
       setTeamGhost(null);
-      if (!session) return;
-        if (!session.moved) {
-          const owned = beasts.find((beast) => beast.instanceId === session.id);
-          const slot = session.fromSlot ?? team.findIndex((beast) => beast?.instanceId === session.id);
-          if (slot >= 0) setSelectedTeamSlot(slot);
-          if (owned) onSelectActiveBeast(owned);
-          return;
-        }
+      if (!s) return;
+      if (!s.moved) {
+        const owned = beasts.find((b) => b.instanceId === s.id);
+        const slot = s.fromSlot ?? team.findIndex((b) => b?.instanceId === s.id);
+        if (slot >= 0) setSelectedTeamSlot(slot);
+        if (owned) onSelectActiveBeast(owned);
+        return;
+      }
       const target = slotFromPoint(pointer.clientX, pointer.clientY);
       if (target == null) return;
-      if (session.fromSlot != null) reorderTeam(session.fromSlot, target);
-      else placeOnTeam(session.id, target);
+      if (s.fromSlot != null) reorderTeam(s.fromSlot, target);
+      else placeOnTeam(s.id, target);
     };
     dragListen.current = { move, up };
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
   };
 
+  const modeledBeasts = beasts.filter((b) => BEAST_CATALOG[b.speciesId] && resolveBeastModelUrl(b.speciesId));
+  const filteredBeasts = modeledBeasts.filter((b) => selectedGroup === 'all' || BEAST_CATALOG[b.speciesId]?.group === selectedGroup);
+  const ownedSpeciesIds = new Set(modeledBeasts.map((b) => b.speciesId));
+  modeledBeasts.forEach((b) => { const line = evolutionLine(b.speciesId); if (line.length > 0) ownedSpeciesIds.add(line[0]); });
+  const codexSpecies = Object.values(BEAST_CATALOG).filter((s) => resolveBeastModelUrl(s.id) && s.stage === 1 && evolutionLine(s.id)[0] === s.id);
+  const codexTotalCount = codexSpecies.length;
+  const codexDiscoveredCount = codexSpecies.filter((e) => ownedSpeciesIds.has(e.id)).length;
+
   const renderFormation = () => (
     <TacticalFormationBoard
-      teamSlots={team}
-      beasts={beasts}
-      selectedSlot={selectedTeamSlot}
-      onSelectSlot={setSelectedTeamSlot}
-      onSelectBeast={onSelectActiveBeast}
-      onReorderSlots={reorderTeam}
-      onAutoArrange={(arranged) => {
-        onUpdateTeam(arranged.map((beast) => beast?.instanceId ?? ''));
-      }}
-      onPlaceBeast={placeOnTeam}
-      onRemoveFromTeam={removeFromTeam}
-      compact={narrowRoster}
+      teamSlots={team} beasts={beasts} selectedSlot={selectedTeamSlot}
+      onSelectSlot={setSelectedTeamSlot} onSelectBeast={onSelectActiveBeast} onReorderSlots={reorderTeam}
+      onAutoArrange={(arranged) => onUpdateTeam(arranged.map((b) => b?.instanceId ?? ''))}
+      onPlaceBeast={placeOnTeam} onRemoveFromTeam={removeFromTeam} compact={narrowRoster}
     />
   );
-
-  const roamingVisibleCount = Math.min(beasts.length, maxRoamingCapacity);
-  const afkReady = afkPeek.gold > 0 || afkPeek.food > 0;
-  const afkProgress = Math.min(1, afkPeek.hours / AFK_MAX_HOURS);
-  const upgradeCost = currentBiomeLevel * 800;
-  const canAffordUnlock = resources.gold >= (HABITAT_UNLOCK_COST[biome]?.gold ?? 0) && resources.gems >= (HABITAT_UNLOCK_COST[biome]?.gems ?? 0);
-  const primaryAction = !isCurrentBiomeUnlocked
-    ? { key: 'unlock' as const, label: 'Mở khóa chuồng', onClick: () => requestUnlockBiome(biome), disabled: !canAffordUnlock }
-    : afkReady
-      ? { key: 'afk' as const, label: `Thu hoạch +${afkPeek.gold} vàng${afkPeek.food > 0 ? ` +${afkPeek.food} thịt` : ''}`, onClick: handleCollectAfk, disabled: false }
-      : currentBiomeLevel < 5
-        ? { key: 'upgrade' as const, label: `Nâng cấp Lv.${currentBiomeLevel + 1}`, onClick: handleUpgradeBiome, disabled: false }
-        : resources.foodBait >= 1
-          ? { key: 'feed' as const, label: `Cho ${activeBeast.nickname} ăn`, onClick: handleDropFoodInHabitat, disabled: false }
-          : { key: 'pet' as const, label: `Vuốt ve ${activeBeast.nickname}`, onClick: () => handleClickHabitatBeast(activeBeast), disabled: false };
-  const habitatSummary = `Chuồng ${currentBiome.name}, ${isCurrentBiomeUnlocked ? `mở khóa, cấp ${currentBiomeLevel}, sức chứa ${roamingVisibleCount}/${maxRoamingCapacity}` : 'đang xem trước, chưa mở khóa'}. Thú đang chăm: ${activeBeast.nickname}. AFK: ${afkReady ? `${afkPeek.gold} vàng${afkPeek.food > 0 ? `, ${afkPeek.food} thịt` : ''}, ${afkPeek.hours.toFixed(1)}/${AFK_MAX_HOURS} giờ` : `chưa có thưởng, ${afkPeek.hours.toFixed(1)}/${AFK_MAX_HOURS} giờ`}.`;
 
   return (
     <Box sx={{ width: '100%', height: view === 'habitat' || view === 'roster' ? '100%' : undefined, minHeight: 0, py: view === 'habitat' || view === 'roster' ? 0 : 1, display: 'flex', flexDirection: 'column' }}>
       {view === 'habitat' && (
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', bgcolor: '#090e17', overflow: 'hidden' }}>
-        <Box aria-label="Tóm tắt chuồng" sx={{ position: 'absolute', width: 1, height: 1, p: 0, m: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
-          {habitatSummary}
-        </Box>
-
-        {/* 3D viewport zone */}
-        <Box sx={{ position: 'relative', flex: 1, minHeight: 0, width: '100%', background: currentBiome.skyBg, overflow: 'hidden', userSelect: 'none' }}>
-          <canvas
-            ref={habitatCanvasRef}
-            width={1600}
-            height={900}
-            aria-label={habitatSummary}
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}
-          />
-
-          {/* Status/header zone */}
-          <Box sx={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 50, display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: { xs: 'calc(100% - 16px)', sm: 'none' }, '@media (max-height: 700px)': { maxHeight: 'min(46vh, calc(100% - 16px))' }, overflowY: { xs: 'auto', sm: 'visible' }, pr: { xs: 0.25, sm: 0 } }}>
-            <Box sx={{ p: { xs: 0.75, sm: 1 }, borderRadius: 2, background: 'linear-gradient(90deg, rgba(15,23,42,0.9) 0%, rgba(30,41,59,0.84) 100%)', border: '1px solid rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.4, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: currentBiome.accentColor }}>{currentBiome.name}</Typography>
-                  <Chip size="small" label={isCurrentBiomeUnlocked ? `Lv.${currentBiomeLevel}` : 'Chưa mở khóa'} sx={{ bgcolor: isCurrentBiomeUnlocked ? 'rgba(255,255,255,0.08)' : 'rgba(250,204,21,0.15)', color: isCurrentBiomeUnlocked ? currentBiome.accentColor : '#fde047', fontWeight: 900 }} />
-                  {isCurrentBiomeUnlocked && (
-                    <Chip size="small" label={`Sức chứa ${roamingVisibleCount}/${maxRoamingCapacity}`} sx={{ bgcolor: 'rgba(15,23,42,0.75)', color: '#e2e8f0', fontWeight: 800, border: `1px solid ${currentBiome.fenceColor}` }} />
-                  )}
-                </Box>
-                <Typography variant="caption" sx={{ color: '#cbd5e1', fontWeight: 700 }}>
-                  {isCurrentBiomeUnlocked
-                    ? `Chuồng đang hoạt động · tối đa ${maxRoamingCapacity} thú dạo chơi (Lv.${currentBiomeLevel}).${currentBiomeLevel < 5 ? ` Nâng Lv.${currentBiomeLevel + 1}: ${upgradeCost.toLocaleString('vi-VN')} vàng, sức chứa ${3 + currentBiomeLevel + 1}.` : ' Đã đạt cấp tối đa.'}`
-                    : `Xem trước ${currentBiome.shortName} · mở khóa để tăng sức chứa và thưởng AFK theo dữ liệu chuồng hiện có.`}
-                </Typography>
-                <Typography variant="caption" sx={{ color: '#7dd3fc', fontWeight: 800 }}>
-                  Đang chăm: {activeBeast.nickname} (Lv.{activeBeast.level}){inspectedRoamingId && inspectedRoamingId !== activeBeast.instanceId ? ` · Đang xem: ${beasts.find((b) => b.instanceId === inspectedRoamingId)?.nickname || 'thú'}` : ''}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: { xs: 'flex-start', sm: 'flex-end' }, minWidth: 0 }}>
-                <Box sx={{ px: 1, py: 0.5, borderRadius: 1.5, bgcolor: afkReady ? 'rgba(34,197,94,0.18)' : 'rgba(15,23,42,0.72)', border: `1px solid ${afkReady ? 'rgba(74,222,128,0.55)' : 'rgba(148,163,184,0.3)'}` }}>
-                  <Typography variant="caption" sx={{ color: afkReady ? '#86efac' : '#cbd5e1', fontWeight: 900, display: 'block' }}>
-                    {afkReady ? `AFK sẵn sàng: +${afkPeek.gold} vàng${afkPeek.food > 0 ? ` +${afkPeek.food} thịt` : ''}` : 'AFK: chưa có thưởng để thu'}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
-                    Tích lũy {afkPeek.hours.toFixed(1)}/{AFK_MAX_HOURS} giờ (dữ liệu hiện có)
-                  </Typography>
-                  <Box sx={{ mt: 0.4, height: 6, borderRadius: 999, bgcolor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                    <Box sx={{ width: `${afkProgress * 100}%`, height: '100%', bgcolor: afkReady ? '#22c55e' : '#38bdf8' }} />
-                  </Box>
-                </Box>
-              </Box>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap' }} role="group" aria-label="Chọn hoặc xem trước chuồng">
-              {(Object.keys(BIOME_CONFIG) as HabitatBiome[]).map((bKey) => {
-                const cfg = BIOME_CONFIG[bKey];
-                const active = biome === bKey;
-                const isUnlocked = unlockedBiomes.includes(bKey);
-                const cost = HABITAT_UNLOCK_COST[bKey];
-                const tooltipText = isUnlocked
-                  ? `${cfg.name} (Cấp ${biomeLevels[bKey] || 1}) · Bấm để chuyển`
-                  : `${cfg.name} · Chưa mở khóa, chi phí ${cost ? `${cost.gold.toLocaleString('vi-VN')} vàng${cost.gems ? ` + ${cost.gems} ngọc` : ''}` : 'xem chi tiết'}. Bấm để xem trước.`;
-                return (
-                  <Tooltip key={bKey} title={tooltipText} arrow>
-                    <Button
-                      size="small"
-                      variant={active ? 'contained' : 'outlined'}
-                      onClick={() => handleSelectOrUnlockBiome(bKey)}
-                      aria-label={isUnlocked ? `Chuồng ${cfg.shortName}, cấp ${biomeLevels[bKey] || 1}` : `Xem trước chuồng ${cfg.shortName}, chưa mở khóa`}
-                      sx={{ minHeight: 34, fontWeight: 800, fontSize: '0.72rem', borderRadius: 2, textTransform: 'none', bgcolor: active ? cfg.fenceColor : isUnlocked ? 'rgba(15,23,42,0.78)' : 'rgba(15,23,42,0.92)', color: active ? '#000' : isUnlocked ? '#cbd5e1' : '#fde047', borderColor: isUnlocked ? cfg.fenceColor : 'rgba(250,204,21,0.45)', '&:hover': { bgcolor: active ? cfg.fenceColor : 'rgba(255,255,255,0.08)' } }}
-                    >
-                      {isUnlocked ? `${cfg.shortName} Lv.${biomeLevels[bKey] || 1}` : active ? `Xem: ${cfg.shortName}` : cfg.shortName}
-                    </Button>
-                  </Tooltip>
-                );
-              })}
-            </Box>
-
-          </Box>
-
-          {/* Locked preview / unlock zone */}
-          {!isCurrentBiomeUnlocked && (
-            <Box sx={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(9,14,23,0.42)', backdropFilter: 'blur(3px)', p: 2 }}>
-              <Box sx={{ maxWidth: 460, width: '100%', p: { xs: 2, sm: 2.5 }, textAlign: 'center', borderRadius: 3, bgcolor: 'rgba(15,23,42,0.95)', border: `2px solid ${currentBiome.fenceColor}`, boxShadow: `0 24px 60px rgba(0,0,0,0.85), 0 0 40px ${currentBiome.fenceColor}40`, color: '#f8fafc' }}>
-                <Typography aria-hidden sx={{ fontSize: { xs: 40, sm: 48 }, lineHeight: 1, mb: 1 }}>{HABITAT_PREVIEW_ICON[biome]}</Typography>
-                <Typography variant="h6" fontWeight={900} sx={{ color: currentBiome.accentColor, mb: 0.25 }}>{currentBiome.name}</Typography>
-                <Chip size="small" label="Đang xem trước · Chưa mở khóa" sx={{ mb: 1.25, bgcolor: 'rgba(250,204,21,0.14)', color: '#fde047', fontWeight: 900 }} />
-                <Typography variant="body2" sx={{ color: '#cbd5e1', mb: 1.25, fontSize: '0.84rem' }}>
-                  {HABITAT_UNLOCK_COST[biome]?.label || currentBiome.name} · Mở khóa để chuồng hoạt động (sức chứa Lv.1: 4 thú). Thưởng AFK/sức chứa thực tế theo logic hiện có.
-                </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1.25, py: 1, px: 1.5, bgcolor: 'rgba(255,255,255,0.06)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.1)', flexWrap: 'wrap' }}>
-                  <Typography variant="body2" fontWeight={900} sx={{ color: '#fde047' }}>{(HABITAT_UNLOCK_COST[biome]?.gold ?? 0).toLocaleString('vi-VN')} vàng</Typography>
-                  {(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 && <Typography variant="body2" fontWeight={900} sx={{ color: '#38bdf8' }}>+ {HABITAT_UNLOCK_COST[biome]?.gems} ngọc</Typography>}
-                  <Typography variant="caption" sx={{ color: '#94a3b8' }}>Đang có: {resources.gold.toLocaleString('vi-VN')} vàng{(HABITAT_UNLOCK_COST[biome]?.gems ?? 0) > 0 ? ` · ${resources.gems} ngọc` : ''}</Typography>
-                </Box>
-                {!canAffordUnlock && (
-                  <Typography variant="caption" sx={{ display: 'block', mb: 1, color: '#fda4af', fontWeight: 800 }}>
-                    Chưa đủ tài nguyên để mở khóa chuồng này.
-                  </Typography>
-                )}
-                <Button fullWidth variant="contained" size="large" onClick={() => requestUnlockBiome(biome)} aria-label={`Mở khóa ${currentBiome.name}`} sx={{ py: 1.1, borderRadius: 2, fontWeight: 900, bgcolor: currentBiome.accentColor, color: '#000', '&:hover': { bgcolor: currentBiome.fenceColor } }}>
-                  Mở khóa {currentBiome.shortName}
-                </Button>
-              </Box>
-            </Box>
-          )}
-
-          {/* Roaming viewport layer */}
-          <Box sx={{ position: 'absolute', inset: 0, zIndex: 10, overflow: 'visible' }}>
-            {droppedFoods.map((food) => (
-              <Box key={food.id} aria-hidden sx={{ position: 'absolute', left: `${food.x}%`, top: `${food.y}%`, transform: 'translate(-50%, -50%)', zIndex: 15, width: 16, height: 16, borderRadius: '50% 46% 48% 52%', background: 'radial-gradient(circle at 32% 28%, #fde68a 0%, #ea580c 58%, #7c2d12 100%)', boxShadow: '0 3px 6px rgba(0,0,0,0.55)', animation: 'foodBounce 0.8s ease-in-out infinite alternate', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
-            ))}
-            {roamingAgents.map((agent) => {
-              const b = beasts.find((item) => item.instanceId === agent.instanceId);
-              if (!b) return null;
-              const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
-              const isCareTarget = b.instanceId === activeBeast.instanceId;
-              const isInspected = inspectedRoamingId === b.instanceId;
-              const isInTeam = team.some((t) => t?.instanceId === b.instanceId);
-              return (
-                <Box
-                  key={b.instanceId}
-                  ref={(node: HTMLDivElement | null) => {
-                    if (!node) {
-                      penNodeRef.current.delete(b.instanceId);
-                      return;
-                    }
-                    const spot = penMotionRef.current.get(b.instanceId);
-                    const current = penNodeRef.current.get(b.instanceId);
-                    penNodeRef.current.set(b.instanceId, { root: node, face: current?.face ?? null });
-                    if (spot && node.dataset.placed !== '1') {
-                      node.style.left = `${spot.x}%`;
-                      node.style.top = `${spot.y}%`;
-                      node.dataset.placed = '1';
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${b.nickname}, Lv.${b.level}${isCareTarget ? ', mục tiêu chăm sóc hiện tại' : ''}${isInTeam ? ', trong đội' : ''}`}
-                  onClick={() => handleClickHabitatBeast(b)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClickHabitatBeast(b); } }}
-                  sx={{ position: 'absolute', transform: 'translate(-50%, -50%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', filter: isInspected ? 'drop-shadow(0 0 10px rgba(125,211,252,0.8))' : undefined, '&:hover': { filter: 'brightness(1.15)' }, '&:focus-visible': { outline: '2px solid #7dd3fc', outlineOffset: 2, borderRadius: 2 } }}
-                >
-                  {agent.moodBubble && (
-                    <Box aria-hidden sx={{ mb: -0.5, px: 0.8, py: 0.1, borderRadius: 2, bgcolor: 'rgba(15,23,42,0.9)', border: `1px solid ${currentBiome.fenceColor}`, fontSize: '0.68rem', fontWeight: 900, color: '#fde047', whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(0,0,0,0.6)' }}>
-                      {agent.moodBubble}
-                    </Box>
-                  )}
-                  <Box ref={(node: HTMLDivElement | null) => {
-                    const current = penNodeRef.current.get(b.instanceId);
-                    if (current) current.face = node;
-                    else if (node) penNodeRef.current.set(b.instanceId, { root: node, face: node });
-                  }} sx={{ display: 'flex', justifyContent: 'center' }}>
-                    <MythicBeastVisual speciesId={b.speciesId} element={bSpecies.element} stage={bSpecies.stage} level={b.level} rarity={bSpecies.rarity} isShiny={b.isShiny} variant={b.variant} size={84} isWalking={true} facingDirection="right" />
-                  </Box>
-                  <Box sx={{ mt: -0.6, minWidth: 76, maxWidth: 112, px: 0.7, py: 0.3, borderRadius: 1.2, bgcolor: isCareTarget ? 'rgba(248,250,252,0.96)' : 'rgba(9,14,23,0.9)', border: `1px solid ${isCareTarget ? '#38bdf8' : 'rgba(255,255,255,0.38)'}`, textAlign: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.55)' }}>
-                    <Typography variant="caption" noWrap sx={{ display: 'block', fontSize: '0.7rem', fontWeight: 900, color: isCareTarget ? '#0f172a' : '#f8fafc', lineHeight: 1.15 }}>{b.nickname}</Typography>
-                    <Typography variant="caption" sx={{ display: 'block', fontSize: '0.58rem', fontWeight: 800, color: isCareTarget ? '#0369a1' : '#cbd5e1', lineHeight: 1.15 }}>
-                      Lv.{b.level}{isInTeam ? ' · Đội' : ''}{isCareTarget ? ' · Đang chăm' : isInspected ? ' · Đang xem' : ''}
-                    </Typography>
-                  </Box>
-                </Box>
-              );
-            })}
-          </Box>
-
-        </Box>
-
-        {/* Feedback zone */}
-        <Box aria-live="polite" aria-atomic="true" sx={{ px: { xs: 1, sm: 1.5 }, pt: 0.75, pb: 0.25, bgcolor: 'rgba(2,6,23,0.96)', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <HabitatNextStep
-            key={wayTick}
-            onClaimed={() => { setWayTick((value) => value + 1); onRefreshData(); }}
-            onGo={(place) => {
-              if (place === 'roster') onOpenRoster?.();
-              if (place === 'map') onOpenCampaign?.();
-              if (place === 'summon') onOpenSummon?.();
-            }}
-          />
-          <Typography variant="caption" sx={{ color: actionFeedback ? '#fde047' : '#94a3b8', fontWeight: 800, display: 'block', minHeight: 18 }}>
-            {actionFeedback || `Mục tiêu chăm sóc: ${activeBeast.nickname}. Bấm một thú trong chuồng để chọn và vuốt ve.`}
-          </Typography>
-        </Box>
-
-        {/* Primary + secondary action zones */}
-        <Box sx={{ px: { xs: 1, sm: 1.5 }, py: 1, bgcolor: 'rgba(2,6,23,0.98)', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-          {isCurrentBiomeUnlocked ? (
-            <>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
-                <Button variant="contained" color={primaryAction.key === 'afk' ? 'success' : 'primary'} onClick={primaryAction.onClick} disabled={primaryAction.disabled} aria-label={primaryAction.label} sx={{ minHeight: 40, fontWeight: 900, textTransform: 'none', flex: { xs: '1 1 100%', sm: '0 0 auto' } }}>
-                  {primaryAction.label}
-                </Button>
-                {currentBiomeLevel < 5 && primaryAction.key !== 'upgrade' && (
-                  <Button variant="outlined" onClick={handleUpgradeBiome} aria-label={`Nâng cấp ${currentBiome.name} lên cấp ${currentBiomeLevel + 1}, chi phí ${upgradeCost} vàng`} sx={{ minHeight: 40, fontWeight: 800, textTransform: 'none', color: '#fde047', borderColor: 'rgba(253,224,71,0.45)' }}>
-                    Nâng Lv.{currentBiomeLevel + 1} · {upgradeCost.toLocaleString('vi-VN')} vàng
-                  </Button>
-                )}
-                <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>
-                  {isCurrentBiomeUnlocked ? `Lv.${currentBiomeLevel}→${Math.min(5, currentBiomeLevel + 1)} · Sức chứa ${maxRoamingCapacity}${currentBiomeLevel < 5 ? `→${3 + currentBiomeLevel + 1}` : ''}` : ''}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                <Button size="small" variant="contained" startIcon={<FeedIcon />} onClick={handleDropFoodInHabitat} disabled={resources.foodBait < 1} aria-label={`Cho ${activeBeast.nickname} ăn, còn ${resources.foodBait} thức ăn`} sx={{ minHeight: 36, bgcolor: '#f97316', color: '#000', fontWeight: 900, textTransform: 'none', '&:hover': { bgcolor: '#ea580c' }, '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: '#64748b' } }}>
-                  Cho ăn ({activeBeast.nickname}) · {resources.foodBait}🥩
-                </Button>
-                <Button size="small" variant="contained" startIcon={<PetIcon />} onClick={() => handleClickHabitatBeast(activeBeast)} aria-label={`Vuốt ve ${activeBeast.nickname}`} sx={{ minHeight: 36, bgcolor: '#ec4899', color: '#fff', fontWeight: 900, textTransform: 'none', '&:hover': { bgcolor: '#db2777' } }}>
-                  Vuốt ve ({activeBeast.nickname})
-                </Button>
-                <Button size="small" variant="outlined" startIcon={<GiftIcon />} onClick={() => setCheckInOpen(true)} aria-label={checkInStatus.canClaim ? 'Mở điểm danh, có quà' : 'Mở điểm danh'} sx={{ minHeight: 36, color: checkInStatus.canClaim ? '#fde047' : '#94a3b8', borderColor: checkInStatus.canClaim ? 'rgba(253,224,71,0.6)' : 'rgba(148,163,184,0.3)', bgcolor: checkInStatus.canClaim ? 'rgba(253,224,71,0.12)' : 'transparent', fontWeight: 900, textTransform: 'none' }}>
-                  {checkInStatus.canClaim ? 'Điểm danh (có quà)' : 'Điểm danh'}
-                </Button>
-                <Button size="small" variant="outlined" startIcon={<TeamIcon />} onClick={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))} aria-label="Mở đội hình 4vs4" sx={{ minHeight: 36, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 900, textTransform: 'none' }}>
-                  Đội hình 4vs4
-                </Button>
-                {onOpenSlither && (
-                  <Button size="small" variant="outlined" onClick={onOpenSlither} aria-label="Mở săn mồi để kiếm thức ăn" sx={{ minHeight: 36, borderColor: 'rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 900, textTransform: 'none' }}>
-                    Kiếm thịt (Săn mồi)
-                  </Button>
-                )}
-              </Box>
-            </>
-          ) : (
-            <Box sx={{ width: '100%', display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 1, py: 0.5 }}>
-              <Typography variant="body2" sx={{ color: '#e2e8f0', fontWeight: 800 }}>
-                Đang xem trước {currentBiome.name}. Mở khóa để sử dụng chuồng và thưởng AFK theo logic hiện có.
-              </Typography>
-              <Button variant="contained" onClick={() => requestUnlockBiome(biome)} sx={{ minHeight: 40, fontWeight: 900, textTransform: 'none', bgcolor: currentBiome.accentColor, color: '#000' }}>
-                Mở khóa {currentBiome.shortName}
-              </Button>
-            </Box>
-          )}
-        </Box>
-      </Box>
+        <SanctuaryHabitatView
+          biome={biome} unlockedBiomes={unlockedBiomes} biomeLevels={biomeLevels} beasts={beasts}
+          activeBeast={activeBeast} team={team} resources={resources} inspectedRoamingId={inspectedRoamingId}
+          roamingAgents={roamingAgents} droppedFoods={droppedFoods} afkPeek={afkPeek}
+          checkInCanClaim={checkInStatus.canClaim} actionFeedback={actionFeedback} wayTick={wayTick}
+          habitatCanvasRef={habitatCanvasRef} penMotionRef={penMotionRef} penNodeRef={penNodeRef}
+          onSelectBiome={setBiome} onRequestUnlockBiome={(bKey) => setHabitatConfirm({ type: 'unlock', biome: bKey })}
+          onUpgradeBiome={() => setHabitatConfirm({ type: 'upgrade', biome })} onCollectAfk={handleCollectAfk}
+          onDropFood={handleDropFoodInHabitat} onClickBeast={handleClickHabitatBeast}
+          onOpenCheckIn={() => setCheckInOpen(true)} onOpenTeam={() => (onOpenRoster ? onOpenRoster() : setOpenTeamModal(true))}
+          onOpenSlither={onOpenSlither}
+          onWayClaimed={() => { setWayTick((v) => v + 1); onRefreshData(); }}
+          onWayGo={(place) => { if (place === 'roster') onOpenRoster?.(); if (place === 'map') onOpenCampaign?.(); if (place === 'summon') onOpenSummon?.(); }}
+        />
       )}
+
       {view === 'roster' && (
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.2, overflow: { xs: 'auto', sm: 'hidden' } }}>
-        <Box sx={{ width: { sm: 460, md: 500, lg: 540 }, flex: { xs: '0 1 auto', sm: '0 0 460px', md: '0 0 500px', lg: '0 0 540px' }, maxHeight: { xs: '45%', sm: 'none' }, minHeight: 0, minWidth: 0, display: 'flex' }}>
-          <Box
-            sx={{
-              p: 1.2,
-              borderRadius: 3,
-              bgcolor: 'rgba(15, 23, 42, 0.8)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              flex: 1,
-              minHeight: 0,
-              minWidth: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-              <Typography variant="subtitle1" fontWeight={800} sx={{ color: '#f8fafc' }}>
-                Thú ({beasts.length})
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 800 }}>
-                  {resources.shards} mảnh
-                </Typography>
-                <Button
-                  component="a"
-                  href="/beast-evolution-matrix.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  size="small"
-                  variant="outlined"
-                  sx={{ color: '#7dd3fc', borderColor: '#0ea5e9', fontWeight: 900, textTransform: 'none', whiteSpace: 'nowrap' }}
-                >
-                  Cây tiến hóa
-                </Button>
-                <Button size="small" variant="outlined" onClick={() => setOpenCodex(true)} sx={{ color: '#c4b5fd', borderColor: '#8b5cf6', fontWeight: 900, textTransform: 'none' }}>
-                  Sổ tay {codexDiscoveredCount}/{codexTotalCount}
-                </Button>
-              </Box>
-            </Box>
-
-            {/* LIVE 3V3 / 4V4 ACTIVE TEAM FORMATION BOARD */}
-            <Box
-              sx={{
-                mb: 1.5,
-                p: { xs: 0.6, sm: 1 },
-                borderRadius: 2.5,
-                bgcolor: 'rgba(9, 14, 23, 0.9)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-              }}
-            >
-              {renderFormation()}
-            </Box>
-
-            {/* 5-Group Filter Bar */}
-            <Box
-              sx={{
-                display: 'flex',
-                gap: 0.6,
-                mb: 1.2,
-                overflowX: 'auto',
-                pb: 0.4,
-                '::-webkit-scrollbar': { height: 4 },
-                '::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.15)', borderRadius: 2 },
-              }}
-              role="group"
-              aria-label="Lọc theo tộc linh thú"
-            >
-              <Tooltip title="Tất cả" arrow>
-                <Button
-                  size="small"
-                  aria-pressed={selectedGroup === 'all'}
-                  aria-label="Tất cả"
-                  onClick={() => setSelectedGroup('all')}
-                  sx={{
-                    px: 1.1,
-                    py: 0.35,
-                    borderRadius: 2,
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    whiteSpace: 'nowrap',
-                    textTransform: 'none',
-                    bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.04)',
-                    color: selectedGroup === 'all' ? '#082f49' : '#94a3b8',
-                    border: '1px solid',
-                    borderColor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.14)',
-                    flexShrink: 0,
-                    '&:hover': { bgcolor: selectedGroup === 'all' ? '#38bdf8' : 'rgba(255,255,255,0.08)' },
-                  }}
-                >
-                  ✦ Tất cả
-                </Button>
-              </Tooltip>
-              {(Object.keys(GROUP_CONFIG) as CreatureGroup[]).map((grpKey) => {
-                const gCfg = GROUP_CONFIG[grpKey];
-                const isAct = selectedGroup === grpKey;
-                return (
-                  <Tooltip key={grpKey} title={gCfg.label} arrow>
-                    <Button
-                      size="small"
-                      aria-pressed={isAct}
-                      aria-label={gCfg.label}
-                      onClick={() => setSelectedGroup(grpKey)}
-                      sx={{
-                        px: 1.1,
-                        py: 0.35,
-                        borderRadius: 2,
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        whiteSpace: 'nowrap',
-                        textTransform: 'none',
-                        bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.04)',
-                        color: isAct ? '#0f172a' : '#e2e8f0',
-                        border: '1px solid',
-                        borderColor: isAct ? gCfg.color : 'rgba(255,255,255,0.14)',
-                        flexShrink: 0,
-                        '&:hover': { bgcolor: isAct ? gCfg.color : 'rgba(255,255,255,0.08)' },
-                      }}
-                    >
-                      {gCfg.icon} {gCfg.label}
-                    </Button>
-                  </Tooltip>
-                );
-              })}
-            </Box>
-
-            <Box
-              sx={{
-                flex: 1,
-                minHeight: 0,
-                display: 'grid',
-                gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                alignContent: 'start',
-                gap: { xs: 0.5, sm: 0.7 },
-                overflowY: 'auto',
-                pr: 0.4,
-              }}
-            >
-              {filteredBeasts.map((b) => {
-                const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
-                const isSelected = b.instanceId === activeBeast.instanceId;
-                const teamIndex = team.findIndex((member) => member?.instanceId === b.instanceId);
-                const isInTeam = teamIndex >= 0;
-                const bElem = ELEMENT_CONFIG[bSpecies.element] || ELEMENT_CONFIG.fire;
-
-                return (
-                  <Box
-                    key={b.instanceId}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    aria-label={isInTeam ? `Kéo ${b.nickname}, ô ${teamIndex + 1}` : `Chọn ${b.nickname}`}
-                    onPointerDown={(event) => beginTeamDrag(event, b.instanceId, isInTeam ? teamIndex : null, true)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      onSelectActiveBeast(b);
-                    }}
-                    sx={{
-                      minWidth: 0,
-                      p: 0.6,
-                      borderRadius: 1.5,
-                      textAlign: 'center',
-                      position: 'relative',
-                      cursor: 'grab',
-                      touchAction: { xs: 'pan-x', sm: 'pan-y' },
-                      bgcolor: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.03)',
-                      border: `1px solid ${isSelected ? '#38bdf8' : 'rgba(255,255,255,0.06)'}`,
-                    }}
-                  >
-                    <Box sx={{ position: 'relative', zIndex: 2, pointerEvents: 'none' }}>
-                      <MythicBeastVisual
-                        speciesId={b.speciesId}
-                        element={bSpecies.element}
-                        stage={bSpecies.stage}
-                        level={b.level}
-                        rarity={bSpecies.rarity}
-                        isShiny={b.isShiny}
-                        variant={b.variant}
-                        size={72}
-                      />
-                      {isInTeam && (
-                        <Box
-                          sx={{
-                            position: 'absolute',
-                            top: 0,
-                            right: 0,
-                            minWidth: 16,
-                            height: 16,
-                            borderRadius: '50%',
-                            bgcolor: '#38bdf8',
-                            color: '#082f49',
-                            fontSize: '0.62rem',
-                            fontWeight: 900,
-                            display: 'grid',
-                            placeItems: 'center',
-                            pointerEvents: 'none',
-                          }}
-                        >
-                          {teamIndex + 1}
-                        </Box>
-                      )}
-                    </Box>
-                    <Typography variant="caption" sx={{ color: '#eab308', fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1 }}>
-                      {'★'.repeat(Math.max(1, b.stars))}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      fontWeight={800}
-                      title={b.nickname}
-                      sx={{
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        color: '#f8fafc',
-                        lineHeight: 1.15,
-                        minHeight: 26,
-                        mt: 0.2,
-                        fontSize: { xs: '0.64rem', sm: '0.7rem' },
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {b.nickname}
-                    </Typography>
-                    <Tooltip title={getElementAdvantageTooltip(bSpecies.element)} arrow>
-                      <Box
-                        sx={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 0.3,
-                          px: 0.5,
-                          py: 0.15,
-                          borderRadius: 1,
-                          bgcolor: `${bElem.color}15`,
-                          border: `1px solid ${bElem.color}35`,
-                          cursor: 'help',
-                          mt: 0.3,
-                          maxWidth: '100%',
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: bElem.color,
-                            fontSize: { xs: '0.58rem', sm: '0.62rem' },
-                            fontWeight: 800,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {bElem.icon} {bElem.label}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: '#94a3b8',
-                            fontSize: { xs: '0.55rem', sm: '0.6rem' },
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          · Lv.{b.level}
-                        </Typography>
-                      </Box>
-                    </Tooltip>
-                  </Box>
-                );
-              })}
-            </Box>
-          </Box>
-        </Box>
-
-        <Box sx={{ flex: { xs: '1 0 auto', sm: '1 1 auto' }, minWidth: 0, minHeight: { xs: 'auto', sm: 0 }, display: 'flex' }}>
-          <BeastDetailPanel
-            beast={activeBeast}
-            resources={resources}
-            actionFeedback={actionFeedback}
-            prefersReducedMotion={!!prefersReducedMotion}
-            onTrain={handleTrain}
-            onStarUp={handleStarUp}
-            onFeed={handleFeed}
-            onPet={() => handleClickHabitatBeast(activeBeast)}
-            onEvolve={handleEvolve}
-            onEquipRune={handleEquipRune}
-            onForgeRune={(rune) => {
-              const res = beastInventoryService.forgeRune(rune);
-              setActionFeedback(res.message);
-              onRefreshData();
-            }}
-          />
-        </Box>
-      </Box>
+        <SanctuaryRosterView
+          beasts={beasts} filteredBeasts={filteredBeasts} activeBeast={activeBeast} team={team}
+          resources={resources} selectedGroup={selectedGroup} codexDiscoveredCount={codexDiscoveredCount}
+          codexTotalCount={codexTotalCount} actionFeedback={actionFeedback} prefersReducedMotion={Boolean(prefersReducedMotion)}
+          renderFormation={renderFormation} onSelectGroup={setSelectedGroup} onOpenCodex={() => setOpenCodex(true)}
+          onSelectActiveBeast={onSelectActiveBeast} onBeginTeamDrag={beginTeamDrag}
+          onTrain={() => runBeastAction(beastInventoryService.trainBeast(activeBeast.instanceId))}
+          onStarUp={() => runBeastAction(beastInventoryService.starUpBeast(activeBeast.instanceId))}
+          onFeed={handleDropFoodInHabitat} onPet={() => handleClickHabitatBeast(activeBeast)}
+          onEvolve={() => runBeastAction(beastInventoryService.evolveBeast(activeBeast.instanceId))}
+          onEquipRune={(rune: SpiritRuneType) => runBeastAction(beastInventoryService.equipRune(activeBeast.instanceId, rune))}
+          onForgeRune={(rune: SpiritRuneType) => { const res = beastInventoryService.forgeRune(rune); setActionFeedback(res.message); onRefreshData(); }}
+        />
       )}
 
-      <Dialog
-        open={openCodex}
-        onClose={() => setOpenCodex(false)}
-        maxWidth="md"
-        fullWidth
-        aria-labelledby="beast-handbook-title"
-        PaperProps={{ sx: { bgcolor: '#090e17', border: '1px solid rgba(139,92,246,0.5)', borderRadius: 3, color: '#f8fafc' } }}
-      >
-        <DialogTitle id="beast-handbook-title" sx={{ color: '#c4b5fd', fontWeight: 900, pb: 0.5 }}>
-          Sổ tay {codexDiscoveredCount}/{codexTotalCount}
-        </DialogTitle>
-        <DialogContent>
-          <Box sx={{ position: 'sticky', top: 0, zIndex: 5, bgcolor: '#090e17', pt: 0.5, pb: 1, mb: 1, borderBottom: '1px solid rgba(148,163,184,0.18)', boxShadow: '0 6px 12px rgba(0,0,0,0.42)' }}>
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-            <TextField
-              fullWidth
-              size="small"
-              value={codexSearch}
-              onChange={(event) => setCodexSearch(event.target.value)}
-              placeholder="Tìm loài"
-              inputProps={{ 'aria-label': 'Tìm loài trong sổ tay' }}
-              sx={{ '& .MuiOutlinedInput-root': { color: '#f8fafc', bgcolor: 'rgba(255,255,255,0.04)' } }}
-            />
-            <Button
-              size="small"
-              variant={codexFiltersOpen ? 'contained' : 'outlined'}
-              aria-expanded={codexFiltersOpen}
-              onClick={() => setCodexFiltersOpen((open) => !open)}
-              sx={{ flexShrink: 0, textTransform: 'none', fontWeight: 800, color: codexFiltersOpen ? '#0b1020' : '#c4b5fd', borderColor: '#8b5cf6' }}
-            >
-              Lọc
-            </Button>
-          </Box>
-          </Box>
-          {codexFiltersOpen && (
-          <Box sx={{ mb: 1.25 }}>
-          <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1 }}>
-            {([
-              ['all', `Tất cả (${codexTotalCount})`],
-              ['owned', `Đã có (${codexDiscoveredCount})`],
-              ['undiscovered', `Chưa có (${codexTotalCount - codexDiscoveredCount})`],
-            ] as const).map(([filter, label]) => (
-              <Button
-                key={filter}
-                size="small"
-                variant={codexFilter === filter ? 'contained' : 'outlined'}
-                onClick={() => setCodexFilter(filter)}
-                aria-pressed={codexFilter === filter}
-                sx={{ textTransform: 'none', fontWeight: 800, color: codexFilter === filter ? '#0b1020' : '#c4b5fd', borderColor: '#8b5cf6' }}
-              >
-                {label}
-              </Button>
-            ))}
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-            <CodexSelect
-              label="Độ hiếm"
-              value={codexRarity}
-              onChange={setCodexRarity}
-              options={[{ value: 'all', label: 'Mọi độ hiếm' }, ...Object.entries(RARITY_CONFIG).map(([id, cfg]) => ({ value: id as BeastRarity, label: cfg.label }))]}
-            />
-            <CodexSelect
-              label="Tộc"
-              value={codexGroup}
-              onChange={setCodexGroup}
-              options={[{ value: 'all', label: 'Mọi tộc' }, ...Object.entries(GROUP_CONFIG).map(([id, cfg]) => ({ value: id as CreatureGroup, label: cfg.label }))]}
-            />
-            <CodexSelect
-              label="Hệ"
-              value={codexElement}
-              onChange={setCodexElement}
-              options={[{ value: 'all', label: 'Mọi hệ' }, ...Object.entries(ELEMENT_CONFIG).map(([id, cfg]) => ({ value: id as BeastElement, label: `${cfg.icon} ${cfg.label}` }))]}
-            />
-            <CodexSelect
-              label="Mùa"
-              value={codexSeason}
-              onChange={setCodexSeason}
-              options={[{ value: 'all', label: 'Mọi mùa' }, ...Object.entries(SEASON_CONFIG).map(([id, cfg]) => ({ value: id as BeastSeason, label: `${cfg.icon} ${cfg.label}` }))]}
-            />
-            <CodexSelect
-              label="Nguồn"
-              value={codexObtain}
-              onChange={setCodexObtain}
-              options={[
-                { value: 'all', label: 'Mọi nguồn' },
-                { value: 'shard', label: 'Đổi mảnh' },
-                { value: 'campaign', label: 'Ải' },
-              ]}
-            />
-            <CodexSelect
-              label="Sắp xếp"
-              value={codexSort}
-              onChange={setCodexSort}
-              options={[
-                { value: 'owned', label: 'Đã có, thường trước' },
-                { value: 'pokedex', label: 'Số thứ tự' },
-                { value: 'name', label: 'Tên' },
-                { value: 'rarity', label: 'Hiếm dần' },
-                { value: 'element', label: 'Hệ' },
-              ]}
-            />
-            <Button
-              size="small"
-              onClick={() => {
-                setCodexRarity('all');
-                setCodexGroup('all');
-                setCodexElement('all');
-                setCodexSeason('all');
-                setCodexObtain('all');
-                setCodexSort('owned');
-                setCodexSearch('');
-              }}
-              sx={{ textTransform: 'none', fontWeight: 800, color: '#c4b5fd' }}
-            >
-              Xóa lọc
-            </Button>
-          </Box>
-          <Box sx={{ mt: 1 }}>
-            {SEASON_ROAD.map((beat) => {
-              const season = SEASON_CONFIG[beat.id];
-              const active = codexSeason === beat.id;
-              return (
-                <Typography
-                  key={beat.id}
-                  variant="caption"
-                  display="block"
-                  sx={{ color: active ? '#f8fafc' : '#94a3b8', fontWeight: active ? 800 : 500, lineHeight: 1.45 }}
-                >
-                  {season.icon} {beat.text}
-                </Typography>
-              );
-            })}
-          </Box>
-          </Box>
-          )}
-          <Box>
-          {codexLookId && (
-            <Box sx={{ position: 'sticky', top: 64, zIndex: 4, mb: 1.25, bgcolor: '#090e17', borderRadius: 2 }}>
-              <CodexFormLook speciesId={codexLookId} beasts={beasts} />
-            </Box>
-          )}
-          {codexEntries.length === 0 && (
-            <Typography variant="body2" sx={{ color: '#94a3b8', py: 2 }}>
-              Không có loài khớp bộ lọc.
-            </Typography>
-          )}
-          <Grid container spacing={1.25}>
-            {codexEntries.map((entry) => {
-              const owned = ownedSpeciesIds.has(entry.id);
-              const entryRole = ROLE_CONFIG[entry.role] || ROLE_CONFIG.fighter;
-              const entryElement = ELEMENT_CONFIG[entry.element] || ELEMENT_CONFIG.fire;
-              const entryRarity = RARITY_CONFIG[entry.rarity] || RARITY_CONFIG.Rare;
-              return (
-                <Grid item xs={12} sm={6} key={entry.id}>
-                  <Box
-                    onClick={() => setCodexLookId(entry.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setCodexLookId(entry.id);
-                      }
-                    }}
-                    aria-pressed={codexLookId === entry.id}
-                    aria-label={`${entry.name}, ${owned ? 'đã có' : 'chưa có'}`}
-                    sx={{
-                    height: '100%',
-                    p: 1.5,
-                    display: 'flex',
-                    gap: 1.25,
-                    alignItems: 'flex-start',
-                    borderRadius: 2,
-                    cursor: 'pointer',
-                    border: codexLookId === entry.id ? '2px solid #38bdf8' : owned ? '2px solid #4ade80' : '1px dashed rgba(148,163,184,0.72)',
-                    bgcolor: codexLookId === entry.id ? 'rgba(56,189,248,0.16)' : owned ? 'rgba(255,255,255,0.045)' : 'rgba(255,255,255,0.02)',
-                  }}>
-                    <CodexPortrait speciesId={entry.id} element={entry.element} stage={entry.stage} rarity={entry.rarity} />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#f8fafc' }}>
-                        {entry.name}
-                      </Typography>
-                      <Typography variant="caption" display="block" sx={{ color: owned ? '#86efac' : '#94a3b8', fontWeight: 800 }}>
-                        {owned ? 'Đã có' : 'Chưa có'}
-                      </Typography>
-                      <Typography variant="caption" display="block" sx={{ color: '#cbd5e1' }}>
-                        {entryElement.icon} {entryElement.label} · {entryRole.label}
-                      </Typography>
-                      <Typography variant="caption" display="block" sx={{ color: entryRarity.color, fontWeight: 800, mt: 0.25 }}>
-                        {entryRarity.label}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </Grid>
-              );
-            })}
-          </Grid>
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setOpenCodex(false)} sx={{ color: '#c4b5fd', fontWeight: 900 }}>Đóng</Button>
-        </DialogActions>
-      </Dialog>
+      <SanctuaryCodexDialog
+        open={openCodex} beasts={beasts} ownedSpeciesIds={ownedSpeciesIds}
+        codexDiscoveredCount={codexDiscoveredCount} codexTotalCount={codexTotalCount} onClose={() => setOpenCodex(false)}
+      />
 
-      <Dialog
-        open={habitatConfirm !== null}
-        onClose={() => setHabitatConfirm(null)}
-        maxWidth="xs"
-        fullWidth
-        aria-labelledby="habitat-confirm-title"
-        PaperProps={{ sx: { bgcolor: '#090e17', border: '1px solid rgba(56,189,248,0.45)', borderRadius: 3, color: '#f8fafc' } }}
-      >
-        {habitatConfirm && (() => {
-          const targetBiome = habitatConfirm.biome;
-          const targetConfig = BIOME_CONFIG[targetBiome];
-          const unlockCost = HABITAT_UNLOCK_COST[targetBiome];
-          const upgradeCost = (biomeLevels[targetBiome] || 1) * 800;
-          const title = habitatConfirm.type === 'unlock' ? `Mở ${targetConfig.shortName}` : `Nâng ${targetConfig.shortName}`;
-          return (
-            <>
-              <DialogTitle id="habitat-confirm-title" sx={{ color: targetConfig.accentColor, fontWeight: 900, pb: 0.5 }}>
-                {title}
-              </DialogTitle>
-              <DialogContent>
-                {habitatConfirm.type === 'unlock' && (
-                  <Box
-                    sx={{
-                      mb: 2,
-                      minHeight: 118,
-                      px: 2,
-                      py: 1.5,
-                      borderRadius: 2.5,
-                      overflow: 'hidden',
-                      position: 'relative',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 2,
-                      backgroundImage: targetConfig.skyBg,
-                      backgroundSize: 'cover',
-                      border: `1px solid ${targetConfig.fenceColor}88`,
-                      boxShadow: `inset 0 -28px 0 ${targetConfig.fenceColor}22`,
-                    }}
-                  >
-                    <Box
-                      aria-hidden
-                      sx={{
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: '38%',
-                        backgroundImage: targetConfig.groundBg,
-                        backgroundSize: 'cover',
-                        opacity: 0.85,
-                      }}
-                    />
-                    <Typography aria-hidden sx={{ fontSize: 54, lineHeight: 1, filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.4))' }}>
-                      {HABITAT_PREVIEW_ICON[targetBiome]}
-                    </Typography>
-                    <Box sx={{ position: 'relative', zIndex: 1 }}>
-                      <Typography fontWeight={900} sx={{ color: '#fff', textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                        {targetConfig.shortName}
-                      </Typography>
-                      <Typography variant="caption" sx={{ display: 'block', color: '#f8fafc', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
-                        Chuồng cấp 1 · tối đa 4 thú
-                      </Typography>
-                    </Box>
-                    <Box
-                      aria-hidden
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        background: 'linear-gradient(90deg, rgba(2,6,23,0.1), rgba(2,6,23,0.55))',
-                      }}
-                    />
-                  </Box>
-                )}
-                <Typography variant="body2" sx={{ color: '#fde047', fontWeight: 900 }}>
-                  {habitatConfirm.type === 'unlock'
-                    ? `${unlockCost.gold.toLocaleString('vi-VN')} vàng${unlockCost.gems ? ` + ${unlockCost.gems}💎` : ''}`
-                    : `${upgradeCost.toLocaleString('vi-VN')} vàng`}
-                </Typography>
-                {habitatConfirm.type === 'unlock' && (
-                  <Typography variant="caption" sx={{ display: 'block', mt: 0.75, color: '#cbd5e1' }}>
-                    Mở chuồng tăng thưởng AFK; không mở khóa loài.
-                  </Typography>
-                )}
-              </DialogContent>
-              <DialogActions sx={{ px: 3, pb: 2 }}>
-                <Button onClick={() => setHabitatConfirm(null)} sx={{ color: '#cbd5e1', fontWeight: 800 }}>
-                  Để sau
-                </Button>
-                <Button onClick={handleConfirmHabitatAction} variant="contained" sx={{ fontWeight: 900 }}>
-                  Xác nhận
-                </Button>
-              </DialogActions>
-            </>
-          );
-        })()}
-      </Dialog>
-
-      {/* 4v4 Team Selection Modal */}
-      <Dialog
-        open={openTeamModal}
-        onClose={() => setOpenTeamModal(false)}
-        maxWidth="sm"
-        fullWidth
-        PaperProps={{ sx: { bgcolor: '#090e17', border: '1px solid #38bdf8', borderRadius: 3, color: '#f8fafc' } }}
-      >
-        <DialogContent sx={{ p: 3 }}>
-          <Typography variant="h6" fontWeight={900} sx={{ color: '#38bdf8', mb: 0.4 }}>
-            Đội hình 4vs4
-          </Typography>
-          <Typography variant="caption" sx={{ display: 'block', color: '#94a3b8', mb: 1 }}>
-            Tối đa {TEAM_BEAST_LIMIT} thú · 4 ô trước, 4 ô sau.
-          </Typography>
-          <Box sx={{ mb: 1.5 }}>{renderFormation()}</Box>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {modeledBeasts.map((b) => {
-              const bSpecies = BEAST_CATALOG[b.speciesId] || BEAST_CATALOG.ember_lizard;
-              const posIndex = team.findIndex((t) => t?.instanceId === b.instanceId);
-              return (
-                <Box
-                  key={b.instanceId}
-                  onPointerDown={(event) => beginTeamDrag(event, b.instanceId, posIndex >= 0 ? posIndex : null)}
-                  aria-label={`${b.nickname}, cấp ${b.level}`}
-                  sx={{
-                    width: 92,
-                    p: 0.6,
-                    borderRadius: 1.5,
-                    textAlign: 'center',
-                    cursor: 'grab',
-                    touchAction: 'none',
-                    position: 'relative',
-                    bgcolor: posIndex >= 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${posIndex >= 0 ? '#38bdf8' : 'rgba(255,255,255,0.08)'}`,
-                  }}
-                >
-                  {posIndex >= 0 && (
-                    <Box sx={{ position: 'absolute', top: 4, right: 4, width: 16, height: 16, borderRadius: '50%', bgcolor: '#38bdf8', color: '#082f49', fontSize: '0.62rem', fontWeight: 900, display: 'grid', placeItems: 'center' }}>
-                      {posIndex + 1}
-                    </Box>
-                  )}
-                  <Box sx={{ pointerEvents: 'none', display: 'flex', justifyContent: 'center' }}>
-                    <BeastThumbnail speciesId={b.speciesId} element={bSpecies.element} size={56} alt={b.nickname} />
-                  </Box>
-                  <Typography variant="caption" sx={{ display: 'block', color: '#f8fafc', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {b.nickname}
-                  </Typography>
-                </Box>
-              );
-            })}
-          </Box>
-        </DialogContent>
-      </Dialog>
-
-      {teamGhost && (
-        <Box
-          sx={{
-            position: 'fixed',
-            left: teamGhost.x + 12,
-            top: teamGhost.y + 12,
-            zIndex: 2000,
-            px: 1,
-            py: 0.4,
-            borderRadius: 1.5,
-            bgcolor: '#0f172a',
-            border: '1px solid #38bdf8',
-            color: '#f8fafc',
-            fontSize: '0.75rem',
-            fontWeight: 800,
-            pointerEvents: 'none',
-          }}
-        >
-          {teamGhost.label}
-        </Box>
-      )}
+      <SanctuaryDialogs
+        habitatConfirm={habitatConfirm} biomeLevels={biomeLevels} openTeamModal={openTeamModal}
+        modeledBeasts={modeledBeasts} team={team} teamGhost={teamGhost} renderFormation={renderFormation}
+        onCloseHabitatConfirm={() => setHabitatConfirm(null)} onConfirmHabitatAction={handleConfirmHabitatAction}
+        onCloseTeamModal={() => setOpenTeamModal(false)} onBeginTeamDrag={(e, id, slot) => beginTeamDrag(e, id, slot)}
+      />
 
       <DailyCheckInModal
         open={checkInOpen}
         onClose={() => setCheckInOpen(false)}
-        onClaimed={() => {
-          onRefreshData();
-          setCheckInStatus(beastInventoryService.getDailyCheckInStatus());
-        }}
+        onClaimed={() => { onRefreshData(); setCheckInStatus(beastInventoryService.getDailyCheckInStatus()); }}
       />
 
-      <style>{`
-        @keyframes foodBounce {
-          0% { transform: translate(-50%, -50%) scale(1); }
-          100% { transform: translate(-50%, -65%) scale(1.15); }
-        }
-      `}</style>
+      <style>{`@keyframes foodBounce { 0% { transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -65%) scale(1.15); } }`}</style>
     </Box>
   );
 };

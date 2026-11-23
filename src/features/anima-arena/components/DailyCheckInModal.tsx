@@ -136,7 +136,11 @@ export function DailyCheckInModal({
         </IconButton>
       </DialogTitle>
 
-      <DialogContent sx={{ p: { xs: 2, sm: 2.5 } }}>
+      <DialogContent
+        tabIndex={0}
+        aria-label="Danh sách quà điểm danh 7 ngày"
+        sx={{ p: { xs: 2, sm: 2.5 } }}
+      >
         {loading ? (
           <Box data-testid="checkin-skeleton">
             <Box
@@ -194,15 +198,24 @@ export function DailyCheckInModal({
             <Typography variant="body2" sx={{ fontWeight: 800, color: '#f59e0b' }}>
               🔥 Chuỗi: {status.streak} ngày
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748b' }}>
+            <Typography variant="caption" sx={{ color: '#94a3b8' }}>
               · Tổng: {status.totalClaimed} ngày
             </Typography>
           </Box>
           <Chip
             size="small"
             label={status.todayClaimed ? 'Đã điểm danh hôm nay' : 'Chưa nhận quà hôm nay'}
-            color={status.todayClaimed ? 'default' : 'warning'}
-            sx={{ fontWeight: 800, fontSize: '0.72rem' }}
+            sx={{
+              fontWeight: 800,
+              fontSize: '0.72rem',
+              bgcolor: status.todayClaimed
+                ? 'rgba(148, 163, 184, 0.2)'
+                : 'rgba(251, 191, 36, 0.16)',
+              color: status.todayClaimed ? '#e2e8f0' : '#fbbf24',
+              border: status.todayClaimed
+                ? '1px solid rgba(148, 163, 184, 0.35)'
+                : '1px solid rgba(251, 191, 36, 0.4)',
+            }}
           />
         </Box>
 
@@ -281,7 +294,7 @@ export function DailyCheckInModal({
                           fontSize: '0.65rem',
                           fontWeight: 900,
                           bgcolor: '#38bdf8',
-                          color: '#0284c7',
+                          color: '#082f49',
                         }}
                       />
                     ) : (

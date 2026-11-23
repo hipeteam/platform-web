@@ -1,0 +1,186 @@
+import type { SnakeSkin } from './slitherTypes';
+
+export const SKINS: SnakeSkin[] = [
+  {
+    id: 'gold',
+    name: '🌟 Kim Long Hoàng Gia',
+    headColor: '#fbbf24',
+    bodyColors: ['#f59e0b', '#d97706', '#b45309', '#78350f'],
+    glowColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  {
+    id: 'water',
+    name: '💧 Hải Xà Biển Sâu',
+    headColor: '#38bdf8',
+    bodyColors: ['#0284c7', '#0369a1', '#075985', '#0c4a6e'],
+    glowColor: 'rgba(56, 189, 248, 0.45)',
+  },
+  {
+    id: 'fire',
+    name: '🔥 Hỏa Long Hỏa Ngục',
+    headColor: '#f87171',
+    bodyColors: ['#ef4444', '#dc2626', '#b91c1c', '#7f1d1d'],
+    glowColor: 'rgba(239, 68, 68, 0.45)',
+  },
+  {
+    id: 'nature',
+    name: '🌿 Mộc Xà Rừng Thiêng',
+    headColor: '#4ade80',
+    bodyColors: ['#22c55e', '#16a34a', '#15803d', '#14532d'],
+    glowColor: 'rgba(34, 197, 94, 0.45)',
+  },
+  {
+    id: 'cosmic',
+    name: '⚡ Lôi Vũ Tinh Vân',
+    headColor: '#c084fc',
+    bodyColors: ['#a855f7', '#9333ea', '#7e22ce', '#581c87'],
+    glowColor: 'rgba(168, 85, 247, 0.45)',
+  },
+  {
+    id: 'neon',
+    name: '🌈 Thần Xà RGB Neon',
+    headColor: '#f43f5e',
+    bodyColors: ['#ec4899', '#8b5cf6', '#06b6d4', '#10b981', '#eab308'],
+    glowColor: 'rgba(236, 72, 153, 0.45)',
+  },
+  {
+    id: 'shadow',
+    name: '🖤 Hắc Long Hư Không',
+    headColor: '#94a3b8',
+    bodyColors: ['#334155', '#1e293b', '#0f172a', '#020617'],
+    glowColor: 'rgba(148, 163, 184, 0.45)',
+  },
+  {
+    id: 'white',
+    name: '🤍 Bạch Xà Băng Khiết',
+    headColor: '#ffffff',
+    bodyColors: ['#f1f5f9', '#e2e8f0', '#cbd5e1', '#94a3b8'],
+    glowColor: 'rgba(255, 255, 255, 0.6)',
+  },
+  {
+    id: 'sakura',
+    name: '🌸 Hoa Đào Sakura',
+    headColor: '#f472b6',
+    bodyColors: ['#fb7185', '#f43f5e', '#fda4af', '#ffe4e6'],
+    glowColor: 'rgba(244, 114, 182, 0.45)',
+  },
+  {
+    id: 'magma',
+    name: '🌋 Nham Thạch Núi Lửa',
+    headColor: '#fb923c',
+    bodyColors: ['#f97316', '#ea580c', '#7c2d12', '#431407'],
+    glowColor: 'rgba(251, 146, 60, 0.45)',
+  },
+  {
+    id: 'cyber',
+    name: '🤖 Cyberpunk 2077',
+    headColor: '#facc15',
+    bodyColors: ['#06b6d4', '#3b82f6', '#f43f5e', '#10b981'],
+    glowColor: 'rgba(250, 204, 21, 0.45)',
+  },
+  {
+    id: 'matcha',
+    name: '🍵 Trà Xanh Zen',
+    headColor: '#a3e635',
+    bodyColors: ['#84cc16', '#65a30d', '#4d7c0f', '#3f6212'],
+    glowColor: 'rgba(163, 230, 53, 0.45)',
+  },
+  {
+    id: 'diamond',
+    name: '💎 Kim Cương Băng',
+    headColor: '#67e8f9',
+    bodyColors: ['#22d3ee', '#06b6d4', '#0891b2', '#155e75'],
+    glowColor: 'rgba(103, 232, 249, 0.45)',
+  },
+  {
+    id: 'toxic',
+    name: '🧪 Độc Dược Biến Dị',
+    headColor: '#22c55e',
+    bodyColors: ['#84cc16', '#a855f7', '#6b21a8', '#15803d'],
+    glowColor: 'rgba(34, 197, 94, 0.45)',
+  },
+  {
+    id: 'halloween',
+    name: '🎃 Bí Ngô Quỷ Bí',
+    headColor: '#fb923c',
+    bodyColors: ['#f97316', '#c2410c', '#7e22ce', '#1e1b4b'],
+    glowColor: 'rgba(249, 115, 22, 0.45)',
+  },
+  {
+    id: 'vietnam',
+    name: '⭐ Chiến Binh Sao Vàng',
+    headColor: '#ef4444',
+    bodyColors: ['#dc2626', '#b91c1c', '#fbbf24', '#d97706'],
+    glowColor: 'rgba(239, 68, 68, 0.5)',
+  },
+];
+
+export const INITIAL_FOOD_COLORS: readonly string[] = [
+  '#f87171',
+  '#fbbf24',
+  '#34d399',
+  '#60a5fa',
+  '#a78bfa',
+  '#f472b6',
+  '#38bdf8',
+];
+
+export const REPLENISH_FOOD_COLORS: readonly string[] = [
+  '#f87171',
+  '#fbbf24',
+  '#34d399',
+  '#60a5fa',
+  '#a78bfa',
+  '#38bdf8',
+];
+
+export const SLITHER_CANVAS_COLORS = {
+  arenaVoid: '#090d16',
+  meadowFallback: '#16301c',
+  meadowOverlay: 'rgba(8, 18, 12, 0.38)',
+  gridStroke: 'rgba(255, 255, 255, 0.035)',
+  borderCore: 'rgba(239, 68, 68, 0.7)',
+  borderGlow: 'rgba(239, 68, 68, 0.2)',
+  segmentStroke: 'rgba(0, 0, 0, 0.2)',
+  headStroke: '#ffffff',
+  eyeWhite: '#ffffff',
+  eyePupil: '#000000',
+  nameShadow: 'rgba(0, 0, 0, 0.85)',
+  namePlayer: '#38bdf8',
+  nameOther: '#f1f5f9',
+  compassArrow: '#38bdf8',
+  compassTagBg: 'rgba(15, 23, 42, 0.9)',
+  compassTagBorder: 'rgba(56, 189, 248, 0.7)',
+  compassTagText: '#7dd3fc',
+  minimapBg: 'rgba(15, 23, 42, 0.75)',
+  minimapBorder: 'rgba(255, 255, 255, 0.2)',
+  minimapPlayer: '#38bdf8',
+  minimapBot: '#f87171',
+  minimapRemote: '#4ade80',
+  boostDropFood: '#fbbf24',
+} as const;
+
+export const SLITHER_HUD_COLORS = {
+  containerBg: '#070b12',
+  overlayBackdrop: 'rgba(7, 11, 18, 0.85)',
+  modalBg: 'rgba(15, 23, 42, 0.96)',
+  hudSurface: 'rgba(15, 23, 42, 0.75)',
+  hudSurfaceStrong: 'rgba(15, 23, 42, 0.88)',
+  hudBorder: 'rgba(255, 255, 255, 0.15)',
+  hudBorderSubtle: 'rgba(255, 255, 255, 0.12)',
+  cyan: '#38bdf8',
+  cyanLight: '#7dd3fc',
+  green: '#4ade80',
+  emerald: '#34d399',
+  amber: '#fbbf24',
+  yellow: '#facc15',
+  red: '#f87171',
+  redStrong: '#ef4444',
+  slateText: '#94a3b8',
+  slateLight: '#cbd5e1',
+  white: '#ffffff',
+} as const;
+
+export function getSkinById(skinId: string): SnakeSkin {
+  return SKINS.find((s) => s.id === skinId) ?? SKINS[0];
+}

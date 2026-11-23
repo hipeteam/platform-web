@@ -24,6 +24,7 @@ import {
   SettingsOutlined as SettingsIcon,
   AccountCircle as AccountCircleIcon,
 } from '@mui/icons-material';
+import { semantic } from '@/lib/design-tokens';
 import { Language } from '../../types/daylight.types';
 import { useAuth } from '../../../../lib/auth-context';
 import {
@@ -132,13 +133,20 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
               {lang === 'vi' ? 'Nhật Ký Uống Nước Mỗi Ngày' : 'Daily Hydration Tracker'}
             </Typography>
             <Chip
-              icon={<AccountCircleIcon sx={{ fontSize: '0.9rem !important', color: user ? '#38bdf8 !important' : '#94a3b8 !important' }} />}
+              icon={
+                <AccountCircleIcon
+                  sx={{
+                    fontSize: '0.9rem !important',
+                    color: `${semantic(user ? 'info' : 'neutral', isDark ? 'dark' : 'light').text} !important`,
+                  }}
+                />
+              }
               label={userDisplayName}
               size="small"
               sx={{
-                bgcolor: user ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 255, 255, 0.07)',
-                border: user ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(255, 255, 255, 0.12)',
-                color: user ? '#38bdf8' : '#cbd5e1',
+                bgcolor: semantic(user ? 'info' : 'neutral', isDark ? 'dark' : 'light').bg,
+                border: `1px solid ${semantic(user ? 'info' : 'neutral', isDark ? 'dark' : 'light').border}`,
+                color: semantic(user ? 'info' : 'neutral', isDark ? 'dark' : 'light').text,
                 fontWeight: 700,
                 fontSize: '0.72rem',
               }}
@@ -153,9 +161,9 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
               }}
               clickable
               sx={{
-                bgcolor: 'rgba(56, 189, 248, 0.15)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                color: '#38bdf8',
+                bgcolor: semantic('info', isDark ? 'dark' : 'light').bg,
+                border: `1px solid ${semantic('info', isDark ? 'dark' : 'light').border}`,
+                color: semantic('info', isDark ? 'dark' : 'light').text,
                 fontWeight: 800,
                 fontSize: '0.72rem',
                 cursor: 'pointer',
@@ -163,13 +171,13 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
             />
             {isGoalReached && (
               <Chip
-                icon={<TrophyIcon sx={{ fontSize: '0.85rem !important', color: '#4ade80 !important' }} />}
+                icon={<TrophyIcon sx={{ fontSize: '0.85rem !important', color: `${semantic('success', isDark ? 'dark' : 'light').text} !important` }} />}
                 label={lang === 'vi' ? `Đạt mục tiêu ${(waterTargetMl / 1000).toFixed(1)}L! 🎉` : `Goal Reached! 🎉`}
                 size="small"
                 sx={{
-                  bgcolor: 'rgba(74, 222, 128, 0.15)',
-                  border: '1px solid rgba(74, 222, 128, 0.4)',
-                  color: '#4ade80',
+                  bgcolor: semantic('success', isDark ? 'dark' : 'light').bg,
+                  border: `1px solid ${semantic('success', isDark ? 'dark' : 'light').border}`,
+                  color: semantic('success', isDark ? 'dark' : 'light').text,
                   fontWeight: 800,
                   fontSize: '0.72rem',
                 }}
@@ -247,6 +255,7 @@ export const WaterTrackerView: React.FC<WaterTrackerViewProps> = ({ lang }) => {
         <LinearProgress
           variant="determinate"
           value={waterProgress}
+          aria-label={lang === 'vi' ? 'Tiến độ uống nước hôm nay' : 'Daily hydration progress'}
           sx={{
             height: 10,
             borderRadius: 5,

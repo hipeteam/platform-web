@@ -247,7 +247,12 @@ export const DayFortuneCard: React.FC<DayFortuneCardProps> = ({ lang, variant = 
               }}
             />
           </Box>
-          <IconButton size="small" onClick={close} sx={{ color: mute, '&:hover': { color: ink } }}>
+          <IconButton
+            size="small"
+            onClick={close}
+            aria-label={lang === 'vi' ? 'Đóng quẻ hôm nay' : 'Close daily fortune'}
+            sx={{ color: mute, '&:hover': { color: ink } }}
+          >
             <CloseIcon fontSize="small" />
           </IconButton>
         </DialogTitle>

@@ -22,6 +22,7 @@ import {
   CalendarMonth as DailyIcon,
 } from '@mui/icons-material';
 import { CurrentWeather, Language, WeatherConditionCode } from '../types/daylight.types';
+import { semantic, text } from '@/lib/design-tokens';
 
 interface WeatherCardProps {
   weather?: CurrentWeather;
@@ -199,18 +200,19 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                   fontSize: '0.65rem',
                   height: 20,
                   flexShrink: 0,
-                  bgcolor: isDark ? 'rgba(16, 185, 129, 0.25)' : '#dcfce7',
-                  color: isDark ? '#34d399' : '#059669',
-                  border: isDark ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(16, 185, 129, 0.3)',
+                  bgcolor: semantic('success', isDark ? 'dark' : 'light').bg,
+                  color: semantic('success', isDark ? 'dark' : 'light').text,
+                  border: `1px solid ${semantic('success', isDark ? 'dark' : 'light').border}`,
                 }}
               />
             </Box>
           </Tooltip>
 
-          <Tooltip title={lang === 'vi' ? 'Làm mới thời tiết' : 'Refresh Weather'}>
+          <Tooltip title={lang === 'vi' ? 'Làm mới thời tiết' : 'Refresh Weather'} describeChild>
             <span>
             <IconButton
               size="small"
+              aria-label={lang === 'vi' ? 'Làm mới thời tiết' : 'Refresh Weather'}
               onClick={onRefresh}
               disabled={isLoading}
               sx={{
@@ -268,14 +270,14 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                 variant="subtitle1"
                 sx={{
                   fontWeight: 800,
-                  color: isDark ? '#5eead4' : '#0d9488',
+                  color: isDark ? '#5eead4' : '#0f766e',
                   fontSize: '1rem',
                   lineHeight: 1.2,
                 }}
               >
                 {weather.conditionText[lang]}
               </Typography>
-              <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: 600 }}>
+              <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), fontWeight: 600 }}>
                 {lang === 'vi' ? 'Cảm nhận như' : 'Feels like'} {weather.feelsLike}°C
               </Typography>
             </Box>
@@ -284,12 +286,12 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
           {/* 3 Compact Metrics: Humidity, Wind, UV */}
           <Box sx={{ display: 'flex', gap: { xs: 1.5, sm: 2.2 }, flexWrap: 'wrap' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
-              <HumidityIcon sx={{ fontSize: '1.15rem', color: '#38bdf8' }} />
+              <HumidityIcon sx={{ fontSize: '1.15rem', color: semantic('info', isDark ? 'dark' : 'light').text }} />
               <Box>
-                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
                   {lang === 'vi' ? 'Độ ẩm' : 'Humidity'}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: text('primary', isDark ? 'dark' : 'light'), fontSize: '0.85rem' }}>
                   {weather.humidity}%
                 </Typography>
               </Box>
@@ -298,22 +300,22 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
               <WindIcon sx={{ fontSize: '1.15rem', color: '#818cf8' }} />
               <Box>
-                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
                   {lang === 'vi' ? 'Gió' : 'Wind'}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: text('primary', isDark ? 'dark' : 'light'), fontSize: '0.85rem' }}>
                   {weather.windSpeed} km/h
                 </Typography>
               </Box>
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
-              <UvIcon sx={{ fontSize: '1.15rem', color: '#f59e0b' }} />
+              <UvIcon sx={{ fontSize: '1.15rem', color: semantic('warning', isDark ? 'dark' : 'light').text }} />
               <Box>
-                <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
+                <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), display: 'block', fontSize: '0.68rem', lineHeight: 1.1 }}>
                   {lang === 'vi' ? 'Chỉ số UV' : 'UV Index'}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.85rem' }}>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: text('primary', isDark ? 'dark' : 'light'), fontSize: '0.85rem' }}>
                   {weather.uvIndex}
                 </Typography>
               </Box>
@@ -330,7 +332,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
               variant="caption"
               sx={{
                 fontWeight: 800,
-                color: isDark ? '#38bdf8' : '#0284c7',
+                color: semantic('info', isDark ? 'dark' : 'light').text,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 0.6,
@@ -341,7 +343,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
               <HourlyIcon sx={{ fontSize: '0.95rem' }} />
               {lang === 'vi' ? 'Diễn biến 24 giờ tới' : 'Next 24 Hours'}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.7rem' }}>
+            <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), fontSize: '0.7rem' }}>
               {lang === 'vi' ? 'Kéo ngang để xem thêm →' : 'Scroll horizontally →'}
             </Typography>
           </Box>
@@ -365,7 +367,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                 ))}
               </Box>
             ) : hourly.length === 0 ? (
-              <Box sx={{ py: 1.5, textAlign: 'center', width: '100%', color: '#94a3b8' }}>
+              <Box sx={{ py: 1.5, textAlign: 'center', width: '100%', color: text('muted', isDark ? 'dark' : 'light') }}>
                 {lang === 'vi' ? 'Đang cập nhật số liệu giờ...' : 'Loading hourly forecast...'}
               </Box>
             ) : (
@@ -391,19 +393,19 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                       },
                     }}
                   >
-                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#475569', fontSize: '0.68rem', fontWeight: 600, display: 'block' }}>
+                    <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), fontSize: '0.68rem', fontWeight: 600, display: 'block' }}>
                       {item.timeLabel}
                     </Typography>
                     <Typography sx={{ fontSize: '1.25rem', my: 0.2 }}>
                       {emoji}
                     </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', fontSize: '0.82rem' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 800, color: text('primary', isDark ? 'dark' : 'light'), fontSize: '0.82rem' }}>
                       {item.temp}°
                     </Typography>
                     <Typography
                       variant="caption"
                       sx={{
-                        color: item.rainProb > 0 ? '#38bdf8' : '#64748b',
+                        color: item.rainProb > 0 ? semantic('info', isDark ? 'dark' : 'light').text : text('muted', isDark ? 'dark' : 'light'),
                         fontSize: '0.64rem',
                         fontWeight: item.rainProb > 0 ? 700 : 400,
                         display: 'block',
@@ -449,14 +451,14 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                   gap: 0.3,
                   cursor: 'pointer',
                   userSelect: 'none',
-                  color: isDark ? '#38bdf8' : '#0284c7',
+                  color: semantic('info', isDark ? 'dark' : 'light').text,
                   fontSize: '0.74rem',
                   fontWeight: 700,
                   py: 0.25,
                   px: 0.8,
                   borderRadius: '6px',
-                  bgcolor: isDark ? 'rgba(56, 189, 248, 0.1)' : 'rgba(2, 132, 199, 0.08)',
-                  border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(2, 132, 199, 0.2)'}`,
+                  bgcolor: semantic('info', isDark ? 'dark' : 'light').bg,
+                  border: `1px solid ${semantic('info', isDark ? 'dark' : 'light').border}`,
                   transition: 'all 0.2s ease',
                   '&:hover': {
                     bgcolor: isDark ? 'rgba(56, 189, 248, 0.2)' : 'rgba(2, 132, 199, 0.15)',
@@ -509,7 +511,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                     sx={{
                       width: { xs: 56, sm: 80 },
                       fontWeight: idx === 0 ? 800 : 600,
-                      color: idx === 0 ? (isDark ? '#38bdf8' : '#0284c7') : (isDark ? '#ffffff' : '#0f172a'),
+                      color: idx === 0 ? semantic('info', isDark ? 'dark' : 'light').text : text('primary', isDark ? 'dark' : 'light'),
                       fontSize: { xs: '0.74rem', sm: '0.8rem' },
                       flexShrink: 0,
                     }}
@@ -524,7 +526,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                       noWrap
                       sx={{
                         display: { xs: 'none', sm: 'inline' },
-                        color: isDark ? '#94a3b8' : '#475569',
+                        color: text('muted', isDark ? 'dark' : 'light'),
                         fontSize: '0.72rem',
                       }}
                     >
@@ -534,7 +536,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
 
                   {/* Temperature Range Bar */}
                   <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 0.8 } }}>
-                    <Typography variant="caption" sx={{ color: isDark ? '#94a3b8' : '#64748b', width: { xs: 20, sm: 24 }, textAlign: 'right', fontSize: '0.74rem', flexShrink: 0 }}>
+                    <Typography variant="caption" sx={{ color: text('muted', isDark ? 'dark' : 'light'), width: { xs: 20, sm: 24 }, textAlign: 'right', fontSize: '0.74rem', flexShrink: 0 }}>
                       {day.tempMin}°
                     </Typography>
                     <Box sx={{ flex: 1, minWidth: 24, height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0', position: 'relative' }}>
@@ -549,7 +551,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                         }}
                       />
                     </Box>
-                    <Typography variant="caption" sx={{ color: isDark ? '#ffffff' : '#0f172a', fontWeight: 800, width: { xs: 20, sm: 24 }, fontSize: '0.74rem', flexShrink: 0 }}>
+                    <Typography variant="caption" sx={{ color: text('primary', isDark ? 'dark' : 'light'), fontWeight: 800, width: { xs: 20, sm: 24 }, fontSize: '0.74rem', flexShrink: 0 }}>
                       {day.tempMax}°
                     </Typography>
                   </Box>
@@ -558,7 +560,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
                     <Typography
                       variant="caption"
                       sx={{
-                        color: day.rainProbMax > 0 ? '#38bdf8' : '#64748b',
+                        color: day.rainProbMax > 0 ? semantic('info', isDark ? 'dark' : 'light').text : text('muted', isDark ? 'dark' : 'light'),
                         fontWeight: day.rainProbMax > 0 ? 700 : 400,
                         fontSize: '0.7rem',
                       }}

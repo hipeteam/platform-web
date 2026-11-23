@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
+import { translate, type I18nKey, type I18nParams } from './i18n';
 
 export type Language = 'vi' | 'en';
 
@@ -7,6 +8,7 @@ interface LanguageContextType {
   setLang: (lang: Language) => void;
   toggleLang: () => void;
   t: (viText: string, enText: string) => string;
+  tr: (key: I18nKey, params?: I18nParams) => string;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -41,8 +43,11 @@ export function LanguageProviderWrapper({ children }: LanguageProviderWrapperPro
     setLang(lang === 'vi' ? 'en' : 'vi');
   }, [lang, setLang]);
 
-  // Helper function for inline translation
+  // Helper function for inline translation (kept for backward compatibility)
   const t = useCallback((viText: string, enText: string) => (lang === 'vi' ? viText : enText), [lang]);
+
+  // Type-safe dictionary translation helper
+  const tr = useCallback((key: I18nKey, params?: I18nParams) => translate(lang, key, params), [lang]);
 
   // Sync across tabs
   useEffect(() => {
@@ -57,7 +62,7 @@ export function LanguageProviderWrapper({ children }: LanguageProviderWrapperPro
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const value = useMemo(() => ({ lang, setLang, toggleLang, t }), [lang, setLang, toggleLang, t]);
+  const value = useMemo(() => ({ lang, setLang, toggleLang, t, tr }), [lang, setLang, toggleLang, t, tr]);
 
   return (
     <LanguageContext.Provider value={value}>

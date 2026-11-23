@@ -554,6 +554,7 @@ export const DaylightHero: React.FC<DaylightHeroProps> = ({
       {!isOffDay && (
       <Box sx={{ position: 'relative', width: '100%', pt: 5.4, pb: 0.25 }}>
         <Box
+          role="img"
           aria-label={lang === 'vi' ? 'Chó đuổi theo người chạy trên tiến độ ca làm' : 'Dog chasing a person along the workday progress'}
           sx={{ position: 'absolute', left: mascotPosition, top: 0, transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', transition: 'left 1s cubic-bezier(.22,1,.36,1)' }}
         >

@@ -23,6 +23,7 @@ import {
 } from '@mui/icons-material';
 import { isWeekendRest, vietnamWeekday } from '../../services/remainingWorkLine';
 import { getTodayKey } from '../../services/waterTrackerService';
+import { semantic } from '@/lib/design-tokens';
 import { Language } from '../../types/daylight.types';
 
 interface DailyGoalsViewProps {
@@ -278,7 +279,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <Typography
             variant="body2"
             sx={{
-              color: isAllDone ? (isDark ? '#4ade80' : '#16a34a') : (isDark ? '#fbbf24' : '#d97706'),
+              color: isAllDone
+                ? semantic('success', isDark ? 'dark' : 'light').text
+                : semantic('warning', isDark ? 'dark' : 'light').text,
               fontWeight: 900,
               flexShrink: 0,
               whiteSpace: 'nowrap',
@@ -290,6 +293,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
         <LinearProgress
           variant="determinate"
           value={progressPercent}
+          aria-label={lang === 'vi' ? 'Tiến độ mục tiêu hôm nay' : 'Today goals progress'}
           sx={{
             height: 8,
             borderRadius: 4,
@@ -333,6 +337,9 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
               checked={g.completed}
               onChange={() => toggleGoal(g.id)}
               onClick={(e) => e.stopPropagation()}
+              inputProps={{
+                'aria-label': lang === 'vi' ? `Đánh dấu hoàn thành: ${g.text}` : `Mark completed: ${g.text}`,
+              }}
               sx={{
                 color: isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.3)',
                 '&.Mui-checked': { color: isDark ? '#34d399' : '#059669' },
@@ -374,6 +381,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
 
             <IconButton
               size="small"
+              aria-label={lang === 'vi' ? `Xóa mục tiêu: ${g.text}` : `Remove goal: ${g.text}`}
               onClick={(e) => {
                 e.stopPropagation();
                 removeGoal(g.id);
@@ -430,6 +438,11 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           <TextField
             fullWidth
             size="small"
+            inputProps={{
+              'aria-label': isOffDay
+                ? (lang === 'vi' ? 'Thêm việc nhẹ hôm nay' : 'Add a light plan')
+                : (lang === 'vi' ? 'Thêm việc cần làm hôm nay' : 'Add a daily priority'),
+            }}
             placeholder={isOffDay
               ? (lang === 'vi' ? 'Thêm việc nhẹ... (Enter)' : 'Add a light plan... (Enter)')
               : (lang === 'vi' ? 'Thêm việc cần làm... (Enter)' : 'Add priority... (Enter)')}
@@ -455,6 +468,7 @@ export const DailyGoalsView: React.FC<DailyGoalsViewProps> = ({ lang, onGoalsCou
           />
           <Button
             variant="contained"
+            aria-label={lang === 'vi' ? 'Thêm mục tiêu' : 'Add goal'}
             onClick={() => addGoal()}
             disabled={!inputVal.trim()}
             sx={{

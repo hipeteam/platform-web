@@ -23,6 +23,7 @@ import {
 } from '@mui/icons-material';
 import { Language } from '../../types/daylight.types';
 import { getTodayKey } from '../../services/waterTrackerService';
+import { semantic, text } from '@/lib/design-tokens';
 
 interface EyeErgoViewProps {
   lang: Language;
@@ -234,9 +235,9 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
               }
               size="small"
               sx={{
-                bgcolor: 'rgba(52, 211, 153, 0.15)',
-                border: '1px solid rgba(52, 211, 153, 0.4)',
-                color: '#34d399',
+                bgcolor: semantic('success', isDark ? 'dark' : 'light').bg,
+                border: `1px solid ${semantic('success', isDark ? 'dark' : 'light').border}`,
+                color: semantic('success', isDark ? 'dark' : 'light').text,
                 fontWeight: 800,
                 fontSize: '0.72rem',
               }}
@@ -357,7 +358,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             </Typography>
           </Box>
 
-          <Typography variant="body2" sx={{ color: '#cbd5e1', maxWidth: 540, mx: 'auto', mb: 3 }}>
+          <Typography variant="body2" sx={{ color: text('secondary', isDark ? 'dark' : 'light'), maxWidth: 540, mx: 'auto', mb: 3 }}>
             {lang === 'vi'
               ? 'Mỗi 20 phút nhìn màn hình, phóng tầm mắt ra một điểm cách xa 6m (20 feet) trong 20 giây để buông lỏng cơ điều tiết của mắt.'
               : 'Every 20 minutes, look at an object at least 20 feet (6m) away for 20 seconds to relax ciliary eye muscles.'}
@@ -452,7 +453,7 @@ export const EyeErgoView: React.FC<EyeErgoViewProps> = ({ lang }) => {
             </Typography>
           </Box>
 
-          <Typography variant="body2" sx={{ color: '#cbd5e1', maxWidth: 540, mx: 'auto', mb: 3 }}>
+          <Typography variant="body2" sx={{ color: text('secondary', isDark ? 'dark' : 'light'), maxWidth: 540, mx: 'auto', mb: 3 }}>
             {lang === 'vi'
               ? 'Phương pháp từ Tiến sĩ Andrew Weil: Kích hoạt hệ thần kinh phó giao cảm, hạ nhịp tim và làm dịu ngay cơn bốc hỏa, stress công việc.'
               : 'Dr. Andrew Weil method: Activates parasympathetic nervous system, lowering heart rate and soothing workday stress.'}

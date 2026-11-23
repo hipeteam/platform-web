@@ -122,6 +122,127 @@ export const gamePalette = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Semantic status tokens — WCAG AA (≥ 4.5:1) on both light and dark surfaces
+// ---------------------------------------------------------------------------
+export const semanticTokens = {
+  success: {
+    dark: {
+      text: '#4ade80',
+      bg: 'rgba(74, 222, 128, 0.14)',
+      border: 'rgba(74, 222, 128, 0.35)',
+    },
+    light: {
+      text: '#047857',
+      bg: 'rgba(4, 120, 87, 0.10)',
+      border: 'rgba(4, 120, 87, 0.28)',
+    },
+  },
+  warning: {
+    dark: {
+      text: '#fbbf24',
+      bg: 'rgba(251, 191, 36, 0.14)',
+      border: 'rgba(251, 191, 36, 0.35)',
+    },
+    light: {
+      text: '#b45309',
+      bg: 'rgba(180, 83, 9, 0.10)',
+      border: 'rgba(180, 83, 9, 0.28)',
+    },
+  },
+  error: {
+    dark: {
+      text: '#f87171',
+      bg: 'rgba(248, 113, 113, 0.14)',
+      border: 'rgba(248, 113, 113, 0.35)',
+    },
+    light: {
+      text: '#b91c1c',
+      bg: 'rgba(185, 28, 28, 0.10)',
+      border: 'rgba(185, 28, 28, 0.28)',
+    },
+  },
+  info: {
+    dark: {
+      text: '#38bdf8',
+      bg: 'rgba(56, 189, 248, 0.14)',
+      border: 'rgba(56, 189, 248, 0.35)',
+    },
+    light: {
+      text: '#0369a1',
+      bg: 'rgba(3, 105, 161, 0.10)',
+      border: 'rgba(3, 105, 161, 0.28)',
+    },
+  },
+  neutral: {
+    dark: {
+      text: '#cbd5e1',
+      bg: 'rgba(148, 163, 184, 0.14)',
+      border: 'rgba(148, 163, 184, 0.28)',
+    },
+    light: {
+      text: '#334155',
+      bg: 'rgba(51, 65, 85, 0.08)',
+      border: 'rgba(51, 65, 85, 0.22)',
+    },
+  },
+} as const;
+
+export type SemanticTone = keyof typeof semanticTokens;
+
+// ---------------------------------------------------------------------------
+// Text & Accent tokens — WCAG AA contrast pairs for chrome UI & workspaces
+// ---------------------------------------------------------------------------
+export const textTokens = {
+  primary: {
+    dark: '#f8fafc',
+    light: '#0f172a',
+  },
+  secondary: {
+    dark: '#cbd5e1',
+    light: '#475569',
+  },
+  muted: {
+    dark: '#94a3b8',
+    light: '#475569',
+  },
+  inverse: {
+    dark: '#0f172a',
+    light: '#ffffff',
+  },
+} as const;
+
+export const accentTokens = {
+  primary: {
+    dark: '#38bdf8',
+    light: '#0369a1',
+  },
+  primarySolid: {
+    dark: '#0369a1',
+    light: '#0369a1',
+  },
+  primaryBg: {
+    dark: 'rgba(56, 189, 248, 0.14)',
+    light: 'rgba(3, 105, 161, 0.10)',
+  },
+  amber: {
+    dark: '#fbbf24',
+    light: '#b45309',
+  },
+  surfacePill: {
+    dark: '#1e293b',
+    light: '#ffffff',
+  },
+  activeGlow: {
+    dark: '0 0 10px rgba(56, 189, 248, 0.85)',
+    light: '0 0 8px rgba(3, 105, 161, 0.35)',
+  },
+  iconDropShadow: {
+    dark: 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.85))',
+    light: 'none',
+  },
+} as const;
+
+// ---------------------------------------------------------------------------
 // Helpers: get token by mode
 // ---------------------------------------------------------------------------
 export function surface(
@@ -143,6 +264,24 @@ export function shadow(
   mode: PaletteMode
 ): string {
   return shadowTokens[token][mode];
+}
+
+export function semantic(tone: SemanticTone, mode: PaletteMode) {
+  return semanticTokens[tone][mode];
+}
+
+export function text(
+  token: keyof typeof textTokens,
+  mode: PaletteMode
+): string {
+  return textTokens[token][mode];
+}
+
+export function accent(
+  token: keyof typeof accentTokens,
+  mode: PaletteMode
+): string {
+  return accentTokens[token][mode];
 }
 
 // ---------------------------------------------------------------------------

@@ -36,4 +36,24 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    files: [
+      'src/components/Layout.tsx',
+      'src/components/layout/**/*.tsx',
+      'src/components/ui/**/*.tsx',
+      'src/features/admin/components/**/*.tsx',
+    ],
+    ignores: ['src/theme.ts', 'src/lib/design-tokens.ts', '**/*palette*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'Literal[value=/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]',
+          message:
+            'Hardcoded hex colors are forbidden in standardized chrome UI. Use design-tokens (@/lib/design-tokens) or theme.palette instead.',
+        },
+      ],
+    },
+  },
 ];

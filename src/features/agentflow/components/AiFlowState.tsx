@@ -1,42 +1,50 @@
-import { Box, CircularProgress, Typography } from '@mui/material'
+import {
+  QueryEmptyState,
+  QueryErrorState,
+  QueryLoadingState,
+  QueryUnauthorizedState,
+} from '@/components/ui';
 
-export function AiFlowLoadingState() {
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-      <CircularProgress size={40} />
-      <Typography sx={{ mt: 2 }} variant="body2" color="text.secondary">
-        Đang tải...
-      </Typography>
-    </Box>
-  )
+export function AiFlowLoadingState({ message }: { message?: string } = {}) {
+  return <QueryLoadingState message={message} />;
 }
 
-export function AiFlowEmptyState({ message }: { message: string }) {
+export function AiFlowEmptyState({
+  message,
+  actionLabel,
+  onAction,
+}: {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-      <Typography variant="body2" color="text.secondary">
-        {message}
-      </Typography>
-    </Box>
-  )
+    <QueryEmptyState
+      message={message}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
+  );
 }
 
-export function AiFlowErrorState({ message }: { message: string }) {
+export function AiFlowErrorState({
+  message,
+  onRetry,
+  retryLabel,
+}: {
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+}) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-      <Typography variant="body2" color="error.main">
-        {message}
-      </Typography>
-    </Box>
-  )
+    <QueryErrorState
+      message={message}
+      onRetry={onRetry}
+      retryLabel={retryLabel}
+    />
+  );
 }
 
-export function AiFlowUnauthorizedState() {
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-      <Typography variant="body2" color="text.secondary">
-        Bạn không có quyền truy cập trang này.
-      </Typography>
-    </Box>
-  )
+export function AiFlowUnauthorizedState({ message }: { message?: string } = {}) {
+  return <QueryUnauthorizedState message={message} />;
 }

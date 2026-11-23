@@ -6,17 +6,19 @@ import {
   WarningAmberOutlined as WarningIcon,
 } from '@mui/icons-material';
 import { Link as RouterLink, isRouteErrorResponse, useRouteError } from 'react-router-dom';
-import { useLanguage } from '@/lib/language-context';
+import { useLanguage, type Language } from '@/lib/language-context';
+import { translate } from '@/lib/i18n';
 
 interface ErrorStateProps {
   status: number;
+  lang: Language;
   title: string;
   message: string;
   btnText?: string;
   onRetry?: () => void;
 }
 
-function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProps) {
+function ErrorState({ status, lang, title, message, btnText, onRetry }: ErrorStateProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const is404 = status === 404;
@@ -80,7 +82,10 @@ function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProp
 
           <Chip
             size="small"
-            label={`LỖI ${status} • ${is404 ? 'NOT FOUND' : 'SYSTEM ERROR'}`}
+            label={translate(lang, 'route.errorBadge', {
+              status,
+              label: is404 ? 'NOT FOUND' : 'SYSTEM ERROR',
+            })}
             sx={{
               fontWeight: 800,
               letterSpacing: '0.08em',
@@ -136,7 +141,7 @@ function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProp
                 py: 1,
               }}
             >
-              {btnText || 'Về trang chủ'}
+              {btnText || translate(lang, 'route.backHome')}
             </Button>
 
             {onRetry ? (
@@ -151,7 +156,7 @@ function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProp
                   px: 2.5,
                 }}
               >
-                Thử lại
+                {translate(lang, 'common.retry')}
               </Button>
             ) : (
               <Button
@@ -166,7 +171,7 @@ function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProp
                   px: 2.5,
                 }}
               >
-                Khám phá trò chơi
+                {translate(lang, 'route.exploreGames')}
               </Button>
             )}
           </Stack>
@@ -177,16 +182,14 @@ function ErrorState({ status, title, message, btnText, onRetry }: ErrorStateProp
 }
 
 export function NotFoundPage() {
-  const { t } = useLanguage();
+  const { lang, tr } = useLanguage();
   return (
     <ErrorState
       status={404}
-      title={t('Không tìm thấy trang yêu cầu', 'Page not found')}
-      message={t(
-        'Đường dẫn bạn truy cập có thể đã được chuyển dời, đổi tên hoặc tạm thời chưa khả dụng trong phiên bản này.',
-        'The page you requested may have been moved, renamed, or is temporarily unavailable in this version.'
-      )}
-      btnText={t('Trở về trang chủ', 'Back to home')}
+      lang={lang}
+      title={tr('route.notFoundTitle')}
+      message={tr('route.notFoundMessage')}
+      btnText={tr('route.backHome')}
     />
   );
 }
@@ -196,7 +199,7 @@ export function RouteErrorPage() {
   const status = isRouteErrorResponse(error) ? error.status : 500;
   const isNotFound = status === 404;
 
-  let lang: 'vi' | 'en' = 'vi';
+  let lang: Language = 'vi';
   try {
     const saved = localStorage.getItem('daylight-lang') || localStorage.getItem('app-lang');
     if (saved === 'vi' || saved === 'en') lang = saved;
@@ -204,26 +207,16 @@ export function RouteErrorPage() {
     // fallback
   }
 
-  const isVi = lang === 'vi';
-
   return (
     <ErrorState
       status={status}
-      title={
-        isNotFound
-          ? (isVi ? 'Không tìm thấy trang yêu cầu' : 'Page not found')
-          : (isVi ? 'Hệ thống phát sinh sự cố bất ngờ' : 'Something went wrong')
-      }
-      message={
-        isNotFound
-          ? (isVi
-            ? 'Đường dẫn bạn truy cập có thể đã được chuyển dời, đổi tên hoặc tạm thời chưa khả dụng.'
-            : 'The page you requested does not exist or may have moved.')
-          : (isVi
-            ? 'Ứng dụng đã ghi nhận lỗi cục bộ và đã cách ly phiên làm việc để bảo toàn dữ liệu của bạn.'
-            : 'The application encountered an unexpected error. Your session data remains safe.')
-      }
-      btnText={isVi ? 'Trở về trang chủ' : 'Back to home'}
+      lang={lang}
+      title={translate(lang, isNotFound ? 'route.notFoundTitle' : 'route.systemErrorTitle')}
+      message={translate(
+        lang,
+        isNotFound ? 'route.notFoundShortMessage' : 'route.systemErrorMessage'
+      )}
+      btnText={translate(lang, 'route.backHome')}
       onRetry={!isNotFound ? () => window.location.reload() : undefined}
     />
   );

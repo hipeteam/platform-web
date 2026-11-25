@@ -13,18 +13,19 @@ export interface UpgradedMeshResources {
   furShellHandles: InstancedFurShellHandle[];
 }
 
-export function upgradePlushieMeshMaterial(
+function upgradeSinglePlushieMaterial(
+  srcMat: THREE.Material | undefined,
   mesh: THREE.Mesh,
   baseHex: string,
   customColor: string | null,
   furShellConfig: FurShellConfig,
   resources: UpgradedMeshResources,
-  skinType: PlushieSkinType = 'fur',
-): void {
-  const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  skinType: PlushieSkinType,
+  allowFurShells: boolean,
+): THREE.Material {
   const matName = srcMat?.name ?? '';
 
-  if (matName.includes('MattePlushFur') || mesh.name === 'Body') {
+  if (matName.includes('MattePlushFur') || (!matName && mesh.name === 'Body')) {
     const hasVertexColors = Boolean(mesh.geometry?.getAttribute('color'));
     const furMat = createPlushieFurMaterial({
       baseHex,
@@ -36,11 +37,10 @@ export function upgradePlushieMeshMaterial(
     furMat.metalness = 0.0;
     furMat.envMapIntensity = 0.0;
     furMat.emissiveIntensity = 0.0;
-    mesh.material = furMat;
     resources.ownedMaterials.push(furMat);
 
     // Fur shells remain disabled unless explicitly enabled
-    if (furShellConfig.enabled && skinType !== 'smooth' && mesh instanceof THREE.SkinnedMesh) {
+    if (allowFurShells && furShellConfig.enabled && skinType !== 'smooth' && mesh instanceof THREE.SkinnedMesh) {
       const shellHandle = createInstancedFurShellPass(mesh, furShellConfig, {
         baseHex,
         customColorHex: customColor,
@@ -50,14 +50,13 @@ export function upgradePlushieMeshMaterial(
         resources.furShellHandles.push(shellHandle);
       }
     }
-    return;
+    return furMat;
   }
 
   if (matName.includes('EyeCatchlight')) {
     const catchMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    mesh.material = catchMat;
     resources.ownedMaterials.push(catchMat);
-    return;
+    return catchMat;
   }
 
   if (matName.includes('EyeIrisGloss') || matName.includes('EyePupilGloss') || matName.includes('EyeButtonGloss')) {
@@ -67,21 +66,21 @@ export function upgradePlushieMeshMaterial(
       metalness: 0.02,
       envMapIntensity: 0.0,
     });
-    mesh.material = eyeMat;
     resources.ownedMaterials.push(eyeMat);
-    return;
+    return eyeMat;
   }
 
-  if (matName.includes('SnoutGloss')) {
+  if (matName.includes('SnoutGloss') || matName.includes('SnoutAndMouth')) {
+    const stdSrc = srcMat instanceof THREE.MeshStandardMaterial ? srcMat : null;
     const snoutMat = new THREE.MeshStandardMaterial({
-      color: 0x160f0d,
-      roughness: 0.22,
+      color: stdSrc?.map ? 0xffffff : 0x160f0d,
+      map: stdSrc?.map ?? null,
+      roughness: 0.24,
       metalness: 0.02,
       envMapIntensity: 0.0,
     });
-    mesh.material = snoutMat;
     resources.ownedMaterials.push(snoutMat);
-    return;
+    return snoutMat;
   }
 
   if (srcMat) {
@@ -92,9 +91,39 @@ export function upgradePlushieMeshMaterial(
       clonedMat.envMapIntensity = 0.0;
       clonedMat.emissiveIntensity = 0.0;
     }
-    mesh.material = clonedMat;
     resources.ownedMaterials.push(clonedMat);
+    return clonedMat;
   }
+
+  const fallbackMat = new THREE.MeshStandardMaterial({ color: baseHex, roughness: 0.9, metalness: 0.0 });
+  resources.ownedMaterials.push(fallbackMat);
+  return fallbackMat;
+}
+
+export function upgradePlushieMeshMaterial(
+  mesh: THREE.Mesh,
+  baseHex: string,
+  customColor: string | null,
+  furShellConfig: FurShellConfig,
+  resources: UpgradedMeshResources,
+  skinType: PlushieSkinType = 'fur',
+): void {
+  if (Array.isArray(mesh.material)) {
+    mesh.material = mesh.material.map((m, idx) =>
+      upgradeSinglePlushieMaterial(m, mesh, baseHex, customColor, furShellConfig, resources, skinType, idx === 0),
+    );
+    return;
+  }
+  mesh.material = upgradeSinglePlushieMaterial(
+    mesh.material,
+    mesh,
+    baseHex,
+    customColor,
+    furShellConfig,
+    resources,
+    skinType,
+    true,
+  );
 }
 
 export function upgradeSkinnedMeshMaterial(

@@ -17,10 +17,10 @@ function makeFraming(overrides: Partial<GroupFramingInput> = {}): GroupFramingIn
 }
 
 /**
- * Computes the world point on the horizontal plane y = 0.9 that the camera's
+ * Computes the world point on the horizontal plane y = 0.55 that the camera's
  * forward ray intersects, verifying where the camera is actually looking.
  */
-function getCameraLookAtOnPlane(camera: THREE.PerspectiveCamera, planeY = 0.9): THREE.Vector3 {
+function getCameraLookAtOnPlane(camera: THREE.PerspectiveCamera, planeY = 0.55): THREE.Vector3 {
   camera.updateMatrixWorld();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   const t = (planeY - camera.position.y) / dir.y;
@@ -50,21 +50,19 @@ describe('StageCamera player-centric clamped framing (Phase 3 Task 7)', () => {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
 
-    const lookPoint = getCameraLookAtOnPlane(camera, 0.9);
-    // Expected target is (3.6, 0.9, 2.16) — NOT pinned near origin (0.4 * 3.6 = 1.44)!
-    expect(lookPoint.x).toBeGreaterThan(3.0);
-    expect(lookPoint.z).toBeGreaterThan(1.7);
-    expect(Math.hypot(lookPoint.x - 3.6, lookPoint.z - 2.16)).toBeLessThan(0.5);
+    const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
+    // Clamped gently around arena center: clamp(3.6 * 0.2, -1.1, 1.1) = 0.72, clamp(2.16 * 0.2, -0.9, 0.9) = 0.432
+    expect(lookPoint.x).toBeGreaterThan(0.5);
+    expect(lookPoint.x).toBeLessThanOrEqual(1.15);
+    expect(lookPoint.z).toBeGreaterThan(0.25);
+    expect(lookPoint.z).toBeLessThanOrEqual(0.95);
   });
 
-  it('camera clamps group centroid pull within 4.5m of local player', () => {
+  it('camera clamps group centroid pull within arena-centered bounds', () => {
     const cam = new StageCamera();
     const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120);
     cam.startMatchIntro(true);
 
-    // Local player at (5, 0), opponent way out at (-55, 0) -> groupMid = (-25, 0)
-    // Unclamped 0.72*5 + 0.28*(-25) = 3.6 - 7.0 = -3.4 (8.4m away from focus!)
-    // Clamped to MAX_FOCUS_OFFSET = 4.5m -> targetX = 5 - 4.5 = 0.5
     const input = makeFraming({
       minX: -55,
       maxX: 5,
@@ -80,9 +78,9 @@ describe('StageCamera player-centric clamped framing (Phase 3 Task 7)', () => {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
 
-    const lookPoint = getCameraLookAtOnPlane(camera, 0.9);
-    expect(lookPoint.x).toBeGreaterThanOrEqual(0.45);
-    expect(Math.hypot(lookPoint.x - 5, lookPoint.z - 0)).toBeLessThanOrEqual(4.55);
+    const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
+    expect(Math.abs(lookPoint.x)).toBeLessThanOrEqual(1.15);
+    expect(Math.abs(lookPoint.z)).toBeLessThanOrEqual(0.95);
   });
 
   it('camera zooms in for 1v1 close fight and zooms out for wide 8-player spread', () => {
@@ -158,19 +156,19 @@ describe('StageCamera Spectate Follow Mode (Task 5)', () => {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
 
-    const lookPoint = getCameraLookAtOnPlane(camera, 0.9);
-    expect(lookPoint.x).toBeLessThan(-3.1);
-    expect(lookPoint.z).toBeGreaterThan(1.6);
-    expect(Math.hypot(lookPoint.x - -3.69, lookPoint.z - 2.05)).toBeLessThan(0.45);
+    const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
+    expect(lookPoint.x).toBeLessThan(-0.5);
+    expect(lookPoint.x).toBeGreaterThanOrEqual(-1.15);
+    expect(lookPoint.z).toBeGreaterThan(0.25);
 
-    // Updating spectate coords dynamically shifts the camera to the new survivor position
+    // Updating spectate coords dynamically shifts the camera toward the new survivor side
     cam.setSpectateFocusCoords(4.0, -3.0);
     for (let i = 0; i < 80; i += 1) {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
-    const movedLookPoint = getCameraLookAtOnPlane(camera, 0.9);
-    expect(movedLookPoint.x).toBeGreaterThan(2.6);
-    expect(movedLookPoint.z).toBeLessThan(-1.8);
+    const movedLookPoint = getCameraLookAtOnPlane(camera, 0.55);
+    expect(movedLookPoint.x).toBeGreaterThan(0.45);
+    expect(movedLookPoint.z).toBeLessThan(-0.3);
   });
 
   it('clearing spectate target returns camera focus to local player', () => {
@@ -193,17 +191,17 @@ describe('StageCamera Spectate Follow Mode (Task 5)', () => {
     for (let i = 0; i < 60; i += 1) {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
-    expect(getCameraLookAtOnPlane(camera, 0.9).x).toBeLessThan(-3.0);
+    expect(getCameraLookAtOnPlane(camera, 0.55).x).toBeLessThan(-0.5);
 
-    // Clear spectate target -> returns smoothly to local player at (5, 3) => (3.6, 2.16)
+    // Clear spectate target -> returns smoothly toward local player side
     cam.setSpectateTarget(null);
     expect(cam.getSpectateTarget()).toBeNull();
 
     for (let i = 0; i < 80; i += 1) {
       cam.updateMatch(camera, 1 / 60, input, new THREE.Vector3());
     }
-    const restoredLook = getCameraLookAtOnPlane(camera, 0.9);
-    expect(restoredLook.x).toBeGreaterThan(3.0);
-    expect(restoredLook.z).toBeGreaterThan(1.7);
+    const restoredLook = getCameraLookAtOnPlane(camera, 0.55);
+    expect(restoredLook.x).toBeGreaterThan(0.5);
+    expect(restoredLook.z).toBeGreaterThan(0.25);
   });
 });

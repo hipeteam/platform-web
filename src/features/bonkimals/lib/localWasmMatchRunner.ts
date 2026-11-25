@@ -1,5 +1,6 @@
 import type { MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { buildHudFromRoomSnapshot } from '../hooks/useRoomMatchLoop';
+import { interpolateSnapshots } from '../hooks/useSnapshotInterpolation';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
 import type {
   BMGameMode,
@@ -186,14 +187,30 @@ export interface LocalWasmStepOutput {
   events: SimEventLike[];
 }
 
+interface PlayerCustomMeta {
+  plushieId: string;
+  color: string | null;
+  accessory: string;
+}
+
 function simSnapshotToRoomSnapshot(
   sim: SimSnapshotWire,
   maxRounds: number,
+  metaById: ReadonlyMap<string, PlayerCustomMeta>,
 ): RoomSnapshot {
-  const players = Object.values(sim.players ?? {});
+  const players = Object.values(sim.players ?? {}).map((p) => {
+    const meta = metaById.get(p.id);
+    if (!meta) return p;
+    return {
+      ...p,
+      plushie_type: p.plushie_type || meta.plushieId,
+      color: p.color ?? meta.color,
+      accessory: p.accessory && p.accessory !== 'none' ? p.accessory : meta.accessory,
+    };
+  });
   return {
     room_code: 'LOCAL',
-    mode: sim.mode,
+    mode: 'plushie_knockout',
     map_id: sim.map_id,
     phase: sim.phase,
     tick: sim.tick,
@@ -208,14 +225,14 @@ function simSnapshotToRoomSnapshot(
     podium: sim.podium ?? [],
     winner_id: sim.winner_id ?? null,
     team_mode: sim.team_mode,
-    safe_color: sim.safe_color ?? null,
-    safe_icon: sim.safe_icon ?? null,
-    tile_grid: sim.tile_grid ?? null,
-    giant_candy: sim.giant_candy ?? null,
+    safe_color: null,
+    safe_icon: null,
+    tile_grid: null,
+    giant_candy: null,
     team_scores: sim.team_scores ?? [0, 0],
     knockout_zone: sim.knockout_zone ?? null,
-    active_chaos_card: sim.active_chaos_card ?? null,
-    party_cup_standings: sim.party_cup_standings ?? [],
+    active_chaos_card: null,
+    party_cup_standings: [],
   };
 }
 
@@ -366,28 +383,33 @@ export class LocalWasmMatchRunner {
   private world: WasmLocalWorld | null;
   private readonly localPlayerId: string;
   private readonly maxRounds: number;
+  private readonly playerMetaById: Map<string, PlayerCustomMeta>;
   private accumulatorSec = 0;
   private tick = 0;
   private sequence = 0;
   private disposed = false;
   private input = { dx: 0, dy: 0, flags: 0, lookYaw: 0 };
-  private lastOutput: LocalWasmStepOutput | null = null;
+  private prevSnap: RoomSnapshot | null = null;
+  private currSnap: RoomSnapshot | null = null;
+  private lastHud: MatchHudSnapshot | null = null;
 
   private constructor(
     world: WasmLocalWorld,
     localPlayerId: string,
     maxRounds: number,
+    playerMetaById: Map<string, PlayerCustomMeta>,
   ) {
     this.world = world;
     this.localPlayerId = localPlayerId;
     this.maxRounds = maxRounds;
+    this.playerMetaById = playerMetaById;
   }
 
   static async create(config: LocalWasmMatchConfig): Promise<LocalWasmMatchRunner> {
-    const maxRounds = Math.max(1, Math.min(9, config.maxRounds ?? 5));
+    const maxRounds = Math.max(1, Math.min(9, config.maxRounds ?? 3));
     const roundDuration = config.roundDurationSec ?? DEFAULT_PARTY_ROUND_DURATION_SEC;
     const teamMode = Boolean(config.teamMode);
-    const botDifficulty = config.botDifficulty ?? 'medium';
+    const botDifficulty = config.botDifficulty ?? 'normal';
     const seed = config.seed ?? BigInt(Date.now() & 0x7fffffff);
 
     let world: WasmLocalWorld;
@@ -399,7 +421,7 @@ export class LocalWasmMatchRunner {
         await mod.default();
       }
       world = mod.WasmWorld.new_with_mode(
-        modeToU8(config.mode),
+        modeToU8('plushie_knockout'),
         mapIdToU8(config.mapId),
         maxRounds,
         roundDuration,
@@ -407,11 +429,8 @@ export class LocalWasmMatchRunner {
         teamMode,
       );
     } catch {
-      const fallbackMode = (Object.prototype.hasOwnProperty.call(MODE_INDEX, config.mode)
-        ? config.mode
-        : 'plushie_knockout') as BMGameMode;
       world = createHeadlessWasmLocalWorld(
-        fallbackMode,
+        'plushie_knockout',
         config.mapId as BMMapId,
         roundDuration,
         teamMode,
@@ -420,15 +439,16 @@ export class LocalWasmMatchRunner {
 
     let nextBotSlot = 2;
     let localPlayerUuid = deterministicSlotUuid(1);
+    const playerMetaById = new Map<string, PlayerCustomMeta>();
 
     const total = Math.max(1, config.players.length);
-    const spawnRadius = total > 1 ? 2.8 : 0;
+    const spawnRadius = total > 1 ? 3.0 : 0;
 
     try {
       config.players.forEach((p, idx) => {
         const angle = (idx / total) * Math.PI * 2;
         const sx = Math.cos(angle) * spawnRadius;
-        const sy = 1.5;
+        const sy = 1.08;
         const sz = Math.sin(angle) * spawnRadius;
 
         const isLocal = Boolean(p.isLocal || (config.meId && p.id === config.meId));
@@ -442,6 +462,12 @@ export class LocalWasmMatchRunner {
           resolvedUuid = deterministicSlotUuid(nextBotSlot);
           nextBotSlot += 1;
         }
+
+        playerMetaById.set(resolvedUuid, {
+          plushieId: p.plushieId,
+          color: p.color ?? null,
+          accessory: p.accessory ?? 'none',
+        });
 
         if (p.isBot) {
           world.add_bot(resolvedUuid, p.name, p.plushieId, botDifficulty, sx, sy, sz);
@@ -477,7 +503,7 @@ export class LocalWasmMatchRunner {
       throw err;
     }
 
-    return new LocalWasmMatchRunner(world, localPlayerUuid, maxRounds);
+    return new LocalWasmMatchRunner(world, localPlayerUuid, maxRounds, playerMetaById);
   }
 
   getLocalPlayerId(): string {
@@ -505,7 +531,6 @@ export class LocalWasmMatchRunner {
     }
 
     const events: SimEventLike[] = [];
-    let latestSnapshot: SimSnapshotWire | null = null;
 
     for (let i = 0; i < ticks; i += 1) {
       this.tick += 1;
@@ -526,35 +551,42 @@ export class LocalWasmMatchRunner {
 
       const raw = this.world.step_with_events(inputsJson);
       const parsed = JSON.parse(raw) as WasmStepResultWire;
-      latestSnapshot = parsed.snapshot;
+      const nextSnap = simSnapshotToRoomSnapshot(parsed.snapshot, this.maxRounds, this.playerMetaById);
+      const samePhaseAndRound =
+        this.currSnap !== null &&
+        this.currSnap.phase === nextSnap.phase &&
+        this.currSnap.round_number === nextSnap.round_number;
+      this.prevSnap = samePhaseAndRound ? this.currSnap : nextSnap;
+      this.currSnap = nextSnap;
       if (Array.isArray(parsed.events) && parsed.events.length > 0) {
         events.push(...parsed.events);
       }
     }
 
-    if (!latestSnapshot) {
-      if (this.lastOutput) {
-        return {
-          liveFrame: this.lastOutput.liveFrame,
-          hud: this.lastOutput.hud,
-          events: [],
-        };
-      }
+    if (!this.currSnap) {
       if (typeof this.world.get_snapshot === 'function') {
-        latestSnapshot = JSON.parse(this.world.get_snapshot()) as SimSnapshotWire;
+        const rawSnap = JSON.parse(this.world.get_snapshot()) as SimSnapshotWire;
+        this.currSnap = simSnapshotToRoomSnapshot(rawSnap, this.maxRounds, this.playerMetaById);
+        this.prevSnap = this.currSnap;
       } else {
         return null;
       }
     }
 
-    const roomSnap = simSnapshotToRoomSnapshot(latestSnapshot, this.maxRounds);
-    const liveFrame = mapRoomSnapshotToLiveFrame(roomSnap, this.localPlayerId);
-    liveFrame.isOnline = false;
-    const hud = buildHudFromRoomSnapshot(roomSnap, this.localPlayerId);
+    const alpha = Math.max(0, Math.min(1, this.accumulatorSec / FIXED_TIMESTEP_SEC));
+    const renderSnap =
+      this.prevSnap && this.prevSnap !== this.currSnap
+        ? interpolateSnapshots(this.prevSnap, this.currSnap, alpha)
+        : this.currSnap;
 
-    const output: LocalWasmStepOutput = { liveFrame, hud, events };
-    this.lastOutput = output;
-    return output;
+    const liveFrame = mapRoomSnapshotToLiveFrame(renderSnap, this.localPlayerId);
+    const hud =
+      ticks > 0 || !this.lastHud
+        ? buildHudFromRoomSnapshot(this.currSnap, this.localPlayerId)
+        : this.lastHud;
+    this.lastHud = hud;
+
+    return { liveFrame, hud, events };
   }
 
   dispose(): void {
@@ -568,6 +600,8 @@ export class LocalWasmMatchRunner {
       }
       this.world = null;
     }
-    this.lastOutput = null;
+    this.prevSnap = null;
+    this.currSnap = null;
+    this.lastHud = null;
   }
 }

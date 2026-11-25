@@ -65,19 +65,19 @@ export class PlushieRigV2 implements Plushie3DRig {
   readonly group = new THREE.Group();
   get head(): THREE.Object3D { return this.bonesByName.head ?? this.fallbackRig?.head ?? this.group; }
   get torso(): THREE.Object3D { return this.bonesByName.pelvis ?? this.activeRoot ?? this.fallbackRig?.torso ?? this.group; }
-  get belly(): THREE.Object3D { return this.bonesByName.fx_belly ?? this.bonesByName.spine ?? this.fallbackRig?.belly ?? this.group; }
+  get belly(): THREE.Object3D { return this.bonesByName.fx_belly ?? this.bonesByName.spine_02 ?? this.bonesByName.spine_01 ?? this.bonesByName.spine ?? this.fallbackRig?.belly ?? this.group; }
   get snout(): THREE.Object3D | null { return this.namedNodes.Snout ?? this.bonesByName.head ?? this.fallbackRig?.snout ?? null; }
-  get leftEar(): THREE.Object3D | null { return this.bonesByName.fx_ear_l ?? this.fallbackRig?.leftEar ?? null; }
-  get rightEar(): THREE.Object3D | null { return this.bonesByName.fx_ear_r ?? this.fallbackRig?.rightEar ?? null; }
+  get leftEar(): THREE.Object3D | null { return this.bonesByName.ear_l ?? this.bonesByName.fx_ear_l ?? this.fallbackRig?.leftEar ?? null; }
+  get rightEar(): THREE.Object3D | null { return this.bonesByName.ear_r ?? this.bonesByName.fx_ear_r ?? this.fallbackRig?.rightEar ?? null; }
   get leftArm(): THREE.Object3D { return this.bonesByName.upper_arm_l ?? this.fallbackRig?.leftArm ?? this.group; }
   get rightArm(): THREE.Object3D { return this.bonesByName.upper_arm_r ?? this.fallbackRig?.rightArm ?? this.group; }
-  get leftFoot(): THREE.Object3D { return this.bonesByName.thigh_l ?? this.fallbackRig?.leftFoot ?? this.group; }
-  get rightFoot(): THREE.Object3D { return this.bonesByName.thigh_r ?? this.fallbackRig?.rightFoot ?? this.group; }
-  get tail(): THREE.Object3D { return this.bonesByName.fx_tail_1 ?? this.fallbackRig?.tail ?? this.group; }
-  get leftEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.LeftEye ?? this.bonesByName.head ?? this.fallbackRig?.leftEye ?? this.group; }
-  get rightEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.RightEye ?? this.bonesByName.head ?? this.fallbackRig?.rightEye ?? this.group; }
-  get leftBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_l ?? this.fallbackRig?.leftBlush ?? this.group; }
-  get rightBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_r ?? this.fallbackRig?.rightBlush ?? this.group; }
+  get leftFoot(): THREE.Object3D { return this.bonesByName.foot_l ?? this.bonesByName.thigh_l ?? this.fallbackRig?.leftFoot ?? this.group; }
+  get rightFoot(): THREE.Object3D { return this.bonesByName.foot_r ?? this.bonesByName.thigh_r ?? this.fallbackRig?.rightFoot ?? this.group; }
+  get tail(): THREE.Object3D { return this.bonesByName.tail_01 ?? this.bonesByName.fx_tail_1 ?? this.fallbackRig?.tail ?? this.group; }
+  get leftEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.socket_eyes ?? this.namedNodes.LeftEye ?? this.bonesByName.head ?? this.fallbackRig?.leftEye ?? this.group; }
+  get rightEye(): THREE.Object3D { return this.bonesByName.socket_eyes ?? this.namedNodes.socket_eyes ?? this.namedNodes.RightEye ?? this.bonesByName.head ?? this.fallbackRig?.rightEye ?? this.group; }
+  get leftBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_l ?? this.bonesByName.head ?? this.fallbackRig?.leftBlush ?? this.group; }
+  get rightBlush(): THREE.Object3D { return this.bonesByName.fx_cheek_r ?? this.bonesByName.head ?? this.fallbackRig?.rightBlush ?? this.group; }
   readonly backAccessory = null;
   readonly accessoryGroup = new THREE.Group();
   readonly dizzyStars: THREE.Group | null = null;
@@ -265,9 +265,9 @@ export class PlushieRigV2 implements Plushie3DRig {
         rightArm: this.bonesByName.upper_arm_r ?? null,
         leftFoot: this.bonesByName.thigh_l ?? null,
         rightFoot: this.bonesByName.thigh_r ?? null,
-        leftEar: this.bonesByName.fx_ear_l ?? null,
-        rightEar: this.bonesByName.fx_ear_r ?? null,
-        tail: this.bonesByName.fx_tail_1 ?? null,
+        leftEar: this.bonesByName.ear_l ?? this.bonesByName.fx_ear_l ?? null,
+        rightEar: this.bonesByName.ear_r ?? this.bonesByName.fx_ear_r ?? null,
+        tail: this.bonesByName.tail_01 ?? this.bonesByName.fx_tail_1 ?? null,
       };
       const poseInput: ProceduralPoseInput = {
         actionState,
@@ -509,7 +509,12 @@ export class PlushieRigV2 implements Plushie3DRig {
     const res = { ownedMaterials: this.ownedMaterials, furShellHandles: this.furShellHandles };
     const bodyMeshes: THREE.Mesh[] = [];
     cloned.traverse((obj) => {
-      if (obj.name) this.namedNodes[obj.name] = obj;
+      if (obj.name) {
+        this.namedNodes[obj.name] = obj;
+        if (obj.name.startsWith('socket_')) {
+          this.bonesByName[obj.name] = obj;
+        }
+      }
       if (obj instanceof THREE.Bone) {
         this.bonesByName[obj.name] = obj;
       } else if (obj instanceof THREE.Mesh) {
@@ -554,11 +559,25 @@ export class PlushieRigV2 implements Plushie3DRig {
       cloned.add(this.accessoryGroup);
     }
 
+    // Cross-alias canonical 28-bone extremities and legacy Tier-2 spring/socket names
+    // so VerletSpringSolver, weapon/accessory sockets, and callers work on both 28-bone & legacy GLBs.
+    if (this.bonesByName.ear_l && !this.bonesByName.fx_ear_l) this.bonesByName.fx_ear_l = this.bonesByName.ear_l;
+    if (this.bonesByName.ear_r && !this.bonesByName.fx_ear_r) this.bonesByName.fx_ear_r = this.bonesByName.ear_r;
+    if (this.bonesByName.tail_01 && !this.bonesByName.fx_tail_1) this.bonesByName.fx_tail_1 = this.bonesByName.tail_01;
+    if (this.bonesByName.tail_02 && !this.bonesByName.fx_tail_2) this.bonesByName.fx_tail_2 = this.bonesByName.tail_02;
+    if (this.bonesByName.foot_l && !this.bonesByName.fx_foot_l) this.bonesByName.fx_foot_l = this.bonesByName.foot_l;
+    if (this.bonesByName.foot_r && !this.bonesByName.fx_foot_r) this.bonesByName.fx_foot_r = this.bonesByName.foot_r;
+    if (this.bonesByName.hand_l && !this.bonesByName.socket_hand_l) this.bonesByName.socket_hand_l = this.bonesByName.hand_l;
+    if (this.bonesByName.hand_r && !this.bonesByName.socket_hand_r) this.bonesByName.socket_hand_r = this.bonesByName.hand_r;
+    if (this.bonesByName.spine_02 && !this.bonesByName.fx_belly) this.bonesByName.fx_belly = this.bonesByName.spine_02;
+
     this.bones = {
       torso: this.bonesByName.pelvis ?? cloned, head: this.bonesByName.head,
       left_arm: this.bonesByName.upper_arm_l, right_arm: this.bonesByName.upper_arm_r,
       left_foot: this.bonesByName.thigh_l, right_foot: this.bonesByName.thigh_r,
-      ear_left: this.bonesByName.fx_ear_l, ear_right: this.bonesByName.fx_ear_r, tail: this.bonesByName.fx_tail_1,
+      ear_left: this.bonesByName.ear_l ?? this.bonesByName.fx_ear_l,
+      ear_right: this.bonesByName.ear_r ?? this.bonesByName.fx_ear_r,
+      tail: this.bonesByName.tail_01 ?? this.bonesByName.fx_tail_1,
     };
 
     this.captureRestPoses();
@@ -580,9 +599,9 @@ export class PlushieRigV2 implements Plushie3DRig {
       this.bonesByName.upper_arm_r,
       this.bonesByName.thigh_l,
       this.bonesByName.thigh_r,
-      this.bonesByName.fx_ear_l,
-      this.bonesByName.fx_ear_r,
-      this.bonesByName.fx_tail_1,
+      this.bonesByName.ear_l ?? this.bonesByName.fx_ear_l,
+      this.bonesByName.ear_r ?? this.bonesByName.fx_ear_r,
+      this.bonesByName.tail_01 ?? this.bonesByName.fx_tail_1,
       this.namedNodes.LeftEye,
       this.namedNodes.RightEye,
     ];

@@ -58,14 +58,15 @@ function withProviders(node: React.ReactElement): React.ReactElement {
   );
 }
 
-describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
-  it('renders BonkimalsLobbyPage Home with all 5 primary actions and safe listBonkimalsRooms fallback', async () => {
+describe('Bonkimals Party Animals 4-Screen Flow', () => {
+  it('Screen 1: renders BonkimalsLobbyPage 3D Locker Home with primary CTAs and safe listBonkimalsRooms fallback', async () => {
     const html = renderToStaticMarkup(withProviders(<BonkimalsLobbyPage />));
     expect(html).toContain('bonkimals-home-quick-play');
     expect(html).toContain('bonkimals-home-create-room');
     expect(html).toContain('bonkimals-home-rooms-btn');
     expect(html).toContain('bonkimals-home-roster-btn');
     expect(html).toContain('bonkimals-tutorial-btn');
+    expect(html).toContain('bonkimals-locker-dock');
 
     const getSpy = vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('Network offline'));
     const rooms = await listBonkimalsRooms();
@@ -73,7 +74,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
     getSpy.mockRestore();
   });
 
-  it('renders PlushieRosterModal with all 8 plushie species and stat bars', () => {
+  it('renders PlushieRosterModal with all playable plushie species and stat bars', () => {
     const html = renderToStaticMarkup(
       withProviders(
         <PlushieRosterModal
@@ -91,12 +92,15 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
     expect(html).toContain('/5');
   });
 
-  it('locks LobbySettingsPanel to Arena-only mode with 6 arena maps, round options 3/5/6, and waiting roster slots', () => {
-    expect(ROOM_MODE_OPTIONS).toHaveLength(4);
-    expect(ROOM_MODE_OPTIONS.map((o) => o.id)).toEqual([
-      'plushie_knockout', 'color_rush', 'gummy_candy_rush', 'party_cup',
+  it('Screen 2: locks LobbySettingsPanel to Last Stand First-to-3-Crowns with 4 signature arenas and waiting roster slots', () => {
+    expect(ROOM_MODE_OPTIONS).toHaveLength(1);
+    expect(ROOM_MODE_OPTIONS[0].id).toBe('plushie_knockout');
+    expect(ARENA_MAP_IDS).toEqual([
+      'steaming_dimsum_table',
+      'cotton_peaks',
+      'floating_ducky_tub',
+      'bouncy_arena',
     ]);
-    expect(ARENA_MAP_IDS).toHaveLength(12);
 
     const html = renderToStaticMarkup(
       withProviders(
@@ -122,30 +126,20 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
           selectedPlushieId="bo"
           selectedColor={null}
           selectedAccessory="none"
-          selectedLobbyMode="plushie_knockout"
           selectedMapId="steaming_dimsum_table"
           teamMode={false}
-          botCount={3}
+          botCount={5}
           botDifficulty="normal"
-          skillsEnabled
-          meshStyle="3d-glb"
-          reducedMotion={false}
           mobileTab="match"
           roomCode="BOT-PARTY"
-          maxRounds={5}
-          chaosEnabled
           onMobileTabChange={() => undefined}
           onSelectPlushie={() => undefined}
           onSelectColor={() => undefined}
           onSelectAccessory={() => undefined}
-          onSelectMode={() => undefined}
           onSelectMap={() => undefined}
-          onSelectMaxRounds={() => undefined}
-          onToggleChaos={() => undefined}
           onToggleTeamMode={() => undefined}
           onSelectTeam={() => undefined}
           onConfigureBots={() => undefined}
-          onToggleSkills={() => undefined}
           onStart={() => undefined}
           onReady={() => undefined}
         />,
@@ -154,17 +148,15 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
 
     expect(html).toContain('bonkimals-arena-mode-badge');
     expect(html).toContain('lobby-copy-room-code');
-    expect(html).toContain('lobby-rounds-3');
-    expect(html).toContain('lobby-rounds-5');
-    expect(html).toContain('lobby-rounds-6');
     expect(html).toContain('lobby-roster-slot-0');
-    expect(html).toContain('lobby-roster-slot-3');
+    expect(html).toContain('lobby-roster-slot-5');
+    expect(html).toContain('bonkimals-start-match-btn');
     expect(html).not.toContain('Sàn Màu');
     expect(html).not.toContain('Tranh Kẹo');
     expect(html).not.toContain('Party Cup');
   });
 
-  it('renders CountdownOverlay (3..1 + BONK!), Live Scoreboard, Kill-Feed, Round Banner, and ResultsPodium', () => {
+  it('Screen 3 & 4: renders CountdownOverlay, Minimalist Match HUD, Round Banner, and 3D Championship Podium overlay', () => {
     const cd3 = renderToStaticMarkup(withProviders(<CountdownOverlay remaining={2.4} />));
     expect(cd3).toContain('bonkimals-countdown-overlay');
     expect(cd3).toContain('3');
@@ -202,7 +194,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
       grabLeft: false,
       grabRight: false,
       aliveCount: 3,
-      totalCount: 4,
+      totalCount: 6,
       killFeed,
       playerRoster: [
         { id: 'guest_player', name: 'Bạn', plushieId: 'bo', score: 10, roundWins: 1, eliminated: false, dizzy: 0 },
@@ -248,21 +240,53 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
     expect(hudHtml).toContain('bonkimals-desktop-key-hints');
     expect(hudHtml).not.toContain('bonkimals-touch-hud');
 
+    // Screen 4 finished overlay leaves center open for 3D Podium
+    const finishedHtml = renderToStaticMarkup(
+      withProviders(
+        <MatchHudOverlay
+          vi
+          hud={{ ...hud, phase: 'FINISHED' }}
+          meId="guest_player"
+          busy={null}
+          skillsEnabled
+          reducedMotion={false}
+          selectedPlushieId="bo"
+          selectedColor={null}
+          selectedAccessory="none"
+          emoteWheelOpen={false}
+          recentEmote={null}
+          chargeProgress={0}
+          inputModeOverride="desktop"
+          onJoystickMove={() => undefined}
+          onTriggerAction={() => undefined}
+          onHoldAction={() => undefined}
+          onToggleEmoteWheel={() => undefined}
+          onSelectEmote={() => undefined}
+          onCloseEmoteWheel={() => undefined}
+          onQuickRematch={() => undefined}
+          onRestart={() => undefined}
+          onBackToLobby={() => undefined}
+        />,
+      ),
+    );
+    expect(finishedHtml).toContain('bonkimals-podium-overlay');
+    expect(finishedHtml).toContain('bonkimals-champion-banner');
+    expect(finishedHtml).toContain('NHÀ VÔ ĐỊCH ĐẤU TRƯỜNG');
+    expect(finishedHtml).toContain('bonkimals-podium-rematch-btn');
+    expect(finishedHtml).toContain('bonkimals-podium-lobby-btn');
+
     const bannerHtml = renderToStaticMarkup(
       withProviders(
         <PhaseBanner
           state="RESOLVE"
-          safeColor={null}
           roundNumber={1}
           roundWinnerName="Bạn"
-          activeChaosCard={{ id: 'low_gravity', name: 'Low Gravity', description: 'Float', rarity: 'rare' }}
           vi
         />,
       ),
     );
     expect(bannerHtml).toContain('bonkimals-round-banner');
     expect(bannerHtml).toContain('Bạn');
-    expect(bannerHtml).toContain('Low Gravity');
 
     const podiumHtml = renderToStaticMarkup(
       withProviders(
@@ -270,7 +294,7 @@ describe('Bonkimals Phase E: 10 Screens & Arena-Only Flow', () => {
           arenaMode
           myPlayerId="guest_player"
           placements={[
-            { player_id: 'guest_player', display_name: 'Bạn', score: 25, safe_rounds: 2, rank: 1 },
+            { player_id: 'guest_player', display_name: 'Bạn', score: 25, safe_rounds: 3, rank: 1 },
             { player_id: 'bot_1', display_name: 'Mochi Bot', score: 10, safe_rounds: 1, rank: 2 },
           ]}
         />,

@@ -12,26 +12,16 @@ import {
   type HCRoomPlayer,
 } from '../../types';
 
+/** Official 4 Signature Party Animals Last Stand Arenas. */
 export const ARENA_MAP_IDS: ReadonlyArray<HCMapId> = [
   'steaming_dimsum_table',
-  'floating_ducky_tub',
-  'gummy_spring_box',
-  'tet_candy_tray',
-  'boba_milk_tea_factory',
-  'toy_train_station',
-  'velvet_valley',
-  'sweet_canyon',
-  'marshmallow_maze',
-  'gummy_plains',
   'cotton_peaks',
+  'floating_ducky_tub',
   'bouncy_arena',
 ];
 
 export const ROOM_MODE_OPTIONS: ReadonlyArray<{ id: HCRoomModeChoice; label: string; viLabel: string }> = [
-  { id: 'plushie_knockout', label: 'Arena Knockout', viLabel: 'Đấu Trường' },
-  { id: 'color_rush', label: 'Color Rush', viLabel: 'Sàn Đổi Màu' },
-  { id: 'gummy_candy_rush', label: 'Gummy Candy Rush', viLabel: 'Kẹo Dẻo Rush' },
-  { id: 'party_cup', label: 'Party Cup', viLabel: 'Cúp Tiệc Tùng' },
+  { id: 'plushie_knockout', label: 'Last Stand (First to 3 👑)', viLabel: 'Đấu Trường (Đua 3 👑)' },
 ];
 
 export interface PlushieStatBars {
@@ -78,26 +68,12 @@ export function getMapHazardBadge(mapId: string, vi: boolean): string {
   switch (mapId) {
     case 'steaming_dimsum_table':
       return vi ? '💨 Hơi nước đẩy' : '💨 Steam Push';
+    case 'cotton_peaks':
+      return vi ? '🧊 Băng trơn · Nước dâng' : '🧊 Slippery Ice · Rising Water';
     case 'floating_ducky_tub':
       return vi ? '🌊 Sóng bập bênh' : '🌊 Rocking Waves';
-    case 'slippery_ice_breaker':
-    case 'cotton_peaks':
-      return vi ? '🧊 Băng trơn' : '🧊 Slippery Ice';
-    case 'boba_milk_tea_factory':
-      return vi ? '⚙️ Băng chuyền' : '⚙️ Conveyor Belt';
-    case 'sweet_canyon':
-    case 'marshmallow_maze':
-      return vi ? '🍮 Kẹo dính' : '🍮 Sticky Slime';
     case 'bouncy_arena':
-    case 'gummy_spring_box':
-    case 'sky_trampoline_circus':
-      return vi ? '🎈 Đệm bật nảy' : '🎈 Bouncy Pads';
-    case 'toy_train_station':
-      return vi ? '🚂 Tàu hỏa cản đường' : '🚂 Toy Train Hazard';
-    case 'tet_candy_tray':
-      return vi ? '🏮 Khay mứt xoay' : '🏮 Spinning Tray';
-    case 'gummy_plains':
-      return vi ? '🌈 Sàn màu sụp' : '🌈 Color Drop Tiles';
+      return vi ? '🎈 Đệm nhún · Mưa vũ khí' : '🎈 Bouncy Pads · Weapon Rain';
     default:
       return vi ? '⚡ Sàn hỗn chiến' : '⚡ Brawl Arena';
   }
@@ -120,36 +96,8 @@ export function pickRandomPlushieLoadout(rng: () => number = Math.random): {
   };
 }
 
-export const ROUND_COUNT_OPTIONS: readonly number[] = [3, 5, 6];
+export const ROUND_COUNT_OPTIONS: readonly number[] = [3];
 export const ROUND_DURATION_OPTIONS: readonly number[] = [60, 90, 120];
-
-export const LOBBY_PRESET_STORAGE_KEY = 'bonkimals_lobby_preset_v1';
-
-export interface LobbyPreset {
-  id: string;
-  name: string;
-  mode: HCRoomModeChoice;
-  mapId: HCMapId;
-  maxRounds: number;
-  teamMode: boolean;
-  botCount: number;
-  botDifficulty: string;
-  skillsEnabled: boolean;
-  chaosEnabled: boolean;
-}
-
-export const DEFAULT_LOBBY_PRESET: LobbyPreset = {
-  id: 'default',
-  name: 'Mặc định / Default',
-  mode: 'plushie_knockout',
-  mapId: 'steaming_dimsum_table',
-  maxRounds: 3,
-  teamMode: false,
-  botCount: 0,
-  botDifficulty: 'normal',
-  skillsEnabled: true,
-  chaosEnabled: true,
-};
 
 export const BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{ id: 'chill' | 'normal' | 'chaotic'; label: string; viLabel: string }> = [
   { id: 'chill', label: 'Chill', viLabel: 'Dễ' },
@@ -160,11 +108,11 @@ export const BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{ id: 'chill' | 'normal' | 'c
 export const PLUSHIE_SKILLS: Record<string, { name: string; viName: string; viDesc: string; desc: string }> = {
   bo: { name: 'Hip Bump', viName: 'Lướt Mông 180°', desc: 'Knocks rivals behind & beside', viDesc: 'Xoay người hất văng đối thủ' },
   miu: { name: 'Quick Pounce', viName: 'Vồ Nhanh', desc: 'Lunges forward fast', viDesc: 'Lao vồ tới phá nhịp đối thủ' },
-  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps', viDesc: 'Bật cao vượt bẫy & ô sụp' },
+  mochi: { name: 'Bunny Hop', viName: 'Nhảy Lò Xo', desc: 'Leaps high over traps', viDesc: 'Bật cao vượt bẫy & đòn đánh' },
   bep: { name: 'Sonic Quack', viName: 'Quác Sóng Âm', desc: 'Pushes rivals in 360°', viDesc: 'Phát sóng âm đẩy xung quanh' },
-  com: { name: 'Puff Shield', viName: 'Lưỡi Kéo / Phồng Má', desc: 'Pulls items or reflects bumps', viDesc: 'Phồng má đẩy hoặc kéo vật phẩm' },
+  com: { name: 'Puff Shield', viName: 'Phồng Má Đẩy', desc: 'Pulls items or reflects bumps', viDesc: 'Phồng má đẩy lùi đối thủ' },
   bong: { name: 'Fluff Roll', viName: 'Cuộn Tròn', desc: 'Rolls fast knocking rivals', viDesc: 'Lăn nhanh hất ngã đối thủ' },
-  hatde: { name: 'Tangerine Drop', viName: 'Quýt May Mắn', desc: 'Drops mini candies & peel', viDesc: 'Thả quýt kẹo nhỏ & vỏ trơn' },
+  hatde: { name: 'Tangerine Drop', viName: 'Quýt May Mắn', desc: 'Drops slippery peel', viDesc: 'Thả vỏ quýt trơn trượt' },
   bu: { name: 'Dino Stomp', viName: 'Dậm Rung Sàn', desc: 'Shockwave staggers rivals', viDesc: 'Sóng rung làm đối thủ choáng' },
   bang: { name: 'Ice Slide', viName: 'Trượt Băng', desc: 'Slides forward and bumps rivals', viDesc: 'Lướt tới và hất đối thủ phía trước' },
   suong: { name: 'Snow Puff', viName: 'Bão Tuyết', desc: 'A snowy burst pushes nearby rivals', viDesc: 'Luồng tuyết đẩy lùi đối thủ quanh mình' },
@@ -195,10 +143,15 @@ export function buildDisplayRoster(
   const result = [...players];
   const existingBots = players.filter((p) => p.is_bot).length;
   const missingBots = Math.max(0, botCount - existingBots);
+  const botPool = PLAYABLE_PLUSHIES;
   for (let i = 0; i < missingBots; i += 1) {
+    const sp = botPool[(existingBots + i + 1) % botPool.length] ?? botPool[0];
     result.push({
       player_id: `preview-bot-${i + 1}`,
-      display_name: `Bot ${existingBots + i + 1}`,
+      display_name: `${sp.name} Bot`,
+      plushie_type: sp.id,
+      color: sp.color,
+      accessory: 'none',
       is_host: false,
       ready: true,
       connected: true,
@@ -209,39 +162,6 @@ export function buildDisplayRoster(
   return result;
 }
 
-export function getMapsForLobbyMode(selectedLobbyMode: HCRoomModeChoice) {
-  if (selectedLobbyMode === 'plushie_knockout' || selectedLobbyMode === 'party_cup') {
-    return [
-      ...HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === 'plushie_knockout'),
-      ...HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode !== 'plushie_knockout'),
-    ];
-  }
-  return HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id) && m.mode === selectedLobbyMode);
-}
-
-export function loadLobbyPresets(storage?: Pick<Storage, 'getItem'>): LobbyPreset[] {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
-  if (!store) return [DEFAULT_LOBBY_PRESET];
-  try {
-    const raw = store.getItem(LOBBY_PRESET_STORAGE_KEY);
-    if (!raw) return [DEFAULT_LOBBY_PRESET];
-    const parsed = JSON.parse(raw) as LobbyPreset[];
-    return Array.isArray(parsed) && parsed.length ? [DEFAULT_LOBBY_PRESET, ...parsed] : [DEFAULT_LOBBY_PRESET];
-  } catch {
-    return [DEFAULT_LOBBY_PRESET];
-  }
-}
-
-export function saveLobbyPresets(
-  next: LobbyPreset[],
-  storage?: Pick<Storage, 'setItem'>,
-): LobbyPreset[] {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
-  if (!store) return next;
-  try {
-    store.setItem(LOBBY_PRESET_STORAGE_KEY, JSON.stringify(next.slice(1)));
-  } catch {
-    // ignore storage errors
-  }
-  return next;
+export function getMapsForLobbyMode(_selectedLobbyMode?: HCRoomModeChoice) {
+  return HC_MAPS.filter((m) => ARENA_MAP_IDS.includes(m.id));
 }

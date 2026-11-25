@@ -900,198 +900,198 @@
     "assets/bonkimals/models/bang.glb": {
       "key": "assets/bonkimals/models/bang.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bang.glb",
-      "size": 1079716,
-      "hash": "fe9bf7deec050e41359a9f0008beddda5bf95d620f1502c152423205fe6b0b0e",
-      "updatedAt": "2026-11-20T01:06:00.487Z"
+      "size": 589732,
+      "hash": "2486f32dad8e9b2aa7c4f52cc806b58f976eab6324dfbdb5605bb169942561c0",
+      "updatedAt": "2026-11-25T03:58:19.188Z"
     },
     "assets/bonkimals/models/bang_lod1.glb": {
       "key": "assets/bonkimals/models/bang_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bang_lod1.glb",
-      "size": 449116,
-      "hash": "a2aa43d1f039e9e7c8caedad680a002c8f3046b14e05ed3e107bb6ac255fac11",
-      "updatedAt": "2026-11-20T01:06:00.560Z"
+      "size": 508944,
+      "hash": "c6344e3e962c075310d8a0a097d89473dedbae5319aba62c81e311e2359dcd38",
+      "updatedAt": "2026-11-25T03:58:19.434Z"
     },
     "assets/bonkimals/models/bep_lod1.glb": {
       "key": "assets/bonkimals/models/bep_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bep_lod1.glb",
-      "size": 447132,
-      "hash": "71822c4f8f6f36323ffc1a8980d8bb13e57f97fc64a0425c6a8ec97833d8ce7d",
-      "updatedAt": "2026-11-20T01:06:00.591Z"
+      "size": 506936,
+      "hash": "800e6c512a21aea242eb2c505f03a9180b59cbb14759069affadd3bd227d6e54",
+      "updatedAt": "2026-11-25T03:58:19.395Z"
     },
     "assets/bonkimals/models/bep.glb": {
       "key": "assets/bonkimals/models/bep.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bep.glb",
-      "size": 928616,
-      "hash": "85527b4e94cfe61cddcfd05218f629a21d6a5b37422f8f9f2611dad2415ecef7",
-      "updatedAt": "2026-11-20T13:02:32.615Z"
+      "size": 589912,
+      "hash": "cc72daec9089cda04a15020fbe4e78590f7c56140d7177770b2867ef5b8635ce",
+      "updatedAt": "2026-11-25T03:58:19.390Z"
     },
     "assets/bonkimals/models/bong.glb": {
       "key": "assets/bonkimals/models/bong.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bong.glb",
-      "size": 1120320,
-      "hash": "6024d1219e2b4a64eeb3f7aa4dce955965047441c8a621359330023f818c24e9",
-      "updatedAt": "2026-11-20T13:02:33.275Z"
+      "size": 592572,
+      "hash": "18caa38f9e9e4ecb3a0d5eeed10b2b5b82a4dbb0f5e1f1969b92828c07682e81",
+      "updatedAt": "2026-11-25T03:58:19.828Z"
     },
     "assets/bonkimals/models/bo.glb": {
       "key": "assets/bonkimals/models/bo.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bo.glb",
-      "size": 1115304,
-      "hash": "c2d0b8c4f79e2cb739bdbaff29753384e0320c776f20493699b78e2a2b67c137",
-      "updatedAt": "2026-11-20T13:02:32.909Z"
+      "size": 597416,
+      "hash": "a1f7ca85f75b90a014f8b6e1b828586353284423082fb8f5941ede6f07572703",
+      "updatedAt": "2026-11-25T03:58:19.420Z"
     },
     "assets/bonkimals/models/bong_lod1.glb": {
       "key": "assets/bonkimals/models/bong_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bong_lod1.glb",
-      "size": 448300,
-      "hash": "ad21fdedc0d1cd8d74c7624d5da3f69c055ec93ca00ef1b12a7f4204d371157a",
-      "updatedAt": "2026-11-20T01:06:00.856Z"
+      "size": 508104,
+      "hash": "0c06b3ed2cb9277b9bb8085486361494f1d4117124ffaedce02d68b2243c8fcc",
+      "updatedAt": "2026-11-25T03:58:19.783Z"
     },
     "assets/bonkimals/models/bot.glb": {
       "key": "assets/bonkimals/models/bot.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bot.glb",
-      "size": 584908,
-      "hash": "5e76f290c30d4373022370fb0dc1a4b1c454d9ba646be9a6f200fd4d80e279d5",
-      "updatedAt": "2026-11-20T01:06:00.940Z"
+      "size": 587480,
+      "hash": "e0d71ed59e67531cb953e65a448737e5cf9cdd53f4258771d2c9b6e21542147d",
+      "updatedAt": "2026-11-25T03:58:19.882Z"
     },
     "assets/bonkimals/models/bot_lod1.glb": {
       "key": "assets/bonkimals/models/bot_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bot_lod1.glb",
-      "size": 447796,
-      "hash": "36c96b7af10a4e08959ab80809de8292781b5e436add80fee27985b9eeeea0bb",
-      "updatedAt": "2026-11-20T01:06:00.980Z"
+      "size": 507536,
+      "hash": "8dfcdcbd90dbf004326b77889154c94645a3653291e8ddb29c3780a2955bc8bf",
+      "updatedAt": "2026-11-25T03:58:19.799Z"
     },
     "assets/bonkimals/models/bu.glb": {
       "key": "assets/bonkimals/models/bu.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bu.glb",
-      "size": 1087848,
-      "hash": "fd2fb2782daf86ee9db7c6667d7b10d370ebccb853ea705424211ab8396ad206",
-      "updatedAt": "2026-11-20T13:02:32.748Z"
+      "size": 594568,
+      "hash": "80d16ff4aa6ff632b29fb06623ce7f7830f6661a9bc6050e1def7478abdb5c5e",
+      "updatedAt": "2026-11-25T03:58:20.378Z"
     },
     "assets/bonkimals/models/bo_lod1.glb": {
       "key": "assets/bonkimals/models/bo_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bo_lod1.glb",
-      "size": 450808,
-      "hash": "0359250b8a10107b166fe0c842f163e489675dd5382d80a797c0ac6b10e865af",
-      "updatedAt": "2026-11-20T01:06:01.164Z"
+      "size": 510584,
+      "hash": "64c3e870999b82bdc15cf0ea0bd020fd48be42f5afb6d4b54070d92626de4260",
+      "updatedAt": "2026-11-25T03:58:19.875Z"
     },
     "assets/bonkimals/models/bu_lod1.glb": {
       "key": "assets/bonkimals/models/bu_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/bu_lod1.glb",
-      "size": 452716,
-      "hash": "a8565411a7c975ee09b56ffc2a4ad37a58eb2c5d92cd651e34e4d5a7ad772830",
-      "updatedAt": "2026-11-20T01:06:01.183Z"
+      "size": 512512,
+      "hash": "7587260c0030506e12b6b3b3442f4c4dd69b0bd532f242e672e70af91ecb6d01",
+      "updatedAt": "2026-11-25T03:58:20.176Z"
     },
     "assets/bonkimals/models/com.glb": {
       "key": "assets/bonkimals/models/com.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/com.glb",
-      "size": 967480,
-      "hash": "0da848a3d9540b258e08e4a798f5c8b9923ae2e347ce48d7cc70d9b60fc9d12e",
-      "updatedAt": "2026-11-20T13:02:32.806Z"
+      "size": 578628,
+      "hash": "ab77172b7b52958731551849714059d0a0ce2051b83cdba1b28faec3dceba329",
+      "updatedAt": "2026-11-25T03:58:20.203Z"
     },
     "assets/bonkimals/models/com_lod1.glb": {
       "key": "assets/bonkimals/models/com_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/com_lod1.glb",
-      "size": 445100,
-      "hash": "85d70458e536be1bd46afe1480ba954eedf635579d59003fad61ef8a1ec8414c",
-      "updatedAt": "2026-11-20T01:06:01.313Z"
+      "size": 504832,
+      "hash": "ddf2a7a101bb61ebe4dfd1f7d1df5493f5ebfba083eb6f91322fdcf6c77155c1",
+      "updatedAt": "2026-11-25T03:58:20.640Z"
     },
     "assets/bonkimals/models/hatde.glb": {
       "key": "assets/bonkimals/models/hatde.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/hatde.glb",
-      "size": 1006276,
-      "hash": "ac4d48f81a9a0eb04b96e9b4681aa40a7b72e4448d428dffccb9d27d56d42df2",
-      "updatedAt": "2026-11-20T13:02:33.792Z"
+      "size": 595448,
+      "hash": "24a68b604bbc86a01efcd9186af9f78c9fcea1358273c66dc43d25b1b8fac17d",
+      "updatedAt": "2026-11-25T03:58:20.560Z"
     },
     "assets/bonkimals/models/gai_lod1.glb": {
       "key": "assets/bonkimals/models/gai_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/gai_lod1.glb",
-      "size": 454952,
-      "hash": "c0f88d968f762eed705a74a74bc0f726bf74f54014831b1655c05b14d95adc2e",
-      "updatedAt": "2026-11-20T01:06:01.560Z"
+      "size": 514736,
+      "hash": "84aced743724886ee1ecbebc1d79ca30f543ea6f29b896539ca164eb943ce79f",
+      "updatedAt": "2026-11-25T03:58:20.616Z"
     },
     "assets/bonkimals/models/hatde_lod1.glb": {
       "key": "assets/bonkimals/models/hatde_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/hatde_lod1.glb",
-      "size": 452056,
-      "hash": "95b3331af99b7b034305405aa84e0e34c1ec1b012de8d3cb21f8030e3a5994c8",
-      "updatedAt": "2026-11-20T01:06:01.604Z"
+      "size": 511808,
+      "hash": "165c273c8fc0856a0b1d9f3cfcd3ea2ba1825a3c339026c70500f13d1aaea44c",
+      "updatedAt": "2026-11-25T03:58:20.647Z"
     },
     "assets/bonkimals/models/li.glb": {
       "key": "assets/bonkimals/models/li.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/li.glb",
-      "size": 528252,
-      "hash": "5d4c7d02b5e6a6892cec6c375765e31f9c4382b204e48ddce5f8d962fc40d743",
-      "updatedAt": "2026-11-20T01:06:01.608Z"
+      "size": 587856,
+      "hash": "d08382c2202477e1597c707d457922331bdb34e2a947040a1934b1a07388832c",
+      "updatedAt": "2026-11-25T03:58:20.795Z"
     },
     "assets/bonkimals/models/gai.glb": {
       "key": "assets/bonkimals/models/gai.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/gai.glb",
-      "size": 1218976,
-      "hash": "dcba80e56d9216991fd8b095d9dbd6fa09291aa77f7ede91022fbb7ff900587e",
-      "updatedAt": "2026-11-20T01:06:01.615Z"
+      "size": 601464,
+      "hash": "593bebff3677301cf7d95b6c705698a4fa9024fb00138a4bf4ceaf57b0b7f3aa",
+      "updatedAt": "2026-11-25T03:58:20.345Z"
     },
     "assets/bonkimals/models/li_lod1.glb": {
       "key": "assets/bonkimals/models/li_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/li_lod1.glb",
-      "size": 448016,
-      "hash": "174b3ac1da8f490a15fe6889155223bf26afcc86a2a6da72a2263216d7757f04",
-      "updatedAt": "2026-11-20T01:06:01.882Z"
+      "size": 507860,
+      "hash": "245f8571207c41e7a8d6136872ef9256404787e5221f6cd4a7402790ea0fc4eb",
+      "updatedAt": "2026-11-25T03:58:20.963Z"
     },
     "assets/bonkimals/models/miu.glb": {
       "key": "assets/bonkimals/models/miu.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/miu.glb",
-      "size": 1101852,
-      "hash": "f531220e20447e37be99d220845f7d77fb160cdc243e90d002fdf6a6aa71a126",
-      "updatedAt": "2026-11-20T13:02:33.151Z"
+      "size": 594072,
+      "hash": "de3a0a41250609d41dcc40d2795ada93ca2882292778bcc070eae48926f770d8",
+      "updatedAt": "2026-11-25T03:58:21.124Z"
     },
     "assets/bonkimals/models/mai_lod1.glb": {
       "key": "assets/bonkimals/models/mai_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mai_lod1.glb",
-      "size": 453140,
-      "hash": "760dc9a2748ee2951ef2eb5189549ed7cc8e0ac3e700217b336094e4fe19a0bd",
-      "updatedAt": "2026-11-20T01:06:01.950Z"
+      "size": 512936,
+      "hash": "5895a3e640c7aa99910cf7fa559df828c9204e9ef5f2a47b9268917e28089207",
+      "updatedAt": "2026-11-25T03:58:21.023Z"
     },
     "assets/bonkimals/models/mai.glb": {
       "key": "assets/bonkimals/models/mai.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mai.glb",
-      "size": 537908,
-      "hash": "5f867ab0e01339838c04d1611a4fd8a36fc653948b0e9be16e6319f4a71bc670",
-      "updatedAt": "2026-11-20T01:06:01.991Z"
+      "size": 597496,
+      "hash": "92f02e6215ec47511f197f9653bc260b5cef3b4e6b70666beb651212707abf02",
+      "updatedAt": "2026-11-25T03:58:20.952Z"
     },
     "assets/bonkimals/models/miu_lod1.glb": {
       "key": "assets/bonkimals/models/miu_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/miu_lod1.glb",
-      "size": 450488,
-      "hash": "284be9b62552fe348c7a57255665612e3b177ccb2bee78b4ea3c781827cfb23c",
-      "updatedAt": "2026-11-20T01:06:02.003Z"
+      "size": 510256,
+      "hash": "a62665a726fe8395996263cfddfa533f5a42f2b5bbda6f97af13084ddeee69be",
+      "updatedAt": "2026-11-25T03:58:21.204Z"
     },
     "assets/bonkimals/models/mochi.glb": {
       "key": "assets/bonkimals/models/mochi.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mochi.glb",
-      "size": 1098476,
-      "hash": "0a75b8bdc71ef45d2e6e7e4aa3023faf136dc38543422c6d72b192baa16b31e3",
-      "updatedAt": "2026-11-20T13:02:33.190Z"
+      "size": 588692,
+      "hash": "029531f9d014ea429f0083a94c3e6f0508f1af360b772ebbb59d6d4ef9eee8cf",
+      "updatedAt": "2026-11-25T03:58:21.330Z"
     },
     "assets/bonkimals/models/mochi_lod1.glb": {
       "key": "assets/bonkimals/models/mochi_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/mochi_lod1.glb",
-      "size": 449220,
-      "hash": "9f986d8f17a0683abe26eb398d07aa1cce1b410c344ac5a8446e7b9b1da2b27f",
-      "updatedAt": "2026-11-20T01:06:02.238Z"
+      "size": 509048,
+      "hash": "8191545ffc77c7e2273afbe46dc984c14c3ededbd25ae8a6dd9f197d4ab0de02",
+      "updatedAt": "2026-11-25T03:58:21.461Z"
     },
     "assets/bonkimals/models/suong.glb": {
       "key": "assets/bonkimals/models/suong.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/suong.glb",
-      "size": 342508,
-      "hash": "307637b974b2feca3bc07beecc16bc77a21c19cdf0f0b46a29777c04720d670a",
-      "updatedAt": "2026-11-20T01:06:02.280Z"
+      "size": 588952,
+      "hash": "3bed1e2f5b9093350cafcaf9b606b4e033bb492523f1653385a5431aba6744f7",
+      "updatedAt": "2026-11-25T03:58:21.478Z"
     },
     "assets/bonkimals/models/suong_lod1.glb": {
       "key": "assets/bonkimals/models/suong_lod1.glb",
       "url": "https://pub-d3d076c68223491e8b9dbec6f2a1e67f.r2.dev/assets/bonkimals/models/suong_lod1.glb",
-      "size": 448428,
-      "hash": "b66f0bed20cf181c6ccb2eb04c1c8b09b2cba75dad1ffd0337a55e40bf1d663a",
-      "updatedAt": "2026-11-20T01:06:02.337Z"
+      "size": 508236,
+      "hash": "7ae7ad27ac87bfcb6d4b585595e0e3e04d20e3e6ba17459cc065358d86786ef2",
+      "updatedAt": "2026-11-25T03:58:21.479Z"
     },
     "assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb": {
       "key": "assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb",

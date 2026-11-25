@@ -176,19 +176,13 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping',
       winner_id: null,
     };
 
-    const activeChaosCard = {
-      id: 'low_gravity',
-      name: 'Low Gravity',
-      description: 'Float higher!',
-      rarity: 'rare',
-    };
-    const frame = mapRoomSnapshotToLiveFrame(snap, 'p3', { activeChaosCard });
+    const frame = mapRoomSnapshotToLiveFrame(snap, 'p3');
 
     expect(frame.isOnline).toBe(true);
     expect(frame.roundTimeRemaining).toBeCloseTo(10.2, 5);
     expect(frame.remainingSec).toBe(11);
-    expect(frame.chaosCard).toBe('low_gravity');
-    expect(frame.activeChaosCard).toEqual(activeChaosCard);
+    expect(frame.chaosCard).toBeNull();
+    expect(frame.activeChaosCard).toBeNull();
 
     expect(frame.players[0].rig_poses).toEqual(rigPoses12);
     expect(frame.players[0].rigPoses).toEqual(rigPoses12);
@@ -421,7 +415,8 @@ describe('mapRoomSnapshotToLiveFrame - Y-up coordinate & full v2 state mapping',
     };
 
     const frame = mapRoomSnapshotToLiveFrame(snap, 'p1');
-    expect(frame.safeIcon).toBe('moon');
+    expect(frame.mode).toBe('plushie_knockout');
+    expect(frame.safeIcon).toBeNull();
     expect(frame.teamScores).toEqual([4, 2]);
     expect(frame.ghosts).toHaveLength(1);
     expect(frame.ghosts?.[0]).toMatchObject({ playerId: 'p2', hauntCooldown: 1.5 });

@@ -76,11 +76,15 @@ describe('Task 3: Live Kill Feed Tracker & Weapon SimEvent SFX Resolver', () => 
     const bomb = resolveHeldItemHudMeta('bomb');
     expect(bomb.bombFuseSec).toBe(2.5);
 
-    const trainWarn = resolveHazardTelegraph('toy_train_station', 46);
-    expect(trainWarn?.severity).toBe('error');
-    expect(trainWarn?.labelVi).toContain('Tàu hỏa');
+    const steamWarn = resolveHazardTelegraph('steaming_dimsum_table', 48);
+    expect(steamWarn?.severity).toBe('warning');
+    expect(steamWarn?.labelVi).toContain('Hơi nước');
 
-    const suddenDeathWarn = resolveHazardTelegraph('velvet_valley', 31);
+    const iceWarn = resolveHazardTelegraph('cotton_peaks', 34);
+    expect(iceWarn?.severity).toBe('warning');
+    expect(iceWarn?.labelVi).toContain('Nước lạnh');
+
+    const suddenDeathWarn = resolveHazardTelegraph('bouncy_arena', 31);
     expect(suddenDeathWarn?.labelVi).toContain('Tử Chiến');
   });
 

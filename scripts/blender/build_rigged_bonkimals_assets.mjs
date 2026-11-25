@@ -34,7 +34,6 @@ import {
 } from './lib/plushieTextures.mjs';
 import { buildSpeciesPlushieMeshes } from './lib/plushieMeshGen.mjs';
 import {
-  ALL_BONES,
   CANONICAL_CLIP_SPECS,
   FPS,
   GAMEPLAY_28_BONES,
@@ -242,7 +241,7 @@ async function buildCharacterGlb(speciesId, lod, sharedNormalPng, sharedRoughPng
     gltfMesh.addPrimitive(prim);
   }
 
-  // 28-Bone Hierarchy (indices 0..=27)
+  // Canonical 28-Bone Hierarchy (GAMEPLAY_28_BONES, indices 0..=27)
   const boneMap = new Map();
   const boneByName = new Map(meshSpec.bones.map((b) => [b.name, b]));
   for (const b of meshSpec.bones) {
@@ -264,13 +263,24 @@ async function buildCharacterGlb(speciesId, lod, sharedNormalPng, sharedRoughPng
       boneMap.get(b.parent).addChild(boneMap.get(b.name));
     }
   }
+  // Attach non-joint cosmetic attachment sockets (socket_head, socket_eyes, socket_neck, socket_back, socket_hand_l/r)
+  for (const sock of meshSpec.sockets ?? []) {
+    const p = boneByName.get(sock.parent);
+    if (!p) continue;
+    const sockNode = doc.createNode(sock.name).setTranslation([
+      sock.world[0] - p.world[0],
+      sock.world[1] - p.world[1],
+      sock.world[2] - p.world[2],
+    ]);
+    boneMap.get(sock.parent).addChild(sockNode);
+  }
 
   const pelvisNode = boneMap.get('pelvis');
   const ibmAcc = doc.createAccessor().setType('MAT4').setArray(buildInverseBindMatrices(meshSpec.bones)).setBuffer(buf);
   const skin = doc.createSkin(`Rig_${speciesId}`)
     .setSkeleton(pelvisNode)
     .setInverseBindMatrices(ibmAcc);
-  for (const bName of ALL_BONES) {
+  for (const bName of GAMEPLAY_28_BONES) {
     skin.addJoint(boneMap.get(bName));
   }
 
@@ -279,7 +289,7 @@ async function buildCharacterGlb(speciesId, lod, sharedNormalPng, sharedRoughPng
   const scene = doc.createScene('Scene').addChild(pelvisNode).addChild(meshNode);
   doc.getRoot().setDefaultScene(scene);
 
-  // Embed 43 canonical clips + 9 legacy compatibility aliases (52 total!)
+  // Embed 49 canonical clips + 9 legacy compatibility aliases (58 total!)
   const pelvisRestY = boneByName.get('pelvis').world[1];
   const addClipToDoc = (animName, sourceClipName, frames, loop) => {
     const sampled = sampleClipAt30Fps(sourceClipName, frames, loop, speciesId, pelvisRestY);
@@ -294,9 +304,9 @@ async function buildCharacterGlb(speciesId, lod, sharedNormalPng, sharedRoughPng
       doc.createAnimationChannel().setSampler(pTransSampler).setTargetNode(pelvisNode).setTargetPath('translation'),
     );
 
-    // All 28 bone rotations
-    for (const bName of ALL_BONES) {
-      const qArr = sampled.boneQuats[bName];
+    // All 28 canonical bone rotations (1:1 parity with bm-sim .bin pose tables)
+    for (const bName of GAMEPLAY_28_BONES) {
+      const qArr = sampled.boneQuats28[bName];
       const rotAcc = doc.createAccessor().setType('VEC4').setArray(qArr).setBuffer(buf);
       const rotSampler = doc.createAnimationSampler().setInput(timeAcc).setOutput(rotAcc).setInterpolation('LINEAR');
       anim.addSampler(rotSampler);
@@ -422,12 +432,20 @@ function exportSharedPoseTables() {
     clips: [],
   };
 
+  const writeIfChanged = (targetPath, nextBuf) => {
+    if (fs.existsSync(targetPath)) {
+      const prev = fs.readFileSync(targetPath);
+      if (Buffer.compare(prev, nextBuf) === 0) return;
+    }
+    fs.writeFileSync(targetPath, nextBuf);
+  };
+
   for (const spec of CANONICAL_CLIP_SPECS) {
     const sampled = sampleClipAt30Fps(spec.name, spec.frames, spec.loop, 'bo', 0.34);
     const binBuf = encodePoseTableBinary(spec.frames, sampled.binQuats);
     const fileName = `${spec.name}.bin`;
-    fs.writeFileSync(path.join(ANIM_WEB_DIR, fileName), binBuf);
-    fs.writeFileSync(path.join(API_ANIM_DIR, fileName), binBuf);
+    writeIfChanged(path.join(ANIM_WEB_DIR, fileName), binBuf);
+    writeIfChanged(path.join(API_ANIM_DIR, fileName), binBuf);
 
     manifest.clips.push({
       name: spec.name,
@@ -439,9 +457,9 @@ function exportSharedPoseTables() {
     });
   }
 
-  const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
-  fs.writeFileSync(path.join(ANIM_WEB_DIR, 'manifest.json'), manifestJson);
-  fs.writeFileSync(path.join(API_ANIM_DIR, 'manifest.json'), manifestJson);
+  const manifestBuf = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  writeIfChanged(path.join(ANIM_WEB_DIR, 'manifest.json'), manifestBuf);
+  writeIfChanged(path.join(API_ANIM_DIR, 'manifest.json'), manifestBuf);
   return manifest.clips.length;
 }
 

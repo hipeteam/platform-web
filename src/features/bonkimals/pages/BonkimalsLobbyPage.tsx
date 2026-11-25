@@ -12,10 +12,13 @@ import {
   Paper,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import {
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   Close as CloseIcon,
   Layers as LayersIcon,
   Refresh as RefreshIcon,
@@ -34,26 +37,23 @@ import {
 } from '../api/bonkimalsApi';
 import { useRenderMode } from '../lib/useRenderMode';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { sound } from '../lib/sound';
 import { BonkimalsDiorama3D } from '../three/BonkimalsDiorama3D';
-import { ObliqueArena25D } from '../components/ObliqueArena25D';
 import { BonkimalsTutorialModal } from '../components/BonkimalsTutorialModal';
 import { PlushieRosterModal } from '../components/PlushieRosterModal';
 import { BattlePassModal } from '../components/BattlePassModal';
-import { ROOM_MODE_OPTIONS } from '../components/LobbySettingsPanel';
-import type { HCRoomModeChoice } from '../types';
+import { PlushieAvatar } from '../components/PlushieAvatar';
+import {
+  PLAYABLE_PLUSHIES,
+  PLUSHIE_COLOR_SWATCHES,
+  SOCKET_ACCESSORIES,
+  normalizeAccessoryForAvatar,
+  type HCSocketAccessoryId,
+} from '../theme';
+import type { HCPlushieId, HCRoomModeChoice } from '../types';
 
-export function resolveQuickBotRoomCode(mode: HCRoomModeChoice): string {
-  switch (mode) {
-    case 'color_rush':
-      return 'BOT-COLOR_RUSH';
-    case 'gummy_candy_rush':
-      return 'BOT-GUMMY_CANDY_RUSH';
-    case 'party_cup':
-      return 'BOT-PARTY_CUP';
-    case 'plushie_knockout':
-    default:
-      return 'BOT-PARTY';
-  }
+export function resolveQuickBotRoomCode(_mode?: HCRoomModeChoice): string {
+  return 'BOT-PARTY';
 }
 
 const GUEST_NAME_STORAGE_KEY = 'bonkimals_guest_name';
@@ -68,6 +68,36 @@ function readSavedGuestName(): string {
   return `Thú Bông #${Math.floor(100 + Math.random() * 900)}`;
 }
 
+function readSavedPlushie(): string {
+  try {
+    const saved = localStorage.getItem('bonkimals_plushie_id')?.trim() ?? '';
+    if (PLAYABLE_PLUSHIES.some((p) => p.id === saved)) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return PLAYABLE_PLUSHIES[0].id;
+}
+
+function readSavedColor(): string | null {
+  try {
+    const c = localStorage.getItem('bonkimals_plushie_color');
+    return c && c.trim() ? c.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function readSavedAccessory(): HCSocketAccessoryId {
+  try {
+    const saved = localStorage.getItem('bonkimals_plushie_accessory')?.trim() ?? 'none';
+    if (saved === 'ribbon') return 'bowtie';
+    if (SOCKET_ACCESSORIES.some((a) => a.id === saved)) return saved as HCSocketAccessoryId;
+  } catch {
+    // ignore storage errors
+  }
+  return 'none';
+}
+
 function generateLocalCode(prefix: string): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
@@ -77,15 +107,10 @@ function generateLocalCode(prefix: string): string {
   return `${prefix}-${suffix}`;
 }
 
-const SAMPLE_TOP_PLAYERS = [
-  { rank: 1, name: 'Mochi', score: '1,420' },
-  { rank: 2, name: 'Bơ', score: '1,280' },
-  { rank: 3, name: 'Xù', score: '1,150' },
-];
-
 /**
- * Full-viewport Live 3D Diorama Title Screen (inspired by Birdie Bash).
- * Character, mode, map, and color customization live inside the inner room lobby.
+ * Screen 1 — 3D Locker Main Menu (Party Animals style).
+ * Full-bleed live 3D plushie spotlight turntable + left party action menu
+ * + bottom-center inline plushie/color/accessory locker dock.
  */
 export function BonkimalsLobbyPage(): React.JSX.Element {
   const navigate = useNavigate();
@@ -99,8 +124,10 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const { showWakeupNotice } = useServerWakeupNotice(true);
 
   const [roomCode, setRoomCode] = React.useState('');
-  const [quickMode, setQuickMode] = React.useState<HCRoomModeChoice>('plushie_knockout');
   const [guestName, setGuestName] = React.useState<string>(() => user?.displayName || readSavedGuestName());
+  const [selectedPlushieId, setSelectedPlushieId] = React.useState<string>(readSavedPlushie);
+  const [selectedColor, setSelectedColor] = React.useState<string | null>(readSavedColor);
+  const [selectedAccessory, setSelectedAccessory] = React.useState<HCSocketAccessoryId>(readSavedAccessory);
   const [busy, setBusy] = React.useState<'create' | 'join' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [tutorialOpen, setTutorialOpen] = React.useState(false);
@@ -109,6 +136,34 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const [roomsOpen, setRoomsOpen] = React.useState(false);
   const [roomsLoading, setRoomsLoading] = React.useState(false);
   const [publicRooms, setPublicRooms] = React.useState<BonkimalsPublicRoomSummary[]>([]);
+
+  const activeIdx = Math.max(0, PLAYABLE_PLUSHIES.findIndex((p) => p.id === selectedPlushieId));
+  const activePlushie = PLAYABLE_PLUSHIES[activeIdx] ?? PLAYABLE_PLUSHIES[0];
+
+  const updateLoadout = React.useCallback(
+    (nextId: string, nextColor: string | null, nextAcc: HCSocketAccessoryId) => {
+      setSelectedPlushieId(nextId);
+      setSelectedColor(nextColor);
+      setSelectedAccessory(nextAcc);
+      try {
+        localStorage.setItem('bonkimals_plushie_id', nextId);
+        if (nextColor) localStorage.setItem('bonkimals_plushie_color', nextColor);
+        else localStorage.removeItem('bonkimals_plushie_color');
+        localStorage.setItem('bonkimals_plushie_accessory', nextAcc);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [],
+  );
+
+  const cyclePlushie = (delta: number) => {
+    const nextIdx = (activeIdx + delta + PLAYABLE_PLUSHIES.length) % PLAYABLE_PLUSHIES.length;
+    const next = PLAYABLE_PLUSHIES[nextIdx] ?? PLAYABLE_PLUSHIES[0];
+    sound.play('click');
+    sound.playSpeciesVocal(next.id, 'happy');
+    updateLoadout(next.id, selectedColor, selectedAccessory);
+  };
 
   const refreshRooms = React.useCallback(async () => {
     setRoomsLoading(true);
@@ -133,7 +188,8 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
 
   const onInstantBotPlay = () => {
     setError(null);
-    navigate(`/bonkimals/rooms/${resolveQuickBotRoomCode(quickMode)}`);
+    sound.play('click');
+    navigate(`/bonkimals/rooms/${resolveQuickBotRoomCode()}`);
   };
 
   const onCreate = async () => {
@@ -143,7 +199,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
       if (isAuthenticated) {
         const res = await createBonkimalsRoom({
           playerName: user?.displayName || guestName,
-          plushieType: 'bo',
+          plushieType: selectedPlushieId,
           isGuest: false,
         });
         navigate(`/bonkimals/rooms/${encodeURIComponent(res.room_code)}`);
@@ -169,7 +225,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
       } else {
         await joinBonkimalsRoom(code, {
           playerName: user?.displayName || guestName,
-          plushieType: 'bo',
+          plushieType: selectedPlushieId,
           isGuest: false,
         });
         navigate(`/bonkimals/rooms/${encodeURIComponent(code)}`);
@@ -187,11 +243,11 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   };
 
   const floatingPanelSx = {
-    borderRadius: '20px',
-    backdropFilter: 'blur(12px)',
-    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.90)',
+    borderRadius: '18px',
+    backdropFilter: 'blur(14px)',
+    backgroundColor: isDark ? 'rgba(7, 11, 20, 0.82)' : 'rgba(255, 255, 255, 0.88)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(203, 213, 225, 0.85)',
-    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.4)' : '0 16px 40px rgba(15, 23, 42, 0.1)',
+    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.45)' : '0 16px 40px rgba(15, 23, 42, 0.12)',
   };
 
   return (
@@ -202,18 +258,54 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         height: '100dvh',
         minHeight: '100dvh',
         overflow: 'hidden',
+        bgcolor: isDark ? '#070b14' : '#f1f5f9',
       }}
     >
-      {/* Full-viewport Live Diorama Background */}
+      {/* Full-bleed Live 3D Locker Turntable */}
       <Box sx={{ position: 'absolute', inset: 0, zIndex: 0 }}>
         {webglSupported ? (
-          <BonkimalsDiorama3D mode="title" meshStyle={renderMode} />
+          <BonkimalsDiorama3D
+            mode="title"
+            meshStyle={renderMode}
+            plushieId={selectedPlushieId}
+            customColor={selectedColor}
+            accessory={selectedAccessory}
+          />
         ) : (
-          <ObliqueArena25D mode="title" />
+          <Box
+            data-testid="bonkimals-webgl-fallback-banner"
+            sx={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 1.5,
+              px: 2,
+              background: isDark
+                ? 'radial-gradient(circle at 50% 45%, #1e293b 0%, #070b14 70%)'
+                : 'radial-gradient(circle at 50% 45%, #e0f2fe 0%, #f1f5f9 70%)',
+            }}
+          >
+            <PlushieAvatar
+              name={activePlushie.name}
+              playerId={activePlushie.id}
+              plushieId={activePlushie.id as HCPlushieId}
+              customColor={selectedColor}
+              accessory={normalizeAccessoryForAvatar(selectedAccessory)}
+              size={96}
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 700, textAlign: 'center', maxWidth: 320 }}>
+              {vi
+                ? 'Trình duyệt hiện không hỗ trợ WebGL 3D. Bật tăng tốc phần cứng để xem sân đấu 3D.'
+                : 'WebGL 3D is unavailable in this browser. Enable hardware acceleration for the 3D arena.'}
+            </Typography>
+          </Box>
         )}
       </Box>
 
-      {/* 3D Render mode toggle — dev-only, hidden in production */}
+      {/* Dev-only 3D render style switch */}
       {webglSupported && import.meta.env.DEV && (
         <Box sx={{ position: 'absolute', top: 14, right: 16, zIndex: 5 }}>
           <Paper
@@ -231,7 +323,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               onClick={() => setRenderMode('3d-glb')}
               variant={renderMode === '3d-glb' ? 'contained' : 'text'}
               startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
-              sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+              sx={{ minWidth: 70, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800, whiteSpace: 'nowrap' }}
             >
               GLB
             </Button>
@@ -240,7 +332,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               onClick={() => setRenderMode('3d-geo')}
               variant={renderMode === '3d-geo' ? 'contained' : 'text'}
               startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
-              sx={{ minWidth: 74, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+              sx={{ minWidth: 70, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800, whiteSpace: 'nowrap' }}
             >
               Geo
             </Button>
@@ -248,7 +340,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         </Box>
       )}
 
-      {/* Foreground HUD: Left Title & Pill Actions + Right Top Players */}
+      {/* Foreground HUD: Left Party Menu + Bottom-Center Locker Dock (open center for 3D plushie) */}
       <Box
         sx={{
           position: 'relative',
@@ -256,29 +348,30 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
           width: '100%',
           height: '100%',
           display: 'flex',
-          alignItems: { xs: 'flex-end', md: 'center' },
+          flexDirection: 'column',
           justifyContent: 'space-between',
-          px: { xs: 2, sm: 4, md: 6 },
-          pt: { xs: 8, md: 4 },
-          pb: { xs: 3, md: 4 },
+          px: { xs: 1.5, sm: 3.5, md: 5 },
+          pt: { xs: 2, sm: 3.5 },
+          pb: { xs: 1.5, sm: 2.5 },
           pointerEvents: 'none',
+          overflowY: 'auto',
         }}
       >
-        {/* Left Action Cluster */}
-        <Box sx={{ width: '100%', maxWidth: 320, pointerEvents: 'auto' }}>
-          <Stack spacing={1.5}>
+        {/* Left Party Menu */}
+        <Box sx={{ width: '100%', maxWidth: { xs: '100%', sm: 312 }, pointerEvents: 'auto', my: { xs: 0, md: 'auto' } }}>
+          <Stack spacing={1.25}>
             <Box>
               <Typography
                 variant="h1"
                 sx={{
-                  fontSize: { xs: '2.4rem', sm: '3rem' },
+                  fontSize: { xs: '2.1rem', sm: '2.9rem' },
                   fontWeight: 900,
-                  lineHeight: 1.05,
+                  lineHeight: 1.02,
                   letterSpacing: '-0.03em',
                   color: isDark ? '#f8fafc' : '#0f172a',
                   textShadow: isDark
                     ? '0 4px 20px rgba(0,0,0,0.65)'
-                    : '0 2px 0 #ffffff, 0 6px 18px rgba(15,23,42,0.18)',
+                    : '0 2px 0 #ffffff, 0 6px 18px rgba(15,23,42,0.16)',
                 }}
               >
                 Bonkimals
@@ -287,29 +380,29 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 elevation={0}
                 sx={{
                   display: 'inline-block',
-                  mt: 0.75,
-                  px: 1.5,
-                  py: 0.45,
+                  mt: 0.6,
+                  px: 1.4,
+                  py: 0.35,
                   borderRadius: '10px',
-                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.92)',
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.82)' : 'rgba(255, 255, 255, 0.92)',
                   border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(203,213,225,0.85)',
                 }}
               >
                 <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                  {vi ? 'Đấu trường thú bông 3D' : 'Cozy 3D plushie party'}
+                  {vi ? 'Đấu trường thú bông vật lý 3D' : '3D physics plushie brawler'}
                 </Typography>
               </Paper>
             </Box>
 
             {showWakeupNotice && (
-              <Alert severity="info" sx={{ borderRadius: 2 }}>
+              <Alert severity="info" sx={{ borderRadius: 2, py: 0.25 }}>
                 {vi
-                  ? 'Đang đánh thức máy chủ trò chơi, vui lòng chờ trong giây lát...'
+                  ? 'Đang đánh thức máy chủ trò chơi, vui lòng chờ giây lát...'
                   : 'Waking up the game server, please wait a moment...'}
               </Alert>
             )}
 
-            {error && <Alert severity="error" sx={{ borderRadius: 2 }}>{error}</Alert>}
+            {error && <Alert severity="error" sx={{ borderRadius: 2, py: 0.25 }}>{error}</Alert>}
 
             <TextField
               label={vi ? 'Tên hiển thị' : 'Nickname'}
@@ -322,47 +415,11 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 '& .MuiOutlinedInput-root': {
                   borderRadius: '999px',
                   fontWeight: 700,
-                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.95)',
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.86)' : 'rgba(255, 255, 255, 0.94)',
                   backdropFilter: 'blur(8px)',
                 },
               }}
             />
-
-            <Stack
-              direction="row"
-              spacing={0.5}
-              flexWrap="wrap"
-              useFlexGap
-              data-testid="lobby-quick-mode-selector"
-              aria-label={vi ? 'Chọn nhanh chế độ chơi' : 'Quick mode selector'}
-              sx={{
-                p: 0.55,
-                borderRadius: '14px',
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.80)' : 'rgba(255, 255, 255, 0.88)',
-                border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(203,213,225,0.85)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              {ROOM_MODE_OPTIONS.map((opt) => {
-                const selected = quickMode === opt.id;
-                return (
-                  <Chip
-                    key={opt.id}
-                    size="small"
-                    data-testid={`lobby-quick-mode-${opt.id}`}
-                    label={vi ? opt.viLabel : opt.label}
-                    color={selected ? 'primary' : 'default'}
-                    variant={selected ? 'filled' : 'outlined'}
-                    onClick={() => setQuickMode(opt.id)}
-                    sx={{
-                      fontWeight: 800,
-                      fontSize: '0.7rem',
-                      cursor: 'pointer',
-                    }}
-                  />
-                );
-              })}
-            </Stack>
 
             <Button
               data-testid="bonkimals-home-quick-play"
@@ -374,11 +431,13 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               sx={{
                 minHeight: 48,
                 borderRadius: '999px',
-                fontWeight: 800,
-                fontSize: '0.98rem',
+                fontWeight: 900,
+                fontSize: '0.96rem',
+                transition: reducedMotion ? 'none' : 'transform 140ms ease',
+                '&:hover': reducedMotion ? undefined : { transform: 'translateY(-1px)' },
               }}
             >
-              {vi ? '⚡ Chơi nhanh / Bot' : '⚡ Quick Play / Bot'}
+              {vi ? '⚡ Chơi Nhanh (Đấu Bot)' : '⚡ Quick Play (vs Bots)'}
             </Button>
 
             <Button
@@ -390,10 +449,10 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               disabled={busy !== null}
               fullWidth
               sx={{
-                minHeight: 46,
+                minHeight: 44,
                 borderRadius: '999px',
                 fontWeight: 800,
-                fontSize: '0.95rem',
+                fontSize: '0.92rem',
                 backgroundColor: isDark ? 'rgba(15, 23, 42, 0.90)' : '#ffffff',
                 color: isDark ? '#f8fafc' : '#0f172a',
                 border: isDark ? '1px solid rgba(255,255,255,0.16)' : '1px solid rgba(203,213,225,0.9)',
@@ -402,7 +461,9 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
                 },
               }}
             >
-              {busy === 'create' ? (vi ? 'Đang tạo...' : 'Creating...') : (vi ? '➕ Tạo phòng mới' : '➕ Create room')}
+              {busy === 'create'
+                ? (vi ? 'Đang tạo phòng...' : 'Creating room...')
+                : (vi ? 'Tạo Phòng Bạn Bè' : 'Create Friend Room')}
             </Button>
 
             <Button
@@ -413,119 +474,203 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               disabled={busy !== null}
               fullWidth
               sx={{
-                minHeight: 42,
+                minHeight: 40,
                 borderRadius: '999px',
                 fontWeight: 800,
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
+                backgroundColor: isDark ? 'rgba(7, 11, 20, 0.78)' : 'rgba(255, 255, 255, 0.88)',
                 backdropFilter: 'blur(8px)',
               }}
             >
-              {vi ? '🚪 Danh sách phòng / Nhập mã' : '🚪 Rooms List / Enter Code'}
+              {vi ? 'Danh Sách Phòng / Nhập Mã' : 'Room List / Enter Code'}
             </Button>
 
-            <Button
-              data-testid="bonkimals-home-roster-btn"
-              variant="outlined"
-              size="medium"
-              onClick={() => setRosterOpen(true)}
-              disabled={busy !== null}
-              fullWidth
-              sx={{
-                minHeight: 42,
-                borderRadius: '999px',
-                fontWeight: 800,
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              {vi ? '🧸 Tủ đồ / Chọn thú' : '🧸 Wardrobe / Plushies'}
-            </Button>
-
-            <Button
-              data-testid="bonkimals-battlepass-btn"
-              variant="outlined"
-              size="medium"
-              onClick={() => setBattlePassOpen(true)}
-              disabled={busy !== null}
-              fullWidth
-              sx={{
-                minHeight: 42,
-                borderRadius: '999px',
-                fontWeight: 800,
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              {vi ? '🎟️ Battle Pass & Cửa hàng' : '🎟️ Battle Pass & Shop'}
-            </Button>
-
-            <Button
-              data-testid="bonkimals-tutorial-btn"
-              variant="outlined"
-              size="small"
-              onClick={() => setTutorialOpen(true)}
-              fullWidth
-              sx={{
-                borderRadius: '999px',
-                fontWeight: 800,
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.85)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              {vi ? '🎓 Hướng dẫn 45s' : '🎓 45s Tutorial'}
-            </Button>
+            <Stack direction="row" spacing={1}>
+              <Button
+                data-testid="bonkimals-tutorial-btn"
+                variant="outlined"
+                size="small"
+                onClick={() => setTutorialOpen(true)}
+                fullWidth
+                sx={{
+                  minHeight: 36,
+                  borderRadius: '999px',
+                  fontWeight: 800,
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.74)' : 'rgba(255, 255, 255, 0.86)',
+                  backdropFilter: 'blur(8px)',
+                }}
+              >
+                {vi ? 'Hướng Dẫn Điều Khiển' : 'Controls Guide'}
+              </Button>
+              <Button
+                data-testid="bonkimals-battlepass-btn"
+                variant="outlined"
+                size="small"
+                onClick={() => setBattlePassOpen(true)}
+                sx={{
+                  minHeight: 36,
+                  minWidth: 'fit-content',
+                  flexShrink: 0,
+                  borderRadius: '999px',
+                  fontWeight: 800,
+                  px: 2,
+                  whiteSpace: 'nowrap',
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.74)' : 'rgba(255, 255, 255, 0.86)',
+                  backdropFilter: 'blur(8px)',
+                }}
+              >
+                {vi ? 'Phần Thưởng' : 'Rewards'}
+              </Button>
+            </Stack>
           </Stack>
         </Box>
 
-        {/* Right Floating Top Players Panel (Desktop / Tablet) */}
-        <Paper
-          elevation={0}
+        {/* Bottom-Center Inline 3D Locker Dock */}
+        <Box
           sx={{
-            ...floatingPanelSx,
-            display: { xs: 'none', md: 'block' },
-            width: 260,
-            p: 2,
-            pointerEvents: 'auto',
-            alignSelf: 'flex-start',
-            mt: 4,
+            width: '100%',
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            mt: 1.5,
           }}
         >
-          <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', letterSpacing: '0.08em' }}>
-            {vi ? 'Bảng xếp hạng' : 'Top players'}
-          </Typography>
-          <Stack spacing={1} sx={{ mt: 1 }}>
-            {SAMPLE_TOP_PLAYERS.map((item) => (
-              <Box
-                key={item.rank}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  px: 1.25,
-                  py: 0.75,
-                  borderRadius: '12px',
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
-                }}
-              >
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography sx={{ fontWeight: 900, fontSize: '0.82rem', color: 'primary.main', width: 16 }}>
-                    {item.rank}
+          <Paper
+            elevation={0}
+            data-testid="bonkimals-locker-dock"
+            sx={{
+              ...floatingPanelSx,
+              pointerEvents: 'auto',
+              width: '100%',
+              maxWidth: 640,
+              px: { xs: 1.25, sm: 2 },
+              py: { xs: 1, sm: 1.25 },
+            }}
+          >
+            <Stack spacing={1}>
+              {/* Top Row: < Species Name + Personality > + Wardrobe button */}
+              <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                <IconButton
+                  data-testid="locker-prev-plushie"
+                  aria-label={vi ? 'Thú bông trước' : 'Previous plushie'}
+                  onClick={() => cyclePlushie(-1)}
+                  size="small"
+                  sx={{
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <ChevronLeftIcon fontSize="small" />
+                </IconButton>
+
+                <Box data-testid="locker-active-plushie" sx={{ minWidth: 0, flexGrow: 1, textAlign: 'center' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 900, lineHeight: 1.2 }} noWrap>
+                    {activePlushie.emoji} {activePlushie.name} · {activePlushie.species}
                   </Typography>
-                  <Typography sx={{ fontWeight: 700, fontSize: '0.86rem' }}>{item.name}</Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }} noWrap>
+                    {activePlushie.desc}
+                  </Typography>
+                </Box>
+
+                <IconButton
+                  data-testid="locker-next-plushie"
+                  aria-label={vi ? 'Thú bông tiếp theo' : 'Next plushie'}
+                  onClick={() => cyclePlushie(1)}
+                  size="small"
+                  sx={{
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <ChevronRightIcon fontSize="small" />
+                </IconButton>
+
+                <Button
+                  data-testid="bonkimals-home-roster-btn"
+                  variant="outlined"
+                  size="small"
+                  onClick={() => setRosterOpen(true)}
+                  sx={{
+                    borderRadius: '999px',
+                    fontWeight: 800,
+                    fontSize: '0.72rem',
+                    whiteSpace: 'nowrap',
+                    px: 1.4,
+                    flexShrink: 0,
+                  }}
+                >
+                  {vi ? 'Tủ Đồ' : 'Locker'}
+                </Button>
+              </Stack>
+
+              {/* Bottom Row: Color Swatches + 5 Socket Accessory Pills */}
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1}
+                alignItems={{ xs: 'flex-start', sm: 'center' }}
+                justifyContent="space-between"
+              >
+                <Stack direction="row" spacing={0.65} flexWrap="wrap" useFlexGap alignItems="center">
+                  {PLUSHIE_COLOR_SWATCHES.map((sw) => {
+                    const active = selectedColor === sw.color;
+                    return (
+                      <Tooltip key={sw.id} title={vi ? sw.viLabel : sw.label} arrow>
+                        <Box
+                          role="button"
+                          tabIndex={0}
+                          aria-label={vi ? sw.viLabel : sw.label}
+                          aria-pressed={active}
+                          onClick={() => updateLoadout(selectedPlushieId, sw.color, selectedAccessory)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              updateLoadout(selectedPlushieId, sw.color, selectedAccessory);
+                            }
+                          }}
+                          sx={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: '50%',
+                            cursor: 'pointer',
+                            bgcolor: sw.color ?? activePlushie.color,
+                            border: active ? '2.5px solid #fff' : '1px solid rgba(148,163,184,0.6)',
+                            boxShadow: active ? `0 0 0 2px ${theme.palette.primary.main}` : 'none',
+                          }}
+                        />
+                      </Tooltip>
+                    );
+                  })}
                 </Stack>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>
-                  {item.score}
-                </Typography>
-              </Box>
-            ))}
-          </Stack>
-        </Paper>
+
+                <Stack direction="row" spacing={0.45} flexWrap="wrap" useFlexGap>
+                  {SOCKET_ACCESSORIES.map((acc) => {
+                    const active = selectedAccessory === acc.id;
+                    return (
+                      <Chip
+                        key={acc.id}
+                        size="small"
+                        data-testid={`home-accessory-chip-${acc.id}`}
+                        label={acc.id === 'none' ? (vi ? 'Không' : 'None') : `${acc.icon} ${vi ? acc.viLabel : acc.label}`}
+                        onClick={() => {
+                          sound.play('click');
+                          updateLoadout(selectedPlushieId, selectedColor, acc.id);
+                        }}
+                        color={active ? 'primary' : 'default'}
+                        variant={active ? 'filled' : 'outlined'}
+                        sx={{ fontWeight: 700, fontSize: '0.68rem', cursor: 'pointer', height: 24 }}
+                      />
+                    );
+                  })}
+                </Stack>
+              </Stack>
+            </Stack>
+          </Paper>
+        </Box>
       </Box>
 
       {/* Rooms List + Enter Code Modal */}
       <Dialog open={roomsOpen} onClose={() => setRoomsOpen(false)} maxWidth="sm" fullWidth data-testid="bonkimals-rooms-modal">
         <DialogTitle sx={{ fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span>🚪 {vi ? 'Danh sách phòng & Nhập mã' : 'Rooms List & Join by Code'}</span>
+          <span>{vi ? 'Danh sách phòng & Nhập mã' : 'Rooms List & Join by Code'}</span>
           <Stack direction="row" spacing={0.5} alignItems="center">
             <IconButton aria-label={vi ? 'Làm mới' : 'Refresh'} onClick={() => void refreshRooms()} size="small">
               <RefreshIcon fontSize="small" />
@@ -613,6 +758,9 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         meshStyle={renderMode}
         reducedMotion={reducedMotion}
         webglSupported={webglSupported}
+        onSelectionChange={({ plushieId, color, accessory }) => {
+          updateLoadout(plushieId, color, accessory);
+        }}
         onClose={() => setRosterOpen(false)}
       />
 
@@ -621,6 +769,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
       <BonkimalsTutorialModal
         open={tutorialOpen}
         vi={vi}
+        reducedMotion={reducedMotion}
         onClose={() => setTutorialOpen(false)}
       />
     </Box>

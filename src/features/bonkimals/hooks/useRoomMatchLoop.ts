@@ -9,7 +9,7 @@ import { normalizeAccessoryForAvatar, PLUSHIES, type HCSocketAccessoryId } from 
 import type { InputRingBuffer } from '../transport/inputBuffer';
 import type { BMPhase, ClientInput, GroundItemSnapshot, HazardSnapshot, RoomSnapshot } from '../transport/roomSnapshot';
 import { BMInputFlags } from '../transport/roomSnapshot';
-import { HC_CR_ROUNDS, HC_MAPS, HC_WEAPONS, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
+import { HC_MAPS, HC_WEAPONS, type HCMapId, type HCRoomModeChoice, type HCRoomPlayer } from '../types';
 import type { LiveRenderFrame } from '../three/dioramaTypes';
 import type { LocalEngineInput } from './useBonkimalsInput';
 import type { GameRenderState } from '../lib/useGameRenderState';
@@ -98,24 +98,31 @@ export function resolveHazardTelegraph(
     };
   }
   const activeTypes = new Set((hazards ?? []).filter((h) => h.active).map((h) => h.hazard_type));
-  if (mapId === 'toy_train_station' && (activeTypes.has('train') || activeTypes.has('toy_train') || (remainingSec > 0 && remainingSec % 12 >= 10))) {
-    return {
-      labelVi: '🚂 CẨN THẬN: Tàu hỏa sắp lao ngang sân!',
-      labelEn: '🚂 WARNING: Toy Train approaching!',
-      severity: 'error',
-    };
-  }
   if (mapId === 'steaming_dimsum_table' && (activeTypes.has('steam_vent') || activeTypes.has('moving_lid') || (remainingSec > 0 && remainingSec % 10 >= 8))) {
     return {
       labelVi: '💨 Hơi nước xửng hấp sắp phụt mạnh!',
-      labelEn: '💨 Steam Lid burst incoming!',
+      labelEn: '💨 Steam burst incoming!',
+      severity: 'warning',
+    };
+  }
+  if (mapId === 'cotton_peaks' && (activeTypes.has('rising_water') || (remainingSec > 0 && remainingSec <= 35))) {
+    return {
+      labelVi: '🧊 Nước lạnh đang dâng quanh tảng băng!',
+      labelEn: '🧊 Freezing water rising around the ice!',
       severity: 'warning',
     };
   }
   if (mapId === 'floating_ducky_tub' && (activeTypes.has('wave_surge') || (remainingSec > 0 && remainingSec % 14 >= 12))) {
     return {
-      labelVi: '🌊 Sóng lớn sắp ập vào bồn tắm!',
+      labelVi: '🌊 Sóng lớn sắp ập vào bồn vịt!',
       labelEn: '🌊 Big Wave Surge incoming!',
+      severity: 'warning',
+    };
+  }
+  if (mapId === 'bouncy_arena' && (activeTypes.has('weapon_rain') || (remainingSec > 0 && remainingSec % 15 >= 13))) {
+    return {
+      labelVi: '🔨 Mưa vũ khí sắp rơi xuống võ đài!',
+      labelEn: '🔨 Weapon rain incoming!',
       severity: 'warning',
     };
   }
@@ -173,12 +180,9 @@ export function rotateInputByCameraYaw(
 export function buildHudFromRoomSnapshot(
   snap: RoomSnapshot,
   myId: string | null,
-  activeChaosOverride: MatchHudSnapshot['activeChaosCard'] = null,
 ): MatchHudSnapshot {
   const phase = normalizeBmPhase(snap.phase);
-  const frame = mapRoomSnapshotToLiveFrame(snap, myId, {
-    activeChaosCard: activeChaosOverride,
-  });
+  const frame = mapRoomSnapshotToLiveFrame(snap, myId);
   const snapPlayers = snap.players ?? [];
   const playerById = new Map(snapPlayers.map((p) => [p.id, p]));
   const myPlayer = snapPlayers.find((p) => p.id === myId);
@@ -237,8 +241,8 @@ export function buildHudFromRoomSnapshot(
     : null;
 
   const kz = snap.knockout_zone;
-  const spanX = kz ? Math.max(2, kz.max_x - kz.min_x) : 12;
-  const zoneShrinkPercent = kz ? Math.max(0, Math.min(80, Math.round((1 - spanX / 12) * 100))) : 0;
+  const spanX = kz ? Math.max(2, kz.max_x - kz.min_x) : 11.2;
+  const zoneShrinkPercent = kz && spanX < 11.1 ? Math.max(0, Math.min(80, Math.round((1 - spanX / 11.2) * 100))) : 0;
   const waterAlert = Boolean(kz && kz.water_level > -1.1);
   const remainingSec = Math.max(0, Math.ceil(snap.round_time_remaining ?? 0));
   const aliveCount = snapPlayers.filter(
@@ -253,7 +257,7 @@ export function buildHudFromRoomSnapshot(
     partyCupMode: snap.mode === 'party_cup',
     phase,
     roundNumber: snap.round_number ?? 1,
-    maxRounds: snap.max_rounds ?? HC_CR_ROUNDS,
+    maxRounds: snap.max_rounds ?? 3,
     safeColor: frame.safeColor,
     safeIcon: frame.safeIcon ?? null,
     remainingSec,
@@ -543,7 +547,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       const botSpecies = ['mochi', 'com', 'bong', 'miu', 'bep', 'hatde', 'bu'];
       const baseHumans = players.filter((p) => !p.is_bot);
       const effectiveHumans = baseHumans.length > 0 ? baseHumans : players;
-      const totalBots = Math.max(1, Math.min(7, botCount || 3));
+      const totalBots = Math.max(1, Math.min(7, botCount > 0 ? botCount : 5));
       const simPlayers = [
         ...effectiveHumans.map((p, i) => {
           const isMe = p.player_id === meId;
@@ -555,7 +559,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             plushieId: pId,
             color: isMe ? (selectedColor ?? pDef.color) : pDef.color,
             accessory: normalizeAccessoryForAvatar(isMe ? selectedAccessory : 'none'),
-            teamId: teamMode || lobbyMode === 'gummy_candy_rush' ? (p.team_id === 1 ? ('blue' as const) : ('red' as const)) : null,
+            teamId: teamMode ? (p.team_id === 1 ? ('blue' as const) : ('red' as const)) : null,
             isHost: p.is_host,
             isLocal: isMe,
             isBot: false,
@@ -570,7 +574,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
             plushieId: sp,
             color: pDef.color,
             accessory: 'none' as const,
-            teamId: teamMode || lobbyMode === 'gummy_candy_rush' ? ((idx + 1) % 2 === 0 ? ('red' as const) : ('blue' as const)) : null,
+            teamId: teamMode ? ((idx + 1) % 2 === 0 ? ('red' as const) : ('blue' as const)) : null,
             isHost: false,
             isLocal: false,
             isBot: true,
@@ -578,7 +582,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
         }),
       ];
 
-      const effectiveMaxRounds = Math.max(1, Math.min(9, options?.maxRounds ?? HC_CR_ROUNDS));
+      const effectiveMaxRounds = Math.max(1, Math.min(9, options?.maxRounds ?? 3));
       const matchGen = localMatchGenRef.current;
 
       void LocalWasmMatchRunner.create({

@@ -10,7 +10,31 @@ import {
 } from '../types';
 import type { PartyCupStanding } from '../transport/roomSnapshot';
 
-export type DioramaMode = 'title' | 'lobby' | 'match';
+export type DioramaMode = 'title' | 'lobby' | 'match' | 'podium';
+
+export interface LobbyLineupEntry {
+  id: string;
+  name: string;
+  plushieId: string;
+  color: string | null;
+  accessory: HCPlushieAccessory | 'bowtie';
+  isHost?: boolean;
+  isReady?: boolean;
+  isBot?: boolean;
+  isMe?: boolean;
+}
+
+export interface PodiumWinnerEntry {
+  id: string;
+  name: string;
+  plushieId: string;
+  color?: string | null;
+  accessory?: HCPlushieAccessory | 'bowtie';
+  rank: number;
+  crowns: number;
+  score: number;
+  isMe?: boolean;
+}
 
 export interface LiveRenderPlayer {
   id: string;
@@ -159,6 +183,9 @@ export interface BonkimalsDiorama3DProps {
   arenaScale?: number;
   paused?: boolean;
   spectateTargetId?: string | null;
+  lobbyPlayers?: LobbyLineupEntry[];
+  podiumWinners?: PodiumWinnerEntry[];
+  onPlushieInteract?: () => void;
   onStageReady?: () => void;
   onWebglError?: (reason: string) => void;
 }

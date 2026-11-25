@@ -31,11 +31,15 @@ import {
   computeKnockoutScaleRatio,
   computeRisingWaterLevel,
   DEFAULT_COLOR_RUSH_GRID,
+  KNOCKOUT_FLOOR_SURFACE_Y,
 } from '../ArenaRenderer';
+import { worldToScene } from '../dioramaTypes';
+import { resolveFootHeightY, RESTING_PELVIS_Y } from '../StageActorManager';
 import { MAP_THEME_PALETTES, resolveMapThemePalette } from '../arenaThemes';
 import { mapRoomSnapshotToLiveFrame } from '../../lib/snapshotToLiveFrame';
 import { GUMMY_TILE_COLORS, PLUSHIES } from '../../theme';
 import { createPlushieRigV2 } from '../PlushieRigV2';
+import { upgradePlushieMeshMaterial } from '../PlushieRigVisuals';
 import { getPlushieGlbUrl } from '../plushieGlbLoader';
 import { VfxSystem } from '../VfxSystem';
 import { StageCamera } from '../StageCamera';
@@ -87,9 +91,9 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     const sheenLum = sheenCol.r * 0.299 + sheenCol.g * 0.587 + sheenCol.b * 0.114;
     expect(sheenLum).toBeGreaterThan(baseLum);
 
-    // Keep consistent 9189916 GLB across LOD0 and LOD1 (no Wave-4 _lod1 pop-in)
-    expect(getPlushieGlbUrl('bo', 0)).toBe('/assets/bonkimals/models/bo.glb');
-    expect(getPlushieGlbUrl('bo', 1)).toBe('/assets/bonkimals/models/bo.glb');
+    // Resolve via Cloudflare R2 manifest (with optional ?v=<hash> cache-buster) or local /assets fallback
+    expect(getPlushieGlbUrl('bo', 0)).toMatch(/\/assets\/bonkimals\/models\/bo\.glb(\?v=[0-9a-f]+)?$/);
+    expect(getPlushieGlbUrl('bo', 1)).toMatch(/\/assets\/bonkimals\/models\/bo\.glb(\?v=[0-9a-f]+)?$/);
 
     // Build minimal skinned mesh to verify instanced fur shell binding and disposal when explicitly enabled
     const geo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
@@ -121,6 +125,27 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     handle!.dispose();
     mat.dispose();
     geo.dispose();
+
+    // Multi-primitive SkinnedMesh material array must preserve distinct glossy eye/catchlight/snout materials
+    const multiMats = [
+      Object.assign(new THREE.MeshStandardMaterial(), { name: 'MattePlushFur' }),
+      Object.assign(new THREE.MeshStandardMaterial(), { name: 'EyeButtonGloss' }),
+      Object.assign(new THREE.MeshStandardMaterial(), { name: 'EyeCatchlightGloss' }),
+      Object.assign(new THREE.MeshStandardMaterial(), { name: 'SnoutAndMouth' }),
+    ];
+    const multiMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), multiMats);
+    const res = { ownedMaterials: [] as THREE.Material[], furShellHandles: [] };
+    upgradePlushieMeshMaterial(multiMesh, baseHex, null, resolveFurShellConfig({}), res);
+    expect(Array.isArray(multiMesh.material)).toBe(true);
+    const upgraded = multiMesh.material as THREE.Material[];
+    expect(upgraded).toHaveLength(4);
+    expect((upgraded[0] as THREE.MeshStandardMaterial).roughness).toBeGreaterThanOrEqual(0.9);
+    expect((upgraded[1] as THREE.MeshStandardMaterial).roughness).toBeLessThan(0.2);
+    expect(upgraded[2]).toBeInstanceOf(THREE.MeshBasicMaterial);
+    expect((upgraded[3] as THREE.MeshStandardMaterial).roughness).toBeLessThan(0.3);
+    res.ownedMaterials.forEach((m) => m.dispose());
+    multiMats.forEach((m) => m.dispose());
+    multiMesh.geometry.dispose();
   });
 
   it('blends 12 Tier-1 rig_poses into parent-relative local quaternions and supports legacy 6-bone poses', () => {
@@ -209,10 +234,10 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(WEAPON_ASSET_IDS).toHaveLength(14);
     expect(ACCESSORY_ASSET_IDS).toHaveLength(5);
     expect(ARENA_BACKDROP_PROP_ASSET_IDS).toEqual(['prize-wheel', 'prizes']);
-    expect(getArenaBackdropPropGlbUrl('prize-wheel')).toBe('/assets/bonkimals/props/kenney-mini-arcade/prize-wheel.glb');
-    expect(getArenaBackdropPropGlbUrl('prizes')).toBe('/assets/bonkimals/props/kenney-mini-arcade/prizes.glb');
-    expect(getWeaponGlbUrl('toy_hammer')).toBe('/assets/bonkimals/weapons/toy_hammer.glb');
-    expect(getAccessoryGlbUrl('bowtie')).toBe('/assets/bonkimals/accessories/bowtie.glb');
+    expect(getArenaBackdropPropGlbUrl('prize-wheel')).toMatch(/\/assets\/bonkimals\/props\/kenney-mini-arcade\/prize-wheel\.glb(\?v=[0-9a-f]+)?$/);
+    expect(getArenaBackdropPropGlbUrl('prizes')).toMatch(/\/assets\/bonkimals\/props\/kenney-mini-arcade\/prizes\.glb(\?v=[0-9a-f]+)?$/);
+    expect(getWeaponGlbUrl('toy_hammer')).toMatch(/\/assets\/bonkimals\/weapons\/toy_hammer\.glb(\?v=[0-9a-f]+)?$/);
+    expect(getAccessoryGlbUrl('bowtie')).toMatch(/\/assets\/bonkimals\/accessories\/bowtie\.glb(\?v=[0-9a-f]+)?$/);
     expect(normalizeAccessoryAssetId('ribbon')).toBe('bowtie');
     expect(resolveAccessorySocket('ribbon')).toBe('socket_neck');
     expect(resolveAccessorySocket('sunglasses')).toBe('socket_eyes');
@@ -228,10 +253,16 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
       }
     }
 
-    expect(computeKnockoutScaleRatio({ minX: 0, maxX: 12 })).toBeCloseTo(1.0);
-    expect(computeKnockoutScaleRatio({ minX: 3, maxX: 9 })).toBeCloseTo(0.5);
-    const fullWater = computeRisingWaterLevel('floating_ducky_tub', { minX: 0, maxX: 12 }, 0, true);
-    const shrunkWater = computeRisingWaterLevel('floating_ducky_tub', { minX: 3, maxX: 9 }, 0, true);
+    expect(KNOCKOUT_FLOOR_SURFACE_Y).toBe(0);
+    expect(worldToScene(2.5, -1.5)).toEqual({ sx: 2.5, sz: -1.5 });
+    expect(resolveFootHeightY(RESTING_PELVIS_Y, true)).toBe(0);
+    expect(resolveFootHeightY(0.3934, true)).toBe(0);
+    expect(resolveFootHeightY(-0.5, true)).toBeLessThan(0);
+
+    expect(computeKnockoutScaleRatio({ minX: -5.6, maxX: 5.6 })).toBeCloseTo(1.0);
+    expect(computeKnockoutScaleRatio({ minX: -2.8, maxX: 2.8 })).toBeCloseTo(0.5);
+    const fullWater = computeRisingWaterLevel('floating_ducky_tub', { minX: -5.6, maxX: 5.6 }, 0, true);
+    const shrunkWater = computeRisingWaterLevel('floating_ducky_tub', { minX: -2.8, maxX: 2.8 }, 0, true);
     expect(shrunkWater).toBeGreaterThan(fullWater);
 
     expect(Object.keys(MAP_THEME_PALETTES).length).toBeGreaterThanOrEqual(12);

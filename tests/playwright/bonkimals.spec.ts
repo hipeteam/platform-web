@@ -203,8 +203,8 @@ test.describe('Bonkimals online (Rust ws/v2)', () => {
     await openRoom(page);
     await page.getByRole('button', { name: /start match|bắt đầu trận/i }).click();
 
-    // HUD banner: round 1/3 + countdown timer from RoomSnapshot.
-    await expect(page.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 10_000 });
+    // HUD banner: round 1 + crown target + countdown timer from RoomSnapshot.
+    await expect(page.getByText(/R1(\/3| · 👑)|Hiệp 1(\/3| · 👑)/)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/^\d+s$/).first()).toBeVisible();
   });
 
@@ -215,12 +215,12 @@ test.describe('Bonkimals online (Rust ws/v2)', () => {
     await openRoom(page);
     await page.getByRole('button', { name: /start match|bắt đầu trận/i }).click();
 
-    // Podium renders the Rust PodiumEntry list; the current player is tagged (Bạn).
-    await expect(page.getByText(/Kết quả cuối|Final results/)).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('Host Player (Bạn)').first()).toBeVisible();
+    // Screen 4 Championship Podium banner + compact placements bar
+    await expect(page.getByTestId('bonkimals-champion-banner')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('bonkimals-results-podium').getByText(/Host Player/).first()).toBeVisible();
 
     // Quick Rematch -> WS rematch -> fresh scramble snapshot.
-    await page.getByRole('button', { name: /quick rematch|đấu lại/i }).click();
-    await expect(page.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('bonkimals-podium-rematch-btn').click();
+    await expect(page.getByText(/R1(\/3| · 👑)|Hiệp 1(\/3| · 👑)/)).toBeVisible({ timeout: 10_000 });
   });
 });

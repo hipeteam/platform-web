@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { resolveAssetUrl } from '@/lib/assets';
 
 export type WeaponAssetId =
   | 'toy_hammer'
@@ -105,45 +106,70 @@ export function resolveWeaponAssetId(kind: string | null | undefined): WeaponAss
 }
 
 export function getWeaponGlbUrl(weaponId: WeaponAssetId): string {
-  return `/assets/bonkimals/weapons/${weaponId}.glb`;
+  return resolveAssetUrl(`/assets/bonkimals/weapons/${weaponId}.glb`);
 }
 
 export function getAccessoryGlbUrl(accessoryId: AccessoryAssetId): string {
-  return `/assets/bonkimals/accessories/${accessoryId}.glb`;
+  return resolveAssetUrl(`/assets/bonkimals/accessories/${accessoryId}.glb`);
 }
 
 export function getArenaBackdropPropGlbUrl(propId: ArenaBackdropPropId): string {
-  return `/assets/bonkimals/props/kenney-mini-arcade/${propId}.glb`;
+  return resolveAssetUrl(`/assets/bonkimals/props/kenney-mini-arcade/${propId}.glb`);
 }
 
-function loadPropGlb(cacheKey: string, url: string): Promise<GLTF> {
+function isLocalDevHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location?.hostname ?? '';
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+function loadPropGlb(cacheKey: string, r2Url: string, localUrl: string): Promise<GLTF> {
+  if (import.meta.env.MODE === 'test') {
+    return Promise.reject(new Error('Prop GLB network load skipped in test environment'));
+  }
   const cachedPromise = propPromiseCache.get(cacheKey);
   if (cachedPromise) return cachedPromise;
 
-  const promise = new Promise<GLTF>((resolve, reject) => {
-    getPropLoader().load(
-      url,
-      (gltf) => {
-        resolvedPropCache.set(cacheKey, gltf);
-        resolve(gltf);
-      },
-      undefined,
-      (err) => {
-        propPromiseCache.delete(cacheKey);
-        reject(err);
-      },
-    );
-  });
+  const primaryUrl = isLocalDevHost() ? localUrl : r2Url;
+  const fallbackUrl = primaryUrl === localUrl ? r2Url : localUrl;
+  const loadFrom = (url: string) =>
+    new Promise<GLTF>((resolve, reject) => {
+      getPropLoader().load(url, resolve, undefined, reject);
+    });
+
+  const promise = loadFrom(primaryUrl)
+    .catch((err) => {
+      if (fallbackUrl !== primaryUrl) {
+        return loadFrom(fallbackUrl);
+      }
+      throw err;
+    })
+    .then((gltf) => {
+      resolvedPropCache.set(cacheKey, gltf);
+      return gltf;
+    })
+    .catch((err) => {
+      propPromiseCache.delete(cacheKey);
+      throw err;
+    });
   propPromiseCache.set(cacheKey, promise);
   return promise;
 }
 
 export function loadWeaponGlb(weaponId: WeaponAssetId): Promise<GLTF> {
-  return loadPropGlb(`weapon:${weaponId}`, getWeaponGlbUrl(weaponId));
+  return loadPropGlb(
+    `weapon:${weaponId}`,
+    getWeaponGlbUrl(weaponId),
+    `/assets/bonkimals/weapons/${weaponId}.glb`,
+  );
 }
 
 export function loadAccessoryGlb(accessoryId: AccessoryAssetId): Promise<GLTF> {
-  return loadPropGlb(`acc:${accessoryId}`, getAccessoryGlbUrl(accessoryId));
+  return loadPropGlb(
+    `acc:${accessoryId}`,
+    getAccessoryGlbUrl(accessoryId),
+    `/assets/bonkimals/accessories/${accessoryId}.glb`,
+  );
 }
 
 export function instantiateArenaBackdropProp(
@@ -161,7 +187,11 @@ export function instantiateArenaBackdropProp(
     };
   }
 
-  void loadPropGlb(cacheKey, getArenaBackdropPropGlbUrl(propId))
+  void loadPropGlb(
+    cacheKey,
+    getArenaBackdropPropGlbUrl(propId),
+    `/assets/bonkimals/props/kenney-mini-arcade/${propId}.glb`,
+  )
     .then((gltf) => {
       if (!cancelled) {
         onReady(cloneGlbPropScene(gltf, true));

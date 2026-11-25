@@ -1,8 +1,7 @@
-import { CHAOS_CARDS } from '../engine/chaos/chaosCards';
 import type { HCPlushieAccessory } from '../theme';
 import type { LiveRenderFrame, LiveRenderGhost } from '../three/dioramaTypes';
 import type { BMPlayerState, GroundItemSnapshot, RoomSnapshot } from '../transport/roomSnapshot';
-import { getMapMeta, type HCGameMode, type HCMapId } from '../types';
+import type { HCGameMode, HCMapId } from '../types';
 
 export const ALL_GROUND_ITEM_KINDS = [
   'toy_hammer',
@@ -19,73 +18,6 @@ export const ALL_GROUND_ITEM_KINDS = [
   'banana',
   'water_balloon',
 ] as const;
-
-const RUST_CHAOS_CARD_META: Record<
-  string,
-  { id: string; name: string; description: string; rarity: string }
-> = {
-  low_gravity: {
-    id: 'low_gravity',
-    name: 'Low Gravity',
-    description: 'Plushies bounce & float higher across the arena!',
-    rarity: 'rare',
-  },
-  giant_plushies: {
-    id: 'giant_plushies',
-    name: 'Giant Plushies',
-    description: 'Everyone grows 1.5x bigger with heavier bumps!',
-    rarity: 'uncommon',
-  },
-  ice_floor: {
-    id: 'ice_floor',
-    name: 'Ice Floor',
-    description: 'Slippery arena floor — watch the edges!',
-    rarity: 'uncommon',
-  },
-  bomb_rain: {
-    id: 'bomb_rain',
-    name: 'Bomb Rain',
-    description: 'Ticking bombs rain down from the sky!',
-    rarity: 'rare',
-  },
-  turbo_stamina: {
-    id: 'turbo_stamina',
-    name: 'Turbo Stamina',
-    description: '200 Max Stamina & rapid action recovery!',
-    rarity: 'legendary',
-  },
-};
-
-function resolveActiveChaosCardView(
-  id: string | null | undefined,
-  explicit?: LiveRenderFrame['activeChaosCard'],
-): LiveRenderFrame['activeChaosCard'] {
-  if (explicit) return explicit;
-  if (!id) return null;
-  if (RUST_CHAOS_CARD_META[id]) return RUST_CHAOS_CARD_META[id];
-  const localCard = CHAOS_CARDS.find((c) => c.id === id);
-  if (localCard) {
-    return {
-      id: localCard.id,
-      name: localCard.name,
-      description: localCard.description,
-      rarity: localCard.rarity,
-    };
-  }
-  return {
-    id,
-    name: id.replace(/_/g, ' '),
-    description: id.replace(/_/g, ' '),
-    rarity: 'rare',
-  };
-}
-
-function resolveRenderMode(snap: RoomSnapshot): HCGameMode {
-  if (snap.mode !== 'party_cup') return snap.mode as HCGameMode;
-  if (snap.giant_candy) return 'gummy_candy_rush';
-  if (snap.tile_grid || snap.safe_color) return 'color_rush';
-  return getMapMeta(snap.map_id as HCMapId)?.mode ?? 'color_rush';
-}
 
 function mapTeamId(teamId: number | null | undefined): string | null {
   if (teamId === 0) return 'red';
@@ -182,15 +114,9 @@ function resolveYaw(p: {
   return extractYawFromQuat(p.rotation);
 }
 
-export interface LiveFrameMappingOptions {
-  chaosCard?: string | null;
-  activeChaosCard?: LiveRenderFrame['activeChaosCard'];
-}
-
 export function mapRoomSnapshotToLiveFrame(
   snap: RoomSnapshot,
   meId: string | null,
-  options?: LiveFrameMappingOptions,
 ): LiveRenderFrame {
   const heldByPlayer = new Map<string, GroundItemSnapshot>();
   const groundItems: NonNullable<LiveRenderFrame['groundItems']> = [];
@@ -224,28 +150,17 @@ export function mapRoomSnapshotToLiveFrame(
 
   const roundTimeRemaining = Math.max(0, snap.round_time_remaining ?? 0);
   const remainingSec = Math.max(0, Math.ceil(roundTimeRemaining));
-  const chaosId = options?.chaosCard ?? snap.active_chaos_card ?? options?.activeChaosCard?.id ?? null;
-  const activeChaosCard = resolveActiveChaosCardView(chaosId, options?.activeChaosCard ?? null);
-  const chaosCard = chaosId ?? activeChaosCard?.id ?? null;
 
   return {
     isOnline: true,
-    mode: resolveRenderMode(snap),
-    partyCupMode: snap.mode === 'party_cup',
+    mode: 'plushie_knockout' as HCGameMode,
+    partyCupMode: false,
     mapId: snap.map_id as HCMapId,
     phase: snap.phase,
-    safeColor: snap.safe_color ?? null,
-    safeIcon: snap.safe_icon ?? null,
-    tileGrid: snap.tile_grid ?? null,
-    giantCandy: snap.giant_candy
-      ? {
-          x: snap.giant_candy.position[0],
-          y: snap.giant_candy.position[2],
-          holderId: snap.giant_candy.carrier_ids?.[0] ?? null,
-          carrierIds: snap.giant_candy.carrier_ids ?? [],
-          holderCount: snap.giant_candy.holder_count ?? 0,
-        }
-      : null,
+    safeColor: null,
+    safeIcon: null,
+    tileGrid: null,
+    giantCandy: null,
     knockoutZone: snap.knockout_zone
       ? {
           minX: snap.knockout_zone.min_x,
@@ -256,19 +171,18 @@ export function mapRoomSnapshotToLiveFrame(
         }
       : null,
     teamScores: snap.team_scores ?? [0, 0],
-    partyCupStandings: snap.party_cup_standings ?? [],
+    partyCupStandings: [],
     roundTimeRemaining,
     remainingSec,
-    chaosCard,
-    activeChaosCard,
+    chaosCard: null,
+    activeChaosCard: null,
     players: snap.players.map((p) => {
-      // Rapier3D / bm-sim uses Y-up coordinate system:
+      // Rapier3D / bm-sim uses Y-up coordinate system (1:1 centered meters):
       //   position = [x, y_up, z]
       //   linear_velocity = [vx, vy_up, vz]
       // LiveRenderPlayer expects:
-      //   x, y = horizontal plane coordinates (x, z)
-      //   z = height (y_up)
-      //   vx, vy = horizontal velocities (vx, vz)
+      //   x = p.position[0], y = p.position[2], z = p.position[1] (pyUp)
+      //   vx = p.linear_velocity[0], vy = p.linear_velocity[2]
       const [px, pyUp, pz] = p.position;
       const [vx, , vz] = p.linear_velocity;
       const actionState = mapBmPlayerState(p.state);

@@ -142,17 +142,27 @@ export class StageCamera {
   updateLobby(camera: THREE.PerspectiveCamera): void {
     const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1;
     const zoomScale = this.computeAspectZoom(aspect);
-    // Wide elevated overview so players see the full 3D arena + their plushie when picking maps
-    camera.position.set(0, 4.2 * zoomScale, 8.6 * zoomScale);
-    camera.lookAt(0, 0.55, 0);
+    // Warm Party Lineup framing centered cleanly on Y = 0.55 above the Y = 0.0 circular stage
+    camera.position.set(0, 3.4 * zoomScale, 7.8 * zoomScale);
+    camera.lookAt(0, 0.65, 0);
   }
 
   updateTitle(camera: THREE.PerspectiveCamera, timeSec: number, reducedMotion: boolean): void {
     const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1;
     const zoomScale = this.computeAspectZoom(aspect);
-    const orbitX = reducedMotion || !Number.isFinite(timeSec) ? 0 : Math.sin(timeSec * 0.22) * 1.1;
-    camera.position.set(orbitX, 8.8 * zoomScale, 10.6 * zoomScale);
-    camera.lookAt(0, 0, 0.4);
+    // 3D Locker Turntable close-up hero framing on the single plushie standing at (0, 0, 0)
+    const gentleSway = reducedMotion || !Number.isFinite(timeSec) ? 0 : Math.sin(timeSec * 0.45) * 0.28;
+    camera.position.set(gentleSway, 1.55 * zoomScale, 3.85 * zoomScale);
+    camera.lookAt(0, 0.72, 0);
+  }
+
+  updatePodium(camera: THREE.PerspectiveCamera, timeSec: number, reducedMotion: boolean): void {
+    const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1;
+    const zoomScale = this.computeAspectZoom(aspect);
+    // Heroic championship podium shot framing 1st/2nd/3rd blocks cleanly in center
+    const orbitX = reducedMotion || !Number.isFinite(timeSec) ? 0 : Math.sin(timeSec * 0.35) * 0.65;
+    camera.position.set(orbitX, 2.35 * zoomScale, 6.2 * zoomScale);
+    camera.lookAt(0, 1.05, 0);
   }
 
   updateMatch(
@@ -261,6 +271,10 @@ export class StageCamera {
       targetZCenter = targetZCenter * (1 - pulseWeight * 0.55) + this.koTargetZ * (pulseWeight * 0.55);
     }
 
+    // Keep the 5.6m circular arena comfortably centered in frame (especially on 320px portrait)
+    targetX = Math.max(-1.1, Math.min(1.1, targetX * 0.2));
+    targetZCenter = Math.max(-0.9, Math.min(0.9, targetZCenter * 0.2));
+
     if (!Number.isFinite(this.dynamicZoom)) this.dynamicZoom = 1.0;
     if (!Number.isFinite(this.camLookAtX)) this.camLookAtX = 0;
     if (!Number.isFinite(this.camLookAtZ)) this.camLookAtZ = 0;
@@ -288,7 +302,7 @@ export class StageCamera {
         Math.max(MIN_CAMERA_HEIGHT, 13.5 * (1 - ease) + desiredCamY * ease),
         Math.cos(sweepAngle) * sweepDist + targetZCenter * ease,
       );
-      camera.lookAt(targetX * ease, 0.9 * ease, targetZCenter * ease);
+      camera.lookAt(targetX * ease, 0.55 * ease, targetZCenter * ease);
       return;
     }
 
@@ -313,7 +327,7 @@ export class StageCamera {
 
     this.camLookAtX += (targetX - this.camLookAtX) * lookAlpha;
     this.camLookAtZ += (targetZCenter - this.camLookAtZ) * lookAlpha;
-    camera.lookAt(this.camLookAtX, 0.9, this.camLookAtZ);
+    camera.lookAt(this.camLookAtX, 0.55, this.camLookAtZ);
 
     // Party Animals Dynamic Dutch Bank Roll & Rotational Screen Shake
     const bankRoll = Math.max(-0.045, Math.min(0.045, (desiredCamX - camera.position.x) * -0.016));
@@ -321,6 +335,6 @@ export class StageCamera {
   }
 
   private computeAspectZoom(aspect: number): number {
-    return aspect < 0.85 ? 1.45 : aspect < 1.15 ? 1.18 : 1.0;
+    return aspect < 0.85 ? 1.62 : aspect < 1.15 ? 1.18 : 1.0;
   }
 }

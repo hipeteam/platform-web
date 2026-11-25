@@ -46,11 +46,11 @@ export function useRoomLoadoutState(roomCode: string, isLocalBotRoom: boolean) {
   );
   const [teamMode, setTeamMode] = React.useState(false);
   const [myTeamId, setMyTeamId] = React.useState<number | null>(0);
-  const [botCount, setBotCount] = React.useState(0);
+  const [botCount, setBotCount] = React.useState(() => (isLocalBotRoom ? 5 : 0));
   const [botDifficulty, setBotDifficulty] = React.useState('normal');
   const [maxRounds, setMaxRounds] = React.useState<number>(3);
   const [roundDurationSec, setRoundDurationSec] = React.useState<number>(DEFAULT_PARTY_ROUND_DURATION_SEC);
-  const [chaosEnabled, setChaosEnabled] = React.useState(true);
+  const [chaosEnabled, setChaosEnabled] = React.useState(false);
   const [skillsEnabled, setSkillsEnabled] = React.useState(true);
 
   const handleSettingsChange = React.useCallback((next: BonkimalsSettings) => {

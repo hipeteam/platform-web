@@ -5,6 +5,7 @@ import {
   type WasmLocalWorld,
 } from '../localWasmMatchRunner';
 import { BMInputFlags } from '../../transport/roomSnapshot';
+import { resolveFootHeightY, RESTING_PELVIS_Y } from '../../three/StageActorManager';
 
 function createFakeRigPoses28(): Array<[number, number, number, number]> {
   return Array.from({ length: 28 }, () => [0, 0, 0, 1] as [number, number, number, number]);
@@ -120,7 +121,7 @@ describe('LocalWasmMatchRunner', () => {
     });
 
     expect(newWithMode).toHaveBeenCalledWith(
-      1, // color_rush
+      0, // plushie_knockout (pure Party Animals Last Stand)
       1, // floating_ducky_tub
       5,
       90,
@@ -134,9 +135,9 @@ describe('LocalWasmMatchRunner', () => {
       'Guest',
       'mochi',
       true,
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
+      expect.closeTo(3.0, 4),
+      1.08,
+      expect.closeTo(0, 4),
     );
 
     expect(worldMock.add_bot).toHaveBeenCalledTimes(3);
@@ -145,9 +146,9 @@ describe('LocalWasmMatchRunner', () => {
       '00000000-0000-4000-8000-000000000002',
       'Com Bot',
       'com',
-      'medium',
+      'normal',
       expect.any(Number),
-      expect.any(Number),
+      1.08,
       expect.any(Number),
     );
     expect(worldMock.set_player_customization).toHaveBeenCalledWith(
@@ -208,7 +209,10 @@ describe('LocalWasmMatchRunner', () => {
 
     expect(out).not.toBeNull();
     expect(worldMock.step_with_events).toHaveBeenCalledTimes(1);
-    expect(out?.liveFrame.isOnline).toBe(false);
+    // Local WASM emits raw Rapier3D pelvis.y identical to online server, so isOnline stays true
+    // and StageActorManager.resolveFootHeightY grounds feet cleanly at Y = 0.000m.
+    expect(out?.liveFrame.isOnline).toBe(true);
+    expect(resolveFootHeightY(RESTING_PELVIS_Y, Boolean(out?.liveFrame.isOnline))).toBeCloseTo(0, 3);
     expect(out?.liveFrame.players).toHaveLength(1);
     expect(out?.liveFrame.players[0].isMe).toBe(true);
     expect(out?.liveFrame.players[0].rigPoses).toHaveLength(28);
@@ -248,5 +252,77 @@ describe('LocalWasmMatchRunner', () => {
 
     expect(worldMock.free).toHaveBeenCalledTimes(1);
     expect(runner.step(1 / 60)).toBeNull();
+  });
+
+  it('sub-tick interpolates between prevSnap and currSnap on high-refresh-rate frames', async () => {
+    let tickCount = 0;
+    const worldMock: WasmLocalWorld = {
+      add_player: vi.fn(),
+      add_bot: vi.fn(),
+      set_player_customization: vi.fn(),
+      start_match: vi.fn(),
+      step_with_events: vi.fn((inputsJson: string) => {
+        tickCount += 1;
+        const parsed = JSON.parse(inputsJson) as Array<{ player_id: string }>;
+        const localId = parsed[0]?.player_id ?? '00000000-0000-4000-8000-000000000001';
+        return JSON.stringify({
+          snapshot: {
+            tick: tickCount,
+            phase: 'scramble',
+            mode: 'plushie_knockout',
+            map_id: 'steaming_dimsum_table',
+            round_number: 1,
+            round_time_remaining: 60 - tickCount / 60,
+            players: {
+              [localId]: {
+                id: localId,
+                name: 'Guest',
+                plushie_type: 'bo',
+                position: [tickCount * 1.0, 1.08, 0],
+                rotation: [0, 0, 0, 1],
+                linear_velocity: [1, 0, 0],
+                angular_velocity: [0, 0, 0],
+                state: 'running',
+                stamina: 100,
+                max_stamina: 100,
+                score: 0,
+                round_wins: 0,
+                is_host: true,
+                is_eliminated: false,
+                look_yaw: 0,
+              },
+            },
+            hazards: [],
+            ground_items: [],
+            ghosts: [],
+            podium: [],
+          },
+          events: [],
+        });
+      }),
+      free: vi.fn(),
+    };
+    const mod: WasmLocalModule = {
+      default: vi.fn(async () => undefined),
+      WasmWorld: { new_with_mode: vi.fn(() => worldMock) },
+    };
+
+    const runner = await LocalWasmMatchRunner.create({
+      mode: 'plushie_knockout',
+      mapId: 'steaming_dimsum_table',
+      meId: 'guest_player',
+      players: [{ id: 'guest_player', name: 'Guest', plushieId: 'bo', isHost: true, isLocal: true }],
+      wasmModule: mod,
+    });
+
+    // Step 1 full tick -> x = 1.0
+    const s1 = runner.step(1 / 60);
+    expect(s1?.liveFrame.players[0].x).toBeCloseTo(1.0, 4);
+
+    // Step 1.5 ticks -> tick 2 reached (prev x=1, curr x=2), remainder alpha = 0.5 -> interpolated x = 1.5
+    const s2 = runner.step(1.5 / 60);
+    expect(s2?.liveFrame.players[0].x).toBeCloseTo(1.5, 2);
+
+    runner.dispose();
   });
 });

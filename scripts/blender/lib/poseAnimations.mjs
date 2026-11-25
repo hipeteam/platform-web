@@ -58,7 +58,99 @@ export const MORPH_TARGET_NAMES = [
 ];
 
 /**
- * Builds the 28-bone skeleton rest positions (world coordinates in meters, feet at y=0)
+ * Builds the canonical 28-bone skeleton rest positions (world coordinates in meters, feet at y=0)
+ * matching `GAMEPLAY_28_BONES` and `bm_protocol::RIG_BONE_NAMES` (indices 0..=27).
+ */
+export const CANONICAL_28_PARENT_INDEX = [
+  -1, // 0: pelvis
+  0,  // 1: spine_01
+  1,  // 2: spine_02
+  2,  // 3: spine_03
+  3,  // 4: neck
+  4,  // 5: head
+  3,  // 6: clavicle_l
+  6,  // 7: upper_arm_l
+  7,  // 8: forearm_l
+  8,  // 9: hand_l
+  3,  // 10: clavicle_r
+  10, // 11: upper_arm_r
+  11, // 12: forearm_r
+  12, // 13: hand_r
+  0,  // 14: thigh_l
+  14, // 15: shin_l
+  15, // 16: foot_l
+  16, // 17: toe_l
+  0,  // 18: thigh_r
+  18, // 19: shin_r
+  19, // 20: foot_r
+  20, // 21: toe_r
+  0,  // 22: tail_01
+  22, // 23: tail_02
+  5,  // 24: ear_l
+  5,  // 25: ear_r
+  9,  // 26: reserved_26
+  13, // 27: reserved_27
+];
+
+export function buildCanonical28BoneDefinitions(speciesCfg) {
+  const earBase = speciesCfg.earBase ?? [0.22, 1.32, -0.01];
+  const tailBase = speciesCfg.tailBase ?? [0.0, 0.33, -0.30];
+  const tailTip = speciesCfg.tailTip ?? [0.0, 0.44, -0.48];
+
+  return [
+    { name: 'pelvis',      parent: null,          world: [0.0, 0.34, 0.0] },
+    { name: 'spine_01',    parent: 'pelvis',      world: [0.0, 0.45, 0.0] },
+    { name: 'spine_02',    parent: 'spine_01',    world: [0.0, 0.56, 0.0] },
+    { name: 'spine_03',    parent: 'spine_02',    world: [0.0, 0.66, 0.0] },
+    { name: 'neck',        parent: 'spine_03',    world: [0.0, 0.74, 0.0] },
+    { name: 'head',        parent: 'neck',        world: [0.0, 0.80, 0.0] },
+    { name: 'clavicle_l',  parent: 'spine_03',    world: [-0.14, 0.65, 0.01] },
+    { name: 'upper_arm_l', parent: 'clavicle_l',  world: [-0.26, 0.63, 0.01] },
+    { name: 'forearm_l',   parent: 'upper_arm_l', world: [-0.41, 0.50, 0.05] },
+    { name: 'hand_l',      parent: 'forearm_l',   world: [-0.47, 0.35, 0.13] },
+    { name: 'clavicle_r',  parent: 'spine_03',    world: [0.14, 0.65, 0.01] },
+    { name: 'upper_arm_r', parent: 'clavicle_r',  world: [0.26, 0.63, 0.01] },
+    { name: 'forearm_r',   parent: 'upper_arm_r', world: [0.41, 0.50, 0.05] },
+    { name: 'hand_r',      parent: 'forearm_r',   world: [0.47, 0.35, 0.13] },
+    { name: 'thigh_l',     parent: 'pelvis',      world: [-0.17, 0.31, 0.02] },
+    { name: 'shin_l',      parent: 'thigh_l',     world: [-0.17, 0.16, 0.03] },
+    { name: 'foot_l',      parent: 'shin_l',      world: [-0.17, 0.05, 0.06] },
+    { name: 'toe_l',       parent: 'foot_l',      world: [-0.17, 0.02, 0.14] },
+    { name: 'thigh_r',     parent: 'pelvis',      world: [0.17, 0.31, 0.02] },
+    { name: 'shin_r',      parent: 'thigh_r',     world: [0.17, 0.16, 0.03] },
+    { name: 'foot_r',      parent: 'shin_r',      world: [0.17, 0.05, 0.06] },
+    { name: 'toe_r',       parent: 'foot_r',      world: [0.17, 0.02, 0.14] },
+    { name: 'tail_01',     parent: 'pelvis',      world: [tailBase[0], tailBase[1], tailBase[2]] },
+    { name: 'tail_02',     parent: 'tail_01',     world: [tailTip[0], tailTip[1], tailTip[2]] },
+    { name: 'ear_l',       parent: 'head',        world: [-earBase[0], earBase[1], earBase[2]] },
+    { name: 'ear_r',       parent: 'head',        world: [earBase[0], earBase[1], earBase[2]] },
+    { name: 'reserved_26', parent: 'hand_l',      world: [-0.49, 0.33, 0.16] },
+    { name: 'reserved_27', parent: 'hand_r',      world: [0.49, 0.33, 0.16] },
+  ];
+}
+
+/**
+ * Non-joint attachment socket nodes parented cleanly under the canonical 28-bone skeleton
+ * so accessories (crown, bowtie, sunglasses, headphones, sprout) and weapons snap cleanly.
+ */
+export function buildSocketNodeDefinitions(speciesCfg) {
+  const crownY = speciesCfg.crownHeight ?? 1.46;
+  const eyeY = speciesCfg.eyeSocketCenter?.[1] ?? 1.05;
+  const eyeZ = (speciesCfg.eyeSocketCenter?.[2] ?? 0.40) + 0.03;
+  const crownOffset = speciesCfg.id === 'hatde' ? crownY + 0.14 : crownY + 0.02;
+
+  return [
+    { name: 'socket_head',   parent: 'head',     world: [0.0, crownOffset, 0.01] },
+    { name: 'socket_eyes',   parent: 'head',     world: [0.0, eyeY, eyeZ] },
+    { name: 'socket_neck',   parent: 'spine_03', world: [0.0, 0.71, 0.34] },
+    { name: 'socket_back',   parent: 'spine_03', world: [0.0, 0.58, -0.34] },
+    { name: 'socket_hand_l', parent: 'hand_l',   world: [-0.47, 0.35, 0.13] },
+    { name: 'socket_hand_r', parent: 'hand_r',   world: [0.47, 0.35, 0.13] },
+  ];
+}
+
+/**
+ * Builds the legacy 28-bone skeleton rest positions (world coordinates in meters, feet at y=0)
  * customized cleanly per species for eye/crown/ear/tail socket placement.
  */
 export function buildBoneDefinitions(speciesCfg) {
@@ -1226,6 +1318,10 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
   for (const b of ALL_BONES) {
     boneQuats[b] = new Float32Array(sampleCount * 4);
   }
+  const boneQuats28 = {};
+  for (const b of GAMEPLAY_28_BONES) {
+    boneQuats28[b] = new Float32Array(sampleCount * 4);
+  }
   const pelvisTranslations = new Float32Array(sampleCount * 3);
   const morphWeights = new Float32Array(sampleCount * MORPH_TARGET_NAMES.length);
 
@@ -1269,25 +1365,28 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
       boneQuats[bName][f * 4 + 3] = q[3];
     }
 
-    if (f < frames) {
-      const gp28 = deriveGameplay28Rots(pose.rot);
-      for (let gIdx = 0; gIdx < GAMEPLAY_28_BONES.length; gIdx += 1) {
-        const [rx, ry, rz] = gp28[gIdx];
-        const q = eulerDegToQuat(rx, ry, rz);
-        if (f > 0) {
-          const prevOff = ((f - 1) * GAMEPLAY_28_BONES.length + gIdx) * 4;
-          const dot =
-            binQuats[prevOff] * q[0] +
-            binQuats[prevOff + 1] * q[1] +
-            binQuats[prevOff + 2] * q[2] +
-            binQuats[prevOff + 3] * q[3];
-          if (dot < 0) {
-            q[0] = -q[0];
-            q[1] = -q[1];
-            q[2] = -q[2];
-            q[3] = -q[3];
-          }
+    const gp28 = deriveGameplay28Rots(pose.rot);
+    for (let gIdx = 0; gIdx < GAMEPLAY_28_BONES.length; gIdx += 1) {
+      const gName = GAMEPLAY_28_BONES[gIdx];
+      const [rx, ry, rz] = gp28[gIdx];
+      const q = eulerDegToQuat(rx, ry, rz);
+      if (f > 0) {
+        const prevOff = (f - 1) * 4;
+        const arr = boneQuats28[gName];
+        const dot = arr[prevOff] * q[0] + arr[prevOff + 1] * q[1] + arr[prevOff + 2] * q[2] + arr[prevOff + 3] * q[3];
+        if (dot < 0) {
+          q[0] = -q[0];
+          q[1] = -q[1];
+          q[2] = -q[2];
+          q[3] = -q[3];
         }
+      }
+      boneQuats28[gName][f * 4] = q[0];
+      boneQuats28[gName][f * 4 + 1] = q[1];
+      boneQuats28[gName][f * 4 + 2] = q[2];
+      boneQuats28[gName][f * 4 + 3] = q[3];
+
+      if (f < frames) {
         const binOff = (f * GAMEPLAY_28_BONES.length + gIdx) * 4;
         binQuats[binOff] = q[0];
         binQuats[binOff + 1] = q[1];
@@ -1300,6 +1399,7 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
   return {
     times,
     boneQuats,
+    boneQuats28,
     pelvisTranslations,
     morphWeights,
     binQuats,

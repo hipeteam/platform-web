@@ -17,13 +17,15 @@ export const DEFAULT_COLOR_RUSH_GRID: string[][] = Array.from({ length: HC_CR_GR
 
 export function computeKnockoutScaleRatio(zone: { minX: number; maxX: number } | null | undefined): number {
   if (!zone) return 1.0;
-  const spanX = Math.max(3, zone.maxX - zone.minX);
-  return Math.max(0.32, Math.min(1.15, spanX / 12));
+  const spanX = zone.maxX - zone.minX;
+  if (!Number.isFinite(spanX) || spanX >= 11.0) return 1.0;
+  return Math.max(0.38, Math.min(1.0, spanX / 11.2));
 }
 
-export const KNOCKOUT_STAGE_HEIGHT = 1.35;
-export const KNOCKOUT_STAGE_THICKNESS = 0.6;
-export const KNOCKOUT_FLOOR_SURFACE_Y = KNOCKOUT_STAGE_HEIGHT + KNOCKOUT_STAGE_THICKNESS * 0.5;
+export const KNOCKOUT_STAGE_RADIUS = 5.6;
+export const KNOCKOUT_STAGE_THICKNESS = 0.65;
+export const KNOCKOUT_STAGE_HEIGHT = -KNOCKOUT_STAGE_THICKNESS * 0.5;
+export const KNOCKOUT_FLOOR_SURFACE_Y = 0.0;
 
 export const COLOR_RUSH_TILE_Y = -0.08;
 export const COLOR_RUSH_TILE_THICKNESS = 0.28;
@@ -59,14 +61,14 @@ export function computeRisingWaterLevel(
   timeSec: number,
   reducedMotion = false,
 ): number {
-  const wave = reducedMotion ? 0 : Math.sin(timeSec * 2.1) * 0.06;
+  const wave = reducedMotion ? 0 : Math.sin(timeSec * 2.1) * 0.045;
   if (typeof zone?.waterLevel === 'number' && Number.isFinite(zone.waterLevel)) {
-    return Math.max(-0.85, Math.min(0.35, zone.waterLevel)) + wave;
+    return Math.max(-1.8, Math.min(-0.12, zone.waterLevel)) + wave;
   }
   const ratio = computeKnockoutScaleRatio(zone);
-  const surgeProgress = 1 - Math.min(1, ratio);
-  const baseDepth = mapId === 'floating_ducky_tub' ? -0.35 : -0.75;
-  return baseDepth + surgeProgress * 0.42 + wave;
+  const surgeProgress = Math.max(0, Math.min(1, (1 - ratio) / 0.62));
+  const baseDepth = mapId === 'floating_ducky_tub' ? -1.15 : -1.8;
+  return baseDepth + surgeProgress * (-0.12 - baseDepth) + wave;
 }
 
 export class ArenaRenderer {
@@ -170,51 +172,51 @@ export class ArenaRenderer {
   private buildKnockoutArena(): void {
     this.knockoutGroup.visible = false;
 
-    // Raised stage platform — clearly elevated above the void so ring-outs are legible.
+    // Circular Last Stand stage centered at (0, 0, 0) with top deck surface at EXACT Y = 0.0.
     const stageHeight = KNOCKOUT_STAGE_HEIGHT;
-    const stageRadius = 5.6;
+    const stageRadius = KNOCKOUT_STAGE_RADIUS;
     const stageThickness = KNOCKOUT_STAGE_THICKNESS;
 
-    // Top deck.
+    // Top deck (center at -0.325, thickness 0.65 => top surface at exact Y = 0.000).
     this.koPlatform = new THREE.Mesh(
-      this.trackGeo(new THREE.CylinderGeometry(stageRadius, stageRadius, stageThickness, 48)),
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius, stageRadius, stageThickness, 64)),
       this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf4a261, roughness: 0.55, clearcoat: 0.18 })),
     );
     this.koPlatform.position.set(0, stageHeight, 0);
     this.koPlatform.receiveShadow = true;
     this.koPlatform.castShadow = true;
 
-    // Darker rim band below the deck edge so the platform edge reads clearly.
+    // Darker rim band wrapping the deck edge so the drop-off reads clearly.
     this.koRim = new THREE.Mesh(
-      this.trackGeo(new THREE.CylinderGeometry(stageRadius + 0.14, stageRadius + 0.14, stageThickness + 0.1, 48)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x7a4e33, roughness: 0.75, clearcoat: 0.0 })),
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius + 0.16, stageRadius + 0.22, stageThickness + 0.08, 64)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x7a4e33, roughness: 0.72, clearcoat: 0.06 })),
     );
-    this.koRim.position.set(0, stageHeight - stageThickness * 0.5, 0);
+    this.koRim.position.set(0, stageHeight - 0.06, 0);
     this.koRim.receiveShadow = true;
 
-    // Deep drop shadow beneath the platform falling into the void.
+    // Deep drop shadow beneath the floating circular platform.
     this.koShadow = new THREE.Mesh(
-      this.trackGeo(new THREE.CylinderGeometry(stageRadius * 1.7, stageRadius * 1.7, 0.18, 64)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x16110e, roughness: 0.95, transparent: true, opacity: 0.6 })),
+      this.trackGeo(new THREE.CylinderGeometry(stageRadius * 1.45, stageRadius * 1.45, 0.14, 64)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x16110e, roughness: 0.95, transparent: true, opacity: 0.45 })),
     );
-    this.koShadow.position.set(0, stageHeight - stageThickness - 0.42, 0);
+    this.koShadow.position.set(0, -1.18, 0);
     this.koShadow.receiveShadow = false;
 
-    // Warning ring along the stage edge (flashes during sudden death).
+    // Crisp edge ring flush with Y = 0.0 (pulses during Sudden Death shrink).
     this.koRing = new THREE.Mesh(
-      this.trackGeo(new THREE.TorusGeometry(stageRadius + 0.06, 0.14, 12, 64)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.35, emissive: 0xff4757, emissiveIntensity: 0.35 })),
+      this.trackGeo(new THREE.TorusGeometry(stageRadius + 0.04, 0.11, 12, 64)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0xff6b6b, roughness: 0.35, emissive: 0xff4757, emissiveIntensity: 0.28 })),
     );
     this.koRing.rotation.x = Math.PI / 2;
-    this.koRing.position.set(0, stageHeight + stageThickness * 0.5 + 0.02, 0);
+    this.koRing.position.set(0, 0.02, 0);
 
-    // Dark void plane beneath the stage so falling off looks like a real drop.
+    // Void / rising water plane below the stage (default Y = -1.8, rises to -0.12 in Sudden Death).
     this.waterSurgeMesh = new THREE.Mesh(
-      this.trackGeo(new THREE.PlaneGeometry(40, 40)),
-      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x0b1a1f, roughness: 0.2, clearcoat: 0.85, transparent: true, opacity: 0.72 })),
+      this.trackGeo(new THREE.PlaneGeometry(48, 48)),
+      this.trackMat(new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.18, clearcoat: 0.88, transparent: true, opacity: 0.76 })),
     );
     this.waterSurgeMesh.rotation.x = -Math.PI / 2;
-    this.waterSurgeMesh.position.set(0, -0.55, 0);
+    this.waterSurgeMesh.position.set(0, -1.8, 0);
     this.waterSurgeMesh.visible = true;
 
     this.knockoutGroup.add(this.koPlatform, this.koRim, this.koShadow, this.koRing, this.waterSurgeMesh);
@@ -375,12 +377,29 @@ export class ArenaRenderer {
     this.scene.background = skyColor;
     this.scene.fog = new THREE.Fog(skyColor, 24, 60);
     this.koPlatform.material.color.setHex(pal.floorColor);
-    this.koRim.material.color.setHex(pal.floorColor);
+    // Iconic per-map physical surface response for the 4 Last Stand arenas
+    if (mapId === 'cotton_peaks') {
+      this.koPlatform.material.roughness = 0.14;
+      this.koPlatform.material.clearcoat = 0.92;
+      this.koPlatform.material.clearcoatRoughness = 0.08;
+    } else if (mapId === 'floating_ducky_tub') {
+      this.koPlatform.material.roughness = 0.34;
+      this.koPlatform.material.clearcoat = 0.45;
+      this.koPlatform.material.clearcoatRoughness = 0.22;
+    } else if (mapId === 'steaming_dimsum_table') {
+      this.koPlatform.material.roughness = 0.62;
+      this.koPlatform.material.clearcoat = 0.12;
+    } else {
+      this.koPlatform.material.roughness = 0.52;
+      this.koPlatform.material.clearcoat = 0.2;
+    }
     const rimColor = new THREE.Color(pal.floorColor);
-    rimColor.multiplyScalar(0.55);
+    rimColor.multiplyScalar(mapId === 'cotton_peaks' ? 0.82 : 0.58);
     this.koRim.material.color.copy(rimColor);
     this.koShadow.material.color.setHex(0x16110e);
     this.koRing.material.color.setHex(pal.rimColor);
+    this.koRing.material.emissive.setHex(mapId === 'cotton_peaks' ? 0x38bdf8 : pal.rimColor);
+    this.koRing.material.emissiveIntensity = mapId === 'cotton_peaks' ? 0.35 : 0.24;
     this.waterSurgeMesh.material.color.setHex(pal.waterColor);
   }
 
@@ -458,31 +477,51 @@ export class ArenaRenderer {
       if (mapId === 'toy_train_station') {
         this.landmarkGroup.add(createInteractiveHazardObject('toy_train', this.landmarkGeos, this.landmarkMats));
       } else if (mapId === 'steaming_dimsum_table') {
-        [[2.2, 2.0], [9.8, 2.0], [2.2, 6.0], [9.8, 6.0]].forEach(([x, y]) => {
+        // Warm bamboo weave accent rings + 4 steam vents inside the 5.6m circular stage
+        const weaveRingGeo = new THREE.RingGeometry(2.6, 2.74, 48);
+        weaveRingGeo.rotateX(-Math.PI / 2);
+        const weaveMat = new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.72, side: THREE.DoubleSide });
+        this.landmarkGeos.push(weaveRingGeo);
+        this.landmarkMats.push(weaveMat);
+        const weaveRing = new THREE.Mesh(weaveRingGeo, weaveMat);
+        weaveRing.position.set(0, 0.008, 0);
+        this.landmarkGroup.add(weaveRing);
+        [[-2.8, -2.2], [2.8, -2.2], [-2.8, 2.2], [2.8, 2.2]].forEach(([sx, sz]) => {
           const s = createInteractiveHazardObject('steamer', this.landmarkGeos, this.landmarkMats);
-          const p = gridCoordToScene(x, y);
-          s.position.set(p.sx, 0.12, p.sz);
+          s.position.set(sx, 0.02, sz);
           this.landmarkGroup.add(s);
         });
       } else if (mapId === 'bouncy_arena') {
-        const padGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.14, 18);
-        const rimGeo = new THREE.TorusGeometry(0.54, 0.06, 8, 20);
-        const padMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.55 });
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.48 });
-        this.landmarkGeos.push(padGeo, rimGeo);
-        this.landmarkMats.push(padMat, rimMat);
-        [[3.2, 2.4], [8.8, 2.4], [3.2, 5.6], [8.8, 5.6]].forEach(([x, y]) => {
+        // Cozy plushie wrestling ring: 4 soft corner bumper posts + center star pad
+        const postGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.95, 16);
+        const capGeo = new THREE.SphereGeometry(0.35, 14, 10);
+        const postMat = new THREE.MeshPhysicalMaterial({ color: 0xf97316, roughness: 0.45, clearcoat: 0.25 });
+        const capMat = new THREE.MeshPhysicalMaterial({ color: 0xffd43b, roughness: 0.4, clearcoat: 0.35 });
+        this.landmarkGeos.push(postGeo, capGeo);
+        this.landmarkMats.push(postMat, capMat);
+        const r = 4.65;
+        [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].forEach((ang) => {
           const g = new THREE.Group();
           g.userData = { hazardType: 'bounce_pad' };
-          const pad = new THREE.Mesh(padGeo, padMat);
-          const rim = new THREE.Mesh(rimGeo, rimMat);
-          rim.rotation.x = Math.PI / 2;
-          rim.position.y = 0.08;
-          g.add(pad, rim);
-          const p = gridCoordToScene(x, y);
-          g.position.set(p.sx, 0.08, p.sz);
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.y = 0.475;
+          post.castShadow = true;
+          const cap = new THREE.Mesh(capGeo, capMat);
+          cap.position.y = 0.96;
+          g.add(post, cap);
+          g.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
           this.landmarkGroup.add(g);
         });
+      } else if (mapId === 'floating_ducky_tub') {
+        // Gentle bathtub ring accent + yellow ducky marker buoys
+        const ringGeo = new THREE.RingGeometry(3.8, 4.05, 48);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.4 });
+        this.landmarkGeos.push(ringGeo);
+        this.landmarkMats.push(ringMat);
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(0, 0.008, 0);
+        this.landmarkGroup.add(ring);
       } else if (mapId === 'velvet_valley') {
         [[6.0, 1.6], [6.0, 6.4]].forEach(([x, y]) => {
           const belt = createInteractiveHazardObject('conveyor_belt', this.landmarkGeos, this.landmarkMats);

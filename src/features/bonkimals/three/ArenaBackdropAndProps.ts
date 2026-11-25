@@ -19,11 +19,11 @@ const BACKDROP_PROPS: ReadonlyArray<{
   rotationY: number;
   scale: number;
 }> = [
-  { id: 'prize-wheel', position: [-7.2, -0.22, -7.6], rotationY: 0.18, scale: 1.15 },
-  { id: 'prizes', position: [7.2, -0.22, -7.6], rotationY: -0.18, scale: 1.05 },
+  { id: 'prize-wheel', position: [-7.4, -0.35, -8.1], rotationY: 0.22, scale: 1.15 },
+  { id: 'prizes', position: [7.4, -0.35, -8.1], rotationY: -0.22, scale: 1.05 },
 ];
 
-export const SPECTATOR_BENCH_Y = 0.12;
+export const SPECTATOR_BENCH_Y = -0.15;
 
 export class ArenaBackdropAndProps {
   private readonly scene: THREE.Scene;
@@ -63,14 +63,14 @@ export class ArenaBackdropAndProps {
   private buildCheerSpectators(): void {
     // Grounded pastel bleacher benches so spectators sit visibly around the arena instead of floating at y=1.8
     const benchMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xe2d4c8, roughness: 0.85 }));
-    const backBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(13.6, 0.56, 1.35)), benchMat);
-    backBench.position.set(0, -0.16, -7.45);
+    const backBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(13.6, 0.52, 1.35)), benchMat);
+    backBench.position.set(0, -0.42, -8.25);
     backBench.receiveShadow = true;
-    const leftBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.56, 8.0)), benchMat);
-    leftBench.position.set(-8.55, -0.16, -1.2);
+    const leftBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.52, 8.0)), benchMat);
+    leftBench.position.set(-8.85, -0.42, -1.2);
     leftBench.receiveShadow = true;
-    const rightBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.56, 8.0)), benchMat);
-    rightBench.position.set(8.55, -0.16, -1.2);
+    const rightBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.2, 0.52, 8.0)), benchMat);
+    rightBench.position.set(8.85, -0.42, -1.2);
     rightBench.receiveShadow = true;
     this.worldGroup.add(backBench, leftBench, rightBench);
 
@@ -127,7 +127,7 @@ export class ArenaBackdropAndProps {
       new THREE.MeshPhysicalMaterial({ color: isDark ? 0xe0cbbd : 0xe8d5c4, roughness: 0.84, metalness: 0.02 }),
     );
     this.deckMesh = new THREE.Mesh(deckGeo, deckMat);
-    this.deckMesh.position.set(0, -0.52, 0);
+    this.deckMesh.position.set(0, -2.15, 0);
     this.deckMesh.receiveShadow = true;
     this.worldGroup.add(this.deckMesh);
 

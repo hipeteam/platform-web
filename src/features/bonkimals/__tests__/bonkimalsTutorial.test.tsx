@@ -23,27 +23,31 @@ function createMemoryStorage() {
   };
 }
 
-describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
-  it('defines 6 interactive tutorial steps covering move, combat/KO, dual grab, weapons/ghost, arena/chaos, and settings/remap', () => {
+describe('BonkimalsTutorialModal (Party Animals Physics Combat Guide)', () => {
+  it('defines 5 interactive tutorial steps covering pure Party Animals physics combat with zero Color Rush / Chaos Card references', () => {
     expect(TUTORIAL_DURATION_SEC).toBe(45);
-    expect(TUTORIAL_STEPS).toHaveLength(6);
+    expect(TUTORIAL_STEPS).toHaveLength(5);
     expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual([
       'move_jump_dash',
       'combat_ko',
       'grab_carry',
-      'weapons_ghost',
-      'arena_chaos',
-      'settings_remap',
+      'weapons_arenas',
+      'mash_ghost_settings',
     ]);
+
+    const allCopy = TUTORIAL_STEPS.map((s) => `${s.titleVi} ${s.titleEn} ${s.descVi} ${s.descEn}`).join(' ').toLowerCase();
+    expect(allCopy).not.toContain('color rush');
+    expect(allCopy).not.toContain('chaos card');
+    expect(allCopy).toContain('dropkick');
+    expect(allCopy).toContain('ledge');
   });
 
   it('auto-advances steps across the 45s countdown and marks complete at 0s', () => {
     expect(resolveAutoTutorialStep(45)).toBe(0);
-    expect(resolveAutoTutorialStep(38)).toBe(1);
-    expect(resolveAutoTutorialStep(31)).toBe(2);
-    expect(resolveAutoTutorialStep(24)).toBe(3);
-    expect(resolveAutoTutorialStep(17)).toBe(4);
-    expect(resolveAutoTutorialStep(10)).toBe(5);
+    expect(resolveAutoTutorialStep(36)).toBe(1);
+    expect(resolveAutoTutorialStep(27)).toBe(2);
+    expect(resolveAutoTutorialStep(18)).toBe(3);
+    expect(resolveAutoTutorialStep(9)).toBe(4);
 
     let state = createInitialTutorialState();
     expect(state.remainingSec).toBe(45);
@@ -53,47 +57,18 @@ describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
       state = tutorialReducer(state, { type: 'TICK' });
     }
     expect(state.remainingSec).toBe(0);
-    expect(state.stepIdx).toBe(5);
+    expect(state.stepIdx).toBe(4);
     expect(state.completed).toBe(true);
   });
 
-  it('tracks interactive practice per step, navigates all 6 steps, and persists completion to localStorage', () => {
+  it('tracks interactive practice per step, navigates all 5 steps, and persists completion to localStorage', () => {
     let state = createInitialTutorialState();
 
-    // Practice step 1 & move next
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.move_jump_dash).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
-    expect(state.stepIdx).toBe(1);
-
-    // Practice step 2 & move next
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.combat_ko).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
-    expect(state.stepIdx).toBe(2);
-
-    // Step 3 -> Step 4
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.grab_carry).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
-    expect(state.stepIdx).toBe(3);
-
-    // Practice step 4 -> step 5
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.weapons_ghost).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
-    expect(state.stepIdx).toBe(4);
-
-    // Practice step 5 -> step 6
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.arena_chaos).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
-    expect(state.stepIdx).toBe(5);
-
-    // Practice step 6 & finish
-    state = tutorialReducer(state, { type: 'PRACTICE' });
-    expect(state.practiced.settings_remap).toBe(true);
-    state = tutorialReducer(state, { type: 'NEXT' });
+    for (let i = 0; i < TUTORIAL_STEPS.length; i += 1) {
+      state = tutorialReducer(state, { type: 'PRACTICE' });
+      expect(state.practiced[TUTORIAL_STEPS[i].id]).toBe(true);
+      state = tutorialReducer(state, { type: 'NEXT' });
+    }
     expect(state.completed).toBe(true);
 
     const storage = createMemoryStorage();
@@ -110,25 +85,14 @@ describe('BonkimalsTutorialModal (45s quick tutorial)', () => {
     expect(html).not.toContain('bonkimals-tutorial-modal');
   });
 
-  it('documents official Party Animals PC controls & combos without click-button instructions', () => {
+  it('documents Party Animals PC controls & combos cleanly', () => {
     const allKeys = TUTORIAL_STEPS.flatMap((s) => s.keys).join(' | ');
     expect(allKeys).toContain('WASD');
-    expect(allKeys).toContain('Space (Jump)');
-    expect(allKeys).toContain('Left Shift (Run)');
-    expect(allKeys).toContain('Shift + MMB/Wheel (Commando Roll)');
-    expect(allKeys).toContain('LMB Tap (Punch)');
-    expect(allKeys).toContain('RMB Click (Kick)');
-    expect(allKeys).toContain('MMB / Wheel / C (Headbutt)');
-    expect(allKeys).toContain('Space + RMB (Drop Kick)');
-    expect(allKeys).toContain('Hold LMB (Grab)');
-    expect(allKeys).toContain('Hold LMB + Space (Climb)');
-    expect(allKeys).toContain('Hold LMB + RMB (Throw)');
-    expect(allKeys).toContain('F (Drop Weapon)');
-    expect(allKeys).toContain('R (Skill)');
-    expect(allKeys).toContain('V / Tab');
-
-    const allCopy = TUTORIAL_STEPS.map((s) => `${s.descVi} ${s.descEn}`).join(' ');
-    expect(allCopy.toLowerCase()).not.toContain('click nút');
-    expect(allCopy.toLowerCase()).not.toContain('joystick');
+    expect(allKeys).toContain('Shift');
+    expect(allKeys).toContain('Space');
+    expect(allKeys).toContain('LMB / J');
+    expect(allKeys).toContain('Space + RMB / K');
+    expect(allKeys).toContain('Giữ RMB / E');
+    expect(allKeys).toContain('Cuộn chuột / L');
   });
 });

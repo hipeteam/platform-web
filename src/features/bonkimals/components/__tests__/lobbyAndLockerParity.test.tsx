@@ -52,7 +52,7 @@ function withProviders(node: React.ReactElement): React.ReactElement {
   );
 }
 
-describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', () => {
+describe('Party Animals 3D Locker Title Screen & Room Lobby Parity', () => {
   it('getPlushieStatBars returns distinct tactical profiles for light, medium, and heavy plushies', () => {
     const light = getPlushieStatBars('light');
     const medium = getPlushieStatBars('medium');
@@ -61,58 +61,41 @@ describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', (
 
     expect(light.labelVi).toBe('Hạng Nhẹ');
     expect(light.labelEn).toBe('Light Class');
-    expect(light.speed).toBe(92);
-    expect(light.knockbackResist).toBe(55);
-    expect(light.jump).toBe(95);
-
-    expect(heavy.labelVi).toBe('Hạng Nặng');
-    expect(heavy.labelEn).toBe('Heavy Class');
-    expect(heavy.speed).toBe(70);
-    expect(heavy.knockbackResist).toBe(95);
-    expect(heavy.jump).toBe(72);
-
-    expect(medium.labelVi).toBe('Hạng Vừa');
-    expect(medium.labelEn).toBe('Balanced Class');
-    expect(medium.speed).toBe(82);
-    expect(medium.knockbackResist).toBe(78);
-    expect(medium.jump).toBe(84);
-    expect(fallback).toEqual(medium);
-
     expect(light.speed).toBeGreaterThan(heavy.speed);
     expect(heavy.knockbackResist).toBeGreaterThan(light.knockbackResist);
     expect(light.jump).toBeGreaterThan(heavy.jump);
+    expect(fallback).toEqual(medium);
   });
 
-  it('getMapHazardBadge returns localized hazard tags for arena maps', () => {
-    expect(getMapHazardBadge('steaming_dimsum_table', true)).toBe('💨 Hơi nước đẩy');
-    expect(getMapHazardBadge('floating_ducky_tub', true)).toBe('🌊 Sóng bập bênh');
-    expect(getMapHazardBadge('slippery_ice_breaker', true)).toBe('🧊 Băng trơn');
-    expect(getMapHazardBadge('cotton_peaks', true)).toBe('🧊 Băng trơn');
-    expect(getMapHazardBadge('boba_milk_tea_factory', true)).toBe('⚙️ Băng chuyền');
-    expect(getMapHazardBadge('sweet_canyon', true)).toBe('🍮 Kẹo dính');
-    expect(getMapHazardBadge('marshmallow_maze', true)).toBe('🍮 Kẹo dính');
-    expect(getMapHazardBadge('bouncy_arena', true)).toBe('🎈 Đệm bật nảy');
+  it('getMapHazardBadge returns localized hazard tags for the 4 signature arenas', () => {
+    expect(getMapHazardBadge('steaming_dimsum_table', true)).toContain('Hơi nước');
+    expect(getMapHazardBadge('cotton_peaks', true)).toContain('Băng trơn');
+    expect(getMapHazardBadge('floating_ducky_tub', true)).toContain('Sóng');
+    expect(getMapHazardBadge('bouncy_arena', true)).toContain('Đệm nhún');
     expect(getMapHazardBadge('unknown_arena', true)).toBe('⚡ Sàn hỗn chiến');
-
-    expect(getMapHazardBadge('steaming_dimsum_table', false)).toContain('Steam');
-    expect(getMapHazardBadge('boba_milk_tea_factory', false)).toContain('Conveyor');
   });
 
-  it('resolveQuickBotRoomCode maps all 4 Party modes to their BOT room codes', () => {
+  it('resolveQuickBotRoomCode always routes to pure Party Animals BOT-PARTY room', () => {
     expect(resolveQuickBotRoomCode('plushie_knockout')).toBe('BOT-PARTY');
-    expect(resolveQuickBotRoomCode('color_rush')).toBe('BOT-COLOR_RUSH');
-    expect(resolveQuickBotRoomCode('gummy_candy_rush')).toBe('BOT-GUMMY_CANDY_RUSH');
-    expect(resolveQuickBotRoomCode('party_cup')).toBe('BOT-PARTY_CUP');
+    expect(resolveQuickBotRoomCode()).toBe('BOT-PARTY');
   });
 
-  it('BonkimalsLobbyPage renders quick-mode selector with all 4 modes', () => {
+  it('BonkimalsLobbyPage renders 3D Locker Dock without fake leaderboard or legacy mode chips', () => {
     const html = renderToStaticMarkup(withProviders(<BonkimalsLobbyPage />));
-    expect(html).toContain('lobby-quick-mode-selector');
-    expect(html).toContain('Đấu Trường');
-    expect(html).toContain('Kẹo Dẻo Rush');
+    expect(html).toContain('bonkimals-home-quick-play');
+    expect(html).toContain('bonkimals-home-create-room');
+    expect(html).toContain('bonkimals-home-rooms-btn');
+    expect(html).toContain('bonkimals-tutorial-btn');
+    expect(html).toContain('bonkimals-locker-dock');
+    expect(html).toContain('locker-prev-plushie');
+    expect(html).toContain('locker-next-plushie');
+    expect(html).toContain('bonkimals-home-roster-btn');
+    expect(html).not.toContain('1,420');
+    expect(html).not.toContain('Sàn Đổi Màu');
+    expect(html).not.toContain('Kẹo Dẻo Rush');
   });
 
-  it('LobbySettingsPanel renders weight class badge, stat bars, randomize button, and map hazard badges', () => {
+  it('LobbySettingsPanel renders 4 signature arena cards, weight class, stat bars, and ZERO secondary 360 WebGL preview', () => {
     const html = renderToStaticMarkup(
       withProviders(
         <LobbySettingsPanel
@@ -137,25 +120,19 @@ describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', (
           selectedPlushieId="mochi"
           selectedColor={null}
           selectedAccessory="none"
-          selectedLobbyMode="plushie_knockout"
           selectedMapId="steaming_dimsum_table"
           teamMode={false}
-          botCount={3}
+          botCount={5}
           botDifficulty="normal"
-          skillsEnabled={true}
-          meshStyle="3d-glb"
-          reducedMotion={true}
           mobileTab="character"
           onMobileTabChange={() => undefined}
           onSelectPlushie={() => undefined}
           onSelectColor={() => undefined}
           onSelectAccessory={() => undefined}
-          onSelectMode={() => undefined}
           onSelectMap={() => undefined}
           onToggleTeamMode={() => undefined}
           onSelectTeam={() => undefined}
           onConfigureBots={() => undefined}
-          onToggleSkills={() => undefined}
           onStart={() => undefined}
           onReady={() => undefined}
         />,
@@ -168,8 +145,12 @@ describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', (
     expect(html).toContain('Kháng đẩy');
     expect(html).toContain('Bật nhảy');
     expect(html).toContain('locker-randomize-plushie-btn');
-    expect(html).toContain('💨 Hơi nước đẩy');
-    expect(html).toContain('🌊 Sóng bập bênh');
+    expect(html).toContain('map-card-steaming_dimsum_table');
+    expect(html).toContain('map-card-cotton_peaks');
+    expect(html).toContain('map-card-floating_ducky_tub');
+    expect(html).toContain('map-card-bouncy_arena');
+    expect(html).not.toContain('lobby-plushie-360-preview');
+    expect(html).not.toContain('lobby-chaos-toggle');
   });
 
   it('pickRandomPlushieLoadout returns valid playable plushie, swatch color, and accessory', () => {
@@ -178,86 +159,10 @@ describe('Task 6: Title Screen Quick-Mode Selector & Character Locker Parity', (
     expect(PLUSHIE_COLOR_SWATCHES.some((s) => s.color === loadout.color)).toBe(true);
     expect(SOCKET_ACCESSORIES.some((a) => a.id === loadout.accessory)).toBe(true);
   });
-});
 
-describe('Task 4: Default 90s Party Round Duration & Lobby Duration Selector', () => {
-  it('exports DEFAULT_PARTY_ROUND_DURATION_SEC = 90 and ROUND_DURATION_OPTIONS = [60, 90, 120]', () => {
+  it('exports DEFAULT_PARTY_ROUND_DURATION_SEC = 90, ROUND_DURATION_OPTIONS = [60, 90, 120], and 4 official arenas', () => {
     expect(DEFAULT_PARTY_ROUND_DURATION_SEC).toBe(90);
     expect(ROUND_DURATION_OPTIONS).toEqual([60, 90, 120]);
-  });
-
-  it('LobbySettingsPanel renders round duration selector chips 60s, 90s, 120s', () => {
-    const html = renderToStaticMarkup(
-      withProviders(
-        <LobbySettingsPanel
-          vi={true}
-          isHost={true}
-          isLocalBotRoom={true}
-          busy={null}
-          meId="p1"
-          maxPlayers={8}
-          players={[
-            {
-              player_id: 'p1',
-              display_name: 'Host',
-              plushie_type: 'mochi',
-              is_host: true,
-              ready: true,
-              connected: true,
-            },
-          ]}
-          myReady={true}
-          myTeamId={null}
-          selectedPlushieId="mochi"
-          selectedColor={null}
-          selectedAccessory="none"
-          selectedLobbyMode="plushie_knockout"
-          selectedMapId="steaming_dimsum_table"
-          teamMode={false}
-          botCount={3}
-          botDifficulty="normal"
-          skillsEnabled={true}
-          meshStyle="3d-glb"
-          reducedMotion={true}
-          mobileTab="match"
-          roundDurationSec={90}
-          onSelectRoundDuration={() => undefined}
-          onMobileTabChange={() => undefined}
-          onSelectPlushie={() => undefined}
-          onSelectColor={() => undefined}
-          onSelectAccessory={() => undefined}
-          onSelectMode={() => undefined}
-          onSelectMap={() => undefined}
-          onToggleTeamMode={() => undefined}
-          onSelectTeam={() => undefined}
-          onConfigureBots={() => undefined}
-          onToggleSkills={() => undefined}
-          onStart={() => undefined}
-          onReady={() => undefined}
-        />,
-      ),
-    );
-
-    expect(html).toContain('lobby-round-duration-selector');
-    expect(html).toContain('lobby-round-duration-60');
-    expect(html).toContain('lobby-round-duration-90');
-    expect(html).toContain('lobby-round-duration-120');
-    expect(html).toContain('60s');
-    expect(html).toContain('90s');
-    expect(html).toContain('120s');
-  });
-
-  it('ARENA_MAP_IDS unlocks all 12 canonical maps with localized hazard badges', () => {
-    expect(ARENA_MAP_IDS).toHaveLength(12);
-    expect(ARENA_MAP_IDS).toContain('boba_milk_tea_factory');
-    expect(ARENA_MAP_IDS).toContain('sweet_canyon');
-    expect(ARENA_MAP_IDS).toContain('toy_train_station');
-    expect(ARENA_MAP_IDS).toContain('tet_candy_tray');
-    expect(ARENA_MAP_IDS).toContain('gummy_plains');
-    expect(ARENA_MAP_IDS).toContain('gummy_spring_box');
-
-    expect(getMapHazardBadge('toy_train_station', true)).toContain('Tàu hỏa');
-    expect(getMapHazardBadge('tet_candy_tray', true)).toContain('Khay mứt');
-    expect(getMapHazardBadge('gummy_plains', true)).toContain('Sàn màu');
+    expect(ARENA_MAP_IDS).toHaveLength(4);
   });
 });

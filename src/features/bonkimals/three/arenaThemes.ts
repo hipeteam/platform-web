@@ -114,13 +114,13 @@ export const MAP_THEME_PALETTES: Record<string, MapThemePalette> = {
   },
   cotton_peaks: {
     deckColor: 0xe0f2fe,
-    rimColor: 0x38bdf8,
-    floorColor: 0xf8fafc,
-    accentColor: 0xffb3d9,
-    skyLight: '#eef2ff',
+    rimColor: 0x7dd3fc,
+    floorColor: 0xe8f6ff,
+    accentColor: 0x38bdf8,
+    skyLight: '#e6f4ff',
     skyDark: '#172038',
-    waterColor: 0x7dd3fc,
-    waterVisible: false,
+    waterColor: 0x0284c7,
+    waterVisible: true,
   },
   bouncy_arena: {
     deckColor: 0xfef3c7,
@@ -157,28 +157,38 @@ export function createInteractiveHazardObject(
 
   switch (hazardType) {
     case 'steamer': {
+      // Cozy low-profile bamboo steamer vent (total height <= 0.34m) so arena center stays clear
       const base = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.58, 0.72, 0.25, 16)),
-        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xb08968, roughness: 0.65 })),
+        track(new THREE.CylinderGeometry(0.46, 0.54, 0.14, 18)),
+        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xc29b6c, roughness: 0.65 })),
       );
+      base.position.y = 0.07;
+      const ventGrate = new THREE.Mesh(
+        track(new THREE.RingGeometry(0.14, 0.36, 16)),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.75, side: THREE.DoubleSide })),
+      );
+      ventGrate.rotation.x = -Math.PI / 2;
+      ventGrate.position.y = 0.145;
       const plume = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.45, 0.78, 1.75, 16)),
-        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.9, transparent: true, opacity: 0.56, emissive: 0x38bdf8, emissiveIntensity: 0.18 })),
+        track(new THREE.CylinderGeometry(0.28, 0.36, 0.20, 14)),
+        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: 0.28, depthWrite: false })),
       );
-      plume.position.y = 0.95;
-      grp.add(base, plume);
+      plume.position.y = 0.24;
+      grp.add(base, ventGrate, plume);
       break;
     }
     case 'moving_lid': {
+      // Low-profile bamboo steamer tray lid so it never blocks camera sightlines
       const lid = new THREE.Mesh(
-        track(new THREE.BoxGeometry(2.4, 0.36, 2.4)),
-        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xd4a373, roughness: 0.5, clearcoat: 0.25 })),
+        track(new THREE.CylinderGeometry(0.95, 1.0, 0.14, 24)),
+        trackMat(new THREE.MeshPhysicalMaterial({ color: 0xd4a373, roughness: 0.55, clearcoat: 0.18 })),
       );
+      lid.position.y = 0.07;
       const handle = new THREE.Mesh(
-        track(new THREE.TorusGeometry(0.24, 0.05, 8, 16)),
-        trackMat(new THREE.MeshPhysicalMaterial({ color: 0x8b5e3c, roughness: 0.4 })),
+        track(new THREE.TorusGeometry(0.16, 0.035, 8, 16)),
+        trackMat(new THREE.MeshPhysicalMaterial({ color: 0x8b5e3c, roughness: 0.45 })),
       );
-      handle.position.y = 0.24;
+      handle.position.y = 0.17;
       lid.castShadow = true;
       lid.receiveShadow = true;
       grp.add(lid, handle);

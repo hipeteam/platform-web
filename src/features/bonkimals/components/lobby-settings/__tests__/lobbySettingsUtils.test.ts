@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HCRoomPlayer } from '../../../types';
 import {
-  DEFAULT_LOBBY_PRESET,
-  LOBBY_PRESET_STORAGE_KEY,
-  type LobbyPreset,
+  ARENA_MAP_IDS,
   buildDisplayRoster,
   canStartLobbyMatch,
   getMapHazardBadge,
   getMapsForLobbyMode,
   getPlushieStatBars,
-  loadLobbyPresets,
   pickRandomPlushieLoadout,
-  saveLobbyPresets,
 } from '../lobbySettingsUtils';
 
 const HOST_PLAYER: HCRoomPlayer = {
@@ -52,10 +48,12 @@ describe('lobbySettingsUtils', () => {
   });
 
   describe('getMapHazardBadge', () => {
-    it('returns localized hazard badges for known maps and fallback for unknown', () => {
+    it('returns localized hazard badges for the 4 signature arenas and fallback for unknown', () => {
       expect(getMapHazardBadge('steaming_dimsum_table', true)).toContain('Hơi nước');
       expect(getMapHazardBadge('steaming_dimsum_table', false)).toContain('Steam');
-      expect(getMapHazardBadge('boba_milk_tea_factory', false)).toContain('Conveyor');
+      expect(getMapHazardBadge('cotton_peaks', true)).toContain('Băng trơn');
+      expect(getMapHazardBadge('floating_ducky_tub', true)).toContain('Sóng');
+      expect(getMapHazardBadge('bouncy_arena', true)).toContain('Đệm nhún');
       expect(getMapHazardBadge('unknown_arena', false)).toContain('Brawl Arena');
     });
   });
@@ -86,41 +84,27 @@ describe('lobbySettingsUtils', () => {
   });
 
   describe('buildDisplayRoster', () => {
-    it('appends preview bots up to botCount and assigns alternating teams when teamMode is on', () => {
+    it('appends preview bots with varied plushie species up to botCount and assigns alternating teams', () => {
       const roster = buildDisplayRoster([HOST_PLAYER], 2, true);
       expect(roster).toHaveLength(3);
       expect(roster[1]).toMatchObject({ player_id: 'preview-bot-1', is_bot: true, team_id: 1 });
       expect(roster[2]).toMatchObject({ player_id: 'preview-bot-2', is_bot: true, team_id: 0 });
+      expect(roster[1].plushie_type).toBeTruthy();
+      expect(roster[2].plushie_type).toBeTruthy();
     });
   });
 
   describe('getMapsForLobbyMode', () => {
-    it('puts knockout maps first for plushie_knockout and filters strictly for color_rush', () => {
-      const knockoutMaps = getMapsForLobbyMode('plushie_knockout');
-      expect(knockoutMaps.length).toBeGreaterThan(0);
-      expect(knockoutMaps[0].mode).toBe('plushie_knockout');
-
-      const colorMaps = getMapsForLobbyMode('color_rush');
-      expect(colorMaps.every((m) => m.mode === 'color_rush')).toBe(true);
-    });
-  });
-
-  describe('loadLobbyPresets / saveLobbyPresets', () => {
-    it('round-trips custom presets and falls back to default on malformed JSON', () => {
-      const mem = new Map<string, string>();
-      const store = {
-        getItem: (k: string) => mem.get(k) ?? null,
-        setItem: (k: string, v: string) => { mem.set(k, v); },
-      };
-
-      expect(loadLobbyPresets(store)).toEqual([DEFAULT_LOBBY_PRESET]);
-
-      const custom: LobbyPreset = { ...DEFAULT_LOBBY_PRESET, id: 'p-custom', name: 'Fast 5', maxRounds: 5 };
-      saveLobbyPresets([DEFAULT_LOBBY_PRESET, custom], store);
-      expect(loadLobbyPresets(store)).toEqual([DEFAULT_LOBBY_PRESET, custom]);
-
-      mem.set(LOBBY_PRESET_STORAGE_KEY, '{broken');
-      expect(loadLobbyPresets(store)).toEqual([DEFAULT_LOBBY_PRESET]);
+    it('locks arenas to the 4 signature Party Animals Last Stand maps', () => {
+      expect(ARENA_MAP_IDS).toEqual([
+        'steaming_dimsum_table',
+        'cotton_peaks',
+        'floating_ducky_tub',
+        'bouncy_arena',
+      ]);
+      const maps = getMapsForLobbyMode('plushie_knockout');
+      expect(maps).toHaveLength(4);
+      expect(maps.every((m) => m.mode === 'plushie_knockout')).toBe(true);
     });
   });
 });

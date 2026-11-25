@@ -30,6 +30,8 @@ export interface ResultsPodiumProps {
   selectedAccessory?: HCPlushieAccessory;
   /** Show Arena Knockout round-win labels instead of Color Rush safe-round labels. */
   arenaMode?: boolean;
+  /** Render compact bottom bar layout so the 3D Championship Podium shines unobstructed in the center. */
+  compact?: boolean;
   /** Open the Polaroid keepsake frame initially (useful for previews/tests). */
   initialPolaroidOpen?: boolean;
   /** Optional 1-click action callbacks (Phase 5.7.E Interactive Photo-op Podium). */
@@ -87,7 +89,8 @@ export function ResultsPodium({
   plushieIdOverride,
   customColor,
   selectedAccessory,
-  arenaMode = false,
+  arenaMode = true,
+  compact = false,
   initialPolaroidOpen = false,
   onRematch,
   onChangeMap,
@@ -212,6 +215,60 @@ export function ResultsPodium({
       )}
     </>
   );
+
+  if (compact) {
+    return (
+      <Box data-testid="bonkimals-results-podium">
+        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap justifyContent="center">
+          {sorted.slice(0, 6).map((item, i) => {
+            const rank = rankOf(item, i);
+            const isYou = item.player_id === myPlayerId;
+            const medal = MEDAL_COLORS[rank];
+            const itemPlushieId = (item.plushie_type as HCPlushieId | undefined) ?? plushieIdOverride;
+            const itemColor = item.color ?? customColor;
+            const itemAccessory = (item.accessory as HCPlushieAccessory | undefined) ?? selectedAccessory;
+            return (
+              <Stack
+                key={item.player_id}
+                direction="row"
+                spacing={0.75}
+                alignItems="center"
+                sx={{
+                  px: 1.15,
+                  py: 0.55,
+                  borderRadius: '999px',
+                  bgcolor: isYou ? 'action.selected' : 'action.hover',
+                  border: rank === 1 ? '1.5px solid #fbbf24' : '1px solid transparent',
+                }}
+              >
+                <Typography sx={{ fontWeight: 900, fontSize: '0.78rem', color: medal ?? 'text.secondary' }}>
+                  #{rank}
+                </Typography>
+                <PlushieAvatar
+                  name={nameOf(item)}
+                  playerId={item.player_id}
+                  size={22}
+                  isYou={isYou}
+                  variant="podium"
+                  plushieId={itemPlushieId}
+                  customColor={itemColor}
+                  accessory={itemAccessory}
+                />
+                <Typography sx={{ fontWeight: isYou ? 900 : 700, fontSize: '0.78rem', maxWidth: 96 }} noWrap>
+                  {nameOf(item)}
+                </Typography>
+                <Chip
+                  size="small"
+                  label={`${item.safe_rounds ?? 0} 👑`}
+                  sx={{ height: 20, fontWeight: 900, fontSize: '0.68rem' }}
+                />
+              </Stack>
+            );
+          })}
+        </Stack>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ mt: 1, position: 'relative' }} data-testid="bonkimals-results-podium">

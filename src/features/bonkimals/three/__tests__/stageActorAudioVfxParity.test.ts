@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   isDizzyStarState,
   resolveMovementSurfaceSfx,
+  RESTING_PELVIS_Y,
   StageActorManager,
 } from '../StageActorManager';
 import { StageCamera } from '../StageCamera';
@@ -76,7 +77,7 @@ describe('Task 2: StageActorManager Foley SFX, Weight-Aware Voices & KO Visuals'
           heldItem: '',
           x: 0,
           y: 0,
-          z: 0,
+          z: RESTING_PELVIS_Y,
           vx: 3.5,
           vy: 0,
           yaw: 0,

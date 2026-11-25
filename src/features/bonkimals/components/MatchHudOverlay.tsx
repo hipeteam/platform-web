@@ -1,18 +1,16 @@
 import React from 'react';
-import { Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import type { BonkimalsAction } from '../hooks/useBonkimalsSocket';
 import { useDeviceInputMode, type DeviceInputMode } from '../hooks/useDeviceInputMode';
-import { COLOR_RUSH_SHAPE_ICONS, GUMMY_TILE_COLORS, PLUSHIES, normalizeAccessoryForAvatar, type HCSocketAccessoryId } from '../theme';
+import { PLUSHIES, normalizeAccessoryForAvatar, type HCSocketAccessoryId } from '../theme';
 import { BMInputFlags, type PartyCupStanding } from '../transport/roomSnapshot';
-import { HC_WEAPONS, type HCEnginePlayer, type HCGameMode, type HCPlushieId } from '../types';
+import { HC_WEAPONS, type HCGameMode, type HCPlushieId } from '../types';
 import { AnimationDebugPanel, isDebugAnimUrlEnabled } from './AnimationDebugPanel';
-import { ChaosCardOverlay, type ChaosCardView } from './ChaosCardOverlay';
 import { CountdownOverlay } from './CountdownOverlay';
 import { DesktopKeyHints } from './DesktopKeyHints';
 import { EmoteWheelHud, type ActiveEmoteToast } from './EmoteWheelHud';
 import { GhostToyHUD } from './GhostToyHUD';
-import { PartyCupManager } from './PartyCupManager';
 import { PhaseBanner } from './PhaseBanner';
 import { ResultsPodium, type PodiumPlacement } from './ResultsPodium';
 import { StaminaRingHud } from './StaminaRingHud';
@@ -38,7 +36,7 @@ export interface MatchHudSnapshot {
   safeIcon?: string | null;
   remainingSec: number;
   chaosCard: string | null;
-  activeChaosCard?: ChaosCardView | null;
+  activeChaosCard?: { id: string; name: string; description: string; rarity: string } | null;
   mash?: { presses: number; required: number; remaining: number } | null;
   eliminated?: boolean;
   hauntCooldownSec?: number;
@@ -121,12 +119,11 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
     compact, highContrast, spectatedPlayerName, onCycleSpectate,
     onJoystickMove, onTriggerAction, onHoldAction,
     onToggleEmoteWheel, onSelectEmote, onCloseEmoteWheel,
-    onQuickRematch, onRestart, onBackToLobby,
+    onQuickRematch, onBackToLobby,
   } = props;
 
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const [cupOpen, setCupOpen] = React.useState(false);
   const detectedInputMode = useDeviceInputMode();
   const isTouchMode = (inputModeOverride ?? detectedInputMode) === 'touch';
   const showAnimDebug = Boolean(import.meta.env.DEV && isDebugAnimUrlEnabled());
@@ -148,28 +145,12 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
   }, [hud.phase]);
 
   const panelSx = {
-    borderRadius: '20px',
+    borderRadius: '18px',
     backdropFilter: 'blur(12px)',
-    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
+    backgroundColor: isDark ? 'rgba(7, 11, 20, 0.84)' : 'rgba(255, 255, 255, 0.90)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
-    boxShadow: isDark ? '0 16px 40px rgba(0, 0, 0, 0.42)' : '0 16px 40px rgba(15, 23, 42, 0.12)',
+    boxShadow: isDark ? '0 14px 36px rgba(0, 0, 0, 0.42)' : '0 14px 36px rgba(15, 23, 42, 0.12)',
   };
-
-  const shapeMeta = hud.safeIcon ? COLOR_RUSH_SHAPE_ICONS[hud.safeIcon] : undefined;
-  const colorKey = hud.safeColor ?? shapeMeta?.colorKey ?? null;
-  const safeMeta = colorKey ? GUMMY_TILE_COLORS[colorKey] : null;
-  const safeGlyph = shapeMeta?.glyph ?? safeMeta?.icon ?? '';
-  const safeShapeName = shapeMeta ? (vi ? shapeMeta.viLabel : shapeMeta.label) : '';
-
-  const cupPlayers: HCEnginePlayer[] = (hud.partyCupStandings ?? []).map((s) => ({
-    player_id: s.player_id,
-    display_name: s.name,
-    x: 0,
-    y: 0,
-    score: s.total_score,
-    safe_rounds: s.crowns,
-    connected: true,
-  }));
 
   const touchBtnSx = {
     borderRadius: '999px',
@@ -182,144 +163,124 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
     whiteSpace: 'nowrap',
   };
 
+  const rosterRows =
+    hud.playerRoster && hud.playerRoster.length > 0
+      ? hud.playerRoster
+      : hud.placements.map((p) => ({
+          id: p.player_id,
+          name: p.display_name ?? p.player_id,
+          plushieId: p.plushie_type ?? 'bo',
+          score: p.score ?? 0,
+          roundWins: p.safe_rounds ?? 0,
+          eliminated: false,
+          dizzy: 0,
+        }));
+
+  const champion = [...(hud.placements ?? [])].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))[0];
+
   return (
     <>
-      {/* Top-Center Match Banner */}
-      <Box sx={{ position: 'absolute', top: { xs: 54, sm: 14 }, left: '50%', transform: 'translateX(-50%)', zIndex: 5, pointerEvents: 'none', maxWidth: 'calc(100vw - 16px)' }}>
-        <Stack spacing={0.5} alignItems="center">
-          <Paper
-            elevation={0}
-            sx={{
-              ...panelSx, borderRadius: '999px', px: { xs: 1.25, sm: 2 }, py: 0.5,
-              display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'center',
-            }}
-          >
-            <Typography sx={{ fontWeight: 800, fontSize: { xs: '0.74rem', sm: '0.84rem' } }}>
-              {vi ? `Hiệp ${hud.roundNumber}/${hud.maxRounds}` : `R${hud.roundNumber}/${hud.maxRounds}`}
-            </Typography>
-
-            {hud.mode === 'color_rush' && (safeMeta || safeGlyph) && (
-              <Chip
-                data-testid="bonkimals-colorblind-badge"
-                size="small"
-                label={`${safeGlyph} ${colorKey ? colorKey.toUpperCase() : ''}${safeShapeName ? ` · ${safeShapeName}` : ''}`}
-                sx={{
-                  fontWeight: 900, fontSize: '0.72rem',
-                  bgcolor: highContrast ? '#ffffff' : (safeMeta?.surface ?? '#FFD43B'),
-                  color: '#0b1220',
-                  border: highContrast ? '2.5px solid #000000' : '1.5px solid #ffffff',
-                }}
-              />
-            )}
-
-            {hud.mode === 'gummy_candy_rush' && (
-              <Chip
-                data-testid="bonkimals-team-score-bar"
-                size="small"
-                label={`🔴 ${hud.teamScores?.[0] ?? 0} : ${hud.teamScores?.[1] ?? 0} 🔵`}
-                sx={{ fontWeight: 900, fontSize: '0.75rem' }}
-              />
-            )}
-
-            {hud.mode === 'plushie_knockout' && (hud.waterAlert || (hud.zoneShrinkPercent ?? 0) > 5) && (
-              <Chip
-                data-testid="bonkimals-ko-zone-alert"
-                size="small"
-                color={hud.waterAlert ? 'info' : 'warning'}
-                label={hud.waterAlert
-                  ? (vi ? '🌊 Nước dâng!' : '🌊 Rising Water!')
-                  : (vi ? `⚠️ Vòng thu ${hud.zoneShrinkPercent}%` : `⚠️ Zone -${hud.zoneShrinkPercent}%`)}
-                sx={{
-                  fontWeight: 900, fontSize: '0.7rem',
-                  ...(highContrast && {
-                    bgcolor: '#ffffff',
-                    color: '#b91c1c',
-                    border: '2.5px solid #b91c1c',
-                  }),
-                }}
-              />
-            )}
-
-            {hud.partyCupMode && hud.mode !== 'plushie_knockout' && (
-              <Chip
-                data-testid="bonkimals-party-cup-btn"
-                size="small"
-                color="warning"
-                label={`👑 ${vi ? 'Cúp' : 'Cup'} (${hud.partyCupStandings?.[0]?.crowns ?? 0})`}
-                onClick={() => setCupOpen(true)}
-                sx={{ fontWeight: 900, fontSize: '0.7rem', cursor: 'pointer' }}
-              />
-            )}
-
-            {hud.mode === 'plushie_knockout' && hud.remainingSec <= 30 && hud.remainingSec > 0 && (
-              <Chip
-                data-testid="bonkimals-sudden-death-badge"
-                size="small"
-                color="error"
-                label={vi ? '🔥 TỬ CHIẾN' : '🔥 SUDDEN DEATH'}
-                sx={{ fontWeight: 900, fontSize: '0.7rem' }}
-              />
-            )}
-
-            {typeof hud.aliveCount === 'number' && typeof hud.totalCount === 'number' && hud.totalCount > 0 && (
-              <Chip
-                size="small"
-                label={`${hud.aliveCount}/${hud.totalCount}`}
-                color="success"
-                variant="outlined"
-                sx={{
-                  display: { xs: 'inline-flex', sm: 'none' },
-                  height: 20,
-                  fontWeight: 900,
-                  fontSize: '0.66rem',
-                }}
-              />
-            )}
-
-            <Typography
+      {/* Screen 3: Minimalist Top-Center Timer + Crown Tracker Pill */}
+      {hud.phase !== 'FINISHED' && (
+        <Box sx={{ position: 'absolute', top: { xs: 52, sm: 12 }, left: '50%', transform: 'translateX(-50%)', zIndex: 5, pointerEvents: 'none', maxWidth: 'calc(100vw - 16px)' }}>
+          <Stack spacing={0.5} alignItems="center">
+            <Paper
+              elevation={0}
               sx={{
-                fontWeight: 900,
-                fontSize: { xs: '0.84rem', sm: '0.96rem' },
-                color: hud.phase === 'SCRAMBLE' && hud.remainingSec <= 30 && hud.remainingSec > 0
-                  ? 'error.main'
-                  : 'primary.main',
+                ...panelSx,
+                borderRadius: '999px',
+                px: { xs: 1.25, sm: 2 },
+                py: 0.45,
+                display: 'flex',
+                alignItems: 'center',
+                gap: { xs: 0.75, sm: 1.25 },
+                pointerEvents: 'auto',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
               }}
             >
-              {formatHudTimerLabel(hud.phase, hud.remainingSec)}
-            </Typography>
-          </Paper>
+              <Typography sx={{ fontWeight: 800, fontSize: { xs: '0.74rem', sm: '0.84rem' } }}>
+                {vi ? `Hiệp ${hud.roundNumber}` : `R${hud.roundNumber}`} · 👑 {hud.maxRounds || 3}
+              </Typography>
 
-          {hud.hazardTelegraph && hud.phase !== 'FINISHED' && (
-            <Chip
-              data-testid="hud-hazard-telegraph-banner"
-              size="small"
-              color={hud.hazardTelegraph.severity}
-              label={vi ? hud.hazardTelegraph.labelVi : hud.hazardTelegraph.labelEn}
-              sx={{
-                fontWeight: 900,
-                fontSize: '0.75rem',
-                border: '1.5px solid rgba(255,255,255,0.45)',
-                boxShadow: reducedMotion ? 'none' : '0 4px 16px rgba(239, 68, 68, 0.45)',
-              }}
-            />
-          )}
+              {(hud.waterAlert || (hud.zoneShrinkPercent ?? 0) > 5) && (
+                <Chip
+                  data-testid="bonkimals-ko-zone-alert"
+                  size="small"
+                  color={hud.waterAlert ? 'info' : 'warning'}
+                  label={hud.waterAlert
+                    ? (vi ? '🌊 Nước dâng!' : '🌊 Rising Water!')
+                    : (vi ? `⚠️ Vòng thu ${hud.zoneShrinkPercent}%` : `⚠️ Zone -${hud.zoneShrinkPercent}%`)}
+                  sx={{
+                    fontWeight: 900,
+                    fontSize: '0.7rem',
+                    ...(highContrast && {
+                      bgcolor: '#ffffff',
+                      color: '#b91c1c',
+                      border: '2.5px solid #b91c1c',
+                    }),
+                  }}
+                />
+              )}
 
-          {hud.mode === 'gummy_candy_rush' && (hud.giantCandyHolders ?? 0) > 0 && (
-            <Chip
-              data-testid="bonkimals-giant-candy-banner"
-              size="small"
-              color={(hud.giantCandyHolders ?? 0) >= 2 ? 'success' : 'warning'}
-              label={(hud.giantCandyHolders ?? 0) >= 2
-                ? (vi ? '🍬 2 người đang khiêng Kẹo Khổng Lồ!' : '🍬 2-Player Giant Candy Carry!')
-                : (vi ? '🍬 1/2 người đang kéo kẹo — hỗ trợ ngay!' : '🍬 1/2 Carrying Candy — Help Pull!')}
-              sx={{ fontWeight: 900 }}
-            />
-          )}
-        </Stack>
-      </Box>
+              {hud.remainingSec <= 30 && hud.remainingSec > 0 && hud.phase === 'SCRAMBLE' && (
+                <Chip
+                  data-testid="bonkimals-sudden-death-badge"
+                  size="small"
+                  color="error"
+                  label={vi ? '🔥 TỬ CHIẾN' : '🔥 SUDDEN DEATH'}
+                  sx={{ fontWeight: 900, fontSize: '0.7rem' }}
+                />
+              )}
 
-      {/* Top-Left Live Scoreboard */}
-      {!compact && hud.phase !== 'FINISHED' && ((hud.playerRoster && hud.playerRoster.length > 0) || hud.placements.length > 0) && (
+              {typeof hud.aliveCount === 'number' && typeof hud.totalCount === 'number' && hud.totalCount > 0 && (
+                <Chip
+                  size="small"
+                  label={`${hud.aliveCount}/${hud.totalCount}`}
+                  color="success"
+                  variant="outlined"
+                  sx={{
+                    display: { xs: 'inline-flex', sm: 'none' },
+                    height: 20,
+                    fontWeight: 900,
+                    fontSize: '0.66rem',
+                  }}
+                />
+              )}
+
+              <Typography
+                sx={{
+                  fontWeight: 900,
+                  fontSize: { xs: '0.86rem', sm: '0.98rem' },
+                  color: hud.phase === 'SCRAMBLE' && hud.remainingSec <= 30 && hud.remainingSec > 0
+                    ? 'error.main'
+                    : 'primary.main',
+                }}
+              >
+                {formatHudTimerLabel(hud.phase, hud.remainingSec)}
+              </Typography>
+            </Paper>
+
+            {hud.hazardTelegraph && (
+              <Chip
+                data-testid="hud-hazard-telegraph-banner"
+                size="small"
+                color={hud.hazardTelegraph.severity}
+                label={vi ? hud.hazardTelegraph.labelVi : hud.hazardTelegraph.labelEn}
+                sx={{
+                  fontWeight: 900,
+                  fontSize: '0.74rem',
+                  border: '1.5px solid rgba(255,255,255,0.45)',
+                  boxShadow: reducedMotion ? 'none' : '0 4px 16px rgba(239, 68, 68, 0.42)',
+                }}
+              />
+            )}
+          </Stack>
+        </Box>
+      )}
+
+      {/* Top-Left Compact Crown Tracker Scoreboard */}
+      {!compact && hud.phase !== 'FINISHED' && rosterRows.length > 0 && (
         <Paper
           data-testid="bonkimals-live-scoreboard"
           elevation={0}
@@ -327,40 +288,30 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
             ...panelSx,
             display: { xs: 'none', sm: 'block' },
             position: 'absolute',
-            top: { xs: 56, sm: 54 },
+            top: 52,
             left: 10,
             zIndex: 5,
             px: 1.1,
-            py: 0.75,
-            width: { xs: 146, sm: 188 },
+            py: 0.7,
+            width: 192,
             pointerEvents: 'none',
           }}
         >
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
-            <Typography sx={{ fontSize: '0.66rem', fontWeight: 900, letterSpacing: '0.04em', color: 'text.secondary' }}>
-              {vi ? 'ĐẤU TRƯỜNG' : 'ARENA'}
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.35 }}>
+            <Typography sx={{ fontSize: '0.65rem', fontWeight: 900, letterSpacing: '0.04em', color: 'text.secondary' }}>
+              {vi ? 'VƯƠNG MIỆN' : 'CROWNS'}
             </Typography>
             {typeof hud.aliveCount === 'number' && typeof hud.totalCount === 'number' && (
-              <Typography sx={{ fontSize: '0.66rem', fontWeight: 900, color: 'success.main' }}>
+              <Typography sx={{ fontSize: '0.65rem', fontWeight: 900, color: 'success.main' }}>
                 {hud.aliveCount}/{hud.totalCount}
               </Typography>
             )}
           </Stack>
-          <Stack spacing={0.35}>
-            {(hud.playerRoster && hud.playerRoster.length > 0
-              ? hud.playerRoster
-              : hud.placements.map((p) => ({
-                  id: p.player_id,
-                  name: p.display_name ?? p.player_id,
-                  plushieId: 'bo',
-                  score: p.score ?? 0,
-                  roundWins: p.safe_rounds ?? 0,
-                  eliminated: false,
-                  dizzy: 0,
-                }))
-            ).slice(0, 6).map((row) => {
+          <Stack spacing={0.3}>
+            {rosterRows.slice(0, 6).map((row) => {
               const isMe = row.id === meId;
               const pl = PLUSHIES.find((p) => p.id === row.plushieId) ?? PLUSHIES[0];
+              const crowns = Math.max(0, Math.min(3, row.roundWins ?? 0));
               return (
                 <Stack
                   key={row.id}
@@ -368,7 +319,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                   alignItems="center"
                   spacing={0.5}
                   sx={{
-                    opacity: row.eliminated ? 0.5 : 1,
+                    opacity: row.eliminated ? 0.48 : 1,
                     bgcolor: isMe ? (isDark ? 'rgba(56,189,248,0.16)' : 'rgba(3,105,161,0.1)') : 'transparent',
                     borderRadius: 1,
                     px: 0.4,
@@ -380,7 +331,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                     {row.name}
                   </Typography>
                   <Typography sx={{ fontSize: '0.68rem', fontWeight: 900, color: row.eliminated ? 'error.main' : 'warning.main' }}>
-                    {row.eliminated ? 'KO' : `${row.roundWins}🏆`}
+                    {row.eliminated ? 'KO' : crowns > 0 ? '👑'.repeat(crowns) : '·'}
                   </Typography>
                 </Stack>
               );
@@ -393,15 +344,15 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       {!compact && hud.phase !== 'FINISHED' && hud.killFeed && hud.killFeed.length > 0 && (
         <Stack
           data-testid="bonkimals-kill-feed"
-          spacing={0.5}
+          spacing={0.45}
           alignItems="flex-end"
           sx={{
             position: 'absolute',
-            top: { xs: 56, sm: 54 },
+            top: 52,
             right: 10,
             zIndex: 5,
             pointerEvents: 'none',
-            maxWidth: { xs: 170, sm: 240 },
+            maxWidth: { xs: 170, sm: 230 },
           }}
         >
           {hud.killFeed.slice(-4).map((kf) => {
@@ -413,14 +364,14 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                 sx={{
                   ...panelSx,
                   borderRadius: '999px',
-                  px: 1.1,
-                  py: 0.3,
+                  px: 1.05,
+                  py: 0.25,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 0.5,
                 }}
               >
-                <Typography sx={{ fontSize: '0.7rem', fontWeight: 800 }} noWrap>
+                <Typography sx={{ fontSize: '0.69rem', fontWeight: 800 }} noWrap>
                   {kf.killerName ? `${kf.killerName} ${causeIcon} ${kf.victimName}` : `${causeIcon} ${kf.victimName} KO`}
                 </Typography>
               </Paper>
@@ -437,16 +388,11 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       {!compact && (
         <PhaseBanner
           state={hud.phase}
-          safeColor={hud.safeColor}
-          safeLabel={safeGlyph || (colorKey ? colorKey.slice(0, 1).toUpperCase() : '')}
           roundNumber={hud.roundNumber}
           roundWinnerName={hud.roundWinnerName}
-          activeChaosCard={hud.activeChaosCard}
           vi={vi}
         />
       )}
-
-      {!compact && <ChaosCardOverlay card={hud.activeChaosCard ?? null} reducedMotion={reducedMotion} topOffset={74} />}
 
       {showAnimDebug && <AnimationDebugPanel />}
 
@@ -464,7 +410,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         />
       )}
 
-      {/* Tactical Diegetic Party Animals Status Pills (Weapon Ammo/Fuse / Charge Punch / Dual-Hand Grab / Exhausted) */}
+      {/* Tactical Status Pills (only when holding weapon / charging / grabbing / exhausted) */}
       {hud.phase !== 'FINISHED' &&
         !hud.eliminated &&
         (Boolean(hud.heldItem) || chargeProgress > 0.05 || hud.grabLeft || hud.grabRight || hud.stamina < 20) && (
@@ -476,7 +422,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
             justifyContent="center"
             sx={{
               position: 'absolute',
-              bottom: { xs: 118, sm: 78 },
+              bottom: { xs: 118, sm: 74 },
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 7,
@@ -565,7 +511,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
 
       {hud.eliminated && hud.phase !== 'FINISHED' && (
         <>
-          <Box data-testid="bonkimals-ghost-aim-banner" sx={{ position: 'absolute', top: 108, left: '50%', transform: 'translateX(-50%)', zIndex: 6, pointerEvents: 'none', maxWidth: 'calc(100vw - 24px)' }}>
+          <Box data-testid="bonkimals-ghost-aim-banner" sx={{ position: 'absolute', top: 102, left: '50%', transform: 'translateX(-50%)', zIndex: 6, pointerEvents: 'none', maxWidth: 'calc(100vw - 24px)' }}>
             <Chip
               color="info"
               label={vi ? '👻 Bay tự do — Nhắm & nhấn SPACE/H để ném phá rối!' : '👻 Free-Fly Ghost — Aim & press SPACE/H to haunt!'}
@@ -584,8 +530,8 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
       )}
 
       {hud.mash && hud.mash.remaining > 0 && hud.phase !== 'FINISHED' && (
-        <Box sx={{ position: 'absolute', bottom: { xs: 140, sm: 98 }, left: '50%', transform: 'translateX(-50%)', zIndex: 7, pointerEvents: 'none' }}>
-          <Paper elevation={0} sx={{ ...panelSx, borderRadius: '999px', px: 2, py: 0.7, border: '2px solid', borderColor: 'warning.main' }}>
+        <Box sx={{ position: 'absolute', bottom: { xs: 140, sm: 94 }, left: '50%', transform: 'translateX(-50%)', zIndex: 7, pointerEvents: 'none' }}>
+          <Paper elevation={0} sx={{ ...panelSx, borderRadius: '999px', px: 2, py: 0.65, border: '2px solid', borderColor: 'warning.main' }}>
             <Typography sx={{ fontWeight: 900, fontSize: '0.8rem', textAlign: 'center' }}>
               {isTouchMode
                 ? (vi ? 'Giãy thoát! Chạm liên tục' : 'Tap rapidly to break free!')
@@ -603,7 +549,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         vi={vi}
       />
 
-      {/* Bottom Controls: Touch-only HUD on coarse-pointer devices; non-clickable key-cap hints on Desktop */}
+      {/* Bottom Controls: Collapsible PC Key Hints on Desktop, Touch Controls on Mobile */}
       {hud.phase !== 'FINISHED' && !isTouchMode && (
         <DesktopKeyHints
           vi={vi}
@@ -677,7 +623,7 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                   onPointerLeave={() => onHoldAction(BMInputFlags.SLAP, false)}
                   sx={touchBtnSx}
                 >
-                  {vi ? 'Tát' : 'Punch'}
+                  {vi ? 'Đấm' : 'Punch'}
                 </Button>
                 <Button
                   variant="contained"
@@ -702,15 +648,9 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
                 <Button variant="contained" color="error" onClick={() => onTriggerAction('dropkick')} sx={touchBtnSx}>
                   {vi ? 'Đá bay' : 'Dropkick'}
                 </Button>
-                {skillsEnabled ? (
-                  <Button variant="contained" color="success" onClick={() => onTriggerAction('skill')} sx={touchBtnSx}>
-                    {vi ? 'Chiêu' : 'Skill'}
-                  </Button>
-                ) : (
-                  <Button variant="contained" color="info" onClick={() => onTriggerAction('throw')} sx={touchBtnSx}>
-                    {vi ? 'Ném' : 'Throw'}
-                  </Button>
-                )}
+                <Button variant="contained" color="info" onClick={() => onTriggerAction('throw')} sx={touchBtnSx}>
+                  {vi ? 'Ném' : 'Throw'}
+                </Button>
                 <Button
                   data-testid="touch-block-btn"
                   variant="contained"
@@ -732,45 +672,95 @@ export function MatchHudOverlay(props: MatchHudOverlayProps): React.JSX.Element 
         </Box>
       )}
 
-      {/* Match Finished Podium Modal */}
+      {/* Screen 4 — 3D Championship Podium: Top Champion Banner + Bottom Glass Bar (Center Open for 3D Podium!) */}
       {hud.phase === 'FINISHED' && (
-        <Box sx={{ position: 'absolute', inset: 0, zIndex: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2, bgcolor: 'rgba(7, 11, 20, 0.64)', backdropFilter: 'blur(6px)' }}>
-          <Paper elevation={0} sx={{ ...panelSx, p: { xs: 2, sm: 3 }, maxWidth: 520, width: '100%', maxHeight: '90dvh', overflowY: 'auto' }}>
-            <ResultsPodium
-              placements={hud.placements}
-              myPlayerId={meId}
-              plushieIdOverride={selectedPlushieId as HCPlushieId}
-              customColor={selectedColor}
-              selectedAccessory={normalizeAccessoryForAvatar(selectedAccessory)}
-              arenaMode={hud.mode === 'plushie_knockout'}
-            />
-            <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
-              <Button variant="contained" onClick={onQuickRematch} disabled={busy === 'rematch'} sx={{ borderRadius: '999px', fontWeight: 800 }}>
-                {vi ? 'Đấu lại (Quick Rematch)' : 'Quick Rematch'}
-              </Button>
-              <Button variant="outlined" onClick={onRestart} sx={{ borderRadius: '999px', fontWeight: 800 }}>
-                {vi ? 'Chơi lại' : 'Play again'}
-              </Button>
-              <Button variant="outlined" onClick={onBackToLobby} sx={{ borderRadius: '999px', fontWeight: 800 }}>
-                {vi ? 'Về sảnh phòng' : 'Back to lobby'}
-              </Button>
+        <Box
+          data-testid="bonkimals-podium-overlay"
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 8,
+            pointerEvents: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            px: { xs: 1.5, sm: 3 },
+            pt: { xs: 7, sm: 2.5 },
+            pb: { xs: 1.5, sm: 2.5 },
+          }}
+        >
+          {/* Sleek Top Championship Banner */}
+          <Paper
+            elevation={0}
+            data-testid="bonkimals-champion-banner"
+            sx={{
+              ...panelSx,
+              pointerEvents: 'auto',
+              borderRadius: '999px',
+              px: { xs: 2, sm: 3.5 },
+              py: { xs: 0.75, sm: 1 },
+              border: '2px solid #fbbf24',
+              textAlign: 'center',
+            }}
+          >
+            <Typography
+              sx={{
+                fontWeight: 900,
+                fontSize: { xs: '0.88rem', sm: '1.15rem' },
+                letterSpacing: '0.03em',
+                color: isDark ? '#fde047' : '#b45309',
+              }}
+            >
+              {vi ? 'NHÀ VÔ ĐỊCH ĐẤU TRƯỜNG 👑' : 'ARENA CHAMPION 👑'}
+              {champion?.display_name ? ` · ${champion.display_name}` : ''}
+            </Typography>
+          </Paper>
+
+          {/* Compact Bottom Glass Bar with Final Placements & Action CTAs */}
+          <Paper
+            elevation={0}
+            sx={{
+              ...panelSx,
+              pointerEvents: 'auto',
+              p: { xs: 1.25, sm: 1.75 },
+              maxWidth: 720,
+              width: '100%',
+            }}
+          >
+            <Stack spacing={1.25} alignItems="center">
+              <ResultsPodium
+                compact
+                placements={hud.placements}
+                myPlayerId={meId}
+                plushieIdOverride={selectedPlushieId as HCPlushieId}
+                customColor={selectedColor}
+                selectedAccessory={normalizeAccessoryForAvatar(selectedAccessory)}
+                arenaMode
+              />
+              <Stack direction="row" spacing={1.25} justifyContent="center" flexWrap="wrap" useFlexGap>
+                <Button
+                  data-testid="bonkimals-podium-rematch-btn"
+                  variant="contained"
+                  onClick={onQuickRematch}
+                  disabled={busy === 'rematch'}
+                  sx={{ borderRadius: '999px', fontWeight: 900, px: 3 }}
+                >
+                  {vi ? 'Đấu Lại Ngay' : 'Play Again'}
+                </Button>
+                <Button
+                  data-testid="bonkimals-podium-lobby-btn"
+                  variant="outlined"
+                  onClick={onBackToLobby}
+                  sx={{ borderRadius: '999px', fontWeight: 800, px: 2.5 }}
+                >
+                  {vi ? 'Về Phòng Chờ' : 'Back to Lobby'}
+                </Button>
+              </Stack>
             </Stack>
           </Paper>
         </Box>
       )}
-
-      {/* Party Cup Standings Drawer/Modal */}
-      <Dialog open={cupOpen} onClose={() => setCupOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 900 }}>👑 Party Cup</DialogTitle>
-        <DialogContent>
-          <PartyCupManager
-            players={cupPlayers}
-            myPlayerId={meId}
-            activeMode={hud.mode}
-            inMatch={hud.phase !== 'FINISHED'}
-          />
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

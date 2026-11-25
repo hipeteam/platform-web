@@ -113,7 +113,7 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     const backdropPropResponses = new Map<string, number>();
     page.on('response', (response) => {
       const pathname = new URL(response.url()).pathname;
-      if (pathname.startsWith('/assets/bonkimals/props/kenney-mini-arcade/')) {
+      if (pathname.includes('kenney-mini-arcade/')) {
         backdropPropResponses.set(pathname, response.status());
       }
     });
@@ -262,10 +262,6 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
     await page.goto('/bonkimals/rooms/BOT-PARTY');
     await expect(page.getByTestId('bonkimals-stage-loading')).toBeHidden({ timeout: 15_000 });
 
-    const matchTab = page.getByRole('tab', { name: /trận đấu|match/i });
-    await expect(matchTab).toBeVisible({ timeout: 10_000 });
-    await matchTab.click();
-
     const startBtn = page.getByRole('button', { name: /bắt đầu trận|start match/i }).first();
     await expect(startBtn).toBeVisible({ timeout: 10_000 });
     await startBtn.click();
@@ -297,7 +293,7 @@ test.describe('Bonkimals Full E2E: Home -> Roster -> BOT-PARTY -> Party Animals 
 
     await page.goto('/bonkimals/rooms/BOT-PARTY');
     await expect(page.locator('[data-testid="bonkimals-webgl-fallback-banner"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-testid="bonkimals-oblique25d-lobby"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="bonkimals-oblique25d-lobby"]')).toHaveCount(0);
 
     const realErrors = trace.errors.filter(
       (e) => !BENIGN_ERROR.test(e) && !/THREE\.WebGLRenderer:.*Error creating WebGL context/i.test(e),

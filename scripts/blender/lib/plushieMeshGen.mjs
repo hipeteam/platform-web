@@ -9,9 +9,31 @@
  * - 7 Facial & Deformation Morph Targets (blink, eyes_x, eyes_happy, mouth_open, mouth_ouch, squash, stretch).
  */
 import { SPECIES_SPECS, UV_ATLAS } from './plushieTextures.mjs';
-import { ALL_BONES, buildBoneDefinitions } from './poseAnimations.mjs';
+import {
+  GAMEPLAY_28_BONES,
+  buildCanonical28BoneDefinitions,
+  buildSocketNodeDefinitions,
+} from './poseAnimations.mjs';
 
-const BONE_INDEX = Object.fromEntries(ALL_BONES.map((name, i) => [name, i]));
+const BONE_INDEX = Object.fromEntries(GAMEPLAY_28_BONES.map((name, i) => [name, i]));
+
+/** Maps legacy Tier-1/Tier-2 weight labels to canonical 28-bone joint names. */
+const LEGACY_WEIGHT_BONE_ALIAS = {
+  spine: 'spine_01',
+  chest: 'spine_03',
+  fx_belly: 'spine_02',
+  fx_cheek_l: 'head',
+  fx_cheek_r: 'head',
+  fx_ear_l: 'ear_l',
+  fx_ear_r: 'ear_r',
+  fx_tail_1: 'tail_01',
+  fx_tail_2: 'tail_02',
+  fx_foot_l: 'foot_l',
+  fx_foot_r: 'foot_r',
+  fx_species_crown: 'head',
+  socket_hand_l: 'hand_l',
+  socket_hand_r: 'hand_r',
+};
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -55,9 +77,15 @@ class PartMeshBuilder {
     this.normals.push(0, 1, 0);
     this.uvs.push(u, v);
 
+    // Remap legacy bone names into canonical 28-bone indices and merge duplicate slots
+    const mergedWeights = new Map();
+    for (const [rawName, w] of Object.entries(jointWeights)) {
+      if (!(w > 1e-4)) continue;
+      const canonName = LEGACY_WEIGHT_BONE_ALIAS[rawName] ?? rawName;
+      mergedWeights.set(canonName, (mergedWeights.get(canonName) ?? 0) + w);
+    }
     // Sort & normalize top 4 bone weights strictly summing to 1.0
-    const entries = Object.entries(jointWeights)
-      .filter(([, w]) => w > 1e-4)
+    const entries = Array.from(mergedWeights.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
 
@@ -926,7 +954,8 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     const eyeTile = isL ? UV_ATLAS.eye_l : UV_ATLAS.eye_r;
     const cx = side * sx;
     const cy = sy;
-    const cz = sz;
+    // Sit glossy button eyes +0.022m proud outside head surface to guarantee zero clipping/z-fighting
+    const cz = sz + 0.022;
     const yaw = side * spec.eyeTiltY;
 
     // Button eye sphere
@@ -1020,7 +1049,8 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
   // 7. Snout / Duck Beak, Curved Smile Tube & Mouth Pocket (Primitive 3 + Dark Smile on Eye Primitive)
   const snU = isLod1 ? 5 : 12;
   const snV = isLod1 ? 3 : 8;
-  const [nx, ny, nz] = spec.noseCenter;
+  const [nx, ny, nzRaw] = spec.noseCenter;
+  const nz = nzRaw + 0.020;
   const [nsx, nsy, nsz] = spec.noseScale;
 
   if (speciesId === 'bep') {
@@ -1109,14 +1139,39 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     { name: 'SnoutAndMouth', materialKey: 'snout', data: snout.toData(speciesId) },
   ];
 
+  // Enforce exact ground contact: soles of feet cleanly at minY = 0.000m
+  let minY = Infinity;
+  for (const prim of primitives) {
+    const pos = prim.data.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
+    }
+  }
+  const bones = buildCanonical28BoneDefinitions(spec);
+  const sockets = buildSocketNodeDefinitions(spec);
+  if (Number.isFinite(minY) && Math.abs(minY) > 1e-5) {
+    for (const prim of primitives) {
+      const pos = prim.data.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] -= minY;
+      }
+    }
+    for (const b of bones) {
+      b.world[1] -= minY;
+    }
+    for (const s of sockets) {
+      s.world[1] -= minY;
+    }
+  }
+
   const totalTris = primitives.reduce((sum, p) => sum + p.data.indices.length / 3, 0);
   const totalVerts = primitives.reduce((sum, p) => sum + p.data.positions.length / 3, 0);
-  const bones = buildBoneDefinitions(spec);
 
   return {
     speciesId,
     lod,
     bones,
+    sockets,
     primitives,
     totalTris,
     totalVerts,

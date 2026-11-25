@@ -7,6 +7,8 @@ import {
   type LiveRenderFrame,
   type LiveRenderGhost,
   type LiveRenderPlayer,
+  type LobbyLineupEntry,
+  type PodiumWinnerEntry,
 } from './dioramaTypes';
 
 export {
@@ -16,6 +18,8 @@ export {
   type LiveRenderFrame,
   type LiveRenderGhost,
   type LiveRenderPlayer,
+  type LobbyLineupEntry,
+  type PodiumWinnerEntry,
 };
 
 export function BonkimalsDiorama3D(props: BonkimalsDiorama3DProps): React.JSX.Element {

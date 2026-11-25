@@ -7,12 +7,16 @@ import { useLanguage } from '@/lib/language-context';
 import { getApiErrorMessage } from '@/services/api';
 import { leaveBonkimalsRoom } from '../api/bonkimalsApi';
 import type { ActiveEmoteToast } from '../components/EmoteWheelHud';
-import { LobbySettingsPanel } from '../components/LobbySettingsPanel';
+import { buildDisplayRoster, LobbySettingsPanel } from '../components/LobbySettingsPanel';
 import { MatchHudOverlay, type MatchHudSnapshot } from '../components/MatchHudOverlay';
 import { BonkimalsMatchOverlays } from '../components/BonkimalsMatchOverlays';
 import { burstConfetti } from '../components/ParticleSystem';
 import { isTutorialCompleted } from '../components/BonkimalsTutorialModal';
-import { RoomStageLayer } from '../components/room/RoomStageLayer';
+import {
+  RoomStageLayer,
+  type LobbyLineupPlayer,
+  type PodiumWinnerEntry,
+} from '../components/room/RoomStageLayer';
 import { RoomTopBar } from '../components/room/RoomTopBar';
 import { RoomModals } from '../components/room/RoomModals';
 import { useRoomLoadoutState } from '../components/room/useRoomLoadoutState';
@@ -42,6 +46,7 @@ import { useMuted } from '../lib/useMuted';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRenderMode } from '../lib/useRenderMode';
 import { useGameRenderState, type GameRenderState } from '../lib/useGameRenderState';
+import type { HCPlushieAccessory } from '../theme';
 import type { LiveRenderFrame } from '../three/BonkimalsDiorama3D';
 import type { RoomSnapshot } from '../transport/roomSnapshot';
 import type { HCGameMode } from '../types';
@@ -89,8 +94,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     selectedPlushieId: loadout.selectedPlushieId,
     vi,
     onSyncConfig: (cfg) => {
-      if (cfg.mode) loadout.setSelectedLobbyMode(cfg.mode);
-      if (cfg.mapId) loadout.setSelectedMapId(cfg.mapId);
+      if (cfg.mapId) loadout.setSelectedMapId(resolveBmMapId(cfg.mapId, 'steaming_dimsum_table'));
       if (typeof cfg.teamMode === 'boolean') loadout.setTeamMode(cfg.teamMode);
       if (typeof cfg.botCount === 'number') loadout.setBotCount(cfg.botCount);
       if (cfg.botDifficulty) loadout.setBotDifficulty(cfg.botDifficulty);
@@ -103,7 +107,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const arenaContainerRef = React.useRef<HTMLDivElement | null>(null);
   const myPlayerIdRef = React.useRef<string | null>(null);
   const prevHudPhaseRef = React.useRef<string>('');
-  const activeChaosRef = React.useRef<{ card: NonNullable<MatchHudSnapshot['activeChaosCard']>; expiresAt: number } | null>(null);
   const emoteTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const onlinePrevRosterRef = React.useRef<Array<{ id: string; name: string; eliminated: boolean }>>([]);
   const onlineKillFeedRef = React.useRef<NonNullable<MatchHudSnapshot['killFeed']>>([]);
@@ -112,6 +115,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { pushSnapshot, getInterpolated, resetBuffer } = useSnapshotInterpolation();
   const meId = user?.id ?? (isLocalBotRoom ? 'guest_player' : null);
   const inActiveMatch = computeInActiveMatch(room?.status, renderState.phase);
+  const matchFinished = renderState.phase === 'FINISHED';
 
   const prediction = useWasmPrediction(!isLocalBotRoom && Boolean(room?.you_are_member));
   const reconcileRef = React.useRef(prediction.reconcile);
@@ -137,8 +141,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     isGuest: !user,
     onRoomState: (payload) => {
       if (payload.config) {
-        loadout.setSelectedLobbyMode(payload.config.mode);
-        loadout.setSelectedMapId(resolveBmMapId(payload.config.map_id, 'bouncy_arena'));
+        loadout.setSelectedMapId(resolveBmMapId(payload.config.map_id, 'steaming_dimsum_table'));
         loadout.setTeamMode(Boolean(payload.config.team_mode));
         loadout.setBotCount(payload.config.bot_count ?? 0);
         loadout.setBotDifficulty(payload.config.bot_difficulty || 'normal');
@@ -168,12 +171,6 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       if (e.kind === 'used' || e.type === 'item_used') dispatchOnlineCombatEvent('item_used', e);
       else if (e.kind === 'picked_up' || e.type === 'item_picked_up') dispatchOnlineCombatEvent('item_picked_up', e);
     },
-    onChaosCard: (card) => {
-      activeChaosRef.current = {
-        card: { id: card.id, name: card.name, description: card.name, rarity: 'rare' },
-        expiresAt: performance.now() + Math.max(1, card.duration) * 1000,
-      };
-    },
     onEmoteTriggered: (ev) => {
       const sender = room?.players.find((p) => p.player_id === ev.player_id);
       setRecentEmote({ id: `${ev.player_id}-${Date.now()}`, playerName: sender?.display_name ?? 'Plushie', emoteIndex: ev.emote_index });
@@ -186,12 +183,11 @@ export function BonkimalsRoomPage(): React.JSX.Element {
       const myId = myPlayerIdRef.current;
       if (myId) reconcileRef.current(snap, myId, socketBufRef.current);
       const phase = normalizeBmPhase(snap.phase);
-      const activeChaos = activeChaosRef.current && performance.now() < activeChaosRef.current.expiresAt ? activeChaosRef.current.card : null;
       if (phase === 'FINISHED' && prevHudPhaseRef.current !== 'FINISHED' && !reducedMotion && arenaContainerRef.current) {
         burstConfetti(arenaContainerRef.current, 64);
       }
       prevHudPhaseRef.current = phase;
-      const hud = buildHudFromRoomSnapshot(snap, myId, activeChaos);
+      const hud = buildHudFromRoomSnapshot(snap, myId);
       if (hud.roundNumber !== onlineRoundRef.current) {
         onlineRoundRef.current = hud.roundNumber;
         onlineKillFeedRef.current = [];
@@ -211,7 +207,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   myPlayerIdRef.current = socket.playerId ?? meId;
   socketBufRef.current = socket.inputBuffer;
 
-  const players = room?.players ?? [];
+  const players = React.useMemo(() => room?.players ?? [], [room?.players]);
   const matchModalOpen = pauseOpen || tutorialOpen || confirmLeave || keymapOpen;
   const { spectateTargetId, spectatedPlayerName, handleCycleSpectate } = useRoomSpectate(
     renderState,
@@ -221,7 +217,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   );
 
   const input = useBonkimalsInput({
-    inActiveMatch: inActiveMatch && renderState.phase !== 'FINISHED' && !matchModalOpen,
+    inActiveMatch: inActiveMatch && !matchFinished && !matchModalOpen,
     isLocalBotRoom,
     socketConnected: socket.status === 'connected',
     skillsEnabled: loadout.skillsEnabled,
@@ -239,7 +235,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   const { startLocalMatch, stopLocalSimulation } = useRoomMatchLoop({
     isLocalBotRoom,
     socketStatus: socket.status,
-    inActiveMatch: inActiveMatch && renderState.phase !== 'FINISHED',
+    inActiveMatch: inActiveMatch && !matchFinished,
     paused: matchModalOpen,
     predictionReady: prediction.ready,
     reducedMotion,
@@ -291,10 +287,10 @@ export function BonkimalsRoomPage(): React.JSX.Element {
   });
 
   const startLocalOptions = () => ({
-    maxRounds: loadout.maxRounds,
+    maxRounds: 3,
     roundDurationSec: loadout.roundDurationSec,
     botDifficulty: loadout.botDifficulty,
-    chaosEnabled: loadout.chaosEnabled,
+    chaosEnabled: false,
   });
 
   const onStart = async () => {
@@ -302,7 +298,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     setPauseOpen(false);
     sound.play('click');
     if (isLocalBotRoom) {
-      startLocalMatch(loadout.selectedLobbyMode, loadout.selectedMapId, players, loadout.teamMode, loadout.botCount, startLocalOptions());
+      startLocalMatch('plushie_knockout', loadout.selectedMapId, players, loadout.teamMode, loadout.botCount, startLocalOptions());
       return;
     }
     setBusy('start');
@@ -318,7 +314,7 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     sound.play('click');
     setBusy('rematch');
     if (isLocalBotRoom) {
-      startLocalMatch(loadout.selectedLobbyMode, loadout.selectedMapId, players, loadout.teamMode, loadout.botCount, startLocalOptions());
+      startLocalMatch('plushie_knockout', loadout.selectedMapId, players, loadout.teamMode, loadout.botCount, startLocalOptions());
       setBusy(null);
       return;
     }
@@ -337,31 +333,95 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     navigate('/bonkimals');
   };
 
+  // Build 3D Party Lineup players for Screen 2 (mode="lobby")
+  const lobbyPlayers: LobbyLineupPlayer[] = React.useMemo(() => {
+    const roster = buildDisplayRoster(players, loadout.botCount, loadout.teamMode).slice(0, 8);
+    return roster.map((p) => {
+      const isMe = p.player_id === (effectiveMeId ?? meId);
+      const rawAcc = isMe ? loadout.selectedAccessory : (p.accessory ?? 'none');
+      const accessory = (rawAcc === 'ribbon' ? 'bowtie' : rawAcc) as HCPlushieAccessory | 'bowtie';
+      return {
+        id: p.player_id,
+        name: p.display_name,
+        plushieId: isMe ? loadout.selectedPlushieId : (p.plushie_type ?? 'bo'),
+        color: isMe ? loadout.selectedColor : (p.color ?? null),
+        accessory,
+        isHost: p.is_host,
+        isReady: p.ready,
+        isBot: Boolean(p.is_bot),
+        isMe,
+      };
+    });
+  }, [
+    players,
+    loadout.botCount,
+    loadout.teamMode,
+    loadout.selectedPlushieId,
+    loadout.selectedColor,
+    loadout.selectedAccessory,
+    effectiveMeId,
+    meId,
+  ]);
+
+  // Build Top 3 3D Podium Winners for Screen 4 (mode="podium")
+  const podiumWinners: PodiumWinnerEntry[] = React.useMemo(() => {
+    if (!matchFinished) return [];
+    const sorted = [...(renderState.placements ?? [])]
+      .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+      .slice(0, 3);
+    return sorted.map((p, idx) => {
+      const isMe = p.player_id === (effectiveMeId ?? meId);
+      const rawAcc = isMe ? loadout.selectedAccessory : (p.accessory ?? 'none');
+      const accessory = (rawAcc === 'ribbon' ? 'bowtie' : rawAcc) as HCPlushieAccessory | 'bowtie';
+      return {
+        id: p.player_id,
+        name: p.display_name ?? p.player_id,
+        plushieId: isMe ? loadout.selectedPlushieId : (p.plushie_type ?? 'bo'),
+        color: isMe ? loadout.selectedColor : (p.color ?? null),
+        accessory,
+        rank: p.rank ?? idx + 1,
+        crowns: p.safe_rounds ?? 0,
+        score: p.score ?? 0,
+        isMe,
+      };
+    });
+  }, [
+    matchFinished,
+    renderState.placements,
+    effectiveMeId,
+    meId,
+    loadout.selectedPlushieId,
+    loadout.selectedColor,
+    loadout.selectedAccessory,
+  ]);
+
   if (!roomCode) return <Alert severity="warning">{vi ? 'Thiếu mã phòng' : 'Missing room code'}</Alert>;
 
   const pillSx = {
     borderRadius: '999px',
     backdropFilter: 'blur(12px)',
-    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.92)',
+    backgroundColor: isDark ? 'rgba(7, 11, 20, 0.86)' : 'rgba(255, 255, 255, 0.92)',
     border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(203, 213, 225, 0.88)',
   };
-  const lobbyGameMode: HCGameMode = loadout.selectedLobbyMode === 'party_cup' ? 'plushie_knockout' : loadout.selectedLobbyMode;
-  const stageMode: HCGameMode = (inActiveMatch && renderState.mode ? renderState.mode : lobbyGameMode) as HCGameMode;
+  const stageMode: HCGameMode = 'plushie_knockout';
   const use3DStage = webglSupported && !stageError;
 
   return (
     <Box sx={{ position: 'relative', width: '100%', height: '100dvh', minHeight: '100dvh', overflow: 'hidden' }}>
       <RoomStageLayer
         vi={vi} arenaContainerRef={arenaContainerRef} use3DStage={use3DStage} stageReady={stageReady}
-        inActiveMatch={inActiveMatch} renderMode={renderMode} selectedPlushieId={loadout.selectedPlushieId}
-        selectedColor={loadout.selectedColor} selectedAccessory={loadout.selectedAccessory} stageMode={stageMode}
-        selectedMapId={loadout.selectedMapId} liveFrameRef={liveFrameRef} cameraYawRef={cameraYawRef}
+        inActiveMatch={inActiveMatch} matchFinished={matchFinished} renderMode={renderMode}
+        selectedPlushieId={loadout.selectedPlushieId} selectedColor={loadout.selectedColor}
+        selectedAccessory={loadout.selectedAccessory} stageMode={stageMode}
+        selectedMapId={loadout.selectedMapId} lobbyPlayers={lobbyPlayers} podiumWinners={podiumWinners}
+        liveFrameRef={liveFrameRef} cameraYawRef={cameraYawRef}
         settings={loadout.settings} paused={pauseOpen} spectateTargetId={renderState.eliminated ? spectateTargetId : null}
-        pillSx={pillSx} onStageReady={handleStageReady} onWebglError={handleWebglError}
+        pillSx={pillSx} stageError={stageError} onStageReady={handleStageReady} onWebglError={handleWebglError}
+        onRetryWebgl={() => { setStageError(null); setStageReady(false); }}
       />
 
       <RoomTopBar
-        vi={vi} roomCode={roomCode} inActiveMatch={inActiveMatch} matchFinished={renderState.phase === 'FINISHED'}
+        vi={vi} roomCode={roomCode} inActiveMatch={inActiveMatch} matchFinished={matchFinished}
         isLocalBotRoom={isLocalBotRoom} socketStatus={socket.status} busy={busy} loading={loading}
         use3DStage={use3DStage} stageError={stageError} errorMessage={error ?? socket.error}
         webglSupported={webglSupported} renderMode={renderMode} muted={muted} pillSx={pillSx}
@@ -375,18 +435,17 @@ export function BonkimalsRoomPage(): React.JSX.Element {
           maxPlayers={room?.max_players ?? 10} players={players} myReady={Boolean(myMember?.ready)}
           myTeamId={loadout.myTeamId} selectedPlushieId={loadout.selectedPlushieId}
           selectedColor={loadout.selectedColor} selectedAccessory={loadout.selectedAccessory}
-          selectedLobbyMode={loadout.selectedLobbyMode} selectedMapId={loadout.selectedMapId}
+          selectedMapId={loadout.selectedMapId}
           teamMode={loadout.teamMode} botCount={loadout.botCount} botDifficulty={loadout.botDifficulty}
-          skillsEnabled={loadout.skillsEnabled} meshStyle={renderMode} reducedMotion={reducedMotion}
-          mobileTab={mobileTab} roomCode={roomCode} maxRounds={loadout.maxRounds}
-          roundDurationSec={loadout.roundDurationSec} chaosEnabled={loadout.chaosEnabled}
+          mobileTab={mobileTab} roomCode={roomCode}
+          roundDurationSec={loadout.roundDurationSec}
           onMobileTabChange={setMobileTab} onSelectPlushie={syncHandlers.handleSelectPlushie}
           onSelectColor={syncHandlers.handleSelectColor} onSelectAccessory={syncHandlers.handleSelectAccessory}
-          onSelectMode={syncHandlers.handleSelectMode} onSelectMap={syncHandlers.handleSelectMap}
-          onSelectMaxRounds={loadout.setMaxRounds} onSelectRoundDuration={syncHandlers.handleSelectRoundDuration}
-          onToggleChaos={loadout.setChaosEnabled} onToggleTeamMode={syncHandlers.handleToggleTeamMode}
+          onSelectMap={syncHandlers.handleSelectMap}
+          onSelectRoundDuration={syncHandlers.handleSelectRoundDuration}
+          onToggleTeamMode={syncHandlers.handleToggleTeamMode}
           onSelectTeam={syncHandlers.handleSelectTeam} onConfigureBots={syncHandlers.handleConfigureBots}
-          onToggleSkills={loadout.setSkillsEnabled} onStart={() => void onStart()}
+          onStart={() => void onStart()}
           onReady={(r) => { sound.play('click'); socket.sendReady(r); }}
         />
       )}

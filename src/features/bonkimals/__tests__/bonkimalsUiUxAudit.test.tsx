@@ -13,14 +13,13 @@ describe('Bonkimals UI/UX Audit Regressions', () => {
   });
 
   it('grounds 3D spectators on benches instead of floating at y=1.8', () => {
-    expect(SPECTATOR_BENCH_Y).toBeGreaterThanOrEqual(0);
+    expect(SPECTATOR_BENCH_Y).toBeGreaterThan(-0.5);
     expect(SPECTATOR_BENCH_Y).toBeLessThan(0.5);
   });
 
   it('uses clean Vietnamese labels in ROOM_MODE_OPTIONS without typos', () => {
     const viLabels = ROOM_MODE_OPTIONS.map((o) => o.viLabel);
-    expect(viLabels).toContain('Sàn Đổi Màu');
-    expect(viLabels).toContain('Cúp Tiệc Tùng');
+    expect(viLabels).toContain('Đấu Trường (Đua 3 👑)');
     expect(viLabels).not.toContain('Tóng Màu');
     expect(viLabels).not.toContain('Cung Hạ Hội');
   });

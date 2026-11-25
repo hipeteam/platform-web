@@ -31,11 +31,10 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder as ThreeMeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {
+  CANONICAL_28_PARENT_INDEX,
   CANONICAL_CLIP_SPECS,
   GAMEPLAY_28_BONES,
   MORPH_TARGET_NAMES,
-  TIER1_BONES,
-  ALL_BONES,
 } from './lib/poseAnimations.mjs';
 import { SPECIES_SPECS } from './lib/plushieTextures.mjs';
 
@@ -114,14 +113,18 @@ async function main() {
 
       const joints = skins.length > 0 ? skins[0].listJoints() : [];
       if (check(joints.length === 28, `${fileName} expected 28 joints, got ${joints.length}`)) {
-        for (let i = 0; i < ALL_BONES.length; i += 1) {
+        const jointIndexByNode = new Map(joints.map((j, idx) => [j, idx]));
+        for (let i = 0; i < GAMEPLAY_28_BONES.length; i += 1) {
           check(
-            joints[i].getName() === ALL_BONES[i],
-            `${fileName} joint[${i}] expected ${ALL_BONES[i]}, got ${joints[i].getName()}`,
+            joints[i].getName() === GAMEPLAY_28_BONES[i],
+            `${fileName} joint[${i}] expected ${GAMEPLAY_28_BONES[i]}, got ${joints[i].getName()}`,
           );
-        }
-        for (let i = 0; i < 12; i += 1) {
-          check(joints[i].getName() === TIER1_BONES[i], `${fileName} Tier-1 joint[${i}] mismatch`);
+          const parentNode = joints[i].getParentNode();
+          const actualParentIdx = parentNode ? (jointIndexByNode.get(parentNode) ?? -1) : -1;
+          check(
+            actualParentIdx === CANONICAL_28_PARENT_INDEX[i],
+            `${fileName} joint[${i}] (${joints[i].getName()}) parent index expected ${CANONICAL_28_PARENT_INDEX[i]}, got ${actualParentIdx}`,
+          );
         }
       }
 

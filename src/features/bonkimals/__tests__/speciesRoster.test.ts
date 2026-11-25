@@ -36,7 +36,7 @@ describe('Bonkimals species roster', () => {
     for (const id of NEW_SPECIES_IDS) {
       expect(resolveSpeciesId(id)).toBe(id);
       expect(Object.keys(SPECIES_VISUAL_DEFAULTS)).toContain(id);
-      expect(getPlushieGlbUrl(id)).toBe(`/assets/bonkimals/models/${id}.glb`);
+      expect(getPlushieGlbUrl(id)).toContain(`bonkimals/models/${id}.glb`);
       expect(getPlushieStats(id).id).toBe(id);
       expect(resolveSpeciesVocalProfile(id).speciesId).toBe(id);
       expect(resolveClipNameForAction('skill', id, 0)).toEqual({

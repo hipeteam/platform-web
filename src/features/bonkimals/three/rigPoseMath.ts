@@ -347,12 +347,16 @@ export function blendTier1RigPoses(
   }
 
   if (rigPoses.length >= 12) {
+    const isRig28 = Boolean(bonesByName.spine_01);
     for (let i = 0; i < 12; i += 1) {
       const q = rigPoses[i];
       tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
     }
     for (let i = 0; i < 12; i += 1) {
-      const bone = bonesByName[TIER1_BONE_NAMES[i]];
+      const targetName = isRig28
+        ? RIG28_BONE_NAMES[LEGACY12_FROM_RIG28_INDEX[i]]
+        : TIER1_BONE_NAMES[i];
+      const bone = bonesByName[targetName];
       if (!bone) continue;
       const parentIdx = TIER1_PARENT_INDEX[i];
       if (parentIdx < 0) {
@@ -1337,11 +1341,17 @@ export function applyProceduralActionPose(
       ? 0.75
       : 1 - Math.exp(-20 * Math.min(0.05, Math.max(0.001, safeNum(input.dt, 1 / 60))));
 
+  // Prevent procedural vertical bounce from dipping feet below the Y = 0.0 floor plane.
+  const groundedSafeBdy =
+    act === 'ko_fly' || act === 'ko_sleep' || act === 'stunned' || act === 'ragdoll'
+      ? bdy
+      : Math.max(0, bdy);
+
   applyPartPose(
     bodyNode,
     restPoses,
     bdx * ampTorsoPos,
-    bdy * ampTorsoPos,
+    groundedSafeBdy * ampTorsoPos,
     bdz * ampTorsoPos,
     brx * ampTorsoLean,
     bry * ampTorsoLean,

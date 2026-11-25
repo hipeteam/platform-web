@@ -18,6 +18,21 @@ import {
   reportDebugAnimationTelemetry,
 } from '../components/AnimationDebugPanel';
 
+/**
+ * Measured steady-state resting `pelvis.y` on `floor_y = 0.0` in `bm-sim`
+ * (Rapier3D 28-bone active ragdoll, reported by `sim-rust` #6).
+ */
+export const RESTING_PELVIS_Y = 0.393;
+
+export function resolveFootHeightY(rawZ: number, isOnline: boolean): number {
+  if (!Number.isFinite(rawZ)) return 0;
+  if (isOnline) {
+    const rawFootY = rawZ - RESTING_PELVIS_Y;
+    return Math.abs(rawFootY) < 0.05 ? 0 : Math.max(-4.5, rawFootY);
+  }
+  return Math.max(-4.5, rawZ);
+}
+
 export function resolveMovementSurfaceSfx(
   mapId: string,
   x: number,
@@ -192,8 +207,8 @@ export class StageActorManager {
         rigV2,
         rigKey: key,
         shadow,
-        x: 6,
-        y: 4,
+        x: 0,
+        y: 0,
         z: 0,
         prevZ: 0,
         yaw: 0,
@@ -218,8 +233,8 @@ export class StageActorManager {
       rigV2,
       rigKey: key,
       shadow,
-      x: 6,
-      y: 4,
+      x: 0,
+      y: 0,
       z: 0,
       prevZ: 0,
       yaw: 0,
@@ -291,8 +306,8 @@ export class StageActorManager {
         p.id, p.plushieId, p.color, p.accessory, p.name, p.isMe, true, activeStyle, overlayEl, telemetry,
       );
       applyTeamOutlineToGroup(actor.rig.group, p.teamIndex ?? null);
-      const px = Number.isFinite(p.x) ? p.x : 6;
-      const py = Number.isFinite(p.y) ? p.y : 4;
+      const px = Number.isFinite(p.x) ? p.x : 0;
+      const py = Number.isFinite(p.y) ? p.y : 0;
       const pz = Number.isFinite(p.z) ? p.z : 0;
       const pvx = Number.isFinite(p.vx) ? p.vx : 0;
       const pvy = Number.isFinite(p.vy) ? p.vy : 0;
@@ -308,20 +323,31 @@ export class StageActorManager {
 
       const speed = Math.hypot(pvx, pvy);
       const drift = Math.hypot(px - actor.x, py - actor.y);
-      const alpha = isOnline ? (drift > 1.5 || !p.isMe || drift <= 0.08 ? 1.0 : 1 - Math.exp(-16 * dt)) : 1 - Math.exp(-18 * dt);
+      // Avoid laggy double-filtering on local/predicted player; smooth remote jitter cleanly.
+      const alpha = isOnline
+        ? p.isMe
+          ? drift > 1.2 || drift <= 0.04
+            ? 1.0
+            : 1 - Math.exp(-26 * dt)
+          : drift > 1.5
+            ? 1.0
+            : 1 - Math.exp(-20 * dt)
+        : 1 - Math.exp(-20 * dt);
       actor.prevZ = actor.z;
       actor.x += (px - actor.x) * alpha;
       actor.y += (py - actor.y) * alpha;
       actor.z += (pz - actor.z) * alpha;
 
-      // Always face the actual forward movement vector (+Z forward mesh convention)
-      const yawTarget = speed > 0.25 ? Math.atan2(pvx, pvy) : actor.yaw;
+      // Consistent +Z forward yaw (pvx = vx, pvy = vz); only update when moving to eliminate idle jitter
+      const yawTarget = speed > 0.22 ? Math.atan2(pvx, pvy) : actor.yaw;
       actor.prevYaw = actor.yaw;
       actor.yaw += shortestAngleDiff(actor.yaw, yawTarget) * Math.min(1, dt * 16);
 
       const floorY = getActiveFloorSurfaceY(gameMode);
       const pos = worldToScene(actor.x, actor.y);
-      const heightOffset = Math.max(-6, actor.z);
+      const footY = resolveFootHeightY(actor.z, isOnline);
+      const prevFootY = resolveFootHeightY(actor.prevZ, isOnline);
+      const heightOffset = footY;
       actor.rig.group.position.set(pos.sx, floorY + heightOffset, pos.sz);
       actor.rig.group.rotation.set(0, actor.yaw, 0);
 
@@ -338,7 +364,7 @@ export class StageActorManager {
         }
       }
 
-      if (actor.prevZ > 0.14 && actor.z <= 0.05) {
+      if (prevFootY > 0.14 && footY <= 0.05) {
         vfx.spawnFluffBurst(pos.sx, floorY, pos.sz, 4);
         vfx.spawnImpactRing(pos.sx, pos.sz, 0xfff8f0, floorY);
         vfx.spawnSlideDust(pos.sx, pos.sz, 4, floorY);
@@ -347,7 +373,8 @@ export class StageActorManager {
           spatialAudio.playImpactSfx('plush_thud', { x: pos.sx, y: floorY, z: pos.sz });
         }
       } else if (
-        actor.z <= 0.08 &&
+        footY <= 0.08 &&
+        footY >= -0.08 &&
         (speed > 1.9 || (speed > 1.2 && Math.abs(shortestAngleDiff(actor.prevYaw, actor.yaw)) > 0.3))
       ) {
         if (Math.random() < (speed > 3.2 ? 0.36 : 0.16)) {
@@ -437,7 +464,7 @@ export class StageActorManager {
       const spatialActorPos = { x: pos.sx, y: heightOffset, z: pos.sz };
 
       // Continuous surface footsteps / ice skid / slime squelch with per-actor cooldown
-      if (!ghostLike && speed > 1.8 && actor.z < 0.25 && timeSec - actor.lastFootstepAt >= 0.28) {
+      if (!ghostLike && speed > 1.8 && footY < 0.25 && footY > -0.15 && timeSec - actor.lastFootstepAt >= 0.28) {
         actor.lastFootstepAt = timeSec;
         spatialAudio.playImpactSfx(resolveMovementSurfaceSfx(mapId, pos.sx, pos.sz), spatialActorPos);
       }
@@ -488,12 +515,12 @@ export class StageActorManager {
         actor.rig.update(timeSec, { expression: actionState as never, speed: Math.min(2.2, speed * 0.6), yawRad: actor.yaw, angularVel: 0 });
       }
 
-      const shadowScale = Math.max(0.35, 1 - Math.max(0, actor.z) * 0.25);
+      const shadowScale = Math.max(0.35, 1 - Math.max(0, footY) * 0.25);
       actor.shadow.position.set(pos.sx, floorY + 0.005, pos.sz);
       actor.shadow.scale.setScalar(shadowScale);
       actor.shadow.material.color.setHex(ghostLike ? 0x38bdf8 : 0x0f172a);
-      actor.shadow.material.opacity = ghostLike ? 0.52 : Math.max(0.14, 0.44 - Math.max(0, actor.z) * 0.12);
-      actor.shadow.visible = actor.z > -0.5;
+      actor.shadow.material.opacity = ghostLike ? 0.52 : Math.max(0.14, 0.44 - Math.max(0, footY) * 0.12);
+      actor.shadow.visible = footY > -0.25 && Math.hypot(pos.sx, pos.sz) <= 5.8;
 
       vfx.syncDizzyStars(
         p.id,

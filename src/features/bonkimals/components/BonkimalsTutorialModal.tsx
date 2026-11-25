@@ -32,11 +32,11 @@ export interface TutorialStepDef {
 export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   {
     id: 'move_jump_dash',
-    titleVi: '1. Di chuyển, Nhảy, Chạy Nhanh & Lăn Né',
-    titleEn: '1. Move, Jump, Sprint & Commando Roll',
-    descVi: 'Dùng WASD (hoặc phím mũi tên) để di chuyển, nhấn Spacebar để nhảy, giữ Left Shift để chạy nhanh (Run), và kết hợp Giữ Left Shift + Chuột giữa / Cuộn chuột (hoặc Shift + C) để Lăn né (Commando Roll).',
-    descEn: 'Use WASD (or Arrow keys) to move, Spacebar to jump, hold Left Shift to sprint, and combine Hold Left Shift + Middle Click / Scroll (or Shift + C) for an evasive Commando Roll.',
-    keys: ['WASD / Arrows', 'Space (Jump)', 'Left Shift (Run)', 'Shift + MMB/Wheel (Commando Roll)'],
+    titleVi: '1. Di chuyển, Nước Rút, Nhảy & Lăn Né',
+    titleEn: '1. Move, Sprint, Jump & Roll',
+    descVi: 'Dùng WASD (hoặc phím mũi tên) để di chuyển thú bông vật lý 3D. Giữ Shift để chạy nước rút, nhấn Space để nhảy vượt đòn, và nhấn Cuộn chuột / L (hoặc Shift + L) để Húc đầu hoặc Lăn né!',
+    descEn: 'Use WASD (or Arrow keys) to move your 3D physics plushie. Hold Shift to sprint, press Space to jump, and press Scroll Wheel / L to Headbutt or Commando Roll!',
+    keys: ['WASD', 'Shift (Nước rút)', 'Space (Nhảy)', 'Cuộn chuột / L (Húc / Lăn né)'],
     practiceLabelVi: 'Thử Chạy & Lăn Né',
     practiceLabelEn: 'Test Sprint & Roll',
     feedbackVi: 'Đã khớp động tác chạy + nhảy 3D!',
@@ -44,63 +44,51 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   },
   {
     id: 'combat_ko',
-    titleVi: '2. Đấm, Đá, Húc Đầu & Đá Bay (Drop Kick)',
-    titleEn: '2. Punch, Kick, Headbutt & Drop Kick',
-    descVi: 'Nhấp nhanh Chuột trái (LMB) để Đấm, nhấp Chuột phải (RMB) để Đá, nhấn Chuột giữa / Cuộn chuột (hoặc C) để Húc đầu, và kết hợp Spacebar + Chuột phải (RMB) trên không để tung Đá bay (Drop Kick) gây KO!',
-    descEn: 'Left Click (LMB) to Punch, Right Click (RMB) to Kick, Middle Click / Scroll Wheel (or C) to Headbutt, and combine Spacebar + Right Click (RMB) mid-air for a flying Drop Kick!',
-    keys: ['LMB Tap (Punch)', 'RMB Click (Kick)', 'MMB / Wheel / C (Headbutt)', 'Space + RMB (Drop Kick)'],
-    practiceLabelVi: 'Thử Combo Cận Chiến',
-    practiceLabelEn: 'Test Combat Combos',
-    feedbackVi: 'Combo đấm + đá bay chuẩn xác — Dizzy +45!',
-    feedbackEn: 'Punch + Drop Kick combo landed — Dizzy +45!',
+    titleVi: '2. Đấm, Gồng Đấm Mạnh & Phi Thân Đá Bay (Dropkick)',
+    titleEn: '2. Punch, Charged Heavy & Flying Dropkick',
+    descVi: 'Nhấn Chuột trái / J để đấm liên hoàn, hoặc giữ để gồng đấm nặng gây choáng (KO). Nhảy lên rồi nhấn Chuột phải / K (Space + RMB / K) để tung cú Phi thân đá bay hất văng đối thủ ra mép sàn!',
+    descEn: 'Tap Left Click / J to punch, or hold for a heavy knockout blow. Jump and hit Right Click / K (Space + RMB / K) for a flying Dropkick that launches rivals toward the edge!',
+    keys: ['LMB / J (Đấm)', 'Giữ LMB / J (Đấm mạnh)', 'Space + RMB / K (Phi thân đá bay)'],
+    practiceLabelVi: 'Thử Combo Đấm & Đá Bay',
+    practiceLabelEn: 'Test Punch & Dropkick',
+    feedbackVi: 'Combo đấm + đá bay chuẩn xác — Đối thủ đã choáng!',
+    feedbackEn: 'Punch + Dropkick landed — Rival stunned!',
   },
   {
     id: 'grab_carry',
-    titleVi: '3. Túm, Leo Trèo, Ném & Thả Vũ Khí',
-    titleEn: '3. Grab, Climb, Throw & Drop Weapon',
-    descVi: 'Giữ Chuột trái (Hold LMB ≥0.15s) để Túm đối thủ/vật phẩm (thả LMB để buông). Khi đang Giữ LMB: nhấn Spacebar để Leo trèo (Climb), hoặc nhấp Chuột phải (Hold LMB + RMB) để Ném (Throw). Nhấn F để Thả vũ khí!',
-    descEn: 'Hold Left Click (Hold LMB ≥0.15s) to Grab rivals or items (release LMB to let go). While holding LMB: press Spacebar to Climb ledges, or Right Click (Hold LMB + RMB) to Throw. Press F to Drop Weapon!',
-    keys: ['Hold LMB (Grab)', 'Hold LMB + Space (Climb)', 'Hold LMB + RMB (Throw)', 'F (Drop Weapon)'],
-    practiceLabelVi: 'Thử Túm, Leo & Ném',
-    practiceLabelEn: 'Test Grab, Climb & Throw',
-    feedbackVi: 'Đã gắn khớp Grab & sẵn sàng leo/ném!',
-    feedbackEn: 'Grab, Climb & Throw combos locked!',
+    titleVi: '3. Túm, Nhấc Bổng, Ném Khỏi Mép Sàn & Leo Mép',
+    titleEn: '3. Grab, Carry, Toss Off Edge & Ledge Climb',
+    descVi: 'Khi đối thủ bị đánh ngất, giữ Chuột phải / E để túm và nhấc bổng họ lên, chạy ra mép võ đài rồi thả để ném văng khỏi sàn! Nếu bạn bị đẩy trượt mép sàn, hãy giữ Túm + nhấn Space để bám mép và leo ngược lên!',
+    descEn: 'When a rival is knocked out, hold Right Click / E to grab and hoist them, run to the rim and release to toss them out! Knocked off the edge? Hold Grab + press Space to grab the ledge and climb back up!',
+    keys: ['Giữ RMB / E (Túm & Ném)', 'Túm + Space (Leo mép sàn)', 'F (Thả vũ khí)'],
+    practiceLabelVi: 'Thử Túm, Ném & Leo Mép',
+    practiceLabelEn: 'Test Grab, Toss & Climb',
+    feedbackVi: 'Đã làm chủ kỹ năng túm ném & leo mép võ đài!',
+    feedbackEn: 'Grab, toss & ledge climb mastered!',
   },
   {
-    id: 'weapons_ghost',
-    titleVi: '4. Chiêu Đặc Biệt, Biểu Cảm & Ghost',
-    titleEn: '4. Special Skill, Emotes & Ghost',
-    descVi: 'Nhấn R tung Chiêu đặc biệt của thú, nhấn V hoặc Tab để mở vòng Biểu cảm (chọn 1–6), nhấp Spacebar liên tục để giãy thoát (Mash) và nhấn Spacebar để phá rối khi thành Ghost.',
-    descEn: 'Press R for your Signature Skill, press V or Tab to open the Emote Wheel (1–6 to trigger), Mash Spacebar to escape grabs, and press Spacebar to haunt rivals as a Ghost.',
-    keys: ['R (Skill)', 'V / Tab (Emote)', 'Space (Mash / Haunt)'],
-    practiceLabelVi: 'Thử Chiêu & Biểu Cảm',
-    practiceLabelEn: 'Test Skill & Emotes',
-    feedbackVi: 'Sẵn sàng vào đấu trường Bonkimals!',
-    feedbackEn: 'Ready for the Bonkimals arena!',
+    id: 'weapons_arenas',
+    titleVi: '4. Vũ Khí Vật Lý, 4 Võ Đài & Đua 3 Vương Miện',
+    titleEn: '4. Physics Weapons, 4 Arenas & First to 3 Crowns',
+    descVi: 'Nhặt chảo, búa đồ chơi, gậy kẹo, bom hẹn giờ hay súng đóng băng rơi trên sàn. Cẩn thận hơi nước (Bàn Điểm Tâm), băng trơn & nước dâng (Tảng Băng Trôi), sóng nghiêng (Bồn Vịt) và đệm nhún (Võ Đài Đệm Nhún). Ai giành 3 Vương Miện trước sẽ lên bục vô địch!',
+    descEn: 'Pick up frying pans, toy hammers, bombs, or freeze rays on deck. Watch out for steam bursts (Dimsum Table), slippery ice & rising water (Ice Breaker), rocking waves (Ducky Typhoon), and bouncy pads (Bouncy Ring). First to 3 Crowns takes the podium!',
+    keys: ['Đua 3 👑 Vương Miện', '4 Võ Đài Vật Lý', 'Tử Chiến 30s cuối'],
+    practiceLabelVi: 'Hiểu Luật Last Stand',
+    practiceLabelEn: 'Got Last Stand Rules',
+    feedbackVi: 'Sẵn sàng tranh 3 Vương Miện!',
+    feedbackEn: 'Ready to claim 3 Crowns!',
   },
   {
-    id: 'arena_chaos',
-    titleVi: '5. Sàn Đấu, Thẻ Rối & Môi Trường',
-    titleEn: '5. Arena Maps, Chaos Cards & Environment',
-    descVi: 'Tùy chọn bản đồ và kích thước sàn đấu trong phòng chờ. Trận đấu có thẻ Rối (Chaos Card) ngẫu nhiên thay đổi quy tắc, hiệu ứng môi trường hoặc vật phẩm tăng sức mạnh. Theo dõi bảng chỉ số và thông báo trạng thái để nắm tình hình.',
-    descEn: 'Choose map and arena size in the lobby. Matches feature random Chaos Cards that change rules, environment effects, or power-ups. Watch the scoreboard and status banners to stay ahead.',
-    keys: ['Lobby Map Picker', 'Arena Size Toggle', 'Chaos Card Banner'],
-    practiceLabelVi: 'Thử Thẻ Rối',
-    practiceLabelEn: 'Test Chaos Cards',
-    feedbackVi: 'Sẵn sàng đối phó mọi sàn đấu!',
-    feedbackEn: 'Ready for any arena!',
-  },
-  {
-    id: 'settings_remap',
-    titleVi: '6. Cài đặt, Gán Phím & Vùng Chết Tay Cầm',
-    titleEn: '6. Settings, Keymap & Gamepad Deadzone',
-    descVi: 'Tạm dừng (ESC) để vào Cài đặt: điều chỉnh Đồ hoạ, Độ nhạy camera, Chế độ cao tương phản, Gán phím và Vùng chết tay cầm. Lưu ưu tiên vào trình duyệt.',
-    descEn: 'Pause (ESC) to open Settings: adjust Graphics, Camera Sensitivity, High Contrast, Keymap and Gamepad Deadzone. Preferences saved to browser.',
-    keys: ['ESC (Settings)', 'Slider / Toggle', 'Remap Dialog'],
-    practiceLabelVi: 'Thử Cài đặt',
-    practiceLabelEn: 'Test Settings',
-    feedbackVi: 'Tùy chỉnh xong — tiến vào đấu trường!',
-    feedbackEn: 'Settings tuned — enter the arena!',
+    id: 'mash_ghost_settings',
+    titleVi: '5. Giãy Tỉnh, Ném Phá Rối (Ghost) & Cài Đặt',
+    titleEn: '5. Mash to Wake Up, Ghost Haunt & Settings',
+    descVi: 'Khi bị đánh ngất hoặc bị túm, nháy liên tục Space để tỉnh dậy nhanh hơn. Nếu bị rơi khỏi sàn, bạn vẫn có thể bay ở dạng Ghost và nhấn Space để ném vật phá rối! Nhấn ESC bất kỳ lúc nào để đổi phím hoặc chỉnh đồ họa.',
+    descEn: 'When knocked out or grabbed, mash Space rapidly to wake up faster. Eliminated? Fly around as a Ghost and press Space to toss hazards at survivors! Press ESC anytime to remap keys or adjust graphics.',
+    keys: ['Nháy Space (Giãy tỉnh)', 'Ghost + Space (Phá rối)', 'ESC (Cài đặt & Đổi phím)'],
+    practiceLabelVi: 'Sẵn Sàng Vào Trận',
+    practiceLabelEn: 'Ready to Brawl',
+    feedbackVi: 'Hoàn tất hướng dẫn — chiến thôi!',
+    feedbackEn: 'Tutorial complete — time to brawl!',
   },
 ];
 
@@ -133,7 +121,7 @@ export function createInitialTutorialState(): TutorialState {
 
 export function resolveAutoTutorialStep(remainingSec: number): number {
   const elapsed = Math.max(0, TUTORIAL_DURATION_SEC - remainingSec);
-  return Math.min(TUTORIAL_STEPS.length - 1, Math.floor(elapsed / 7));
+  return Math.min(TUTORIAL_STEPS.length - 1, Math.floor(elapsed / 9));
 }
 
 export function tutorialReducer(state: TutorialState, action: TutorialReducerAction): TutorialState {
@@ -275,7 +263,7 @@ export function BonkimalsTutorialModal({
       <DialogTitle sx={{ pb: 1 }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} flexWrap="wrap" useFlexGap>
           <Typography variant="h6" component="span" sx={{ fontWeight: 900, fontSize: { xs: '1rem', sm: '1.15rem' } }}>
-            {vi ? '🎓 Hướng dẫn nhanh 45s' : '🎓 45s Quick Tutorial'}
+            {vi ? 'Hướng Dẫn Điều Khiển Võ Đài' : 'Arena Controls Guide'}
           </Typography>
           <Chip
             data-testid="bonkimals-tutorial-timer"

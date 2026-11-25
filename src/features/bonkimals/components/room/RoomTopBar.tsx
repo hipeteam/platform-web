@@ -43,8 +43,8 @@ export function RoomTopBar({
   socketStatus,
   busy,
   loading,
-  use3DStage,
-  stageError,
+  use3DStage: _use3DStage,
+  stageError: _stageError,
   errorMessage,
   webglSupported,
   renderMode,
@@ -199,18 +199,6 @@ export function RoomTopBar({
       </Box>
 
       {loading && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} />}
-      {!use3DStage && (
-        <Alert
-          severity="warning"
-          variant="filled"
-          data-testid="bonkimals-webgl-fallback-banner"
-          sx={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', zIndex: 10, fontWeight: 700 }}
-        >
-          {stageError
-            ? (vi ? `Không thể hiển thị 3D (${stageError}) — đã chuyển sang chế độ 2.5D.` : `3D stage unavailable (${stageError}) — switched to 2.5D fallback.`)
-            : (vi ? 'Trình duyệt không hỗ trợ WebGL — đang chạy chế độ 2.5D.' : 'WebGL unavailable — running 2.5D fallback.')}
-        </Alert>
-      )}
       {errorMessage && (
         <Alert severity="error" sx={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
           {errorMessage}

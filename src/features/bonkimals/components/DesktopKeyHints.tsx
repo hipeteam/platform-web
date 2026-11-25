@@ -25,42 +25,31 @@ export function buildDesktopKeyHintItems(opts: {
   if (opts.eliminated) {
     return [
       { id: 'move', keycap: 'WASD', labelVi: 'Bay', labelEn: 'Fly' },
-      { id: 'haunt', keycap: 'Space', labelVi: 'Phá rối', labelEn: 'Haunt', highlight: true },
+      { id: 'haunt', keycap: 'Space', labelVi: 'Ném phá rối', labelEn: 'Haunt', highlight: true },
       { id: 'emote', keycap: 'V / Tab', labelVi: 'Biểu cảm', labelEn: 'Emote' },
     ];
   }
 
-  const items: DesktopKeyHintItem[] = [
+  return [
     { id: 'move', keycap: 'WASD', labelVi: 'Di chuyển', labelEn: 'Move' },
+    { id: 'sprint', keycap: 'Shift', labelVi: 'Nước rút', labelEn: 'Sprint' },
+    { id: 'punch', keycap: 'LMB / J', labelVi: 'Đấm · Giữ đấm mạnh', labelEn: 'Punch · Hold Heavy' },
     {
       id: 'jump',
       keycap: 'Space',
-      labelVi: opts.mashActive ? 'Nháy Space/LMB tỉnh dậy!' : 'Giữ nhảy cao',
-      labelEn: opts.mashActive ? 'Mash Space/LMB Wake Up!' : 'Hold High Jump',
+      labelVi: opts.mashActive ? 'Nháy Space tỉnh dậy!' : 'Nhảy',
+      labelEn: opts.mashActive ? 'Mash Space Wake Up!' : 'Jump',
       highlight: Boolean(opts.mashActive),
     },
-    { id: 'sprint', keycap: 'Shift', labelVi: 'Chạy nhanh', labelEn: 'Sprint' },
-    { id: 'punch_grab', keycap: 'LMB', labelVi: 'Đấm · Giữ Túm', labelEn: 'Punch · Hold Grab' },
-    { id: 'kick_throw', keycap: 'RMB', labelVi: 'Nhấn Đá · Kéo Camera', labelEn: 'Tap Kick · Drag Camera' },
-    { id: 'block_headbutt', keycap: 'Ctrl / B', labelVi: 'Đỡ · Húc', labelEn: 'Block · Headbutt' },
-    { id: 'crouch', keycap: 'Z', labelVi: 'Cúi né', labelEn: 'Crouch' },
-    { id: 'drop_weapon', keycap: 'F', labelVi: 'Thả · Lay đồng đội', labelEn: 'Drop / Wake Ally' },
+    { id: 'dropkick', keycap: 'Space + RMB / K', labelVi: 'Phi thân đá bay', labelEn: 'Dropkick' },
+    { id: 'grab_throw', keycap: 'Giữ RMB / E', labelVi: 'Túm & Ném', labelEn: 'Grab & Toss' },
+    { id: 'headbutt_roll', keycap: 'Cuộn chuột / L', labelVi: 'Húc đầu / Lăn né', labelEn: 'Headbutt / Roll' },
   ];
-
-  if (opts.skillsEnabled !== false) {
-    items.push({ id: 'skill', keycap: 'R', labelVi: 'Chiêu', labelEn: 'Skill' });
-  }
-
-  items.push(
-    { id: 'emote', keycap: 'V / Tab', labelVi: 'Biểu cảm', labelEn: 'Emote' },
-  );
-
-  return items;
 }
 
 /**
- * Compact, non-interactive key-cap legend rendered at bottom-center on Web Desktop.
- * Strictly `pointerEvents: 'none'` with zero clickable buttons.
+ * Compact, collapsible, non-interactive PC key-cap legend rendered at bottom-center.
+ * Auto-minimizes after 10s (toggle with H) to keep 95% of the viewport clear.
  */
 export function DesktopKeyHints({
   vi,
@@ -98,31 +87,32 @@ export function DesktopKeyHints({
       data-testid="bonkimals-desktop-key-hints"
       aria-label={vi ? 'Hướng dẫn phím bàn phím và chuột' : 'Keyboard and mouse control hints'}
       sx={{
+        display: { xs: 'none', md: 'block' },
         position: 'absolute',
-        bottom: 14,
+        bottom: 12,
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 5,
-        maxWidth: 'calc(100vw - 32px)',
+        maxWidth: 'calc(100vw - 24px)',
         pointerEvents: 'none',
         userSelect: 'none',
-        opacity: showFull ? 1 : 0.65,
-        transition: 'opacity 220ms ease',
+        opacity: showFull ? 0.94 : 0.62,
+        transition: 'opacity 200ms ease',
       }}
     >
       <Paper
         elevation={0}
         sx={{
-          px: showFull ? 1.5 : 1.1,
-          py: showFull ? 0.65 : 0.4,
+          px: showFull ? 1.4 : 1.05,
+          py: showFull ? 0.55 : 0.35,
           borderRadius: '999px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           flexWrap: 'wrap',
-          gap: 1.15,
+          gap: 1,
           backdropFilter: 'blur(12px)',
-          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.86)',
+          backgroundColor: isDark ? 'rgba(7, 11, 20, 0.78)' : 'rgba(255, 255, 255, 0.86)',
           border: isDark
             ? '1px solid rgba(255, 255, 255, 0.14)'
             : '1px solid rgba(148, 163, 184, 0.45)',
@@ -136,7 +126,7 @@ export function DesktopKeyHints({
           <Typography
             variant="caption"
             sx={{
-              fontSize: '0.72rem',
+              fontSize: '0.7rem',
               fontWeight: 700,
               color: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(30, 41, 59, 0.85)',
             }}
@@ -145,77 +135,71 @@ export function DesktopKeyHints({
           </Typography>
         ) : (
           items.map((item) => (
-          <Box
-            key={item.id}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.55,
-              pointerEvents: 'none',
-            }}
-          >
             <Box
-              component="kbd"
+              key={item.id}
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                px: 0.7,
-                py: 0.18,
-                minWidth: 20,
-                borderRadius: '6px',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                fontSize: '0.66rem',
-                fontWeight: 800,
-                lineHeight: 1.2,
-                letterSpacing: '0.01em',
-                whiteSpace: 'nowrap',
-                color: item.highlight
-                  ? '#0f172a'
-                  : isDark
-                    ? '#f8fafc'
-                    : '#0f172a',
-                backgroundColor: item.highlight
-                  ? '#FFD43B'
-                  : isDark
-                    ? 'rgba(255, 255, 255, 0.12)'
-                    : 'rgba(15, 23, 42, 0.08)',
-                border: item.highlight
-                  ? '1px solid #f59e0b'
-                  : isDark
-                    ? '1px solid rgba(255, 255, 255, 0.22)'
-                    : '1px solid rgba(15, 23, 42, 0.2)',
-                boxShadow: item.highlight
-                  ? '0 2px 0 #d97706'
-                  : isDark
-                    ? '0 2px 0 rgba(0, 0, 0, 0.45)'
-                    : '0 2px 0 rgba(15, 23, 42, 0.16)',
+                gap: 0.5,
                 pointerEvents: 'none',
               }}
             >
-              {item.keycap}
+              <Box
+                component="kbd"
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  px: 0.65,
+                  py: 0.16,
+                  minWidth: 20,
+                  borderRadius: '6px',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                  fontSize: '0.64rem',
+                  fontWeight: 800,
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  color: item.highlight
+                    ? '#0f172a'
+                    : isDark
+                      ? '#f8fafc'
+                      : '#0f172a',
+                  backgroundColor: item.highlight
+                    ? '#FFD43B'
+                    : isDark
+                      ? 'rgba(255, 255, 255, 0.12)'
+                      : 'rgba(15, 23, 42, 0.08)',
+                  border: item.highlight
+                    ? '1px solid #f59e0b'
+                    : isDark
+                      ? '1px solid rgba(255, 255, 255, 0.22)'
+                      : '1px solid rgba(15, 23, 42, 0.2)',
+                  pointerEvents: 'none',
+                }}
+              >
+                {item.keycap}
+              </Box>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  lineHeight: 1.15,
+                  whiteSpace: 'nowrap',
+                  color: item.highlight
+                    ? isDark
+                      ? '#fde047'
+                      : '#b45309'
+                    : isDark
+                      ? 'rgba(241, 245, 249, 0.88)'
+                      : 'rgba(15, 23, 42, 0.82)',
+                  pointerEvents: 'none',
+                }}
+              >
+                {vi ? item.labelVi : item.labelEn}
+              </Typography>
             </Box>
-            <Typography
-              component="span"
-              sx={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                lineHeight: 1.15,
-                whiteSpace: 'nowrap',
-                color: item.highlight
-                  ? isDark
-                    ? '#fde047'
-                    : '#b45309'
-                  : isDark
-                    ? 'rgba(241, 245, 249, 0.88)'
-                    : 'rgba(15, 23, 42, 0.82)',
-                pointerEvents: 'none',
-              }}
-            >
-              {vi ? item.labelVi : item.labelEn}
-            </Typography>
-          </Box>
-        ))
+          ))
         )}
       </Paper>
     </Box>

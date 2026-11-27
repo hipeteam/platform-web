@@ -165,16 +165,24 @@ def parse_args(argv):
 def validate_armature(arm):
     bones = arm.data.bones
     names = {b.name for b in bones}
-    missing = [b for b in ALL_BONES if b not in names]
+    is_chibi_23 = "spine" in names and "spine_01" not in names
+    chibi_tier2 = [
+        "fx_ear_l", "fx_ear_r", "fx_tail_1", "fx_tail_2", "fx_belly",
+        "socket_head", "socket_eyes", "socket_neck", "socket_back",
+        "socket_hand_l", "socket_hand_r",
+    ]
+    required = TIER1_BONES + chibi_tier2 if is_chibi_23 else ALL_BONES
+    missing = [b for b in required if b not in names]
     if missing:
         raise ValueError(f"Missing required bones ({len(missing)}): {', '.join(missing)}")
 
-    for bname, expected_parent in BONE_PARENTS.items():
+    for bname in required:
+        expected_parent = BONE_PARENTS.get(bname)
         b = bones[bname]
         actual_parent = b.parent.name if b.parent else None
         if actual_parent != expected_parent:
             raise ValueError(f"Bone '{bname}' parent is '{actual_parent}', expected '{expected_parent}'")
-    print(f"OK 28-bone hierarchy verified ({len(TIER1_BONES)} Tier-1 + {len(TIER2_BONES)} Tier-2)")
+    print(f"OK {len(required)}-bone hierarchy verified ({len(TIER1_BONES)} Tier-1 + {len(required) - len(TIER1_BONES)} Tier-2)")
 
 
 def validate_meshes(bpy, is_lod1=False):

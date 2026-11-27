@@ -32,9 +32,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder as ThreeMeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {
   CANONICAL_28_PARENT_INDEX,
+  CANONICAL_CHIBI_23_BONES,
+  CANONICAL_CHIBI_23_PARENT_INDEX,
   CANONICAL_CLIP_SPECS,
   GAMEPLAY_28_BONES,
   MORPH_TARGET_NAMES,
+  TIER1_BONES,
 } from './lib/poseAnimations.mjs';
 import { SPECIES_SPECS } from './lib/plushieTextures.mjs';
 
@@ -88,8 +91,18 @@ async function main() {
     return true;
   };
 
-  // 1. Validate LOD0 + LOD1 for all 14 character species
-  for (const sid of Object.keys(SPECIES_SPECS)) {
+  const cliArgs = process.argv.slice(2);
+  let filterSpecies = '';
+  for (let i = 0; i < cliArgs.length; i += 1) {
+    if (cliArgs[i] === '--species' && cliArgs[i + 1]) {
+      filterSpecies = cliArgs[i + 1];
+      i += 1;
+    }
+  }
+  const speciesList = filterSpecies ? [filterSpecies] : Object.keys(SPECIES_SPECS);
+
+  // 1. Validate LOD0 + LOD1 for active character species
+  for (const sid of speciesList) {
     for (const lod of [0, 1]) {
       const fileName = lod === 0 ? `${sid}.glb` : `${sid}_lod1.glb`;
       const fullPath = path.join(ASSETS_DIR, 'models', fileName);
@@ -112,18 +125,26 @@ async function main() {
       check(skins.length === 1, `${fileName} expected skins.length===1, got ${skins.length}`);
 
       const joints = skins.length > 0 ? skins[0].listJoints() : [];
-      if (check(joints.length === 28, `${fileName} expected 28 joints, got ${joints.length}`)) {
+      const isChibi23 = joints.length === CANONICAL_CHIBI_23_BONES.length;
+      const expectedBones = isChibi23 ? CANONICAL_CHIBI_23_BONES : GAMEPLAY_28_BONES;
+      const expectedParents = isChibi23 ? CANONICAL_CHIBI_23_PARENT_INDEX : CANONICAL_28_PARENT_INDEX;
+      if (
+        check(
+          joints.length === CANONICAL_CHIBI_23_BONES.length || joints.length === GAMEPLAY_28_BONES.length,
+          `${fileName} expected 23 (chibi) or 28 joints, got ${joints.length}`,
+        )
+      ) {
         const jointIndexByNode = new Map(joints.map((j, idx) => [j, idx]));
-        for (let i = 0; i < GAMEPLAY_28_BONES.length; i += 1) {
+        for (let i = 0; i < expectedBones.length; i += 1) {
           check(
-            joints[i].getName() === GAMEPLAY_28_BONES[i],
-            `${fileName} joint[${i}] expected ${GAMEPLAY_28_BONES[i]}, got ${joints[i].getName()}`,
+            joints[i].getName() === expectedBones[i],
+            `${fileName} joint[${i}] expected ${expectedBones[i]}, got ${joints[i].getName()}`,
           );
           const parentNode = joints[i].getParentNode();
           const actualParentIdx = parentNode ? (jointIndexByNode.get(parentNode) ?? -1) : -1;
           check(
-            actualParentIdx === CANONICAL_28_PARENT_INDEX[i],
-            `${fileName} joint[${i}] (${joints[i].getName()}) parent index expected ${CANONICAL_28_PARENT_INDEX[i]}, got ${actualParentIdx}`,
+            actualParentIdx === expectedParents[i],
+            `${fileName} joint[${i}] (${joints[i].getName()}) parent index expected ${expectedParents[i]}, got ${actualParentIdx}`,
           );
         }
       }
@@ -241,8 +262,8 @@ async function main() {
       }
       check(Math.abs(minY) < 0.03, `${fileName} feet minY=${minY.toFixed(4)} not resting at y=0`);
 
-      // Also verify Three.js GLTFLoader parses the SkinnedMesh, 28 bones, 7 morphTargetDictionary keys, and clips cleanly
-      if (joints.length === 28 && anims.length >= CANONICAL_CLIP_SPECS.length && hasValidTargets) {
+      // Also verify Three.js GLTFLoader parses the SkinnedMesh, bones, 7 morphTargetDictionary keys, and clips cleanly
+      if ((joints.length === 23 || joints.length === 28) && anims.length >= CANONICAL_CLIP_SPECS.length && hasValidTargets) {
         const rawBytes = fs.readFileSync(fullPath);
         const ab = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
         const threeGltf = await new Promise((resolve, reject) => {
@@ -256,7 +277,10 @@ async function main() {
         threeGltf.scene.traverse((obj) => {
           if (obj.isSkinnedMesh) {
             foundSkinned += 1;
-            check(obj.skeleton.bones.length === 28, `${fileName} Three.js skeleton has ${obj.skeleton.bones.length} bones`);
+            check(
+              obj.skeleton.bones.length === joints.length,
+              `${fileName} Three.js skeleton has ${obj.skeleton.bones.length} bones (expected ${joints.length})`,
+            );
             for (const mName of MORPH_TARGET_NAMES) {
               check(mName in (obj.morphTargetDictionary ?? {}), `${fileName} Three.js missing morphTargetDictionary.${mName}`);
             }
@@ -318,13 +342,14 @@ async function main() {
     });
   }
 
-  // 3. Validate shared 28-bone anim/*.bin pose tables + v2 manifest.json across both repos
+  // 3. Validate shared anim/*.bin pose tables (native 12-bone Tier-1 or legacy 28-bone) + manifest.json across both repos
   const webAnimDir = path.join(ASSETS_DIR, 'anim');
   const webManifestPath = path.join(webAnimDir, 'manifest.json');
   const apiManifestPath = path.join(API_ANIM_DIR, 'manifest.json');
   const hasWebManifest = check(fs.existsSync(webManifestPath), `Missing web anim/manifest.json: ${webManifestPath}`);
   const hasApiManifest = check(fs.existsSync(apiManifestPath), `Missing api anim/manifest.json: ${apiManifestPath}`);
   let manifestByClip = new Map();
+  let expectedPoseBoneCount = TIER1_BONES.length;
   if (hasWebManifest && hasApiManifest) {
     const webManifestRaw = fs.readFileSync(webManifestPath);
     const apiManifestRaw = fs.readFileSync(apiManifestPath);
@@ -335,13 +360,16 @@ async function main() {
     const manifest = JSON.parse(webManifestRaw.toString('utf8'));
     check(manifest.version === 2, `manifest.json version=${manifest.version}, expected 2`);
     check(manifest.fps === 30, `manifest.json fps=${manifest.fps}, expected 30`);
+    const isLegacy28Pose = manifest.boneCount === GAMEPLAY_28_BONES.length;
+    expectedPoseBoneCount = isLegacy28Pose ? GAMEPLAY_28_BONES.length : TIER1_BONES.length;
     check(
-      manifest.boneCount === GAMEPLAY_28_BONES.length,
-      `manifest.json boneCount=${manifest.boneCount}, expected ${GAMEPLAY_28_BONES.length}`,
+      manifest.boneCount === TIER1_BONES.length || manifest.boneCount === GAMEPLAY_28_BONES.length,
+      `manifest.json boneCount=${manifest.boneCount}, expected 12 or 28`,
     );
+    const expectedPoseBones = isLegacy28Pose ? GAMEPLAY_28_BONES : TIER1_BONES;
     check(
-      JSON.stringify(manifest.bones) === JSON.stringify(GAMEPLAY_28_BONES),
-      'manifest.json bones list does not match GAMEPLAY_28_BONES',
+      JSON.stringify(manifest.bones) === JSON.stringify(expectedPoseBones),
+      'manifest.json bones list does not match canonical bone order',
     );
     if (check(Array.isArray(manifest.clips), 'manifest.json clips must be an array')) {
       check(
@@ -370,8 +398,8 @@ async function main() {
     check(frameCount === spec.frames, `${spec.name}.bin frameCount=${frameCount}, expected ${spec.frames}`);
     check(fps === 30, `${spec.name}.bin fps=${fps}, expected 30`);
     check(
-      boneCount === GAMEPLAY_28_BONES.length,
-      `${spec.name}.bin boneCount=${boneCount}, expected ${GAMEPLAY_28_BONES.length}`,
+      boneCount === expectedPoseBoneCount,
+      `${spec.name}.bin boneCount=${boneCount}, expected ${expectedPoseBoneCount}`,
     );
     const expectedBytes = 12 + frameCount * boneCount * 16;
     check(webBuf.length === expectedBytes, `${spec.name}.bin unexpected byte length ${webBuf.length}, expected ${expectedBytes}`);
@@ -413,7 +441,7 @@ async function main() {
     );
   }
   console.log(
-    `\nChecked ${totalFilesChecked} GLBs (gltf-validator errors: ${totalErrors}) and ${poseTablesVerified}/${CANONICAL_CLIP_SPECS.length} 28-bone anim/*.bin pose tables across platform-web & platform-api.`,
+    `\nChecked ${totalFilesChecked} GLBs (gltf-validator errors: ${totalErrors}) and ${poseTablesVerified}/${CANONICAL_CLIP_SPECS.length} ${expectedPoseBoneCount}-bone anim/*.bin pose tables across platform-web & platform-api.`,
   );
 
   if (failures.length > 0 || totalErrors > 0) {
@@ -426,7 +454,7 @@ async function main() {
   }
 
   console.log(
-    `\nALL PASSED: ${totalFilesChecked} GLBs validated (0 errors), ${poseTablesVerified} 28-bone anim/*.bin pose tables verified in both repos!`,
+    `\nALL PASSED: ${totalFilesChecked} GLBs validated (0 errors), ${poseTablesVerified} ${expectedPoseBoneCount}-bone anim/*.bin pose tables verified in both repos!`,
   );
 }
 

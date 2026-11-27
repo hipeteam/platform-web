@@ -1212,6 +1212,50 @@ export const LEGACY_ALIAS_MAP = (speciesId) => ({
   skill: `skill_${speciesId}`,
 });
 
+export const TIER1_PARENT_INDEX = [-1, 0, 1, 2, 2, 4, 2, 6, 0, 8, 0, 10];
+
+export const CHIBI_TIER2_11_BONES = [
+  'fx_ear_l',
+  'fx_ear_r',
+  'fx_tail_1',
+  'fx_tail_2',
+  'fx_belly',
+  'socket_head',
+  'socket_eyes',
+  'socket_neck',
+  'socket_back',
+  'socket_hand_l',
+  'socket_hand_r',
+];
+
+export const CANONICAL_CHIBI_23_BONES = [...TIER1_BONES, ...CHIBI_TIER2_11_BONES];
+
+export const CANONICAL_CHIBI_23_PARENT_INDEX = [
+  -1, // 0: pelvis
+  0,  // 1: spine
+  1,  // 2: chest
+  2,  // 3: head
+  2,  // 4: upper_arm_l
+  4,  // 5: forearm_l
+  2,  // 6: upper_arm_r
+  6,  // 7: forearm_r
+  0,  // 8: thigh_l
+  8,  // 9: shin_l
+  0,  // 10: thigh_r
+  10, // 11: shin_r
+  3,  // 12: fx_ear_l -> head
+  3,  // 13: fx_ear_r -> head
+  0,  // 14: fx_tail_1 -> pelvis
+  14, // 15: fx_tail_2 -> fx_tail_1
+  1,  // 16: fx_belly -> spine
+  3,  // 17: socket_head -> head
+  3,  // 18: socket_eyes -> head
+  2,  // 19: socket_neck -> chest
+  2,  // 20: socket_back -> chest
+  5,  // 21: socket_hand_l -> forearm_l
+  7,  // 22: socket_hand_r -> forearm_r
+];
+
 /** Canonical 28-bone server-authoritative gameplay skeleton order (bm-sim indices 0..=27). */
 export const GAMEPLAY_28_BONES = [
   'pelvis',
@@ -1325,8 +1369,9 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
   const pelvisTranslations = new Float32Array(sampleCount * 3);
   const morphWeights = new Float32Array(sampleCount * MORPH_TARGET_NAMES.length);
 
-  // Exact `frames` entries for canonical 28-bone server binary table
+  // Exact `frames` entries for canonical 28-bone & native 12-bone server binary tables
   const binQuats = new Float32Array(frames * GAMEPLAY_28_BONES.length * 4);
+  const binQuats12 = new Float32Array(frames * TIER1_BONES.length * 4);
 
   for (let f = 0; f < sampleCount; f += 1) {
     const u = loop ? (f % frames) / frames : f / Math.max(1, frames - 1);
@@ -1363,6 +1408,13 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
       boneQuats[bName][f * 4 + 1] = q[1];
       boneQuats[bName][f * 4 + 2] = q[2];
       boneQuats[bName][f * 4 + 3] = q[3];
+      if (bIdx < TIER1_BONES.length && f < frames) {
+        const bin12Off = (f * TIER1_BONES.length + bIdx) * 4;
+        binQuats12[bin12Off] = q[0];
+        binQuats12[bin12Off + 1] = q[1];
+        binQuats12[bin12Off + 2] = q[2];
+        binQuats12[bin12Off + 3] = q[3];
+      }
     }
 
     const gp28 = deriveGameplay28Rots(pose.rot);
@@ -1403,7 +1455,25 @@ export function sampleClipAt30Fps(clipName, frames, loop, speciesId = 'bo', pelv
     pelvisTranslations,
     morphWeights,
     binQuats,
+    binQuats12,
   };
+}
+
+/**
+ * Encodes a native 12-bone Tier-1 binary pose table buffer:
+ * [u32 frame_count, u32 fps=30, u32 bone_count=12] + [f32; 4] * (frame_count * 12) little-endian.
+ */
+export function encodePoseTableBinary12(frames, binQuats12) {
+  const headerBytes = 12;
+  const payloadBytes = frames * TIER1_BONES.length * 4 * 4;
+  const buf = Buffer.allocUnsafe(headerBytes + payloadBytes);
+  buf.writeUInt32LE(frames, 0);
+  buf.writeUInt32LE(FPS, 4);
+  buf.writeUInt32LE(TIER1_BONES.length, 8);
+  for (let i = 0; i < binQuats12.length; i += 1) {
+    buf.writeFloatLE(binQuats12[i], headerBytes + i * 4);
+  }
+  return buf;
 }
 
 /**

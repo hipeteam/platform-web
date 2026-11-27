@@ -25,7 +25,7 @@ function upgradeSinglePlushieMaterial(
 ): THREE.Material {
   const matName = srcMat?.name ?? '';
 
-  if (matName.includes('MattePlushFur') || (!matName && mesh.name === 'Body')) {
+  if (matName.includes('MattePlushFur') || matName.includes('ChibiPlushMat') || (!matName && mesh.name === 'Body')) {
     const hasVertexColors = Boolean(mesh.geometry?.getAttribute('color'));
     const furMat = createPlushieFurMaterial({
       baseHex,
@@ -33,7 +33,7 @@ function upgradeSinglePlushieMaterial(
       sourceMaterial: srcMat,
       vertexColors: hasVertexColors,
     });
-    furMat.roughness = skinType === 'smooth' ? 0.88 : 0.92;
+    furMat.roughness = skinType === 'smooth' ? 0.86 : 0.9;
     furMat.metalness = 0.0;
     furMat.envMapIntensity = 0.0;
     furMat.emissiveIntensity = 0.0;
@@ -74,12 +74,14 @@ function upgradeSinglePlushieMaterial(
 
   if (matName.includes('SnoutGloss') || matName.includes('SnoutAndMouth')) {
     const stdSrc = srcMat instanceof THREE.MeshStandardMaterial ? srcMat : null;
-    const snoutMat = new THREE.MeshStandardMaterial({
-      color: stdSrc?.map ? 0xffffff : 0x160f0d,
+    const snoutMat = new THREE.MeshPhysicalMaterial({
+      color: stdSrc?.map ? 0xffffff : stdSrc?.color ?? 0x472416,
       map: stdSrc?.map ?? null,
-      roughness: 0.24,
+      roughness: 0.2,
       metalness: 0.02,
-      envMapIntensity: 0.0,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.55,
     });
     resources.ownedMaterials.push(snoutMat);
     return snoutMat;

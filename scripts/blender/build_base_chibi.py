@@ -20,6 +20,7 @@ OUT_DIR = r"c:\laragon\www\platform-web\scripts\blender\sources"
 BLEND_PATH = os.path.join(OUT_DIR, "bonkimals_base_chibi.blend")
 RAW_GLB_PATH = os.path.join(OUT_DIR, "bo_chibi_lod0.glb")
 ALBEDO_PATH = os.path.join(OUT_DIR, "bo_chibi_albedo.png")
+NORMAL_PATH = os.path.join(OUT_DIR, "bo_chibi_normal.png")
 
 # Canonical 12 Tier-1 bones (0..11) + 11 Tier-2 cosmetic/socket bones matching rig_spec_12.json
 CANONICAL_CHIBI_BONES = [
@@ -188,49 +189,49 @@ def build_seamless_sculpted_plushie():
         )
 
     # =========================================================================
-    # 2. CHUBBY RELAXED A-POSE ARMS + PLUMP 3-FINGER TEDDY-BEAR PAWS
+    # 2. CHUBBY RELAXED NATURAL-CURVE PLUSH ARMS + PLUMP 3-FINGER TEDDY PAWS
     # =========================================================================
     for side in (-1.0, 1.0):
         # Soft plump shoulder slope
-        add_ellipsoid(bm, (side * 0.175, -0.005, 0.584), (0.092, 0.088, 0.086), subdivisions=3)
-        # Chubby cylindrical plush upper & lower arm (no thin pinched wrist!)
+        add_ellipsoid(bm, (side * 0.172, -0.008, 0.586), (0.095, 0.090, 0.088), subdivisions=3)
+        # Chubby plush upper & lower arm curving gently FORWARD like a living teddy-bear (not a stiff statue!)
         add_tapered_limb(
             bm,
-            (side * 0.170, -0.005, 0.584),
-            (side * 0.292, -0.012, 0.492),
-            0.088,
-            0.082,
+            (side * 0.168, -0.008, 0.586),
+            (side * 0.285, -0.032, 0.496),
+            0.090,
+            0.084,
             rings=6,
         )
         add_tapered_limb(
             bm,
-            (side * 0.292, -0.012, 0.492),
-            (side * 0.382, -0.020, 0.422),
-            0.082,
-            0.078,
+            (side * 0.285, -0.032, 0.496),
+            (side * 0.372, -0.056, 0.426),
+            0.084,
+            0.080,
             rings=6,
         )
-        # Plump, wide, rounded teddy-bear palm cupped softly downward
+        # Plump, wide, rounded teddy-bear palm cupped softly forward & downward
         add_ellipsoid(
             bm,
-            (side * 0.398, -0.022, 0.408),
+            (side * 0.388, -0.062, 0.412),
             (0.072, 0.078, 0.068),
-            rot_deg=(0, side * 34, 0),
+            rot_deg=(8, side * 32, side * 12),
             subdivisions=3,
         )
         # 3 CLEARLY READABLE, CHUBBY, ROUNDED PLUSH FINGERS (fanned in Y+Z so visible in Front, Side & 3/4!)
         finger_specs = [
             # (dx_from_palm, dy_from_palm, dz_from_palm, rx, ry, rz, pitch_deg, yaw_deg)
-            (0.026, -0.058, -0.018, 0.036, 0.033, 0.036, 12,  34),  # Front thumb-finger (clearly visible in Front & Side!)
-            (0.048, -0.008, -0.042, 0.040, 0.034, 0.038,  0,   4),  # Center plump finger (extends lowest & outward)
-            (0.036,  0.046, -0.032, 0.037, 0.033, 0.036, -10, -28), # Rear outer finger (completes 3-finger paw fan)
+            (0.024, -0.058, -0.018, 0.036, 0.034, 0.036, 12,  34),  # Front thumb-finger
+            (0.046, -0.010, -0.042, 0.040, 0.035, 0.038,  0,   6),  # Center plump finger
+            (0.036,  0.044, -0.032, 0.037, 0.034, 0.036, -10, -26), # Rear outer finger
         ]
         for dx, dy, dz, rx, ry, rz, pitch_d, yaw_d in finger_specs:
             add_ellipsoid(
                 bm,
-                (side * (0.398 + dx), -0.022 + dy, 0.408 + dz),
+                (side * (0.388 + dx), -0.062 + dy, 0.412 + dz),
                 (rx, ry, rz),
-                rot_deg=(pitch_d, side * 40, side * yaw_d),
+                rot_deg=(pitch_d, side * 38, side * yaw_d),
                 subdivisions=3,
             )
 
@@ -264,15 +265,17 @@ def build_seamless_sculpted_plushie():
     add_ellipsoid(bm, (0.0, 0.228, 0.318), (0.078, 0.080, 0.076), subdivisions=3)
 
     # =========================================================================
-    # 5. LIVELY PARTY ANIMALS CHIBI HEAD + SQUISHY CHEEKS + MARSHMALLOW SNOUT + EARS
+    # 5. LIVELY PARTY ANIMALS CHIBI HEAD + SQUISHY CHEEKS + EXPRESSIVE BROWS + EARS
     # =========================================================================
-    # Full, expressive apple-chibi cranium
-    add_ellipsoid(bm, (0.0, 0.002, 0.874), (0.246, 0.228, 0.208), subdivisions=3)
-    # Squishy, huggable lower cheeks + fluffy 2-step Corgi cheek tufts
+    # Full, expressive apple-chibi cranium (slightly wider & softer)
+    add_ellipsoid(bm, (0.0, 0.002, 0.872), (0.252, 0.232, 0.210), subdivisions=3)
+    # Squishy, huggable lower cheeks + fluffy 2-step Corgi cheek tufts + soft expressive brow cushions
     for side in (-1.0, 1.0):
-        add_ellipsoid(bm, (side * 0.148, -0.060, 0.800), (0.150, 0.148, 0.108), subdivisions=3)
-        add_ellipsoid(bm, (side * 0.258, -0.025, 0.818), (0.058, 0.052, 0.038), rot_deg=(0, side * -18, 0), subdivisions=2)
-        add_ellipsoid(bm, (side * 0.248, -0.028, 0.774), (0.055, 0.050, 0.036), rot_deg=(0, side * 12, 0), subdivisions=2)
+        add_ellipsoid(bm, (side * 0.152, -0.062, 0.798), (0.156, 0.150, 0.112), subdivisions=3)
+        add_ellipsoid(bm, (side * 0.262, -0.025, 0.818), (0.060, 0.052, 0.040), rot_deg=(0, side * -18, 0), subdivisions=2)
+        add_ellipsoid(bm, (side * 0.250, -0.028, 0.774), (0.056, 0.050, 0.038), rot_deg=(0, side * 12, 0), subdivisions=2)
+        # Subtle soft plush eyebrow cushions above the eyes for lively friendly expression
+        add_ellipsoid(bm, (side * 0.104, -0.184, 0.934), (0.046, 0.032, 0.024), rot_deg=(0, side * 14, side * -10), subdivisions=2)
 
     # Marshmallow snout cushion + plump `:3` smile pads + soft compact chin
     add_ellipsoid(bm, (0.0, -0.208, 0.808), (0.118, 0.110, 0.076), rot_deg=(8, 0, 0), subdivisions=3)
@@ -442,6 +445,12 @@ def paint_chibi_albedo(plush_obj):
             blush_m = (1.0 - smoothstep(0.08, 1.0, blush_d)) * smoothstep(-0.09, -0.16, y)
             col = mix_col(col, blush_col, blush_m * 0.50)
 
+        # 2c. Cute Corgi cream eyebrow dots above eyes (classic Party Animals Nemo warmth!)
+        if y < -0.13 and 0.91 < z < 0.97 and 0.06 < abs(x) < 0.15:
+            brow_d = math.sqrt(((abs(x) - 0.104) / 0.034) ** 2 + ((z - 0.936) / 0.020) ** 2)
+            brow_m = (1.0 - smoothstep(0.25, 1.0, brow_d)) * smoothstep(-0.13, -0.18, y)
+            col = mix_col(col, cream_col, brow_m * 0.78)
+
         # 3. Wide soft-domed Corgi forehead blaze
         if -0.34 < y < -0.06 and 0.80 < z < 1.05:
             blaze_d = math.sqrt((x / 0.055) ** 2 + ((z - 0.908) / 0.135) ** 2)
@@ -453,15 +462,15 @@ def paint_chibi_albedo(plush_obj):
         arm_sock_m = smoothstep(0.175, 0.205, arm_proj) * smoothstep(0.27, 0.31, abs(x)) * (1.0 - smoothstep(0.51, 0.56, z))
         col = mix_col(col, cream_col, arm_sock_m)
         # Subtle warm crease shading between the 3 plump paw fingers
-        if abs(x) > 0.395 and 0.33 < z < 0.43:
-            v1 = abs(y - (-0.052))
-            v2 = abs(y - (-0.002))
+        if abs(x) > 0.375 and 0.33 < z < 0.44:
+            v1 = abs(y - (-0.092))
+            v2 = abs(y - (-0.042))
             valley = max(1.0 - smoothstep(0.0, 0.017, v1), 1.0 - smoothstep(0.0, 0.017, v2))
-            col = mix_col(col, cream_sh, valley * 0.46 * smoothstep(0.395, 0.435, abs(x)))
+            col = mix_col(col, cream_sh, valley * 0.46 * smoothstep(0.375, 0.415, abs(x)))
 
         # 4b. Soft pink paw pads on palm underside
-        if abs(x) > 0.36 and z < 0.415 and y < 0.04:
-            pad_d = math.sqrt(((abs(x) - 0.415) / 0.036) ** 2 + ((y + 0.022) / 0.036) ** 2)
+        if abs(x) > 0.34 and z < 0.42 and y < 0.01:
+            pad_d = math.sqrt(((abs(x) - 0.398) / 0.036) ** 2 + ((y + 0.062) / 0.036) ** 2)
             pad_m = (1.0 - smoothstep(0.60, 1.0, pad_d)) * (1.0 - smoothstep(0.36, 0.40, z))
             col = mix_col(col, pink_col, pad_m * 0.92)
 
@@ -588,39 +597,63 @@ def paint_chibi_albedo(plush_obj):
     img.file_format = "PNG"
     img.save()
 
-    # Tactile velvet plush shader with procedural short-fur micro-fuzz bump & rich warm sheen!
-    plush_mat = bpy.data.materials.new("ChibiPlushMat")
+    # Generate a real seamless 256x256 brushed short-fur tangent-space normal map (exported to glTF!)
+    norm_size = 256
+    norm_img = bpy.data.images.new("bo_chibi_normal", width=norm_size, height=norm_size, alpha=False)
+    norm_pixels = [0.0] * (norm_size * norm_size * 4)
+    for py in range(norm_size):
+        for px in range(norm_size):
+            # Multi-scale directional plush fleece fibers (soft vertical/diagonal short fur tufts)
+            u = (px / norm_size) * math.pi * 2.0
+            v = (py / norm_size) * math.pi * 2.0
+            dx = (
+                math.cos(u * 24.0 + math.sin(v * 10.0) * 1.6) * 0.22
+                + math.sin(u * 52.0 - v * 18.0) * 0.14
+            )
+            dy = (
+                math.sin(v * 18.0 + math.cos(u * 14.0) * 1.2) * 0.16
+                + math.cos(u * 38.0 + v * 44.0) * 0.10
+            )
+            inv_len = 1.0 / math.sqrt(dx * dx + dy * dy + 1.0)
+            idx = (py * norm_size + px) * 4
+            norm_pixels[idx] = (-dx * inv_len) * 0.5 + 0.5
+            norm_pixels[idx + 1] = (-dy * inv_len) * 0.5 + 0.5
+            norm_pixels[idx + 2] = (1.0 * inv_len) * 0.5 + 0.5
+            norm_pixels[idx + 3] = 1.0
+    norm_img.colorspace_settings.name = "Non-Color"
+    norm_img.pixels.foreach_set(norm_pixels)
+    norm_img.filepath_raw = NORMAL_PATH
+    norm_img.file_format = "PNG"
+    norm_img.save()
+
+    # Tactile Party Animals velvet plush shader using canonical `MattePlushFur` name (picked up by Three.js!)
+    plush_mat = bpy.data.materials.new("MattePlushFur")
     plush_mat.use_nodes = True
     p_nodes = plush_mat.node_tree.nodes
     p_links = plush_mat.node_tree.links
     p_nodes.clear()
     p_out = p_nodes.new("ShaderNodeOutputMaterial")
     p_bsdf = p_nodes.new("ShaderNodeBsdfPrincipled")
-    p_bsdf.inputs["Roughness"].default_value = 0.92
+    p_bsdf.inputs["Roughness"].default_value = 0.90
     if "Specular IOR Level" in p_bsdf.inputs:
-        p_bsdf.inputs["Specular IOR Level"].default_value = 0.05
+        p_bsdf.inputs["Specular IOR Level"].default_value = 0.08
     if "Sheen Weight" in p_bsdf.inputs:
-        p_bsdf.inputs["Sheen Weight"].default_value = 0.62
+        p_bsdf.inputs["Sheen Weight"].default_value = 0.78
     if "Sheen Roughness" in p_bsdf.inputs:
-        p_bsdf.inputs["Sheen Roughness"].default_value = 0.48
+        p_bsdf.inputs["Sheen Roughness"].default_value = 0.45
     if "Sheen Tint" in p_bsdf.inputs:
         p_bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.95, 0.85, 1.0)
     p_tex = p_nodes.new("ShaderNodeTexImage")
     p_tex.image = img
     p_links.new(p_tex.outputs["Color"], p_bsdf.inputs["Base Color"])
 
-    # Procedural fine plush fuzz bump for tactile stuffed-animal look in Blender renders
-    tex_coord = p_nodes.new("ShaderNodeTexCoord")
-    noise = p_nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 160.0
-    noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.65
-    bump = p_nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.16
-    bump.inputs["Distance"].default_value = 0.004
-    p_links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
-    p_links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    p_links.new(bump.outputs["Normal"], p_bsdf.inputs["Normal"])
+    # Baked tangent-space plush fur normal map (100% glTF 2.0 compatible for Three.js + Blender!)
+    n_tex = p_nodes.new("ShaderNodeTexImage")
+    n_tex.image = norm_img
+    n_map = p_nodes.new("ShaderNodeNormalMap")
+    n_map.inputs["Strength"].default_value = 0.45
+    p_links.new(n_tex.outputs["Color"], n_map.inputs["Color"])
+    p_links.new(n_map.outputs["Normal"], p_bsdf.inputs["Normal"])
 
     p_links.new(p_bsdf.outputs["BSDF"], p_out.inputs["Surface"])
     plush_obj.data.materials.clear()
@@ -629,20 +662,20 @@ def paint_chibi_albedo(plush_obj):
 
 def add_soulful_face_features(body_obj):
     """
-    Create deeply expressive, glossy Party Animals button eyes nestled inside eye cushions
-    with starry dual catchlights + warm rounded chocolate plush nose.
+    Create deeply expressive, glossy Party Animals eyes (`EyeIrisGloss`), starry dual
+    catchlights (`EyeCatchlight`), warm chocolate nose (`SnoutGloss`), and cute puppy tongue peek.
     """
-    eye_mat = bpy.data.materials.new("ChibiEyeMat")
+    eye_mat = bpy.data.materials.new("EyeIrisGloss")
     eye_mat.use_nodes = True
     e_bsdf = next(n for n in eye_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    e_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#0E0A09")
+    e_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#120B09")
     e_bsdf.inputs["Roughness"].default_value = 0.04
     if "Coat Weight" in e_bsdf.inputs:
         e_bsdf.inputs["Coat Weight"].default_value = 1.0
     if "Coat Roughness" in e_bsdf.inputs:
         e_bsdf.inputs["Coat Roughness"].default_value = 0.02
 
-    glint_mat = bpy.data.materials.new("ChibiEyeGlintMat")
+    glint_mat = bpy.data.materials.new("EyeCatchlight")
     glint_mat.use_nodes = True
     g_bsdf = next(n for n in glint_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     g_bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
@@ -650,15 +683,21 @@ def add_soulful_face_features(body_obj):
     if "Emission Color" in g_bsdf.inputs:
         g_bsdf.inputs["Emission Color"].default_value = (1.0, 0.99, 0.96, 1.0)
     if "Emission Strength" in g_bsdf.inputs:
-        g_bsdf.inputs["Emission Strength"].default_value = 0.85
+        g_bsdf.inputs["Emission Strength"].default_value = 0.95
 
-    nose_mat = bpy.data.materials.new("ChibiNoseMat")
+    nose_mat = bpy.data.materials.new("SnoutGloss")
     nose_mat.use_nodes = True
     n_bsdf = next(n for n in nose_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     n_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#472416")
     n_bsdf.inputs["Roughness"].default_value = 0.18
     if "Coat Weight" in n_bsdf.inputs:
         n_bsdf.inputs["Coat Weight"].default_value = 0.45
+
+    tongue_mat = bpy.data.materials.new("TonguePinkMat")
+    tongue_mat.use_nodes = True
+    t_bsdf = next(n for n in tongue_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    t_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#F48A9E")
+    t_bsdf.inputs["Roughness"].default_value = 0.35
 
     def min_ray_y(cx, cz, radius, fallback_y):
         best_y = None
@@ -723,6 +762,19 @@ def add_soulful_face_features(body_obj):
     for p in nose.data.polygons:
         p.use_smooth = True
     parts.append(nose)
+
+    # Adorable tiny pastel-pink puppy tongue peek tucked under the `:3` smile!
+    tz = 0.758
+    ty = min_ray_y(0.0, tz, 0.012, -0.278) + 0.004
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=1.0, location=(0.0, ty, tz))
+    tongue = bpy.context.active_object
+    tongue.scale = (0.022, 0.014, 0.018)
+    tongue.rotation_euler = (math.radians(22), 0.0, 0.0)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    tongue.data.materials.append(tongue_mat)
+    for p in tongue.data.polygons:
+        p.use_smooth = True
+    parts.append(tongue)
 
     for part in parts:
         if not part.data.uv_layers:

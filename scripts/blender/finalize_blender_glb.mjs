@@ -100,13 +100,58 @@ function attachCanonicalSockets(doc, jointsByName, speciesCfg) {
   }
 }
 
+function quatMul(a, b) {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+function quatConj(q) {
+  return [-q[0], -q[1], -q[2], q[3]];
+}
+
+function quatNormalize(q) {
+  const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+}
+
+function getNodeWorldRestQuat(node) {
+  const chain = [];
+  let cur = node;
+  while (cur) {
+    chain.push(cur.getRotation());
+    cur = cur.getParentNode();
+  }
+  let acc = [0, 0, 0, 1];
+  for (let i = chain.length - 1; i >= 0; i -= 1) {
+    acc = quatMul(acc, chain[i]);
+  }
+  return quatNormalize(acc);
+}
+
 function attachCanonicalAnimations(doc, buf, jointsByName, meshNode, speciesId, isChibi23) {
   for (const existing of doc.getRoot().listAnimations()) {
     existing.dispose();
   }
 
   const pelvisNode = jointsByName.get('pelvis');
-  const pelvisRestY = pelvisNode ? pelvisNode.getTranslation()[1] : 0.34;
+  const pelvisRestTrans = pelvisNode ? pelvisNode.getTranslation() : [0, 0.34, 0];
+  const pelvisRestY = pelvisRestTrans[1];
+
+  // Precompute local rest rotation & world rest rotation for every animated joint
+  // so world-space delta keyframes from `poseAnimations.mjs` compose cleanly onto
+  // Blender-exported armatures without overwriting bone bind orientations!
+  const restLocalByName = new Map();
+  const restWorldByName = new Map();
+  for (const [bName, node] of jointsByName.entries()) {
+    restLocalByName.set(bName, quatNormalize(node.getRotation()));
+    restWorldByName.set(bName, getNodeWorldRestQuat(node));
+  }
 
   const addClip = (animName, sourceClipName, frames, loop) => {
     const sampled = sampleClipAt30Fps(sourceClipName, frames, loop, speciesId, pelvisRestY);
@@ -114,7 +159,16 @@ function attachCanonicalAnimations(doc, buf, jointsByName, meshNode, speciesId, 
     const timeAcc = doc.createAccessor().setType('SCALAR').setArray(sampled.times).setBuffer(buf);
 
     if (pelvisNode) {
-      const pTransAcc = doc.createAccessor().setType('VEC3').setArray(sampled.pelvisTranslations).setBuffer(buf);
+      const composedPelvis = new Float32Array(sampled.pelvisTranslations.length);
+      for (let i = 0; i < sampled.pelvisTranslations.length; i += 3) {
+        const dx = sampled.pelvisTranslations[i];
+        const dy = sampled.pelvisTranslations[i + 1] - pelvisRestY;
+        const dz = sampled.pelvisTranslations[i + 2];
+        composedPelvis[i] = pelvisRestTrans[0] + dx;
+        composedPelvis[i + 1] = pelvisRestTrans[1] + dy;
+        composedPelvis[i + 2] = pelvisRestTrans[2] + dz;
+      }
+      const pTransAcc = doc.createAccessor().setType('VEC3').setArray(composedPelvis).setBuffer(buf);
       const pTransSampler = doc.createAnimationSampler().setInput(timeAcc).setOutput(pTransAcc).setInterpolation('LINEAR');
       anim.addSampler(pTransSampler);
       anim.addChannel(
@@ -131,7 +185,21 @@ function attachCanonicalAnimations(doc, buf, jointsByName, meshNode, speciesId, 
       const node = jointsByName.get(bName);
       const qArr = sourceMap[bName];
       if (!node || !qArr) continue;
-      const rotAcc = doc.createAccessor().setType('VEC4').setArray(qArr).setBuffer(buf);
+      const qRestLocal = restLocalByName.get(bName) ?? [0, 0, 0, 1];
+      const qRestWorld = restWorldByName.get(bName) ?? [0, 0, 0, 1];
+      const qRestWorldInv = quatConj(qRestWorld);
+      const composed = new Float32Array(qArr.length);
+      for (let i = 0; i < qArr.length; i += 4) {
+        const qDelta = [qArr[i], qArr[i + 1], qArr[i + 2], qArr[i + 3]];
+        // q_anim_local = q_rest_local * (q_rest_world^-1 * q_delta * q_rest_world)
+        const qLocalDelta = quatMul(quatMul(qRestWorldInv, qDelta), qRestWorld);
+        const qFinal = quatNormalize(quatMul(qRestLocal, qLocalDelta));
+        composed[i] = qFinal[0];
+        composed[i + 1] = qFinal[1];
+        composed[i + 2] = qFinal[2];
+        composed[i + 3] = qFinal[3];
+      }
+      const rotAcc = doc.createAccessor().setType('VEC4').setArray(composed).setBuffer(buf);
       const rotSampler = doc.createAnimationSampler().setInput(timeAcc).setOutput(rotAcc).setInterpolation('LINEAR');
       anim.addSampler(rotSampler);
       anim.addChannel(

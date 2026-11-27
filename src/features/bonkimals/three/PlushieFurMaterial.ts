@@ -80,14 +80,17 @@ export function createPlushieFurMaterial(options: PlushieFurMaterialOptions): TH
   const isWhiteBase = defaultCol.r > 0.88 && defaultCol.g > 0.88 && defaultCol.b > 0.85 ? 1.0 : 0.0;
   const hasVertexColors = vertexColors ?? Boolean(srcStd?.vertexColors);
 
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
     map: srcStd?.map ?? null,
     normalMap: normalMap ?? null,
-    normalScale: new THREE.Vector2(0.08, 0.08),
+    normalScale: new THREE.Vector2(0.3, 0.3),
     roughnessMap: srcStd?.roughnessMap ?? null,
-    roughness: 0.92,
+    roughness: 0.9,
     metalness: 0.0,
+    sheen: 0.78,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color(computeLighterSheenColor(activeHex)),
     envMapIntensity: 0.0,
     vertexColors: hasVertexColors,
     emissive: new THREE.Color('#000000'),

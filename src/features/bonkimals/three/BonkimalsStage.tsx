@@ -410,7 +410,7 @@ export function BonkimalsStage({
           }
           const isWaving = titleInteractTimerRef.current > 0;
           const bounceY = isWaving && !reduced ? Math.abs(Math.sin(titleInteractTimerRef.current * 8.5)) * 0.14 : 0;
-          lobbyRig.group.position.set(0, floorY - 0.11 + bounceY, 0);
+          lobbyRig.group.position.set(0, floorY + bounceY, 0);
           const titleAction = isWaving ? 'celebrate' : 'idle';
           if (lobbyRig instanceof PlushieRigV2) {
             lobbyRig.updateFrame({
@@ -477,7 +477,7 @@ export function BonkimalsStage({
               const norm = maxHalfSpan > 0.01 ? lx / maxHalfSpan : 0;
               const lz = useTwoRows ? (isBackRow ? -0.35 : 0.55) : 0.05 + norm * norm * 0.25;
               const yaw = -norm * 0.16;
-              actor.rig.group.position.set(lx, floorY - 0.10, lz);
+              actor.rig.group.position.set(lx, floorY, lz);
               actor.rig.group.rotation.set(0, yaw, 0);
               actor.shadow.position.set(lx, floorY + 0.008, lz);
               actor.shadow.visible = true;

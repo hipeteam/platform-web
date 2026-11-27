@@ -4,14 +4,16 @@ import { DevNexusCosmicBackground } from '@/components/effects/DevNexusCosmicBac
 
 interface AmbientAtmosphereProps {
   children?: React.ReactNode;
+  disabled?: boolean;
 }
 
-export const AmbientAtmosphere: React.FC<AmbientAtmosphereProps> = ({ children }) => {
+export const AmbientAtmosphere: React.FC<AmbientAtmosphereProps> = ({ children, disabled = false }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   useEffect(() => {
+    if (disabled) return undefined;
     let ticking = false;
     const handleMouseMove = (e: MouseEvent) => {
       if (!ticking) {
@@ -27,7 +29,15 @@ export const AmbientAtmosphere: React.FC<AmbientAtmosphereProps> = ({ children }
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
+  }, [disabled]);
+
+  if (disabled) {
+    return (
+      <Box sx={{ position: 'relative', minHeight: '100vh', width: '100%' }}>
+        {children}
+      </Box>
+    );
+  }
 
   return (
     <Box

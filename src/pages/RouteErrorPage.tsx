@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Box, Button, Card, CardContent, Chip, Stack, Typography, useTheme } from '@mui/material';
 import {
   HomeOutlined as HomeIcon,
@@ -8,6 +9,7 @@ import {
 import { Link as RouterLink, isRouteErrorResponse, useRouteError } from 'react-router-dom';
 import { useLanguage, type Language } from '@/lib/language-context';
 import { translate } from '@/lib/i18n';
+import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/lazyWithRetry';
 
 interface ErrorStateProps {
   status: number;
@@ -198,6 +200,15 @@ export function RouteErrorPage() {
   const error = useRouteError();
   const status = isRouteErrorResponse(error) ? error.status : 500;
   const isNotFound = status === 404;
+
+  useEffect(() => {
+    if (!isNotFound && error) {
+      console.error('[RouteErrorPage]', error);
+      if (isChunkLoadError(error)) {
+        tryRecoverFromChunkError();
+      }
+    }
+  }, [error, isNotFound]);
 
   let lang: Language = 'vi';
   try {

@@ -1,4 +1,4 @@
-﻿import { Suspense, lazy } from 'react';
+﻿import { Suspense } from 'react';
 import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 
@@ -6,109 +6,110 @@ import { Layout } from '@/components/Layout';
 import type { RouteHandle } from '@/components/layout/navConfig';
 import { RequireBonkimalsPlayer } from '@/features/bonkimals/guards/RequireBonkimalsPlayer';
 import { ProtectedLoveLabRoute } from '@/features/love-lab/guards/ProtectedLoveLabRoute';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
 
-// Lazy-loaded routes for optimal initial chunk size and code-splitting
-const DaylightPage = lazy(() =>
+// Lazy-loaded routes with automatic retry + stale-chunk recovery
+const DaylightPage = lazyWithRetry(() =>
   import('@/features/daylight').then((m) => ({ default: m.DaylightPage }))
 );
-const Backlog2RedminePage = lazy(() =>
+const Backlog2RedminePage = lazyWithRetry(() =>
   import('@/pages/Backlog2RedminePage').then((m) => ({ default: m.Backlog2RedminePage }))
 );
-const ExtensionHubPage = lazy(() =>
+const ExtensionHubPage = lazyWithRetry(() =>
   import('@/pages/ExtensionHubPage').then((m) => ({ default: m.ExtensionHubPage }))
 );
-const GameHubPage = lazy(() =>
+const GameHubPage = lazyWithRetry(() =>
   import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
 );
-const BonkimalsLobbyPage = lazy(() =>
+const BonkimalsLobbyPage = lazyWithRetry(() =>
   import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsLobbyPage }))
 );
-const BonkimalsRoomPage = lazy(() =>
+const BonkimalsRoomPage = lazyWithRetry(() =>
   import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsRoomPage }))
 );
-const TableSchemaPage = lazy(() =>
+const TableSchemaPage = lazyWithRetry(() =>
   import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
 );
-const AnimaArenaPage = lazy(() =>
+const AnimaArenaPage = lazyWithRetry(() =>
   import('@/pages/AnimaArenaPage').then((m) => ({ default: m.AnimaArenaPage }))
 );
-const PublicExperienceView = lazy(() =>
+const PublicExperienceView = lazyWithRetry(() =>
   import('@/features/love-lab/PublicExperienceView').then((m) => ({ default: m.PublicExperienceView }))
 );
 
-const AiHubLoginPage = lazy(() =>
+const AiHubLoginPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubLoginPage }))
 );
-const AiHubDashboardPage = lazy(() =>
+const AiHubDashboardPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubDashboardPage }))
 );
-const AiHubProvidersPage = lazy(() =>
+const AiHubProvidersPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubProvidersPage }))
 );
-const AiHubAccountsPage = lazy(() =>
+const AiHubAccountsPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubAccountsPage }))
 );
-const AiHubUsagePage = lazy(() =>
+const AiHubUsagePage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubUsagePage }))
 );
-const AiHubRoutingPage = lazy(() =>
+const AiHubRoutingPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubRoutingPage }))
 );
-const AiHubActivityPage = lazy(() =>
+const AiHubActivityPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubActivityPage }))
 );
-const AiHubGatewayKeysPage = lazy(() =>
+const AiHubGatewayKeysPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubGatewayKeysPage }))
 );
-const PlatformQuotaResetsPage = lazy(() =>
+const PlatformQuotaResetsPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.PlatformQuotaResetsPage }))
 );
-const AiHubUsersPage = lazy(() =>
+const AiHubUsersPage = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.AiHubUsersPage }))
 );
-const AssetsAdminPage = lazy(() =>
+const AssetsAdminPage = lazyWithRetry(() =>
   import('@/features/admin/assets/AssetsAdminPage').then((m) => ({ default: m.AssetsAdminPage }))
 );
-const UserAccountPage = lazy(() =>
+const UserAccountPage = lazyWithRetry(() =>
   import('@/pages/UserAccountPage').then((m) => ({ default: m.UserAccountPage }))
 );
-const ProtectedAiHubRoute = lazy(() =>
+const ProtectedAiHubRoute = lazyWithRetry(() =>
   import('@/features/ai-hub').then((m) => ({ default: m.ProtectedAiHubRoute }))
 );
 
 // AgentFlow pages
-const AgentFlowDashboardPage = lazy(() =>
+const AgentFlowDashboardPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.AgentFlowDashboardPage }))
 );
-const AgentsPage = lazy(() =>
+const AgentsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.AgentsPage }))
 );
-const ProvidersPage = lazy(() =>
+const ProvidersPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.ProvidersPage }))
 );
-const WorkflowsPage = lazy(() =>
+const WorkflowsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.WorkflowsPage }))
 );
-const RunsPage = lazy(() =>
+const RunsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.RunsPage }))
 );
-const RunDetailPage = lazy(() =>
+const RunDetailPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.RunDetailPage }))
 );
-const ApprovalsPage = lazy(() =>
+const ApprovalsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.ApprovalsPage }))
 );
-const WorkspacesPage = lazy(() =>
+const WorkspacesPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.WorkspacesPage }))
 );
-const MCPPage = lazy(() =>
+const MCPPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.MCPPage }))
 );
-const SkillsPage = lazy(() =>
+const SkillsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.SkillsPage }))
 );
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.SettingsPage }))
 );
 
@@ -147,7 +148,10 @@ export const appRouter = createBrowserRouter([
     ),
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <DaylightPage />, handle: DAYLIGHT_HANDLE },
+      {
+        errorElement: <RouteErrorPage />,
+        children: [
+          { index: true, element: <DaylightPage />, handle: DAYLIGHT_HANDLE },
       { path: 'daylight', element: <DaylightPage />, handle: DAYLIGHT_HANDLE },
       { path: 'hub', element: <ExtensionHubPage />, handle: HUB_HANDLE },
       { path: 'games', element: <GameHubPage />, handle: GAMES_HANDLE },
@@ -214,6 +218,8 @@ export const appRouter = createBrowserRouter([
         ],
       },
       { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ]);

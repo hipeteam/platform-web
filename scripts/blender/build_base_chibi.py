@@ -1,16 +1,20 @@
 """
-Build Bonkimals Base Chibi Master Template (`bonkimals_base_chibi.blend`) + pilot `bo` GLB.
+Build Bonkimals Base Chibi Master Template (`bonkimals_base_chibi.blend`) + pilot `bo` GLB (V3).
 
-Matches `platform-api/games/bonkimals/maps/rig_spec_12.json` contract:
-  - 12 Tier-1 gameplay bones (`pelvis`..`shin_r` at 0..11) in soft chibi scale (~1.05m crown / ~1.18m ears, soles at Z=0)
-  - 11 Tier-2 cosmetic spring & socket bones (`fx_ear_l/r`, `fx_tail_1/2`, `fx_belly`, `socket_*`)
-  - Single smooth, watertight Sub-D plushie topology (~4,000 tris), non-overlapping UVs, 7 facial morphs
+Party Animals-grade Organic Plushie Sculpt:
+  - Fine Voxel Remesh (`voxel_size = 0.0085`) + controlled 3-pass Smooth preserves crisp sculpted
+    details: tucked chibi neck, distinct 3-tuft V-scalloped chest fluff collar, clearly readable
+    3-finger rounded plush paws, forward flat-sole bootie feet with 3 soft toe scallops.
+  - Expressive Party Animals face: larger lower-set glossy button eyes with soft eyelid cushion
+    & starry dual catchlights, upturned playful `:3` smile, puffy cheek tufts, warm honey-gold
+    short-pile plush fleece texture + micro-fuzz velvet shader.
+  - Exact 12 Tier-1 + 11 Tier-2 canonical bones matching `rig_spec_12.json`.
 """
 import math
 import os
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, Euler
 
 OUT_DIR = r"c:\laragon\www\platform-web\scripts\blender\sources"
 BLEND_PATH = os.path.join(OUT_DIR, "bonkimals_base_chibi.blend")
@@ -18,33 +22,32 @@ RAW_GLB_PATH = os.path.join(OUT_DIR, "bo_chibi_lod0.glb")
 ALBEDO_PATH = os.path.join(OUT_DIR, "bo_chibi_albedo.png")
 
 # Canonical 12 Tier-1 bones (0..11) + 11 Tier-2 cosmetic/socket bones matching rig_spec_12.json
-# Blender coordinates: +Z up, -Y forward, +X right. (glTF exports +Y up, +Z forward, +X right).
 CANONICAL_CHIBI_BONES = [
-    # Tier-1 (0..11) — aligned cleanly inside the relaxed A-pose chibi mesh centerline
+    # Tier-1 (0..11)
     ("pelvis", None, (0.0, 0.0, 0.34), (0.0, 0.0, 0.44)),
-    ("spine", "pelvis", (0.0, 0.0, 0.46), (0.0, 0.0, 0.56)),
-    ("chest", "spine", (0.0, 0.0, 0.58), (0.0, 0.0, 0.70)),
-    ("head", "chest", (0.0, 0.0, 0.72), (0.0, 0.0, 1.04)),
-    ("upper_arm_l", "chest", (-0.17, 0.0, 0.60), (-0.30, -0.01, 0.50)),
-    ("forearm_l", "upper_arm_l", (-0.30, -0.01, 0.50), (-0.42, -0.02, 0.41)),
-    ("upper_arm_r", "chest", (0.17, 0.0, 0.60), (0.30, -0.01, 0.50)),
-    ("forearm_r", "upper_arm_r", (0.30, -0.01, 0.50), (0.42, -0.02, 0.41)),
-    ("thigh_l", "pelvis", (-0.125, 0.0, 0.27), (-0.125, -0.005, 0.14)),
-    ("shin_l", "thigh_l", (-0.125, -0.005, 0.14), (-0.125, -0.015, 0.02)),
-    ("thigh_r", "pelvis", (0.125, 0.0, 0.27), (0.125, -0.005, 0.14)),
-    ("shin_r", "thigh_r", (0.125, -0.005, 0.14), (0.125, -0.015, 0.02)),
+    ("spine", "pelvis", (0.0, 0.0, 0.45), (0.0, 0.0, 0.55)),
+    ("chest", "spine", (0.0, 0.0, 0.56), (0.0, 0.0, 0.68)),
+    ("head", "chest", (0.0, -0.01, 0.69), (0.0, -0.01, 1.03)),
+    ("upper_arm_l", "chest", (-0.175, -0.005, 0.595), (-0.305, -0.012, 0.490)),
+    ("forearm_l", "upper_arm_l", (-0.305, -0.012, 0.490), (-0.430, -0.024, 0.390)),
+    ("upper_arm_r", "chest", (0.175, -0.005, 0.595), (0.305, -0.012, 0.490)),
+    ("forearm_r", "upper_arm_r", (0.305, -0.012, 0.490), (0.430, -0.024, 0.390)),
+    ("thigh_l", "pelvis", (-0.125, 0.0, 0.27), (-0.125, -0.008, 0.14)),
+    ("shin_l", "thigh_l", (-0.125, -0.008, 0.14), (-0.125, -0.025, 0.02)),
+    ("thigh_r", "pelvis", (0.125, 0.0, 0.27), (0.125, -0.008, 0.14)),
+    ("shin_r", "thigh_r", (0.125, -0.008, 0.14), (0.125, -0.025, 0.02)),
     # Tier-2 Cosmetic Spring Bones & Attachment Sockets (12..22)
-    ("fx_ear_l", "head", (-0.14, -0.005, 0.99), (-0.19, -0.01, 1.17)),
-    ("fx_ear_r", "head", (0.14, -0.005, 0.99), (0.19, -0.01, 1.17)),
-    ("fx_tail_1", "pelvis", (0.0, 0.19, 0.30), (0.0, 0.25, 0.33)),
-    ("fx_tail_2", "fx_tail_1", (0.0, 0.25, 0.33), (0.0, 0.30, 0.36)),
-    ("fx_belly", "spine", (0.0, -0.18, 0.44), (0.0, -0.25, 0.44)),
-    ("socket_head", "head", (0.0, 0.0, 1.04), (0.0, 0.0, 1.10)),
-    ("socket_eyes", "head", (0.0, -0.22, 0.875), (0.0, -0.28, 0.875)),
-    ("socket_neck", "chest", (0.0, -0.14, 0.69), (0.0, -0.20, 0.69)),
-    ("socket_back", "chest", (0.0, 0.18, 0.56), (0.0, 0.24, 0.56)),
-    ("socket_hand_l", "forearm_l", (-0.42, -0.02, 0.41), (-0.48, -0.02, 0.38)),
-    ("socket_hand_r", "forearm_r", (0.42, -0.02, 0.41), (0.48, -0.02, 0.38)),
+    ("fx_ear_l", "head", (-0.155, -0.005, 0.99), (-0.215, -0.01, 1.17)),
+    ("fx_ear_r", "head", (0.155, -0.005, 0.99), (0.215, -0.01, 1.17)),
+    ("fx_tail_1", "pelvis", (0.0, 0.21, 0.31), (0.0, 0.28, 0.33)),
+    ("fx_tail_2", "fx_tail_1", (0.0, 0.28, 0.33), (0.0, 0.33, 0.35)),
+    ("fx_belly", "spine", (0.0, -0.19, 0.41), (0.0, -0.26, 0.41)),
+    ("socket_head", "head", (0.0, -0.01, 1.03), (0.0, -0.01, 1.09)),
+    ("socket_eyes", "head", (0.0, -0.23, 0.865), (0.0, -0.29, 0.865)),
+    ("socket_neck", "chest", (0.0, -0.16, 0.67), (0.0, -0.22, 0.67)),
+    ("socket_back", "chest", (0.0, 0.19, 0.56), (0.0, 0.25, 0.56)),
+    ("socket_hand_l", "forearm_l", (-0.430, -0.024, 0.390), (-0.490, -0.028, 0.355)),
+    ("socket_hand_r", "forearm_r", (0.430, -0.024, 0.390), (0.490, -0.028, 0.355)),
 ]
 
 
@@ -93,255 +96,274 @@ def create_armature():
     return arm_obj
 
 
-def make_quad_sphere(name, levels=3):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
-    obj = bpy.context.active_object
-    obj.name = name
-    sub = obj.modifiers.new(name="Subsurf", type="SUBSURF")
-    sub.levels = levels
-    sub.render_levels = levels
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-    for v in obj.data.vertices:
-        if v.co.length > 1e-6:
-            v.co = v.co.normalized()
-    return obj
+def add_ellipsoid(bm, center, radii, rot_deg=(0.0, 0.0, 0.0), subdivisions=3):
+    ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
+    verts = ret["verts"]
+    rot_m = Euler(tuple(math.radians(a) for a in rot_deg), "XYZ").to_matrix().to_4x4()
+    c_vec = Vector(center)
+    rx, ry, rz = radii
+    for v in verts:
+        p = Vector((v.co.x * rx, v.co.y * ry, v.co.z * rz))
+        v.co = c_vec + (rot_m @ p)
+    return verts
 
 
-def build_chibi_body():
+def add_teardrop_tuft(bm, center, radii, rot_deg=(0.0, 0.0, 0.0), subdivisions=3):
+    """Add a soft downward-tapered teardrop fur tuft (for crisp scalloped Corgi chest fluff)."""
+    ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
+    verts = ret["verts"]
+    rot_m = Euler(tuple(math.radians(a) for a in rot_deg), "XYZ").to_matrix().to_4x4()
+    c_vec = Vector(center)
+    rx, ry, rz = radii
+    for v in verts:
+        nx, ny, nz = v.co.x, v.co.y, v.co.z
+        # Soft rounded top tapering into a cozy rounded point at bottom (nz = -1)
+        taper = 0.55 + 0.45 * smoothstep(-1.0, 0.45, nz)
+        p = Vector((nx * rx * taper, ny * ry * taper, nz * rz))
+        v.co = c_vec + (rot_m @ p)
+    return verts
+
+
+def add_tapered_limb(bm, p0, p1, r0, r1, rings=6):
+    a = Vector(p0)
+    b = Vector(p1)
+    axis = b - a
+    length = axis.length
+    if length < 1e-5:
+        return
+    z_dir = axis.normalized()
+    up = Vector((0.0, 1.0, 0.0)) if abs(z_dir.y) < 0.9 else Vector((1.0, 0.0, 0.0))
+    x_dir = up.cross(z_dir).normalized()
+    y_dir = z_dir.cross(x_dir).normalized()
+
+    steps = max(4, rings)
+    for i in range(steps + 1):
+        t = i / steps
+        pos = a.lerp(b, t)
+        r = r0 + (r1 - r0) * t
+        ret = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+        for v in ret["verts"]:
+            local = x_dir * (v.co.x * r) + y_dir * (v.co.y * r) + z_dir * (v.co.z * r * 1.15)
+            v.co = pos + local
+
+
+def build_seamless_sculpted_plushie():
     """
-    Single smooth, watertight Catmull-Clark Sub-D chibi body (torso + relaxed A-pose arms + stubby legs).
-    Built in true target coordinates with exact bone alignment (no uncompensated Z shifts!).
+    Build Party Animals-inspired soft plushie silhouette with fine Voxel Remesh (`0.0085m`)
+    so the tucked neck, 3-tuft V-scalloped chest collar, 3 distinct rounded paw fingers,
+    and expressive cheek/snout cushions remain crisp yet 100% seamless.
     """
-    mesh = bpy.data.meshes.new("chibi_skin_mesh")
+    bm = bmesh.new()
+
+    # =========================================================================
+    # 1. PEAR-SHAPED PLUSH TORSO + TUCKED NECK + CRISP 3-TUFT CHEST COLLAR
+    # =========================================================================
+    # Plump pear belly & cozy round rump
+    add_ellipsoid(bm, (0.0, -0.025, 0.365), (0.238, 0.236, 0.198), subdivisions=3)
+    add_ellipsoid(bm, (0.0, 0.058, 0.308), (0.212, 0.188, 0.148), subdivisions=3)
+    add_ellipsoid(bm, (0.0, -0.020, 0.480), (0.208, 0.202, 0.150), subdivisions=3)
+    # Soft tapered upper chest
+    add_ellipsoid(bm, (0.0, -0.004, 0.594), (0.178, 0.162, 0.122), subdivisions=3)
+    # Tucked, natural chibi neck (short & snug so head nestles cozily into the 3-tuft collar!)
+    add_ellipsoid(bm, (0.0, 0.008, 0.688), (0.114, 0.106, 0.088), subdivisions=3)
+
+    # CRISP V-SHAPED 3-TUFT CHEST FLUFF COLLAR
+    # Tilted forward at the bottom (-16 deg X) so top tucks cleanly under chin/neck (zero goiter bump!)
+    # and the 3 rounded teardrop scallops drape smoothly over the upper chest like bo-turnaround.png!
+    add_teardrop_tuft(bm, (0.0, -0.156, 0.634), (0.068, 0.044, 0.094), rot_deg=(-16, 0, 0), subdivisions=3)
+    for side in (-1.0, 1.0):
+        add_teardrop_tuft(
+            bm,
+            (side * 0.074, -0.138, 0.656),
+            (0.058, 0.042, 0.080),
+            rot_deg=(-14, side * -12, side * 18),
+            subdivisions=3,
+        )
+        add_teardrop_tuft(
+            bm,
+            (side * 0.116, -0.092, 0.678),
+            (0.046, 0.040, 0.056),
+            rot_deg=(-10, side * -18, side * 30),
+            subdivisions=2,
+        )
+
+    # =========================================================================
+    # 2. CHUBBY RELAXED A-POSE ARMS + PLUMP 3-FINGER TEDDY-BEAR PAWS
+    # =========================================================================
+    for side in (-1.0, 1.0):
+        # Soft plump shoulder slope
+        add_ellipsoid(bm, (side * 0.175, -0.005, 0.584), (0.092, 0.088, 0.086), subdivisions=3)
+        # Chubby cylindrical plush upper & lower arm (no thin pinched wrist!)
+        add_tapered_limb(
+            bm,
+            (side * 0.170, -0.005, 0.584),
+            (side * 0.292, -0.012, 0.492),
+            0.088,
+            0.082,
+            rings=6,
+        )
+        add_tapered_limb(
+            bm,
+            (side * 0.292, -0.012, 0.492),
+            (side * 0.382, -0.020, 0.422),
+            0.082,
+            0.078,
+            rings=6,
+        )
+        # Plump, wide, rounded teddy-bear palm cupped softly downward
+        add_ellipsoid(
+            bm,
+            (side * 0.398, -0.022, 0.408),
+            (0.072, 0.078, 0.068),
+            rot_deg=(0, side * 34, 0),
+            subdivisions=3,
+        )
+        # 3 CLEARLY READABLE, CHUBBY, ROUNDED PLUSH FINGERS (fanned in Y+Z so visible in Front, Side & 3/4!)
+        finger_specs = [
+            # (dx_from_palm, dy_from_palm, dz_from_palm, rx, ry, rz, pitch_deg, yaw_deg)
+            (0.026, -0.058, -0.018, 0.036, 0.033, 0.036, 12,  34),  # Front thumb-finger (clearly visible in Front & Side!)
+            (0.048, -0.008, -0.042, 0.040, 0.034, 0.038,  0,   4),  # Center plump finger (extends lowest & outward)
+            (0.036,  0.046, -0.032, 0.037, 0.033, 0.036, -10, -28), # Rear outer finger (completes 3-finger paw fan)
+        ]
+        for dx, dy, dz, rx, ry, rz, pitch_d, yaw_d in finger_specs:
+            add_ellipsoid(
+                bm,
+                (side * (0.398 + dx), -0.022 + dy, 0.408 + dz),
+                (rx, ry, rz),
+                rot_deg=(pitch_d, side * 40, side * yaw_d),
+                subdivisions=3,
+            )
+
+    # =========================================================================
+    # 3. PLUMP CHIBI LEGS + FLAT-SOLE FORWARD BOOTIE FEET (Z = 0.0)
+    # =========================================================================
+    for side in (-1.0, 1.0):
+        add_ellipsoid(bm, (side * 0.122, 0.002, 0.255), (0.112, 0.115, 0.110), subdivisions=3)
+        add_tapered_limb(
+            bm,
+            (side * 0.125, -0.002, 0.245),
+            (side * 0.126, -0.012, 0.085),
+            0.104,
+            0.092,
+            rings=6,
+        )
+        # Forward-extending cozy bootie foot (flat sole Z=0)
+        add_ellipsoid(bm, (side * 0.126, -0.048, 0.052), (0.098, 0.132, 0.064), subdivisions=3)
+        # 3 subtle rounded front bootie toe cushions
+        for tx_off in (-0.042, 0.0, 0.042):
+            add_ellipsoid(
+                bm,
+                (side * 0.126 + tx_off, -0.154, 0.042),
+                (0.032, 0.038, 0.038),
+                subdivisions=2,
+            )
+
+    # =========================================================================
+    # 4. ROUND POM-POM CORGI TAIL
+    # =========================================================================
+    add_ellipsoid(bm, (0.0, 0.228, 0.318), (0.078, 0.080, 0.076), subdivisions=3)
+
+    # =========================================================================
+    # 5. LIVELY PARTY ANIMALS CHIBI HEAD + SQUISHY CHEEKS + MARSHMALLOW SNOUT + EARS
+    # =========================================================================
+    # Full, expressive apple-chibi cranium
+    add_ellipsoid(bm, (0.0, 0.002, 0.874), (0.246, 0.228, 0.208), subdivisions=3)
+    # Squishy, huggable lower cheeks + fluffy 2-step Corgi cheek tufts
+    for side in (-1.0, 1.0):
+        add_ellipsoid(bm, (side * 0.148, -0.060, 0.800), (0.150, 0.148, 0.108), subdivisions=3)
+        add_ellipsoid(bm, (side * 0.258, -0.025, 0.818), (0.058, 0.052, 0.038), rot_deg=(0, side * -18, 0), subdivisions=2)
+        add_ellipsoid(bm, (side * 0.248, -0.028, 0.774), (0.055, 0.050, 0.036), rot_deg=(0, side * 12, 0), subdivisions=2)
+
+    # Marshmallow snout cushion + plump `:3` smile pads + soft compact chin
+    add_ellipsoid(bm, (0.0, -0.208, 0.808), (0.118, 0.110, 0.076), rot_deg=(8, 0, 0), subdivisions=3)
+    for side in (-1.0, 1.0):
+        add_ellipsoid(bm, (side * 0.052, -0.262, 0.794), (0.058, 0.052, 0.044), subdivisions=3)
+    add_ellipsoid(bm, (0.0, -0.214, 0.760), (0.084, 0.078, 0.036), subdivisions=3)
+
+    # Broad, friendly, thick-rimmed concave Corgi ears (total height ~1.19m)
+    for side in (-1.0, 1.0):
+        ear_ret = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+        ear_rot = Euler((-0.05, side * 0.24, side * 0.16), "XYZ").to_matrix().to_4x4()
+        ear_loc = Vector((side * 0.162, -0.008, 0.986))
+        for v in ear_ret["verts"]:
+            nx, ny, nz = v.co.x, v.co.y, v.co.z
+            t = (nz + 1.0) * 0.5
+            taper_x = 1.24 - 0.56 * (t ** 1.22)
+            taper_y = 1.14 - 0.30 * (t ** 1.15)
+            ex = nx * 0.115 * taper_x
+            ey = ny * 0.068 * taper_y
+            ez = (t * 2.0 - 0.34) * 0.132
+            if ny < 0.0 and 0.12 < t < 0.86:
+                r_in = math.sqrt((nx / 0.72) ** 2 + ((t - 0.48) / 0.36) ** 2)
+                if r_in < 1.0:
+                    ey += 0.038 * ((1.0 - r_in * r_in) ** 1.3)
+            v.co = ear_loc + (ear_rot @ Vector((ex, ey, ez)))
+
+    mesh = bpy.data.meshes.new("chibi_plush_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+
     obj = bpy.data.objects.new("bo_mesh", mesh)
     bpy.context.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
 
-    # Skin nodes placed at EXACT world Z matching armature bones; feet sit squarely on Z=0.0
-    nodes = {
-        "pelvis": (0.0, 0.018, 0.29, 0.224, 0.222),
-        "belly":  (0.0, -0.030, 0.42, 0.242, 0.245),
-        "chest":  (0.0, -0.010, 0.56, 0.198, 0.188),
-        "sh_top": (0.0, -0.006, 0.67, 0.148, 0.140),
-        # Neck rises well inside head dome (z=0.86) with smooth rounded shoulders
-        "neck":   (0.0, -0.005, 0.86, 0.105, 0.102),
-        # Cozy relaxed A-pose arms (~30 deg down, zero shoulder pinch)
-        "sh_r":   (0.175, -0.005, 0.580, 0.094, 0.090),
-        "elb_r":  (0.295, -0.012, 0.495, 0.088, 0.084),
-        "paw_r":  (0.405, -0.020, 0.408, 0.082, 0.078),
-        "sh_l":   (-0.175, -0.005, 0.580, 0.094, 0.090),
-        "elb_l":  (-0.295, -0.012, 0.495, 0.088, 0.084),
-        "paw_l":  (-0.405, -0.020, 0.408, 0.082, 0.078),
-        # Plump stubby legs with wide grounded bootie base ending cleanly at Z=0.0
-        "hip_r":  (0.122, 0.005, 0.23, 0.114, 0.116),
-        "ank_r":  (0.124, -0.024, 0.015, 0.114, 0.132),
-        "hip_l":  (-0.122, 0.005, 0.23, 0.114, 0.116),
-        "ank_l":  (-0.124, -0.024, 0.015, 0.114, 0.132),
-    }
+    # =========================================================================
+    # 6. FINE VOXEL FUSION (`0.0085m`) + CONTROLLED SMOOTH (PRESERVES FINGERS & TUFT COLLAR!)
+    # =========================================================================
+    remesh = obj.modifiers.new(name="VoxelFuse", type="REMESH")
+    remesh.mode = "VOXEL"
+    remesh.voxel_size = 0.0088
+    remesh.use_smooth_shade = True
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
 
-    edges = [
-        ("pelvis", "belly"), ("belly", "chest"), ("chest", "sh_top"), ("sh_top", "neck"),
-        ("chest", "sh_r"), ("sh_r", "elb_r"), ("elb_r", "paw_r"),
-        ("chest", "sh_l"), ("sh_l", "elb_l"), ("elb_l", "paw_l"),
-        ("pelvis", "hip_r"), ("hip_r", "ank_r"),
-        ("pelvis", "hip_l"), ("hip_l", "ank_l"),
-    ]
-
-    bm = bmesh.new()
-    vmap = {}
-    for k, (x, y, z, _rx, _ry) in nodes.items():
-        vmap[k] = bm.verts.new((x, y, z))
-    bm.verts.ensure_lookup_table()
-    for a, b in edges:
-        bm.edges.new((vmap[a], vmap[b]))
-    bm.to_mesh(mesh)
-    bm.free()
-
-    skin_mod = obj.modifiers.new(name="Skin", type="SKIN")
-    skin_mod.use_smooth_shade = True
-    skin_mod.branch_smoothing = 0.72
-
-    node_list = list(nodes.values())
-    for i, sv in enumerate(obj.data.skin_vertices[0].data):
-        sv.radius = (node_list[i][3], node_list[i][4])
-        if i == 0:
-            sv.use_root = True
-
-    sub_mod = obj.modifiers.new(name="Subsurf", type="SUBSURF")
-    sub_mod.levels = 2
-    sub_mod.render_levels = 2
-
-    bpy.ops.object.modifier_apply(modifier=skin_mod.name)
-    bpy.ops.object.modifier_apply(modifier=sub_mod.name)
-
-    sm = obj.modifiers.new(name="Smooth", type="SMOOTH")
-    sm.factor = 0.55
-    sm.iterations = 4
+    # Gentle 3-pass smooth: eliminates voxel facets WITHOUT erasing 3-finger valleys or 3 chest tufts!
+    sm = obj.modifiers.new(name="PlushSmooth", type="SMOOTH")
+    sm.factor = 0.48
+    sm.iterations = 3
     bpy.ops.object.modifier_apply(modifier=sm.name)
 
-    # Shift ONLY the bottom region (z < 0.20) smoothly so soles sit completely flat at Z = 0.000
-    # without lifting chest/shoulders or creating thin carrot-tip heels.
-    min_z = min(v.co.z for v in obj.data.vertices)
+    # Sculpt warm eye dimples + joyful upturned `:3` smile groove + flat soles BEFORE decimate
     for v in obj.data.vertices:
         x, y, z = v.co.x, v.co.y, v.co.z
-        if z < 0.18:
-            t_foot = max(0.0, min(1.0, (z - min_z) / max(1e-4, 0.18 - min_z)))
-            z = t_foot * 0.18
-            if z < 0.022:
-                z = 0.0
-        # Extend rounded bootie front pads (-Y) cleanly on feet near floor
-        if z < 0.115 and abs(x) > 0.03:
-            foot_w = 1.0 - smoothstep(0.04, 0.115, z)
-            if y < 0.0:
-                y -= 0.045 * foot_w * smoothstep(0.0, -0.095, y)
-            if y < -0.095 and z < 0.075:
-                toe_w = smoothstep(-0.095, -0.160, y)
-                scallop = 0.5 + 0.5 * math.cos((abs(x) - 0.124) * 60.0)
-                y -= 0.010 * toe_w * scallop
-            x += math.copysign(0.012 * foot_w * smoothstep(0.04, 0.16, abs(x)), x)
-        # Soft integrated 3-toe scallops on outer arm paw tips (angled A-pose tips around x=±0.44, z=0.38..0.46)
-        if abs(x) > 0.42 and 0.34 < z < 0.48:
-            paw_w = smoothstep(0.42, 0.48, abs(x))
-            scallop = 0.5 + 0.5 * math.cos((y + 0.02) * 55.0)
-            x += math.copysign(0.010 * paw_w * scallop, x)
-        # Gentle plush tummy roundness
-        if y < -0.05 and 0.24 < z < 0.56 and abs(x) < 0.22:
-            belly_w = (1.0 - smoothstep(0.0, 0.22, abs(x))) * math.sin(smoothstep(0.24, 0.56, z) * math.pi)
-            y -= 0.026 * belly_w
+        if z < 0.016:
+            z = 0.0
+        # Soft eye socket cushions (slightly lower/wider for soulful Party Animals gaze)
+        if y < -0.12 and 0.80 < z < 0.93 and 0.04 < abs(x) < 0.18:
+            ed = math.sqrt(((abs(x) - 0.108) / 0.050) ** 2 + ((z - 0.865) / 0.050) ** 2)
+            if ed < 1.0:
+                y += 0.020 * ((1.0 - ed * ed) ** 1.5)
+        # Playful upturned `:3` smile crease with happy raised mouth corners!
+        if y < -0.22 and 0.735 < z < 0.815 and abs(x) < 0.112:
+            sm_z = 0.764 + 0.009 * math.cos(min(math.pi, abs(x) / 0.036 * math.pi)) + 0.032 * ((abs(x) / 0.105) ** 2)
+            d_sm = abs(z - sm_z)
+            if d_sm < 0.015:
+                indent = math.cos((d_sm / 0.015) * math.pi * 0.5) ** 1.5
+                fade_x = max(0.0, 1.0 - (abs(x) / 0.112) ** 2)
+                y += 0.014 * indent * fade_x
         v.co = Vector((x, y, z))
+
+    # Decimate cleanly to ~4,200 body tris (total ~5,280 tris <= 5,500 budget)
+    obj.data.calc_loop_triangles()
+    cur_tris = len(obj.data.loop_triangles)
+    target_body_tris = 4200
+    if cur_tris > target_body_tris:
+        dec = obj.modifiers.new(name="BudgetDecimate", type="DECIMATE")
+        dec.decimate_type = "COLLAPSE"
+        dec.ratio = target_body_tris / float(cur_tris)
+        dec.use_collapse_triangulate = False
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    min_z = min(v.co.z for v in obj.data.vertices)
+    for v in obj.data.vertices:
+        if v.co.z < min_z + 0.010:
+            v.co.z = 0.0
+        elif min_z < 0.0:
+            v.co.z -= min_z
 
     for p in obj.data.polygons:
         p.use_smooth = True
+
     return obj
-
-
-def build_chibi_head_ears_tail(body_obj):
-    """
-    Build generous, spherical-soft 1:1.15 chibi head dome, ray-casted plush chest fluff bib,
-    concave soft ears (~1.18m tip), and snug round pom-pom tail.
-    """
-    head = make_quad_sphere("bo_head", levels=3)  # 384 quads = 768 tris
-    for v in head.data.vertices:
-        nx, ny, nz = v.co.x, v.co.y, v.co.z
-        # Taller, rounder chibi dome (rx=0.252, ry=0.228, rz=0.212 — never squashed pancake!)
-        rx, ry, rz = 0.252, 0.228, 0.212
-        temple_full = 0.036 * math.exp(-((nz - 0.32) / 0.42) ** 2)
-        cheek_full = 0.048 * math.exp(-((nz + 0.28) / 0.42) ** 2)
-        curve = 1.0 + temple_full + cheek_full
-        x = nx * rx * curve
-        y = ny * ry
-        z = nz * rz
-
-        if nz > 0.68:
-            z -= 0.008 * smoothstep(0.68, 1.0, nz)
-        if nz < -0.74:
-            z += 0.010 * smoothstep(-0.74, -1.0, nz)
-
-        # Gentle Corgi cheek tufts on lower cheeks
-        if abs(nx) > 0.70 and -0.50 < nz < 0.04 and -0.45 < ny < 0.20:
-            ty = math.exp(-((ny + 0.06) / 0.30) ** 2)
-            t1 = math.exp(-((nz + 0.30) / 0.12) ** 2) * 0.015
-            t2 = math.exp(-((nz + 0.10) / 0.11) ** 2) * 0.011
-            x += math.copysign((t1 + t2) * ty * smoothstep(0.70, 0.94, abs(nx)), nx)
-
-        # Soft friendly marshmallow muzzle + `:3` smile cushions
-        if ny < -0.15:
-            fw = smoothstep(-0.15, -0.68, ny)
-            mz_d = math.sqrt((nx / 0.62) ** 2 + ((nz + 0.30) / 0.46) ** 2)
-            if mz_d < 1.0:
-                pillow = (1.0 - mz_d * mz_d) ** 0.58
-                y -= 0.086 * pillow * fw
-                z += 0.010 * pillow * smoothstep(-0.46, -0.04, nz)
-
-            lip_d = math.sqrt(((abs(nx) - 0.18) / 0.25) ** 2 + ((nz + 0.38) / 0.24) ** 2)
-            if lip_d < 1.0:
-                y -= 0.022 * ((1.0 - lip_d * lip_d) ** 1.3) * fw
-            chin_d = math.sqrt((nx / 0.48) ** 2 + ((nz + 0.62) / 0.28) ** 2)
-            if chin_d < 1.0:
-                y -= 0.040 * ((1.0 - chin_d * chin_d) ** 1.1) * fw
-
-            if abs(nx) < 0.42 and -0.68 < nz < -0.32:
-                sm_nz = -0.50 + 0.036 * math.cos(min(math.pi, abs(nx) / 0.16 * math.pi)) + 0.10 * ((abs(nx) / 0.40) ** 2)
-                d_sm = abs(nz - sm_nz)
-                if d_sm < 0.10:
-                    indent = math.cos((d_sm / 0.10) * math.pi * 0.5) ** 1.6
-                    fade_x = max(0.0, 1.0 - (abs(nx) / 0.42) ** 2)
-                    y += 0.015 * indent * fade_x * fw
-
-            ed = math.sqrt(((abs(nx) - 0.37) / 0.20) ** 2 + ((nz - 0.05) / 0.20) ** 2)
-            if ed < 1.0:
-                y += 0.008 * ((1.0 - ed * ed) ** 1.5) * fw
-
-        v.co = Vector((x, y - 0.006, z + 0.855))
-    for p in head.data.polygons:
-        p.use_smooth = True
-
-    # Soft rounded Corgi ears with concave pink pocket (total height ~1.18m)
-    ear_objs = []
-    for side in (1.0, -1.0):
-        ear = make_quad_sphere(f"bo_ear_{'r' if side > 0 else 'l'}", levels=2)
-        for v in ear.data.vertices:
-            nx, ny, nz = v.co.x, v.co.y, v.co.z
-            t = (nz + 1.0) * 0.5
-            taper_x = 1.14 - 0.48 * (t ** 1.25)
-            taper_y = 1.08 - 0.28 * (t ** 1.20)
-            x = nx * 0.108 * taper_x
-            y = ny * 0.062 * taper_y
-            z = (t * 2.0 - 0.30) * 0.124
-            if ny < 0.0 and 0.12 < t < 0.86:
-                r_in = math.sqrt((nx / 0.70) ** 2 + ((t - 0.48) / 0.36) ** 2)
-                if r_in < 1.0:
-                    y += 0.036 * ((1.0 - r_in * r_in) ** 1.35)
-            v.co = Vector((x, y, z))
-        ear.rotation_euler = (-0.05, side * 0.26, side * 0.18)
-        ear.location = (side * 0.148, -0.006, 0.990)
-        bpy.ops.object.select_all(action="DESELECT")
-        ear.select_set(True)
-        bpy.context.view_layer.objects.active = ear
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        for p in ear.data.polygons:
-            p.use_smooth = True
-        ear_objs.append(ear)
-
-    # Plump spherical pom-pom tail seated snugly against pelvis back (y=0.195, zero gap)
-    tail = make_quad_sphere("bo_tail", levels=2)
-    for v in tail.data.vertices:
-        v.co = Vector((v.co.x * 0.078, v.co.y * 0.078 + 0.195, v.co.z * 0.076 + 0.315))
-    for p in tail.data.polygons:
-        p.use_smooth = True
-
-    # Soft flush chest fluff collar ray-cast directly onto torso front (zero floating shelf!)
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
-    bib = bpy.context.active_object
-    bib.name = "bo_chest_bib"
-    sub = bib.modifiers.new(name="Subsurf", type="SUBSURF")
-    sub.levels = 2
-    sub.render_levels = 2
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-    for v in bib.data.vertices:
-        if v.co.length > 1e-6:
-            v.co = v.co.normalized()
-        nx, ny, nz = v.co.x, v.co.y, v.co.z
-        lobe_u = abs(math.cos(nx * math.pi * 1.5)) ** 0.85
-        scallop_drop = 0.028 * lobe_u * smoothstep(0.15, -1.0, nz)
-        top_taper = 1.0 - 0.18 * smoothstep(0.25, 1.0, nz)
-        x = nx * 0.142 * top_taper
-        z = 0.625 + nz * 0.068 - scallop_drop
-
-        hit, loc, _n, _i = body_obj.ray_cast(Vector((x, -1.0, z)), Vector((0.0, 1.0, 0.0)))
-        if not hit:
-            hit, loc, _n, _i = body_obj.ray_cast(Vector((x * 0.45, -1.0, z)), Vector((0.0, 1.0, 0.0)))
-        base_y = loc.y if hit else -0.15
-        overhang = 0.011 * (1.0 - smoothstep(0.20, 0.90, nz)) * (1.0 - 0.30 * abs(nx))
-        if ny < 0.0:
-            y = base_y - overhang * (0.40 + 0.60 * abs(ny))
-        else:
-            y = base_y + 0.016 * ny
-        v.co = Vector((x, y, z))
-    for p in bib.data.polygons:
-        p.use_smooth = True
-
-    return [head, tail, bib] + ear_objs
 
 
 def rgb_from_hex(hex_str):
@@ -353,7 +375,7 @@ def rgb_from_hex(hex_str):
 
 
 def paint_chibi_albedo(plush_obj):
-    """Unwrap UVs & paint warm, friendly pastel-apricot & cream short-pile fleece texture."""
+    """Paint vibrant, warm Party Animals golden-honey plush fleece with crisp collar & finger shading."""
     bpy.ops.object.select_all(action="DESELECT")
     plush_obj.select_set(True)
     bpy.context.view_layer.objects.active = plush_obj
@@ -374,86 +396,113 @@ def paint_chibi_albedo(plush_obj):
     uv_data = mesh.uv_layers.active.data
     mesh.calc_loop_triangles()
 
-    tan_col = (240 / 255.0, 168 / 255.0, 82 / 255.0)
-    tan_dark = (218 / 255.0, 140 / 255.0, 58 / 255.0)
-    cream_col = (248 / 255.0, 240 / 255.0, 228 / 255.0)
-    pink_col = (242 / 255.0, 172 / 255.0, 186 / 255.0)
-    blush_col = (246 / 255.0, 152 / 255.0, 152 / 255.0)
+    # Rich, lively, warm honey-amber Party Animals palette (high-appeal saturation, zero washed-out gray!)
+    tan_col = (240 / 255.0, 150 / 255.0, 56 / 255.0)     # Rich warm golden-honey (#F09638)
+    tan_warm = (206 / 255.0, 114 / 255.0, 32 / 255.0)    # Deep cozy dorsal amber
+    cream_col = (250 / 255.0, 242 / 255.0, 226 / 255.0)  # Warm plush vanilla cream (#FAF2E2)
+    cream_sh = (212 / 255.0, 190 / 255.0, 162 / 255.0)   # Warm soft crease/tuft AO tint
+    pink_col = (244 / 255.0, 160 / 255.0, 176 / 255.0)   # Lush pastel rose pink
+    blush_col = (248 / 255.0, 132 / 255.0, 132 / 255.0)  # Lively warm rosy cheek blush
+    smile_col = (124 / 255.0, 78 / 255.0, 52 / 255.0)    # Warm espresso plush smile thread
 
     def mix_col(c0, c1, a):
+        a = max(0.0, min(1.0, a))
         return (c0[0] + (c1[0] - c0[0]) * a, c0[1] + (c1[1] - c0[1]) * a, c0[2] + (c1[2] - c0[2]) * a)
 
     def eval_color(x, y, z, ny):
-        dorsal = smoothstep(-0.02, 0.18, y) * smoothstep(0.25, 0.78, z)
-        col = mix_col(tan_col, tan_dark, dorsal * 0.11)
+        dorsal = smoothstep(-0.02, 0.18, y) * smoothstep(0.24, 0.80, z)
+        col = mix_col(tan_col, tan_warm, dorsal * 0.16)
 
-        # 1. Cream belly apron & scalloped chest bib up to chin (z=0.71)
-        belly_d = math.sqrt((x / 0.165) ** 2 + ((z - 0.42) / 0.21) ** 2)
+        # 1. Cream belly oval + V-scalloped 3-tuft chest collar
+        belly_d = math.sqrt((x / 0.168) ** 2 + ((z - 0.405) / 0.215) ** 2)
         if y < -0.02:
             belly_m = (1.0 - smoothstep(0.84, 1.00, belly_d)) * smoothstep(-0.02, -0.10, y)
-            bib_m = (1.0 - smoothstep(0.115, 0.155, abs(x))) * smoothstep(0.54, 0.58, z) * (1.0 - smoothstep(0.70, 0.74, z)) * smoothstep(-0.08, -0.14, y)
+            # Collar follows the exact 3 sculpted teardrop tufts
+            lobe_wave = 0.042 * (abs(math.cos(x * math.pi * 13.0)) ** 0.75)
+            bib_bottom = 0.545 - lobe_wave + 0.18 * (abs(x) ** 1.4)
+            bib_m = (1.0 - smoothstep(0.140, 0.178, abs(x))) * smoothstep(bib_bottom - 0.015, bib_bottom + 0.015, z) * (1.0 - smoothstep(0.71, 0.74, z)) * smoothstep(-0.05, -0.12, y)
             col = mix_col(col, cream_col, max(belly_m, bib_m))
 
-        # 2. Broad soft-airbrushed cream muzzle & sweeping cheek mask
-        cheek_lift = 0.042 * smoothstep(0.08, 0.22, abs(x))
-        muzzle_d = math.sqrt((x / 0.252) ** 2 + ((z - (0.785 + cheek_lift)) / 0.082) ** 2)
-        if y < 0.04:
-            muzzle_m = (1.0 - smoothstep(0.82, 1.00, muzzle_d)) * smoothstep(0.04, -0.06, y)
+            # Soft warm underside shadow right along the scalloped edge of the 3 chest tufts!
+            d_bib_edge = abs(z - bib_bottom)
+            if d_bib_edge < 0.026 and abs(x) < 0.148 and y < -0.11:
+                edge_sh = (1.0 - smoothstep(0.0, 0.026, d_bib_edge)) * 0.44
+                col = mix_col(col, cream_sh, edge_sh)
+
+        # 2. Broad soft-airbrushed cream muzzle & sweeping Corgi cheek mask
+        cheek_lift = 0.046 * smoothstep(0.08, 0.22, abs(x))
+        muzzle_d = math.sqrt((x / 0.272) ** 2 + ((z - (0.788 + cheek_lift)) / 0.088) ** 2)
+        if y < 0.05:
+            muzzle_m = (1.0 - smoothstep(0.80, 1.00, muzzle_d)) * smoothstep(0.05, -0.05, y)
             col = mix_col(col, cream_col, muzzle_m)
 
-        # 2b. Gentle airbrushed rosy cheek warmth under eyes
-        if y < -0.08 and 0.78 < z < 0.88:
-            blush_d = math.sqrt(((abs(x) - 0.138) / 0.055) ** 2 + ((z - 0.830) / 0.036) ** 2)
-            blush_m = (1.0 - smoothstep(0.10, 1.0, blush_d)) * smoothstep(-0.08, -0.15, y)
-            col = mix_col(col, blush_col, blush_m * 0.42)
+        # 2b. Lively airbrushed rosy cheek blushes under outer eyes
+        if y < -0.09 and 0.79 < z < 0.88:
+            blush_d = math.sqrt(((abs(x) - 0.156) / 0.054) ** 2 + ((z - 0.828) / 0.036) ** 2)
+            blush_m = (1.0 - smoothstep(0.08, 1.0, blush_d)) * smoothstep(-0.09, -0.16, y)
+            col = mix_col(col, blush_col, blush_m * 0.50)
 
         # 3. Wide soft-domed Corgi forehead blaze
         if -0.34 < y < -0.06 and 0.80 < z < 1.05:
-            blaze_d = math.sqrt((x / 0.056) ** 2 + ((z - 0.900) / 0.145) ** 2)
-            blaze_m = (1.0 - smoothstep(0.70, 1.00, blaze_d)) * smoothstep(0.79, 0.83, z)
+            blaze_d = math.sqrt((x / 0.055) ** 2 + ((z - 0.908) / 0.135) ** 2)
+            blaze_m = (1.0 - smoothstep(0.68, 1.00, blaze_d)) * smoothstep(0.79, 0.83, z)
             col = mix_col(col, cream_col, blaze_m)
 
-        # 4. Cream arm mitten socks (angled cleanly perpendicular to relaxed A-pose forearm!)
-        arm_proj = (abs(x) - 0.165) * 0.76 + (0.600 - z) * 0.65
-        arm_sock_m = smoothstep(0.16, 0.19, arm_proj) * smoothstep(0.26, 0.30, abs(x)) * (1.0 - smoothstep(0.53, 0.58, z))
+        # 4. Cream paw socks + subtle finger-valley shadow shading so all 3 fingers pop!
+        arm_proj = (abs(x) - 0.170) * 0.78 + (0.585 - z) * 0.62
+        arm_sock_m = smoothstep(0.175, 0.205, arm_proj) * smoothstep(0.27, 0.31, abs(x)) * (1.0 - smoothstep(0.51, 0.56, z))
         col = mix_col(col, cream_col, arm_sock_m)
+        # Subtle warm crease shading between the 3 plump paw fingers
+        if abs(x) > 0.395 and 0.33 < z < 0.43:
+            v1 = abs(y - (-0.052))
+            v2 = abs(y - (-0.002))
+            valley = max(1.0 - smoothstep(0.0, 0.017, v1), 1.0 - smoothstep(0.0, 0.017, v2))
+            col = mix_col(col, cream_sh, valley * 0.46 * smoothstep(0.395, 0.435, abs(x)))
 
-        # 4b. Pink paw pads on palm underside of relaxed A-pose hand tips
-        if abs(x) > 0.36 and z < 0.44 and y < 0.04:
-            pad_d = math.sqrt(((abs(x) - 0.415) / 0.038) ** 2 + ((y + 0.02) / 0.038) ** 2)
-            pad_m = (1.0 - smoothstep(0.65, 1.0, pad_d)) * (1.0 - smoothstep(0.39, 0.43, z))
-            col = mix_col(col, pink_col, pad_m * 0.9)
+        # 4b. Soft pink paw pads on palm underside
+        if abs(x) > 0.36 and z < 0.415 and y < 0.04:
+            pad_d = math.sqrt(((abs(x) - 0.415) / 0.036) ** 2 + ((y + 0.022) / 0.036) ** 2)
+            pad_m = (1.0 - smoothstep(0.60, 1.0, pad_d)) * (1.0 - smoothstep(0.36, 0.40, z))
+            col = mix_col(col, pink_col, pad_m * 0.92)
 
-        # 5. Crisp level cream bootie socks cleanly visible up ankles
-        leg_sock_m = 1.0 - smoothstep(0.100, 0.118, z)
+        # 5. Crisp level cream bootie socks on feet
+        leg_sock_m = 1.0 - smoothstep(0.098, 0.116, z)
         col = mix_col(col, cream_col, leg_sock_m)
 
-        # 6. Soft rose-pink inner ear concave pocket
-        if y < 0.02 and ny < -0.18 and 1.00 < z < 1.19 and 0.09 < abs(x) < 0.25:
-            ax = abs(x) - 0.148
-            az = z - 1.005
-            lx = ax * math.cos(0.26) - az * math.sin(0.26)
-            lz = ax * math.sin(0.26) + az * math.cos(0.26)
-            if 0.01 < lz < 0.16:
-                t_e = (lz - 0.01) / 0.15
-                max_w = 0.058 * (1.12 - 0.42 * t_e)
-                in_ear_m = (1.0 - smoothstep(max_w * 0.60, max_w * 0.88, abs(lx))) * smoothstep(0.01, 0.035, lz) * (1.0 - smoothstep(0.135, 0.16, lz))
+        # 6. Lush wide pastel-pink concave inner ear pocket
+        if y < 0.03 and ny < -0.15 and 0.980 < z < 1.195 and 0.085 < abs(x) < 0.275:
+            ax = abs(x) - 0.162
+            az = z - 0.986
+            lx = ax * math.cos(0.24) - az * math.sin(0.24)
+            lz = ax * math.sin(0.24) + az * math.cos(0.24)
+            if 0.01 < lz < 0.175:
+                t_e = (lz - 0.01) / 0.165
+                max_w = 0.068 * (1.16 - 0.46 * t_e)
+                in_ear_m = (1.0 - smoothstep(max_w * 0.56, max_w * 0.86, abs(lx))) * smoothstep(0.01, 0.035, lz) * (1.0 - smoothstep(0.145, 0.175, lz))
                 col = mix_col(col, pink_col, in_ear_m)
 
-        # 7. Subtle friendly ambient occlusion in folds only
-        neck_ao = (1.0 - smoothstep(0.0, 0.038, abs(z - 0.690))) * smoothstep(-0.02, -0.16, y) * (1.0 - smoothstep(0.11, 0.18, abs(x)))
-        groin_ao = (1.0 - smoothstep(0.0, 0.050, abs(x))) * (1.0 - smoothstep(0.0, 0.042, abs(z - 0.16)))
-        smile_ao = 0.0
-        if y < -0.20 and 0.72 < z < 0.785 and abs(x) < 0.10:
-            sm_z = 0.750 + 0.008 * math.cos(min(math.pi, abs(x) / 0.035 * math.pi)) + 0.020 * ((abs(x) / 0.095) ** 2)
+        # 7. Playful upturned `:3` smile thread + soft warm fold AO under chin & eye sockets
+        if y < -0.22 and 0.74 < z < 0.815 and abs(x) < 0.112:
+            sm_z = 0.764 + 0.009 * math.cos(min(math.pi, abs(x) / 0.036 * math.pi)) + 0.032 * ((abs(x) / 0.105) ** 2)
             d_sm = abs(z - sm_z)
-            if d_sm < 0.012:
-                smile_ao = (1.0 - smoothstep(0.0, 0.012, d_sm)) * max(0.0, 1.0 - (abs(x) / 0.10) ** 2) * 0.24
-        ao = min(0.22, neck_ao * 0.10 + groin_ao * 0.09 + smile_ao)
+            if d_sm < 0.011:
+                sm_m = (1.0 - smoothstep(0.0, 0.011, d_sm)) * max(0.0, 1.0 - (abs(x) / 0.112) ** 2)
+                col = mix_col(col, smile_col, sm_m * 0.58)
+
+        # Soft warm chin-to-neck shadow crease (defines the tucked chibi neck!)
+        chin_ao = (1.0 - smoothstep(0.0, 0.032, abs(z - 0.705))) * smoothstep(-0.04, -0.15, y) * (1.0 - smoothstep(0.10, 0.18, abs(x))) * 0.18
+        eye_ao = 0.0
+        if y < -0.14 and 0.81 < z < 0.92 and 0.05 < abs(x) < 0.17:
+            ed = math.sqrt(((abs(x) - 0.108) / 0.050) ** 2 + ((z - 0.865) / 0.050) ** 2)
+            if ed < 1.0:
+                eye_ao = (1.0 - ed * ed) * 0.18
+        groin_ao = (1.0 - smoothstep(0.0, 0.048, abs(x))) * (1.0 - smoothstep(0.0, 0.042, abs(z - 0.16))) * 0.08
+        ao = min(0.24, chin_ao + eye_ao + groin_ao)
         col = (col[0] * (1.0 - ao), col[1] * (1.0 - ao), col[2] * (1.0 - ao))
 
-        h = math.sin(x * 147.3 + y * 319.1 + z * 91.7) * 43758.5453
-        felt = ((h - math.floor(h)) - 0.5) * 0.016
+        # Subtle tactile short-pile fleece variation
+        h = math.sin(x * 197.3 + y * 349.1 + z * 113.7) * 43758.5453
+        felt = ((h - math.floor(h)) - 0.5) * 0.022
         return (
             max(0.0, min(1.0, col[0] + felt)),
             max(0.0, min(1.0, col[1] + felt)),
@@ -461,6 +510,7 @@ def paint_chibi_albedo(plush_obj):
         )
 
     pixels = [0.0] * (img_size * img_size * 4)
+    filled = bytearray(img_size * img_size)
     for i in range(0, len(pixels), 4):
         pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3] = tan_col[0], tan_col[1], tan_col[2], 1.0
 
@@ -495,8 +545,42 @@ def paint_chibi_albedo(plush_obj):
                     px_co = cos[0] * cw0 + cos[1] * cw1 + cos[2] * cw2
                     px_no = nors[0] * cw0 + nors[1] * cw1 + nors[2] * cw2
                     r, g, b = eval_color(px_co.x, px_co.y, px_co.z, px_no.y)
-                    idx = (py * img_size + px) * 4
+                    p_idx = py * img_size + px
+                    idx = p_idx * 4
                     pixels[idx], pixels[idx + 1], pixels[idx + 2], pixels[idx + 3] = r, g, b, 1.0
+                    filled[p_idx] = 1
+
+    # 4-pixel UV island dilation bleed so bilinear filtering & mipmaps NEVER show UV seam cracks!
+    for _ in range(4):
+        next_filled = bytearray(filled)
+        next_pixels = list(pixels)
+        for py in range(img_size):
+            row = py * img_size
+            for px in range(img_size):
+                p_idx = row + px
+                if filled[p_idx]:
+                    continue
+                r_sum = g_sum = b_sum = 0.0
+                cnt = 0
+                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    ny, nx = py + dy, px + dx
+                    if 0 <= ny < img_size and 0 <= nx < img_size:
+                        n_idx = ny * img_size + nx
+                        if filled[n_idx]:
+                            n4 = n_idx * 4
+                            r_sum += pixels[n4]
+                            g_sum += pixels[n4 + 1]
+                            b_sum += pixels[n4 + 2]
+                            cnt += 1
+                if cnt > 0:
+                    idx = p_idx * 4
+                    next_pixels[idx] = r_sum / cnt
+                    next_pixels[idx + 1] = g_sum / cnt
+                    next_pixels[idx + 2] = b_sum / cnt
+                    next_pixels[idx + 3] = 1.0
+                    next_filled[p_idx] = 1
+        filled = next_filled
+        pixels = next_pixels
 
     img.colorspace_settings.name = "sRGB"
     img.pixels.foreach_set(pixels)
@@ -504,6 +588,7 @@ def paint_chibi_albedo(plush_obj):
     img.file_format = "PNG"
     img.save()
 
+    # Tactile velvet plush shader with procedural short-fur micro-fuzz bump & rich warm sheen!
     plush_mat = bpy.data.materials.new("ChibiPlushMat")
     plush_mat.use_nodes = True
     p_nodes = plush_mat.node_tree.nodes
@@ -511,39 +596,69 @@ def paint_chibi_albedo(plush_obj):
     p_nodes.clear()
     p_out = p_nodes.new("ShaderNodeOutputMaterial")
     p_bsdf = p_nodes.new("ShaderNodeBsdfPrincipled")
-    p_bsdf.inputs["Roughness"].default_value = 0.88
+    p_bsdf.inputs["Roughness"].default_value = 0.92
     if "Specular IOR Level" in p_bsdf.inputs:
-        p_bsdf.inputs["Specular IOR Level"].default_value = 0.08
+        p_bsdf.inputs["Specular IOR Level"].default_value = 0.05
     if "Sheen Weight" in p_bsdf.inputs:
-        p_bsdf.inputs["Sheen Weight"].default_value = 0.28
+        p_bsdf.inputs["Sheen Weight"].default_value = 0.62
     if "Sheen Roughness" in p_bsdf.inputs:
-        p_bsdf.inputs["Sheen Roughness"].default_value = 0.60
+        p_bsdf.inputs["Sheen Roughness"].default_value = 0.48
     if "Sheen Tint" in p_bsdf.inputs:
-        p_bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.94, 0.84, 1.0)
+        p_bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.95, 0.85, 1.0)
     p_tex = p_nodes.new("ShaderNodeTexImage")
     p_tex.image = img
     p_links.new(p_tex.outputs["Color"], p_bsdf.inputs["Base Color"])
+
+    # Procedural fine plush fuzz bump for tactile stuffed-animal look in Blender renders
+    tex_coord = p_nodes.new("ShaderNodeTexCoord")
+    noise = p_nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 160.0
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.65
+    bump = p_nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.004
+    p_links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+    p_links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    p_links.new(bump.outputs["Normal"], p_bsdf.inputs["Normal"])
+
     p_links.new(p_bsdf.outputs["BSDF"], p_out.inputs["Surface"])
     plush_obj.data.materials.clear()
     plush_obj.data.materials.append(plush_mat)
 
 
-def add_chibi_face_features(body_obj):
+def add_soulful_face_features(body_obj):
+    """
+    Create deeply expressive, glossy Party Animals button eyes nestled inside eye cushions
+    with starry dual catchlights + warm rounded chocolate plush nose.
+    """
     eye_mat = bpy.data.materials.new("ChibiEyeMat")
     eye_mat.use_nodes = True
     e_bsdf = next(n for n in eye_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    e_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#120F0E")
-    e_bsdf.inputs["Roughness"].default_value = 0.05
+    e_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#0E0A09")
+    e_bsdf.inputs["Roughness"].default_value = 0.04
     if "Coat Weight" in e_bsdf.inputs:
         e_bsdf.inputs["Coat Weight"].default_value = 1.0
     if "Coat Roughness" in e_bsdf.inputs:
         e_bsdf.inputs["Coat Roughness"].default_value = 0.02
 
+    glint_mat = bpy.data.materials.new("ChibiEyeGlintMat")
+    glint_mat.use_nodes = True
+    g_bsdf = next(n for n in glint_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    g_bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    g_bsdf.inputs["Roughness"].default_value = 0.05
+    if "Emission Color" in g_bsdf.inputs:
+        g_bsdf.inputs["Emission Color"].default_value = (1.0, 0.99, 0.96, 1.0)
+    if "Emission Strength" in g_bsdf.inputs:
+        g_bsdf.inputs["Emission Strength"].default_value = 0.85
+
     nose_mat = bpy.data.materials.new("ChibiNoseMat")
     nose_mat.use_nodes = True
     n_bsdf = next(n for n in nose_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    n_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#46281B")
-    n_bsdf.inputs["Roughness"].default_value = 0.20
+    n_bsdf.inputs["Base Color"].default_value = rgb_from_hex("#472416")
+    n_bsdf.inputs["Roughness"].default_value = 0.18
+    if "Coat Weight" in n_bsdf.inputs:
+        n_bsdf.inputs["Coat Weight"].default_value = 0.45
 
     def min_ray_y(cx, cz, radius, fallback_y):
         best_y = None
@@ -555,29 +670,55 @@ def add_chibi_face_features(body_obj):
         return best_y if best_y is not None else fallback_y
 
     parts = []
-    # Cozy warm glossy button eyes nestled softly inside cheeks (never bug-eyed!)
+    # Slightly larger, lower-set soulful eyes for irresistible Party Animals charm!
     for side in (1.0, -1.0):
-        ex = side * 0.094
-        ez = 0.878
-        ey = min_ray_y(ex, ez, 0.018, -0.215) + 0.017
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=1.0, location=(ex, ey, ez))
+        ex = side * 0.108
+        ez = 0.865
+        ey = min_ray_y(ex, ez, 0.015, -0.215) + 0.016
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=(ex, ey, ez))
         eye = bpy.context.active_object
-        eye.scale = (0.036, 0.025, 0.041)
-        eye.rotation_euler = (0.0, 0.0, side * -0.12)
+        eye.scale = (0.042, 0.030, 0.047)
+        eye.rotation_euler = (0.0, 0.0, side * -0.14)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
         eye.data.materials.append(eye_mat)
         for p in eye.data.polygons:
             p.use_smooth = True
         parts.append(eye)
 
-    # Soft rounded-triangle plush nose seated naturally on snout tip
-    nz = 0.812
-    ny = min_ray_y(0.0, nz, 0.020, -0.272) + 0.008
+        # Crisp upper-left starry catchlight
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=8, ring_count=6, radius=1.0,
+            location=(ex - 0.015, ey - 0.027, ez + 0.016),
+        )
+        glint1 = bpy.context.active_object
+        glint1.scale = (0.009, 0.0045, 0.010)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        glint1.data.materials.append(glint_mat)
+        for p in glint1.data.polygons:
+            p.use_smooth = True
+        parts.append(glint1)
+
+        # Tiny secondary lower-right dewdrop glint
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=6, ring_count=5, radius=1.0,
+            location=(ex + 0.013, ey - 0.027, ez - 0.014),
+        )
+        glint2 = bpy.context.active_object
+        glint2.scale = (0.0045, 0.0032, 0.0045)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        glint2.data.materials.append(glint_mat)
+        for p in glint2.data.polygons:
+            p.use_smooth = True
+        parts.append(glint2)
+
+    # Soft rounded-triangle warm chocolate nose nestled on tip of marshmallow snout
+    nz = 0.822
+    ny = min_ray_y(0.0, nz, 0.018, -0.295) + 0.009
     bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=1.0, location=(0.0, 0.0, 0.0))
     nose = bpy.context.active_object
     for v in nose.data.vertices:
-        taper = 1.0 + 0.16 * v.co.z
-        v.co = Vector((v.co.x * 0.045 * taper, v.co.y * 0.027 + ny, v.co.z * 0.031 + nz))
+        taper = 1.0 + 0.18 * v.co.z
+        v.co = Vector((v.co.x * 0.046 * taper, v.co.y * 0.028 + ny, v.co.z * 0.031 + nz))
     nose.data.materials.append(nose_mat)
     for p in nose.data.polygons:
         p.use_smooth = True
@@ -609,14 +750,14 @@ def add_chibi_shape_keys(mesh_obj):
             sk.data[i].co = fn(v.co.copy())
 
     def is_eye(co):
-        return co.y < -0.17 and 0.83 < co.z < 0.93 and 0.04 < abs(co.x) < 0.15
+        return co.y < -0.17 and 0.81 < co.z < 0.93 and 0.05 < abs(co.x) < 0.17
 
     def is_muzzle(co):
-        return co.y < -0.16 and 0.71 < co.z < 0.80 and abs(co.x) < 0.13
+        return co.y < -0.18 and 0.72 < co.z < 0.81 and abs(co.x) < 0.13
 
-    make_key("blink", lambda co: Vector((co.x, co.y, 0.878 + (co.z - 0.878) * 0.15)) if is_eye(co) else co)
-    make_key("eyes_x", lambda co: Vector((co.x * 0.92, co.y, 0.878 + (co.z - 0.878) * 0.45)) if is_eye(co) else co)
-    make_key("eyes_happy", lambda co: Vector((co.x, co.y, co.z + 0.014 if co.z > 0.878 else co.z + 0.022)) if is_eye(co) else co)
+    make_key("blink", lambda co: Vector((co.x, co.y, 0.865 + (co.z - 0.865) * 0.15)) if is_eye(co) else co)
+    make_key("eyes_x", lambda co: Vector((co.x * 0.92, co.y, 0.865 + (co.z - 0.865) * 0.45)) if is_eye(co) else co)
+    make_key("eyes_happy", lambda co: Vector((co.x, co.y, co.z + 0.014 if co.z > 0.865 else co.z + 0.022)) if is_eye(co) else co)
     make_key("mouth_open", lambda co: Vector((co.x * 0.94, co.y + 0.010, co.z - 0.022)) if is_muzzle(co) else co)
     make_key("mouth_ouch", lambda co: Vector((co.x * 0.78, co.y + 0.012, co.z - 0.010)) if is_muzzle(co) else co)
     make_key("squash", lambda co: Vector((co.x * 1.10, co.y * 1.10, co.z * 0.86)))
@@ -632,14 +773,14 @@ def bind_chibi_weights(mesh_obj, arm_obj):
     bpy.ops.object.parent_set(type="ARMATURE_NAME")
 
     vgroups = {b[0]: mesh_obj.vertex_groups[b[0]] for b in CANONICAL_CHIBI_BONES}
-    arm_l_segs = [("upper_arm_l", Vector((-0.17, 0.0, 0.60)), Vector((-0.30, -0.01, 0.50))),
-                  ("forearm_l", Vector((-0.30, -0.01, 0.50)), Vector((-0.42, -0.02, 0.41)))]
-    arm_r_segs = [("upper_arm_r", Vector((0.17, 0.0, 0.60)), Vector((0.30, -0.01, 0.50))),
-                  ("forearm_r", Vector((0.30, -0.01, 0.50)), Vector((0.42, -0.02, 0.41)))]
-    leg_l_segs = [("thigh_l", Vector((-0.125, 0.0, 0.27)), Vector((-0.125, -0.005, 0.14))),
-                  ("shin_l", Vector((-0.125, -0.005, 0.14)), Vector((-0.125, -0.015, 0.02)))]
-    leg_r_segs = [("thigh_r", Vector((0.125, 0.0, 0.27)), Vector((0.125, -0.005, 0.14))),
-                  ("shin_r", Vector((0.125, -0.005, 0.14)), Vector((0.125, -0.015, 0.02)))]
+    arm_l_segs = [("upper_arm_l", Vector((-0.175, -0.005, 0.595)), Vector((-0.305, -0.012, 0.490))),
+                  ("forearm_l", Vector((-0.305, -0.012, 0.490)), Vector((-0.430, -0.024, 0.390)))]
+    arm_r_segs = [("upper_arm_r", Vector((0.175, -0.005, 0.595)), Vector((0.305, -0.012, 0.490))),
+                  ("forearm_r", Vector((0.305, -0.012, 0.490)), Vector((0.430, -0.024, 0.390)))]
+    leg_l_segs = [("thigh_l", Vector((-0.125, 0.0, 0.27)), Vector((-0.125, -0.008, 0.14))),
+                  ("shin_l", Vector((-0.125, -0.008, 0.14)), Vector((-0.125, -0.025, 0.02)))]
+    leg_r_segs = [("thigh_r", Vector((0.125, 0.0, 0.27)), Vector((0.125, -0.008, 0.14))),
+                  ("shin_r", Vector((0.125, -0.008, 0.14)), Vector((0.125, -0.025, 0.02)))]
 
     def pt_seg_dist(p, a, b):
         ab = b - a
@@ -666,25 +807,22 @@ def bind_chibi_weights(mesh_obj, arm_obj):
 
     for v in mesh_obj.data.vertices:
         p = v.co
-        # 1. Head + Ears (keep chin & muzzle 100% rigid to `head` above z=0.715!)
         if p.z > 0.715:
-            if p.z > 0.995 and abs(p.x) > 0.085:
+            if p.z > 0.990 and abs(p.x) > 0.085:
                 bname = "fx_ear_r" if p.x > 0 else "fx_ear_l"
-                w_ear = smoothstep(0.995, 1.065, p.z)
+                w_ear = smoothstep(0.990, 1.065, p.z)
                 add_norm(v.index, {bname: w_ear, "head": 1.0 - w_ear})
             else:
                 add_norm(v.index, {"head": 1.0})
             continue
 
-        # 2. Neck transition band (0.685..0.715) blending head <-> chest smoothly
-        if p.z > 0.685 and abs(p.x) < 0.16:
-            w_head = smoothstep(0.685, 0.715, p.z)
+        if p.z > 0.675 and abs(p.x) < 0.17:
+            w_head = smoothstep(0.675, 0.715, p.z)
             add_norm(v.index, {"head": w_head, "chest": 1.0 - w_head})
             continue
 
-        # 3. Pom-pom tail on lower back
-        if p.y > 0.140 and 0.22 < p.z < 0.42 and abs(p.x) < 0.095:
-            w_tail = smoothstep(0.140, 0.185, p.y)
+        if p.y > 0.165 and 0.22 < p.z < 0.42 and abs(p.x) < 0.095:
+            w_tail = smoothstep(0.165, 0.210, p.y)
             add_norm(v.index, {
                 "fx_tail_1": 0.65 * w_tail,
                 "fx_tail_2": 0.35 * w_tail,
@@ -692,14 +830,13 @@ def bind_chibi_weights(mesh_obj, arm_obj):
             })
             continue
 
-        # 4. Left / Right Arms (isolated strictly to arm capsule proximity so belly flanks below armpit never snag!)
-        if abs(p.x) > 0.155 and 0.34 < p.z < 0.68:
+        if abs(p.x) > 0.160 and 0.30 < p.z < 0.67:
             segs = arm_l_segs if p.x < 0 else arm_r_segs
             d0 = pt_seg_dist(p, segs[0][1], segs[0][2])
             d1 = pt_seg_dist(p, segs[1][1], segs[1][2])
             d_min = min(d0, d1)
-            if d_min < 0.135:
-                arm_blend = smoothstep(0.155, 0.225, abs(p.x)) * (1.0 - smoothstep(0.095, 0.135, d_min))
+            if d_min < 0.145:
+                arm_blend = smoothstep(0.160, 0.230, abs(p.x)) * (1.0 - smoothstep(0.105, 0.145, d_min))
                 inv0 = 1.0 / ((d0 + 0.035) ** 3.5)
                 inv1 = 1.0 / ((d1 + 0.035) ** 3.5)
                 s_arm = inv0 + inv1
@@ -713,7 +850,6 @@ def bind_chibi_weights(mesh_obj, arm_obj):
                 add_norm(v.index, out)
                 continue
 
-        # 5. Left / Right Legs (isolated cleanly below hip z < 0.28)
         if p.z < 0.285 and abs(p.x) > 0.025:
             leg_blend = 1.0 - smoothstep(0.195, 0.285, p.z)
             segs = leg_l_segs if p.x < 0 else leg_r_segs
@@ -729,7 +865,6 @@ def bind_chibi_weights(mesh_obj, arm_obj):
             })
             continue
 
-        # 6. Torso core (pelvis -> spine -> chest)
         add_norm(v.index, torso_weights(p.z))
 
 
@@ -738,28 +873,18 @@ def main():
     clear_scene()
     arm_obj = create_armature()
 
-    body_obj = build_chibi_body()
-    extra_parts = build_chibi_head_ears_tail(body_obj)
-
-    bpy.ops.object.select_all(action="DESELECT")
-    body_obj.select_set(True)
-    for ep in extra_parts:
-        ep.select_set(True)
-    bpy.context.view_layer.objects.active = body_obj
-    bpy.ops.object.join()
-    chibi_mesh = bpy.context.active_object
-    chibi_mesh.name = "bo_mesh"
+    chibi_mesh = build_seamless_sculpted_plushie()
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
     paint_chibi_albedo(chibi_mesh)
-    add_chibi_face_features(chibi_mesh)
+    add_soulful_face_features(chibi_mesh)
     add_chibi_shape_keys(chibi_mesh)
     bind_chibi_weights(chibi_mesh, arm_obj)
 
     tri_count = sum(max(0, len(p.vertices) - 2) for p in chibi_mesh.data.polygons)
     z_min = min(v.co.z for v in chibi_mesh.data.vertices)
     z_max = max(v.co.z for v in chibi_mesh.data.vertices)
-    print(f"[bonkimals_base_chibi] tris={tri_count} z=[{z_min:.4f}, {z_max:.4f}] bones={len(arm_obj.data.bones)} keys={len(chibi_mesh.data.shape_keys.key_blocks)}")
+    print(f"[bonkimals_base_chibi V3] voxel-fused tris={tri_count} z=[{z_min:.4f}, {z_max:.4f}] bones={len(arm_obj.data.bones)} keys={len(chibi_mesh.data.shape_keys.key_blocks)}")
 
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     bpy.ops.export_scene.gltf(
@@ -775,7 +900,7 @@ def main():
         export_morph=True,
         export_animations=False,
     )
-    print(f"[bonkimals_base_chibi] Saved {BLEND_PATH} & exported {RAW_GLB_PATH}")
+    print(f"[bonkimals_base_chibi V3] Saved {BLEND_PATH} & exported {RAW_GLB_PATH}")
 
 
 if __name__ == "__main__":

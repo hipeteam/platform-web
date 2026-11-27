@@ -188,5 +188,5 @@ export function Layout({ children }: LayoutProps) {
     </Box>
   );
 
-  return isDaylight ? content : <AmbientAtmosphere>{content}</AmbientAtmosphere>;
+  return <AmbientAtmosphere disabled={isDaylight}>{content}</AmbientAtmosphere>;
 }

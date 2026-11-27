@@ -313,6 +313,12 @@ export class WasmWorld {
         }
     }
     /**
+     * @param {boolean} enabled
+     */
+    set_solo_practice(enabled) {
+        wasm.wasmworld_set_solo_practice(this.__wbg_ptr, enabled);
+    }
+    /**
      * @param {number} win_target
      */
     set_win_target(win_target) {

@@ -68,6 +68,8 @@ export interface WasmLocalWorld {
     accessory?: string | null,
     team_id?: number | null,
   ): void;
+  set_win_target?(win_target: number): void;
+  set_solo_practice?(enabled: boolean): void;
   start_match(): void;
   step_with_events(inputs_json: string): string;
   get_snapshot?(): string;
@@ -406,7 +408,8 @@ export class LocalWasmMatchRunner {
   }
 
   static async create(config: LocalWasmMatchConfig): Promise<LocalWasmMatchRunner> {
-    const maxRounds = Math.max(1, Math.min(9, config.maxRounds ?? 3));
+    const winTarget = Math.max(1, Math.min(9, config.maxRounds ?? 3));
+    const roundCap = Math.max(9, winTarget * 3);
     const roundDuration = config.roundDurationSec ?? DEFAULT_PARTY_ROUND_DURATION_SEC;
     const teamMode = Boolean(config.teamMode);
     const botDifficulty = config.botDifficulty ?? 'normal';
@@ -423,11 +426,13 @@ export class LocalWasmMatchRunner {
       world = mod.WasmWorld.new_with_mode(
         modeToU8('plushie_knockout'),
         mapIdToU8(config.mapId),
-        maxRounds,
+        roundCap,
         roundDuration,
         seed,
         teamMode,
       );
+      world.set_win_target?.(winTarget);
+      world.set_solo_practice?.(config.players.length <= 1);
     } catch {
       world = createHeadlessWasmLocalWorld(
         'plushie_knockout',
@@ -436,6 +441,7 @@ export class LocalWasmMatchRunner {
         teamMode,
       );
     }
+    const maxRounds = winTarget;
 
     let nextBotSlot = 2;
     let localPlayerUuid = deterministicSlotUuid(1);

@@ -123,7 +123,7 @@ describe('LocalWasmMatchRunner', () => {
     expect(newWithMode).toHaveBeenCalledWith(
       0, // plushie_knockout (pure Party Animals Last Stand)
       1, // floating_ducky_tub
-      5,
+      15, // safety round cap (winTarget * 3) so race-to-5-crowns never ends early on draws
       90,
       expect.any(BigInt),
       false,

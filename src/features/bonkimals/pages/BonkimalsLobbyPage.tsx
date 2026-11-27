@@ -20,9 +20,7 @@ import {
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
   Close as CloseIcon,
-  Layers as LayersIcon,
   Refresh as RefreshIcon,
-  ViewInAr as ViewInArIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-context';
@@ -119,7 +117,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
   const { isAuthenticated, user } = useAuth();
   const { lang } = useLanguage();
   const vi = lang === 'vi';
-  const { renderMode, setRenderMode, webglSupported } = useRenderMode();
+  const { renderMode, webglSupported } = useRenderMode();
   const reducedMotion = useReducedMotion();
   const { showWakeupNotice } = useServerWakeupNotice(true);
 
@@ -305,40 +303,7 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
         )}
       </Box>
 
-      {/* Dev-only 3D render style switch */}
-      {webglSupported && import.meta.env.DEV && (
-        <Box sx={{ position: 'absolute', top: 14, right: 16, zIndex: 5 }}>
-          <Paper
-            elevation={0}
-            sx={{
-              ...floatingPanelSx,
-              borderRadius: '999px',
-              p: 0.35,
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            <Button
-              size="small"
-              onClick={() => setRenderMode('3d-glb')}
-              variant={renderMode === '3d-glb' ? 'contained' : 'text'}
-              startIcon={<ViewInArIcon sx={{ fontSize: 15 }} />}
-              sx={{ minWidth: 70, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800, whiteSpace: 'nowrap' }}
-            >
-              GLB
-            </Button>
-            <Button
-              size="small"
-              onClick={() => setRenderMode('3d-geo')}
-              variant={renderMode === '3d-geo' ? 'contained' : 'text'}
-              startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
-              sx={{ minWidth: 70, py: 0.25, px: 1, borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800, whiteSpace: 'nowrap' }}
-            >
-              Geo
-            </Button>
-          </Paper>
-        </Box>
-      )}
+      {/* Unified 3D GLB render mode (legacy GLB/Geo dev switcher removed) */}
 
       {/* Foreground HUD: Left Party Menu + Bottom-Center Locker Dock (open center for 3D plushie) */}
       <Box
@@ -410,13 +375,21 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               onChange={(e) => persistGuestName(e.target.value)}
               size="small"
               fullWidth
+              InputLabelProps={{ shrink: true }}
               inputProps={{ maxLength: 24 }}
               sx={{
+                mt: 0.75,
                 '& .MuiOutlinedInput-root': {
-                  borderRadius: '999px',
+                  borderRadius: '14px',
                   fontWeight: 700,
-                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.86)' : 'rgba(255, 255, 255, 0.94)',
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.88)' : 'rgba(255, 255, 255, 0.94)',
                   backdropFilter: 'blur(8px)',
+                },
+                '& .MuiInputLabel-root': {
+                  fontWeight: 700,
+                  px: 0.5,
+                  borderRadius: '4px',
+                  backgroundColor: isDark ? 'rgba(7, 11, 20, 0.9)' : 'rgba(255, 255, 255, 0.94)',
                 },
               }}
             />
@@ -541,9 +514,9 @@ export function BonkimalsLobbyPage(): React.JSX.Element {
               ...floatingPanelSx,
               pointerEvents: 'auto',
               width: '100%',
-              maxWidth: 640,
-              px: { xs: 1.25, sm: 2 },
-              py: { xs: 1, sm: 1.25 },
+              maxWidth: 780,
+              px: { xs: 1.25, sm: 2.25 },
+              py: { xs: 1, sm: 1.15 },
             }}
           >
             <Stack spacing={1}>

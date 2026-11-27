@@ -200,4 +200,77 @@ describe('Task 2: Full 23 BMPlayerState sync, directional clips, physics blend &
       expect(weights.mouth_ouch).toBe(0.85);
     }
   });
+
+  it('preserves Blender GLB bind pose & rotates 45deg cleanly regardless of Armature X-tilt or bone roll', () => {
+    // Simulate a Blender-exported glTF hierarchy: group -> armature (-90deg X) -> pelvis -> spine -> chest -> upper_arm_l -> forearm_l
+    const group = new THREE.Group();
+    const armature = new THREE.Object3D();
+    armature.rotation.set(-Math.PI / 2, 0, 0);
+    group.add(armature);
+
+    const boneParentMap: Record<string, THREE.Object3D> = {};
+    const parentName: Record<string, string | null> = {
+      pelvis: null,
+      spine: 'pelvis',
+      chest: 'spine',
+      head: 'chest',
+      upper_arm_l: 'chest',
+      forearm_l: 'upper_arm_l',
+      upper_arm_r: 'chest',
+      forearm_r: 'upper_arm_r',
+      thigh_l: 'pelvis',
+      shin_l: 'thigh_l',
+      thigh_r: 'pelvis',
+      shin_r: 'thigh_r',
+    };
+
+    const bones: Record<string, THREE.Bone> = {};
+    for (const name of TIER1_BONE_NAMES) {
+      const b = new THREE.Bone();
+      b.name = name;
+      bones[name] = b;
+      const p = parentName[name];
+      if (!p) {
+        armature.add(b);
+      } else {
+        bones[p].add(b);
+      }
+      boneParentMap[name] = b;
+    }
+    // Give pelvis +90deg X counter-rotation and upper_arm_l +90deg Z roll + 35deg Y twist in Blender rest pose
+    bones.pelvis.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    bones.upper_arm_l.quaternion.setFromEuler(new THREE.Euler(0.2, 0.6, Math.PI / 2));
+
+    group.updateWorldMatrix(true, true);
+    const restWorldQuats = new Map<THREE.Object3D, THREE.Quaternion>();
+    const initialLocals = new Map<string, THREE.Quaternion>();
+    group.traverse((obj) => {
+      restWorldQuats.set(obj, obj.getWorldQuaternion(new THREE.Quaternion()));
+    });
+    for (const name of TIER1_BONE_NAMES) {
+      initialLocals.set(name, bones[name].quaternion.clone());
+    }
+
+    // 1. Identity 12-bone poses must leave EVERY bone at its exact Blender rest local quaternion
+    const identity12: Array<[number, number, number, number]> = Array.from({ length: 12 }, () => [0, 0, 0, 1]);
+    blendTier1RigPoses(bones, identity12, group.quaternion, 1.0, restWorldQuats);
+    group.updateWorldMatrix(true, true);
+    for (const name of TIER1_BONE_NAMES) {
+      expect(bones[name].quaternion.angleTo(initialLocals.get(name)!)).toBeLessThan(1e-5);
+    }
+
+    // 2. Rotate upper_arm_l (index 4) by +45deg around world Z: its character-world orientation must rotate by +45deg
+    const qArm45 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 4);
+    const armRestWorld = restWorldQuats.get(bones.upper_arm_l)!.clone();
+    const posesArm45 = identity12.map((q, idx) =>
+      idx === 4 ? ([qArm45.x, qArm45.y, qArm45.z, qArm45.w] as [number, number, number, number]) : q,
+    );
+    blendTier1RigPoses(bones, posesArm45, group.quaternion, 1.0, restWorldQuats);
+    group.updateWorldMatrix(true, true);
+
+    const actualArmWorld = bones.upper_arm_l.getWorldQuaternion(new THREE.Quaternion());
+    const expectedArmWorld = qArm45.clone().multiply(armRestWorld);
+    expect(actualArmWorld.angleTo(expectedArmWorld)).toBeLessThan(1e-4);
+    void boneParentMap;
+  });
 });

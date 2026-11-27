@@ -15,8 +15,7 @@ function detectWebGLSupport(): boolean {
   }
 }
 
-export function normalizeStoredRenderMode(raw: string | null): RenderMode {
-  if (raw === '3d-geo' || raw === '2.5d') return '3d-geo';
+export function normalizeStoredRenderMode(_raw: string | null): RenderMode {
   return '3d-glb';
 }
 

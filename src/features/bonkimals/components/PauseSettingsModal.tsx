@@ -70,14 +70,17 @@ export function PauseSettingsModal({
             : '0 20px 50px rgba(15, 23, 42, 0.28)',
           px: 0.5,
           py: 0.5,
+          maxHeight: 'calc(100dvh - 48px)',
+          display: 'flex',
+          flexDirection: 'column',
         },
       }}
     >
-      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', pb: 1, color: 'text.primary' }}>
+      <DialogTitle sx={{ fontWeight: 900, textAlign: 'center', py: 1, fontSize: '1.05rem', color: 'text.primary', flexShrink: 0 }}>
         {vi ? 'Tạm dừng' : 'Paused'}
       </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
+      <DialogContent sx={{ overflowY: 'auto', py: 0.75, px: 2 }}>
+        <Stack spacing={1} sx={{ pt: 0.25 }}>
           <Button
             data-testid="bonkimals-pause-resume"
             variant="contained"
@@ -290,25 +293,31 @@ export function PauseSettingsModal({
 
           <Divider />
 
-          <Button
-            variant="outlined"
-            startIcon={<SchoolIcon />}
-            onClick={onOpenTutorial}
-            sx={{ borderRadius: '999px', fontWeight: 800 }}
-          >
-            {vi ? 'Hướng dẫn 45s' : '45s Tutorial'}
-          </Button>
+          <Stack direction="row" spacing={1}>
+            <Button
+              fullWidth
+              variant="outlined"
+              size="small"
+              startIcon={<SchoolIcon />}
+              onClick={onOpenTutorial}
+              sx={{ borderRadius: '999px', fontWeight: 800, py: 0.75, whiteSpace: 'nowrap' }}
+            >
+              {vi ? 'Hướng dẫn 45s' : '45s Tutorial'}
+            </Button>
 
-          <Button
-            data-testid="bonkimals-pause-leave"
-            variant="outlined"
-            color="error"
-            startIcon={<LogoutIcon />}
-            onClick={onLeaveRoom}
-            sx={{ borderRadius: '999px', fontWeight: 800 }}
-          >
-            {vi ? 'Rời phòng' : 'Leave room'}
-          </Button>
+            <Button
+              fullWidth
+              data-testid="bonkimals-pause-leave"
+              variant="outlined"
+              size="small"
+              color="error"
+              startIcon={<LogoutIcon />}
+              onClick={onLeaveRoom}
+              sx={{ borderRadius: '999px', fontWeight: 800, py: 0.75, whiteSpace: 'nowrap' }}
+            >
+              {vi ? 'Rời phòng' : 'Leave room'}
+            </Button>
+          </Stack>
         </Stack>
       </DialogContent>
     </Dialog>

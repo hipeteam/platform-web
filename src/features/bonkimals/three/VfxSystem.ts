@@ -98,15 +98,15 @@ export class VfxSystem {
       bonkCanvas.height = 128;
       const bonkCtx = bonkCanvas.getContext('2d');
       if (bonkCtx) {
-        bonkCtx.fillStyle = '#000000';
-        bonkCtx.fillRect(0, 0, 256, 128);
-        bonkCtx.strokeStyle = '#ffd43b';
-        bonkCtx.lineWidth = 10;
-        bonkCtx.strokeText('BONK!', 30, 84);
-        bonkCtx.fillStyle = '#ffffff';
-        bonkCtx.font = 'bold 72px sans-serif';
+        bonkCtx.clearRect(0, 0, 256, 128);
+        bonkCtx.font = '900 68px Inter, system-ui, sans-serif';
         bonkCtx.textAlign = 'center';
         bonkCtx.textBaseline = 'middle';
+        bonkCtx.lineJoin = 'round';
+        bonkCtx.strokeStyle = '#0f172a';
+        bonkCtx.lineWidth = 12;
+        bonkCtx.strokeText('BONK!', 128, 64);
+        bonkCtx.fillStyle = '#ffd43b';
         bonkCtx.fillText('BONK!', 128, 64);
       }
       const bonkTex = new THREE.CanvasTexture(bonkCanvas);
@@ -147,6 +147,32 @@ export class VfxSystem {
       this.slowMoTimer = 0;
       this.slowMoScale = 1.0;
     }
+  }
+
+  clearAllParticles(): void {
+    const pools = [
+      this.fluffPool,
+      this.dustPool,
+      this.ringPool,
+      this.icePool,
+      this.bonkStarPool,
+      this.bonkTextPool,
+      this.trailPool,
+      this.confettiPool,
+    ];
+    for (const pool of pools) {
+      for (const p of pool) {
+        p.active = false;
+        p.life = 0;
+        p.mesh.visible = false;
+      }
+    }
+    for (const bolt of this.taserPool) {
+      bolt.active = false;
+      bolt.life = 0;
+      bolt.line.visible = false;
+    }
+    this.pruneDizzyStars(new Set());
   }
 
   setHitStopCallback(cb: ((durationSec: number) => void) | null): void { this.onHitStop = cb; }

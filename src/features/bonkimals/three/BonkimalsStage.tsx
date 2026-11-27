@@ -358,6 +358,9 @@ export function BonkimalsStage({
             stageCam.startMatchIntro(reduced);
             spatialAudio.startBgm('brawl');
           } else {
+            if (activeMode === 'lobby' || activeMode === 'title') {
+              vfx.clearAllParticles();
+            }
             spatialAudio.startBgm('lobby');
             spatialAudio.setFinalSeconds(null);
           }
@@ -407,7 +410,7 @@ export function BonkimalsStage({
           }
           const isWaving = titleInteractTimerRef.current > 0;
           const bounceY = isWaving && !reduced ? Math.abs(Math.sin(titleInteractTimerRef.current * 8.5)) * 0.14 : 0;
-          lobbyRig.group.position.set(0, floorY + bounceY, 0);
+          lobbyRig.group.position.set(0, floorY - 0.11 + bounceY, 0);
           const titleAction = isWaving ? 'celebrate' : 'idle';
           if (lobbyRig instanceof PlushieRigV2) {
             lobbyRig.updateFrame({
@@ -467,16 +470,16 @@ export function BonkimalsStage({
               const isBackRow = useTwoRows && idx >= frontCount;
               const rowIdx = isBackRow ? idx - frontCount : idx;
               const rowLen = isBackRow ? backCount : frontCount;
-              const maxHalfSpan = 1.75;
+              const maxHalfSpan = 1.32;
               const rowSpacing = rowLen <= 1 ? 0 : Math.min(1.12, (maxHalfSpan * 2) / (rowLen - 1));
               const rowHalfSpan = ((rowLen - 1) * rowSpacing) * 0.5;
               const lx = -rowHalfSpan + rowIdx * rowSpacing;
               const norm = maxHalfSpan > 0.01 ? lx / maxHalfSpan : 0;
               const lz = useTwoRows ? (isBackRow ? -0.35 : 0.55) : 0.05 + norm * norm * 0.25;
               const yaw = -norm * 0.16;
-              actor.rig.group.position.set(lx, floorY, lz);
+              actor.rig.group.position.set(lx, floorY - 0.10, lz);
               actor.rig.group.rotation.set(0, yaw, 0);
-              actor.shadow.position.set(lx, floorY + 0.005, lz);
+              actor.shadow.position.set(lx, floorY + 0.008, lz);
               actor.shadow.visible = true;
 
               const actState = entry.isReady ? 'celebrate' : 'idle';
@@ -573,7 +576,12 @@ export function BonkimalsStage({
             const slot = PODIUM_SLOTS[Math.min(idx, PODIUM_SLOTS.length - 1)];
             const actorId = `podium_${winner.id}`;
             seen.add(actorId);
-            const acc = slot.rank === 1 ? 'crown' : (winner.accessory ?? 'none');
+            const acc =
+              slot.rank === 1 && winner.crowns > 0
+                ? 'crown'
+                : winner.crowns <= 0 && winner.accessory === 'crown'
+                  ? 'none'
+                  : (winner.accessory ?? 'none');
             const label = `#${winner.rank} ${winner.name} 👑${winner.crowns}`;
             const actor = actorMgr.getOrCreateActor(
               actorId,
@@ -591,9 +599,9 @@ export function BonkimalsStage({
               actor.labelEl.firstElementChild.textContent = label;
             }
             const topY = KNOCKOUT_FLOOR_SURFACE_Y + slot.height;
-            actor.rig.group.position.set(slot.x, topY, slot.z);
+            actor.rig.group.position.set(slot.x, topY - 0.11, slot.z);
             actor.rig.group.rotation.set(0, -slot.x * 0.12, 0);
-            actor.shadow.position.set(slot.x, topY + 0.006, slot.z);
+            actor.shadow.position.set(slot.x, topY + 0.008, slot.z);
             actor.shadow.visible = true;
 
             if (actor.rigV2) {
@@ -611,7 +619,8 @@ export function BonkimalsStage({
             }
 
             if (actor.labelEl) {
-              projVec.set(slot.x, topY + 1.55, slot.z).project(camera);
+              const labelY = topY + (acc === 'crown' ? 1.92 : 1.62);
+              projVec.set(slot.x, labelY, slot.z).project(camera);
               const hw = container.clientWidth / 2;
               const hh = container.clientHeight / 2;
               actor.labelEl.style.transform = `translate3d(${Math.round(projVec.x * hw + hw)}px,${Math.round(-projVec.y * hh + hh)}px,0) translate(-50%,-100%)`;

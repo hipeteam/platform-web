@@ -69,7 +69,7 @@ export function LobbyCharacterPanel({
       elevation={0}
       sx={{
         ...panelSx,
-        width: { xs: '100%', md: 280 },
+        width: { xs: '100%', md: 256 },
         maxHeight: { xs: '30dvh', md: 'calc(100dvh - 104px)' },
         overflowY: 'auto',
         overflowX: 'hidden',
@@ -86,7 +86,7 @@ export function LobbyCharacterPanel({
           <Typography variant="subtitle2" sx={{ fontWeight: 900 }} noWrap>
             {activePlushie.emoji} {activePlushie.name} · {activePlushie.species}
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25 }} noWrap>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25 }}>
             {activePlushie.desc}
           </Typography>
         </Box>

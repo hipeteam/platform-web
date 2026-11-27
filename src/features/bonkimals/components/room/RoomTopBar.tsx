@@ -2,9 +2,7 @@ import React from 'react';
 import { Alert, Box, Button, IconButton, LinearProgress, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import {
   ContentCopy as ContentCopyIcon,
-  Layers as LayersIcon,
   Pause as PauseIcon,
-  ViewInAr as ViewInArIcon,
   VolumeOff as VolumeOffIcon,
   VolumeUp as VolumeUpIcon,
 } from '@mui/icons-material';
@@ -46,12 +44,12 @@ export function RoomTopBar({
   use3DStage: _use3DStage,
   stageError: _stageError,
   errorMessage,
-  webglSupported,
-  renderMode,
+  webglSupported: _webglSupported,
+  renderMode: _renderMode,
   muted,
   pillSx,
   onLeaveClick,
-  onRenderModeChange,
+  onRenderModeChange: _onRenderModeChange,
   onOpenTutorial,
   onToggleMute,
   onOpenPause,
@@ -135,28 +133,7 @@ export function RoomTopBar({
               </Typography>
             </Paper>
           )}
-          {!inActiveMatch && webglSupported && import.meta.env.DEV && (
-            <Paper elevation={0} sx={{ ...pillSx, p: 0.25, display: 'flex', alignItems: 'center' }}>
-              <Button
-                size="small"
-                onClick={() => onRenderModeChange('3d-glb')}
-                variant={renderMode === '3d-glb' ? 'contained' : 'text'}
-                startIcon={<ViewInArIcon sx={{ fontSize: 14 }} />}
-                sx={{ minWidth: 0, py: 0.2, px: { xs: 0.7, sm: 1 }, borderRadius: '999px', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 800, whiteSpace: 'nowrap' }}
-              >
-                GLB
-              </Button>
-              <Button
-                size="small"
-                onClick={() => onRenderModeChange('3d-geo')}
-                variant={renderMode === '3d-geo' ? 'contained' : 'text'}
-                startIcon={<LayersIcon sx={{ fontSize: 14 }} />}
-                sx={{ minWidth: 0, py: 0.2, px: { xs: 0.7, sm: 1 }, borderRadius: '999px', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 800, whiteSpace: 'nowrap' }}
-              >
-                Geo
-              </Button>
-            </Paper>
-          )}
+          {/* Unified 3D GLB render mode (legacy GLB/Geo dev switcher removed) */}
           {!inActiveMatch && (
             <Button
               data-testid="bonkimals-tutorial-btn"

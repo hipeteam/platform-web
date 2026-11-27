@@ -36,8 +36,8 @@ describe('bonkimals constants and helpers', () => {
     expect(normalizeStoredRenderMode(null)).toBe('3d-glb');
     expect(normalizeStoredRenderMode('3d')).toBe('3d-glb');
     expect(normalizeStoredRenderMode('3d-glb')).toBe('3d-glb');
-    expect(normalizeStoredRenderMode('2.5d')).toBe('3d-geo');
-    expect(normalizeStoredRenderMode('3d-geo')).toBe('3d-geo');
+    expect(normalizeStoredRenderMode('2.5d')).toBe('3d-glb');
+    expect(normalizeStoredRenderMode('3d-geo')).toBe('3d-glb');
 
     expect(resolveSpeciesId('hatde')).toBe('hatde');
     expect(resolveSpeciesId('unknown')).toBe('bo');

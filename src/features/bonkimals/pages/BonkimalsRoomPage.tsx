@@ -227,6 +227,17 @@ export function BonkimalsRoomPage(): React.JSX.Element {
     arenaContainerRef,
     emitSocketAction: socket.sendAction,
     emitEmote: socket.sendEmote,
+    onLocalEmote: (emoteIndex) => {
+      const me = players.find((p) => p.player_id === (effectiveMeId ?? meId));
+      setRecentEmote({
+        id: `${me?.player_id ?? 'local'}-${Date.now()}`,
+        playerName: me?.display_name ?? 'Bạn',
+        emoteIndex,
+      });
+      sound.playSpeciesVocal(loadout.selectedPlushieId, 'happy');
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+      emoteTimerRef.current = setTimeout(() => setRecentEmote(null), 2600);
+    },
     onCycleSpectate: handleCycleSpectate,
     keymap: loadout.keymap,
     gamepadDeadzone: loadout.settings.gamepadDeadzone,

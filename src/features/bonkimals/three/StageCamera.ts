@@ -271,9 +271,9 @@ export class StageCamera {
       targetZCenter = targetZCenter * (1 - pulseWeight * 0.55) + this.koTargetZ * (pulseWeight * 0.55);
     }
 
-    // Keep the 5.6m circular arena comfortably centered in frame (especially on 320px portrait)
-    targetX = Math.max(-1.1, Math.min(1.1, targetX * 0.2));
-    targetZCenter = Math.max(-0.9, Math.min(0.9, targetZCenter * 0.2));
+    // Clamp camera focus smoothly within the 5.6m circular arena so rim battles stay centered
+    targetX = Math.max(-3.8, Math.min(3.8, targetX));
+    targetZCenter = Math.max(-3.2, Math.min(3.2, targetZCenter));
 
     if (!Number.isFinite(this.dynamicZoom)) this.dynamicZoom = 1.0;
     if (!Number.isFinite(this.camLookAtX)) this.camLookAtX = 0;

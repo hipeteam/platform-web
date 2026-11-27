@@ -16,6 +16,7 @@ export class WasmWorld {
     serialize_world(): Uint8Array;
     set_player_customization(player_id: string, color?: string | null, accessory?: string | null, team_id?: number | null): void;
     set_player_kinematics(player_id: string, px: number, py: number, pz: number, vx: number, vy: number, vz: number, ax: number, ay: number, az: number): void;
+    set_solo_practice(enabled: boolean): void;
     set_win_target(win_target: number): void;
     sim_version(): string;
     start_match(): void;
@@ -40,6 +41,7 @@ export interface InitOutput {
     readonly wasmworld_serialize_world: (a: number, b: number) => void;
     readonly wasmworld_set_player_customization: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly wasmworld_set_player_kinematics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
+    readonly wasmworld_set_solo_practice: (a: number, b: number) => void;
     readonly wasmworld_set_win_target: (a: number, b: number) => void;
     readonly wasmworld_sim_version: (a: number, b: number) => void;
     readonly wasmworld_start_match: (a: number, b: number) => void;

@@ -58,17 +58,11 @@ async function persistToken(
   const data = (await res.json()) as { access_token?: string; token?: string };
   const token = data.access_token ?? data.token;
   expect(token, 'auth response includes access_token').toBeTruthy();
-  const setupPage = await context.newPage();
-  const initialRefresh = setupPage
-    .waitForResponse((r) => r.url().includes('/api/auth/refresh'), { timeout: 10_000 })
-    .catch(() => null);
-  await setupPage.goto('/', { waitUntil: 'domcontentloaded' });
-  await initialRefresh;
-  await setupPage.evaluate((t: string) => {
+  await context.addInitScript((t: string) => {
     localStorage.setItem('anima_cloud_token', t);
     localStorage.setItem('ai_hub_admin_token', t);
+    localStorage.setItem('bonkimals:tutorial_completed_v1', '1');
   }, token as string);
-  await setupPage.close();
 }
 
 async function ensureUser(context: BrowserContext, username: string, password: string): Promise<void> {
@@ -103,10 +97,11 @@ async function createRoom(page: Page): Promise<string> {
     .catch(() => null);
   await page.goto('/bonkimals');
   const refreshRes = await refreshDone;
-  expect(refreshRes?.status(), '/api/auth/refresh should succeed').toBe(200);
+  const refreshBody = refreshRes ? await refreshRes.text().catch(() => '') : '';
+  expect(refreshRes?.status(), `/api/auth/refresh should succeed (body=${refreshBody})`).toBe(200);
   // Allow AuthProvider's React state update to flush before clicking Create Room.
-  await page.waitForTimeout(300);
-  await page.getByRole('button', { name: /create room|tạo phòng mới/i }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByTestId('bonkimals-home-create-room').click();
   await page.waitForURL(/\/bonkimals\/rooms\/[^/]+/, { timeout: 20_000 });
   const code = new URL(page.url()).pathname.split('/').filter(Boolean).pop();
   expect(code, 'room code parsed from URL').toBeTruthy();
@@ -124,9 +119,9 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
     const hostCtx = await browser.newContext();
     const guestCtx = await browser.newContext();
     try {
-      await login(hostCtx, USER, PASS);
+      await ensureUser(hostCtx, USER, PASS);
       if (USER2) {
-        await login(guestCtx, USER2, PASS2);
+        await ensureUser(guestCtx, USER2, PASS2);
       }
       const host = await hostCtx.newPage();
       const code = await createRoom(host);
@@ -138,14 +133,23 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       await expect(host.getByText(code).first()).toBeVisible({ timeout: 20_000 });
       await expect(guest.getByText(code).first()).toBeVisible({ timeout: 20_000 });
 
-      // Guest readies up over the real WS (host only has Start match).
-      await guest.getByRole('button', { name: /^ready$|^sẵn sàng$/i }).first().click();
+      // Guest readies up over the real WS once the socket finishes connecting.
+      const readyBtn = guest.getByTestId('bonkimals-ready-btn');
+      await expect(readyBtn).toBeVisible({ timeout: 20_000 });
+      await expect(async () => {
+        if (/sẵn sàng|ready up/i.test((await readyBtn.textContent()) ?? '') && !/hủy|cancel/i.test((await readyBtn.textContent()) ?? '')) {
+          await readyBtn.click();
+        }
+        await expect(readyBtn).toContainText(/hủy sẵn sàng|cancel ready/i, { timeout: 1_500 });
+      }).toPass({ timeout: 20_000 });
 
       // Host requests start; the server broadcasts a snapshot to both.
-      await host.getByRole('button', { name: /start match|bắt đầu trận/i }).first().click();
+      const startBtn = host.getByTestId('bonkimals-start-match-btn');
+      await expect(startBtn).toBeEnabled({ timeout: 25_000 });
+      await startBtn.click();
 
-      await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
-      await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
+      await expect(host.getByText(/R1\/3|Hiệp 1\/3|Hiệp 1 · 👑|Round 1 · 👑/i)).toBeVisible({ timeout: 25_000 });
+      await expect(guest.getByText(/R1\/3|Hiệp 1\/3|Hiệp 1 · 👑|Round 1 · 👑/i)).toBeVisible({ timeout: 25_000 });
     } finally {
       await hostCtx.close().catch(() => {});
       await guestCtx.close().catch(() => {});
@@ -179,8 +183,8 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       await expect(host.getByText(code).first()).toBeVisible({ timeout: 20_000 });
       await expect(guest.getByText(code).first()).toBeVisible({ timeout: 20_000 });
 
-      await guest.getByRole('button', { name: /^ready$|^sẵn sàng$/i }).first().click();
-      await host.getByRole('button', { name: /start match|bắt đầu trận/i }).first().click();
+      await guest.getByTestId('bonkimals-ready-btn').click();
+      await host.getByTestId('bonkimals-start-match-btn').click();
       await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
       await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 20_000 });
 
@@ -290,13 +294,13 @@ test.describe('Bonkimals live 2-tab (no mock, real ws/v2)', () => {
       await expect(host.getByText(USER2).first()).toBeVisible({ timeout: 25_000 });
       await expect(guest.getByText(USER).first()).toBeVisible({ timeout: 25_000 });
 
-      const readyBtn = guest.getByRole('button', { name: /^ready$|^sẵn sàng$/i }).first();
+      const readyBtn = guest.getByTestId('bonkimals-ready-btn');
       await readyBtn.click();
-      const startBtn = host.getByRole('button', { name: /start match|bắt đầu trận/i }).first();
+      const startBtn = host.getByTestId('bonkimals-start-match-btn');
       await expect(startBtn).toBeEnabled({ timeout: 25_000 });
       await startBtn.click();
-      await expect(host.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 35_000 });
-      await expect(guest.getByText(/R1\/3|Hiệp 1\/3/)).toBeVisible({ timeout: 35_000 });
+      await expect(host.getByText(/R1\/3|Hiệp 1\/3|Hiệp 1 · 👑|Round 1 · 👑/i)).toBeVisible({ timeout: 35_000 });
+      await expect(guest.getByText(/R1\/3|Hiệp 1\/3|Hiệp 1 · 👑|Round 1 · 👑/i)).toBeVisible({ timeout: 35_000 });
 
       // Wait for countdown -> scramble before driving guest off the arena edge.
       await expect.poll(() => inScramble, { timeout: 15_000, intervals: [250] }).toBe(true);

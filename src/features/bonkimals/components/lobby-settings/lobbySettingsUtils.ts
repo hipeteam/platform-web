@@ -69,11 +69,11 @@ export function getMapHazardBadge(mapId: string, vi: boolean): string {
     case 'steaming_dimsum_table':
       return vi ? '💨 Hơi nước đẩy' : '💨 Steam Push';
     case 'cotton_peaks':
-      return vi ? '🧊 Băng trơn · Nước dâng' : '🧊 Slippery Ice · Rising Water';
+      return vi ? '🧊 Băng trơn' : '🧊 Slippery Ice';
     case 'floating_ducky_tub':
       return vi ? '🌊 Sóng bập bênh' : '🌊 Rocking Waves';
     case 'bouncy_arena':
-      return vi ? '🎈 Đệm nhún · Mưa vũ khí' : '🎈 Bouncy Pads · Weapon Rain';
+      return vi ? '🎈 Đệm nhún' : '🎈 Bouncy Pads';
     default:
       return vi ? '⚡ Sàn hỗn chiến' : '⚡ Brawl Arena';
   }

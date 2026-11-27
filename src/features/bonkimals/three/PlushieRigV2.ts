@@ -32,7 +32,6 @@ import {
   MORPH_TARGET_NAMES,
   resolveClipNameForAction,
   solveTwoBoneArmIk,
-  solveTwoBoneLegIk,
   type ProceduralPoseInput,
   type ProceduralRigParts,
 } from './rigPoseMath';
@@ -106,6 +105,7 @@ export class PlushieRigV2 implements Plushie3DRig {
 
   private readonly springSolver = new VerletSpringSolver();
   private readonly restPoses = new Map<THREE.Object3D, { pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }>();
+  private readonly restWorldQuats = new Map<THREE.Object3D, THREE.Quaternion>();
   private activeAction: THREE.AnimationAction | null = null;
   private currentClipName = '';
   private lastActionState = 'idle';
@@ -249,11 +249,13 @@ export class PlushieRigV2 implements Plushie3DRig {
     const { clipName, loop } = resolveClipNameForAction(actionState, this.speciesId, params.speed, params.emoteIndex ?? 0);
     this.playAnimation(clipName, loop, 0.12);
 
-    if (this.mixer && !reduced) this.mixer.update(Math.min(dt, 1 / 30));
-
     const hasPhysicsRig = Boolean(
       params.rigPoses && params.rigPoses.length >= 6 && Object.keys(this.bonesByName).length > 0,
     );
+
+    if (!hasPhysicsRig && this.mixer && !reduced) {
+      this.mixer.update(Math.min(dt, 1 / 30));
+    }
 
     if (!hasPhysicsRig) {
       const hasActiveGlbClip = Boolean(this.activeAction && this.clips.size > 0);
@@ -289,11 +291,18 @@ export class PlushieRigV2 implements Plushie3DRig {
       applyProceduralActionPose(parts, this.restPoses, poseInput);
     } else if (params.rigPoses) {
       const weight = computePhysicsBlendWeight(actionState, params.muscleStrength ?? 1.0);
-      if (weight > 0.001) blendTier1RigPoses(this.bonesByName, params.rigPoses, this.group.quaternion, weight);
+      if (weight > 0.001) {
+        blendTier1RigPoses(
+          this.bonesByName,
+          params.rigPoses,
+          this.group.quaternion,
+          weight,
+          this.restWorldQuats,
+        );
+      }
     }
     this.applyHeadLookAt(dt, actionState, params);
     this.applyArmGrabIk(params);
-    this.applyFootGroundIk(params, actionState);
     this.springSolver.stepAndApply(this.bonesByName, dt, params.vx ?? 0, params.vz ?? 0, params.vy ?? 0, params.yaw ?? 0, reduced);
 
     const morphWeights = computeFacialMorphWeights({
@@ -378,80 +387,6 @@ export class PlushieRigV2 implements Plushie3DRig {
     forearm.quaternion.slerp(IK_LOCAL_QUAT, 0.75);
   }
 
-  private applyFootGroundIk(params: PlushieRigFrameParams, actionState: string): void {
-    if (
-      params.isGhost ||
-      typeof params.floorY !== 'number' ||
-      actionState === 'jumping' ||
-      actionState === 'jump_up' ||
-      actionState === 'fall' ||
-      actionState === 'dropkick' ||
-      actionState === 'ragdoll' ||
-      actionState === 'tumbling' ||
-      actionState === 'ko_fly' ||
-      actionState === 'ko_sleep' ||
-      actionState === 'stunned' ||
-      actionState === 'ledge_hanging'
-    ) {
-      return;
-    }
-
-    const yaw = params.yaw ?? 0;
-    const speed = params.speed ?? 0;
-    const cadence = params.timeSec * (speed > 2.2 ? 13.5 : 9.0);
-    const leftLift = speed > 0.25 ? Math.max(0, Math.sin(cadence)) * 0.08 : 0;
-    const rightLift = speed > 0.25 ? Math.max(0, -Math.sin(cadence)) * 0.08 : 0;
-
-    this.applySingleLegGroundIk('thigh_l', 'shin_l', params.floorY, leftLift, yaw);
-    this.applySingleLegGroundIk('thigh_r', 'shin_r', params.floorY, rightLift, yaw);
-  }
-
-  private applySingleLegGroundIk(
-    thighName: 'thigh_l' | 'thigh_r',
-    shinName: 'shin_l' | 'shin_r',
-    floorY: number,
-    strideLift: number,
-    yaw: number,
-  ): void {
-    const thigh = this.bonesByName[thighName];
-    const shin = this.bonesByName[shinName];
-    if (!thigh || !shin) return;
-
-    thigh.updateWorldMatrix(true, true);
-    thigh.getWorldPosition(IK_SHOULDER_WORLD);
-    shin.getWorldPosition(IK_ELBOW_WORLD);
-
-    const thighLen = Math.max(0.16, IK_SHOULDER_WORLD.distanceTo(IK_ELBOW_WORLD));
-    const shinLen = thighLen * 1.05;
-    const desiredAnkleY = floorY + 0.09 + strideLift;
-
-    // Only engage ground IK when the hip is within natural standing reach of the floor
-    if (IK_SHOULDER_WORLD.y - desiredAnkleY > (thighLen + shinLen) * 1.05) {
-      return;
-    }
-
-    IK_TARGET_WORLD.set(IK_ELBOW_WORLD.x, desiredAnkleY, IK_ELBOW_WORLD.z);
-    IK_POLE_OFFSET_DIR.set(Math.sin(yaw), 0, Math.cos(yaw));
-    const solved = solveTwoBoneLegIk(
-      IK_SHOULDER_WORLD,
-      thighLen,
-      shinLen,
-      IK_TARGET_WORLD,
-      IK_POLE_OFFSET_DIR,
-    );
-
-    if (thigh.parent) {
-      thigh.parent.getWorldQuaternion(IK_PARENT_QUAT);
-    } else {
-      IK_PARENT_QUAT.identity();
-    }
-    IK_LOCAL_QUAT.copy(IK_PARENT_QUAT).invert().multiply(solved.thighQuat);
-    thigh.quaternion.slerp(IK_LOCAL_QUAT, 0.55);
-
-    IK_LOCAL_QUAT.copy(solved.thighQuat).invert().multiply(solved.shinQuat);
-    shin.quaternion.slerp(IK_LOCAL_QUAT, 0.55);
-  }
-
   private loadAndAttachLod(lod: PlushieLodLevel): void {
     const cached = getCachedPlushieGlb(this.speciesId, lod);
     if (cached) { this.attachGltf(cached, lod); return; }
@@ -482,6 +417,7 @@ export class PlushieRigV2 implements Plushie3DRig {
     this.xEyeGroups = [];
     this.eyeDetailNodes = [];
     this.restPoses.clear();
+    this.restWorldQuats.clear();
     this.accessoryGroup.clear();
     this.accessoryGroup.removeFromParent();
     this.furShellHandles.forEach((h) => { h.mesh.removeFromParent(); h.dispose(); });
@@ -569,6 +505,8 @@ export class PlushieRigV2 implements Plushie3DRig {
     if (this.bonesByName.foot_r && !this.bonesByName.fx_foot_r) this.bonesByName.fx_foot_r = this.bonesByName.foot_r;
     if (this.bonesByName.hand_l && !this.bonesByName.socket_hand_l) this.bonesByName.socket_hand_l = this.bonesByName.hand_l;
     if (this.bonesByName.hand_r && !this.bonesByName.socket_hand_r) this.bonesByName.socket_hand_r = this.bonesByName.hand_r;
+    if (this.bonesByName.forearm_l && !this.bonesByName.socket_hand_l) this.bonesByName.socket_hand_l = this.bonesByName.forearm_l;
+    if (this.bonesByName.forearm_r && !this.bonesByName.socket_hand_r) this.bonesByName.socket_hand_r = this.bonesByName.forearm_r;
     if (this.bonesByName.spine_02 && !this.bonesByName.fx_belly) this.bonesByName.fx_belly = this.bonesByName.spine_02;
 
     this.bones = {
@@ -592,6 +530,17 @@ export class PlushieRigV2 implements Plushie3DRig {
 
   private captureRestPoses(): void {
     this.restPoses.clear();
+    this.restWorldQuats.clear();
+    if (this.activeRoot) {
+      this.group.updateWorldMatrix(true, true);
+      const invGroupQ = new THREE.Quaternion();
+      this.group.getWorldQuaternion(invGroupQ).invert();
+      const objWorldQ = new THREE.Quaternion();
+      this.activeRoot.traverse((obj) => {
+        obj.getWorldQuaternion(objWorldQ);
+        this.restWorldQuats.set(obj, invGroupQ.clone().multiply(objWorldQ));
+      });
+    }
     const candidates: Array<THREE.Object3D | null | undefined> = [
       this.bonesByName.pelvis ?? this.activeRoot,
       this.bonesByName.head,

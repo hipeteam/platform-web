@@ -256,7 +256,7 @@ describe('Wave 5 Three.js rendering & rig pipeline', () => {
     expect(KNOCKOUT_FLOOR_SURFACE_Y).toBe(0);
     expect(worldToScene(2.5, -1.5)).toEqual({ sx: 2.5, sz: -1.5 });
     expect(resolveFootHeightY(RESTING_PELVIS_Y, true)).toBe(0);
-    expect(resolveFootHeightY(0.3934, true)).toBe(0);
+    expect(resolveFootHeightY(0.3484, true)).toBe(0);
     expect(resolveFootHeightY(-0.5, true)).toBeLessThan(0);
 
     expect(computeKnockoutScaleRatio({ minX: -5.6, maxX: 5.6 })).toBeCloseTo(1.0);

@@ -33,7 +33,7 @@ export function buildDesktopKeyHintItems(opts: {
   return [
     { id: 'move', keycap: 'WASD', labelVi: 'Di chuyển', labelEn: 'Move' },
     { id: 'sprint', keycap: 'Shift', labelVi: 'Nước rút', labelEn: 'Sprint' },
-    { id: 'punch', keycap: 'LMB / J', labelVi: 'Đấm · Giữ đấm mạnh', labelEn: 'Punch · Hold Heavy' },
+    { id: 'punch', keycap: 'LMB / J', labelVi: 'Đấm · Giữ J đấm mạnh', labelEn: 'Punch · Hold J Heavy' },
     {
       id: 'jump',
       keycap: 'Space',
@@ -41,9 +41,10 @@ export function buildDesktopKeyHintItems(opts: {
       labelEn: opts.mashActive ? 'Mash Space Wake Up!' : 'Jump',
       highlight: Boolean(opts.mashActive),
     },
-    { id: 'dropkick', keycap: 'Space + RMB / K', labelVi: 'Phi thân đá bay', labelEn: 'Dropkick' },
-    { id: 'grab_throw', keycap: 'Giữ RMB / E', labelVi: 'Túm & Ném', labelEn: 'Grab & Toss' },
-    { id: 'headbutt_roll', keycap: 'Cuộn chuột / L', labelVi: 'Húc đầu / Lăn né', labelEn: 'Headbutt / Roll' },
+    { id: 'grab_throw', keycap: 'Giữ LMB / Q·E', labelVi: 'Túm · +RMB Ném', labelEn: 'Grab · +RMB Throw' },
+    { id: 'kick_orbit', keycap: 'RMB / K', labelVi: 'Đá · Kéo xoay góc nhìn', labelEn: 'Kick · Drag Orbit' },
+    { id: 'dropkick', keycap: 'Space + RMB', labelVi: 'Phi thân đá', labelEn: 'Dropkick' },
+    { id: 'headbutt_roll', keycap: 'C / Ctrl', labelVi: 'Húc đầu · Shift+C Lăn', labelEn: 'Headbutt · Shift+C Roll' },
   ];
 }
 

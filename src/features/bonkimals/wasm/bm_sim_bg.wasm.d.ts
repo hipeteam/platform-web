@@ -14,6 +14,7 @@ export const wasmworld_restore_world_in_place: (a: number, b: number, c: number,
 export const wasmworld_serialize_world: (a: number, b: number) => void;
 export const wasmworld_set_player_customization: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
 export const wasmworld_set_player_kinematics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
+export const wasmworld_set_solo_practice: (a: number, b: number) => void;
 export const wasmworld_set_win_target: (a: number, b: number) => void;
 export const wasmworld_sim_version: (a: number, b: number) => void;
 export const wasmworld_start_match: (a: number, b: number) => void;

@@ -4,6 +4,7 @@ import { getBonkimalsRoom, joinBonkimalsRoom } from '../../api/bonkimalsApi';
 import { resolveBmMapId } from '../../hooks/useRoomMatchLoop';
 import type { HCMapId, HCRoomInfo, HCRoomModeChoice } from '../../types';
 import { normalizeRustRoom, readStorage } from './roomPageUtils';
+import { DEFAULT_LOCAL_BOT_COUNT } from './useRoomLoadoutState';
 
 export interface UseRoomHttpLoaderOptions {
   roomCode: string;
@@ -19,6 +20,11 @@ export interface UseRoomHttpLoaderOptions {
     botCount?: number;
     botDifficulty?: string;
   }) => void;
+}
+
+/** Local lobby controls own their bot count; loading a room must not reset it. */
+export function localRoomConfigPatch(): Pick<UseRoomHttpLoaderOptions['onSyncConfig'] extends (cfg: infer T) => void ? T : never, never> {
+  return {};
 }
 
 export function useRoomHttpLoader({
@@ -41,7 +47,7 @@ export function useRoomHttpLoader({
     if (isLocalBotRoom) {
       const playerName = user?.displayName || readStorage('bonkimals_guest_name', 'Bạn');
       const localId = user?.id ?? 'guest_player';
-      onSyncConfigRef.current({ botCount: 3 });
+      onSyncConfigRef.current(localRoomConfigPatch());
       setRoom({
         room_code: roomCode,
         room_id: roomCode,
@@ -50,7 +56,7 @@ export function useRoomHttpLoader({
         player_count: 1,
         max_players: 10,
         you_are_member: true,
-        bot_count: 3,
+        bot_count: DEFAULT_LOCAL_BOT_COUNT,
         bot_difficulty: 'normal',
         players: [{ player_id: localId, display_name: playerName, is_host: true, ready: true, connected: true, team_id: 0 }],
       });

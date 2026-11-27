@@ -20,9 +20,9 @@ import {
 
 /**
  * Measured steady-state resting `pelvis.y` on `floor_y = 0.0` in `bm-sim`
- * (Rapier3D 28-bone active ragdoll, reported by `sim-rust` #6).
+ * (Rapier3D 12-bone chibi active ragdoll, spec target 0.34m, measured 0.3484m).
  */
-export const RESTING_PELVIS_Y = 0.393;
+export const RESTING_PELVIS_Y = 0.348;
 
 export function resolveFootHeightY(rawZ: number, isOnline: boolean): number {
   if (!Number.isFinite(rawZ)) return 0;

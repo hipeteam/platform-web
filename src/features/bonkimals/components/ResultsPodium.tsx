@@ -231,29 +231,31 @@ export function ResultsPodium({
               <Stack
                 key={item.player_id}
                 direction="row"
-                spacing={0.75}
+                spacing={1}
                 alignItems="center"
                 sx={{
-                  px: 1.15,
+                  px: 1.25,
                   py: 0.55,
                   borderRadius: '999px',
                   bgcolor: isYou ? 'action.selected' : 'action.hover',
                   border: rank === 1 ? '1.5px solid #fbbf24' : '1px solid transparent',
                 }}
               >
-                <Typography sx={{ fontWeight: 900, fontSize: '0.78rem', color: medal ?? 'text.secondary' }}>
+                <Typography sx={{ fontWeight: 900, fontSize: '0.78rem', color: medal ?? 'text.secondary', flexShrink: 0, mr: 0.25 }}>
                   #{rank}
                 </Typography>
-                <PlushieAvatar
-                  name={nameOf(item)}
-                  playerId={item.player_id}
-                  size={22}
-                  isYou={isYou}
-                  variant="podium"
-                  plushieId={itemPlushieId}
-                  customColor={itemColor}
-                  accessory={itemAccessory}
-                />
+                <Box sx={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center' }}>
+                  <PlushieAvatar
+                    name={nameOf(item)}
+                    playerId={item.player_id}
+                    size={22}
+                    isYou={isYou}
+                    variant="podium"
+                    plushieId={itemPlushieId}
+                    customColor={itemColor}
+                    accessory={itemAccessory}
+                  />
+                </Box>
                 <Typography sx={{ fontWeight: isYou ? 900 : 700, fontSize: '0.78rem', maxWidth: 96 }} noWrap>
                   {nameOf(item)}
                 </Typography>

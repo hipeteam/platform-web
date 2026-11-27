@@ -30,7 +30,7 @@ export interface LobbyMatchRulesSectionProps {
 export function LobbyMatchRulesSection({
   vi,
   canEdit,
-  isLocalBotRoom,
+  isLocalBotRoom: _isLocalBotRoom,
   selectedMapId,
   roundDurationSec,
   teamMode,
@@ -46,7 +46,7 @@ export function LobbyMatchRulesSection({
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const mapsToShow = getMapsForLobbyMode();
-  const minBots = isLocalBotRoom ? 1 : 0;
+  const minBots = 0;
 
   return (
     <>
@@ -133,12 +133,16 @@ export function LobbyMatchRulesSection({
       <Stack spacing={0.5}>
         <Stack direction="row" alignItems="center" justifyContent="space-between">
           <Typography variant="caption" sx={{ fontWeight: 800 }}>
-            {vi ? `Bot AI: ${botCount}` : `AI Bots: ${botCount}`}
+            {vi
+              ? (botCount === 0 ? 'Bot AI: 0 (Tập tự do)' : `Bot AI: ${botCount}`)
+              : (botCount === 0 ? 'AI Bots: 0 (Solo Practice)' : `AI Bots: ${botCount}`)}
           </Typography>
           <Stack direction="row" spacing={0.4}>
             <Button
               size="small"
               variant="outlined"
+              data-testid="lobby-bot-count-decrease"
+              aria-label={vi ? 'Giảm số Bot AI' : 'Decrease AI bot count'}
               disabled={!canEdit || botCount <= minBots}
               onClick={() => onConfigureBots(Math.max(minBots, botCount - 1), botDifficulty)}
               sx={{ minWidth: 28, px: 0.5, py: 0.1, fontWeight: 900 }}
@@ -148,6 +152,8 @@ export function LobbyMatchRulesSection({
             <Button
               size="small"
               variant="outlined"
+              data-testid="lobby-bot-count-increase"
+              aria-label={vi ? 'Tăng số Bot AI' : 'Increase AI bot count'}
               disabled={!canEdit || botCount >= 7}
               onClick={() => onConfigureBots(Math.min(7, botCount + 1), botDifficulty)}
               sx={{ minWidth: 28, px: 0.5, py: 0.1, fontWeight: 900 }}

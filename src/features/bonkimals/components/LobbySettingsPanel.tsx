@@ -1,7 +1,6 @@
 import React from 'react';
 import { Box, Button, Chip, Paper, Stack, Tab, Tabs, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { ContentCopy as ContentCopyIcon } from '@mui/icons-material';
 import type { HCSocketAccessoryId } from '../theme';
 import type { HCMapId, HCRoomPlayer } from '../types';
 import {
@@ -65,7 +64,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
     vi, isHost, isLocalBotRoom, busy, meId, maxPlayers, players, myReady, myTeamId,
     selectedPlushieId, selectedColor, selectedAccessory, selectedMapId,
     teamMode, botCount, botDifficulty,
-    mobileTab, roomCode, roundDurationSec = 90,
+    mobileTab, roundDurationSec = 90,
     onMobileTabChange, onSelectPlushie, onSelectColor, onSelectAccessory,
     onSelectMap, onSelectRoundDuration, onToggleTeamMode,
     onSelectTeam, onConfigureBots, onStart, onReady,
@@ -74,7 +73,6 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'), { defaultMatches: true });
-  const [copiedCode, setCopiedCode] = React.useState(false);
 
   const panelSx = {
     borderRadius: '18px',
@@ -163,7 +161,7 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
         elevation={0}
         sx={{
           ...panelSx,
-          width: { xs: '100%', md: 316 },
+          width: { xs: '100%', md: 292 },
           maxHeight: { xs: '30dvh', md: 'calc(100dvh - 104px)' },
           overflowY: 'auto',
           overflowX: 'hidden',
@@ -182,22 +180,6 @@ export function LobbySettingsPanel(props: LobbySettingsPanelProps): React.JSX.El
             label={vi ? '👑 Last Stand · Đua 3 Vương Miện' : '👑 Last Stand · First to 3'}
             sx={{ fontWeight: 900, fontSize: '0.72rem' }}
           />
-          {roomCode && (
-            <Button
-              size="small"
-              variant="outlined"
-              data-testid="lobby-copy-room-code"
-              startIcon={<ContentCopyIcon sx={{ fontSize: 13 }} />}
-              onClick={() => {
-                void navigator.clipboard?.writeText(roomCode);
-                setCopiedCode(true);
-                window.setTimeout(() => setCopiedCode(false), 1500);
-              }}
-              sx={{ borderRadius: '999px', fontWeight: 800, fontSize: '0.68rem', py: 0.2, px: 1 }}
-            >
-              {copiedCode ? (vi ? 'Đã chép!' : 'Copied!') : roomCode}
-            </Button>
-          )}
         </Stack>
 
         <LobbyMatchRulesSection

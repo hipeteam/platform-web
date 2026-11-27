@@ -147,7 +147,8 @@ describe('Bonkimals Party Animals 4-Screen Flow', () => {
     );
 
     expect(html).toContain('bonkimals-arena-mode-badge');
-    expect(html).toContain('lobby-copy-room-code');
+    // Room code badge lives exclusively in RoomTopBar (not duplicated inside settings card)
+    expect(html).not.toContain('lobby-copy-room-code');
     expect(html).toContain('lobby-roster-slot-0');
     expect(html).toContain('lobby-roster-slot-5');
     expect(html).toContain('bonkimals-start-match-btn');

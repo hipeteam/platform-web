@@ -761,8 +761,8 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     if (speciesId === 'bo') {
       addLimbCapsule(
         fur, earU, earV, tile,
-        [[side * 0.22, 1.28, -0.01], [side * 0.31, 1.50, -0.02], [side * 0.38, 1.70, -0.03]],
-        [0.145, 0.118, 0.045],
+        [[side * 0.22, 1.28, -0.01], [side * 0.34, 1.46, 0.01], [side * 0.43, 1.38, 0.10]],
+        [0.145, 0.118, 0.048],
         ['head', earBone, earBone],
         { flattenZ: 0.56 },
       );
@@ -954,8 +954,8 @@ export function buildSpeciesPlushieMeshes(speciesId, lod = 0) {
     const eyeTile = isL ? UV_ATLAS.eye_l : UV_ATLAS.eye_r;
     const cx = side * sx;
     const cy = sy;
-    // Sit glossy button eyes +0.022m proud outside head surface to guarantee zero clipping/z-fighting
-    const cz = sz + 0.022;
+    // Sit glossy button eyes +0.028m proud outside head surface to guarantee zero clipping/z-fighting
+    const cz = sz + 0.028;
     const yaw = side * spec.eyeTiltY;
 
     // Button eye sphere

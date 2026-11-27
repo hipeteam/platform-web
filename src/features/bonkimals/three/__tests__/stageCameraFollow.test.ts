@@ -51,11 +51,11 @@ describe('StageCamera player-centric clamped framing (Phase 3 Task 7)', () => {
     }
 
     const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
-    // Clamped gently around arena center: clamp(3.6 * 0.2, -1.1, 1.1) = 0.72, clamp(2.16 * 0.2, -0.9, 0.9) = 0.432
-    expect(lookPoint.x).toBeGreaterThan(0.5);
-    expect(lookPoint.x).toBeLessThanOrEqual(1.15);
-    expect(lookPoint.z).toBeGreaterThan(0.25);
-    expect(lookPoint.z).toBeLessThanOrEqual(0.95);
+    // Tracks local player smoothly near arena rim within ±3.8m X / ±3.2m Z clamp
+    expect(lookPoint.x).toBeGreaterThan(2.5);
+    expect(lookPoint.x).toBeLessThanOrEqual(3.85);
+    expect(lookPoint.z).toBeGreaterThan(1.4);
+    expect(lookPoint.z).toBeLessThanOrEqual(3.25);
   });
 
   it('camera clamps group centroid pull within arena-centered bounds', () => {
@@ -79,8 +79,8 @@ describe('StageCamera player-centric clamped framing (Phase 3 Task 7)', () => {
     }
 
     const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
-    expect(Math.abs(lookPoint.x)).toBeLessThanOrEqual(1.15);
-    expect(Math.abs(lookPoint.z)).toBeLessThanOrEqual(0.95);
+    expect(Math.abs(lookPoint.x)).toBeLessThanOrEqual(3.85);
+    expect(Math.abs(lookPoint.z)).toBeLessThanOrEqual(3.25);
   });
 
   it('camera zooms in for 1v1 close fight and zooms out for wide 8-player spread', () => {
@@ -157,9 +157,9 @@ describe('StageCamera Spectate Follow Mode (Task 5)', () => {
     }
 
     const lookPoint = getCameraLookAtOnPlane(camera, 0.55);
-    expect(lookPoint.x).toBeLessThan(-0.5);
-    expect(lookPoint.x).toBeGreaterThanOrEqual(-1.15);
-    expect(lookPoint.z).toBeGreaterThan(0.25);
+    expect(lookPoint.x).toBeLessThan(-2.0);
+    expect(lookPoint.x).toBeGreaterThanOrEqual(-3.85);
+    expect(lookPoint.z).toBeGreaterThan(1.2);
 
     // Updating spectate coords dynamically shifts the camera toward the new survivor side
     cam.setSpectateFocusCoords(4.0, -3.0);

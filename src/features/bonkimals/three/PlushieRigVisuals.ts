@@ -60,11 +60,13 @@ function upgradeSinglePlushieMaterial(
   }
 
   if (matName.includes('EyeIrisGloss') || matName.includes('EyePupilGloss') || matName.includes('EyeButtonGloss')) {
-    const eyeMat = new THREE.MeshStandardMaterial({
+    const eyeMat = new THREE.MeshPhysicalMaterial({
       color: matName.includes('EyeIrisGloss') ? 0x1e0e08 : 0x0b0808,
-      roughness: 0.14,
+      roughness: 0.06,
       metalness: 0.02,
-      envMapIntensity: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 0.85,
     });
     resources.ownedMaterials.push(eyeMat);
     return eyeMat;

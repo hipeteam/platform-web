@@ -17,6 +17,8 @@ import {
   resolveModeFromRoomCode,
 } from './roomPageUtils';
 
+export const DEFAULT_LOCAL_BOT_COUNT = 3;
+
 export interface RoomSocketConfigSync {
   connected: boolean;
   sendUpdateCustomization: (patch: { plushie_type?: string; color?: string; accessory?: string }) => void;
@@ -46,7 +48,7 @@ export function useRoomLoadoutState(roomCode: string, isLocalBotRoom: boolean) {
   );
   const [teamMode, setTeamMode] = React.useState(false);
   const [myTeamId, setMyTeamId] = React.useState<number | null>(0);
-  const [botCount, setBotCount] = React.useState(() => (isLocalBotRoom ? 5 : 0));
+  const [botCount, setBotCount] = React.useState(() => (isLocalBotRoom ? DEFAULT_LOCAL_BOT_COUNT : 0));
   const [botDifficulty, setBotDifficulty] = React.useState('normal');
   const [maxRounds, setMaxRounds] = React.useState<number>(3);
   const [roundDurationSec, setRoundDurationSec] = React.useState<number>(DEFAULT_PARTY_ROUND_DURATION_SEC);

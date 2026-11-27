@@ -22,6 +22,78 @@ const BM_PHASE_TO_HUD: Record<BMPhase, string> = {
   match_end: 'FINISHED',
 };
 
+/** Clamp the lobby selection without turning solo practice back into a bot match. */
+export function localBotCountForMatch(botCount: number): number {
+  return Math.max(0, Math.min(7, botCount));
+}
+
+export interface BonkimalsDevTelemetryPlayer {
+  id: string;
+  isMe: boolean;
+  isBot: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  yaw: number;
+  stamina: number;
+  actionState: string;
+  dizzy: number;
+  koRemaining: number;
+  heldItem: string;
+  eliminated: boolean;
+}
+
+export interface BonkimalsDevTelemetry {
+  phase: string;
+  mapId: string;
+  camYaw: number;
+  lastInput?: { polledDx: number; polledDy: number; dx: number; dy: number };
+  players: BonkimalsDevTelemetryPlayer[];
+  recentEvents: Array<Record<string, unknown>>;
+}
+
+function publishDevTelemetry(
+  frame: LiveRenderFrame | null,
+  camYaw: number,
+  events?: Array<Record<string, unknown>>,
+  lastInput?: { polledDx: number; polledDy: number; dx: number; dy: number },
+): void {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return;
+  const win = window as unknown as { __BONKIMALS_TEST_TELEMETRY__?: BonkimalsDevTelemetry };
+  if (!frame) {
+    delete win.__BONKIMALS_TEST_TELEMETRY__;
+    return;
+  }
+  const prevEvents = win.__BONKIMALS_TEST_TELEMETRY__?.recentEvents ?? [];
+  const mergedEvents = events && events.length > 0 ? [...prevEvents, ...events].slice(-32) : prevEvents;
+  win.__BONKIMALS_TEST_TELEMETRY__ = {
+    phase: String(frame.phase ?? ''),
+    mapId: String(frame.mapId ?? ''),
+    camYaw,
+    lastInput,
+    players: (frame.players ?? []).map((p) => ({
+      id: p.id,
+      isMe: p.isMe,
+      isBot: Boolean(p.isBot),
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      vx: p.vx,
+      vy: p.vy,
+      yaw: p.yaw,
+      stamina: p.stamina,
+      actionState: p.actionState,
+      dizzy: p.dizzy ?? 0,
+      koRemaining: p.koRemaining ?? 0,
+      heldItem: p.heldItem,
+      eliminated: Boolean(p.eliminated),
+    })),
+    recentEvents: mergedEvents,
+  };
+}
+
 export function resolveWeaponImpactSfx(itemType: string): SfxName {
   const meta = HC_WEAPONS.find((w) => w.id === itemType);
   if (meta?.sfx) return meta.sfx as SfxName;
@@ -421,6 +493,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       wasmRunnerRef.current.dispose();
       wasmRunnerRef.current = null;
     }
+    publishDevTelemetry(null, 0);
   }, []);
 
   React.useEffect(() => () => {
@@ -547,7 +620,7 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
       const botSpecies = ['mochi', 'com', 'bong', 'miu', 'bep', 'hatde', 'bu'];
       const baseHumans = players.filter((p) => !p.is_bot);
       const effectiveHumans = baseHumans.length > 0 ? baseHumans : players;
-      const totalBots = Math.max(1, Math.min(7, botCount > 0 ? botCount : 5));
+      const totalBots = localBotCountForMatch(botCount);
       const simPlayers = [
         ...effectiveHumans.map((p, i) => {
           const isMe = p.player_id === meId;
@@ -684,6 +757,12 @@ export function useRoomMatchLoop(opts: UseRoomMatchLoopOptions) {
               out.liveFrame.impactPulse = { seq: impactSeq, hitStopSec, trauma };
             }
             liveFrameRef.current = out.liveFrame;
+            publishDevTelemetry(
+              out.liveFrame,
+              camYaw,
+              out.events as Array<Record<string, unknown>>,
+              { polledDx: polled.dx, polledDy: polled.dy, dx, dy },
+            );
 
             if (out.hud.roundNumber !== prevRoundNumber) {
               prevRoundNumber = out.hud.roundNumber;

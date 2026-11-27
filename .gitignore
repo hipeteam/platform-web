@@ -67,5 +67,7 @@ public/assets/**/*.jpeg
 public/assets/**/*.webp
 public/assets/**/*.avif
 
-# Blender auto-backup files anywhere in repo
+# Blender auto-backup files and >1MB Sketchfab source blobs anywhere in repo
 *.blend1
+scripts/blender/sources/*_sketchfab.blend
+scripts/blender/sources/*_head_albedo.png

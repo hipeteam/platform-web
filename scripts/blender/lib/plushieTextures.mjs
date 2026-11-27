@@ -35,10 +35,10 @@ export const SPECIES_SPECS = {
     noseHex: '#181414',
     earInnerHex: '#F3AAC0',
     crownHeight: 1.48,
-    eyeSocketCenter: [0.162, 1.05, 0.415],
-    eyeScale: [0.92, 1.12, 0.55],
+    eyeSocketCenter: [0.162, 1.05, 0.435],
+    eyeScale: [1.05, 1.22, 0.62],
     eyeTiltY: 0.22,
-    noseCenter: [0, 0.935, 0.51],
+    noseCenter: [0, 0.935, 0.515],
     noseScale: [1.18, 0.82, 0.78],
     halfLidded: false,
     earBase: [0.22, 1.32, -0.01],
@@ -56,10 +56,10 @@ export const SPECIES_SPECS = {
     noseHex: '#FF85A1',
     earInnerHex: '#F3AAC0',
     crownHeight: 1.44,
-    eyeSocketCenter: [0.168, 1.05, 0.405],
-    eyeScale: [0.96, 1.12, 0.52],
+    eyeSocketCenter: [0.168, 1.05, 0.425],
+    eyeScale: [1.04, 1.20, 0.60],
     eyeTiltY: 0.22,
-    noseCenter: [0, 0.935, 0.48],
+    noseCenter: [0, 0.935, 0.49],
     noseScale: [1.0, 0.76, 0.72],
     halfLidded: false,
     earBase: [0.23, 1.31, -0.01],
@@ -77,10 +77,10 @@ export const SPECIES_SPECS = {
     noseHex: '#FF85A1',
     earInnerHex: '#F3AAC0',
     crownHeight: 1.46,
-    eyeSocketCenter: [0.158, 1.05, 0.395],
-    eyeScale: [0.95, 1.16, 0.54],
+    eyeSocketCenter: [0.158, 1.05, 0.415],
+    eyeScale: [1.02, 1.22, 0.60],
     eyeTiltY: 0.20,
-    noseCenter: [0, 0.935, 0.465],
+    noseCenter: [0, 0.935, 0.475],
     noseScale: [1.0, 0.76, 0.72],
     halfLidded: false,
     earBase: [0.17, 1.37, -0.02],
@@ -98,10 +98,10 @@ export const SPECIES_SPECS = {
     noseHex: '#FF922B',
     earInnerHex: '#FFE066',
     crownHeight: 1.47,
-    eyeSocketCenter: [0.17, 1.055, 0.385],
-    eyeScale: [0.92, 1.08, 0.52],
+    eyeSocketCenter: [0.17, 1.055, 0.422],
+    eyeScale: [1.02, 1.18, 0.60],
     eyeTiltY: 0.24,
-    noseCenter: [0, 0.935, 0.455],
+    noseCenter: [0, 0.935, 0.475],
     noseScale: [2.2, 0.88, 1.75],
     halfLidded: false,
     earBase: [0.06, 1.43, 0.0],
@@ -119,8 +119,8 @@ export const SPECIES_SPECS = {
     noseHex: '#2B8A3E',
     earInnerHex: '#8CE99A',
     crownHeight: 1.35,
-    eyeSocketCenter: [0.195, 1.24, 0.255],
-    eyeScale: [1.18, 1.18, 0.84],
+    eyeSocketCenter: [0.195, 1.24, 0.285],
+    eyeScale: [1.20, 1.20, 0.88],
     eyeTiltY: 0.16,
     noseCenter: [0, 0.99, 0.415],
     noseScale: [0.52, 0.34, 0.38],
@@ -437,13 +437,12 @@ export async function generateSpeciesAlbedoPng(speciesId, size = 512) {
 
         // Belly oval on front chest/tummy (vLoc in 0.08..0.38)
         if (speciesId !== 'bong') {
-          const bellyA = softEllipse(uLoc, vLoc, 0.5, 0.23, 0.145, 0.145, 0.18);
+          const bellyA = softEllipse(uLoc, vLoc, 0.5, 0.23, 0.145, 0.145, 0.14);
           rgb = mixRgb(rgb, bellyRgb, bellyA);
-          // Subtle stitched border around belly patch
+          // Smooth anti-aliased plush seam around belly patch (no checkerboard dither)
           const bDist = Math.hypot((uLoc - 0.5) / 0.145, (vLoc - 0.23) / 0.145);
-          if (Math.abs(bDist - 1.0) < 0.055 && ((Math.floor(uLoc * 140) + Math.floor(vLoc * 140)) % 2 === 0)) {
-            rgb = mixRgb(rgb, stitchThreadRgb, 0.45);
-          }
+          const seamA = Math.exp(-Math.pow((bDist - 1.0) / 0.024, 2)) * 0.24;
+          rgb = mixRgb(rgb, stitchThreadRgb, seamA);
         } else {
           // Bong red panda dark mahogany belly
           const bellyA = softEllipse(uLoc, vLoc, 0.5, 0.21, 0.155, 0.155, 0.2);

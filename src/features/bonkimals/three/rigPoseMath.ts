@@ -190,6 +190,9 @@ const tmpWorldQuats: THREE.Quaternion[] = Array.from({ length: 28 }, () => new T
 const tmpInvParent = new THREE.Quaternion();
 const tmpLocalQ = new THREE.Quaternion();
 const tmpInvRoot = new THREE.Quaternion();
+const tmpParentWorldQ = new THREE.Quaternion();
+const tmpComputedPool: THREE.Quaternion[] = Array.from({ length: 32 }, () => new THREE.Quaternion());
+const tmpComputedWorld = new Map<THREE.Object3D, THREE.Quaternion>();
 
 const tmpPoseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const tmpPoseQuat = new THREE.Quaternion();
@@ -260,67 +263,104 @@ export function computePhysicsBlendWeight(actionState: string, muscleStrength = 
   return Math.max(0.55, 1.0 - muscle);
 }
 
+function nextComputedSlot(poolIdx: number): THREE.Quaternion {
+  while (tmpComputedPool.length <= poolIdx) {
+    tmpComputedPool.push(new THREE.Quaternion());
+  }
+  return tmpComputedPool[poolIdx];
+}
+
+function applyBoneWithBindPose(
+  bone: THREE.Object3D,
+  simWorldQ: THREE.Quaternion,
+  fallbackParentSimWorldQ: THREE.Quaternion,
+  rootQuat: THREE.Quaternion,
+  w: number,
+  poolIdx: number,
+  restWorldQuats?: ReadonlyMap<THREE.Object3D, THREE.Quaternion>,
+): number {
+  const boneRest = restWorldQuats?.get(bone);
+  const targetWorld = nextComputedSlot(poolIdx).copy(simWorldQ);
+  if (boneRest) {
+    targetWorld.multiply(boneRest);
+  }
+  tmpComputedWorld.set(bone, targetWorld);
+
+  const actualParent = bone.parent;
+  const computedParent = actualParent ? tmpComputedWorld.get(actualParent) : undefined;
+  if (computedParent) {
+    tmpParentWorldQ.copy(computedParent);
+  } else if (actualParent && restWorldQuats?.has(actualParent)) {
+    tmpParentWorldQ.copy(rootQuat).multiply(restWorldQuats.get(actualParent)!);
+  } else {
+    tmpParentWorldQ.copy(fallbackParentSimWorldQ);
+  }
+
+  tmpInvParent.copy(tmpParentWorldQ).invert();
+  tmpLocalQ.copy(tmpInvParent).multiply(targetWorld);
+  if (w >= 0.995) {
+    bone.quaternion.copy(tmpLocalQ);
+  } else {
+    bone.quaternion.slerp(tmpLocalQ, w);
+  }
+  return poolIdx + 1;
+}
+
 export function blendTier1RigPoses(
   bonesByName: Partial<Record<string, THREE.Object3D>>,
   rigPoses: ReadonlyArray<readonly [number, number, number, number]>,
   rootQuat: THREE.Quaternion,
   physicsWeight: number,
+  restWorldQuats?: ReadonlyMap<THREE.Object3D, THREE.Quaternion>,
 ): void {
   const w = clamp01(physicsWeight);
   if (w <= 0.001 || rigPoses.length < 6) return;
 
+  tmpComputedWorld.clear();
   tmpInvRoot.copy(rootQuat).invert();
+  let poolIdx = 0;
 
   if (rigPoses.length >= 28) {
     const isRig28 = Boolean(bonesByName.spine_01);
-    if (isRig28) {
-      for (let i = 0; i < 28; i += 1) {
-        const q = rigPoses[i];
-        tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
-      }
-      for (let i = 0; i < 28; i += 1) {
-        const bone = bonesByName[RIG28_BONE_NAMES[i]];
-        if (!bone) continue;
-        const parentIdx = RIG28_PARENT_INDEX[i];
-        if (parentIdx < 0) {
-          tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[i]);
-        } else {
-          tmpInvParent.copy(tmpWorldQuats[parentIdx]).invert();
-          tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[i]);
-        }
-        if (w >= 0.995) {
-          bone.quaternion.copy(tmpLocalQ);
-        } else {
-          bone.quaternion.slerp(tmpLocalQ, w);
-        }
-      }
-      return;
-    }
-
-    // Wave-5 28-bone GLB (TIER1 + TIER2 bone names) receiving 28-bone server poses:
-    // populate all 28 world quaternions first so both core bones and extremities (feet, hands, tail, ears)
-    // are driven directly by the server/WASM 28-bone Rapier ragdoll.
     for (let i = 0; i < 28; i += 1) {
       const q = rigPoses[i];
       tmpWorldQuats[i].set(q[0], q[1], q[2], q[3]).normalize();
     }
+    if (isRig28) {
+      for (let i = 0; i < 28; i += 1) {
+        const bone = bonesByName[RIG28_BONE_NAMES[i]];
+        if (!bone) continue;
+        const parentIdx = RIG28_PARENT_INDEX[i];
+        const fallbackParent = parentIdx < 0 ? rootQuat : tmpWorldQuats[parentIdx];
+        poolIdx = applyBoneWithBindPose(
+          bone,
+          tmpWorldQuats[i],
+          fallbackParent,
+          rootQuat,
+          w,
+          poolIdx,
+          restWorldQuats,
+        );
+      }
+      return;
+    }
+
     for (let i = 0; i < 12; i += 1) {
       const bone = bonesByName[TIER1_BONE_NAMES[i]];
       if (!bone) continue;
       const rig28Idx = LEGACY12_FROM_RIG28_INDEX[i];
       const parentTier1Idx = TIER1_PARENT_INDEX[i];
-      if (parentTier1Idx < 0) {
-        tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[rig28Idx]);
-      } else {
-        const parentRig28Idx = LEGACY12_FROM_RIG28_INDEX[parentTier1Idx];
-        tmpInvParent.copy(tmpWorldQuats[parentRig28Idx]).invert();
-        tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[rig28Idx]);
-      }
-      if (w >= 0.995) {
-        bone.quaternion.copy(tmpLocalQ);
-      } else {
-        bone.quaternion.slerp(tmpLocalQ, w);
-      }
+      const fallbackParent =
+        parentTier1Idx < 0 ? rootQuat : tmpWorldQuats[LEGACY12_FROM_RIG28_INDEX[parentTier1Idx]];
+      poolIdx = applyBoneWithBindPose(
+        bone,
+        tmpWorldQuats[rig28Idx],
+        fallbackParent,
+        rootQuat,
+        w,
+        poolIdx,
+        restWorldQuats,
+      );
     }
     const EXTREMITY_RIG28_LINKS: ReadonlyArray<readonly [string, number, number]> = [
       ['socket_hand_l', 9, 8],
@@ -335,13 +375,15 @@ export function blendTier1RigPoses(
     for (const [boneName, rig28Idx, parentRig28Idx] of EXTREMITY_RIG28_LINKS) {
       const bone = bonesByName[boneName];
       if (!bone) continue;
-      tmpInvParent.copy(tmpWorldQuats[parentRig28Idx]).invert();
-      tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[rig28Idx]);
-      if (w >= 0.995) {
-        bone.quaternion.copy(tmpLocalQ);
-      } else {
-        bone.quaternion.slerp(tmpLocalQ, w);
-      }
+      poolIdx = applyBoneWithBindPose(
+        bone,
+        tmpWorldQuats[rig28Idx],
+        tmpWorldQuats[parentRig28Idx],
+        rootQuat,
+        w,
+        poolIdx,
+        restWorldQuats,
+      );
     }
     return;
   }
@@ -359,17 +401,16 @@ export function blendTier1RigPoses(
       const bone = bonesByName[targetName];
       if (!bone) continue;
       const parentIdx = TIER1_PARENT_INDEX[i];
-      if (parentIdx < 0) {
-        tmpLocalQ.copy(tmpInvRoot).multiply(tmpWorldQuats[i]);
-      } else {
-        tmpInvParent.copy(tmpWorldQuats[parentIdx]).invert();
-        tmpLocalQ.copy(tmpInvParent).multiply(tmpWorldQuats[i]);
-      }
-      if (w >= 0.995) {
-        bone.quaternion.copy(tmpLocalQ);
-      } else {
-        bone.quaternion.slerp(tmpLocalQ, w);
-      }
+      const fallbackParent = parentIdx < 0 ? rootQuat : tmpWorldQuats[parentIdx];
+      poolIdx = applyBoneWithBindPose(
+        bone,
+        tmpWorldQuats[i],
+        fallbackParent,
+        rootQuat,
+        w,
+        poolIdx,
+        restWorldQuats,
+      );
     }
     return;
   }
@@ -378,23 +419,22 @@ export function blendTier1RigPoses(
   const torsoWorld = tmpWorldQuats[0]
     .set(rigPoses[0][0], rigPoses[0][1], rigPoses[0][2], rigPoses[0][3])
     .normalize();
-  const invTorso = tmpInvParent.copy(torsoWorld).invert();
 
   for (let i = 0; i < 6; i += 1) {
     const bone = bonesByName[LEGACY_6_BONE_TARGETS[i]];
     if (!bone) continue;
     const raw = rigPoses[i];
     const wq = tmpWorldQuats[1].set(raw[0], raw[1], raw[2], raw[3]).normalize();
-    if (i === 0) {
-      tmpLocalQ.copy(tmpInvRoot).multiply(wq);
-    } else {
-      tmpLocalQ.copy(invTorso).multiply(wq);
-    }
-    if (w >= 0.995) {
-      bone.quaternion.copy(tmpLocalQ);
-    } else {
-      bone.quaternion.slerp(tmpLocalQ, w);
-    }
+    const fallbackParent = i === 0 ? rootQuat : torsoWorld;
+    poolIdx = applyBoneWithBindPose(
+      bone,
+      wq,
+      fallbackParent,
+      rootQuat,
+      w,
+      poolIdx,
+      restWorldQuats,
+    );
   }
 }
 

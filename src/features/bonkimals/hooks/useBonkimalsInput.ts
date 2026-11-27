@@ -498,8 +498,10 @@ export function createBonkimalsInputController(
           return;
         }
 
-        // Sustain JUMP flag while Space is held to enable Variable Jump Height in bm-sim
+        // Sustain JUMP flag while Space is held to enable Variable Jump Height in bm-sim,
+        // and pulse briefly so sub-frame taps still register on the next RAF tick.
         heldFlags |= BMInputFlags.JUMP;
+        pulseFlag(BMInputFlags.JUMP, 60);
 
         // Combo: Climb (Hold LMB + Spacebar)
         const lmbEntry = mouseButtons.get(0);
@@ -997,6 +999,7 @@ export interface UseBonkimalsInputOptions {
   arenaContainerRef: React.RefObject<HTMLDivElement | null>;
   emitSocketAction: (action: BonkimalsAction) => void;
   emitEmote: (index: number) => void;
+  onLocalEmote?: (index: number) => void;
   onCycleSpectate?: () => void;
   keymap?: KeyMap;
   gamepadDeadzone?: number;
@@ -1014,6 +1017,7 @@ export function useBonkimalsInput({
   arenaContainerRef,
   emitSocketAction,
   emitEmote,
+  onLocalEmote,
   onCycleSpectate,
   keymap,
   gamepadDeadzone,
@@ -1158,6 +1162,7 @@ export function useBonkimalsInput({
       setEmoteWheelOpen(false);
       if (isLocalBotRoom) {
         controller.input.emote = idx;
+        onLocalEmote?.(idx);
         window.setTimeout(() => {
           controller.input.emote = 0;
         }, 160);
@@ -1165,7 +1170,7 @@ export function useBonkimalsInput({
         emitEmote(idx);
       }
     },
-    [controller, emitEmote, isLocalBotRoom, socketConnected],
+    [controller, emitEmote, isLocalBotRoom, onLocalEmote, socketConnected],
   );
   fireEmoteRef.current = fireEmote;
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
+import { FormControlLabel, Stack, Switch, TextField, Typography, Alert } from '@mui/material'
 import { EntityFormDialog } from '@/features/admin'
 import type { AgentFlowProvider } from '../types'
 import type { ProviderCreatePayload, ProviderUpdatePayload } from '../api'
@@ -29,6 +29,8 @@ function toFormValues(provider: AgentFlowProvider | null) {
     enabled: provider.enabled,
   }
 }
+
+const isAiHub = (type: string) => type.trim().toLowerCase() === 'ai-hub'
 
 export function ProviderFormDialog({
   open,
@@ -64,7 +66,7 @@ export function ProviderFormDialog({
     const next: Partial<Record<keyof typeof DEFAULT_VALUES, string>> = {}
     if (!values.name.trim()) next.name = 'Tên nhà cung cấp là bắt buộc.'
     if (!values.type.trim()) next.type = 'Loại nhà cung cấp là bắt buộc.'
-    if (values.configSchema.trim()) {
+    if (!isAiHub(values.type) && values.configSchema.trim()) {
       try { JSON.parse(values.configSchema) } catch { next.configSchema = 'config_schema phải là JSON hợp lệ.' }
     }
     if (Object.keys(next).length > 0) {
@@ -75,10 +77,12 @@ export function ProviderFormDialog({
     await onSubmit({
       name: values.name.trim(),
       type: values.type.trim(),
-      config_schema: values.configSchema.trim() ? JSON.parse(values.configSchema) : {},
+      config_schema: isAiHub(values.type) ? {} : (values.configSchema.trim() ? JSON.parse(values.configSchema) : {}),
       enabled: values.enabled,
     } as ProviderCreatePayload | ProviderUpdatePayload, isEdit)
   }
+
+  const aiHubType = isAiHub(values.type)
 
   return (
     <EntityFormDialog
@@ -105,7 +109,7 @@ export function ProviderFormDialog({
           disabled={loading}
         />
         <TextField
-          label="Loại (ví dụ: gemini, claude, openai)"
+          label="Loại (ví dụ: gemini, claude, openai, ai-hub)"
           required
           size="small"
           fullWidth
@@ -115,18 +119,25 @@ export function ProviderFormDialog({
           helperText={errors.type}
           disabled={loading}
         />
-        <TextField
-          label="Config Schema (JSON, tùy chọn)"
-          size="small"
-          fullWidth
-          multiline
-          minRows={3}
-          value={values.configSchema}
-          onChange={(e) => updateField('configSchema', e.target.value)}
-          error={Boolean(errors.configSchema)}
-          helperText={errors.configSchema}
-          disabled={loading}
-        />
+        {!aiHubType && (
+          <TextField
+            label="Config Schema (JSON, tùy chọn)"
+            size="small"
+            fullWidth
+            multiline
+            minRows={3}
+            value={values.configSchema}
+            onChange={(e) => updateField('configSchema', e.target.value)}
+            error={Boolean(errors.configSchema)}
+            helperText={errors.configSchema}
+            disabled={loading}
+          />
+        )}
+        {aiHubType && (
+          <Alert severity="info" variant="filled" sx={{ mb: 1 }}>
+            Loại "ai-hub" sử dụng AI Hub nội bộ. Config schema và API key không cần thiết.
+          </Alert>
+        )}
         <FormControlLabel
           control={<Switch checked={values.enabled} onChange={(e) => updateField('enabled', e.target.checked)} disabled={loading} />}
           label="Kích hoạt nhà cung cấp"

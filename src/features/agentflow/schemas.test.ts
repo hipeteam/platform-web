@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateAgentForm, validateWorkflowDryRun, validateWorkflowForm } from './schemas'
+import { validateAgentForm, validateProviderForm, validateWorkflowDryRun, validateWorkflowForm } from './schemas'
 import { buildMiniDevDepartmentWorkflow } from './templates'
 
 describe('validateAgentForm', () => {
@@ -37,6 +37,52 @@ describe('validateAgentForm', () => {
     expect(result.errors.name).toBeTruthy()
     expect(result.errors.role).toBeTruthy()
     expect(result.errors.timeout_seconds).toBeTruthy()
+  })
+})
+
+describe('validateProviderForm', () => {
+  it('accepts type "ai-hub" without config schema', () => {
+    const result = validateProviderForm({
+      name: 'AI Hub',
+      type: 'ai-hub',
+      configSchema: '',
+      enabled: true,
+    })
+    expect(result.valid).toBe(true)
+    expect(result.errors).toEqual({})
+  })
+
+  it('accepts type "ai-hub" case-insensitive', () => {
+    const result = validateProviderForm({
+      name: 'AI Hub',
+      type: 'AI-HUB',
+      configSchema: '',
+      enabled: true,
+    })
+    expect(result.valid).toBe(true)
+  })
+
+  it('rejects missing name or type', () => {
+    const result = validateProviderForm({
+      name: '',
+      type: '',
+      configSchema: '',
+      enabled: true,
+    })
+    expect(result.valid).toBe(false)
+    expect(result.errors.name).toBeTruthy()
+    expect(result.errors.type).toBeTruthy()
+  })
+
+  it('validates config schema JSON for non-ai-hub types', () => {
+    const result = validateProviderForm({
+      name: 'Gemini',
+      type: 'gemini',
+      configSchema: 'not-json',
+      enabled: true,
+    })
+    expect(result.valid).toBe(false)
+    expect(result.errors.configSchema).toBeTruthy()
   })
 })
 

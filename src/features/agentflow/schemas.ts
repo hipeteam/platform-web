@@ -43,6 +43,44 @@ export function validateAgentForm(values: AgentFormValues): {
   }
 }
 
+export interface ProviderFormValues {
+  name: string
+  type: string
+  configSchema: string
+  enabled: boolean
+}
+
+export type ProviderFormErrors = Partial<Record<keyof ProviderFormValues, string>>
+
+export function validateProviderForm(values: ProviderFormValues): {
+  valid: boolean
+  errors: ProviderFormErrors
+} {
+  const errors: ProviderFormErrors = {}
+
+  if (!values.name.trim()) {
+    errors.name = 'Tên nhà cung cấp là bắt buộc.'
+  }
+
+  if (!values.type.trim()) {
+    errors.type = 'Loại nhà cung cấp là bắt buộc.'
+  }
+
+  const isAiHub = values.type.trim().toLowerCase() === 'ai-hub'
+  if (!isAiHub && values.configSchema.trim()) {
+    try {
+      JSON.parse(values.configSchema)
+    } catch {
+      errors.configSchema = 'config_schema phải là JSON hợp lệ.'
+    }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  }
+}
+
 export interface WorkflowStepDraft {
   id: string
   name: string

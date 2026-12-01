@@ -3,6 +3,7 @@ import { FormControlLabel, Stack, Switch, TextField, Typography, Alert } from '@
 import { EntityFormDialog } from '@/features/admin'
 import type { AgentFlowProvider } from '../types'
 import type { ProviderCreatePayload, ProviderUpdatePayload } from '../api'
+import { validateProviderForm } from '../schemas'
 
 interface ProviderFormDialogProps {
   open: boolean
@@ -63,21 +64,16 @@ export function ProviderFormDialog({
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const next: Partial<Record<keyof typeof DEFAULT_VALUES, string>> = {}
-    if (!values.name.trim()) next.name = 'Tên nhà cung cấp là bắt buộc.'
-    if (!values.type.trim()) next.type = 'Loại nhà cung cấp là bắt buộc.'
-    if (!isAiHub(values.type) && values.configSchema.trim()) {
-      try { JSON.parse(values.configSchema) } catch { next.configSchema = 'config_schema phải là JSON hợp lệ.' }
-    }
-    if (Object.keys(next).length > 0) {
-      setErrors(next)
+    const { valid, errors: formErrors } = validateProviderForm(values)
+    if (!valid) {
+      setErrors(formErrors)
       return
     }
 
     await onSubmit({
       name: values.name.trim(),
-      type: values.type.trim(),
-      config_schema: isAiHub(values.type) ? {} : (values.configSchema.trim() ? JSON.parse(values.configSchema) : {}),
+      type: aiHubType ? 'ai-hub' : values.type.trim(),
+      config_schema: aiHubType ? {} : (values.configSchema.trim() ? JSON.parse(values.configSchema) : {}),
       enabled: values.enabled,
     } as ProviderCreatePayload | ProviderUpdatePayload, isEdit)
   }

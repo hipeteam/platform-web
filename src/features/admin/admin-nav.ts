@@ -10,6 +10,8 @@ export type AdminNavIconKey =
   | 'runs'
   | 'approvals'
   | 'workspaces'
+  | 'runtimes'
+  | 'worktrees'
   | 'mcp'
   | 'skills'
   | 'settings'
@@ -111,6 +113,24 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     labelVi: 'Workspaces',
     labelEn: 'Workspaces',
     icon: 'workspaces',
+    permission: 'agentflow.view',
+  },
+  {
+    id: 'af-runtimes',
+    group: 'agentflow',
+    path: '/admin/agentflow/runtimes',
+    labelVi: 'Runtimes',
+    labelEn: 'Runtimes',
+    icon: 'runtimes',
+    permission: 'agentflow.view',
+  },
+  {
+    id: 'af-worktrees',
+    group: 'agentflow',
+    path: '/admin/agentflow/worktrees',
+    labelVi: 'Worktrees',
+    labelEn: 'Worktrees',
+    icon: 'worktrees',
     permission: 'agentflow.view',
   },
   {

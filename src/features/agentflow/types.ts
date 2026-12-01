@@ -7,6 +7,47 @@ export interface AgentFlowRuntime {
   updated_at: string
 }
 
+export interface AgentFlowRuntimePairResponse extends AgentFlowRuntime {
+  pairing_token: string
+}
+
+export interface AgentFlowRuntimeTools {
+  tools: string[]
+}
+
+export interface AgentFlowWorktree {
+  id: string
+  runtime_id: string
+  repo_path: string
+  worktree_path: string
+  branch: string
+  slug: string
+  status: string
+  dirty: boolean
+  verify_status: string
+  verify_result: Record<string, unknown> | null
+  verify_updated_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type AgentFlowWorktreeActionKind = 'verify' | 'build_review_bundle' | 'open_ide'
+export type AgentFlowWorktreeActionStatus = 'pending' | 'running' | 'succeeded' | 'failed'
+
+export interface AgentFlowWorktreeAction {
+  id: string
+  runtime_id: string
+  worktree_id: string
+  kind: AgentFlowWorktreeActionKind
+  status: AgentFlowWorktreeActionStatus
+  args: Record<string, unknown>
+  result: Record<string, unknown> | null
+  error: string | null
+  created_at: string
+  started_at: string | null
+  completed_at: string | null
+}
+
 export interface AgentFlowAgent {
   id: string
   name: string

@@ -6,16 +6,12 @@ import {
   QueryErrorState,
   QueryLoadingState,
   StatusChip,
-  extractApiErrorMessage,
-  useAdminToast,
 } from '@/features/admin'
-import { useAgents, useApprovals, usePairRuntime, useRuns, useRuntimeStatus, useWorkflows } from '../api'
+import { useAgents, useApprovals, useRuns, useRuntimeStatus, useWorkflows } from '../api'
 
 export function AgentFlowDashboardPage() {
   const navigate = useNavigate()
-  const { showSuccess, showError } = useAdminToast()
   const runtime = useRuntimeStatus()
-  const pairMut = usePairRuntime()
   const agents = useAgents()
   const workflows = useWorkflows()
   const runs = useRuns()
@@ -62,15 +58,6 @@ export function AgentFlowDashboardPage() {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 10)
 
-  const handlePair = async () => {
-    try {
-      await pairMut.mutateAsync('local-windows')
-      showSuccess('Đã ghép nối runtime thành công.')
-    } catch (err) {
-      showError(extractApiErrorMessage(err, 'Không thể ghép nối runtime.'))
-    }
-  }
-
   return (
     <Stack spacing={2.5}>
       <PageHeader
@@ -78,12 +65,12 @@ export function AgentFlowDashboardPage() {
         description="Giám sát runtime, lượt chạy và hàng đợi phê duyệt."
         actions={
           <Button
+            component={RouterLink}
+            to="/admin/agentflow/runtimes"
             variant={isConnected ? 'outlined' : 'contained'}
             size="small"
-            disabled={pairMut.isPending}
-            onClick={handlePair}
           >
-            {pairMut.isPending ? 'Đang ghép nối…' : isConnected ? 'Ghép nối lại Runtime' : 'Ghép nối Runtime'}
+            Quản lý Runtimes
           </Button>
         }
       />

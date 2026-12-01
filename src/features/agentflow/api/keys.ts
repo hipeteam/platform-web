@@ -5,6 +5,12 @@ export const afKeys = {
   runtime: {
     all: ['agentflow', 'runtime'] as const,
     status: () => ['agentflow', 'runtime', 'status'] as const,
+    tools: (runtimeId: string) => ['agentflow', 'runtime', runtimeId, 'tools'] as const,
+  },
+  worktrees: {
+    all: ['agentflow', 'worktrees'] as const,
+    action: (worktreeId: string, actionId: string) =>
+      ['agentflow', 'worktrees', worktreeId, 'actions', actionId] as const,
   },
   agents: {
     all: ['agentflow', 'agents'] as const,

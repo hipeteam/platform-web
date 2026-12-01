@@ -102,6 +102,12 @@ const SkillsPage = lazyWithRetry(() =>
 const SettingsPage = lazyWithRetry(() =>
   import('@/features/agentflow').then((m) => ({ default: m.SettingsPage }))
 );
+const RuntimesPage = lazyWithRetry(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.RuntimesPage }))
+);
+const WorktreesPage = lazyWithRetry(() =>
+  import('@/features/agentflow').then((m) => ({ default: m.WorktreesPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -180,6 +186,8 @@ export const appRouter = createBrowserRouter([
           { path: 'admin/agentflow/runs/:runId', element: <RunDetailPage /> },
           { path: 'admin/agentflow/approvals', element: <ApprovalsPage /> },
           { path: 'admin/agentflow/workspaces', element: <WorkspacesPage /> },
+          { path: 'admin/agentflow/runtimes', element: <RuntimesPage /> },
+          { path: 'admin/agentflow/worktrees', element: <WorktreesPage /> },
           { path: 'admin/agentflow/mcp', element: <MCPPage /> },
           { path: 'admin/agentflow/skills', element: <SkillsPage /> },
           { path: 'admin/agentflow/settings', element: <SettingsPage /> },

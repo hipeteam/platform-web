@@ -1,3 +1,11 @@
+const RUNTIME_ONLINE_WINDOW_MS = 30_000
+
+export function isRuntimeOnline(lastHeartbeat: string | null, now = new Date()): boolean {
+  if (!lastHeartbeat) return false
+  const heartbeatTime = Date.parse(lastHeartbeat)
+  return Number.isFinite(heartbeatTime) && now.getTime() - heartbeatTime <= RUNTIME_ONLINE_WINDOW_MS
+}
+
 export interface AgentFormValues {
   name: string
   description: string

@@ -126,3 +126,88 @@ export function buildMiniDevDepartmentWorkflow(agentIdByKey: Record<string, stri
     },
   }
 }
+
+export function buildWorktreeReviewWorkflow(
+  agentIdByKey: Record<string, string>,
+  implementationMode: 'handoff' | 'auto' = 'handoff',
+) {
+  const autoImplementation = implementationMode === 'auto'
+  return {
+    name: 'Local-first: Implement → Verify → Review',
+    mode: 'dag' as const,
+    definition: {
+      description:
+        'Tạo worktree cô lập, handoff cho IDE hoặc triển khai bằng agent, chạy verify, review bundle, model review và chờ người duyệt. Mọi thao tác push/merge do người thực hiện thủ công.',
+      steps: [
+        {
+          id: 'create_worktree',
+          name: 'Tạo worktree',
+          agent_id: agentIdByKey.implementer ?? agentIdByKey.coder ?? null,
+          prompt_template:
+            'Tạo worktree cô lập cho task. Không chạy git push hoặc git merge.',
+          requires_approval: false,
+          depends_on: [],
+        },
+        {
+          id: 'handoff_or_auto_impl',
+          name: autoImplementation ? 'Agent triển khai' : 'Chờ hoàn tất trong IDE',
+          agent_id: autoImplementation
+            ? agentIdByKey.implementer ?? agentIdByKey.coder ?? null
+            : null,
+          prompt_template: autoImplementation
+            ? 'Triển khai trong worktree đã tạo. Không chạy git push hoặc git merge.'
+            : 'Chờ người dùng hoàn tất code trong IDE và xác nhận đã xong.',
+          requires_approval: !autoImplementation,
+          action: 'Đã code xong trong IDE',
+          depends_on: ['create_worktree'],
+        },
+        {
+          id: 'verify',
+          name: 'Verify thay đổi',
+          agent_id: agentIdByKey.tester ?? null,
+          prompt_template:
+            'Chạy verify xác định trên worktree và trả kết quả từng gate. Không bỏ qua gate lỗi.',
+          requires_approval: false,
+          depends_on: ['handoff_or_auto_impl'],
+        },
+        {
+          id: 'review_bundle',
+          name: 'Tạo review bundle',
+          agent_id: agentIdByKey.tester ?? null,
+          prompt_template:
+            'Tạo review bundle đã redact từ diff worktree và kết quả verify.',
+          requires_approval: false,
+          depends_on: ['verify'],
+        },
+        {
+          id: 'model_review',
+          name: 'Model review',
+          agent_id: agentIdByKey.reviewer ?? null,
+          prompt_template:
+            'Review nội dung bundle dưới đây. Chỉ sử dụng bundle này làm đầu vào:\n\n{{steps.review_bundle.output}}',
+          requires_approval: false,
+          depends_on: ['verify', 'review_bundle'],
+        },
+        {
+          id: 'human_approval',
+          name: 'Chờ người duyệt',
+          agent_id: null,
+          prompt_template: '',
+          requires_approval: true,
+          action: 'Duyệt kết quả model review',
+          depends_on: ['model_review'],
+        },
+        {
+          id: 'merge_ready',
+          name: 'Sẵn sàng merge thủ công',
+          agent_id: null,
+          prompt_template:
+            'Đánh dấu đã sẵn sàng. Người dùng tự xem xét và thực hiện merge nếu phù hợp.',
+          requires_approval: true,
+          action: 'Xác nhận sẵn sàng; không tự merge hoặc push',
+          depends_on: ['human_approval'],
+        },
+      ],
+    },
+  }
+}

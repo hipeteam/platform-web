@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { validateAgentForm, validateProviderForm, validateWorkflowDryRun, validateWorkflowForm } from './schemas'
+import { isRuntimeOnline, validateAgentForm, validateProviderForm, validateWorkflowDryRun, validateWorkflowForm } from './schemas'
 import { buildMiniDevDepartmentWorkflow } from './templates'
+
+describe('isRuntimeOnline', () => {
+  const now = new Date('2026-12-01T10:00:00.000Z')
+
+  it('treats a heartbeat within 30 seconds as online', () => {
+    expect(isRuntimeOnline('2026-12-01T09:59:30.000Z', now)).toBe(true)
+  })
+
+  it('treats missing, invalid, and stale heartbeats as offline', () => {
+    expect(isRuntimeOnline(null, now)).toBe(false)
+    expect(isRuntimeOnline('not-a-date', now)).toBe(false)
+    expect(isRuntimeOnline('2026-12-01T09:59:29.000Z', now)).toBe(false)
+  })
+})
 
 describe('validateAgentForm', () => {
   it('accepts valid agent payload', () => {

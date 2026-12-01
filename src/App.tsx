@@ -8,7 +8,6 @@ import { queryClient } from '@/lib/query-client';
 import { ThemeProviderWrapper, useThemeMode } from '@/lib/theme-context';
 import { LanguageProviderWrapper } from '@/lib/language-context';
 import { AuthProvider } from '@/lib/auth-context';
-import { AccountSaveConflictDialog } from '@/components/auth/AccountSaveConflictDialog';
 import { appRouter } from '@/routes/app-router';
 import { getTheme } from '@/theme';
 import { AiHubAuthProvider } from '@/features/ai-hub/auth-context';
@@ -38,7 +37,6 @@ export default function App() {
           <AiHubWorkspaceProvider>
             <ThemeProviderWrapper>
               <LanguageProviderWrapper>
-                <AccountSaveConflictDialog />
                 <AppContent />
               </LanguageProviderWrapper>
             </ThemeProviderWrapper>

@@ -1,5 +1,0 @@
-﻿Model: caldera-tyrant.glb
-Species: Bạo Chúa Caldera (caldera_tyrant)
-Source: D:\Downloads\TyrantLizardModel.glb
-The asset is a rigged tyrant lizard with a large lowered head, small arms, two strong legs, and dorsal plates. It has no embedded animation clip; the arena uses procedural idle motion.
-License and original author: UNKNOWN. No license or attribution metadata was supplied with the download.

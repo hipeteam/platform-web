@@ -37,8 +37,6 @@ const PUBLIC_ROUTES: AuditRoute[] = [
   { name: 'Extension Hub', path: '/hub' },
   { name: 'Table Schema', path: '/table-schema' },
   { name: 'Backlog2Redmine', path: '/backlog2redmine' },
-  { name: 'Bonkimals Lobby', path: '/bonkimals' },
-  { name: 'Anima Arena', path: '/anima-arena' },
   { name: 'Admin Login', path: '/admin/login' },
 ];
 
@@ -112,13 +110,6 @@ async function mockBaselineRoutes(page: Page) {
         ]),
       });
     }),
-    page.route('**/api/bonkimals/rooms*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-    }),
     page.route('https://api.open-meteo.com/v1/forecast*', async (route) => {
       const today = new Date().toISOString().slice(0, 10);
       await route.fulfill({
@@ -171,7 +162,6 @@ async function applyThemeInitScript(page: Page, theme: ThemeMode) {
     try {
       window.localStorage.setItem('theme-mode', mode);
       window.localStorage.setItem('theme', mode);
-      window.localStorage.setItem('bonkimals:tutorial_completed_v1', '1');
     } catch {
       // ignore storage errors
     }

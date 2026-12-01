@@ -45,7 +45,7 @@ describe('layout navConfig', () => {
       expect(
         resolveRouteMeta(
           [{ handle: { navKey: 'games', chrome: 'immersive' } }],
-          '/bonkimals'
+          '/games/custom'
         )
       ).toEqual({
         navKey: 'games',
@@ -70,14 +70,9 @@ describe('layout navConfig', () => {
         chrome: 'default',
         isDaylight: false,
       });
-      expect(resolveRouteMeta([], '/bonkimals/rooms/BOT-PARTY')).toEqual({
+      expect(resolveRouteMeta([], '/games/birdie-bash')).toEqual({
         navKey: 'games',
-        chrome: 'immersive',
-        isDaylight: false,
-      });
-      expect(resolveRouteMeta([], '/arena')).toEqual({
-        navKey: 'games',
-        chrome: 'immersive',
+        chrome: 'default',
         isDaylight: false,
       });
       expect(resolveRouteMeta([], '/tablesnap')).toEqual({

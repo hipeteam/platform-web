@@ -1,5 +1,0 @@
-﻿Model: downloaded-lion.glb
-Species: Sư Tử Bình Minh (dawn_lion).
-Source file: D:\Downloads\4dc6e920-3639-47a0-bb2d-0bf4569ea1a0.glb.
-This downloaded model was removed from the incorrect Thạch Trư mapping and assigned to the lion species. The catalog also retains its existing dawn-lion.glb asset.
-License and original author: UNKNOWN. No license or attribution metadata was present alongside the downloaded file. Confirm usage rights before public distribution.

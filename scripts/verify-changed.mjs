@@ -94,12 +94,6 @@ function pickPlaywrightSpecs(changedFiles) {
       file.startsWith('src/features/ai-hub/')
     ) {
       specs.add('tests/playwright/admin-smoke.spec.ts')
-    } else if (file.startsWith('src/features/anima-arena/')) {
-      specs.add('tests/playwright/anima-arena.spec.ts')
-    } else if (file.startsWith('src/features/bonkimals/')) {
-      specs.add('tests/playwright/bonkimals.spec.ts')
-    } else if (file.startsWith('src/features/faction-survival')) {
-      specs.add('tests/playwright/faction-survival-realtime.spec.ts')
     } else if (file.startsWith('src/pages/TableSchemaPage')) {
       specs.add('tests/playwright/table-schema.spec.ts')
     } else if (file.startsWith('src/components/auth/')) {

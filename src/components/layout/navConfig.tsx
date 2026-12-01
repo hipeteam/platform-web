@@ -80,20 +80,13 @@ function isRouteHandle(value: unknown): value is RouteHandle {
 
 function inferMetaFromPathname(pathname: string): ResolvedRouteMeta {
   const isDaylight = pathname === '/' || pathname.startsWith('/daylight');
-  const isArenaImmersive =
-    pathname.startsWith('/anima-arena') || pathname === '/arena';
-  const isBonkimals = pathname.startsWith('/bonkimals');
   const isFocusedAdmin =
     pathname.startsWith('/admin/ai-hub') || pathname.startsWith('/admin/agentflow');
 
   let navKey: NavKey = 'daylight';
   if (pathname.startsWith('/admin')) {
     navKey = 'admin';
-  } else if (
-    pathname.startsWith('/games') ||
-    isArenaImmersive ||
-    isBonkimals
-  ) {
+  } else if (pathname.startsWith('/games')) {
     navKey = 'games';
   } else if (
     pathname === '/hub' ||
@@ -104,12 +97,7 @@ function inferMetaFromPathname(pathname: string): ResolvedRouteMeta {
     navKey = 'hub';
   }
 
-  const chrome: ChromeMode =
-    isArenaImmersive || isBonkimals
-      ? 'immersive'
-      : isFocusedAdmin
-        ? 'focused'
-        : 'default';
+  const chrome: ChromeMode = isFocusedAdmin ? 'focused' : 'default';
 
   return { navKey, chrome, isDaylight };
 }

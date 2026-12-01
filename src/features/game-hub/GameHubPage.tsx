@@ -174,22 +174,14 @@ export function GameHubPage() {
           const title = game.title;
 
           const subtitle =
-            game.id === 'anima-arena' && isVi
-              ? 'Đấu trường sinh vật trực tuyến'
-              : game.id === 'bonkimals' && isVi
-                ? 'Đấu trường thú bông 3D nhiều người chơi'
-                : game.id === 'birdie-bash' && isVi
-                  ? 'Game cầu lông 3D dễ thương trên trình duyệt'
-                  : game.subtitle;
+            game.id === 'birdie-bash' && isVi
+              ? 'Game cầu lông 3D dễ thương trên trình duyệt'
+              : game.subtitle;
 
           const description =
-            game.id === 'anima-arena' && isVi
-              ? 'Khám phá, huấn luyện và chiến đấu cùng các sinh vật trong những chế độ hiện có của Anima Arena.'
-              : game.id === 'bonkimals' && isVi
-                ? 'Tạo hoặc vào phòng chơi vật lý 3D cùng bạn bè hoặc Bot qua các chế độ Party Cup, Sàn Màu, Đấu Trường và Tranh Kẹo.'
-                : game.id === 'birdie-bash' && isVi
-                  ? 'Trò chơi cầu lông 3D phong cách hoạt hình đáng yêu tại birdiebash.pro.vn. Mở tab mới để chơi toàn màn hình.'
-                  : game.description;
+            game.id === 'birdie-bash' && isVi
+              ? 'Trò chơi cầu lông 3D phong cách hoạt hình đáng yêu tại birdiebash.pro.vn. Mở tab mới để chơi toàn màn hình.'
+              : game.description;
 
           return (
             <Grid item xs={12} sm={6} lg={4} key={game.id}>

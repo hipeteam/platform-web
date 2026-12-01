@@ -4,7 +4,6 @@ import { Box, CircularProgress } from '@mui/material';
 
 import { Layout } from '@/components/Layout';
 import type { RouteHandle } from '@/components/layout/navConfig';
-import { RequireBonkimalsPlayer } from '@/features/bonkimals/guards/RequireBonkimalsPlayer';
 import { ProtectedLoveLabRoute } from '@/features/love-lab/guards/ProtectedLoveLabRoute';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { NotFoundPage, RouteErrorPage } from '@/pages/RouteErrorPage';
@@ -22,17 +21,8 @@ const ExtensionHubPage = lazyWithRetry(() =>
 const GameHubPage = lazyWithRetry(() =>
   import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
 );
-const BonkimalsLobbyPage = lazyWithRetry(() =>
-  import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsLobbyPage }))
-);
-const BonkimalsRoomPage = lazyWithRetry(() =>
-  import('@/features/bonkimals').then((m) => ({ default: m.BonkimalsRoomPage }))
-);
 const TableSchemaPage = lazyWithRetry(() =>
   import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
-);
-const AnimaArenaPage = lazyWithRetry(() =>
-  import('@/pages/AnimaArenaPage').then((m) => ({ default: m.AnimaArenaPage }))
 );
 const PublicExperienceView = lazyWithRetry(() =>
   import('@/features/love-lab/PublicExperienceView').then((m) => ({ default: m.PublicExperienceView }))
@@ -132,7 +122,6 @@ function RouteLoadingFallback() {
 const DAYLIGHT_HANDLE: RouteHandle = { navKey: 'daylight', chrome: 'default', isDaylight: true };
 const HUB_HANDLE: RouteHandle = { navKey: 'hub', chrome: 'default' };
 const GAMES_HANDLE: RouteHandle = { navKey: 'games', chrome: 'default' };
-const IMMERSIVE_GAME_HANDLE: RouteHandle = { navKey: 'games', chrome: 'immersive' };
 const ADMIN_DEFAULT_HANDLE: RouteHandle = { navKey: 'admin', chrome: 'default' };
 const ADMIN_FOCUSED_HANDLE: RouteHandle = { navKey: 'admin', chrome: 'focused' };
 
@@ -156,31 +145,10 @@ export const appRouter = createBrowserRouter([
       { path: 'hub', element: <ExtensionHubPage />, handle: HUB_HANDLE },
       { path: 'games', element: <GameHubPage />, handle: GAMES_HANDLE },
       { path: 'games/birdie-bash', element: <GameHubPage />, handle: GAMES_HANDLE },
-      { path: 'bonkimals', element: <BonkimalsLobbyPage />, handle: IMMERSIVE_GAME_HANDLE },
-      {
-        element: <RequireBonkimalsPlayer />,
-        handle: IMMERSIVE_GAME_HANDLE,
-        children: [{ path: 'bonkimals/rooms/:roomCode', element: <BonkimalsRoomPage /> }],
-      },
       { path: 'birdie-bash', element: <Navigate to="/games/birdie-bash" replace /> },
       { path: 'table-schema', element: <TableSchemaPage />, handle: HUB_HANDLE },
       { path: 'tablesnap', element: <TableSchemaPage />, handle: HUB_HANDLE },
       { path: 'backlog2redmine', element: <Backlog2RedminePage />, handle: HUB_HANDLE },
-      {
-        path: 'anima-arena',
-        element: <AnimaArenaPage />,
-        handle: IMMERSIVE_GAME_HANDLE,
-        children: [
-          { index: true, element: null },
-          { path: 'combat', element: null },
-          { path: 'sanctuary', element: null },
-          { path: 'beasts', element: null },
-          { path: 'pvp', element: null },
-          { path: 'gacha', element: null },
-          { path: 'slither', element: null },
-        ],
-      },
-      { path: 'arena', element: <AnimaArenaPage />, handle: IMMERSIVE_GAME_HANDLE },
       { path: 'love-lab', element: <ProtectedLoveLabRoute /> },
       { path: 'love-lab/view/:slug', element: <PublicExperienceView /> },
       { path: 'account', element: <UserAccountPage /> },

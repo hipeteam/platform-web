@@ -1,27 +1,8 @@
 /// <reference types="vite/client" />
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
-import { existsSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'path'
-
-function bonkimalsDevPreviewPlugin(): Plugin {
-  const previewPath = resolve(import.meta.dirname, 'scripts/blender/bonkimals-preview.html')
-  return {
-    name: 'bonkimals-dev-preview',
-    configureServer(server) {
-      server.middlewares.use('/bonkimals-preview.html', (_req, res, next) => {
-        if (!existsSync(previewPath)) {
-          next()
-          return
-        }
-        res.statusCode = 200
-        res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(readFileSync(previewPath, 'utf-8'))
-      })
-    },
-  }
-}
 
 function resolveApiProxyTarget(configuredApiUrl: string | undefined): string {
   const value = configuredApiUrl?.trim()
@@ -110,7 +91,7 @@ export default defineConfig(({ mode }) => {
   const useOfflinePreviewApi = process.env.PW_PREVIEW === '1' && !process.env.VITE_API_PROXY_TARGET
 
   return {
-    plugins: [react(), bonkimalsDevPreviewPlugin(), offlinePreviewApiPlugin(useOfflinePreviewApi)],
+    plugins: [react(), offlinePreviewApiPlugin(useOfflinePreviewApi)],
     build: {
       chunkSizeWarningLimit: 550,
       rollupOptions: {

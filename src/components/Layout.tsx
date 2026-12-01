@@ -1,11 +1,9 @@
 ﻿import { useContext, useMemo, type ReactNode } from 'react';
 import {
-  Link,
   UNSAFE_DataRouterStateContext,
   useLocation,
 } from 'react-router-dom';
 import { Box } from '@mui/material';
-import { HomeOutlined as HomeIcon } from '@mui/icons-material';
 import { useThemeMode } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { useAuth } from '@/lib/auth-context';
@@ -15,7 +13,6 @@ import {
   borderTokens,
   shadowTokens,
   surfaceTokens,
-  text,
 } from '@/lib/design-tokens';
 import {
   getNavItems,
@@ -34,11 +31,10 @@ export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const dataRouterState = useContext(UNSAFE_DataRouterStateContext);
   const { mode, toggleTheme } = useThemeMode();
-  const { lang, toggleLang, tr } = useLanguage();
+  const { lang, toggleLang } = useLanguage();
   const { user } = useAuth();
   const { isAdmin: isAiHubAdmin } = useAiHubAuth();
 
-  const isDark = mode === 'dark';
   const isAdminUser = Boolean(
     isAiHubAdmin || (user && (user.role === 'admin' || user.role === 'owner'))
   );
@@ -66,9 +62,6 @@ export function Layout({ children }: LayoutProps) {
   const isImmersiveGame = chrome === 'immersive';
   const isFocusedWorkspace = chrome === 'focused';
   const hideOuterNav = isImmersiveGame || isFocusedWorkspace;
-  const isBonkimalsLobby =
-    location.pathname.startsWith('/bonkimals') &&
-    !location.pathname.startsWith('/bonkimals/rooms');
 
   const glassSurface = {
     backdropFilter: 'blur(20px)',
@@ -141,47 +134,6 @@ export function Layout({ children }: LayoutProps) {
             height: isImmersiveGame ? '100%' : undefined,
           }}
         >
-          {isBonkimalsLobby && (
-            <Box
-              component={Link}
-              to="/"
-              aria-label={tr('common.home')}
-              sx={{
-                position: 'fixed',
-                top: 12,
-                left: 12,
-                zIndex: 1200,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                px: 1.5,
-                py: 0.75,
-                borderRadius: '12px',
-                textDecoration: 'none',
-                fontWeight: 800,
-                fontSize: '0.82rem',
-                color: text('primary', mode),
-                bgcolor: isDark
-                  ? 'rgba(15, 23, 42, 0.82)'
-                  : 'rgba(255, 255, 255, 0.88)',
-                backdropFilter: 'blur(12px)',
-                border: `1px solid ${
-                  isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'
-                }`,
-                boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-                transition: 'transform 150ms ease, background-color 150ms ease',
-                '&:hover': {
-                  transform: 'translateY(-1px)',
-                  bgcolor: isDark
-                    ? 'rgba(30, 41, 59, 0.95)'
-                    : 'rgba(255, 255, 255, 0.98)',
-                },
-              }}
-            >
-              <HomeIcon sx={{ fontSize: 18 }} />
-              <span>{tr('common.home')}</span>
-            </Box>
-          )}
           {children}
         </Box>
       </Box>

@@ -203,6 +203,19 @@ export function RailRushPage() {
         on_fire: data.train.on_fire,
       });
       setGroundItems(data.ground_items);
+      // Apply tile diffs (chopped trees, placed rails, etc.)
+      const diffs = (data as { tile_diffs?: Array<[number, number, number]> }).tile_diffs;
+      if (diffs && diffs.length > 0) {
+        setTiles((prev) => {
+          const next = prev.map((row) => [...row]);
+          for (const [x, y, kind] of diffs) {
+            if (y >= 0 && y < next.length && x >= 0 && x < next[0].length) {
+              next[y][x] = kind as unknown as TileKind;
+            }
+          }
+          return next;
+        });
+      }
     } else if (msg.type === 'MatchEnd') {
       const data = msg.data as { result: string; reason: string };
       setMatchResult(data);

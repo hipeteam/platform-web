@@ -34,11 +34,23 @@ describe('buildWorktreeReviewWorkflow', () => {
       'create_worktree',
       'handoff_or_auto_impl',
       'verify',
+      'validate_no_git_ops',
       'review_bundle',
       'model_review',
       'human_approval',
       'merge_ready',
     ])
+  })
+
+  it('adds a deterministic diff guard for git push, merge, and rebase', () => {
+    const steps = build().definition.steps
+    const validate = steps.find((step) => step.id === 'validate_no_git_ops')
+
+    expect(validate?.depends_on).toEqual(['verify'])
+    expect(validate?.prompt_template).toContain('git push')
+    expect(validate?.prompt_template).toContain('git merge')
+    expect(validate?.prompt_template).toContain('git rebase')
+    expect(validate?.prompt_template).toContain('{{steps.verify.output}}')
   })
 
   it('makes model review depend on deterministic gates and the bundle only', () => {

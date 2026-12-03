@@ -166,9 +166,18 @@ export function buildWorktreeReviewWorkflow(
           name: 'Verify thay đổi',
           agent_id: agentIdByKey.tester ?? null,
           prompt_template:
-            'Chạy verify xác định trên worktree và trả kết quả từng gate. Không bỏ qua gate lỗi.',
+            'Chạy verify xác định trên worktree và trả kết quả từng gate. Không bỏ qua gate lỗi. CẢNH BÁO: nếu diff chứa "git push", "git merge", hoặc "git rebase" thì báo FAIL ngay.',
           requires_approval: false,
           depends_on: ['handoff_or_auto_impl'],
+        },
+        {
+          id: 'validate_no_git_ops',
+          name: 'Validate no git push/merge/rebase',
+          agent_id: agentIdByKey.tester ?? null,
+          prompt_template:
+            'Scan worktree diff cho các lệnh git push, git merge hoặc git rebase. Diff: {{steps.verify.output}}. Nếu tìm thấy, trả về ERROR kèm đúng dòng vi phạm. Nếu không tìm thấy, trả về "CLEAN".',
+          requires_approval: false,
+          depends_on: ['verify'],
         },
         {
           id: 'review_bundle',
@@ -177,7 +186,7 @@ export function buildWorktreeReviewWorkflow(
           prompt_template:
             'Tạo review bundle đã redact từ diff worktree và kết quả verify.',
           requires_approval: false,
-          depends_on: ['verify'],
+          depends_on: ['validate_no_git_ops'],
         },
         {
           id: 'model_review',

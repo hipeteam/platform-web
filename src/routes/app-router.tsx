@@ -24,6 +24,9 @@ const GameHubPage = lazyWithRetry(() =>
 const RailRushPage = lazyWithRetry(() =>
   import('@/features/rail-rush').then((m) => ({ default: m.RailRushPage }))
 );
+const FortressChaosPage = lazyWithRetry(() =>
+  import('@/features/fortress-chaos').then((m) => ({ default: m.FortressLobbyPage }))
+);
 const TableSchemaPage = lazyWithRetry(() =>
   import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
 );
@@ -155,7 +158,9 @@ export const appRouter = createBrowserRouter([
       { path: 'games', element: <GameHubPage />, handle: GAMES_HANDLE },
       { path: 'games/birdie-bash', element: <GameHubPage />, handle: GAMES_HANDLE },
       { path: 'games/rail-rush', element: <RailRushPage />, handle: GAMES_HANDLE },
+      { path: 'games/fortress-chaos', element: <FortressChaosPage />, handle: GAMES_HANDLE },
       { path: 'rail-rush', element: <Navigate to="/games/rail-rush" replace /> },
+      { path: 'fortress-chaos', element: <Navigate to="/games/fortress-chaos" replace /> },
       { path: 'birdie-bash', element: <Navigate to="/games/birdie-bash" replace /> },
       { path: 'table-schema', element: <TableSchemaPage />, handle: HUB_HANDLE },
       { path: 'tablesnap', element: <TableSchemaPage />, handle: HUB_HANDLE },

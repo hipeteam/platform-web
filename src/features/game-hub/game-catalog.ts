@@ -21,4 +21,13 @@ export const gameCatalog = [
     href: '/games/birdie-bash',
     externalUrl: 'https://birdiebash.pro.vn/',
   },
+  {
+    id: 'rail-rush',
+    title: 'Rail Rush',
+    subtitle: 'Server-authoritative 2D co-op train builder',
+    description:
+      'Chop trees, mine rock, lay track, and deliver materials to the station before the train overheats. 2-6 players, 20 Hz server sim.',
+    availability: 'prototype',
+    href: '/games/rail-rush',
+  },
 ] as const satisfies readonly GameCatalogEntry[];

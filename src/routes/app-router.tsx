@@ -21,6 +21,9 @@ const ExtensionHubPage = lazyWithRetry(() =>
 const GameHubPage = lazyWithRetry(() =>
   import('@/features/game-hub').then((m) => ({ default: m.GameHubPage }))
 );
+const RailRushPage = lazyWithRetry(() =>
+  import('@/features/rail-rush').then((m) => ({ default: m.RailRushPage }))
+);
 const TableSchemaPage = lazyWithRetry(() =>
   import('@/pages/TableSchemaPage').then((m) => ({ default: m.TableSchemaPage }))
 );
@@ -151,6 +154,8 @@ export const appRouter = createBrowserRouter([
       { path: 'hub', element: <ExtensionHubPage />, handle: HUB_HANDLE },
       { path: 'games', element: <GameHubPage />, handle: GAMES_HANDLE },
       { path: 'games/birdie-bash', element: <GameHubPage />, handle: GAMES_HANDLE },
+      { path: 'games/rail-rush', element: <RailRushPage />, handle: GAMES_HANDLE },
+      { path: 'rail-rush', element: <Navigate to="/games/rail-rush" replace /> },
       { path: 'birdie-bash', element: <Navigate to="/games/birdie-bash" replace /> },
       { path: 'table-schema', element: <TableSchemaPage />, handle: HUB_HANDLE },
       { path: 'tablesnap', element: <TableSchemaPage />, handle: HUB_HANDLE },
